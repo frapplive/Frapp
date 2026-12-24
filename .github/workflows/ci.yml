@@ -555,6 +555,10 @@ jobs:
       - name: Theme package tests
         run: npm run test -w @repo/theme
 
+      # The house web and the phone sign in at: where you stand, the walk between, and what a slow phone gets.
+      - name: House drawing package tests
+        run: npm run test -w @repo/house-scene
+
       # Hand-written `statusOf` / `serverMessageOf` / `codeOf`, used by API, web and
       # mobile. The package uses the hoisted workspace vitest; this step does not add
       # a lockfile entry.

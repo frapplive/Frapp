@@ -1,7 +1,7 @@
 import { mintJoinUrl, PRODUCTION_APP_ORIGIN } from "@repo/validation";
 
 /**
- * Invite URLs the first-officer wizard shares.
+ * Invite URLs the phone shares.
  *
  * Web builds `${window.location.origin}/join?token=…` (`spec/product/onboarding.md`).
  * Mobile has no origin. Prefer `EXPO_PUBLIC_APP_URL` when a build inlines it
@@ -28,18 +28,4 @@ export function webJoinUrl(
   origin: string = webAppOrigin(),
 ): string {
   return mintJoinUrl(origin, token);
-}
-
-export function inviteTokenOf(result: unknown): string | null {
-  if (!result || typeof result !== "object") return null;
-  if (!("token" in result)) return null;
-  const token = (result as { token?: unknown }).token;
-  return typeof token === "string" && token.length > 0 ? token : null;
-}
-
-export function onboardedChapterId(result: unknown): string | null {
-  if (!result || typeof result !== "object") return null;
-  if (!("id" in result)) return null;
-  const id = (result as { id?: unknown }).id;
-  return typeof id === "string" && id.length > 0 ? id : null;
 }

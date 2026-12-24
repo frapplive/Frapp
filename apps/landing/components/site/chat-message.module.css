@@ -1,0 +1,46 @@
+/* Messages in a card, which says how far in they sit (--card-pad). */
+
+.message {
+  display: flex;
+  gap: 12px;
+  padding: 8px var(--card-pad);
+}
+.ping {
+  padding-block: 14px;
+  background: #3b2900;
+  box-shadow: inset 3px 0 0 #fdc554;
+}
+.face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 14px;
+}
+.from {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.from time {
+  margin-left: 7px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.text {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.text em {
+  color: #fdc554;
+  font-weight: 600;
+  font-style: normal;
+}
+
+@media (max-width: 899px) {
+  .ping {
+    padding-block: 13px;
+  }
+}

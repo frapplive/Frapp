@@ -1177,7 +1177,6 @@ describe("SHA validation runs before the production environment (run 34234768094
     }
     assert.deepEqual(gated.sort(), [
       "app-review-seed.yml seed",
-      "backfill-moved-ai-text.yml backfill",
       "deploy-production.yml app-review-seed",
       "deploy-production.yml desktop",
       "deploy-production.yml lake",
@@ -1212,7 +1211,6 @@ describe("SHA validation runs before the production environment (run 34234768094
     });
     for (const [file, jobId] of [
       ["app-review-seed.yml", "seed"],
-      ["backfill-moved-ai-text.yml", "backfill"],
       ["deploy-production.yml", "app-review-seed"],
       ["deploy-production.yml", "desktop"],
       ["deploy-production.yml", "lake"],

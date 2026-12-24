@@ -9,10 +9,9 @@ import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { ViewSwitch } from "../ui/segments";
 import { toast } from "../ui/toast";
-import { HouseView } from "./gallery-house";
 import { Controls, Forms, Layers, Lists } from "./gallery-sections";
 
-type View = "controls" | "lists" | "forms" | "layers" | "house";
+type View = "controls" | "lists" | "forms" | "layers";
 
 /**
  * The new Frapp's components on the phone, each in every state it has
@@ -34,7 +33,8 @@ export function Gallery() {
     {
       label: SHELL_WORDS.appearance,
       icon: "edit",
-      onSelect: () => router.push(asRoute(settingsPageRoute({ id: "appearance" }))),
+      onSelect: () =>
+        router.push(asRoute(settingsPageRoute({ id: "appearance" }))),
     },
     {
       label: linked ? "Remove the link" : "Add the link",
@@ -66,7 +66,6 @@ export function Gallery() {
                 { value: "lists", label: "Lists" },
                 { value: "forms", label: "Forms" },
                 { value: "layers", label: "Layers" },
-                { value: "house", label: "House" },
               ]}
             />
           }
@@ -92,10 +91,8 @@ export function Gallery() {
         <Lists say={setSaid} />
       ) : view === "forms" ? (
         <Forms say={setSaid} />
-      ) : view === "layers" ? (
-        <Layers say={setSaid} />
       ) : (
-        <HouseView />
+        <Layers say={setSaid} />
       )}
     </Screen>
   );

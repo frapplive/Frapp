@@ -387,6 +387,10 @@ const LAYOUT_SIZES = new Set([
   "pickerList",
   "viewerSide",
   "stageFoot",
+  "settingsList",
+  "settingsPage",
+  "startWords",
+  "startColumn",
 ]);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */

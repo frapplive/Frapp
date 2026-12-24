@@ -8,7 +8,11 @@ import {
   useSetupChecklist,
   type SetupRow,
 } from "@repo/hooks";
-import { SETUP_CHECKLIST_WORDS, type SetupLineKey } from "@repo/validation";
+import {
+  SETUP_CHECKLIST_WORDS,
+  WEB_ADDRESS_PARAMS,
+  type SetupLineKey,
+} from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { Pane, PaneBody } from "../ui/pane";
@@ -17,7 +21,7 @@ import { ProgressParts } from "../ui/progress";
 import { Group, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
-import { CHAT_PATH, newIntentPath, PLACE_PATHS } from "./pages";
+import { CHAT_PATH, newIntentPath, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useHideSetupEntry } from "./setup-row";
 
 /** The real page each line's work is done on. */
@@ -26,10 +30,15 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   roles: settingsPagePath(settingsPageById("roles")),
   event: newIntentPath(PLACE_PATHS.calendar),
   document: newIntentPath(PLACE_PATHS.resources),
+  "council-chapters": PAGE_PATHS.chapters,
+  "council-officers": newIntentPath(PLACE_PATHS.directory),
+  "council-season": PAGE_PATHS.councilRecruitment,
+  "council-form": `${PAGE_PATHS.councilRecruitment}?${WEB_ADDRESS_PARAMS.councilRecruitment.form}=1`,
+  "council-school": PLACE_PATHS.directory,
 };
 
 /**
- * Set up your chapter (#6563, as drawn 12-21), opened from its row over the
+ * First steps (#6563, as drawn 12-21), opened from its row over the
  * channels: how far along the chapter is, and a line for each thing this
  * officer can do. Nothing is set up here: a line opens the page that does
  * it, and ticks from the chapter's own data. The phone's is

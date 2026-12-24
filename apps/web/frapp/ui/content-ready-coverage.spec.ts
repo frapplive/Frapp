@@ -27,6 +27,7 @@ function files(dir: string): string[] {
 const NOT_A_PAGE: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
   "ui/button.tsx": "a pressed button's pending state",
+  "ui/code-boxes.tsx": "a typed code being checked",
   "shell/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",
   "ask/ask-card.tsx": "an answer streaming in after the page is there",
@@ -43,8 +44,8 @@ const NOT_A_PAGE: Record<string, string> = {
   "chat/album-offer.tsx":
     "a message card's photo tiles; the channel is there without them",
   "photos/tile-menu.tsx": "a photo's action pending",
-  "onboarding/join/your-room.tsx":
-    "your photo dimming while it goes up; the room is there without it",
+  "start/find/schools.tsx":
+    "the last answer's schools dimming while the next one is out",
 };
 
 describe("click to content covers the new web (#7604)", () => {
@@ -63,12 +64,25 @@ describe("click to content covers the new web (#7604)", () => {
   });
 
   it("each of the new look's roots times its moves", () => {
-    for (const root of [
-      join(FRAPP, "shell", "frapp-shell.tsx"),
-      join(APP, "(standalone)", "layout.tsx"),
-      join(APP, "(public)", "layout.tsx"),
-    ]) {
+    const groups = readdirSync(APP).filter((name) => /^\(\w+\)$/.test(name));
+    expect(groups).toContain("(shell)");
+    for (const root of groups.map((name) =>
+      name === "(shell)"
+        ? join(FRAPP, "shell", "frapp-shell.tsx")
+        : join(APP, name, "layout.tsx"),
+    )) {
       expect(readFileSync(root, "utf8"), root).toMatch(/<MoveTiming \/>/);
+    }
+  });
+
+  // Drawn in place of the shell, so outside its `MoveTiming`.
+  it("each page the gate draws says its own name", () => {
+    const gate = readFileSync(join(FRAPP, "gate", "app-gate.tsx"), "utf8");
+    for (const page of gate.match(/<\w+Page\b/g)!) {
+      if (page === "<GatePage") continue;
+      expect(gate, page).toMatch(
+        new RegExp(`<GatePage screen="[a-z-]+">\\s*${page}\\b`),
+      );
     }
   });
 });

@@ -2,6 +2,59 @@
 
 What someone changing founding, invites, joining or signed-in devices has to know and can't get from the code or the tests: who an invite admits and on whose authority, choices that look wrong but were made on purpose, and accepted gaps. The code and its tests are the record of the rest. The old text is in Git history at `c731e38`.
 
+## The house
+- Every page before the app is one drawing: a chapter house at night in cut paper, and the room behind its door. It replaced a chat, a house front and a list of steps (Paul, 2026-12-23, #8984): "Cut paper is cool", and "the main view of the house should be the primary login screen".
+- Signing in is what opens the door. There is no "Go in" step (Paul, 2026-12-23).
+- What someone types goes up on the wall as they type it, and each thing in the room stands for something that is there: a chapter's channels, its invite link, its people. Nothing is drawn as done before it is.
+- "Later" and every other way on that isn't the main one is quiet words under the main button, never a second full button (Paul, 2026-12-23).
+- The words never assume who is reading: not that they are new, nor that they are in a fraternity (Paul, 2026-12-22).
+- The house moves during a real wait and never adds one. Words and fields never wait more than four seconds on it, and a press gets you there at once. With Reduce Motion, or where it can't be drawn, everything works the same over a still picture.
+- The words, fields and buttons are the app's own, over the drawing and never in it. So a phone's keyboard is the usual one, and it stays up from an email to its code and from one name to the next. The field stands on the keyboard and doesn't move while someone types, answers coming in included (Paul, 2026-12-23: "make sure keyboard behavior is good").
+- The words are in one place, `START_WORDS` in `@repo/validation`, for web and the phone. They are the words of the drawing Paul approved.
+
+## Sign-in
+- One screen is everyone's: Frapp's name, the house from across the street, the ways in and the Terms line. It has no title.
+- The code goes to the address in full, not masked, so someone who mistyped it can see why no code came.
+- Password accounts sign in from "Have a password?" under the address, not from the first screen. The App Review notes walk a reviewer through that route by its words ([`apps/mobile/store/README.md` § Review notes](../../apps/mobile/store/README.md#review-notes-app-store-connect--app-review-information)), and so do the emulator flows in `apps/mobile/.maestro/`: moving or renaming it changes all of them in the same change, and the paste in App Store Connect is Paul's to update before the next build is submitted.
+- On Android, Apple is behind "Other ways to sign in", for an account made on an iPhone.
+
+## Find your chapter
+- A signed-in account with no chapter lands in a bare room with one search (`/join` with no invite), and any invite already waiting for it above. It replaced a page of four buttons and the founder's own search step (Paul, 2026-12-19, #8311).
+- A chapter already on Frapp never leads to founding, only to pasting an invite. A chapter at the person's own school that the directory has no row for is found by the same search, so nobody starts one that is already here (#7767).
+- A council's invite waits there too, for whoever has the address it went to, already in a space or not, and opens setting up the chapter it names ([the council's side](../architecture/school-layer.md#inviting-a-chapter-that-isnt-on-frapp)).
+- "Add" is always there once something is typed, while the search loads and after it fails too, so adding a chapter never depends on the directory answering. It replaced "Not listed", which Paul said "makes no sense" (2026-12-19).
+- The search lists three at most, because the next letter finds the rest and a longer list would cover the room.
+- A chapter added by hand is typed one thing at a time, each going up on the wall. Its school is offered from Frapp's own list, so a council there can find it, and what was typed is kept when it isn't on that list.
+- The examples in empty fields are made up, from the TV show Greek (Kappa Tau Gamma, Cyprus-Rhodes University), never a real chapter or school (Paul, 2026-12-19).
+- Start a council is on Find a chapter and behind a chapter's name, on web and the phone ([§ Starting a council](#starting-a-council)).
+- Sign out and Delete account are in the corner menu, here, on Your chapters and on `/welcome`, because an account that isn't in the app yet can't reach Settings ([`data-retention.md` § Where it is offered](data-retention.md#where-it-is-offered)).
+- The chapter picked to start and the search are kept only while the page is, and every sign-out lets them go, because the next account on the device would found that chapter under its own name.
+- `?chapter=` starts the search with that name, through the sign-in too. The website's "Start your chapter" uses it.
+- A member here for a second chapter gets no search, because founding is for an account with no chapter.
+
+## While the chapter is made
+- The room the chapter was put together in gains a thing for each thing the chapter now has, and a row says each: the founder as President, its channels, its invite link (Paul, 2026-12-19: "We could show frapp in use or a chapter being set up as something waits", #8311).
+- Every row is read from the chapter, never scripted. One still being made turns for as long as that takes.
+- The rows arrive one at a time and the finished room is held a moment, so the screen lasts a little over a second even when every answer comes at once. Without that it flashes by unread. The pace is `setUpBeat` in `@repo/theme/tokens`; shorten it there, never by skipping rows.
+- It never waits more than eight seconds on a read once the chapter exists, because it has no way back and nothing to press.
+- The founder's name is saved first, so its founder is a person in the chapter from the moment it exists. Whoever sets a chapter up starts as President.
+- The logo is sent after the chapter is made, because there is nowhere to keep it before. One that didn't upload is said there, and is added from Settings.
+- A chapter that couldn't be made goes back to the name step with everything kept, and one press tries again.
+- A chapter whose council had already invited it is asked one question before that, whether to join. Nobody else is asked about councils (Paul, 2026-12-23: "Council invites, an officer says yes").
+- Then the founder can send the invite link, or leave it for later, and lands in #general.
+
+## Starting a council
+- It is the less common way in, so it splits off as a quiet line and shares nothing with founding but the house (Paul, 2026-12-23: "we should fold council sign up into the new onboarding design"). It has a room of its own.
+- The school email comes first, because everything after it depends on the school. Only someone starting a council confirms one; nobody starting or joining a chapter is asked (Paul, 2026-12-23).
+- The address finds the school, so nobody picks one from a list. Only an address several campuses share asks which, and an address no school is known by asks for the school after it.
+- Someone who signed in with their school's address, or is verified there already, is asked for nothing again.
+- The councils the school already has are shown before the types, so nobody starts a second IFC. Theirs opens, and someone else's is asked to join.
+- It is named for its type. Only a council of no listed type is given a name.
+- It ends waiting on the Frapp team, and still opens: setting it up doesn't wait for the approval (Paul, 2026-12-22: "In the meantime they can continue to set up their council"). The approval email goes to the school address, because that is the one we checked.
+- It asks for no website or Instagram. When the team needs one to check a council by, it asks, and the council's own page takes the answer.
+- What was put in is kept for someone who goes back and comes in again, and is let go at sign-out.
+- What a council's start does on the server, asking to join one, and who approves it: [`school-layer.md` § 5.3](../architecture/school-layer.md#53-creating-a-council-picking-a-role-renaming-titles).
+
 ## First-Officer Onboarding Wizard
 - "This account has no chapter" is the only safe reason to offer founding by itself. No client can tell a chapter that was never set up from one that kept the defaults.
 - The founder is always the signed-in account, never an id from the request.
@@ -28,16 +81,18 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - A deleted role falls back to Everyone. The invite never fails for it.
 - Making an invite is gated in the guard, and using one is gated in the service. A guard on the redeem route would check the caller's own chapter and refuse someone who has none, when the chapter that matters is the invite's.
 - A refused join never uses the invite up, so the same link works once the reason is gone.
-- The Terms check comes after the dead-link and locked-chapter checks, so those say what is really wrong.
+- The Terms check comes after the dead-link check, so that one says what is really wrong.
 - Using an invite binds the signed-in account and never compares its email with the invited address, because Apple's Hide My Email gives a different one.
 - Invites offered without a link go only to an address Supabase Auth has verified for the account, never one the client sends. The match is decided in the API and not by SQL `like`, because PostgREST reads `*` as a wildcard.
 - The invite card is readable with no account, because whoever holds a live link could join and see the same. A dead link still names the chapter and the sender for 30 days, without the member count or the role.
-- A sign-in joins by itself only when `then=join` in the address agrees with a mark this browser stored when the button was tapped. Without that, a crafted link could join a signed-in member to a chapter they never chose.
+- Signing in never joins by itself, so no crafted link can join a signed-in member to a chapter they never chose. It is always a press on Join, on the step that asks for a name, and the name is saved first because it is what the chapter reads. Someone whose name is already theirs only presses Join.
+- Someone who was signed in before they opened an invite is asked at its door whether it is the right account, by its address, because Join puts that one in the chapter. Signing out from there keeps the invite.
+- An invite is that chapter's own house: its letters, its color, and a room its people already live in. The room shows only what the invite card may (faces, a count, who sent it).
 - On a phone, an invite link leads only to the app (Paul, 2026-11-21), because a new member once went through both and signed in twice.
 - An invite is never carried through an app install by a third-party link service, because those send device data to someone else (Paul, 2026-11-19).
 - When someone joining looks like a member already there, the app asks before adding a second account. The answer names the member and never an address. Joining anyway is always possible, because two people can share a name.
-- The chapter hears that someone joined only after they finish the first screens, so the notice has their real name. Finishing is one-way, because going back would announce them twice.
-- "Ask for a new link" tells the caller it was sent even when the sender has left the chapter and hears nothing. This is on purpose.
+- The chapter hears that someone joined only after they finish the last step, so the notice has their real name. Finishing is one-way, because going back would announce them twice. If it can't be saved they stay there with a way to try again, because the app would only send them back.
+- "Ask for a new link", which phones on a version from before the house still show, tells the caller it was sent even when the sender has left the chapter and hears nothing. This is on purpose. The house doesn't offer it.
 - Join links are `https` only, because the token is the credential.
 
 ## Chapter Directory Search
@@ -58,9 +113,13 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - Whoever closed the old card, when it asked only once, isn't asked again.
 
 ## Back on a new device
-- Welcome back is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
-- A session older than a day, or of unknown age, is added to that list without the screen, so a device that already held the account never shows it.
-- If the device list can't be read, the member goes straight in.
+- A member who signs in goes straight into their chapter. What Welcome back asked on the way is a card over the message box: another phone that is still signed in, and on the phone, notifications that are off (Paul, 2026-12-23). It isn't in a direct conversation, and steps away while they type.
+- The card is decided on the device from its own list of accounts, and nothing about it is posted in the chapter.
+- It is there for two days from signing in, or until it is closed. A session older than that, or of unknown age, is added to the list without it, so a device that already held the account never shows it. Two days ends before the second ask for notifications can come, so there are never two of them.
+- If the device list can't be read, there is no card, and the next channel opened asks again.
+- Whoever made the account today isn't back, so they are never told their notifications are off here: they were just asked.
+- An account in several chapters with none open picks one from the list, and its first press opens it. A chapter that has since removed them leaves the list and says so.
+- When the Terms change they are agreed to by the button over the line that says so, with no box to tick, as on the ways in. Signing out and deleting the account are both there, because an account that won't agree can't reach Settings.
 
 ### Signed-in devices
 - A device row shows no location, and no IP address is stored, unless Paul says yes.

@@ -83,6 +83,8 @@ interface CouncilChapterCountsView {
   name: string;
   /** Its short name, else the Greek letters it shows, else null. */
   mark_text: string | null;
+  /** Not on Frapp yet, so it can't have sent a bid (#9071). */
+  invited: boolean;
   interested: number;
   /** Every bid it sent this season, whatever came of it. */
   bids: number;
@@ -238,6 +240,7 @@ export class PnmService {
             name: chapter.name,
             branding: chapter.branding ?? undefined,
           }),
+          invited: chapter.invited,
           interested: chapter.interested,
           bids: chapter.bids,
           bids_out: chapter.bids_out,

@@ -2302,6 +2302,29 @@ describe("the header", () => {
     ]);
   });
 
+  it("sets the title on its own line, after every button and before the views (#8866)", async () => {
+    await draw(
+      <Header
+        lead="back"
+        title="Recruitment"
+        titleBelow
+        views={<Text>Yours</Text>}
+        action={<Button variant="main" label="New" onPress={vi.fn()} />}
+        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
+      />,
+    );
+    expect(texts()).toEqual(["New", "Recruitment", "Yours"]);
+    const headings = tree!.root
+      .findAllByType(Text)
+      .filter((node) => node.props.accessibilityRole === "header");
+    expect(headings).toHaveLength(1);
+    // The page keeps its name in the buttons', and one left edge.
+    expect(order()).toContain("More for Recruitment");
+    expect(flat(headings[0]!.props.style).paddingHorizontal).toBe(
+      size.screenInset,
+    );
+  });
+
   it("on a person's own page, puts their face before the name and a line under it", async () => {
     await draw(
       <Header

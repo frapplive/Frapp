@@ -146,3 +146,17 @@ export function editTargetFor(
     ...(message.role_picks?.length ? { rolePicks: message.role_picks } : {}),
   };
 }
+
+/**
+ * Whether the message being replied to or edited was deleted underneath it,
+ * so what waits goes with it. A forward stays: its Send says why it can't go.
+ */
+export function targetDeleted(
+  target: ComposerTarget | null,
+  messages: readonly Pick<ChatMessage, "id" | "is_deleted">[],
+): boolean {
+  return (
+    (target?.kind === "reply" || target?.kind === "edit") &&
+    messages.some(({ id, is_deleted }) => id === target.messageId && is_deleted)
+  );
+}

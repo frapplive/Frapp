@@ -1,0 +1,213 @@
+.library {
+  --paint: #1d5661;
+  --floor: #0f3038;
+  --lamp: radial-gradient(
+    60% 60% at 50% 34%,
+    rgba(92, 198, 214, 0.38),
+    transparent
+  );
+  --floor-height: 0px;
+  --room-head: clamp(84px, 7.6vw, 112px);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 480px);
+  gap: clamp(40px, 7vw, 110px);
+}
+
+.questions {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-top: 24px;
+}
+.questions button {
+  padding: 6px 0;
+  color: rgba(255, 255, 255, 0.94);
+  font-weight: 300;
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-align: left;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 8px;
+  cursor: pointer;
+}
+.questions button:hover {
+  color: #fff;
+  text-decoration-line: underline;
+  text-decoration-color: rgba(255, 255, 255, 0.5);
+}
+.questions button[aria-pressed="true"] {
+  color: #fff;
+  font-weight: 500;
+  text-decoration-line: underline;
+  text-decoration-color: var(--site-gold);
+}
+
+.answer {
+  --answer-size: clamp(20px, 1.7vw, 24px);
+  align-self: end;
+}
+.by {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 16px;
+}
+/* Holds the longest answer, so the shelf stays where it is between questions. */
+.said {
+  min-height: calc(4.26 * var(--answer-size) + 36px);
+}
+.text {
+  margin-top: 10px;
+  font-size: var(--answer-size);
+  line-height: 1.42;
+}
+.source {
+  margin-top: 8px;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: 15.5px;
+  line-height: 1.45;
+}
+.library .wireEnd {
+  r: 3.5px;
+}
+
+.shelf {
+  margin-top: clamp(50px, 4.6vw, 72px);
+}
+.binders {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 214px;
+  padding: 0 8px;
+}
+.binder {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 0;
+  border-radius: 4px 4px 0 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.2),
+      transparent 22%,
+      rgba(0, 0, 0, 0.2)
+    ),
+    var(--cloth);
+  color: #fff;
+}
+.binder[data-gap] {
+  margin-right: 19px;
+}
+.binder[data-used] {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.4),
+      transparent 24%,
+      rgba(0, 0, 0, 0.1)
+    ),
+    #f3bd45;
+  box-shadow: 0 0 50px rgba(244, 203, 99, 0.45);
+  color: #2b2009;
+}
+.binder span {
+  font-weight: 500;
+  font-size: 14.5px;
+  line-height: 1.24;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+.binder b {
+  display: block;
+  font-weight: 700;
+}
+.board {
+  height: 22px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(#e0a07c, #b06d4e 36%, #80492f);
+}
+.about {
+  max-width: 46em;
+  padding: 26px 0 70px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .binder {
+    transition:
+      background 0.4s,
+      color 0.4s,
+      box-shadow 0.4s;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  }
+  /* The first answer's source takes two lines here. */
+  .said {
+    min-height: calc(4.26 * var(--answer-size) + 59px);
+  }
+  .binder span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 899px) {
+  .library {
+    --room-head: 72px;
+    --lamp: radial-gradient(
+      90% 40% at 50% 34%,
+      rgba(92, 198, 214, 0.24),
+      transparent
+    );
+  }
+  .columns {
+    display: block;
+  }
+  .answer {
+    margin-top: 28px;
+  }
+  .said {
+    min-height: calc(5.7 * 20px + 32px);
+  }
+  .shelf {
+    margin: 22px -8px 0;
+  }
+  .binders {
+    gap: 3px;
+    height: 206px;
+    padding: 0 4px;
+  }
+  .binder[data-wide-only] {
+    display: none;
+  }
+  .binder[data-gap] {
+    margin-right: 0;
+  }
+  .binder span {
+    font-size: 13px;
+  }
+  .about {
+    padding: 24px 0 58px;
+  }
+}
+@media (max-width: 379px) {
+  .questions button {
+    font-size: 18.5px;
+  }
+  .said {
+    min-height: calc(5.7 * 20px + 55px);
+  }
+}

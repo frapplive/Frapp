@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { AskScene } from "../scenes/ask-scene";
 import { ChannelsPanelScene, ChannelsScene } from "../scenes/chat-scene";
 import { DocumentsScene } from "../scenes/documents-scene";
@@ -6,8 +5,10 @@ import { EventsScene } from "../scenes/events-scene";
 import { MinutesSceneNarrow, MinutesScenePanel } from "../scenes/minutes-scene";
 import { TasksScene } from "../scenes/tasks-scene";
 import { Crest } from "../site/crest";
+import { PageLink } from "../site/recorded-link";
 import { SiteShell } from "../site/site-shell";
-import { WaitlistForm } from "../site/waitlist-form";
+import { StartLink } from "../site/start-link";
+import { landingAuthUrls } from "../../lib/auth-urls";
 import { FEATURES } from "../../lib/site";
 import { FRAPP_CARDS } from "./frapp-cards";
 import { FEATURE_PAGES, type FeatureKey } from "./feature-pages";
@@ -47,13 +48,21 @@ const GLOWS: Record<FeatureKey, Glow[]> = {
 
 function Glows({ feature, scale }: { feature: FeatureKey; scale: number }) {
   return GLOWS[feature].map(({ size, color, opacity, ...at }, i) => {
-    const place = Object.fromEntries(Object.entries(at).map(([k, v]) => [k, v * scale]));
+    const place = Object.fromEntries(
+      Object.entries(at).map(([k, v]) => [k, v * scale]),
+    );
     return (
       <span
         key={i}
         className="g"
         aria-hidden="true"
-        style={{ width: size * scale, height: size * scale, background: color, opacity, ...place }}
+        style={{
+          width: size * scale,
+          height: size * scale,
+          background: color,
+          opacity,
+          ...place,
+        }}
       />
     );
   });
@@ -94,7 +103,7 @@ function NarrowScene({ feature }: { feature: FeatureKey }) {
 }
 
 /**
- * One feature page: the feature's line and the waitlist, its scene, and what
+ * One feature page: the feature's line and the main button, its scene, and what
  * Frapp Intelligence does there, with the cards to show it.
  */
 export function FeaturePage({ feature }: { feature: FeatureKey }) {
@@ -105,9 +114,14 @@ export function FeaturePage({ feature }: { feature: FeatureKey }) {
       <section className="wrap feature-hero" aria-labelledby="feature-title">
         <nav className="feat" aria-label="Features">
           {FEATURES.map((f) => (
-            <Link key={f.href} href={f.href} aria-current={f.href === copy.path ? "page" : undefined}>
+            <PageLink
+              key={f.href}
+              href={f.href}
+              surface="page"
+              aria-current={f.href === copy.path ? "page" : undefined}
+            >
               {f.name}
-            </Link>
+            </PageLink>
           ))}
         </nav>
         <h1 className="d" id="feature-title">
@@ -115,17 +129,23 @@ export function FeaturePage({ feature }: { feature: FeatureKey }) {
         </h1>
         <p className="feature-sub">{copy.sub}</p>
         <div className="feature-join">
-          <WaitlistForm surface="hero" />
+          <StartLink href={landingAuthUrls().startUrl} surface="hero" />
         </div>
       </section>
 
-      <section className="wrap feature-scene only-wide" aria-label={`${copy.name}, shown`}>
+      <section
+        className="wrap feature-scene only-wide"
+        aria-label={`${copy.name}, shown`}
+      >
         <div className="pn z9">
           <Glows feature={feature} scale={1} />
           <WideScene feature={feature} />
         </div>
       </section>
-      <section className="sec2 feature-scene only-narrow" aria-label={`${copy.name}, shown`}>
+      <section
+        className="sec2 feature-scene only-narrow"
+        aria-label={`${copy.name}, shown`}
+      >
         <div className="pp">
           <Glows feature={feature} scale={0.5} />
           <NarrowScene feature={feature} />

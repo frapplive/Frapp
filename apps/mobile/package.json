@@ -25,6 +25,7 @@
     "@repo/color": "*",
     "@repo/formatting": "*",
     "@repo/hooks": "*",
+    "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/theme": "^0.0.0",

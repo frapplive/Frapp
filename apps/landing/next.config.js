@@ -7,16 +7,14 @@ import {
 import { assertProductionLandingAppEnv } from "./lib/assert-production-app-env.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_APP_URL
-// into Sign in and the /join redirect, and NEXT_PUBLIC_API_URL into the
-// waitlist form. Blank, staging or localhost fails the build for either (a
-// staging API would quietly take production sign-ups). An unset app URL falls
-// back to production at request time; an unset API URL fails too. Do not import
-// @repo/validation from this file — its "import" condition is TypeScript. The
-// one exception is `@repo/validation/search-indexing`, which is plain `.mjs`.
+// into every link to the web app and the /join redirect. Blank, staging or
+// localhost fails the build; unset falls back to production at request time.
+// Do not import @repo/validation from this file — its "import" condition is
+// TypeScript. The one exception is `@repo/validation/search-indexing`, which
+// is plain `.mjs`.
 assertProductionLandingAppEnv({
   vercelEnv: process.env.VERCEL_ENV,
   appUrl: process.env.NEXT_PUBLIC_APP_URL,
-  apiUrl: process.env.NEXT_PUBLIC_API_URL,
 });
 
 /**

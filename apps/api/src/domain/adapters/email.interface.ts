@@ -105,6 +105,15 @@ export interface SendCouncilDecisionEmailParams {
   councilUrl: string;
 }
 
+/** Someone asked to join a council (#8757), to whoever started it. */
+export interface SendJoinRequestEmailParams {
+  to: string;
+  /** "Sam Staff asked to join Interfraternity Council". */
+  title: string;
+  /** The council's Invited list, where they are answered. */
+  councilUrl: string;
+}
+
 /** An invite or a request to join, to an officer who can answer it (#8916). */
 export interface SendCouncilAskEmailParams {
   to: string;
@@ -120,6 +129,16 @@ export interface SendCouncilAskEmailParams {
   recruits: boolean;
   reminder: boolean;
   answerUrl: string;
+}
+
+/** A council's invite to a chapter that isn't on Frapp yet (#9071). */
+export interface SendCouncilChapterInviteEmailParams {
+  to: string;
+  councilName: string;
+  chapterName: string;
+  reminder: boolean;
+  /** Find your chapter, which lists the invite for this address. */
+  setUpUrl: string;
 }
 
 /** A new suggestion or a report on the board (#8869), to the team. */
@@ -211,6 +230,10 @@ export interface IEmailProvider {
   ): Promise<boolean>;
   /** An invite or a request to join, and its reminders (#8916). Same contract. */
   sendCouncilAskEmail(params: SendCouncilAskEmailParams): Promise<boolean>;
+  /** A council invites a chapter that isn't on Frapp (#9071). Same contract. */
+  sendCouncilChapterInviteEmail(
+    params: SendCouncilChapterInviteEmailParams,
+  ): Promise<boolean>;
   /** The suggestions board's email to the Frapp team (#8869). Same contract. */
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean>;
   /** A council shares with a school address (#8827). Same contract. */
@@ -223,6 +246,8 @@ export interface IEmailProvider {
   sendBillingReminderEmail(
     params: SendBillingReminderEmailParams,
   ): Promise<boolean>;
+  /** Someone asked to join a council (#8757). Same contract. */
+  sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same
    * contract: never throws, `false` when it didn't go out.

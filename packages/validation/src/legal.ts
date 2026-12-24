@@ -22,16 +22,8 @@ export const MINIMUM_AGE = 17;
 export const AI_MINIMUM_AGE = 18;
 
 /**
- * The checkbox the create-chapter wizard and the Terms prompt show, on web
- * and mobile. The owner approved this wording with the Terms of 2026-09
- * (#2261), so change it only with them, and with the Terms; the age moved to
- * 17 with them on 2026-11-19 (#5627).
- */
-export const LEGAL_ACCEPTANCE_LABEL = `I'm ${MINIMUM_AGE} or older and agree to the Terms of Service and Privacy Policy.`;
-
-/**
  * The 403 the API answers with when a caller who hasn't accepted the current
- * Terms tries to join or create a chapter without the checkbox (#2302). It
+ * Terms tries to join or create a chapter without agreeing (#2302). It
  * throws both; `isTermsRequiredError` in `@repo/hooks` recognises either.
  *
  * The message matters as much as the code. Clients read the code first, but
@@ -44,24 +36,18 @@ export const LEGAL_ACCEPTANCE_REQUIRED_MESSAGE =
 
 /**
  * The join screens' copy when the box isn't ticked, or when the server refused
- * a join for want of it (#2302). Web `/join` and mobile s02 both render it.
+ * a join for want of it (#2302). Web `/join` and the phone's both render it.
  */
 export const JOIN_TERMS_REQUIRED_COPY =
   "Agree to the Terms of Service and Privacy Policy to join.";
 
 /**
- * The Terms prompt's copy (#2302), rendered by mobile `(auth)/terms.tsx` and
- * web's `TermsPrompt`.
+ * What the Terms prompt says when something didn't go through (#2302), on web
+ * and mobile. What it asks is `START_WORDS.termsTitle` and the words under it.
  */
 export const TERMS_PROMPT_COPY = {
-  title: "Agree to the Terms to continue",
-  body: "We've updated the Terms of Service and Privacy Policy. Read them, then agree to keep using Frapp.",
-  cta: "Agree and continue",
-  /** The greyed Agree's hover word while the box is unticked. */
-  untickedWord: "Terms not agreed",
-  deleted: "This account has been deleted. Sign out to continue.",
+  deleted: "This account has been deleted.",
   failed: "Couldn't save your agreement.",
-  signOut: "Sign out",
   signOutFailed: "Couldn't sign out.",
 } as const;
 

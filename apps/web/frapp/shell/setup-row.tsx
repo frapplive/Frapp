@@ -16,7 +16,7 @@ import { PAGE_PATHS } from "./pages";
 
 const sayHide = tellNoticeAs("setup-row: line");
 
-/** Hide setup: the row's right click, and the page's dots. */
+/** Hide first steps: the row's right click, and the page's dots. */
 export function useHideSetupEntry(): MenuEntry {
   const hide = useHideSetup(sayHide);
   return {

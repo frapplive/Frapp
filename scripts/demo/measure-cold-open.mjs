@@ -42,6 +42,7 @@
 import { chromium } from "playwright";
 
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
+import { signInOnWeb } from "./web-sign-in.mjs";
 
 const SURFACE = process.argv[2];
 const WEB_URL = process.env.WEB_URL ?? "http://localhost:3000";
@@ -70,8 +71,7 @@ const API_ORIGINS = (() => {
   return new Set([api.origin, `${api.protocol}//${swap}${api.port ? `:${api.port}` : ""}`]);
 })();
 
-/** Terms copy, as in capture-mobile.mjs / capture-screenshots.mjs. */
-const TERMS_PROMPT_TITLE = "Agree to the Terms to continue";
+/** The Terms prompt's button, as in capture-mobile.mjs. */
 const TERMS_PROMPT_CTA = "Agree and continue";
 
 const SURFACES = {
@@ -80,7 +80,8 @@ const SURFACES = {
     route: "/chat",
     // A message row in the open channel's timeline.
     firstScreen: () => Boolean(document.querySelector('[role="list"] [role="listitem"]')),
-    signIn: signInWeb,
+    signIn: (page) =>
+      signInOnWeb(page, { url: WEB_URL, email: EMAIL, password: PASSWORD, chapterId: CHAPTER_ID }),
   },
   mobile: {
     url: MOBILE_URL,
@@ -99,45 +100,26 @@ async function waitForText(page, text, timeout = 60_000) {
 }
 
 async function agreeToTermsIfAsked(page) {
-  const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_TITLE);
+  const asked = await page.evaluate((t) => document.body.innerText.includes(t), TERMS_PROMPT_CTA);
   if (!asked) return;
-  // `click`, not `check`: react-native-web's checkbox is not a native input.
-  await page.getByRole("checkbox").first().click();
   await page.getByText(TERMS_PROMPT_CTA, { exact: true }).last().click();
-}
-
-async function signInWeb(page) {
-  await page.goto(`${WEB_URL}/sign-in`, { waitUntil: "networkidle" });
-  await page.fill("#email", EMAIL);
-  await page.fill("#password", PASSWORD);
-  await Promise.all([
-    page.waitForURL((u) => !u.pathname.startsWith("/sign-in"), { timeout: 30_000 }),
-    page.click('button[type="submit"]'),
-  ]);
-  await page.waitForLoadState("networkidle");
-  await agreeToTermsIfAsked(page);
-  // The active chapter lives in a persisted store only `useSelectChapter`
-  // writes (see capture-screenshots.mjs), so seed it like a returning member.
-  await page.evaluate((chapterId) => {
-    localStorage.setItem(
-      "frapp-active-chapter",
-      JSON.stringify({ state: { activeChapterId: chapterId, hasHydrated: true }, version: 0 }),
-    );
-  }, CHAPTER_ID);
 }
 
 async function signInMobile(page) {
   await page.goto(`${MOBILE_URL}/sign-in`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   await waitForText(page, "Continue with email", 120_000);
   await page.getByText("Continue with email", { exact: true }).click();
-  await waitForText(page, "Sign in with email");
+  // The password form is under the address, behind "Have a password?".
+  await waitForText(page, "Have a password?");
+  await page.getByText("Have a password?", { exact: true }).click();
+  await page.locator('input[type="password"]').first().waitFor();
   await page.locator('input[type="email"], input[inputmode="email"]').first().fill(EMAIL);
   await page.locator('input[type="password"]').first().fill(PASSWORD);
   await page.getByText("Sign in", { exact: true }).last().click();
   await page.waitForFunction(
-    (prompt) =>
-      Boolean(document.querySelector('[aria-label^="#"]')) || document.body.innerText.includes(prompt),
-    TERMS_PROMPT_TITLE,
+    (cta) =>
+      Boolean(document.querySelector('[aria-label^="#"]')) || document.body.innerText.includes(cta),
+    TERMS_PROMPT_CTA,
     { timeout: 120_000 },
   );
   await agreeToTermsIfAsked(page);

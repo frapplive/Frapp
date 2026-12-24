@@ -1,4 +1,4 @@
-import { recordPutFailure } from "./upload-record";
+import { recordPutFailure, recordUpload } from "./upload-record";
 
 /**
  * The one PUT to a Supabase Storage signed upload URL, shared by every web
@@ -133,7 +133,7 @@ export async function putSignedUpload(
   input: PutSignedUploadInput,
 ): Promise<void> {
   try {
-    await putToSignedUrl(input);
+    await recordUpload(() => putToSignedUrl(input));
   } catch (error) {
     recordPutFailure(error);
     throw error;

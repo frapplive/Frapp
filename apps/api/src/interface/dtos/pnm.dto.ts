@@ -232,6 +232,12 @@ export class CouncilChapterCountsDto {
   })
   mark_text: string | null;
 
+  @ApiProperty({
+    description:
+      'Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids.',
+  })
+  invited: boolean;
+
   @ApiProperty({ description: 'How many candidates picked it.' })
   interested: number;
 

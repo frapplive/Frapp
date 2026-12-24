@@ -1,55 +1,57 @@
 import { describe, expect, it } from "vitest";
+import { START_WORDS } from "@repo/validation";
 import { joinCardModel } from "./join-card";
-import {
-  PLAIN_PREVIEW_TITLE,
-  type InvitePreview,
-} from "@/frapp/onboarding/join/invite-preview";
+import type { InvitePreview } from "@/frapp/start/invite/invite-preview";
 
 const LIVE: InvitePreview = {
-  chapterName: "Northfield",
-  mark: "N",
-  sharer: "Marcus H.",
+  chapterName: "Kappa Tau Gamma",
+  letters: null,
+  sharer: "Casey",
   accent: "#8b8cf6",
+  members: 48,
   live: true,
-  house: { home: 30, total: 47, yours: "seat" },
 };
 
+const lettersOf = (preview: Partial<InvitePreview>) =>
+  joinCardModel({ ...LIVE, ...preview }).house?.letters;
+
 describe("joinCardModel", () => {
-  it("draws a live link's chapter colour, mark and who is home", () => {
-    expect(joinCardModel(LIVE)).toMatchObject({
-      title: "Marcus saved you a seat at Northfield",
-      line: "frapp.live · your room is waiting",
-      plain: false,
-      accent: "#8b8cf6",
-      mark: "N",
-      house: { home: 30, total: 47, yours: "seat" },
+  it("draws a live link's own house, under the words its page has", () => {
+    expect(joinCardModel(LIVE)).toEqual({
+      title: START_WORDS.invited("Casey", "Kappa Tau Gamma"),
+      line: START_WORDS.inside(48),
+      house: { accent: "#8b8cf6", letters: "KTG" },
     });
   });
 
-  it("picks text that reads on the chapter's colour", () => {
-    expect(joinCardModel({ ...LIVE, accent: "#f5f0e0" }).accentInk).toBe(
-      "#292109",
-    );
-    expect(joinCardModel({ ...LIVE, accent: "#1a1440" }).accentInk).toBe(
-      "#f5f5f5",
+  it("flies the letters the chapter goes by, Greek ones too", () => {
+    expect(lettersOf({ letters: "KTG" })).toBe("KTG");
+    expect(lettersOf({ letters: "ΚΤΓ" })).toBe("ΚΤΓ");
+  });
+
+  it("flies its initials for letters the font hasn't got, and none for those either", () => {
+    expect(lettersOf({ letters: "仮名" })).toBe("KTG");
+    expect(lettersOf({ letters: "仮名", chapterName: "仮名" })).toBe("");
+  });
+
+  it("is Frapp's gold for a chapter with no colour", () => {
+    expect(joinCardModel({ ...LIVE, accent: null }).house?.accent).toBe(
+      "#C9A227",
     );
   });
 
   it("draws a live link nobody shared as the same house", () => {
     const model = joinCardModel({ ...LIVE, sharer: null });
-    expect(model.title).toBe("There is a seat for you at Northfield");
-    expect(model.plain).toBe(false);
+    expect(model.title).toBe(START_WORDS.invitedBy("Kappa Tau Gamma"));
     expect(model.house).not.toBeNull();
   });
 
-  it("draws the empty house for a dead link or none", () => {
-    for (const preview of [{ ...LIVE, live: false }, null]) {
-      expect(joinCardModel(preview)).toMatchObject({
-        title: PLAIN_PREVIEW_TITLE,
-        plain: true,
-        mark: null,
+  it("draws Frapp's own house for a dead link or none, and names no chapter", () => {
+    for (const preview of [{ ...LIVE, live: false }, null])
+      expect(joinCardModel(preview)).toEqual({
+        title: START_WORDS.invitedToFrapp,
+        line: START_WORDS.site,
         house: null,
       });
-    }
   });
 });

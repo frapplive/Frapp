@@ -8,6 +8,7 @@ vi.mock("@/lib/notifications/push", () => ({
 
 const {
   claimLaunchJump,
+  launchFromSignIn,
   launchJumpOpen,
   readRecentChannels,
   rememberRecentChannel,
@@ -49,6 +50,20 @@ describe("claimLaunchJump (#7153)", () => {
     standAsideForTap();
     expect(launchJumpOpen(2_000)).toBe(false);
     expect(claimLaunchJump(2_000)).toBe(false);
+  });
+
+  it("is owed again by signing in, however long ago the app started", () => {
+    claimLaunchJump(2_000);
+    launchFromSignIn();
+    expect(launchJumpOpen()).toBe(true);
+    expect(claimLaunchJump()).toBe(true);
+    expect(claimLaunchJump()).toBe(false);
+  });
+
+  it("still stands aside for a tap after signing in", () => {
+    standAsideForTap();
+    launchFromSignIn();
+    expect(claimLaunchJump()).toBe(false);
   });
 });
 

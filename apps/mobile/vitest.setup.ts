@@ -255,7 +255,9 @@ vi.mock("expo-image-manipulator", () => ({
         resize: vi.fn(() => context),
         renderAsync: vi.fn().mockResolvedValue({
           saveAsync: vi.fn().mockResolvedValue({ uri: "file:///out.jpg" }),
+          release: vi.fn(),
         }),
+        release: vi.fn(),
       };
       return context;
     }),
@@ -443,7 +445,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
 
 vi.mock("expo-linking", () => ({
   useURL: vi.fn(() => null),
-  // The launch URL, read synchronously (s02 peeks it on its first render).
+  // The launch URL, read synchronously (`/join` peeks it on its first render).
   getLinkingURL: vi.fn(() => null),
   createURL: vi.fn((path: string) => `frapp://${path}`),
   parse: vi.fn(),
@@ -562,6 +564,7 @@ vi.mock("react-native-reanimated", () => {
   const entering = (config: object): object => ({
     ...config,
     duration: (ms: number) => entering({ ...config, durationMs: ms }),
+    delay: (ms: number) => entering({ ...config, delayMs: ms }),
     reduceMotion: (mode: string) =>
       entering({ ...config, reduceMotionMode: mode }),
     // Which curve it moves on is the kit's; a spec reads only that it has one.
@@ -596,8 +599,22 @@ vi.mock("react-native-reanimated", () => {
           };
         })(),
       ).current,
+    // Worked out afresh at each read, like the styles below.
+    useDerivedValue: <T>(updater: () => T) => ({ get: updater }),
     useAnimatedStyle: live,
     useAnimatedProps: live,
+    // With one thread there are no frames: it looks again at each render.
+    useAnimatedReaction: <T>(
+      prepare: () => T,
+      react: (now: T, before: T | null) => void,
+    ) => {
+      const before = React.useRef<T | null>(null);
+      React.useLayoutEffect(() => {
+        const now = prepare();
+        react(now, before.current);
+        before.current = now;
+      });
+    },
     // A spec can read what an animation was asked for (the tab bar fold).
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),
@@ -646,6 +663,8 @@ vi.mock("react-native-reanimated", () => {
     SlideInDown: entering({ animation: "SlideInDown" }),
     SlideOutDown: entering({ animation: "SlideOutDown" }),
     FadeInUp: entering({ animation: "FadeInUp" }),
+    // The first screen's picture: each part fades up into its place.
+    FadeInDown: entering({ animation: "FadeInDown" }),
     FadeOutUp: entering({ animation: "FadeOutUp" }),
     // The composer's box moving between one row and two (#7627).
     LinearTransition: entering({ animation: "LinearTransition" }),
@@ -678,6 +697,7 @@ vi.mock("expo-web-browser", () => ({
 // `undefined`, as they do in a sheet on a device, and a spec that needs a
 // screen provides them.
 vi.mock("expo-router/react-navigation", () => ({
+  NavigationContainerRefContext: React.createContext(undefined),
   NavigationContext: React.createContext(undefined),
   NavigationRouteContext: React.createContext(undefined),
   // Asks before leaving unsaved posted minutes (#4412); a no-op off a stack.

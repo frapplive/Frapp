@@ -45,8 +45,8 @@ export function readCheckoutOutcome(
  * Keyed on the status as well as the address: keyed on the address alone, a
  * stale `?checkout=success` bookmark hijacked the screen of a chapter that
  * had since lapsed, or that was already active. `returned` is narrowed to
- * `past_due` because a healthy chapter that cancels in the Portal reads back
- * `canceled` in seconds, and must get its Restart button, not a spinner.
+ * `past_due` because a chapter that reads `canceled` by then must get its
+ * Restart button, not a spinner.
  */
 export function awaitingStripe(
   outcome: CheckoutOutcome,
@@ -85,7 +85,7 @@ export function useCheckoutReturn(
   const awaiting = awaitingStripe(outcome, status);
   const [attempt, setAttempt] = useState(0);
   // Back from the Portal with no payment to wait on, what changed there (a
-  // card, the year, a cancel) comes over the same webhook, so the page reads
+  // card, the year) comes over the same webhook, so the page reads
   // again on the same budget and says nothing about it.
   const settling =
     outcome === "changed" || (outcome === "returned" && status === "active");

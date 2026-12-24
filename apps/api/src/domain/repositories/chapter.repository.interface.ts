@@ -53,7 +53,7 @@ export interface IChapterRepository {
   findCouncilBySchoolAndType(
     schoolId: string,
     councilType: CouncilType,
-  ): Promise<{ id: string } | null>;
+  ): Promise<Chapter | null>;
   /**
    * Batch PK lookup. Empty `ids` returns `[]` without querying. Result order
    * is not the request order — callers that need membership order map by id

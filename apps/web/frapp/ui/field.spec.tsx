@@ -9,6 +9,7 @@ import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
 import { InPlaceText } from "./in-place";
 import { NumberField } from "./number-field";
+import { OnHouseProvider } from "./on-house";
 import { Picker, PICKER_SEARCH_PAST } from "./picker";
 
 /**
@@ -52,7 +53,13 @@ describe("Field", () => {
         <ChipField inputRef={typed}>
           <input ref={typed} aria-label="To" />
         </ChipField>
-        <NumberField label="Points" value="5" onChange={vi.fn()} min={0} max={99} />
+        <NumberField
+          label="Points"
+          value="5"
+          onChange={vi.fn()}
+          min={0}
+          max={99}
+        />
         <CodeBoxes label="Code" length={1} value="" onChange={vi.fn()} />
         <BulletBox label="In short" value="One" onChange={vi.fn()} />
         <InPlaceText
@@ -80,7 +87,10 @@ describe("Field", () => {
     const drawn = [
       box(screen.getByLabelText("To")),
       box(screen.getByRole("textbox", { name: /^Points/ })),
-      box(screen.getByRole("textbox", { name: /^Code/ })),
+      // The code's own field lies unseen over its boxes.
+      screen
+        .getByRole("textbox", { name: /^Code/ })
+        .parentElement!.querySelector<HTMLElement>("span"),
       box(screen.getByDisplayValue("One")),
       box(inPlace),
     ];
@@ -97,7 +107,9 @@ describe("Field", () => {
         `${at}`,
       ).toHaveLength(1);
       expect(
-        classes.filter((name) => /^fr:(border-[tbxy](-|$)|rounded-[tb]-)/.test(name)),
+        classes.filter((name) =>
+          /^fr:(border-[tbxy](-|$)|rounded-[tb]-)/.test(name),
+        ),
         `${at}`,
       ).toEqual([]);
     }
@@ -141,6 +153,28 @@ describe("Field", () => {
     const input = screen.getByLabelText("Name");
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAccessibleDescription("Add your name");
+  });
+
+  it("says what is wrong in the label's place over the house, and is still called by its label", () => {
+    const box = (wrong: string | null) => (
+      <OnHouseProvider value>
+        <Field label="First name" wrong={wrong}>
+          <TextField defaultValue="Casey3" />
+        </Field>
+      </OnHouseProvider>
+    );
+    const { rerender } = render(box(null));
+    // There before its words are, which is what gets them read out.
+    expect(screen.getByRole("alert")).toBeEmptyDOMElement();
+    expect(screen.getByText("First name")).not.toHaveClass("fr:sr-only");
+    rerender(box("Letters only"));
+    expect(screen.getByRole("alert")).toHaveTextContent("Letters only");
+    expect(screen.getByText("First name")).toHaveClass("fr:sr-only");
+    const field = screen.getByRole("textbox", { name: "First name" });
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription("Letters only");
+    expect(field).toHaveClass("fr:aria-invalid:border-bad");
+    expect(field).not.toHaveClass("fr:aria-invalid:border-bad-edge");
   });
 
   it("keeps a polite live region on the page before any error, so one that appears is announced (#6682)", () => {

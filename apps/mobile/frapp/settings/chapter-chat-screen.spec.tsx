@@ -102,6 +102,7 @@ import {
   chatReportFixture as report,
 } from "@repo/hooks/chapter-chat-fixtures";
 import { AskHost } from "@/frapp/ui/ask-host";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -411,6 +412,15 @@ describe("the phone's Chapter › Chat", () => {
       state.permissionsLoaded = false;
       await draw(<ReportQueueScreen />);
       expect(screenText(tree!)).not.toContain("can't review");
+    });
+
+    it("goes back to Open when a notice opens it where it is", async () => {
+      state.reports = { open: [report()], dismissed: [] };
+      await draw(<ReportQueueScreen />);
+      await press("Dismissed");
+      expect(screenText(tree!)).not.toContain("Devin Okafor");
+      await act(async () => tellOpenedAgain());
+      expect(screenText(tree!)).toContain("Devin Okafor");
     });
 
     it("says an empty status", async () => {

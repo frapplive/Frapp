@@ -225,7 +225,7 @@ create unique index school_members_verified_email_key
 - **The onboarding step writes status `member`**: it is the table's "any other way" row. A row that exists with `pnm` or `alum` keeps that status when the person proves the address again, and `left_at` clears.
 - **Account deletion** is a trigger, `users_drop_school_rows` on `users.deleted_at`, rather than a statement in `anonymize_user`, as the other per-person tables added since November do. It deletes the person's `school_members` and code rows whichever path writes the tombstone, and no later redefinition of `anonymize_user` can drop it.
 - **Routes:** `GET /v1/schools?q=`, `GET /v1/schools/mine`, `POST /v1/schools/:id/verification` and `…/verification/confirm`, all auth only. `GET /v1/school` is the first `SchoolGuard` route.
-- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for the no-chapter page: the school of a live `school_members` row, else the one the caller's Auth-verified email proves (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
+- _(Added 2026-12-16, #7767.)_ `GET /v1/schools/mine/chapters`, auth only, lists the live chapters at the caller's school for Find your chapter, the page of an account with no chapter ([`onboarding.md` § Find your chapter](../behavior/onboarding.md#find-your-chapter)): the school of a live `school_members` row, else the one the caller's Auth-verified email proves (`school_ids_for_email`), never a suspended one. A chapter counts with an active `school_chapters` link there, or by its directory row's `university` matching the school's `directory_university` unless an officer declined or ended that link (with none live since) or it is active at another school (§ 2.4). Id, name, directory letters and member count only, most members first, at most 10; never a synthetic chapter or a council.
 
 ### 2.3 Councils
 
@@ -271,7 +271,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 - **An `nphc`-archetype chapter never pushes anything up and never has a public form,** whatever its council's model. `record_pnm_interest` and every push-up function refuse such a chapter.
 
 **Keeping archetype and kind apart.** The code doesn't do this on its own, so the build must:
-- **Hide the council archetype from chapter founders.** Every client builds its archetype list from `Object.values(ARCHETYPES)`: the web wizard (`chapter-wizard.tsx`), web Settings (`settings-org-tab.tsx`) and mobile create-chapter (`create-chapter.tsx`). Those lists filter `council` out, and council creation picks it for you.
+- **Hide the council archetype from chapter founders.** Every client's archetype list holds the chapters' own (`ArchetypeKey`): Find your chapter (`FIND_KINDS`) and Settings (`CHAPTER_TYPE_OPTIONS`). `council` is in neither, and council creation picks it for you.
 - **Refuse archetype changes that cross kinds.** `ChapterOnboardingDto.org_archetype` is a bare `@IsString()` and refuses `council` on a chapter and any chapter archetype on a council. `PatchChapterConfigDto.org_archetype` takes only an `ARCHETYPES` key, so the config PATCH refuses `council` too (#4394, 2026-12-07).
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
@@ -916,13 +916,36 @@ Winston: any IFC member can create the council, the creator picks their own role
    - The school must have no council of that type yet.
    - The council starts **unverified**. It can propose links to chapters and set itself up (`@FreeTier` routes, § 1). It sees nothing until links are accepted, and can't import grades, collect releases or grant eligibility officers until Frapp staff approve it ([who checks a council](#who-checks-a-council)), which sets `council_verified_at`.
 
-_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: [`billing.md` § What a council pays](../behavior/billing.md#what-a-council-pays). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
+_(Built 2026-11-24, #5933.)_ `POST /v1/councils` (`CouncilService`) does this, through the same `ChapterService.create` a chapter's onboarding uses rather than a `create_council` function: one seeding path, so a later fix lands once. The packs are `COUNCIL_PROFILES` in `@repo/validation` (rule 1), and each also seeds an Everyone role, as a chapter's does since 2026-11-21. The founder holds Council admin and their pick; "Something else" names a new role in the Executive board, and a name matching a seeded title picks that title. The founder accepts the Terms for the council as a chapter's founder does, and starting a council counts against the same daily ceiling as starting a chapter. A founder's second try within a day gets the council the first one made. One that stopped before anyone got in isn't listed at its school, and the next person to start that type clears it (#8895). A council's `enabled_modules` lists every chapter module as off but chat, members, announcements, the audit log and settings (`COUNCIL_MODULES_ON`), so each client's module gates hide chapter features; the routes' kinds are what lock them. Billing: [`billing.md` § What a council pays](../behavior/billing.md#what-a-council-pays). Rule 4's "the school must have no council of that type yet" is the unique index (§ 2.3).
+
+#### Asking to join
+
+A school has one council of each known type, so whoever comes second asks the first (`join_requests`, #8757). Starting a council offers it on that council's row.
+
+- Its officers who can invite are notified, and whoever started it is also emailed: in a council's first days that is one person, who may have no phone app. Both open the Directory's Invited list, where "Asked to join" comes first.
+- **Invite** sends the council's normal invite, with an invite's own limits, to the school address they proved. Officers never see the address of their account. An invite whose email doesn't send leaves the ask standing.
+- **Dismiss** puts the ask away, and the person who asked isn't told. Asking again counts after a week, so nobody is told twice by the same person in one.
+- Only someone verified at the school can list its councils or ask.
+- In PostHog, keyed by the council: `council-join-asked` and `council-join-answered`.
+
+#### Inviting a chapter that isn't on Frapp
+
+An IFC starts with most of its chapters not on Frapp, so its form would list almost nobody. A council therefore invites one by an officer's email (`council_chapter_invites`, #9071).
+
+- Invite a chapter lists the directory's chapters at the council's school that nobody has set up, after the ones on Frapp. One picked there asks for an address, and one address is asked per chapter: a new one replaces it and keeps what candidates picked.
+- The email goes once the council is approved, and again on the 3rd and 10th day while nobody has set the chapter up.
+- **Only the address decides.** Whoever signs in with it, verified, finds the invite on Find your chapter, which opens setting up that chapter. It waits there for someone already in a space on Frapp too, such as an officer of the council. The database, not the page, turns the invite into the council's ordinary invite once that account picks the chapter from the directory. A chapter typed in by hand isn't matched to it (#9075).
+- **Setting the chapter up joins nothing.** The end of set-up asks "Join {council}?", and Not now leaves the invite in Needs you.
+- Someone else setting the chapter up gets no invite, because the council never asked them. The council's row then offers its ordinary one.
+- **Candidates are held.** The council's form lists the chapter from the day it is invited. The council sees the pick at once; the chapter gets them in New when it joins, by whichever invite. Someone who withdrew or deleted their answers meanwhile isn't among them. Cancelling the invite, or the chapter saying no, drops what was held and takes the chapter off the form. Until it joins, the master list shows it as invited, with no bids to count.
+- **A chapter nobody used isn't on Frapp.** One set up and left empty (no members, no first steps, no messages) doesn't stop its real officers being invited.
+- In PostHog: `council-link` with `invite-email` and `cancel-email`, `council_chapter_invite_sent` for each email, and on the start funnel `way` `council-invite` and the step `start-join-council`.
 
 #### Who checks a council
 
 Frapp staff do, by hand, one council at a time (Paul, 2026-12-22, which settles Q4). _(Built 2026-12-22, #8756.)_
 
-- **Starting one** writes a `council_reviews` row in the same call and emails the Frapp team who started it, their title and school email, and the website or Instagram they gave. A mail that doesn't go out stays owed and a sweep sends it again: the team's until it goes, the founder's up to six times. A council nobody has answered is mailed to the team again every three days.
+- **Starting one** writes a `council_reviews` row in the same call and emails the Frapp team who started it, their title and school email, and a website or Instagram when they gave one. A mail that doesn't go out stays owed and a sweep sends it again: the team's until it goes, the founder's up to six times. A council nobody has answered is mailed to the team again every three days.
 - **The link in that email** opens `/council-review`. It works for 30 days, only for someone signed in, and never for a member of that council, who can't open it or answer it. The database keeps the token's hash, never the token. A new email that goes out replaces the last one's link.
 - **Approve** sets `council_verified_at` and `council_verified_by` in one transaction. After it, the form PNMs of every chapter whose link is already accepted are pushed up, then the founder is emailed; the sweep finishes either if it was cut short.
 - **Ask for more** emails the founder. Their answer (the council's page, or an advisor's email) sends the team a fresh link.

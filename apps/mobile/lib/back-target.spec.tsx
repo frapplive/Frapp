@@ -189,7 +189,7 @@ describe("useHoldSwipeBack", () => {
   });
 
   it("holds the outer stack too, which owns the swipe for a pushed group", () => {
-    // create-chapter sits in `(auth)`, pushed as a group over the app: the
+    // Starting a chapter sits in `(auth)`, pushed as a group over the app: the
     // root stack's swipe pops the whole group.
     const outer = { setOptions: vi.fn() };
     const { navigation, element } = stackScreen(

@@ -41,7 +41,7 @@ import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
  *
  * **Onboarding** is here for the same freeze: `(app)/_layout.tsx`
  * cannot learn about join/welcome without becoming an integrator PR, so walking
- * a member out of the tabs onto s02/s03 lives here.
+ * a member out of the tabs onto `/join` or `/welcome` lives here.
  *
  * **Badge sync** reacts to the same notification and chat
  * queries wherever they're already fetched, and needs no screen of its own

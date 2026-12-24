@@ -9,6 +9,7 @@ import {
 import { resourcesViews } from "./backwork-view";
 import { memberBirthdaysQuery } from "./calendar-birthdays";
 import { useMeetingsOn } from "./chapter-gates";
+import { councilEventsQuery } from "./use-council-events";
 import { documentFoldersQuery, documentsQuery } from "./use-documents";
 import { eventTypesQuery } from "./use-event-types";
 import { eventQuery, eventsQuery } from "./use-events";
@@ -60,13 +61,16 @@ export const PLACE_READS: Readonly<
 > = {
   messages: () => [],
   chapterSettings: () => [],
-  calendar: ({ client, chapterId, meetingsOn }) => [
-    one(eventsQuery(client, chapterId)),
-    one(tasksQuery(client, chapterId)),
-    one(eventTypesQuery(client, chapterId)),
-    one(memberBirthdaysQuery(client, chapterId)),
-    ...(meetingsOn ? [one(meetingsQuery(client, chapterId))] : []),
-  ],
+  calendar: ({ client, chapterId, access, meetingsOn }) =>
+    access.kind === "council"
+      ? [one(councilEventsQuery(client, chapterId))]
+      : [
+          one(eventsQuery(client, chapterId)),
+          one(tasksQuery(client, chapterId)),
+          one(eventTypesQuery(client, chapterId)),
+          one(memberBirthdaysQuery(client, chapterId)),
+          ...(meetingsOn ? [one(meetingsQuery(client, chapterId))] : []),
+        ],
   resources: ({ client, chapterId, access }) =>
     resourcesViews(access).includes("documents")
       ? [

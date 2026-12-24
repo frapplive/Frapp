@@ -52,19 +52,19 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // on to Messages; the sidebar beside it is the way anywhere else.
   "/[...missing]":
     "Any address no page answers: the not-found page, inside the shell.",
-  // Start a council (3H step 3, #7695): outside the shell, since a founder
-  // may have no chapter yet (`app/(frapp)/(standalone)/layout.tsx`). Its
-  // own pane's X goes back to Messages, or to joining with no space.
+  // Starting a council (#8757): outside the shell, since a founder may have
+  // no chapter yet. Back on its first step goes to Messages, or to joining
+  // with no space.
   "/start-council":
-    "Start a council, a short form outside the shell with its own close.",
+    "Starting a council, before the app, with Back on each step until it opens.",
   // Joining (Cutover 4.2, #6560): before the app, outside the shell. The
   // invite's house goes forward by signing in, Open <chapter> or a pasted
   // link; with no chapter there is nowhere back to.
   "/join": "Joining from an invite, before the app, with no shell around it.",
   // The steps after a join: each goes forward to the chapter's channel.
-  "/welcome": "Your room and the front door, which lead into the chapter.",
+  "/welcome": "The name step, which leads into the chapter.",
   // Founding a chapter (Cutover 4.4, #6562): before the app, outside the
-  // shell. Find your chapter goes back to joining (Paste a link); the
+  // shell. The
   // colour step goes Back to Find; once the chapter is open every step
   // leads into it.
   "/found":

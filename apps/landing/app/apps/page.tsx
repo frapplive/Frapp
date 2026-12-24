@@ -1,15 +1,24 @@
 import type { Metadata } from "next";
-import { AppsGlows, DevicePair, DeviceStage } from "../../components/site/devices";
-import { AndroidCredit, PLATFORM_ICONS } from "../../components/site/platform-icons";
+import {
+  AppsGlows,
+  DevicePair,
+  DeviceStage,
+} from "../../components/site/devices";
+import {
+  AndroidCredit,
+  AndroidIcon,
+  PLATFORM_ICONS,
+} from "../../components/site/platform-icons";
 import { SiteShell } from "../../components/site/site-shell";
-import { WaitlistForm } from "../../components/site/waitlist-form";
+import { StartLink } from "../../components/site/start-link";
+import { landingAuthUrls } from "../../lib/auth-urls";
 import { routeMetadata } from "../../lib/route-metadata";
 import { PLATFORMS } from "../../lib/site";
 
 export const metadata: Metadata = routeMetadata({
-  title: "Frapp apps for iPhone, Android, Mac, Windows and the web",
+  title: "Frapp apps for iPhone, Mac, Windows and the web",
   description:
-    "Frapp, the chapter app for fraternities and sororities, on iPhone, Android, Mac, Windows and the web. The same chapter on all of them.",
+    "Frapp, the chapter app for fraternities and sororities, on iPhone, Mac, Windows and the web, with Android on the way. The same chapter on all of them.",
   path: "/apps",
 });
 
@@ -25,9 +34,9 @@ export default function AppsPage() {
         <h1 className="d" id="apps-title">
           Phone, computer and web.
         </h1>
-        <p className="page-lead">The same chapter on all of them. Sign in once and it is all there.</p>
+        <p className="page-lead">The same chapter on all of them.</p>
         <div className="feature-join">
-          <WaitlistForm surface="hero" />
+          <StartLink href={landingAuthUrls().startUrl} surface="hero" />
         </div>
       </section>
 
@@ -49,6 +58,13 @@ export default function AppsPage() {
               </li>
             );
           })}
+          <li>
+            <AndroidIcon size={26} />
+            <span>
+              Android
+              <small>On the way</small>
+            </span>
+          </li>
         </ul>
         <AndroidCredit />
       </section>

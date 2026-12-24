@@ -9,8 +9,8 @@ import { FrappClientProvider } from "@repo/hooks";
 /** The big screen and what its code opens in a browser (#8909). */
 const api = vi.hoisted(() => ({ GET: vi.fn(), POST: vi.fn() }));
 const session = vi.hoisted(() => ({ state: "signed-out" }));
-vi.mock("../../onboarding/join/join-session", () => ({
-  useJoinSession: () => session,
+vi.mock("../../start/use-start-session", () => ({
+  useStartSession: () => session,
 }));
 
 const { CodeScreen } = await import("./code-screen");

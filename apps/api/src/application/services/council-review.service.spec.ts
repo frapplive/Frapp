@@ -95,6 +95,22 @@ const codeFrom = (refused: Promise<unknown>) =>
   );
 
 describe('CouncilReviewService', () => {
+  it.each([
+    ['what its founder said is kept', { started_title: 'President' }, [], true],
+    ['it was approved', { status: 'approved' }, [], true],
+    ['it asked a chapter to join', {}, [{ chapter_id: 'invited' }], true],
+    ['nobody finished making it', {}, [], false],
+  ])('a council was started: %s', async (_why, review, links, started) => {
+    const { service, reviews, affiliations } = setup();
+    reviews.find.mockResolvedValue({
+      status: 'waiting',
+      started_title: null,
+      ...review,
+    });
+    affiliations.findLiveLinksForCouncil.mockResolvedValue(links);
+    await expect(service.wasStarted(COUNCIL)).resolves.toBe(started);
+  });
+
   describe('a council starts', () => {
     it('keeps what the founder said, then emails the team a link only its hash is kept of', async () => {
       const { service, reviews, email } = setup();
@@ -197,6 +213,9 @@ describe('CouncilReviewService', () => {
           to: 'jreyes@northfield.edu',
           decision: 'approve',
           invitesSent: 21,
+          councilUrl: expect.stringMatching(
+            new RegExp(`/\\?space=${COUNCIL}$`),
+          ) as string,
         }),
       );
       expect(reviews.settleMail).toHaveBeenCalledWith(

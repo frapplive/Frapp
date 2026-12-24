@@ -13,7 +13,10 @@ jest.mock('../request-context-cache', () => ({
 const CHAPTER = 'chapter-1';
 const ROW = { id: 'row-1', chapter_id: CHAPTER, stripped_member_ids: [] };
 
-/** Answers every query and RPC with `ROW`, whatever the chain. */
+/**
+ * Answers every query and RPC with `ROW`, whatever the chain, and says no
+ * chapter was used, since only an unused one is deleted.
+ */
 function fakeSupabase(): FrappSupabaseClient {
   const answer = () => Promise.resolve({ data: ROW, error: null });
   const chain: Record<string, unknown> = {};
@@ -38,7 +41,10 @@ function fakeSupabase(): FrappSupabaseClient {
   ) => answer().then(resolve, reject);
   return {
     from: () => chain,
-    rpc: () => answer(),
+    rpc: (name: string) =>
+      name === 'chapter_was_used'
+        ? Promise.resolve({ data: false, error: null })
+        : answer(),
   } as unknown as FrappSupabaseClient;
 }
 

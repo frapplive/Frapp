@@ -41,25 +41,12 @@ export const DASHBOARD_ROUTES = [
 
 /**
  * The pre-auth routes, which need their own suite rather than a place in the
- * list above.
+ * list above: the floor suite asserts each route did **not** end up on
+ * `/sign-in`, and for these that is backwards, so each carries the URL it lands
+ * on. What a signed-out visitor sees is what the sessionless harness draws.
  *
- * `responsive-floor.spec.ts` asserts each route did **not** end up on
- * `/sign-in` — the guard that stops a regressed `SUPABASE_AUTH_BYPASS` from
- * turning all sixteen tests into green measurements of the sign-in card. For a
- * pre-auth route that assertion is backwards, so these carry their own
- * expected URL each.
- *
- * They are also the routes the sessionless harness renders **correctly**,
- * which is the opposite of its usual limitation: roughly ten of the sixteen
- * above render a 160–256px empty-state card because there is no active
- * chapter, while these four are exactly what a signed-out visitor sees.
- *
- * **`/join` is deliberately absent and is not covered.** `proxy.ts` gates
- * it, and the page itself calls `getLiveSessionUser()` and
- * redirects to `/sign-in?redirectTo=/join` when there is no session — so a
- * sessionless harness can only ever measure the redirect target. Covering it
- * needs a seeded session, which `README.md` in this directory already scopes
- * as its own piece of work. Its 375px measurement is by hand for now.
+ * `/join`, `/found` and `/welcome` need a session (`README.md` in this
+ * directory).
  */
 export const PRE_AUTH_ROUTES = [
   // `/` is a gate since 2026-11-05: signed out, it redirects to the form.

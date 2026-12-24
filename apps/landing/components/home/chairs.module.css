@@ -1,0 +1,25 @@
+.chairs {
+  position: relative;
+  z-index: 2;
+  max-width: 1280px;
+  margin: 44px auto 0;
+}
+.chairs svg {
+  width: 100%;
+  height: auto;
+}
+.chairs .narrow {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .chairs {
+    margin: 34px -8px 0;
+  }
+  .chairs .wide {
+    display: none;
+  }
+  .chairs .narrow {
+    display: block;
+  }
+}

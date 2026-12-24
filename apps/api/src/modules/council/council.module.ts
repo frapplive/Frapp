@@ -6,6 +6,7 @@ import { CouncilOfficerService } from '../../application/services/council-office
 import { CouncilReviewService } from '../../application/services/council-review.service';
 import { CouncilSchoolService } from '../../application/services/council-school.service';
 import { CouncilService } from '../../application/services/council.service';
+import { JoinRequestService } from '../../application/services/join-request.service';
 import { CouncilReviewEmailSweepService } from '../../application/workers/council-review-email-sweep.service';
 import { CouncilSchoolEmailSweepService } from '../../application/workers/council-school-email-sweep.service';
 import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
@@ -13,10 +14,12 @@ import { SupabaseCouncilEventRepository } from '../../infrastructure/supabase/re
 import { SupabaseCouncilOfficerRepository } from '../../infrastructure/supabase/repositories/supabase-council-officer.repository';
 import { SupabaseCouncilReviewRepository } from '../../infrastructure/supabase/repositories/supabase-council-review.repository';
 import { SupabaseCouncilSchoolShareRepository } from '../../infrastructure/supabase/repositories/supabase-council-school-share.repository';
+import { SupabaseJoinRequestRepository } from '../../infrastructure/supabase/repositories/supabase-join-request.repository';
 import {
   CouncilController,
   CouncilReviewsController,
   CouncilsController,
+  SchoolCouncilsController,
 } from '../../interface/controllers/council.controller';
 import {
   ChapterCouncilEventController,
@@ -38,12 +41,15 @@ import { COUNCIL_EVENT_REPOSITORY } from '#domain/repositories/council-event.rep
 import { COUNCIL_OFFICER_REPOSITORY } from '#domain/repositories/council-officer.repository.interface';
 import { COUNCIL_REVIEW_REPOSITORY } from '#domain/repositories/council-review.repository.interface';
 import { COUNCIL_SCHOOL_SHARE_REPOSITORY } from '#domain/repositories/council-school-share.repository.interface';
+import { JOIN_REQUEST_REPOSITORY } from '#domain/repositories/join-request.repository.interface';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { EmailModule } from '../email/email.module';
 import { InterestFormModule } from '../interest-form/interest-form.module';
+import { InviteModule } from '../invite/invite.module';
 import { MemberModule } from '../member/member.module';
+import { NotificationModule } from '../notification/notification.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { SchoolModule } from '../school/school.module';
 
@@ -53,7 +59,8 @@ import { SchoolModule } from '../school/school.module';
  * check-in (#8909), and its chapters' officers (#8921). A council is a `chapters` row seeded through
  * `ChapterModule`'s `ChapterService`; `SchoolModule` → the founder's school
  * membership; `InterestFormModule` → an approved council's chapters push
- * their form candidates up; `MemberModule` → its officers' names and titles.
+ * their form candidates up; `MemberModule` → its officers' names and titles;
+ * `InviteModule` → someone who asked to join gets the normal invite (#8757).
  */
 @Module({
   imports: [
@@ -62,7 +69,9 @@ import { SchoolModule } from '../school/school.module';
     ChapterModule,
     EmailModule,
     InterestFormModule,
+    InviteModule,
     MemberModule,
+    NotificationModule,
     RbacModule,
     SchoolModule,
   ],
@@ -78,6 +87,7 @@ import { SchoolModule } from '../school/school.module';
     CouncilCheckInController,
     CouncilOfficersController,
     ChapterCouncilOfficersController,
+    SchoolCouncilsController,
   ],
   providers: [
     AuthSyncInterceptor,
@@ -101,6 +111,11 @@ import { SchoolModule } from '../school/school.module';
     {
       provide: COUNCIL_SCHOOL_SHARE_REPOSITORY,
       useClass: SupabaseCouncilSchoolShareRepository,
+    },
+    JoinRequestService,
+    {
+      provide: JOIN_REQUEST_REPOSITORY,
+      useClass: SupabaseJoinRequestRepository,
     },
     {
       provide: COUNCIL_REVIEW_REPOSITORY,

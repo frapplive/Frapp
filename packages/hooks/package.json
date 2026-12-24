@@ -20,6 +20,7 @@
     "@repo/chat-core": "*",
     "@repo/color": "*",
     "@repo/formatting": "*",
+    "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",

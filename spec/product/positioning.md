@@ -55,7 +55,7 @@ _Changed 2026-12-23 (Paul): this section was "Free tier (the wedge)", a free pro
 
 One plan for the whole chapter, with everything in it, Frapp Intelligence included. It is called Frapp Pro so another tier can be added later (Paul, 2026-12-23).
 
-- **$39 a month, or $390 a year, per chapter, USD, flat.** One price however many members it has. The year costs ten months and covers all twelve, the summer included. A chapter paying monthly can take June and July off instead: no charge, chat only, and it comes back by itself on August 1. The new site ([#8871](https://github.com/frapplive/Frapp/issues/8871)) states the same numbers, and moving them means moving the site in the same change. _(Was $149 a month until 2026-12-22.)_
+- **$39 a month, or $390 a year, per chapter, USD, flat.** One price however many members it has. The year costs ten months and covers all twelve, the summer included. A chapter paying monthly can take June and July off instead: no charge, chat only, and it comes back by itself on August 1. The marketing site states the same numbers, so a change here changes it there too: the prices and the free date are in [`lib/site.ts`](../../apps/landing/lib/site.ts), and the summer off and what a chapter keeps are in [`components/pricing/`](../../apps/landing/components/pricing/). _(Was $149 a month until 2026-12-22.)_
 - **A council that runs recruitment pays $99 a month, or $990 a year**, for Frapp Council. One that doesn't pays a chapter's price for Frapp Pro (Paul, 2026-12-23). What a council gets free: [`billing.md`](../behavior/billing.md#what-a-council-pays).
 - Frapp Intelligence past everyday use is an optional top-up whose price isn't set.
 - The flatness is load-bearing in the code, not only in the positioning: per-seat billing, quantity tiers and per-chapter price variation are code changes, not a different Stripe Price. Why: [`billing.md` § The chapter subscription](../behavior/billing.md#the-chapter-subscription).
@@ -77,9 +77,9 @@ Officer changes (dues, modules, roles) post into a `#chapter-audit` system chann
 
 ## Officer onboarding with directory autofill
 
-The first-officer flow is school search → chapter search → archetype confirm → invite members. A new officer types something like "Sigma Phi Epsilon @ UCLA" and the wizard autofills chapter identity (Greek letters, designation, school short, founded year, default colors) from a curated Greek-life directory. Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
+Whoever starts a chapter searches for it, picks its color and logo, gives their name, and shares its link. Typing something like "Sigma Phi Epsilon UCLA" finds it in a curated Greek-life directory, which fills in the chapter's identity (Greek letters, designation, school short, founded year, default colors). Target: under 90 seconds from signup to a chapter the officer can use, for a chapter that exists in the directory. Subsequent ops setup (enabling paid modules, configuring dues, setting workflows) is optional and surfaced as inline nudges rather than a mandatory gate.
 
-**The wizard finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
+**Starting a chapter finishes on chat.** A new chapter has everything and nothing to pay yet, so checkout is not on the path ([`billing.md` § What a chapter pays](../behavior/billing.md#what-a-chapter-pays)). The paired `activation-first-chat-message` milestone in [`../behavior/observability.md`](../behavior/observability.md) measures the first human message.
 
 ## Full chapter theming
 

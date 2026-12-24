@@ -174,7 +174,7 @@ Next inlines only `NEXT_PUBLIC_*` names into a bundle, so web and landing need t
 | ------------------------------------- | -------------------------------------------------------------- | ---------------------- | -------- |
 | `NEXT_PUBLIC_SUPABASE_URL`            | `${SUPABASE_URL}`                                              | apps/web               | ✅       |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`       | `${SUPABASE_ANON_KEY}`                                         | apps/web               | ✅       |
-| `NEXT_PUBLIC_API_URL`                 | `${API_URL}`                                                   | apps/web, apps/landing | ✅       |
+| `NEXT_PUBLIC_API_URL`                 | `${API_URL}`                                                   | apps/web               | ✅       |
 | `NEXT_PUBLIC_APP_URL`                 | `${APP_URL}`                                                   | apps/landing           | ✅       |
 | `NEXT_PUBLIC_SENTRY_DSN`              | _(literal DSN — see below, **not** a `${…}` reference)_        | apps/web               | ❌       |
 | `NEXT_PUBLIC_LANDING_SENTRY_DSN`      | _(literal DSN — `frapp-landing`, **not** a `${…}` reference)_  | apps/landing           | ❌       |
@@ -233,7 +233,6 @@ A production build fails unless the API and Supabase addresses are production's 
 | Variable | Need | What it does, and its trap |
 | --- | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | required | The dashboard its buttons open. A production build fails unless it is production's |
-| `NEXT_PUBLIC_API_URL` | required | The same rule |
 | `NEXT_PUBLIC_LANDING_SENTRY_DSN` | optional | The `frapp-landing` project's DSN. It has its own name so landing can't report into web's project |
 | `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | optional | 0 to 1, default 0.1 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | optional | As web |

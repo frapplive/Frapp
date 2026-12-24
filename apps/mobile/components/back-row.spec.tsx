@@ -58,18 +58,17 @@ describe("BackRow (#3022)", () => {
 });
 
 /**
- * Sign-in, join, setup and the chapter picker draw the same row, in house
- * gold (there is no chapter in `(auth)`), stepping back inside their own
- * route rather than opening a tab.
+ * Outside a chapter the same row is in house gold, stepping back inside its
+ * own route rather than opening a tab.
  */
-describe("BackRow in (auth)", () => {
+describe("BackRow outside a chapter", () => {
   const pressable = (tree: ReactTestRenderer) =>
     tree.root.findByType("Pressable" as unknown as React.ElementType);
 
   it("draws in house gold when asked, whatever the chapter's accent", () => {
     const tree = render(<BackRow house label="Back" onPress={vi.fn()} />);
 
-    // `gold.askText`, the board's `‹ Back` gold on s02, not the purple mock.
+    // `gold.askText`, the board's `‹ Back` gold, not the purple mock.
     expect(labelText(tree).props.children).toBe("Back");
     expect(arrowColor(tree)).toBe("#F4CB63");
   });

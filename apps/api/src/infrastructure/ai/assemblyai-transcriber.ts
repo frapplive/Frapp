@@ -56,8 +56,10 @@ interface AssemblyAiTranscript {
  * are AssemblyAI's documented ones as the 2026-11-11 research and its search
  * results give them; no key exists yet to call it with. Confirm them, and the
  * `universal-3-5-pro` model id, in the bake-off before any chapter's audio is
- * sent. **Model training must be switched off on the AssemblyAI account
- * first**: it is on by default, and only a paid account can turn it off.
+ * sent. **Model training must stay switched off on the AssemblyAI account**:
+ * it is on by default, and only a paid account can turn it off. Paul turned it
+ * off on 2026-12-23, which covers only what is sent from then on, and the
+ * privacy policy says so.
  *
  * No text from AssemblyAI is put on an error: its error string can name the
  * file's link, which is a secret while it lasts.

@@ -49,7 +49,7 @@ export type CouncilLinkSide = (typeof COUNCIL_LINK_SIDES)[number];
  * accept any chapter at its school that asks; the map only decides which
  * chapters it's offered and which councils a chapter is offered.
  */
-export const COUNCIL_LINK_OFFERS: Readonly<
+const COUNCIL_LINK_OFFERS: Readonly<
   Record<CouncilType, readonly string[] | null>
 > = {
   ifc: ["ifc", "colony"],
@@ -153,15 +153,26 @@ export const COUNCIL_CHAPTERS_COPY = {
   reinstate: "Reinstate",
   remove: "Remove from council",
   cancelInvite: "Cancel invite",
+  /** Inviting a chapter that isn't on Frapp yet, by an officer's email (#9071). */
+  inviteTitle: (name: string) => `Invite ${name}`,
+  officerEmail: "Officer's email",
+  sendInvite: "Invite",
+  changeEmail: "Change email",
+  /** Why Invite is grey. */
+  emailNeeded: "Email needed",
+  emailUnchanged: "Nothing changed",
   noAccess: "Only your council's members can see its chapters.",
   loadFailedTitle: "Couldn't load your chapters",
+  invitesFailedTitle: "Couldn't load your invites",
   actionFailed: "Couldn't update that chapter.",
   inviteFailed: "Couldn't invite that chapter.",
   candidatesFailed: "Couldn't load your school's chapters.",
+  candidatesMissing: "Some chapters didn't load.",
   candidatesLoading: "Loading chapters",
   findChapter: "Find a chapter",
   offered: "Suggested",
   others: "Other chapters at your school",
+  notOnFrapp: "Not on Frapp yet",
   rowActions: (name: string) => `Actions for ${name}`,
   suspendTitle: (name: string) => `Suspend ${name}?`,
   removeTitle: (name: string) => `Remove ${name} from the council?`,

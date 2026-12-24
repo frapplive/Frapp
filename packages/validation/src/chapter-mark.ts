@@ -117,6 +117,29 @@ export function chapterInitials(name: string | null | undefined): string {
     .join("");
 }
 
+/** Words that give an organization's name none of its letters. */
+const UNLETTERED = new Set(["a", "and", "at", "for", "of", "the", "&"]);
+
+/** Past these it is mostly the chapter's own name, after its organization's ("Kappa Tau Gamma Epsilon Chi"). */
+const FLAG_LETTERS = 3;
+
+/**
+ * An organization's letters as its flag has them, one for each word:
+ * "Kappa Tau Gamma" flies KTG, where the small square of a mark has room for
+ * two (`chapterInitials`, which this is for a name of one word).
+ */
+export function flagLetters(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((word) => word && !UNLETTERED.has(word.toLowerCase()));
+  if (words.length < 2) return chapterInitials(words[0] ?? name);
+  return words
+    .slice(0, FLAG_LETTERS)
+    .map((word) => Array.from(word)[0]!.toUpperCase())
+    .join("");
+}
+
 /** The whole precedence, for a surface that always fills the slot. */
 export function resolveChapterMark(input: {
   logoUrl?: string | null;

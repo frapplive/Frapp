@@ -1,57 +1,41 @@
 import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { Row } from '@repo/observability';
-import { isQuietEvent } from '#domain/constants/quiet-features';
+import {
+  cleanFacts,
+  isCode,
+  isQuietEvent,
+  isQuietRow,
+  isWord,
+  type ClientRow,
+  type Facts,
+  type RecordFact,
+  type Row,
+} from '@repo/observability';
 import type { LakeChapterWeek, LakeState } from '#domain/entities';
 import { readDeployedCommit } from './deployed-commit';
 import { pseudonymizeChapterId, pseudonymizeUserId } from './pseudonyms';
 import { reportCaughtFailure } from './report-caught-failure';
-import { currentTrips, type Facts, type RowWho } from './request-trips';
+import { currentTrips, type RowWho } from './request-trips';
 
 /**
- * The API's records of what happened: one row per request, scheduled run and
- * named event, written to stdout, which Google's log keeps
- * (`spec/behavior/observability.md` § Records).
+ * The records of what happened: one row per request, scheduled run and named
+ * event, and the rows the apps send, written to stdout, which Google's log
+ * keeps (`spec/behavior/observability.md` § Records).
  */
 
-/** Off until the new privacy page is live; the pull request that puts it live turns this on. */
+/** Off until a deleted account's rows have been seen to leave the lake (#8969). The Privacy Policy is live. */
 const MEMBERS_CARRY_A_PERSON: boolean = false;
 
-/** A row before it is known what it may say. */
+/** A row before it is known what it may say. The API's own gets its id and its time here. */
 export type NewRow = Omit<
   Row,
   'id' | 'at' | 'kind' | 'person' | 'chapter' | 'api_commit' | 'facts'
 > &
+  Partial<Pick<Row, 'id' | 'at'>> &
   (
-    | { kind: 'fact'; facts?: Facts }
+    | { kind: ClientRow['kind']; facts?: Facts }
     | { kind: 'request' | 'job'; facts?: Record<string, Facts> }
   );
-
-/**
- * A short closed word, or a prompt with its version (`minutes.draft@v3`):
- * nothing a sentence, an email, a phone number or an address fits.
- */
-const WORD = /^[a-z][\w.:-]{0,39}(?:@v\d{1,4})?$/i;
-/** A refusal's code, a catch's site or a place in our source (`thrownAt`). */
-const CODE = /^[\w$.:-]{1,120}$/;
-const UUID_WITHIN = /[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}/i;
-const fits = (shape: RegExp, value: unknown): value is string =>
-  typeof value === 'string' && shape.test(value) && !UUID_WITHIN.test(value);
-
-/** Past this many facts, a client is filling a row on purpose. */
-const MAX_FACTS = 40;
-
-/** What may be kept of `facts`: numbers, yes or no, and short closed words. */
-function cleanFacts(facts: Readonly<Record<string, unknown>>): Facts {
-  const kept = Object.entries(facts).filter(
-    (entry): entry is [string, Facts[string]] =>
-      fits(WORD, entry[0]) &&
-      (Number.isFinite(entry[1]) ||
-        typeof entry[1] === 'boolean' ||
-        fits(WORD, entry[1])),
-  );
-  return Object.fromEntries(kept.slice(0, MAX_FACTS));
-}
 
 /** Who may not be recorded, and whose rows name them now (`RecordingRulesService`). */
 export interface RecordingRules {
@@ -66,6 +50,7 @@ export function setRecordingRules(next: RecordingRules | undefined): void {
 }
 
 /**
+/**
  * Whether nothing may be recorded about `who`: their chapter turned recording
  * off, or, where no chapter is named, every chapter of the person did.
  */
@@ -76,15 +61,18 @@ export function isRecordingOff(who: RowWho): boolean {
 }
 
 /**
- * The one place that decides what a row may say, and whether it is written,
- * for every row but the nightly count's (`NightRow`).
+ * The one place that decides what a row may say, and whether it is written:
+ * the API's own, and every one an app sends. Only the nightly count's
+ * (`NightRow`) go by it.
  *
  *  - Recording is off for whoever it is about ({@link isRecordingOff}): null.
- *  - A quiet feature (`quiet-features.ts`): the chapter, what happened and how
- *    it ended, on that day. No facts, app or time, because each narrows down
- *    who it was.
+ *  - A quiet feature (`quiet-features.ts` in `@repo/observability`): the
+ *    chapter, what happened and how it ended, on the day it got here. No facts,
+ *    app or time, because each narrows down who it was. An app's row can come
+ *    days late, and which days would say whose phone had been off.
  *  - One of the team's own accounts: everything, with the person's code.
- *  - Anyone else: nothing that leads to the person.
+ *  - Anyone else: nothing that leads to the person, nor to another of their
+ *    rows.
  *
  * A quiet event told by a request that isn't quiet (an invite redeemed by a
  * prospect) is left out altogether: beside that request's own row it would say
@@ -101,47 +89,51 @@ export function allowedRow(
   if (isRecordingOff(who)) return null;
   const userId = who.userId?.toLowerCase();
   const chapterId = who.chapterId?.toLowerCase();
-  const at = new Date().toISOString();
+  const now = new Date().toISOString();
   const base: Row = {
-    id: randomUUID(),
-    at,
+    id: row.id ?? randomUUID(),
+    at: row.at ?? now,
     kind: row.kind,
     name: row.name,
     outcome: row.outcome,
-    code: fits(CODE, row.code) ? row.code : undefined,
+    code: isCode(row.code) ? row.code : undefined,
     chapter: rules && pseudonymizeChapterId(chapterId),
   };
-  const quietEvent = row.kind === 'fact' && isQuietEvent(row.name, row.facts);
-  const elsewhere = who.quiet === false;
-  if (quietEvent && elsewhere) return null;
-  if (who.quiet || quietEvent) {
-    return { ...base, at: `${at.slice(0, 10)}T00:00:00.000Z` };
+  if (who.quiet || isQuietRow(row)) {
+    if (who.quiet === false) return null;
+    return { ...base, at: `${now.slice(0, 10)}T00:00:00.000Z` };
   }
   const facts =
-    row.kind === 'fact' || !elsewhere
-      ? row.facts
-      : Object.fromEntries(
+    row.kind === 'request' && who.quiet === false
+      ? Object.fromEntries(
           Object.entries(row.facts ?? {}).filter(
             ([name, fact]) => !isQuietEvent(name, fact),
           ),
-        );
+        )
+      : row.facts;
   const nameless: Row = {
     ...base,
     ms: row.ms,
     app: row.app,
     platform: row.platform,
     version: row.version,
+    update_id: row.update_id,
+    screen: row.screen,
     api_commit: readDeployedCommit(),
     facts:
       facts && Object.keys(facts).length > 0
         ? JSON.stringify(facts)
         : undefined,
   };
-  const named = rules && (membersCarryAPerson || rules.team.has(userId ?? ''));
-  if (!named) return nameless;
+  const team = userId ? rules?.team.has(userId) : undefined;
+  if (!rules || !(membersCarryAPerson || team)) return nameless;
   return {
     ...nameless,
     person: pseudonymizeUserId(userId),
+    team,
+    visit: row.visit,
+    seq: row.seq,
+    target: row.target,
     request_id: row.request_id,
     sentry_id: row.sentry_id,
   };
@@ -171,17 +163,23 @@ export function neverFails(step: () => void): void {
   }
 }
 
-/** A row as the marked line that is copied out of the log. */
-const lineOf = (row: Row) =>
-  `${JSON.stringify({ lake: 1, rows: JSON.stringify([row]) })}\n`;
-
 /** Bytes waiting in this process because the log reader is behind. */
 const MAX_BACKLOG_BYTES = 1_000_000;
+
+const isBehind = (): boolean =>
+  process.stdout.writableLength > MAX_BACKLOG_BYTES;
+
+/**
+ * A row as the marked line that is copied out of the log. One row a line: what
+ * holds several says that one person sent them.
+ */
+const lineOf = (row: Row): string =>
+  `${JSON.stringify({ lake: 1, rows: JSON.stringify([row]) })}\n`;
 
 /** Writes one row as a marked line, or drops it when stdout is far behind. */
 export function writeRow(row: NewRow, who: RowWho): void {
   neverFails(() => {
-    if (process.stdout.writableLength > MAX_BACKLOG_BYTES) return;
+    if (isBehind()) return;
     const allowed = allowedRow(row, who);
     if (allowed) process.stdout.write(lineOf(allowed));
   });
@@ -225,42 +223,40 @@ export function writeNightRow({ facts, ...row }: NightRow): Promise<void> {
   });
 }
 
-type Trusted = string & { readonly trusted: true };
-
 /**
- * For a word our own code picks although its type is only `string`: `record()`
- * takes it on trust, and only the writer's own check is left to drop it.
+ * Writes the rows an app sent. False when they should come again later: stdout
+ * is far behind or gone, or it isn't known yet who turned recording off. A row
+ * that can't be written is left out by itself.
  */
-export const trustedWord = (value: string | undefined) =>
-  value as Trusted | undefined;
-
-/**
- * Refuses a plain `string`, and one built from another (`x-${string}`), which
- * could hold anything a member typed. `{}` fits only a record whose keys are
- * open, which is what tells such a type from a list of words.
- */
-type ClosedWord<V> = V extends Trusted
-  ? V
-  : V extends string
-    ? Record<never, never> extends Record<V, 1>
-      ? never
-      : V
-    : V;
-type Closed<F> = { [K in keyof F]: ClosedWord<F[K]> };
+export async function writeRows(
+  entries: readonly { row: NewRow; who: RowWho }[],
+): Promise<boolean> {
+  if (!rules || isBehind()) return false;
+  const lines: string[] = [];
+  for (const { row, who } of entries) {
+    neverFails(() => {
+      const allowed = allowedRow(row, who);
+      if (allowed) lines.push(lineOf(allowed));
+    });
+  }
+  if (lines.length === 0) return true;
+  return new Promise((resolve) => {
+    try {
+      process.stdout.write(lines.join(''), (error) => resolve(!error));
+    } catch {
+      resolve(false);
+    }
+  });
+}
 
 /**
  * Adds something only this feature knows, in one line. Inside a request or a
  * job it lands on that row, under `name`; after its row is written, outside
  * both, or when the name is already taken there, it is a row of its own.
  */
-export function record<
-  const N extends string,
-  const F extends Readonly<
-    Record<string, string | number | boolean | undefined>
-  >,
->(name: N & ClosedWord<N>, facts: F & Closed<F>): void {
+export const record: RecordFact = (name, facts) => {
   neverFails(() => {
-    if (!fits(WORD, name)) return;
+    if (!isWord(name)) return;
     const row = currentTrips()?.row;
     const kept = cleanFacts(facts);
     if (row && !row.written && !(name in row.facts)) {
@@ -269,7 +265,7 @@ export function record<
     }
     writeRow({ kind: 'fact', name, facts: kept }, row?.about?.() ?? {});
   });
-}
+};
 
 /** The row of a named event (`AnalyticsService`), about whoever `who` says. */
 export function recordEvent(
@@ -282,7 +278,7 @@ export function recordEvent(
   },
 ): void {
   neverFails(() => {
-    if (!fits(WORD, name)) return;
+    if (!isWord(name)) return;
     writeRow(
       {
         kind: 'fact',

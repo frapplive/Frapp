@@ -7,8 +7,9 @@ import {
   notificationLook,
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
+import type { NotificationRow } from "@repo/hooks/use-notification-list";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
-import { entryAddress } from "./bell";
+import { openEntry } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
 import {
@@ -18,6 +19,7 @@ import {
   COUNCIL_CHAPTERS_COPY,
   hasCouncilChapters,
   hasShellPlace,
+  setupLinesFor,
   SUGGESTION_WORDS,
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
@@ -227,6 +229,14 @@ describe("a council's space", () => {
     }
   });
 
+  it("opens a council's setup list, which its founder is offered (#8757)", () => {
+    expect(
+      setupLinesFor(["*"], {}, { kind: "council" }).length,
+    ).toBeGreaterThan(0);
+    expect(COUNCIL_ROUTES).toContain(PAGE_PATHS.setup);
+    expect(COUNCIL_ONLY_ROUTES).not.toContain(PAGE_PATHS.setup);
+  });
+
   it("opens a council's Chapters, which the gate serves a council only (#7695)", () => {
     const access = {
       permissions: ["members:view"],
@@ -292,6 +302,11 @@ describe("the notifications panel's pages, by kind", () => {
     other: null,
   };
 
+  const entryAddress = (row: NotificationRow) => {
+    const go = vi.fn<(address: string) => void>();
+    openEntry(row, "open", go);
+    return go.mock.lastCall?.[0] ?? null;
+  };
   /** A notice of each kind that names nothing finer than its page. */
   const screen = (name: string) => ({ target: { screen: name } });
   const notices: Record<NotificationKind, Record<string, unknown>> = {

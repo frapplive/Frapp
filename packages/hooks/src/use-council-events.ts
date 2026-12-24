@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { codeOf, type components } from "@repo/api-sdk";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
 import {
@@ -31,7 +36,11 @@ import {
   useKeptFormDraft,
 } from "./kept-drafts";
 import { actionFailure, type Tell } from "./use-failure-line";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The council's side of its events (#8909): the calendar, one event and one
@@ -61,10 +70,12 @@ export function useCouncilCalendarAccess(access: ShellAccess) {
   return { names, manage: names && !readOnly };
 }
 
-export function useCouncilEvents({ enabled = true } = {}) {
-  const client = useFrappClient();
-  const councilId = useActiveChapterId();
-  return useQuery({
+/** The read `useCouncilEvents` makes, for a row that starts it ahead. */
+export function councilEventsQuery(
+  client: FrappClient,
+  councilId: string | null,
+) {
+  return queryOptions({
     queryKey: keys.list(councilId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/events", {
@@ -73,8 +84,16 @@ export function useCouncilEvents({ enabled = true } = {}) {
       if (error) throw error;
       return (data ?? []) as CouncilEventRow[];
     },
-    enabled: enabled && !!councilId,
     staleTime: 30_000,
+  });
+}
+
+export function useCouncilEvents({ enabled = true } = {}) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    ...councilEventsQuery(client, councilId),
+    enabled: enabled && !!councilId,
   });
 }
 

@@ -9,6 +9,7 @@ import {
   type RequestContext,
 } from '../types/request-context.types';
 import { verifiedEmailOf } from '../../application/services/invite.service';
+import type { TenantKind } from '@repo/validation';
 
 export const CurrentUser = createParamDecorator(
   (field: string | undefined, ctx: ExecutionContext) => {
@@ -63,6 +64,18 @@ export const CurrentEnabledModules = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): Record<string, boolean> | null => {
     return (
       ctx.switchToHttp().getRequest<RequestContext>().enabledModules ?? null
+    );
+  },
+);
+
+/**
+ * Whether the open space is a chapter or a council, as `ChapterGuard` read it
+ * for this request: for a route that serves both.
+ */
+export const CurrentTenantKind = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): TenantKind => {
+    return (
+      ctx.switchToHttp().getRequest<RequestContext>().tenantKind ?? 'chapter'
     );
   },
 );

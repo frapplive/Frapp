@@ -1,20 +1,16 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import {
+  inviteSharerName,
   possibleExistingMemberLine,
-  askForNewLinkCopy,
-  deadInviteCopy,
-  inviterFirstName,
   type InviteDetails,
+  type InviteSharer,
 } from "./invite-card";
-import { useAskForNewLink, useInviteDetails } from "./use-invites";
+import { useInviteDetails } from "./use-invites";
 import { createHookWrapper } from "./test-utils";
 
-/**
- * #5625. The card a visitor sees before they have an account: who invited
- * them, to what, and, for a dead link, whom to ask for a new one.
- */
+/** The card a visitor sees before they have an account (#5625). */
 
 function wrapperFor(client: unknown) {
   const queryClient = new QueryClient();
@@ -74,52 +70,19 @@ describe("useInviteDetails (#5625)", () => {
   });
 });
 
-describe("useAskForNewLink (#5625)", () => {
-  it("posts the token", async () => {
-    const POST = vi
-      .fn()
-      .mockResolvedValue({ data: undefined, error: undefined });
-    const { result } = renderHook(() => useAskForNewLink(), {
-      wrapper: wrapperFor({ POST }),
-    });
-    await act(() => result.current.mutateAsync("token-1"));
-    expect(POST).toHaveBeenCalledWith("/v1/invites/ask-for-new-link", {
-      body: { token: "token-1" },
-    });
-  });
-});
+describe("inviteSharerName", () => {
+  const MARCUS: InviteSharer = {
+    first_name: "Marcus",
+    last_initial: "H",
+    role_title: "President",
+    avatar_url: null,
+  };
 
-describe("the invite card's words (#5625)", () => {
-  it("asks the sender by first name", () => {
-    expect(inviterFirstName(DETAILS)).toBe("Paul");
-    expect(inviterFirstName({ invited_by: "  " })).toBeNull();
-    expect(deadInviteCopy({ ...DETAILS, state: "expired" })).toEqual({
-      title: "This invite has expired",
-      sent: "Paul Carlson sent it on Saturday, November 14",
-      body: "Invite links stop working after a week so they can't spread. Ask Paul for a new one.",
-      ask: "Ask Paul for a new link",
-    });
-    expect(askForNewLinkCopy(DETAILS).hint).toBe(
-      "Paul gets a notification with your name.",
-    );
-  });
-
-  it.each([
-    ["used", "This invite was already used"],
-    ["off", "This invite was turned off"],
-  ] as const)("says why a %s link stopped working", (state, title) => {
-    expect(deadInviteCopy({ ...DETAILS, state }).title).toBe(title);
-  });
-
-  it("still reads when the sender's profile is gone", () => {
-    const copy = deadInviteCopy({
-      ...DETAILS,
-      invited_by: null,
-      state: "expired",
-    });
-    expect(copy.sent).toBeNull();
-    expect(copy.ask).toBe("Ask for a new link");
-    expect(copy.body).toContain("Ask the officer who sent it for a new one.");
+  it("is a first name and a last initial, never more", () => {
+    expect(inviteSharerName(MARCUS)).toBe("Marcus H.");
+    expect(inviteSharerName({ ...MARCUS, last_initial: null })).toBe("Marcus");
+    expect(inviteSharerName({ ...MARCUS, first_name: null })).toBeNull();
+    expect(inviteSharerName(null)).toBeNull();
   });
 });
 

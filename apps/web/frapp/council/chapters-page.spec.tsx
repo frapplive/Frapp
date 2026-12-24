@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
-  render,
+  render as renderBare,
   screen,
   waitFor,
   within,
@@ -29,6 +31,11 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   push: vi.fn(),
   chaptersEnabled: [] as (boolean | undefined)[],
+  /** What the council invited by email (#9071), and who it can. */
+  invites: vi.fn<() => unknown>(),
+  directory: [] as unknown[],
+  post: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -48,11 +55,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       state.chaptersEnabled.push(options?.enabled);
       return { ...state.chapters, refetch: state.refetch };
     },
-    useCouncilInviteCandidates: () => ({
-      data: state.candidates,
-      isPending: false,
-      isError: false,
-    }),
     useCouncil: () => ({ data: state.council }),
     useCurrentChapter: () => ({
       data: {
@@ -100,6 +102,11 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   >()),
   useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
   useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+  useCouncilInviteCandidates: () => ({
+    data: state.candidates,
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -123,6 +130,27 @@ vi.mock("../directory/invite-dialog", () => ({
 }));
 
 const { ChaptersPage } = await import("./chapters-page");
+const { FrappClientProvider } = await import("@repo/hooks");
+
+/** The invites sent by email run on the real hooks, over a stand-in client. */
+const client = {
+  GET: async (path: string) =>
+    path.endsWith("/candidates") ? { data: state.directory } : state.invites(),
+  POST: state.post,
+  DELETE: state.remove,
+};
+const render = (page: ReactNode) => {
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderBare(page, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <FrappClientProvider client={client as never} chapterId="council-1">
+        <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+      </FrappClientProvider>
+    ),
+  });
+};
 
 const listing = {
   org_archetype: "ifc",
@@ -208,6 +236,10 @@ beforeEach(() => {
   state.decide.mockResolvedValue({});
   state.invite.mockResolvedValue({});
   state.chaptersEnabled = [];
+  state.invites.mockReturnValue({ data: [] });
+  state.directory = [];
+  state.post.mockResolvedValue({ data: {} });
+  state.remove.mockResolvedValue({});
 });
 
 function section(title: RegExp) {
@@ -456,6 +488,117 @@ describe("a council's Chapters", () => {
     expect(options[1]!.textContent).toContain("DR");
     await user.click(options[1]!);
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
+  });
+
+  describe("a chapter that isn't on Frapp yet (#9071)", () => {
+    const delta = {
+      directory_id: "dir-1",
+      name: "Delta Phi",
+      ...listing,
+    };
+    const sent = {
+      id: "ci-1",
+      chapter: delta,
+      email: "casey@northfield.edu",
+      chapter_id: null as string | null,
+      created_at: "2026-12-24T12:00:00",
+    };
+    beforeEach(() => {
+      state.council = {
+        council_type: "ifc",
+        name: "RPI IFC",
+        review: { status: "approved" },
+      };
+    });
+
+    it("is in the same list, and is invited by an officer's email", async () => {
+      state.directory = [delta];
+      const user = userEvent.setup();
+      render(<ChaptersPage />);
+      await user.click(
+        screen.getByRole("button", { name: "Invite a chapter" }),
+      );
+      await user.click(
+        await screen.findByRole("option", { name: /Delta Phi/ }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Invite Delta Phi",
+      });
+      const field = within(dialog).getByLabelText("Officer's email");
+      await user.type(field, "casey@northfield.edu{Enter}");
+      expect(state.post).toHaveBeenCalledWith("/v1/council/chapters/invites", {
+        body: { directory_id: "dir-1", email: "casey@northfield.edu" },
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(state.invite).not.toHaveBeenCalled();
+    });
+
+    it("is under Invited with its address, to change or cancel", async () => {
+      state.invites.mockReturnValue({ data: [sent] });
+      const user = userEvent.setup();
+      render(<ChaptersPage />);
+      expect(await screen.findByText("Delta Phi")).toBeInTheDocument();
+      const invited = section(/^Invited$/);
+      expect(invited).toHaveTextContent("casey@northfield.edu");
+      expect(invited).toHaveTextContent("Invited December 24");
+
+      const more = screen.getByRole("button", { name: "More for Delta Phi" });
+      await user.click(more);
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Change email" }),
+      );
+      const change = await screen.findByRole("dialog", {
+        name: "Invite Delta Phi",
+      });
+      expect(within(change).getByLabelText("Officer's email")).toHaveValue(
+        "casey@northfield.edu",
+      );
+      await user.click(within(change).getByRole("button", { name: "Cancel" }));
+
+      await user.click(more);
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Cancel invite" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Cancel the invite to Delta Phi?",
+      });
+      await user.click(
+        within(dialog).getByRole("button", { name: "Cancel invite" }),
+      );
+      expect(state.remove).toHaveBeenCalledWith(
+        "/v1/council/chapters/invites/{inviteId}",
+        { params: { path: { inviteId: "ci-1" } } },
+      );
+    });
+
+    it("is invited as any other once somebody else set it up", async () => {
+      state.invites.mockReturnValue({
+        data: [{ ...sent, email: null, chapter_id: "chapter-7" }],
+      });
+      render(<ChaptersPage />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Invite: Delta Phi" }),
+      );
+      expect(state.invite).toHaveBeenCalledWith("chapter-7");
+    });
+
+    it("says the invites that couldn't be read, beside the ones that were", async () => {
+      state.invites.mockReturnValue({ error: { status: 503 } });
+      render(<ChaptersPage />);
+      expect(
+        await screen.findByText("Couldn't load your invites"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Omega Pi")).toBeInTheDocument();
+      state.invites.mockReturnValue({ data: [sent] });
+      await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+      expect(await screen.findByText("Delta Phi")).toBeInTheDocument();
+    });
+
+    it("is not a delegate's to see", () => {
+      state.permissions = ["members:view"];
+      render(<ChaptersPage />);
+      expect(state.invites).not.toHaveBeenCalled();
+    });
   });
 
   it("opens Invite delegates and Council settings from its menu", async () => {

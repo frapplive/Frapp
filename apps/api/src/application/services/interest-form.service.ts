@@ -1109,8 +1109,9 @@ export class InterestFormService {
       throw this.submissionRefused(result.reason, council, form);
     }
     const names = new Map(state.chapters.map((c) => [c.id, c.name]));
-    const chapters = result.picks
-      .flatMap((pick) => names.get(pick.chapter_id) ?? [])
+    // Every ticked chapter, one the council only invited so far included.
+    const chapters = sent.chapterIds
+      .flatMap((id) => names.get(id) ?? [])
       .sort((a, b) => a.localeCompare(b));
     const origin = resolveAppOrigin(this.config);
     const at = new Date(result.submitted_at ?? Date.now());

@@ -284,7 +284,7 @@ BEGIN
 END $$;
 
 -- Every member has confirmed their real name at setup (#8209), as a chapter
--- set up today would have; otherwise each login is sent to Your room first.
+-- set up today would have; otherwise each login is asked for its name first.
 INSERT INTO users (id, supabase_auth_id, email, display_name, graduation_year,
                    current_city, current_company, bio, active_chapter_id, created_at,
                    name_confirmed_at)

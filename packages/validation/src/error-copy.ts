@@ -137,7 +137,7 @@ export function copyForErrorCode(code: string | null): string | null {
   }
   // Another try, while the first is still setting it up (#8873).
   if (code === CHAPTER_STILL_OPENING_CODE) {
-    return "This chapter is still being set up. Try again in a moment.";
+    return "It's still being set up. Try again in a moment.";
   }
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";

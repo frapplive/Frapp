@@ -153,9 +153,8 @@ export class RedeemInviteDto {
    * only when the caller hasn't accepted the current Terms; `GET
    * /v1/users/me/legal-acceptance` says which. The server stamps the record,
    * so this is the user's claim, not the record itself. The join screens send
-   * it on every join (#5625): their Terms line under the buttons ("By joining
-   * you agree to…", `terms` in `join-words.ts`) is the agreement, and
-   * the old checkbox (`LEGAL_ACCEPTANCE_LABEL`) is gone from them.
+   * it on every join (#5625): the Terms line under their button
+   * (`START_WORDS.terms`) is the agreement.
    */
   @ApiPropertyOptional({
     description:
@@ -436,6 +435,33 @@ export class InviteDetailsResponseDto
       'When the invite was made, for a dead card ("sent it on Friday, November 14").',
   })
   sent_at: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.",
+    example: 'Epsilon Chi',
+  })
+  designation?: string | null;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    description:
+      'The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.',
+    example: 1919,
+  })
+  founded_year?: number | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      "The school's short name, or null when the chapter has set none. Left out of a link that does not work.",
+    example: 'RPI',
+  })
+  school_short?: string | null;
 }
 
 /** One row of `GET /v1/invites/mine` (`PendingInvite`, #3776). */

@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Haptics from "expo-haptics";
+import { Keyboard } from "react-native";
 import { gesture } from "@repo/theme/tokens";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -88,6 +89,13 @@ describe("PhotoPages", () => {
     drawn.root.findAll(
       (node) => (node.type as unknown) === "GestureDetector",
     )[0]!.props.gesture as Built;
+
+  it("puts the keyboard away, which would cover the bar at the foot", () => {
+    const dismiss = vi.spyOn(Keyboard, "dismiss");
+    dismiss.mockClear();
+    draw();
+    expect(dismiss).toHaveBeenCalledOnce();
+  });
 
   it("says whose it is, which of how many, and when, naming its buttons for the photo", () => {
     const drawn = draw();

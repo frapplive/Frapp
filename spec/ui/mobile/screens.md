@@ -18,12 +18,12 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 - A council's chapters are shown by their public listing, and of their members only the officers a chapter matched to the council's jobs ([`council-officers.md`](../../behavior/council-officers.md)).
 - A check-in refused with 409 says only that the member is already on the attendance list, because their row may be an officer's excused or absent mark.
 
-### s02 Join chapter
+### Find your chapter and an invite (`/join`)
 
-- Join chapter offers Delete account on every view, because a zero-membership account is pinned to it and it is the only surface reachable in that state that deletes an account; the other routes the gate permits there delete none (Apple 5.1.1(v)).
+- Delete account is in the corner menu there, because an account with no chapter is pinned to it and it is the only surface reachable in that state that deletes an account (Apple 5.1.1(v)).
 - There is no field to type an invite: nobody types one, and a shared code was never the data model.
 - The clipboard is read only on a tap.
-- An opened or pasted invite is remembered on the device and survives the sign-in leaving the app and a relaunch, so the tap that signs in also joins.
+- An opened or pasted invite is remembered on the device and survives the sign-in leaving the app and a relaunch, so signing in comes back to the same invite.
 
 ### s04 Chat — channels (landing)
 
@@ -97,7 +97,7 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 - What's new opens by itself once per account, not per device: the account records the newest entry any device has shown, moved forward only.
 - Versions are compared, not a yes or no, because web deploys at once and the phone updates later.
 - Offline or without an answer, a device goes by its own marker, so nothing ever opens twice on one device.
-- It never opens on a fresh install's first launch, during onboarding, or while the welcome card is due; those record the newest entry without showing it.
+- It never opens on a fresh install's first launch, which records the newest entry without showing it, or during onboarding.
 - An entry whose every line is new marks none as new, since its date already says so.
 
 ### s17 Ask sheet

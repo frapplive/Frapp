@@ -18,6 +18,7 @@ import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  FOUNDED_YEAR_MIN,
   POINTS_ADJUSTMENT_MAX,
   YEAR_MAX,
 } from '@repo/validation';
@@ -103,7 +104,7 @@ export class BrandingDto {
   @ApiPropertyOptional({ maximum: YEAR_MAX })
   @IsOptional()
   @IsInt()
-  @Min(1776)
+  @Min(FOUNDED_YEAR_MIN)
   @Max(YEAR_MAX)
   founded_at?: number;
 

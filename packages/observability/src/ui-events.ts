@@ -160,11 +160,16 @@ export const UI_EVENTS = {
    * it worked. Never the address; a refusal's code is on `request-failed`.
    */
   "contact-email": ["action", "ok"],
-  /** A school email's code: `action` is `send` or `confirm`. Never the address. */
+  /**
+   * A school email being proved: `action` is `send` or `confirm` for its code,
+   * or `sign-in` when the address they signed in with proved it. Never the
+   * address.
+   */
   "school-email": ["action", "ok"],
   /**
    * A step on a chapter's link to a council (#8916), by whose space took it
-   * (`side`): `action` is `ask`, `invite`, or the status it moved to
+   * (`side`): `action` is `ask`, `invite`, `invite-email` or `cancel-email` for
+   * a chapter that isn't on Frapp yet (#9071), or the status it moved to
    * (`accepted`, `declined`, `suspended`, `ended`), and `ok` whether it saved.
    */
   "council-link": ["side", "action", "ok"],
@@ -238,11 +243,3 @@ export function pickUiEventProperties(
   }
   return picked;
 }
-
-/** A failed API call, as the shared client reports it (`onFailedRequest`). */
-export type FailedRequestReport = {
-  route: string;
-  method: string;
-  status: number | null;
-  code: string | null;
-};

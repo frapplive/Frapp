@@ -27,10 +27,10 @@ type FrappThemeContextValue = {
 const FrappThemeContext = createContext<FrappThemeContextValue | null>(null);
 
 /**
- * Every Figtree face the app registers, keyed by the family name a style
- * sets. The root layout loads exactly this map (`useFonts(FIGTREE_FACES)`),
- * and the family maps below are typed as its keys, so a style can't name a
- * face that was never loaded.
+ * The Figtree faces the older screens draw with, keyed by the family name a
+ * style sets. The root layout loads them among the new tree's (`fontFaces` in
+ * `frapp/theme.ts`), and the family maps below are typed as its keys, so a
+ * style can't name a face that was never loaded.
  */
 export const FIGTREE_FACES = {
   Figtree_400Regular,

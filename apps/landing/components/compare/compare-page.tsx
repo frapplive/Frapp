@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Crest } from "../site/crest";
 import { FlipButton, FrappCard } from "../site/frapp-card";
+import { PageLink } from "../site/recorded-link";
 import { SiteShell } from "../site/site-shell";
 import { ROUTES } from "../../lib/site";
 import { Glow } from "../site/glow";
@@ -23,23 +24,38 @@ type Row = { label: string; other: boolean; frapp: boolean };
 const FRAPP_ONLY: Row[] = [
   { label: "Required events, with attendance", other: false, frapp: true },
   { label: "Tasks with an owner and a due date", other: false, frapp: true },
-  { label: "Meeting minutes, with tasks suggested", other: false, frapp: true },
+  {
+    label: "Meeting minutes, drafted from a recording",
+    other: false,
+    frapp: true,
+  },
   { label: "Documents in folders", other: false, frapp: true },
   { label: "Answers from the chapter's records", other: false, frapp: true },
 ];
 
-const PAGES: Record<Other, { name: string; title: string; lead: string; rows: Row[] }> = {
+const PAGES: Record<
+  Other,
+  { name: string; title: string; lead: string; rows: Row[] }
+> = {
   groupme: {
     name: "GroupMe",
     title: "Frapp and GroupMe",
     lead: "The group chat works the way you know. Attendance, the tasks, the minutes, the documents and the answers are new.",
     rows: [
       { label: "Group chat and direct messages", other: true, frapp: true },
-      { label: "A topic or channel for each subject", other: true, frapp: true },
+      {
+        label: "A topic or channel for each subject",
+        other: true,
+        frapp: true,
+      },
       { label: "Pinned messages and polls", other: true, frapp: true },
       { label: "Events on a calendar", other: true, frapp: true },
       ...FRAPP_ONLY,
-      { label: "Chatting by text message, without the app", other: true, frapp: false },
+      {
+        label: "Chatting by text message, without the app",
+        other: true,
+        frapp: false,
+      },
     ],
   },
   discord: {
@@ -49,7 +65,11 @@ const PAGES: Record<Other, { name: string; title: string; lead: string; rows: Ro
     rows: [
       { label: "Channels and direct messages", other: true, frapp: true },
       { label: "Threads, reactions and pins", other: true, frapp: true },
-      { label: "Roles that decide who sees a channel", other: true, frapp: true },
+      {
+        label: "Roles that decide who sees a channel",
+        other: true,
+        frapp: true,
+      },
       { label: "Polls", other: true, frapp: true },
       { label: "Events", other: true, frapp: true },
       ...FRAPP_ONLY,
@@ -99,13 +119,16 @@ export function ComparePage({ other }: { other: Other }) {
       <section className="wrap vs-head" aria-labelledby="vs-title">
         <nav className="seg" aria-label="Compare with">
           {(["groupme", "discord"] as const).map((o) => (
-            <Link
+            <PageLink
               key={o}
-              href={o === "groupme" ? ROUTES.compareGroupMe : ROUTES.compareDiscord}
+              surface="page"
+              href={
+                o === "groupme" ? ROUTES.compareGroupMe : ROUTES.compareDiscord
+              }
               aria-current={o === other ? "page" : undefined}
             >
               {PAGES[o].name}
-            </Link>
+            </PageLink>
           ))}
         </nav>
         <h1 className="d" id="vs-title">
@@ -120,18 +143,30 @@ export function ComparePage({ other }: { other: Other }) {
         </h2>
         <div className="bento">
           <div className="bc wide">
-            <Glow style={{ width: 420, height: 420, right: -140, top: -240, background: "#4b3b86", opacity: 0.8 }} />
+            <Glow
+              style={{
+                width: 420,
+                height: 420,
+                right: -140,
+                top: -240,
+                background: "#4b3b86",
+                opacity: 0.8,
+              }}
+            />
             <div>
               <h3>
                 <Link href="/events">Required events</Link>
               </h3>
-              <p>Mark a meeting required for the roles you choose. Attendance is kept on the event.</p>
+              <p>Mark a meeting required, and take attendance from one list.</p>
             </div>
             <div className="ob">
               <div className="mid" style={{ justifyContent: "space-between" }}>
                 <div>
-                  <div className="h">Chapter meeting</div>
-                  <div className="s">Sunday, December 6 · <span style={{ whiteSpace: "nowrap" }}>7:00 PM</span></div>
+                  <div className="h">Weekly meeting</div>
+                  <div className="s">
+                    Sunday, December 6 ·{" "}
+                    <span style={{ whiteSpace: "nowrap" }}>7:00 PM</span>
+                  </div>
                 </div>
                 <span className="tg">Required</span>
               </div>
@@ -153,12 +188,21 @@ export function ComparePage({ other }: { other: Other }) {
           </div>
 
           <div className="bc wide">
-            <Glow style={{ width: 420, height: 420, right: -160, bottom: -260, background: "#8f4e3d", opacity: 0.6 }} />
+            <Glow
+              style={{
+                width: 420,
+                height: 420,
+                right: -160,
+                bottom: -260,
+                background: "#8f4e3d",
+                opacity: 0.6,
+              }}
+            />
             <div>
               <h3>
                 <Link href="/tasks">Tasks</Link>
               </h3>
-              <p>For a committee, for one person, or for whoever claims it. Each has a due date.</p>
+              <p>For a committee, one person, or whoever claims it.</p>
             </div>
             <div>
               <div className="ob tk">
@@ -180,31 +224,47 @@ export function ComparePage({ other }: { other: Other }) {
           </div>
 
           <div className="bc tall">
-            <Glow style={{ width: 380, height: 380, left: -160, bottom: -220, background: "#4b3b86", opacity: 0.6 }} />
+            <Glow
+              style={{
+                width: 380,
+                height: 380,
+                left: -160,
+                bottom: -220,
+                background: "#4b3b86",
+                opacity: 0.6,
+              }}
+            />
             <h3>
-              <Link href="/minutes">Minutes</Link>
+              <Link href="/minutes">Meetings</Link>
             </h3>
-            <p>Frapp suggests the tasks they name.</p>
-            <FrappCard title="Frapp suggested four tasks">
+            <p>Record the meeting, and Frapp drafts the minutes.</p>
+            <FrappCard title="Frapp found four tasks in it">
               <div className="fr">
                 <div>
                   <div className="h">Ask if the alumni house is free</div>
                   <div className="s">Jordan Ellis · Due Friday</div>
                 </div>
-                <FlipButton label="Add" done="Added" />
               </div>
               <div className="fr">
                 <div>
                   <div className="h">Fix the back steps</div>
-                  <div className="s">House committee · Due April 10</div>
+                  <div className="s">Tess Vaughn · Due April 10</div>
                 </div>
-                <FlipButton label="Add" done="Added" />
               </div>
             </FrappCard>
           </div>
 
           <div className="bc tall">
-            <Glow style={{ width: 380, height: 380, right: -160, bottom: -220, background: "#23636e", opacity: 0.6 }} />
+            <Glow
+              style={{
+                width: 380,
+                height: 380,
+                right: -160,
+                bottom: -220,
+                background: "#23636e",
+                opacity: 0.6,
+              }}
+            />
             <h3>
               <Link href="/documents">Documents</Link>
             </h3>
@@ -213,7 +273,7 @@ export function ComparePage({ other }: { other: Other }) {
               {[
                 ["Bylaws", "Everyone"],
                 ["Budget", "Cabinet"],
-                ["Rush", "Rush committee"],
+                ["Recruitment", "Recruitment committee"],
               ].map(([f, who]) => (
                 <div key={f} className="ob tk">
                   <div className="h">{f}</div>
@@ -224,7 +284,16 @@ export function ComparePage({ other }: { other: Other }) {
           </div>
 
           <div className="bc tall">
-            <Glow style={{ width: 380, height: 380, right: -140, top: -220, background: "#8f4e3d", opacity: 0.5 }} />
+            <Glow
+              style={{
+                width: 380,
+                height: 380,
+                right: -140,
+                top: -220,
+                background: "#8f4e3d",
+                opacity: 0.5,
+              }}
+            />
             <h3>
               <Link href="/ask">Ask</Link>
             </h3>

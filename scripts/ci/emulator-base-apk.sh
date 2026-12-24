@@ -13,6 +13,12 @@ out="${1:?usage: emulator-base-apk.sh <where to put the APK>}"
 (cd apps/mobile && npx expo prebuild --no-install --clean --platform android)
 # Plain HTTP to the loopback stack, in this build only.
 node scripts/ci/android-proof-cleartext.mjs apps/mobile/android
+# Android checks the memory of about 1 launch in 100, and on an x86_64 emulator
+# that check crashes in Hermes before the first screen (#9010,
+# facebook/hermes#2225: no phone is known to crash). So it is off in this build.
+manifest=apps/mobile/android/app/src/main/AndroidManifest.xml
+sed -i 's/<application /<application android:gwpAsanMode="never" /' "$manifest"
+grep -q 'android:gwpAsanMode="never"' "$manifest"
 
 # A release build: the JS runs in Hermes as on a member's phone, not from
 # Metro. Signed with the template's debug key, which only an emulator accepts.

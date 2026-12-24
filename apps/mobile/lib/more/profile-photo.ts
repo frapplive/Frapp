@@ -1,7 +1,13 @@
 import { MAX_UPLOAD_LABEL } from "@repo/validation";
 import {
+  pickImage,
   pickUploadAndConfirmImage,
+  uploadFailureReason,
+  uploadPickedImage,
   type ConfirmedImageResult,
+  type ImagePickOptions,
+  type ImagePickResult,
+  type PickedImage,
 } from "@/lib/chat/attachment-upload";
 
 /**
@@ -41,6 +47,19 @@ export const PHOTO_TYPE_REFUSAL =
   "Profile photos can be JPEG, PNG, GIF or WebP.";
 export const PHOTO_SIZE_REFUSAL = `Profile photos can be up to ${MAX_UPLOAD_LABEL}.`;
 
+/** The pick a profile photo is: square, shrunk as one, in its own words. */
+const PHOTO_PICK: ImagePickOptions = {
+  kind: "image",
+  cropSquare: true,
+  avatar: "photo",
+  copy: {
+    askAccess: "Frapp needs access to your photos to set one.",
+    settingsAccess: "Allow photo access for Frapp in Settings to set a photo.",
+    type: PHOTO_TYPE_REFUSAL,
+    size: PHOTO_SIZE_REFUSAL,
+  },
+};
+
 /** See the module header. Never rejects. */
 export async function pickAndSetProfilePhoto(
   mutations: ProfilePhotoMutations,
@@ -48,18 +67,33 @@ export async function pickAndSetProfilePhoto(
   source: "library" | "camera" = "library",
 ): Promise<ProfilePhotoResult> {
   return pickUploadAndConfirmImage({
+    ...PHOTO_PICK,
     source,
-    kind: "image",
-    cropSquare: true,
-    avatar: "photo",
     requestUploadUrl: mutations.requestUploadUrl,
     confirm: mutations.confirm,
-    copy: {
-      askAccess: "Frapp needs access to your photos to set one.",
-      settingsAccess:
-        "Allow photo access for Frapp in Settings to set a photo.",
-      type: PHOTO_TYPE_REFUSAL,
-      size: PHOTO_SIZE_REFUSAL,
-    },
   });
+}
+
+/**
+ * Only the pick, for a photo chosen before its member is in a chapter: the
+ * image stays on the device until {@link setPickedProfilePhoto} sends it.
+ * Never rejects.
+ */
+export function pickProfilePhoto(): Promise<ImagePickResult> {
+  return pickImage(PHOTO_PICK);
+}
+
+/** Sends a photo picked with {@link pickProfilePhoto}. Never rejects. */
+export async function setPickedProfilePhoto(
+  image: PickedImage,
+  mutations: ProfilePhotoMutations,
+): Promise<ProfilePhotoResult> {
+  const sent = await uploadPickedImage(image, mutations.requestUploadUrl);
+  if (sent.status !== "uploaded") return sent;
+  try {
+    await mutations.confirm(sent.image.storagePath);
+    return { status: "updated" };
+  } catch (error) {
+    return { status: "refused", reason: uploadFailureReason(error) };
+  }
 }

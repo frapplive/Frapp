@@ -231,7 +231,7 @@ export function formatEventRelativeWhen(
 
 /**
  * An event's when on a surface that words a timed event its own way (a
- * meeting picker's day and time, the welcome card's day, Up next): an
+ * meeting picker's day and time, Up next): an
  * all-day or time-TBD event reads by its days instead, "Friday · All day",
  * never the midnight it is stored at. `timed` words a timed event from its
  * start; `dated` overrides the words for a dated one.

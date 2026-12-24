@@ -124,9 +124,13 @@ const nextConfig = {
     tsconfigPath: "tsconfig.build.json",
   },
   // The join link's preview picture (#6562, `app/join-card/route.tsx`) reads
-  // the static Figtree files at request time, which tracing can't see.
+  // the house's own pictures and the static Figtree files at request time,
+  // which tracing can't see.
   outputFileTracingIncludes: {
-    "/join-card": ["../../packages/theme/fonts/Figtree-*.ttf"],
+    "/join-card": [
+      "./app/join-card/*.png",
+      "../../packages/theme/fonts/Figtree-*.ttf",
+    ],
   },
   env: {
     /**

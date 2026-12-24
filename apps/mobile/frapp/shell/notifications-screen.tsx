@@ -1,7 +1,10 @@
+import { useCallback, useRef } from "react";
+import { useFocusEffect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   notificationBadgeLook,
   notificationNoticeGlyph,
+  notificationPromise,
   type NotificationBadgeGlyph,
   type NotificationKind,
   type NotificationNoticeGlyph,
@@ -10,6 +13,7 @@ import {
   useNotificationList,
   type NotificationItem,
 } from "@repo/hooks/use-notification-list";
+import { getRecorder } from "@repo/observability/identified-posthog";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
 import { color, radius, size, space, text } from "../theme";
@@ -22,7 +26,7 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
-import { notificationPath } from "./notification-path";
+import { notificationPath, screensOf } from "./notification-path";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
@@ -119,6 +123,30 @@ export function NotificationsScreen() {
   });
   const { notifications, filter, setFilter, unreadCount } = list;
 
+  // A row's screen is on its way, and the list still shows until it covers it.
+  // Another row pressed then is not pressed at all: it opens nothing, stays
+  // unread, and the first is still the one the recorder follows.
+  const leaving = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      leaving.current = false;
+    }, []),
+  );
+  const openItem = (item: NotificationItem, path: string | null) => {
+    if (leaving.current) return;
+    leaving.current = path !== null;
+    item.read();
+    const press = getRecorder()?.notificationPressed(() => ({
+      id: item.key,
+      was: "open",
+      ...notificationPromise(item, item.destination, screensOf),
+    }));
+    if (path) {
+      press?.went();
+      open(path);
+    } else press?.stayed();
+  };
+
   const group = (label: string, items: NotificationItem[]) =>
     items.length === 0 ? null : (
       <View>
@@ -157,14 +185,7 @@ export function NotificationsScreen() {
                   time ? <Text style={styles.when}>{time}</Text> : undefined
                 }
                 label={item.label}
-                onOpen={
-                  path || unread
-                    ? () => {
-                        item.read();
-                        if (path) open(path);
-                      }
-                    : undefined
-                }
+                onOpen={path || unread ? () => openItem(item, path) : undefined}
               />
             );
           })}

@@ -103,6 +103,8 @@ export interface MasterList {
     id: string;
     name: string;
     branding: Record<string, unknown> | null;
+    /** Not on Frapp yet: what it was picked by waits for it (#9071). */
+    invited: boolean;
     interested: number;
     bids: number;
     bids_out: number;

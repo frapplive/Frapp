@@ -7,6 +7,7 @@ import { classifyMessage } from "@repo/chat-core/blocks";
 import {
   type ComposerTarget,
   editTargetFor,
+  targetDeleted,
 } from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -285,14 +286,7 @@ function Thread({
     [],
   );
   // A message deleted underneath its edit takes the edit with it.
-  if (
-    editing !== null &&
-    reactable.some(
-      (message) => message.id === editing.messageId && message.is_deleted,
-    )
-  ) {
-    setEditing(null);
-  }
+  if (targetDeleted(editing, reactable)) setEditing(null);
   const { edit: editRow } = writes;
   const saveEdit = useCallback(
     (
@@ -420,7 +414,7 @@ function Thread({
 
   // A reply the route names (#8577), as web's pane opens one: once its row is
   // drawn, scroll to it and light it.
-  const { jumping, olderFailed, readOlder } = useThreadJump({
+  const { jumping, drawnIds, olderFailed, readOlder } = useThreadJump({
     named: messageId === rootId ? null : messageId,
     hasRoot: !!root,
     thread,
@@ -428,7 +422,7 @@ function Thread({
     failed: Boolean(thread.repliesError) && rows.length === 0,
     onSettled: onMessageSettled,
   });
-  useTapTiming(messageId, jumping);
+  useTapTiming(messageId, jumping, drawnIds);
   const { landing } = jumping;
   // Where each reply sits in the list, for a landing to scroll to: its row
   // may be measured before or after the jump reaches it, so both ask.
@@ -664,6 +658,7 @@ function Thread({
                     typingUsers={thread.typingUsers}
                     blockState={blockState}
                     viewerId={viewerId}
+                    onTypists={null}
                   />
                 </ScrollView>
               )}

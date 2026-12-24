@@ -125,6 +125,7 @@ const chapter = (id: string, name: string, joined = 0) => ({
   chapter_id: id,
   name,
   mark_text: null,
+  invited: false,
   interested: 2,
   bids: joined,
   bids_out: 1,
@@ -209,6 +210,30 @@ describe("a council's Recruitment on the phone", () => {
     expect(said).toContain(WORDS.noSeason);
     expect(said).not.toContain("signed up twice");
     expect(labelled(/New season/)).toHaveLength(0);
+  });
+
+  it("says a chapter that isn't on Frapp is invited, with no bids (#9071)", async () => {
+    h.list = {
+      ...LIST,
+      candidates: [],
+      chapters: [{ ...chapter("ci-1", "Omega Chi"), invited: true }],
+    };
+    await draw(<CouncilRecruitmentScreen />);
+    await act(async () => labelled(/^Chapters/)[0]!.props.onPress());
+    const said = screenText(tree!);
+    expect(said).toContain("Omega Chi");
+    expect(said).toContain(WORDS.invited);
+    expect(said).toContain("2 interested");
+    expect(said).not.toContain("bid");
+  });
+
+  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
+    h.list = { ...LIST, season: null, seasons: [], candidates: [] };
+    const said = await draw(<CouncilRecruitmentScreen />);
+    expect(said).toContain("New season");
+    expect(said.indexOf(WORDS.title)).toBeGreaterThan(
+      said.indexOf("New season"),
+    );
   });
 
   it("is read only while the council isn't paying", async () => {

@@ -177,9 +177,10 @@ export const Sidebar = memo(function Sidebar({
               form="full"
               onOpenSettings={() => onNavigate(PLACE_PATHS.chapterSettings)}
             />
-            <span className="fr:flex-1" />
-            <ConnectionMark />
-            {bell}
+            <span className="fr:ml-auto fr:flex fr:shrink-0 fr:items-center fr:gap-2.5">
+              <ConnectionMark />
+              {bell}
+            </span>
           </div>
           <div className={SIDEBAR_ACTIONS_CLASS}>
             <Button

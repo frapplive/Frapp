@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { replyAuthorLook, replyTarget } from "./composer-target";
+import {
+  editTargetFor,
+  replyAuthorLook,
+  replyTarget,
+  targetDeleted,
+} from "./composer-target";
 import type { ChatMessage } from "./types";
 
 function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -47,5 +52,34 @@ describe("replyAuthorLook", () => {
       tint: null,
       roleColor: null,
     });
+  });
+});
+
+describe("targetDeleted (#9020)", () => {
+  const gone = [message({ is_deleted: true })];
+  const forward = {
+    kind: "forward",
+    messageId: "m2",
+    name: null,
+    text: "Passed on",
+  } as const;
+
+  it("is a reply's or an edit's own message, deleted", () => {
+    for (const target of [
+      replyTarget(message(), "Jordan", EVAN),
+      editTargetFor(message()),
+    ]) {
+      expect(targetDeleted(target, gone)).toBe(true);
+      expect(targetDeleted(target, [message()])).toBe(false);
+      expect(
+        targetDeleted(target, [message({ id: "m3", is_deleted: true })]),
+      ).toBe(false);
+      expect(targetDeleted(target, [])).toBe(false);
+    }
+  });
+
+  it("is never a forward, nor nothing", () => {
+    expect(targetDeleted(forward, gone)).toBe(false);
+    expect(targetDeleted(null, gone)).toBe(false);
   });
 });

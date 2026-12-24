@@ -40,11 +40,13 @@ export function useLeaveAccount({
   }
 
   async function deleteForGood() {
-    setAsking(false);
+    // The question stays up, its Delete pending, until the page leaves: the
+    // press is answered where it was made, as the phone's dialog answers it.
     setLeaving("delete");
     try {
       await deleteAccount.mutateAsync();
     } catch {
+      setAsking(false);
       setLeaving(null);
       onFailed(
         `${DELETE_ACCOUNT_WORDS.failedTitle}. ${DELETE_ACCOUNT_WORDS.failedLine}`,
@@ -63,7 +65,10 @@ export function useLeaveAccount({
   const confirmDialog = (
     <Dialog
       open={asking}
-      onOpenChange={setAsking}
+      onOpenChange={(open) => {
+        // Nothing closes it while the account is being deleted.
+        if (leaving !== "delete") setAsking(open);
+      }}
       title={DELETE_ACCOUNT_WORDS.title}
       line={
         dropLine
@@ -72,12 +77,17 @@ export function useLeaveAccount({
       }
       actions={
         <>
-          <Button size="small" onClick={() => setAsking(false)}>
+          <Button
+            size="small"
+            disabled={leaving === "delete"}
+            onClick={() => setAsking(false)}
+          >
             {DELETE_ACCOUNT_WORDS.cancel}
           </Button>
           <Button
             size="small"
             variant="danger"
+            pending={leaving === "delete"}
             onClick={() => void deleteForGood()}
           >
             {DELETE_ACCOUNT_WORDS.confirm}

@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -186,13 +187,13 @@ vi.mock("./supabase", async () => {
 });
 
 import { AuthSessionProvider, useAuthSession } from "./auth-session";
-import { RETURN_FAILED_COPY } from "./auth-providers";
 import { readAuthToken } from "./auth-token";
 import { sessionStore } from "./session-store";
 import { useIsApiAuthenticated } from "./use-is-api-authenticated";
 import { getSupabaseClient, readPersistedSession } from "./supabase";
 import {
   SIGN_IN_REFRESH_UNREACHABLE_MESSAGE,
+  OAUTH_RETURN_FAILED_COPY,
   STALE_OAUTH_RETURN_COPY,
 } from "@repo/hooks/auth-error-copy";
 import { queryClient } from "./query-client";
@@ -321,6 +322,23 @@ describe("AuthSessionProvider — the API client's token", () => {
       expect(await readAuthToken()).toBe("access-token-2"),
     );
     expect(result.current.status).toBe("authenticated");
+  });
+
+  it("sends the recorder's last rows while the session still works", async () => {
+    mockState.initialSession = SESSION;
+    const callsBefore = vi.fn(async () => mockState.signOutCalls);
+    setRecorder({ signOut: callsBefore } as never);
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+    await waitFor(async () =>
+      expect(await readAuthToken()).toBe("access-token-1"),
+    );
+    await act(async () => {
+      await result.current.signOut();
+    });
+    setRecorder(null);
+    expect(callsBefore).toHaveBeenCalledTimes(1);
+    await expect(callsBefore.mock.results[0]!.value).resolves.toBe(0);
+    expect(mockState.signOutCalls).toBe(1);
   });
 
   it("clears the token on sign-out", async () => {
@@ -1150,7 +1168,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     // In Frapp's words; never the provider's sentence (#3833).
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+      expect(result.current.callbackError).toBe(OAUTH_RETURN_FAILED_COPY),
     );
     expect(result.current.status).toBe("unauthenticated");
 
@@ -1176,7 +1194,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+      expect(result.current.callbackError).toBe(OAUTH_RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1193,7 +1211,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+      expect(result.current.callbackError).toBe(OAUTH_RETURN_FAILED_COPY),
     );
   });
 
@@ -1202,7 +1220,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
 
     const { result } = renderHook(() => useAuthSession(), { wrapper });
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+      expect(result.current.callbackError).toBe(OAUTH_RETURN_FAILED_COPY),
     );
 
     await act(async () => {
@@ -1228,7 +1246,7 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
     expect(result.current.callbackError).toBeNull();
   });
 
-  it("points an old emailed link GoTrue refused at the email code (#6136)", async () => {
+  it("says the sign-in didn't finish for an old emailed link GoTrue refused (#6136)", async () => {
     // A link from before #6136 still in an inbox, opened after it expired.
     mockState.deepLinkUrl =
       "frapp://#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
@@ -1236,9 +1254,8 @@ describe("AuthSessionProvider — OAuth browser-fallback return", () => {
     const { result } = renderHook(() => useAuthSession(), { wrapper });
 
     await waitFor(() =>
-      expect(result.current.callbackError).toBe(RETURN_FAILED_COPY),
+      expect(result.current.callbackError).toBe(OAUTH_RETURN_FAILED_COPY),
     );
-    expect(RETURN_FAILED_COPY).toMatch(/Continue with email/);
   });
 
   it("no longer verifies an email link's token_hash (#6136)", async () => {
@@ -1603,7 +1620,7 @@ describe("AuthSessionProvider — OAuth", () => {
           .catch((error: unknown) => error);
       });
       expect(thrown).toMatchObject({
-        message: "Unable to finish sign-in. Retry in a moment.",
+        message: "Sign-in didn't finish.",
       });
       expect(mockState.signInWithOAuthCalls).toHaveLength(0);
     } finally {

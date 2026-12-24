@@ -2,8 +2,14 @@ import { ChapterSetupService } from './chapter-setup.service';
 import type { ChapterDocumentService } from './chapter-document.service';
 import type { EventService } from './event.service';
 import type { RbacService } from './rbac.service';
+import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
+import type { ICouncilChapterInviteRepository } from '#domain/repositories/council-chapter-invite.repository.interface';
+import type { ICouncilSchoolShareRepository } from '#domain/repositories/council-school-share.repository.interface';
+import type { IInterestFormRepository } from '#domain/repositories/interest-form.repository.interface';
 import type { IInviteRepository } from '#domain/repositories/invite.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import type { IPnmRepository } from '#domain/repositories/pnm.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { IRoleTierRepository } from '#domain/repositories/role-tier.repository.interface';
 
@@ -58,6 +64,12 @@ function setup() {
       .mockResolvedValue([{ id: 'tier-exec', name: 'Exec', position: 0 }]),
     events: jest.fn().mockResolvedValue([]),
     title: jest.fn().mockResolvedValue(null),
+    links: jest.fn().mockResolvedValue([]),
+    tenant: jest.fn().mockResolvedValue({ recruitment_model: 'open_bidding' }),
+    season: jest.fn().mockResolvedValue(null),
+    form: jest.fn().mockResolvedValue(null),
+    shares: jest.fn().mockResolvedValue([]),
+    emailed: jest.fn().mockResolvedValue([]),
   };
   const service = new ChapterSetupService(
     { getEffectivePermissions: mocks.permissions } as unknown as RbacService,
@@ -70,9 +82,21 @@ function setup() {
     { findByChapter: mocks.tiers } as unknown as IRoleTierRepository,
     { findByChapter: mocks.events } as unknown as EventService,
     { firstVisibleTitle: mocks.title } as unknown as ChapterDocumentService,
+    {
+      findLiveLinksForCouncil: mocks.links,
+    } as unknown as IAffiliationRepository,
+    { findById: mocks.tenant } as unknown as IChapterRepository,
+    { findLatestSeason: mocks.season } as unknown as IPnmRepository,
+    { findLiveForm: mocks.form } as unknown as IInterestFormRepository,
+    {
+      findByCouncil: mocks.shares,
+    } as unknown as ICouncilSchoolShareRepository,
+    {
+      findByCouncil: mocks.emailed,
+    } as unknown as ICouncilChapterInviteRepository,
   );
   const line = async (key: string) =>
-    (await service.read(CHAPTER, ME, null, NOW)).lines.find(
+    (await service.read(CHAPTER, ME, null, 'chapter', NOW)).lines.find(
       (candidate) => candidate.key === key,
     );
   return { service, mocks, line };
@@ -82,7 +106,7 @@ describe('ChapterSetupService (#6563)', () => {
   it('answers every line undone for the founder of a new chapter', async () => {
     const { service } = setup();
 
-    const { lines } = await service.read(CHAPTER, ME, null, NOW);
+    const { lines } = await service.read(CHAPTER, ME, null, 'chapter', NOW);
 
     expect(lines.map(({ key, done }) => [key, done])).toEqual([
       ['members', false],
@@ -100,7 +124,7 @@ describe('ChapterSetupService (#6563)', () => {
       'chapter_docs:upload',
     ]);
 
-    const { lines } = await service.read(CHAPTER, ME, null, NOW);
+    const { lines } = await service.read(CHAPTER, ME, null, 'chapter', NOW);
 
     expect(lines.map((line) => line.key)).toEqual(['document']);
     for (const read of [
@@ -117,7 +141,9 @@ describe('ChapterSetupService (#6563)', () => {
     const { service, mocks } = setup();
     mocks.permissions.mockResolvedValue(['members:view', 'events:create']);
 
-    await expect(service.read(CHAPTER, ME, null, NOW)).resolves.toEqual({
+    await expect(
+      service.read(CHAPTER, ME, null, 'chapter', NOW),
+    ).resolves.toEqual({
       lines: [],
     });
   });
@@ -129,6 +155,7 @@ describe('ChapterSetupService (#6563)', () => {
       CHAPTER,
       ME,
       { documents: false },
+      'chapter',
       NOW,
     );
 
@@ -209,6 +236,132 @@ describe('ChapterSetupService (#6563)', () => {
     const { service, mocks } = setup();
     mocks.title.mockRejectedValue(new Error('down'));
 
-    await expect(service.read(CHAPTER, ME, null, NOW)).rejects.toThrow('down');
+    await expect(
+      service.read(CHAPTER, ME, null, 'chapter', NOW),
+    ).rejects.toThrow('down');
+  });
+
+  describe("a council's (#8757)", () => {
+    const council = async (mocksOver: (m: Mocks) => void) => {
+      const { service, mocks } = setup();
+      mocksOver(mocks);
+      return (await service.read(CHAPTER, ME, null, 'council', NOW)).lines;
+    };
+    type Mocks = ReturnType<typeof setup>['mocks'];
+
+    it('is chapters, officers, the season, the form and the school, undone for a new one', async () => {
+      const lines = await council(() => undefined);
+      expect(lines.map(({ key, done }) => [key, done])).toEqual([
+        ['council-chapters', false],
+        ['council-officers', false],
+        ['council-season', false],
+        ['council-form', false],
+        ['council-school', false],
+      ]);
+    });
+
+    it('asks a council that runs no recruitment for no season or form', async () => {
+      const lines = await council((mocks) =>
+        mocks.tenant.mockResolvedValue({ recruitment_model: 'none' }),
+      );
+      expect(lines.map(({ key }) => key)).toEqual([
+        'council-chapters',
+        'council-officers',
+        'council-school',
+      ]);
+    });
+
+    it.each([
+      ['open or still to come', LATER, { done: true, name: 'Spring 2027' }],
+      ['over', EARLIER, { done: false, name: null }],
+    ])('reads the season when the latest is %s', async (_, closes_at, is) => {
+      const lines = await council((mocks) =>
+        mocks.season.mockResolvedValue({ term: 'Spring 2027', closes_at }),
+      );
+      expect(lines.find(({ key }) => key === 'council-season')).toMatchObject(
+        is,
+      );
+    });
+
+    it.each([true, false])(
+      'ticks the form by whether it is open: %s',
+      async (is_open) => {
+        const lines = await council((mocks) =>
+          mocks.form.mockResolvedValue({ is_open }),
+        );
+        expect(lines.find(({ key }) => key === 'council-form')?.done).toBe(
+          is_open,
+        );
+      },
+    );
+
+    it('names the one school address, and counts more', async () => {
+      const school = async (emails: string[]) =>
+        (
+          await council((mocks) =>
+            mocks.shares.mockResolvedValue(emails.map((email) => ({ email }))),
+          )
+        ).find(({ key }) => key === 'council-school');
+      await expect(school(['fsl@example.edu'])).resolves.toMatchObject({
+        done: true,
+        count: 1,
+        name: 'fsl@example.edu',
+      });
+      await expect(school(['a@x.edu', 'b@x.edu'])).resolves.toMatchObject({
+        done: true,
+        count: 2,
+        name: null,
+      });
+    });
+
+    it('counts chapters that joined and ones the council asked, not one on hold or one asking', async () => {
+      const [chapters] = await council((mocks) =>
+        mocks.links.mockResolvedValue([
+          { status: 'accepted' },
+          { status: 'proposed', proposed_by_side: 'council' },
+          { status: 'proposed', proposed_by_side: 'council' },
+          { status: 'proposed', proposed_by_side: 'chapter' },
+          { status: 'suspended' },
+        ]),
+      );
+      expect(chapters).toMatchObject({ done: true, count: 1, waiting: 2 });
+    });
+
+    it("counts one invited by an officer's email (#9071)", async () => {
+      const [chapters] = await council((mocks) =>
+        mocks.emailed.mockResolvedValue([{ id: 'invite-1' }]),
+      );
+      expect(chapters).toMatchObject({ done: true, count: 0, waiting: 1 });
+    });
+
+    it('stays undone with only a chapter on hold', async () => {
+      const [chapters] = await council((mocks) =>
+        mocks.links.mockResolvedValue([{ status: 'suspended' }]),
+      );
+      expect(chapters.done).toBe(false);
+    });
+
+    it('stays undone while only a chapter has asked', async () => {
+      const [chapters] = await council((mocks) =>
+        mocks.links.mockResolvedValue([
+          { status: 'proposed', proposed_by_side: 'chapter' },
+        ]),
+      );
+      expect(chapters).toMatchObject({ done: false, waiting: 0 });
+    });
+
+    it('ticks Officers once one is invited by name', async () => {
+      const [, officers] = await council((mocks) =>
+        mocks.invites.mockResolvedValue([invite()]),
+      );
+      expect(officers).toMatchObject({ done: true, count: 1, waiting: 1 });
+    });
+
+    it('gives an officer who can only invite the one line', async () => {
+      const lines = await council((mocks) =>
+        mocks.permissions.mockResolvedValue(['members:invite']),
+      );
+      expect(lines.map(({ key }) => key)).toEqual(['council-officers']);
+    });
   });
 });

@@ -1269,9 +1269,8 @@ describe("buildEnvsFor", () => {
       "NEXT_PUBLIC_SUPABASE_ANON_KEY",
       "NEXT_PUBLIC_SUPABASE_URL",
     ]);
-    // The site posts its waitlist to the API, so it builds on the API's
-    // address too (#7520), and on nothing else of web's.
-    assert.deepEqual(Object.keys(landing.buildEnv.appEnv).sort(), ["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_APP_URL"]);
+    // The site calls no API, so it builds on none of web's config.
+    assert.deepEqual(Object.keys(landing.buildEnv.appEnv).sort(), ["NEXT_PUBLIC_APP_URL"]);
     assert.deepEqual(web.buildEnv.baseEnv, { HOME: "/home/runner", PATH: "/usr/bin" });
   });
 
@@ -1379,7 +1378,7 @@ describe("deployVercel on the staging path", () => {
     const build = (project) => steps.find((s) => s.project === project && s.step === "build").env;
     assert.equal(build("prj_web").NEXT_PUBLIC_API_URL, "https://api-staging.example");
     assert.equal(build("prj_landing").NEXT_PUBLIC_APP_URL, "https://app.staging.example");
-    assert.equal(build("prj_landing").NEXT_PUBLIC_API_URL, "https://api-staging.example");
+    assert.equal(build("prj_landing").NEXT_PUBLIC_API_URL, undefined, "landing got web's config");
     assert.equal(build("prj_landing").NEXT_PUBLIC_SUPABASE_URL, undefined, "landing got web's config");
     for (const { project, step, env: stepEnv } of steps) {
       assert.equal(stepEnv.STRIPE_SECRET_KEY, undefined, `${project} ${step} saw a backend secret`);

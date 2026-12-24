@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { captureLandingCta } from "../../lib/posthog/client";
 import { Crest } from "./crest";
 
 /**
@@ -52,6 +53,7 @@ export function FlipButton({
       aria-disabled={on ? true : undefined}
       onClick={() => {
         if (on) return;
+        captureLandingCta("try-card", "scene");
         setOn(true);
         onFlip?.();
       }}

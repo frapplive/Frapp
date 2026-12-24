@@ -45,10 +45,22 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "members" }))).toEqual({
       pathname: "/directory",
     });
+    // "Sam asked to join" a council (#8757): the Invited list.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "members", view: "invited" }),
+      ),
+    ).toEqual({ pathname: "/directory", params: { list: "invited" } });
     // The weekly recap push (#4985).
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",
     });
+    // Hours a member logged, for whoever approves them.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "activity", view: "hours", entryId: "h1" }),
+      ),
+    ).toEqual({ pathname: "/activity", params: { view: "hours" } });
     // A recruitment follow-up or interest-form submission (#5934, #5977).
     expect(
       resolveNotificationTarget(payload({ screen: "rush", candidateId: "p1" })),

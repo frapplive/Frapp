@@ -70,10 +70,10 @@ export class SupabaseChapterRepository implements IChapterRepository {
   async findCouncilBySchoolAndType(
     schoolId: string,
     councilType: CouncilType,
-  ): Promise<{ id: string } | null> {
+  ): Promise<Chapter | null> {
     const { data, error } = await this.supabase
       .from('chapters')
-      .select('id')
+      .select('*')
       .eq('kind', 'council')
       .eq('council_school_id', schoolId)
       .eq('council_type', councilType)

@@ -153,15 +153,27 @@ export function contentAway(): void {
  * error or an empty state counts as there. `of` is the address it shows (the
  * page with its parameters): a new one re-arms it when the same screen shows
  * something else without remounting (another channel). It is never sent.
+ * `unmarked` is `of` without the marks a page takes off its own address, which
+ * re-arm nothing as they go.
  */
-export function useContentReady(screen: string, of: string): void {
+export function useContentReady(
+  screen: string,
+  of: string,
+  unmarked = of,
+): void {
   if (process.env.NODE_ENV !== "production" && !isMoveScreenName(screen)) {
     throw new Error(`useContentReady: "${screen}" is not a screen name`);
   }
   useEffect(() => {
-    gate.arm(screen, of);
-  }, [screen, of]);
+    gate.arm(screen, of, unmarked);
+  }, [screen, of, unmarked]);
 }
+
+/** How many skeletons show now. */
+let skeletons = 0;
+
+/** Whether what is on screen is still a skeleton, in any part of it. */
+export const contentIsLoading = (): boolean => skeletons > 0;
 
 /**
  * Held by the shared skeleton while it shows (#7604): a screen's content is
@@ -169,7 +181,15 @@ export function useContentReady(screen: string, of: string): void {
  * the same commit as its screen's marker holds before the marker arms.
  */
 export function useHoldContent(showing = true): void {
-  useLayoutEffect(() => (showing ? gate.hold() : undefined), [showing]);
+  useLayoutEffect(() => {
+    if (!showing) return;
+    const release = gate.hold();
+    skeletons += 1;
+    return () => {
+      skeletons -= 1;
+      release();
+    };
+  }, [showing]);
 }
 
 /**

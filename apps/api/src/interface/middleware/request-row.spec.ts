@@ -16,7 +16,7 @@ import {
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerException } from '@nestjs/throttler';
-import type { Row } from '@repo/observability';
+import { trustedWord, UNRECORDED_ROUTES, type Row } from '@repo/observability';
 import { IsString } from 'class-validator';
 import type { Response } from 'express';
 import http from 'node:http';
@@ -24,6 +24,7 @@ import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { NotFoundError } from '#domain/errors/domain-error';
 import { controllerRoutes } from '#test/helpers/controller-routes';
+import { listenForTests } from '#test/helpers/listen-app';
 import { rowsIn } from '#test/helpers/written-rows';
 import { configureApp } from '../../bootstrap';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -32,10 +33,7 @@ import {
   record,
   recordEvent,
   setRecordingRules,
-  trustedWord,
 } from '../../infrastructure/observability/rows';
-import { UNRECORDED_ROUTES } from './request-trips.middleware';
-import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   ...jest.requireActual<object>(
@@ -311,6 +309,22 @@ describe('the request row', () => {
     expect(rows[0].outcome).toBe('abandoned');
   });
 
+  it('says which visit and which update it came from, when an app says so', async () => {
+    const send = (visit: string, update: string) =>
+      things()
+        .post('/v1/things')
+        .set('x-user', 'user-team')
+        .set('x-client-visit', visit)
+        .set('x-client-update', update)
+        .send({ title: 'x' });
+    await send('v0123456789abcdef', '0a1b2c3d');
+    await send('my name is Bob', 'Bob');
+    expect(rows.map(({ visit, update_id }) => [visit, update_id])).toEqual([
+      ['v0123456789abcdef', '0a1b2c3d'],
+      [undefined, undefined],
+    ]);
+  });
+
   it('leaves out only routes that exist', () => {
     // The probes are served outside `/v1` (`configureApp`).
     const paths = controllerRoutes().map(({ label }) =>
@@ -427,6 +441,15 @@ describe('the request row', () => {
       expect(late.facts).toContain('push-delivery');
     });
 
+    it('is known by the screen that asked, when the app says it was a quiet one', async () => {
+      const refused = things().post('/v1/things').set('x-refuse', '1');
+      await send(refused).set('x-client-visit', 'quiet');
+      expect(rows).toHaveLength(1);
+      expect(Object.keys(rows[0]).sort()).toEqual(
+        [...QUIET_KEYS, 'code'].sort(),
+      );
+    });
+
     it('is not told by a request that shows who', async () => {
       await send(things().post('/v1/invites/redeem'));
       expect(rows.map(({ name }) => name)).toEqual([
@@ -439,9 +462,12 @@ describe('the request row', () => {
     it('names nobody in the log when it is refused, or fails', async () => {
       const CODE = /[0-9a-f]{64}/g;
       await send(things().post('/v1/chat/reports')).set('x-refuse', '1');
+      const fromQuiet = things().post('/v1/things').set('x-refuse', '1');
+      await send(fromQuiet).set('x-client-visit', 'quiet');
       await send(things().delete('/v1/chat/blocks/user-2'));
       const chapter = rows[0].chapter;
       expect(logged).toContain('"path":"/v1/chat/reports"');
+      expect(logged).toContain('"path":"/v1/things"');
       expect(logged).toContain('"path":"/v1/chat/blocks/:userId"');
       expect(new Set(logged.match(CODE))).toEqual(new Set([chapter]));
       expect(logged).not.toMatch(/originHash|user-2/);

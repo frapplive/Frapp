@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send what the app recorded about its own use */
+        post: operations["RowController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/onboard": {
         parameters: {
             query?: never;
@@ -515,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schools/by-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The schools an email domain is
+         * @description The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.
+         */
+        get: operations["SchoolController_listForDomain_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schools/mine": {
         parameters: {
             query?: never;
@@ -544,7 +581,7 @@ export interface paths {
         };
         /**
          * Chapters at your school
-         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         * @description Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
          */
         get: operations["SchoolController_listMyChapters_v1"];
         put?: never;
@@ -569,6 +606,26 @@ export interface paths {
          * @description Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.
          */
         post: operations["SchoolController_startVerification_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/verification/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm your school with the email you sign in with
+         * @description Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.
+         */
+        post: operations["SchoolController_confirmSignInAddress_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8484,6 +8541,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/chapters/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The council's invites to chapters that aren't on Frapp
+         * @description Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.
+         */
+        get: operations["CouncilChaptersController_listInvites_v1"];
+        put?: never;
+        /**
+         * Invite a chapter that isn't on Frapp, by email
+         * @description Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.
+         */
+        post: operations["CouncilChaptersController_inviteByEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chapters at the council's school that aren't on Frapp
+         * @description From the chapter directory, of a kind the council's type takes and not invited yet, by name.
+         */
+        get: operations["CouncilChaptersController_listInviteCandidates_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invite to a chapter that isn't on Frapp */
+        delete: operations["CouncilChaptersController_cancelInvite_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council/chapters/{linkId}": {
         parameters: {
             query?: never;
@@ -8502,6 +8620,23 @@ export interface paths {
          * @description 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).
          */
         patch: operations["CouncilChaptersController_decide_v1"];
+        trace?: never;
+    };
+    "/v1/council-invites/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chapters a council invited by the caller's verified address, waiting to be set up */
+        get: operations["CouncilInviteController_listMine_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/council/recruitment/seasons": {
@@ -9947,6 +10082,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is asking to join the council
+         * @description People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.
+         */
+        get: operations["CouncilController_listJoinRequests_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone who asked to join
+         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_acceptJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an ask to join away
+         * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_dismissJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council-reviews/open": {
         parameters: {
             query?: never;
@@ -10459,6 +10654,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schools/{schoolId}/councils": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A school's councils
+         * @description Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.
+         */
+        get: operations["SchoolCouncilsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to join a council
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         */
+        post: operations["SchoolCouncilsController_ask_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -10549,7 +10784,7 @@ export interface components {
             required: boolean;
         };
         AcceptLegalTermsDto: {
-            /** @description The user ticked "I'm 17 or older and agree to the Terms of Service and Privacy Policy." Must be true. The timestamp and version are recorded server-side, never from this payload. */
+            /** @description The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload. */
             accept_terms_privacy: boolean;
         };
         WhatsNewSeenDto: {
@@ -10685,6 +10920,16 @@ export interface components {
         };
         TrackEventResponseDto: {
             success: boolean;
+        };
+        SendRowsDto: {
+            /** @description The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them. */
+            account: string;
+            /** @description The device’s clock as it sends them, so a wrong clock can’t misdate a row. */
+            sent_at: string;
+            /** @description What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused. */
+            rows: {
+                [key: string]: unknown;
+            }[];
         };
         BrandingColorsDto: {
             /** @example #C9A56F */
@@ -13071,7 +13316,7 @@ export interface components {
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
             /**
-             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @description `false` brings the card back: the Undo beside "First steps hidden" (#6563).
              * @default true
              */
             dismissed: boolean;
@@ -13340,6 +13585,21 @@ export interface components {
              * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
              */
             sent_at: string;
+            /**
+             * @description The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.
+             * @example Epsilon Chi
+             */
+            designation?: string | null;
+            /**
+             * @description The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.
+             * @example 1919
+             */
+            founded_year?: number | null;
+            /**
+             * @description The school's short name, or null when the chapter has set none. Left out of a link that does not work.
+             * @example RPI
+             */
+            school_short?: string | null;
         };
         InviteFunnelStepDto: {
             /** @description The invite token, as the join link carries it */
@@ -13367,7 +13627,7 @@ export interface components {
              * @description Why the join failed, for `join-failed`.
              * @enum {string}
              */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "wrong_link" | "other";
         };
         HouseMemberDto: {
             /**
@@ -14871,10 +15131,10 @@ export interface components {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
             /**
-             * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
+             * @description Open the portal on one task: the card, or moving to the yearly plan. Left out, it opens on its own page.
              * @enum {string}
              */
-            flow?: "update_card" | "go_yearly" | "cancel";
+            flow?: "update_card" | "go_yearly";
             /** @description Where Stripe sends receipts, kept only if it has no address. */
             customer_email?: string;
         };
@@ -20116,6 +20376,73 @@ export interface components {
              */
             chapter_id: string;
         };
+        DirectoryChapterDto: {
+            /** @example Phi Gamma Delta */
+            name: string;
+            /** @example ifc */
+            org_archetype: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
+            /** Format: uuid */
+            directory_id: string;
+        };
+        CouncilChapterInviteDto: {
+            /** Format: uuid */
+            id: string;
+            chapter: components["schemas"]["DirectoryChapterDto"];
+            /** @description Null once that person deleted their account. */
+            email: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The chapter on Frapp, once somebody the invite did not go to set it up.
+             */
+            chapter_id: string | null;
+        };
+        InviteDirectoryChapterDto: {
+            /**
+             * Format: uuid
+             * @description The chapter's row in the chapter directory.
+             */
+            directory_id: string;
+            /**
+             * @description Somebody in the chapter. Whoever reads it sets it up.
+             * @example president@example.com
+             */
+            email: string;
+        };
+        WaitingDirectoryRowDto: {
+            /** Format: uuid */
+            id: string;
+            org_letters: string;
+            /** @example Phi Gamma Delta */
+            org_name: string;
+            /** @example ifc */
+            archetype: string;
+            chapter_designation: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            university_short: string;
+            founded_year: number | null;
+            default_colors: Record<string, never>;
+            website: string | null;
+            /** @description Always false here. */
+            on_frapp: boolean;
+        };
+        WaitingCouncilInviteDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            council_name: string;
+            /** @description The row, as `GET /v1/chapter-directory/search` answers it. */
+            chapter: components["schemas"]["WaitingDirectoryRowDto"];
+        };
         CreateRecruitmentSeasonDto: {
             /** @example Spring 2027 */
             term: string;
@@ -20168,6 +20495,8 @@ export interface components {
             name: string;
             /** @description Its short name, else the letters it shows, else null. */
             mark_text: string | null;
+            /** @description Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids. */
+            invited: boolean;
             /** @description How many candidates picked it. */
             interested: number;
             /** @description Every bid it sent, whatever came of it. */
@@ -21815,6 +22144,16 @@ export interface components {
             /** @description The council's page on the school's site, or its advisor's email. */
             proof: string;
         };
+        JoinRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Jordan Reyes */
+            name: string | null;
+            /** @description The school address they proved. */
+            school_email: string | null;
+            /** Format: date-time */
+            asked_at: string;
+        };
         OpenCouncilReviewDto: {
             /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
             token: string;
@@ -22367,18 +22706,33 @@ export interface components {
         ShareMyCouncilEmailDto: {
             shared: boolean;
         };
+        SchoolCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @description Who started it; null once their account is gone. */
+            started_by_name: string | null;
+            /**
+             * @description Where the caller stands: in it, asked to join within the last week, or neither.
+             * @enum {string}
+             */
+            standing: "member" | "asked" | "none";
+        };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document";
+        SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
-            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            /** @description `members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines. */
             count: number | null;
-            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            /** @description `members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines. */
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event or document that finished the line. */
+            /** @description What finished the line: the event, the document, the season, or the one school address. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;
@@ -22965,6 +23319,51 @@ export interface operations {
             };
         };
     };
+    RowController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRowsDto"];
+            };
+        };
+        responses: {
+            /** @description Written, or not for keeping. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another account recorded these. The device keeps them. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not written yet. The device sends them again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChapterController_onboard_v1: {
         parameters: {
             query?: never;
@@ -23535,6 +23934,37 @@ export interface operations {
             };
         };
     };
+    SchoolController_listForDomain_v1: {
+        parameters: {
+            query: {
+                /** @description What follows the @ in an email address. */
+                domain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolSummaryDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     SchoolController_listMine_v1: {
         parameters: {
             query?: never;
@@ -23612,6 +24042,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SentSchoolCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolController_confirmSignInAddress_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySchoolDto"];
                 };
             };
             /** @description Error */
@@ -40573,6 +41033,122 @@ export interface operations {
             };
         };
     };
+    CouncilChaptersController_listInvites_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_inviteByEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteDirectoryChapterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_listInviteCandidates_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryChapterDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_cancelInvite_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilChaptersController_decide_v1: {
         parameters: {
             query?: never;
@@ -40594,6 +41170,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilLinkDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilInviteController_listMine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingCouncilInviteDto"][];
                 };
             };
             /** @description Error */
@@ -43877,6 +44481,90 @@ export interface operations {
             };
         };
     };
+    CouncilController_listJoinRequests_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_acceptJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_dismissJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilReviewsController_open_v1: {
         parameters: {
             query?: never;
@@ -44886,6 +45574,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MyCouncilEmailDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolCouncilDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_ask_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+                councilId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

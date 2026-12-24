@@ -52,6 +52,7 @@ test("shared packages the API consumes trigger a regen", () => {
   assert.equal(isApiRelated("packages/validation/src/index.ts"), true);
   assert.equal(isApiRelated("packages/org-archetypes/src/index.ts"), true);
   assert.equal(isApiRelated("packages/chapter-theme/src/index.ts"), true);
+  assert.equal(isApiRelated("packages/observability/src/index.ts"), true);
 });
 
 test("their tests still do not", () => {

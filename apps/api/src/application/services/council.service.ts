@@ -147,14 +147,21 @@ export class CouncilService {
       });
     }
 
-    if (
-      input.council_type !== 'other' &&
-      (await this.chapterRepo.findCouncilBySchoolAndType(
-        school.id,
-        input.council_type,
-      ))
-    ) {
-      throw this.typeTaken(profile);
+    const standing =
+      input.council_type === 'other'
+        ? null
+        : await this.chapterRepo.findCouncilBySchoolAndType(
+            school.id,
+            input.council_type,
+          );
+    if (standing) {
+      const met = await this.onboarding.meetStanding(
+        userId,
+        standing,
+        await this.wasOpened(standing.id),
+      );
+      if (met === 'taken') throw this.typeTaken(profile);
+      if (met === 'theirs') return standing;
     }
 
     const refusal = await this.onboarding.chapterStartRefusal(userId);
@@ -208,6 +215,17 @@ export class CouncilService {
       reference: input.reference?.trim() || null,
     });
     return council;
+  }
+
+  /**
+   * Whether anybody ever got into it. What its founder said of it is saved
+   * once it is whole, so that says so after they have left too.
+   */
+  private async wasOpened(councilId: string): Promise<boolean> {
+    return (
+      (await this.reviews.wasStarted(councilId)) ||
+      (await this.chapterRepo.wasUsed(councilId))
+    );
   }
 
   /** `GET /v1/council`: the active council's own profile. */

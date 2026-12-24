@@ -34,7 +34,7 @@ IF EXISTS (
   ),
   judged AS (
     SELECT *, id IS NOT NULL AND name IS NOT NULL AND (
-      kind IN ('request', 'job', 'fact', 'state')
+      kind IN ('request', 'job', 'fact', 'state', 'act', 'screen', 'shown', 'check')
       OR (kind = 'forget' AND person IS NOT NULL)
     ) AS good
     FROM line
@@ -53,7 +53,7 @@ BEGIN TRANSACTION;
 DELETE FROM lake.events WHERE FALSE;
 INSERT INTO lake.events (
   id, arrived_on, happened_at, kind, name, outcome, code, ms, person, chapter,
-  app, platform, version, api_commit, request_id, sentry_id, facts
+  app, platform, version, api_commit, request_id, sentry_id, facts, visit, seq, target, screen, update_id, team
 )
 SELECT
   id,
@@ -78,7 +78,13 @@ SELECT
   JSON_VALUE(r, '$.api_commit'),
   JSON_VALUE(r, '$.request_id'),
   JSON_VALUE(r, '$.sentry_id'),
-  JSON_VALUE(r, '$.facts')
+  JSON_VALUE(r, '$.facts'),
+  JSON_VALUE(r, '$.visit'),
+  SAFE_CAST(JSON_VALUE(r, '$.seq') AS INT64),
+  SAFE_CAST(JSON_VALUE(r, '$.target') AS INT64),
+  JSON_VALUE(r, '$.screen'),
+  JSON_VALUE(r, '$.update_id'),
+  JSON_VALUE(r, '$.team') = 'true'
 FROM arrived
 WHERE kind != 'forget'
   AND (person IS NULL OR person NOT IN (SELECT person FROM lake.forgotten))

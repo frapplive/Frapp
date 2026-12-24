@@ -4,6 +4,7 @@ import {
   accessHoldFor,
   endAccessHold,
   isAccessRefusal,
+  readAhead,
   startAccessCheck,
   startAccessHold,
 } from "./access-hold";
@@ -82,6 +83,32 @@ describe("the access hold", () => {
     expect(accessHoldFor("/v1/push-tokens")!.send).not.toBeNull();
     // The one check goes on: what waited on it still does.
     expect(tapped.answer()).toBe(waiting);
+  });
+
+  // The thread a tapped reply is in (Paul, 2026-12-24, #9003), and no other:
+  // a thread already on screen waits, though its routes are the same.
+  it("sends a tapped thread's reads and keeps their answers back, until they are in", async () => {
+    startAccessHold();
+    const routes = [
+      "/v1/channels/{id}/threads/{rootId}",
+      "/v1/channels/{id}/threads/{rootId}/messages",
+    ];
+    const sends = (rootId: string) =>
+      routes.map((route) => accessHoldFor(route, { id: "c1", rootId })!.send);
+    let finish = () => undefined as void;
+    readAhead(
+      "tapped",
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    expect(sends("tapped")).toEqual([null, null]);
+    expect(sends("other")).not.toContain(null);
+    expect(accessHoldFor(routes[0]!, { rootId: "tapped" })!.answer()).not.toBe(
+      null,
+    );
+    finish();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(sends("tapped")).not.toContain(null);
   });
 
   it.each([

@@ -133,6 +133,8 @@ export const reactNativeStub = {
   },
   Share: {
     share: vi.fn().mockResolvedValue({ action: "sharedAction" }),
+    sharedAction: "sharedAction",
+    dismissedAction: "dismissedAction",
   },
   // The update gate (#2526) holds Android's back button while it blocks and
   // dismisses any open keyboard when it appears.
@@ -144,6 +146,8 @@ export const reactNativeStub = {
     // Ask's opening steps its crest down while the keyboard is up (#4904).
     addListener: vi.fn(() => ({ remove: vi.fn() })),
     isVisible: vi.fn(() => false),
+    // Where it stands while it is up; a conversation's checks read it.
+    metrics: vi.fn((): { screenY: number } | undefined => undefined),
   },
 };
 
@@ -210,9 +214,16 @@ export function RenderingFlatList<T>(props: {
  * inside a host `SectionList` node carrying the list's props: the
  * `RenderingFlatList` of a sectioned list. Opt-in per spec, as that one is.
  */
-export function RenderingSectionList<T, S extends { data: readonly T[] }>(props: {
+export function RenderingSectionList<
+  T,
+  S extends { data: readonly T[] },
+>(props: {
   sections: readonly S[];
-  renderItem?: (info: { item: T; index: number; section: S }) => React.ReactNode;
+  renderItem?: (info: {
+    item: T;
+    index: number;
+    section: S;
+  }) => React.ReactNode;
   renderSectionHeader?: (info: { section: S }) => React.ReactNode;
   keyExtractor?: (item: T, index: number) => string;
 }) {

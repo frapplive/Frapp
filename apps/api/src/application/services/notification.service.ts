@@ -36,6 +36,7 @@ import {
   isNotificationCategoryKey,
   isSupportedTimeZone,
   withoutObjectReplacement,
+  type SentNotificationCategory,
 } from '@repo/validation';
 import { ChatBlockService } from './chat-block.service';
 import {
@@ -187,7 +188,8 @@ export type NotifyPayload = {
   body: string;
   data?: Record<string, unknown>;
   priority?: 'URGENT' | 'NORMAL' | 'SILENT';
-  category?: string;
+  /** Sent in the row's and the push's data too: the app records what opened (`notification-opened`). */
+  category?: SentNotificationCategory;
   /** The push's iOS stack (`PushPayload.threadId`). Not stored on the in-app row. */
   threadId?: string;
   /** The push's action buttons (`PushPayload.categoryId`). Not stored on the in-app row. */
@@ -355,6 +357,7 @@ function inAppRow(
     // a sound, as a phone does.
     data: {
       ...(payload.data ?? {}),
+      ...(payload.category ? { category: payload.category } : {}),
       priority: effectivePriority,
       ...(effectivePriority === 'SILENT' &&
       (payload.priority ?? 'NORMAL') !== 'SILENT'
@@ -905,6 +908,7 @@ export class NotificationService {
       body: payload.body,
       data: {
         ...payload.data,
+        ...(payload.category ? { category: payload.category } : {}),
         notificationId,
         chapterId,
         ...(payload.chatMessageId ? { messageId: payload.chatMessageId } : {}),

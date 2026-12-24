@@ -53,3 +53,17 @@ export const CLIENT_HIDDEN_HEADER = "x-client-hidden";
  * web names nothing here; the API reads its browser from the user agent.
  */
 export const CLIENT_DEVICE_HEADER = "x-client-device";
+
+/**
+ * One launch of the phone app or one load of the web app, for one account, as
+ * its recorder names it, so the API's row of a call and the app's own share it.
+ * Random. A call from a quiet feature's screen says only that
+ * (`spec/behavior/observability.md` § Records).
+ */
+export const CLIENT_VISIT_HEADER = "x-client-visit";
+
+/**
+ * The over-the-air update the phone runs, the first 8 characters of its id: a
+ * store version is several different apps once it has updated itself.
+ */
+export const CLIENT_UPDATE_HEADER = "x-client-update";

@@ -20,11 +20,8 @@ import {
  *
  * ## What the API actually emits
  *
- * Grepping `category: '…'` across `apps/api/src` yields the notification
- * categories (beside Frapp Intelligence's unrelated safety ones), and the recap push
- * names its own, `recap`, through `RECAP_NOTIFICATION_CATEGORY` (#4985), as
- * reaction notifications name `reactions` through
- * `REACTION_NOTIFICATION_CATEGORY` (#7559). Eight are here. The chat reminder's `reminder` answers a reminder the member
+ * `SentNotificationCategory` below, which types what the API sends. Eight have
+ * a switch here. The chat reminder's `reminder` answers a reminder the member
  * set themselves, so it has no switch. Recruitment's `rush` (#5934) has none
  * either: a follow-up someone set for the member, the stale alert on a
  * prospect they own, or word that the chapter's recruitment cards stopped
@@ -175,6 +172,21 @@ export const REACTION_NOTIFICATION_CATEGORY =
 /** The `key` of a category a member can actually switch. */
 export type NotificationCategoryKey =
   (typeof NOTIFICATION_CATEGORIES)[number]["key"];
+
+/**
+ * Every category the API sends a notification under: those with a switch, and
+ * those without. `NOTIFICATION_PROMISES` in `@repo/hooks` says what each opens.
+ */
+export type SentNotificationCategory =
+  | NotificationCategoryKey
+  | "admin"
+  | "announcements"
+  | "chat"
+  | "council"
+  | "moderation"
+  | "reminder"
+  | "rush"
+  | "suggestions";
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(
   NOTIFICATION_CATEGORIES.map((category) => category.key),

@@ -104,7 +104,7 @@ Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](
 A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
 A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
 Copy, Share and Close standing alone are a symbol in a grey circle, 44 on the phone: `IconButton`'s `surface="filled"` on both apps (web's was `edge="outlined"` until #8315).
-The quiet way on under a stack of buttons (sign-in's Have a password?) is `Button`'s `plain`: muted words and no fill, on both apps.
+The quiet way on under a main button is words alone, muted and with no fill: `Later` on the screens before the app (§ Stage).
 Web draws the same looks at its own heights.
 
 ## What the browser draws
@@ -161,6 +161,7 @@ A page's actions live here and never on a row of their own under it.
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
 At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
+On the phone, a page whose worded button and symbols leave no room for its name sets the name on its own line under them, over the views, always, so nothing moves when a symbol comes or goes (`titleBelow`; Recruitment, the chapter's and the council's; Paul, 2026-12-24, [#8866](https://github.com/frapplive/Frapp/issues/8866)).
 
 ### SectionHeader
 
@@ -182,7 +183,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -264,6 +265,7 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap.
 Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps.
+Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock or an exclamation mark cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
 
 ### StatusMark
 
@@ -486,7 +488,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
 - The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
-- `glow="gold"` lights the last filled box in Frapp's gold where Frapp speaks before it knows the chapter (sign-in), never the chapter colour.
+- Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
 
@@ -580,17 +582,26 @@ It is never also written on the page. These stay where they are:
 
 `useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
-## Onboarding
+## Before the app
 
-### House
+Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8984; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
 
-The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
-It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
-One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`), so no member's face or name is in it.
+### The house
 
-Its states are `HOUSE_STATES`: what each lights is documented there.
-It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
+- `packages/house-scene` draws it, once for both apps: cut paper at night, a street with a house on it, its door, and the room behind. Web paints it on a canvas in the page; the phone runs the same page in a web view, so a change to it goes out over the air.
+- A screen says what it wants seen (`HouseView`) and where its own words leave room. The drawing works out how to get there and says when it has. `@repo/hooks/start-house` has the view behind each screen.
+- It is decoration: it takes no presses, a screen reader never meets it, and no word or control is ever drawn in it.
+- Anything in the room is whole. Nothing is cut by an edge, and nothing covers what it isn't meant to (Paul, 2026-12-21, of the old house: "stuff overlaps in the wrong ways").
+- It draws the dark the words stand on, so they keep 4.5:1 over any chapter's color.
+- A still picture of it stands in until it is up, when it can't be drawn, and in a shared link's picture (`apps/web/app/join-card/`).
+
+### Stage
+
+`Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
+
+- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
+- With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
+- A field and its results never move while someone types: the results lie over the house (`WithResults`).
 
 ## On the phone
 
@@ -637,7 +648,7 @@ It stays where it is from tab to tab.
 The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
 The glass hugs what it holds and sits in the middle, its controls 6 apart, like the task bar Paul picked on 2026-11-18 (Paul, 2026-12-14, [#7947](https://github.com/frapplive/Frapp/issues/7947): a screen-wide bar with its buttons at opposite edges read as two stray buttons). An option that everyone reads as a symbol (Pause, Resume) is a round icon button; one that needs its word stays a quiet button.
 It is where a phone form commits, so no phone screen ends in a full-width button.
-The one exception is joining (Cutover 4.2, #6560): the picked join boards (`M-Join`, `N-InviteStates`, the "Jordan joining" lane of `O-Paths`) stack the ways in, and each step's answer, full width in a panel at the foot, as web's join does, so the phone's `Button` takes `wide` there and nowhere else.
+The one exception is before the app, where a step over the house ends in its main button, full width ([§ Stage](#stage)).
 Its main action greys the way `Button` does until it can be done.
 
 ### Sheet

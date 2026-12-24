@@ -87,12 +87,16 @@ export function useJumpToMessage<L extends JumpableList>(
   // A jump `scrollToIndex` took, still to be placed from the drawn rows.
   const unplacedRef = useRef<{ messageId: string; until: number } | null>(null);
 
-  const cancelRetry = useCallback(() => {
+  /**
+   * The member took the list, sent something or jumps elsewhere: what is
+   * still to be placed is left.
+   */
+  const letGo = useCallback(() => {
     if (retryRef.current) clearTimeout(retryRef.current);
     retryRef.current = null;
     unplacedRef.current = null;
   }, []);
-  useEffect(() => cancelRetry, [resetKey, cancelRetry]);
+  useEffect(() => letGo, [resetKey, letGo]);
 
   const indexOf = (messageId: string) =>
     rowsRef.current.findIndex((row) => row.message.id === messageId);
@@ -132,12 +136,12 @@ export function useJumpToMessage<L extends JumpableList>(
     (messageId: string, placement?: JumpPlacement) => {
       const index = indexOf(messageId);
       if (index === -1) return;
-      cancelRetry();
+      letGo();
       targetRef.current = messageId;
       placeRef.current = placement ?? MIDDLE;
       scrollTo(index);
     },
-    [cancelRetry, scrollTo],
+    [letGo, scrollTo],
   );
 
   const onScrollToIndexFailed = useCallback(
@@ -171,11 +175,6 @@ export function useJumpToMessage<L extends JumpableList>(
     const index = indexOf(unplaced.messageId);
     if (index === -1) return;
     if (scrollToPlaced(index)) unplacedRef.current = null;
-  }, []);
-
-  /** The member took the list: what is still to be placed is left. */
-  const letGo = useCallback(() => {
-    unplacedRef.current = null;
   }, []);
 
   return { listRef, jumpToMessage, onScrollToIndexFailed, placeAgain, letGo };

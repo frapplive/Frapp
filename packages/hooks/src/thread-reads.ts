@@ -8,6 +8,7 @@ import {
   loadThreadReplies,
 } from "@repo/chat-core/threads";
 import type { ChannelCache } from "@repo/chat-core/types";
+import { readAhead } from "./access-hold";
 import type { useFrappClient } from "./use-frapp-client";
 
 /**
@@ -144,8 +145,9 @@ export function threadRepliesRead(
 
 /**
  * Starts both reads before the thread is on screen, which then joins them, or
- * reads only what came since when they are already in. Never rejects: a failure
- * is each query's, which the thread shows.
+ * reads only what came since when they are already in. They go while the access
+ * check is out, their answers held until it passes. Never rejects: a failure is
+ * each query's, which the thread shows.
  */
 export function readThreadAhead(
   queryClient: QueryClient,
@@ -154,10 +156,14 @@ export function readThreadAhead(
   rootId: string,
   supabase: ThreadActionsClient,
 ): void {
-  void queryClient.prefetchQuery(
-    threadRepliesRead(queryClient, api, channelId, rootId, supabase),
-  );
-  void queryClient.prefetchQuery(
-    threadParentRead(api, channelId, rootId, supabase),
+  readAhead(rootId, () =>
+    Promise.all([
+      queryClient.prefetchQuery(
+        threadRepliesRead(queryClient, api, channelId, rootId, supabase),
+      ),
+      queryClient.prefetchQuery(
+        threadParentRead(api, channelId, rootId, supabase),
+      ),
+    ]),
   );
 }

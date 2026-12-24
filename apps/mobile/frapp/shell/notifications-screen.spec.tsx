@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useRouter } from "expo-router";
+import * as expoRouter from "expo-router";
 
 type Row = {
   id: string;
@@ -69,11 +69,13 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { NOTIFICATIONS_WORDS, SYSTEM_SENDER_ID } from "@repo/validation";
 import { minutesArrivalRoute } from "@/frapp/resources/open-file";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
 import { SCHOOL_AND_COUNCIL_PATH } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { flatStyle } from "@/test/flat-style";
@@ -95,7 +97,10 @@ const row = (id: string, over: Partial<Row> = {}): Row => ({
  * as web's panel (`@repo/hooks/notification-rows`), on their own screen.
  */
 describe("the phone's notifications", () => {
-  const router = vi.mocked(useRouter)();
+  const router = vi.mocked(expoRouter.useRouter)();
+  /** Back on the list, from what a row opened. */
+  const comeBack = () =>
+    act(() => (expoRouter as unknown as { __refocus(): void }).__refocus());
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
@@ -276,6 +281,7 @@ describe("the phone's notifications", () => {
       }),
     ]);
     await open("You earned 10 points");
+    comeBack();
     await open("Your hours were approved");
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
       ["/profile?open=points"],
@@ -294,7 +300,7 @@ describe("the phone's notifications", () => {
     await open("New report in chat");
     expect(state.markRead.mock.calls).toEqual([["a"]]);
     expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/settings-page?page=chapter-chat&view=reports&tab=chat"],
+      ["/settings-page?page=chapter-chat&view=reports"],
     ]);
   });
 
@@ -599,11 +605,7 @@ describe("the phone's notifications", () => {
     ]);
     await open("logged 2 service hours");
     expect(vi.mocked(router.push).mock.calls).toEqual([
-      [
-        expect.stringMatching(
-          /page=points-and-hours&view=service-review&tab=hours$/,
-        ),
-      ],
+      [expect.stringMatching(/page=points-and-hours&view=service-review$/)],
     ]);
   });
 
@@ -625,6 +627,7 @@ describe("the phone's notifications", () => {
     expect(vi.mocked(router.push).mock.calls).toEqual([
       [minutesArrivalRoute("m1")],
     ]);
+    comeBack();
     await open("Tasks from last year");
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
       ["/calendar?view=tasks"],
@@ -648,9 +651,158 @@ describe("the phone's notifications", () => {
     ]);
     await open("Recording may have stopped");
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
+    comeBack();
     await open("Poll closed");
     expect(state.markRead.mock.calls).toEqual([["a"], ["b"]]);
     expect(router.push).not.toHaveBeenCalled();
     expect(router.dismissTo).toHaveBeenCalledTimes(1);
+  });
+
+  describe("tells what a press opened (#8969)", () => {
+    let recorded: ReturnType<typeof recordRows>;
+    const comesUp = (screen: string) => {
+      vi.advanceTimersByTime(200);
+      recorded.recorder.screenOpened(screen, 250);
+      recorded.recorder.screenShown();
+    };
+    const told = async () => {
+      const rows = await recorded.rows();
+      expect(recorded.broke).not.toHaveBeenCalled();
+      return rows
+        .filter((row) => row.name === "notification-opened")
+        .map(({ facts, outcome, code, screen }) => [
+          facts?.category,
+          facts?.was,
+          code ?? outcome,
+          screen,
+        ]);
+    };
+    const pressed = async (over: Partial<Row>) => {
+      await draw([row("a", { title: "Something new", ...over })]);
+      await open("Something new");
+    };
+    beforeEach(() => {
+      vi.useFakeTimers({ now: NOW });
+      recorded = recordRows();
+      recorded.recorder.screenOpened("notifications", 0);
+      recorded.recorder.screenShown();
+    });
+    afterEach(() => setRecorder(null));
+
+    it("the screen it promised, however often it was tapped", async () => {
+      await pressed({
+        data: {
+          category: "events",
+          target: { screen: "events", eventId: "e1" },
+        },
+      });
+      await open("Something new");
+      comesUp("event/id");
+      expect(await told()).toEqual([["events", "open", "ok", "event/id"]]);
+    });
+
+    it.each([
+      [
+        "screen",
+        { category: "events", target: { screen: "events", eventId: "e1" } },
+        "event/id",
+      ],
+      [
+        "tab",
+        { category: "points", target: { screen: "points" } },
+        "profile/open",
+      ],
+    ])(
+      "the first of three rows pressed before its %s came up, the one that opened and is read",
+      async (_what, data, screen) => {
+        await draw([
+          row("a", { title: "The first", data }),
+          row("b", {
+            title: "Book the room",
+            data: {
+              category: "tasks",
+              target: { screen: "tasks", taskId: "t1" },
+            },
+          }),
+          // It opens nothing.
+          row("c", {
+            title: "Something later",
+            data: { category: "billing", target: { screen: "not_built_yet" } },
+          }),
+        ]);
+        await open("The first");
+        await open("Book the room");
+        await open("Something later");
+        const opened = [router.push, router.dismissTo].flatMap(
+          (each) => vi.mocked(each).mock.calls,
+        );
+        expect(opened).toHaveLength(1);
+        expect(state.markRead.mock.calls).toEqual([["a"]]);
+        comesUp(screen);
+        expect(await told()).toEqual([[data.category, "open", "ok", screen]]);
+      },
+    );
+
+    it("the tab it promised, as one press, when it was tapped twice", async () => {
+      await pressed({
+        data: { category: "points", target: { screen: "points" } },
+      });
+      await open("Something new");
+      expect(router.dismissTo).toHaveBeenCalledOnce();
+      comesUp("profile/open");
+      expect(await told()).toEqual([["points", "open", "ok", "profile/open"]]);
+    });
+
+    it("another screen than it promised", async () => {
+      await pressed({
+        data: {
+          category: "events",
+          target: { screen: "events", eventId: "e1" },
+        },
+      });
+      comesUp("chat");
+      expect(await told()).toEqual([
+        ["events", "open", "wrong-screen", "chat"],
+      ]);
+    });
+
+    // The phone's own shortcuts (#8153).
+    it.each([
+      [
+        "Calendar for minutes that name no event",
+        "events",
+        { target: { screen: "events", meetingId: "m1" } },
+        "calendar",
+      ],
+      [
+        "nothing for a message Frapp sent",
+        "chat",
+        {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: SYSTEM_SENDER_ID,
+        },
+        null,
+      ],
+    ])("%s, which is the wrong screen", async (_name, category, data, up) => {
+      await pressed({ data: { category, ...data } });
+      if (up) comesUp(up);
+      expect(await told()).toEqual([
+        [category, "open", "wrong-screen", up ?? "notifications"],
+      ]);
+    });
+
+    it("the list itself, for one that promises no screen", async () => {
+      await pressed({ data: { category: "moderation" } });
+      const [row] = (await recorded.rows()).filter(
+        ({ name }) => name === "notification-opened",
+      );
+      // Being muted is a quiet thing: neither who nor where.
+      expect(row).toMatchObject({
+        outcome: "ok",
+        quiet: true,
+        screen: undefined,
+        facts: undefined,
+      });
+    });
   });
 });

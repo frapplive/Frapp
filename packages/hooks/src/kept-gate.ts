@@ -80,7 +80,7 @@ const UNSETTLED: ReadonlySet<AppGateVerdict> = new Set([
  * stops for any reason but the check passing, a move to another chapter
  * included, what waited is refused: it was asked for the space that was on
  * screen. A check that is out with nothing drawn is said too
- * (`startAccessCheck`), for the one read that is sent ahead of it.
+ * (`startAccessCheck`), for the reads that are sent ahead of it.
  */
 export function useKeptGate({
   verdict,

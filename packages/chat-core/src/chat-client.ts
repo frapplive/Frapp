@@ -183,6 +183,11 @@ export interface ChatActionContext {
    * content-derived (see `outbox-analytics.ts`).
    */
   track?: (event: string, properties?: AnalyticsProperties) => void;
+  /**
+   * A message was sent with no connection, so no call to the API says that it
+   * waits, and `track`, which calls the API, can't either.
+   */
+  onHeld?: () => void;
 }
 
 /** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
@@ -691,7 +696,10 @@ export async function sendMessage(
     attempts,
   });
   // Offline: the row is safely queued; the reconnect flush will POST it.
-  if ((ctx.net ?? browserNetworkState).isOffline()) return {};
+  if ((ctx.net ?? browserNetworkState).isOffline()) {
+    ctx.onHeld?.();
+    return {};
+  }
 
   let sent: RawChatMessage | undefined;
   try {
