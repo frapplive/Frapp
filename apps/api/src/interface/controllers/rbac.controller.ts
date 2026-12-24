@@ -29,6 +29,7 @@ import {
   CurrentMember,
   CurrentUser,
 } from '../decorators/current-user.decorator';
+import type { MemberContext } from '../types/request-context.types';
 import {
   CreateRoleDto,
   UpdateRoleDto,
@@ -184,7 +185,7 @@ export class RbacController {
   @ApiOperation({ summary: 'Transfer presidency to another member' })
   async transferPresidency(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
     @Body() dto: TransferPresidencyDto,
   ) {
     await this.rbacService.transferPresidency(
@@ -206,7 +207,7 @@ export class RbacController {
   @ApiOkResponse({ type: PresidencyClaimStatusDto })
   async presidencyClaimStatus(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
   ) {
     return this.rbacService.getPresidencyClaimStatus(chapterId, member.id);
   }
@@ -215,7 +216,7 @@ export class RbacController {
   @ApiOperation({ summary: "Claim the chapter's vacant presidency" })
   async claimPresidency(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
   ) {
     await this.rbacService.claimPresidency(chapterId, member.id);
     return { success: true };

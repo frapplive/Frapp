@@ -212,7 +212,7 @@ describe('RbacController', () => {
   describe('transferPresidency', () => {
     it('should transfer presidency to another member', async () => {
       const chapterId = 'chapter-1';
-      const currentMember = { id: 'member-1' };
+      const currentMember = { id: 'member-1', role_ids: [] };
       const dto: TransferPresidencyDto = { target_member_id: 'member-2' };
       rbacService.transferPresidency.mockResolvedValue(undefined);
 
@@ -234,7 +234,7 @@ describe('RbacController', () => {
   describe('presidencyClaimStatus', () => {
     it('returns the claim status for the current member', async () => {
       const chapterId = 'chapter-1';
-      const member = { id: 'member-1' };
+      const member = { id: 'member-1', role_ids: [] };
       const status = {
         needs_president: true,
         eligible: true,
@@ -255,7 +255,7 @@ describe('RbacController', () => {
   describe('claimPresidency', () => {
     it('claims the presidency for the current member', async () => {
       const chapterId = 'chapter-1';
-      const member = { id: 'member-1' };
+      const member = { id: 'member-1', role_ids: [] };
       rbacService.claimPresidency.mockResolvedValue(undefined);
 
       const result = await controller.claimPresidency(chapterId, member);

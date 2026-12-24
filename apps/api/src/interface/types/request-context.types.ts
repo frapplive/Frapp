@@ -11,12 +11,13 @@ export interface AppUserContext {
   [key: string]: unknown;
 }
 
+/**
+ * The caller's membership, exactly as `ChapterGuard` sets it: a field added
+ * here is one the guard must fill. Its chapter is `@CurrentChapterId()`.
+ */
 export interface MemberContext {
   id: string;
   role_ids: string[];
-  user_id?: string;
-  chapter_id?: string;
-  [key: string]: unknown;
 }
 
 export interface RequestContext extends Request {

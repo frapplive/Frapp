@@ -114,6 +114,7 @@ const COERCION = 'frapp/no-hand-rolled-error-coercion';
 const AUDIT_WRITER = 'frapp/chapter-audit-log-one-writer';
 const BARE_ERROR = 'frapp/no-bare-error-throw';
 const NEST_EXCEPTION = 'frapp/no-nest-exception-in-core';
+const MEMBER_CONTEXT = 'frapp/current-member-is-member-context';
 
 /**
  * The errors bans (#7760) cover `application/` and friends, not `main.ts`, so
@@ -221,8 +222,9 @@ function fixture(statements: string[]): { text: string; lineOf: number[] } {
 }
 
 /**
- * The errors bans' fixtures: whole files, since one is an import, each linted
- * as a real file in a scope the ban must cover (or must leave alone).
+ * Fixtures for the errors bans (#7760) and `@CurrentMember()`'s type (#8968):
+ * whole files, since one is an import and one a decorated parameter, each
+ * linted as a real file in a scope the ban must cover (or must leave alone).
  */
 const AS_CONTROLLER = 'src/interface/controllers/act.controller.ts';
 const AS_DOMAIN = 'src/domain/utils/csv.ts';
@@ -235,7 +237,11 @@ const AUDIT_REPOSITORY =
 const NEST_NOT_FOUND =
   "import { NotFoundException } from '@nestjs/common';\nvoid NotFoundException;\n";
 
-const ERRORS_MUST_FIRE: Array<
+/** A controller with one handler taking `@CurrentMember()` as `type`. */
+const memberHandler = (type: string) =>
+  `class C {\n  read(@CurrentMember() member${type}) {\n    return member;\n  }\n}\nvoid C;\n`;
+
+const FILES_MUST_FIRE: Array<
   [rule: string, asPath: string, text: string, line: number]
 > = [
   [BARE_ERROR, AS_SERVICE, "throw new Error('x');\n", 1],
@@ -258,9 +264,18 @@ const ERRORS_MUST_FIRE: Array<
     "import { ThrottlerException } from '@nestjs/throttler';\nvoid ThrottlerException;\n",
     1,
   ],
+  // The shape behind #8968, a whole entity, and no type at all.
+  [
+    MEMBER_CONTEXT,
+    AS_CONTROLLER,
+    memberHandler(': { id: string; chapter_id: string }'),
+    2,
+  ],
+  [MEMBER_CONTEXT, AS_CONTROLLER, memberHandler(': Member'), 2],
+  [MEMBER_CONTEXT, AS_CONTROLLER, memberHandler(''), 2],
 ];
 
-const ERRORS_MUST_PASS: Array<[asPath: string, text: string]> = [
+const FILES_MUST_PASS: Array<[asPath: string, text: string]> = [
   [
     AS_SERVICE,
     "import { ServerError, NotFoundError } from '#domain/errors/domain-error';\nthrow new ServerError('x');\nvoid NotFoundError;\n",
@@ -278,6 +293,11 @@ const ERRORS_MUST_PASS: Array<[asPath: string, text: string]> = [
   // The domain may hold a bare Error (its own helpers); the ban is for the
   // layers that answer a request.
   [AS_DOMAIN, "throw new Error('x');\n"],
+  [AS_CONTROLLER, memberHandler(': MemberContext')],
+  [
+    AS_CONTROLLER,
+    'class C {\n  read(@CurrentUser() user: { id: string }) {\n    return user;\n  }\n}\nvoid C;\n',
+  ],
 ];
 
 /**
@@ -294,7 +314,14 @@ const SCOPES: Array<[path: string, bans: string[]]> = [
   ],
   [
     AS_CONTROLLER,
-    [AUDIT_WRITER, ...LOGGING, COERCION, BARE_ERROR, NEST_EXCEPTION],
+    [
+      AUDIT_WRITER,
+      ...LOGGING,
+      COERCION,
+      BARE_ERROR,
+      NEST_EXCEPTION,
+      MEMBER_CONTEXT,
+    ],
   ],
   [AS_GUARD, [AUDIT_WRITER, ...LOGGING, COERCION, BARE_ERROR]],
   [AS_INFRASTRUCTURE, [AUDIT_WRITER, ...LOGGING, COERCION, NEST_EXCEPTION]],
@@ -323,8 +350,8 @@ describe('frapp/* lint bans still fire (#3269)', () => {
   let bannedReports: Reports;
   let legitimateReports: Reports;
   let repositoryReports: Reports;
-  let errorsFired: Reports[];
-  let errorsPassed: Reports[];
+  let filesFired: Reports[];
+  let filesPassed: Reports[];
   let scopes: Scope[];
   beforeAll(() => {
     const linted = lintFixtures(
@@ -332,18 +359,18 @@ describe('frapp/* lint bans still fire (#3269)', () => {
         { asPath: AS_PATH, text: banned.text },
         { asPath: AS_PATH, text: legitimate.text },
         { asPath: AS_PATH, text: auditLogRepository },
-        ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
-        ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
+        ...FILES_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
+        ...FILES_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
       ],
       SCOPES.map(([path]) => path),
     );
     scopes = linted.scopes;
-    const [first, second, third, ...errors] = linted.reports;
+    const [first, second, third, ...files] = linted.reports;
     bannedReports = first;
     legitimateReports = second;
     repositoryReports = third;
-    errorsFired = errors.slice(0, ERRORS_MUST_FIRE.length);
-    errorsPassed = errors.slice(ERRORS_MUST_FIRE.length);
+    filesFired = files.slice(0, FILES_MUST_FIRE.length);
+    filesPassed = files.slice(FILES_MUST_FIRE.length);
   }, 60_000);
 
   it('reports every banned shape under the rule that owns it', () => {
@@ -371,18 +398,18 @@ describe('frapp/* lint bans still fire (#3269)', () => {
     expect([...repositoryReports.values()].flat()).toContain(AUDIT_WRITER);
   });
 
-  describe('the errors bans (#7760)', () => {
+  describe('the whole-file bans (#7760, #8968)', () => {
     it('fire on every banned shape, in every scope they cover', () => {
-      const missed = ERRORS_MUST_FIRE.filter(
+      const missed = FILES_MUST_FIRE.filter(
         ([rule, , , line], i) =>
-          !(errorsFired[i].get(line) ?? []).includes(rule),
+          !(filesFired[i].get(line) ?? []).includes(rule),
       ).map(([rule, asPath, text]) => `${rule} in ${asPath}: ${text}`);
       expect(missed).toEqual([]);
     });
 
     it('leave the edge and legitimate files alone', () => {
-      const flagged = ERRORS_MUST_PASS.flatMap(([asPath, text], i) => {
-        const rules = [...errorsPassed[i].values()].flat();
+      const flagged = FILES_MUST_PASS.flatMap(([asPath, text], i) => {
+        const rules = [...filesPassed[i].values()].flat();
         return rules.length ? [`${asPath}: ${text} (${rules.join(', ')})`] : [];
       });
       expect(flagged).toEqual([]);
