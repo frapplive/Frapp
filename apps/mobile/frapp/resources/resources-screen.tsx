@@ -83,9 +83,12 @@ const HEADER_SYMBOLS: Record<ResourcesHeaderAction, SymbolName> = {
 export function ResourcesScreen({
   folder,
   type = null,
+  opensOn,
 }: {
   folder: string | null;
   type?: string | null;
+  /** The view a link asked for; with none, the one it was left on (#8644). */
+  opensOn?: ResourcesView;
 }) {
   const { access } = useShellAccess();
   const views = resourcesViews(access);
@@ -99,7 +102,7 @@ export function ResourcesScreen({
   const [picked, setView] = useKeptView<ResourcesView | null>(
     "resources:view",
     null,
-    folder !== null || type !== null ? "documents" : undefined,
+    folder !== null || type !== null ? "documents" : opensOn,
   );
   // The view picked, while this member still has it; else their first.
   const view: ResourcesView =

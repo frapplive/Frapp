@@ -20,6 +20,41 @@ function reportCallbackFailure(failure: { error?: unknown; code?: string }): voi
 }
 
 /**
+ * Send a member who just signed in on to `next`, in this browser.
+ *
+ * A page that moves on by itself, not a redirect: when the address bar still
+ * shows Google's or Apple's site, Safari hands a redirect to one of the
+ * app's own addresses (`APP_LINK_PATHS`, `/chat` among them) to the phone app,
+ * and the tab the member signed in from is left on the provider's page. WebKit
+ * compares the address with the page it is on (`shouldOpenAppLinks` in
+ * `WebPageProxy.cpp`), so once a page of this origin has loaded, the next one
+ * opens here. Every browser gets the same page: an iPad and a Mac can have the
+ * app too, and neither says so.
+ *
+ * A refresh with no delay takes this page's place in the history, so Back
+ * never replays the spent code, and `no-referrer` keeps that code out of what
+ * the next page can read. `next` came through `resolveRedirectPath`, and
+ * its URL form has no quote or angle bracket left in it; `&` is escaped for
+ * HTML all the same.
+ */
+function landInThisBrowser(next: URL): NextResponse {
+  const href = next.href
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;");
+  return new NextResponse(
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Frapp</title><meta name="color-scheme" content="dark"><meta name="referrer" content="no-referrer"><meta http-equiv="refresh" content="0;url=${href}"></head><body></body></html>`,
+    {
+      status: 200,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
+/**
  * Where every Google and Apple return lands: `?code=…&next=<path>`, from
  * `@supabase/ssr`'s PKCE flow after GoTrue's own hop. Email sign-in never
  * lands here: every Auth email carries a 6-digit code and no link (#6134,
@@ -53,7 +88,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   if (code && !linkError) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL(next, url.origin));
+    if (!error) return landInThisBrowser(new URL(next, url.origin));
     reportCallbackFailure({ error });
   }
 

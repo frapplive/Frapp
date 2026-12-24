@@ -259,7 +259,7 @@ function moduleLabel(key: string): string {
  * - **The chapter turned it off:** left out, with "Polls are turned off in
  *   this chapter's Settings."
  * - **It can't work this second:** shown greyed with the reason, the same
- *   refusals web's typed command gives (`slashRefusal` in `composer.tsx`):
+ *   refusals web's typed command gives (`slashRefusal` in `slash-step.ts`):
  *   offline, an attachment staged, a reply staged. A poll queues like a
  *   message, so offline doesn't grey it. While the module read is still
  *   loading or failed, the row is greyed too rather than offered or hidden on
