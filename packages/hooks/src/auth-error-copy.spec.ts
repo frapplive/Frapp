@@ -53,7 +53,6 @@ const cooldown = (seconds: number) =>
     429,
     "over_email_send_rate_limit",
   );
-const COLLISION = "An account with this email already exists.";
 
 describe("password sign-in refusals", () => {
   it("names an unconfirmed address", () => {
