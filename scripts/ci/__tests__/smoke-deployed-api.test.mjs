@@ -13,10 +13,11 @@ import { fileURLToPath } from "node:url";
 import {
   apiBaseFrom,
   APP_JSON,
+  APP_ORIGIN_SOURCE,
+  appOrigin,
   appVersionFrom,
   clientProbes,
-  DASHBOARD_ORIGIN_SOURCES,
-  dashboardOrigins,
+  FOREIGN_ORIGIN,
   gitFileReader,
   MINIMUM_VERSION_VARIABLES,
   newestShippedBuilds,
@@ -33,7 +34,6 @@ const SCRIPT = join(REPO_ROOT, "scripts", "ci", "smoke-deployed-api.mjs");
 
 const API = "https://api.example.test";
 const PROD_ORIGIN = "https://app.example.test";
-const STAGING_ORIGIN = "https://app.staging.example.test";
 const TRUSTED_SHA = "0123456789abcdef0123456789abcdef01234567";
 
 const appJson = (version) => JSON.stringify({ expo: { name: "Frapp", version } });
@@ -42,8 +42,7 @@ const registry = (...builds) =>
     builds: builds.map(([platform, version, build]) => ({ platform, version, build, sha: TRUSTED_SHA, recorded: "2026-10-01" })),
   });
 const SOURCES = {
-  [DASHBOARD_ORIGIN_SOURCES.production.file]: `export const PRODUCTION_APP_ORIGIN = "${PROD_ORIGIN}";\n`,
-  [DASHBOARD_ORIGIN_SOURCES.staging.file]: `export const STAGING_APP_ORIGIN = '${STAGING_ORIGIN}';\n`,
+  [APP_ORIGIN_SOURCE.file]: `export const PRODUCTION_APP_ORIGIN = "${PROD_ORIGIN}";\n`,
   [APP_JSON]: appJson("0.9.0"),
   [SHIPPED_BUILDS]: registry(),
 };
@@ -57,7 +56,6 @@ const trusted = (overrides = {}) => {
 };
 
 const env = (overrides = {}) => ({
-  TARGET_ENVIRONMENT: "production",
   API_HEALTHCHECK_URL: `${API}/health`,
   TRUSTED_SHA,
   ...overrides,
@@ -109,28 +107,21 @@ async function run({ table = routes(), envOverrides = {}, readTrustedFile = trus
 const verdicts = (results) => results.map((r) => `${r.verdict} ${r.check}`);
 
 describe("runSmokeChecks: a healthy deploy", () => {
-  it("passes all four checks in production", async () => {
+  it("passes all four checks", async () => {
     const { results } = await run();
     assert.deepEqual(verdicts(results), [
       `pass CORS admits ${PROD_ORIGIN}`,
-      `pass CORS refuses ${STAGING_ORIGIN}`,
+      `pass CORS refuses ${FOREIGN_ORIGIN}`,
       "pass client policy serves ios/0.9.0",
       "pass client policy serves android/0.9.0",
     ]);
     assert.equal(report(results).failed, 0);
   });
 
-  it("swaps the origins on staging: its own admitted, production's refused", async () => {
-    const table = routes({ [`OPTIONS ${API}/v1/client-policy`]: preflight([STAGING_ORIGIN, "http://localhost:3000"]) });
-    const { results } = await run({ table, envOverrides: { TARGET_ENVIRONMENT: "staging" } });
-    assert.deepEqual(verdicts(results).slice(0, 2), [`pass CORS admits ${STAGING_ORIGIN}`, `pass CORS refuses ${PROD_ORIGIN}`]);
-    assert.equal(report(results).failed, 0);
-  });
-
   it("sends a real preflight, to the API base the health URL names", async () => {
     const { calls } = await run({ envOverrides: { API_HEALTHCHECK_URL: `${API}/health/` } });
     const preflights = calls.filter((c) => c.method === "OPTIONS");
-    assert.deepEqual(preflights.map((c) => c.headers.get("origin")), [PROD_ORIGIN, STAGING_ORIGIN]);
+    assert.deepEqual(preflights.map((c) => c.headers.get("origin")), [PROD_ORIGIN, FOREIGN_ORIGIN]);
     for (const call of preflights) {
       assert.equal(call.url, `${API}/v1/client-policy`);
       assert.equal(call.headers.get("access-control-request-method"), "GET");
@@ -147,12 +138,12 @@ describe("runSmokeChecks: a healthy deploy", () => {
 });
 
 describe("runSmokeChecks: CORS", () => {
-  it("fails when this environment's dashboard isn't admitted, naming what came back", async () => {
+  it("fails when the web app isn't admitted, naming what came back", async () => {
     const { byCheck } = await run({ table: routes({ [`OPTIONS ${API}/v1/client-policy`]: preflight([]) }) });
     const [own] = byCheck(/admits/);
     assert.equal(own.verdict, "fail");
     assert.match(own.message, /HTTP 204, no Access-Control-Allow-Origin/);
-    assert.match(own.message, /this environment's dashboard/);
+    assert.match(own.message, /the web app, to/);
   });
 
   it("fails when the preflight answers an error, even with the origin echoed", async () => {
@@ -165,15 +156,15 @@ describe("runSmokeChecks: CORS", () => {
     assert.match(own.message, /HTTP 502/);
   });
 
-  it("fails when the other environment's dashboard is admitted", async () => {
-    const table = routes({ [`OPTIONS ${API}/v1/client-policy`]: preflight([PROD_ORIGIN, STAGING_ORIGIN]) });
+  it("fails when a site that isn't ours is admitted", async () => {
+    const table = routes({ [`OPTIONS ${API}/v1/client-policy`]: preflight([PROD_ORIGIN, FOREIGN_ORIGIN]) });
     const [other] = (await run({ table })).byCheck(/refuses/);
     assert.equal(other.verdict, "fail");
-    assert.match(other.message, new RegExp(`Access-Control-Allow-Origin: ${STAGING_ORIGIN}`));
+    assert.match(other.message, new RegExp(`Access-Control-Allow-Origin: ${FOREIGN_ORIGIN}`));
     assert.match(other.message, /NODE_ENV/);
   });
 
-  it("fails on a wildcard for the other environment's dashboard", async () => {
+  it("fails on a wildcard for a site that isn't ours", async () => {
     const table = routes({
       [`OPTIONS ${API}/v1/client-policy`]: ({ headers }) =>
         new Response(null, {
@@ -193,22 +184,22 @@ describe("runSmokeChecks: CORS", () => {
     assert.match(cors[1].message, /got no answer: fetch failed/);
   });
 
-  it("fails the CORS checks alone when the origins can't be read", async () => {
-    const readTrustedFile = trusted({ [DASHBOARD_ORIGIN_SOURCES.staging.file]: "export const SOMETHING_ELSE = 1;" });
+  it("fails the CORS checks alone when the origin can't be read", async () => {
+    const readTrustedFile = trusted({ [APP_ORIGIN_SOURCE.file]: "export const SOMETHING_ELSE = 1;" });
     const { results } = await run({ readTrustedFile });
     assert.deepEqual(verdicts(results), [
       "fail CORS",
       "pass client policy serves ios/0.9.0",
       "pass client policy serves android/0.9.0",
     ]);
-    assert.match(results[0].message, /no longer exports STAGING_APP_ORIGIN/);
+    assert.match(results[0].message, /no longer exports PRODUCTION_APP_ORIGIN/);
   });
 });
 
 describe("runSmokeChecks: the minimum app version", () => {
   const blockIos = routes({ [`GET ${API}/v1/client-policy`]: clientPolicy(["ios/0.9.0"]) });
 
-  it("fails production when the current version would open on the update screen", async () => {
+  it("fails when the current version would open on the update screen", async () => {
     const { results, byCheck } = await run({ table: blockIos });
     const [ios] = byCheck(/ios/);
     assert.equal(ios.verdict, "fail");
@@ -220,26 +211,12 @@ describe("runSmokeChecks: the minimum app version", () => {
     assert.equal(report(results).failed, 1);
   });
 
-  it("only warns on staging, where a high minimum is how the gate is tested", async () => {
-    const table = { ...blockIos, [`OPTIONS ${API}/v1/client-policy`]: preflight([STAGING_ORIGIN]) };
-    const { results, byCheck } = await run({ table, envOverrides: { TARGET_ENVIRONMENT: "staging" } });
-    const [ios] = byCheck(/ios/);
-    assert.equal(ios.verdict, "warn");
-    assert.match(ios.message, /preview build/);
-    assert.equal(report(results).failed, 0);
+  it("fails on an error answer, which is no answer at all", async () => {
+    const table = routes({ [`GET ${API}/v1/client-policy`]: () => json(500, { message: "Internal server error" }) });
+    const policy = (await run({ table })).byCheck(/client policy/);
+    assert.deepEqual(policy.map((r) => r.verdict), ["fail", "fail"]);
+    assert.match(policy[0].message, /HTTP 500/);
   });
-
-  for (const environment of ["staging", "production"]) {
-    it(`fails ${environment} on an error answer, which is no answer at all`, async () => {
-      const table = {
-        ...routes({ [`GET ${API}/v1/client-policy`]: () => json(500, { message: "Internal server error" }) }),
-        ...(environment === "staging" ? { [`OPTIONS ${API}/v1/client-policy`]: preflight([STAGING_ORIGIN]) } : {}),
-      };
-      const policy = (await run({ table, envOverrides: { TARGET_ENVIRONMENT: environment } })).byCheck(/client policy/);
-      assert.deepEqual(policy.map((r) => r.verdict), ["fail", "fail"]);
-      assert.match(policy[0].message, /HTTP 500/);
-    });
-  }
 
   it("fails on a 2xx without a boolean update_required", async () => {
     const table = routes({ [`GET ${API}/v1/client-policy`]: () => json(200, { update_required: "no" }) });
@@ -265,8 +242,6 @@ describe("runSmokeChecks: the minimum app version", () => {
     assert.deepEqual(calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-version")), ["ios/0.9.0+14"]);
   });
 
-  // A moved staging blocks every Frapp Staging build, and a caller that names
-  // no app is taken for one.
   it("names the store app on every client-policy probe", async () => {
     const { calls } = await run();
     const apps = calls.filter((c) => c.method === "GET").map((c) => c.headers.get("x-client-app"));
@@ -319,12 +294,6 @@ describe("runSmokeChecks: the minimum app version", () => {
 });
 
 describe("runSmokeChecks: inputs", () => {
-  it("refuses an unknown environment and asks nothing", async () => {
-    const { results, calls } = await run({ envOverrides: { TARGET_ENVIRONMENT: "prod" } });
-    assert.deepEqual(verdicts(results), ["fail inputs"]);
-    assert.equal(calls.length, 0);
-  });
-
   it("asks nothing when the API's URL is missing", async () => {
     const { results, calls } = await run({ envOverrides: { API_HEALTHCHECK_URL: "" } });
     assert.deepEqual(verdicts(results), ["fail API checks"]);
@@ -339,8 +308,8 @@ describe("runSmokeChecks: inputs", () => {
     assert.throws(() => apiBaseFrom(API), /should be the API's \/health URL/);
   });
 
-  it("reads the origin constants, and refuses anything but a bare origin", () => {
-    const source = DASHBOARD_ORIGIN_SOURCES.production;
+  it("reads the origin constant, and refuses anything but a bare origin", () => {
+    const source = APP_ORIGIN_SOURCE;
     assert.equal(readOriginConstant(`export const PRODUCTION_APP_ORIGIN = "${PROD_ORIGIN}";`, source), PROD_ORIGIN);
     assert.throws(() => readOriginConstant(`export const PRODUCTION_APP_ORIGIN = "${PROD_ORIGIN}/";`, source), /not a bare origin/);
     assert.throws(() => readOriginConstant(`export const PRODUCTION_APP_ORIGIN = ORIGIN;`, source), /no longer exports/);
@@ -398,18 +367,16 @@ describe("smokeFetch", () => {
 });
 
 describe("report", () => {
-  it("annotates failures and warnings, and counts only failures", () => {
+  it("annotates and counts the failures", () => {
     const { lines, failed } = report(
       [
         { check: "a", verdict: "pass", message: "fine" },
-        { check: "b", verdict: "warn", message: "hm" },
         { check: "c", verdict: "fail", message: "broken" },
       ],
       "frapp-api-prod",
     );
     assert.deepEqual(lines, [
       "✅ [frapp-api-prod] a: fine",
-      "::warning::[frapp-api-prod] b: hm",
       "::error::[frapp-api-prod] c: broken",
     ]);
     assert.equal(failed, 1);
@@ -420,14 +387,11 @@ describe("report", () => {
 describe("the repo agrees with the probe", () => {
   const readRepoFile = (path) => readFileSync(join(REPO_ROOT, path), "utf8");
 
-  it("reads the two constants the API builds its CORS lists from", () => {
-    const { own, other } = dashboardOrigins("production", readRepoFile);
-    for (const origin of [own, other]) assert.equal(new URL(origin).origin, origin);
-    assert.notEqual(own, other);
-    assert.deepEqual(dashboardOrigins("staging", readRepoFile), { own: other, other: own });
+  it("reads the constant the API builds its production CORS list from", () => {
+    const origin = appOrigin(readRepoFile);
+    assert.equal(new URL(origin).origin, origin);
     const cors = readRepoFile("apps/api/src/interface/http/cors.options.ts");
     assert.match(cors, /^\s*production: \[PRODUCTION_APP_ORIGIN\],$/m);
-    assert.match(cors, /^\s*staging: \[STAGING_APP_ORIGIN, \.\.\.LOCAL_DEV_ORIGINS\],$/m);
   });
 
   it("reads the real app.json and shipped-builds registry", () => {
@@ -442,7 +406,7 @@ describe("the repo agrees with the probe", () => {
   });
 });
 
-// The origins and the probed builds come from the trusted ref, never the
+// The origin and the probed builds come from the trusted ref, never the
 // deployed tree: a rollback to an older commit is judged against today's.
 describe("runSmokeChecks: reads the trusted ref by default", () => {
   const head = execFileSync("git", ["-C", REPO_ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
@@ -454,10 +418,10 @@ describe("runSmokeChecks: reads the trusted ref by default", () => {
     return runSmokeChecks({ env: env({ TRUSTED_SHA: sha }), fetchImpl });
   };
 
-  it("reads the origins and the builds from TRUSTED_SHA's objects", async () => {
+  it("reads the origin and the builds from TRUSTED_SHA's objects", async () => {
     const results = await readDefault(head);
-    const { own, other } = dashboardOrigins("production", (path) => readFileSync(join(REPO_ROOT, path), "utf8"));
-    assert.deepEqual(results.filter((r) => /^CORS/.test(r.check)).map((r) => r.check), [`CORS admits ${own}`, `CORS refuses ${other}`]);
+    const own = appOrigin((path) => readFileSync(join(REPO_ROOT, path), "utf8"));
+    assert.deepEqual(results.filter((r) => /^CORS/.test(r.check)).map((r) => r.check), [`CORS admits ${own}`, `CORS refuses ${FOREIGN_ORIGIN}`]);
     assert.equal(results.filter((r) => /^client policy serves/.test(r.check)).length, 2);
   });
 
@@ -469,11 +433,11 @@ describe("runSmokeChecks: reads the trusted ref by default", () => {
 });
 
 describe("CLI", () => {
-  it("exits 1 having asked nothing when TARGET_ENVIRONMENT is missing", () => {
+  it("exits 1 having asked nothing when the API's URL is missing", () => {
     const childEnv = { ...process.env };
-    delete childEnv.TARGET_ENVIRONMENT;
+    delete childEnv.API_HEALTHCHECK_URL;
     const result = spawnSync(process.execPath, [SCRIPT], { env: childEnv, encoding: "utf8" });
     assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.match(result.stdout, /::error::\[API\] inputs: TARGET_ENVIRONMENT must be staging or production/);
+    assert.match(result.stdout, /::error::\[API\] API checks: API_HEALTHCHECK_URL is not set/);
   });
 });

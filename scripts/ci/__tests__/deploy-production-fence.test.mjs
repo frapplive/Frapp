@@ -854,7 +854,6 @@ describe("installs run before any secret, and the trust split holds", () => {
     // gave every step; the step names no secret of its own.
     assert.doesNotMatch(step.body, /secrets\./, "it passes a secret the job didn't already hold");
     assert.ok(at(step.name) < at("Upload the commit to Vercel production (web + landing)"));
-    assert.equal(step.env.get("TARGET_ENVIRONMENT"), "production");
     assert.equal(step.env.get("SERVICE_LABEL"), "frapp-api-prod");
   });
 
@@ -1285,7 +1284,6 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(sourcemaps.env.get("SOURCEMAPS"), "${{ needs.deploy.outputs.sourcemaps }}");
     assert.equal(sourcemaps.env.get("SOURCEMAPS_CHECKED"), "${{ needs.deploy.outputs.sourcemaps-checked }}");
     assert.equal(sourcemaps.env.get("GITHUB_TOKEN"), "${{ secrets.GITHUB_TOKEN }}");
-    assert.equal(sourcemaps.env.get("TARGET_ENVIRONMENT"), "production");
     assert.equal(sourcemaps.env.get("DEPLOY_SHA"), VALIDATED_SHA);
   });
 

@@ -7,13 +7,11 @@ import { fileURLToPath } from "node:url";
 import {
   actionFor,
   ALERTS,
-  alertFor,
   buildIssueBody,
   checkRan,
   parseVerdicts,
   reportSourcemaps,
 } from "../sentry-sourcemaps-alert.mjs";
-import { ENVIRONMENTS } from "../lib/environments.mjs";
 import { SOURCEMAP_PROJECTS, VERDICTS } from "../verify-sentry-sourcemaps.mjs";
 
 import { makeFetchMock } from "./helpers.mjs";
@@ -33,10 +31,9 @@ function github(issues = []) {
 
 const writes = (calls) => calls.filter((c) => c.method !== "GET");
 
-function run(verdicts, mock, { environment = "staging", checked = "successskipped" } = {}) {
+function run(verdicts, mock, { checked = "successskipped" } = {}) {
   const lines = [];
   return reportSourcemaps({
-    environment,
     sha: SHA,
     verdicts,
     checked,
@@ -51,18 +48,16 @@ function run(verdicts, mock, { environment = "staging", checked = "successskippe
 const all = (api, web, landing) => ({ "frapp-api": api, "frapp-web": web, "frapp-landing": landing });
 
 describe("the alert identities", () => {
-  it("are one per project and environment, P2, each a distinct title", () => {
-    assert.equal(Object.keys(ALERTS).length, ENVIRONMENTS.length * Object.keys(SOURCEMAP_PROJECTS).length);
+  it("are one per project, P2, each a distinct title", () => {
+    assert.equal(Object.keys(ALERTS).length, Object.keys(SOURCEMAP_PROJECTS).length);
     const titles = Object.values(ALERTS).map((a) => a.title);
     assert.equal(new Set(titles).size, titles.length);
     for (const alert of Object.values(ALERTS)) assert.ok(alert.labels.includes("P2"), alert.title);
     assert.equal(
-      alertFor("staging", "frapp-web").title,
-      "Sentry has no source maps for frapp-web on staging — its stack traces are minified",
+      ALERTS["frapp-web"].title,
+      "Sentry has no source maps for frapp-web on production — its stack traces are minified",
     );
-    assert.throws(() => alertFor("preview", "frapp-web"));
   });
-
 });
 
 describe("what each verdict does", () => {
@@ -96,7 +91,7 @@ describe("filing", () => {
     const created = writes(mock.calls).filter((c) => c.method === "POST" && c.url.endsWith("/issues"));
     assert.equal(created.length, 1);
     const issue = JSON.parse(created[0].body);
-    assert.equal(issue.title, alertFor("staging", "frapp-api").title);
+    assert.equal(issue.title, ALERTS["frapp-api"].title);
     assert.deepEqual(issue.assignees, ["pdcarlson"]);
     assert.ok(issue.labels.includes("incident") && issue.labels.includes("P2"));
     assert.match(issue.body, /`rejected` for `0123456789abcdef0123456789abcdef01234567`/);
@@ -106,16 +101,16 @@ describe("filing", () => {
 
   it("names production's Infisical slug, prod, in the no-token fix", async () => {
     const mock = github([]);
-    await run(all("no-token", "unbuilt", "unbuilt"), mock, { environment: "production", checked: "skippedsuccess" });
+    await run(all("no-token", "unbuilt", "unbuilt"), mock, { checked: "skippedsuccess" });
     const issue = JSON.parse(writes(mock.calls).find((c) => c.url.endsWith("/issues")).body);
-    assert.equal(issue.title, alertFor("production", "frapp-api").title);
+    assert.equal(issue.title, ALERTS["frapp-api"].title);
     assert.match(issue.body, /Infisical `prod`/);
   });
 
   it("comments on an open alert instead of filing a second one", async () => {
-    const open = [{ number: 42, state: "open", title: alertFor("production", "frapp-web").title }];
+    const open = [{ number: 42, state: "open", title: ALERTS["frapp-web"].title }];
     const mock = github(open);
-    const { outcomes } = await run(all("unbuilt", "missing", "unbuilt"), mock, { environment: "production" });
+    const { outcomes } = await run(all("unbuilt", "missing", "unbuilt"), mock);
     assert.deepEqual(outcomes, [{ project: "frapp-web", verdict: "missing", action: "commented" }]);
     assert.equal(writes(mock.calls).filter((c) => c.url.endsWith("/issues")).length, 0);
     const comment = JSON.parse(writes(mock.calls).find((c) => c.url.endsWith("/comments")).body).body;
@@ -123,7 +118,7 @@ describe("filing", () => {
   });
 
   it("closes an open alert when the maps are back", async () => {
-    const open = [{ number: 42, state: "open", title: alertFor("staging", "frapp-api").title }];
+    const open = [{ number: 42, state: "open", title: ALERTS["frapp-api"].title }];
     const mock = github(open);
     const { outcomes } = await run(all("present", "unbuilt", "unbuilt"), mock);
     assert.equal(outcomes[0].action, "closed");
@@ -133,7 +128,7 @@ describe("filing", () => {
 
   it("closes only the alert of the project it checked", async () => {
     // A run that proved the API says nothing about web's maps.
-    const open = [{ number: 43, state: "open", title: alertFor("staging", "frapp-web").title }];
+    const open = [{ number: 43, state: "open", title: ALERTS["frapp-web"].title }];
     const mock = github(open);
     await run(all("present", "unbuilt", "unbuilt"), mock);
     assert.deepEqual(writes(mock.calls), []);
@@ -144,13 +139,6 @@ describe("filing", () => {
     const { outcomes } = await run(all("unverifiable", "unbuilt", "no-project"), mock);
     assert.deepEqual(outcomes.map((o) => o.action), ["none", "none"]);
     assert.equal(mock.calls.length, 0, "not even a lookup");
-  });
-
-  it("keeps one environment's alert out of the other's", async () => {
-    const open = [{ number: 44, state: "open", title: alertFor("staging", "frapp-web").title }];
-    const mock = github(open);
-    const { outcomes } = await run(all("unbuilt", "missing", "unbuilt"), mock, { environment: "production" });
-    assert.equal(outcomes[0].action, "created", "production files its own alert");
   });
 });
 
@@ -199,7 +187,7 @@ describe("reading the deploy job's words", () => {
 
 describe("the issue body", () => {
   it("says the deploy shipped, what the verdict means, where the details are, and when it closes", () => {
-    const body = buildIssueBody({ project: "frapp-web", environment: "staging", sha: SHA, verdict: "missing", runUrl: "https://run" });
+    const body = buildIssueBody({ project: "frapp-web", sha: SHA, verdict: "missing", runUrl: "https://run" });
     assert.match(body, /The deploy itself shipped/);
     assert.match(body, /holds no artifact bundle for this release that this deploy's build uploaded/);
     assert.match(body, /step summary/);
@@ -215,7 +203,6 @@ describe("the script keeps deploy-outcome green", () => {
         GITHUB_TOKEN: "t",
         GITHUB_REPOSITORY: "o/r",
         RUN_URL: "https://run",
-        TARGET_ENVIRONMENT: "staging",
         DEPLOY_SHA: SHA,
         ...env,
       },
@@ -230,9 +217,13 @@ describe("the script keeps deploy-outcome green", () => {
   });
 
   it("exits 0 with a warning when it crashes", () => {
-    // An environment it has no alerts for throws inside main(); only the
+    // A throwing `fetch` breaks main() where nothing handles it; only the
     // catch-all stands between that and exit 1.
-    const result = spawn({ TARGET_ENVIRONMENT: "preview", SOURCEMAPS: "present present present" });
+    const broken = `Object.defineProperty(globalThis,"fetch",{get(){throw new Error("broken")}})`;
+    const result = spawn({
+      NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(broken)}`,
+      SOURCEMAPS: "present present present",
+    });
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /::warning::Source-map alerting crashed/);
   });

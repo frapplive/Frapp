@@ -306,7 +306,6 @@ jobs:
       # A dry run checks what its real run would need.
       - name: Check the config before anything is written
         env:
-          TARGET_ENVIRONMENT: production
           CHECK_API_BOOT: ${{ inputs.scope != 'migrations-only' }}
           VERIFIES_API: "true"
           BACKS_UP: ${{ steps.pending.outputs.count != '0' }}
@@ -789,7 +788,6 @@ jobs:
       - name: Check the API answers its clients
         if: ${{ !inputs.dry_run }}
         env:
-          TARGET_ENVIRONMENT: production
           SERVICE_LABEL: frapp-api-prod
           TRUSTED_SHA: ${{ github.sha }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci

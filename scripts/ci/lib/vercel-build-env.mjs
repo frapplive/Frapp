@@ -1,30 +1,14 @@
 // What a CI-built Vercel bundle compiles against: app config from Infisical,
-// never from the Vercel project (#834; staging #2672, production #2673).
+// never from the Vercel project (#834, #2673).
 //
-// ── Why staging stopped reading Vercel's Preview env ───────────────────────
-// Staging's app config used to reach Vercel through two Infisical→Vercel syncs
-// (`vercel-web-staging`, `vercel-landing-staging`, deleted 2026-09-28). Those
-// failed from the day both projects were disconnected from Git: Infisical scopes
-// a Preview write by git branch, and a Git-less project has no branch to resolve.
-// They also pushed the WHOLE staging store, backend credentials included, into
-// two frontend projects. The owner chose #834's option (b) on 2026-09-24: the
-// staging deploy job injects Infisical `staging` itself and hands each build
-// exactly the keys its app reads. Reconnecting Git (option c) stays off the
-// table, and an unfiltered Preview target (option a) was declined because it
-// keeps fanning the backend store into the frontends.
-//
-// Production followed on 2026-09-28 (#2673). Its job already injected Infisical
-// `prod` before the Vercel steps, so every production CLI process saw the whole
-// store, and a Production row filled any app key the injection lacked. It now
-// records the same baseline and builds the same way; a dry run also withholds
-// `SENTRY_AUTH_TOKEN` (`deploy-vercel.mjs`, #2275).
-//
-// The syncs had also stopped mattering to the build before anyone noticed:
-// `vercel pull --environment=preview` with no `--git-branch` requests
-// `/v3/env/pull/<project>/preview` with no branch (CLI 59.11.7 source), and run
-// 36053129347's log shows it returning only unscoped rows (`frapp-web`:
-// `NEXT_PUBLIC_API_URL` and the two `NEXT_PUBLIC_SUPABASE_*` keys; `frapp-landing`:
-// `NEXT_PUBLIC_APP_URL`), none of the sync's `Preview · main` rows.
+// ── Why the build stopped reading Vercel's env ─────────────────────────────
+// App config used to reach Vercel through Infisical syncs. They pushed the WHOLE
+// store, backend credentials included, into two frontend projects, and a Vercel
+// row filled any app key the injection lacked, so a bundle could be built on a
+// value nobody could see in the log. The deploy job injects Infisical `prod`
+// itself, and hands each build exactly the keys its app reads. Going back to a
+// sync is off the table: it fans the backend store into the frontends. A dry
+// run also withholds `SENTRY_AUTH_TOKEN` (`deploy-vercel.mjs`, #2275).
 //
 // ── The four rules, and why each is needed ─────────────────────────────────
 // 1. The app keys go into `vercel build`'s environment. The CLI loads the
@@ -61,8 +45,7 @@
 // `NEXT_PUBLIC_*` at build into client, Node server and proxy code alike
 // (`next/dist/build/define-env.js` spreads them unconditionally), and neither app
 // reads a non-public key at request time: `SENTRY_AUTH_TOKEN` is read only by
-// `next.config.js`. So a deployment's runtime env needs nothing from Infisical,
-// and deleting the stale `Preview · main` rows (done 2026-09-28) removed nothing an app reads.
+// `next.config.js`. So a deployment's runtime env needs nothing from Infisical.
 //
 // Semantics: the pure functions below. Unit tests, including the guard that
 // keeps `APP_CONFIG_KEYS` equal to what the apps read:

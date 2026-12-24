@@ -31,7 +31,7 @@ type JoinSearch =
   | undefined;
 
 export interface LandingRuntimeEnv {
-  /** `VERCEL_ENV`. Staging deploys this repo as `preview` (`DEPLOY_TARGET: preview`). */
+  /** `VERCEL_ENV`: `production` on the deployed site, unset in a local build. */
   vercelEnv?: string | null;
 }
 
@@ -58,8 +58,7 @@ function isParseableAbsoluteHttpUrl(raw: string): boolean {
  * accept an empty string for a defined key, and a scheme-less host is a
  * common paste. Those used to reach `new URL` and 500 `/` (#1777).
  *
- * A parseable `http(s)` origin is returned as-is — including staging and
- * loopback — so this is a parse floor, not an origin fence. Production
+ * A parseable `http(s)` origin is returned as-is — loopback included — so this is a parse floor, not an origin fence. Production
  * origin checks run on the resolved value.
  */
 function resolveAppBaseUrl(rawAppBaseUrl?: string | null): string {
@@ -161,7 +160,7 @@ export function buildJoinUrl(
  *
  * Stripping is chosen over the two alternatives, neither free: throwing would
  * 500 the homepage from a server component, and falling back to the default
- * would silently send staging visitors to production. The cost is that a
+ * would hide a misconfigured value. The cost is that a
  * basic-auth-gated base now yields CTAs that 401 instead of authenticating,
  * with nothing logged. No such base is configured (`frapp-internal/services/vercel.mdx`).
  * Blank / scheme-less bases are a different case — they never parse, so they

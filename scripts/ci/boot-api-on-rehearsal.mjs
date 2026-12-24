@@ -32,8 +32,8 @@
 // 1. Ready: `/health/ready` answers 2xx with the commit, polled until the
 //    deadline (verify-served-commit.mjs's reading). It reads `chapters` and
 //    lists Storage buckets. A container that exits first fails at once.
-// 2. The deployed-API smoke (smoke-deployed-api.mjs): CORS for both
-//    dashboards and the client policy per platform.
+// 2. The deployed-API smoke (smoke-deployed-api.mjs): CORS for the
+//    web app and the client policy per platform.
 //
 // This is a floor, not a walk: a migration that renames a column only some
 // other endpoint selects passes here. The made-up chapter walk (#7640) is what
@@ -275,7 +275,7 @@ export async function bootOnRehearsal({
       return done(false, reason);
     }
     const results = await smoke({
-      env: { TARGET_ENVIRONMENT: environment, API_HEALTHCHECK_URL: `http://127.0.0.1:${port}/health`, TRUSTED_SHA: trustedSha },
+      env: { API_HEALTHCHECK_URL: `http://127.0.0.1:${port}/health`, TRUSTED_SHA: trustedSha },
     });
     const { lines: smokeLines, failed } = report(results, `${label} build on the rehearsal`);
     lines.push(...smokeLines);

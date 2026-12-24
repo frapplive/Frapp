@@ -188,13 +188,13 @@ Look in [`scripts/ci/lib/`](../../scripts/ci/lib/) before you write a helper for
 
 ## Deploy visibility (`scripts/ci/deploy-alert.mjs`)
 
-A failed deploy after a merge shows on no commit and no pull request, so each deploy workflow ends in a `deploy-outcome` job that opens or closes one alert issue.
-What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you change the script or its workflows:
+A failed deploy after a merge shows on no commit and no pull request, so Deploy production ends in a `deploy-outcome` job that opens or closes one alert issue.
+What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you change the script or its workflow:
 
-- `ALERT_CONFIG` in the workflow picks the entry in `ALERT_CONFIGS`. There is no default, and a wrong name fails the job on purpose, because guessing would report one workflow's result in another's alert.
-- An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed. For a deploy alert, put the old title in `retiredAlerts`.
+- An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed.
 - The production `deploy` job is still called *Migrate, then ship Render + Vercel*. The deploy alert and other scripts look it up by that name, so renaming it breaks them.
 - The script exits 0 even when the deploy failed. The deploy job is already red.
+- The alert stays open while one step has failed twice in the last 7 days, even after a deploy that worked.
 - A deploy job GitHub never started is reported and raises nothing.
 
 ## Schema drift detection (`scripts/ci/check-migration-drift.mjs`)
