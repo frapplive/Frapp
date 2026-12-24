@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useDesktopDownloads,
@@ -15,7 +15,7 @@ import {
   openAppUrl,
 } from "@repo/validation";
 import { useAppInstall } from "@/lib/app-install";
-import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
+import { desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
 import {
   DESKTOP_COMPUTERS,
@@ -89,8 +89,6 @@ export const SHELL_NOTICE_WORDS = {
 const BAR_CLASS =
   "fr:flex fr:min-h-control-large fr:shrink-0 fr:items-center fr:gap-3 fr:rounded-group fr:px-control-inset fr:py-1.5";
 
-const noSubscribe = () => () => {};
-
 /**
  * Get the desktop app, in a computer's browser until this browser closes
  * it (#6423), only once this environment has released a version for that
@@ -110,16 +108,6 @@ function GetTheDesktopAppBar() {
 function DesktopBar({ platform }: { platform: DesktopPlatform }) {
   const { data } = useDesktopDownloads();
   const settings = useUserSettings();
-  const appName = useSyncExternalStore(
-    noSubscribe,
-    () => desktopAppName(window.location.hostname),
-    () => "Frapp",
-  );
-  const openLink = useSyncExternalStore(
-    noSubscribe,
-    () => desktopOpenLink(window.location.hostname),
-    () => desktopOpenLink(""),
-  );
   // The rule is today's bar's, shared (`desktopBarOffer`).
   const offer = desktopBarOffer({
     platform,
@@ -141,7 +129,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
         className="fr:size-icon fr:shrink-0 fr:text-text-muted"
       />
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-        {desktopAppLine(platform, hasApp, appName)}
+        {desktopAppLine(platform, hasApp)}
       </p>
       {hasApp ? (
         <>
@@ -154,13 +142,11 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
           ) : null}
           <Button asChild size="small" variant="main">
             <a
-              href={openLink}
+              href={desktopOpenLink()}
               onClick={(event) => {
                 // Read at the press, so the app lands on the channel in view.
-                event.currentTarget.href = desktopOpenLink(
-                  window.location.hostname,
-                  desktopOpenChannel(),
-                );
+                event.currentTarget.href =
+                  desktopOpenLink(desktopOpenChannel());
                 dismissGetTheDesktopApp();
               }}
             >

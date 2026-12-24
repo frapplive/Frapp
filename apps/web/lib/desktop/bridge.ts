@@ -82,54 +82,28 @@ export const DESKTOP_FLOW_PARAM = "flow";
 export const DESKTOP_AUTH_ERROR_PARAM = "authError";
 
 /**
- * The link scheme each desktop app answers to. There are two apps, as on the
- * phone: Frapp opens production and Frapp Staging opens staging
- * (`apps/desktop/src/shared/variant.ts`, which a test there holds to this
- * table's values). Each claims only its own scheme, so with both installed a
- * staging sign-in can't open the production app.
+ * The link scheme the desktop app answers to (`apps/desktop/src/shared/identity.ts`,
+ * which a test there holds to this line).
  */
-export const DESKTOP_AUTH_SCHEMES = {
-  production: "frapp-desktop",
-  staging: "frapp-desktop-staging",
-} as const;
-
-const STAGING_WEB_HOST = "app.staging.frapp.live";
+export const DESKTOP_AUTH_SCHEME = "frapp-desktop";
 
 /**
- * The scheme of the desktop app that opens this web origin. The sign-in page
- * runs on the origin the app loaded, so the host says which app started it.
- * Anything but the staging host gets the production scheme: that is
- * production itself, and a developer's local web app, which the unpackaged
- * shell opens as the production variant.
- */
-export function desktopAuthScheme(hostname: string): string {
-  return hostname === STAGING_WEB_HOST
-    ? DESKTOP_AUTH_SCHEMES.staging
-    : DESKTOP_AUTH_SCHEMES.production;
-}
-
-/**
- * The link that opens that desktop app from a browser (#6491), on the chat
+ * The link that opens the desktop app from a browser (#6491), on the chat
  * channel the member is reading when there is one. The shell takes exactly
  * this shape (`apps/desktop/src/shared/open-link.ts`): it can bring the
  * window forward and name a channel, nothing else.
  */
-export function desktopOpenLink(hostname: string, channelId?: string | null): string {
-  const link = `${desktopAuthScheme(hostname)}://open`;
+export function desktopOpenLink(channelId?: string | null): string {
+  const link = `${DESKTOP_AUTH_SCHEME}://open`;
   return channelId ? `${link}?channel=${encodeURIComponent(channelId)}` : link;
-}
-
-/** That app's name, for the page that sends the member back to it. */
-export function desktopAppName(hostname: string): string {
-  return hostname === STAGING_WEB_HOST ? "Frapp Staging" : "Frapp";
 }
 
 /**
  * The link that opens the desktop app to finish a sign-in, or `null` when the
  * page was reached without a code. Only the code, where to land and the flow
- * cross into the app; the shell accepts exactly this shape, on its own scheme.
+ * cross into the app; the shell accepts exactly this shape.
  */
-export function desktopAuthLink(params: URLSearchParams, hostname: string): string | null {
+export function desktopAuthLink(params: URLSearchParams): string | null {
   const code = params.get(DESKTOP_CODE_PARAM);
   if (!code) return null;
   const handedBack = new URLSearchParams({ code });
@@ -137,5 +111,5 @@ export function desktopAuthLink(params: URLSearchParams, hostname: string): stri
     const value = params.get(name);
     if (value) handedBack.set(name, value);
   }
-  return `${desktopAuthScheme(hostname)}://auth/callback?${handedBack.toString()}`;
+  return `${DESKTOP_AUTH_SCHEME}://auth/callback?${handedBack.toString()}`;
 }

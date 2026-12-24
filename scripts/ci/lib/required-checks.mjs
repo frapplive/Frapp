@@ -22,8 +22,7 @@ const RUNNING_CHECKS = [
   // `npm run check:ui-rules`. ESLint and TypeScript are not here, whatever the
   // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
-  // `npm run build -w apps/desktop` and `npm run build:staging -w apps/desktop`
-  // (Frapp and Frapp Staging shell builds); landing, `apps/desktop`,
+  // `npm run build -w apps/desktop` (the desktop shell); landing, `apps/desktop`,
   // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;

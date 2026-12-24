@@ -16,6 +16,7 @@ import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
 import { appCommandStep, historyState, parseHistoryStep, stepHistory, STRIP_IPC } from "../shared/history";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
+import { APP } from "../shared/identity";
 import { DownloadDates, parsePhotoDownloadDate } from "../shared/download-date";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
@@ -28,7 +29,6 @@ import {
 } from "../shared/title-strip";
 import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
-import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
 import { loadCloseChoice, loadKeepOnTaskbar, saveCloseChoice } from "./close-choice-store";
 import { installContextMenu } from "./context-menu";
@@ -38,20 +38,15 @@ import { createTray } from "./tray";
 import { startUpdater, takeQuietRestart } from "./updater";
 import { loadWindowState, trackWindowState } from "./window-state-store";
 
-// Which Frapp this is. `scripts/bundle.mjs` replaces the expression with the
-// build's value, so an installed app can't be switched from outside.
-const variant = variantNamed(process.env.FRAPP_DESKTOP_VARIANT);
 // Before anything reads a path: the name decides the settings folder, and so
-// the session, the window position and the one-instance lock. Frapp and
-// Frapp Staging each get their own, and run side by side.
-app.setName(variant.appName);
-app.setPath("userData", path.join(app.getPath("appData"), variant.appName));
+// the session, the window position and the one-instance lock.
+app.setName(APP.name);
+app.setPath("userData", path.join(app.getPath("appData"), APP.name));
 // Before the app is ready, or Chromium never reads them: the web app keeps
 // counting and notifying while the window is put away (`shared/keep-running.ts`).
 for (const name of KEEP_RUNNING_SWITCHES) app.commandLine.appendSwitch(name);
 
 const { origin: appOrigin, rejected } = resolveAppOrigin({
-  variant,
   argv: process.argv,
   env: process.env,
   isPackaged: app.isPackaged,
@@ -73,13 +68,13 @@ function appContents(): WebContents | null {
 /** Set when the member chose Quit, so closing the window really quits. */
 let quitting = false;
 /**
- * Which sign-in link (`variant.authScheme`) is taken: only the one answering the
+ * Which sign-in link (`APP.authScheme`) is taken: only the one answering the
  * Google or Apple sign-in the member last started here. Any web page can open
  * the scheme, so no other sign-in link is taken. The one other link the app
  * answers is the dashboard's `open` (`openAppLink`), which can only bring the
  * window forward and name a chat channel.
  */
-const authLinks = createAuthLinkGate(variant.authScheme);
+const authLinks = createAuthLinkGate(APP.authScheme);
 
 if (!app.requestSingleInstanceLock()) {
   // A second launch (double-clicking the icon again) hands over to the first.
@@ -88,7 +83,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("second-instance", (_event, argv) => {
     // Windows and Linux deliver a sign-in link as a second launch.
     // An ordinary second launch (the icon again) brings the window forward.
-    const link = findAuthLink(argv, variant.authScheme);
+    const link = findAuthLink(argv, APP.authScheme);
     if (link === null || openAuthLink(link) || openAppLink(link)) showWindow();
   });
   // macOS delivers it here, to the running app.
@@ -129,9 +124,9 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     // Windows files a notification under this id; it must match the
-    // installer's (`appId` in the variant's electron-builder file) or toasts
+    // installer's (`appId` in electron-builder.yml) or toasts
     // show no app name.
-    if (process.platform === "win32") app.setAppUserModelId(variant.appId);
+    if (process.platform === "win32") app.setAppUserModelId(APP.id);
     registerAuthLinkScheme();
     installPermissionHandlers();
     installBridge();
@@ -180,7 +175,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     show: false,
-    title: variant.appName,
+    title: APP.name,
     backgroundColor: WINDOW_BACKGROUND,
     autoHideMenuBar: true,
     ...titleStripWindowOptions(process.platform),
@@ -262,12 +257,12 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
     view.webContents
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(retryUrl(url, appOrigin, code), variant.appName))}`)
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(retryUrl(url, appOrigin, code), APP.name))}`)
       .catch(ignoreLoadFailure);
   });
 
   win
-    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName, process.platform))}`)
+    .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(APP.name, process.platform))}`)
     .catch(ignoreLoadFailure);
   view.webContents.loadURL(launchUrl(appOrigin)).catch(ignoreLoadFailure);
   return win;
@@ -515,12 +510,12 @@ function showUnreadMark(): void {
  * with, so it writes its own menu entry, which claims the scheme (#6550).
  */
 function registerAuthLinkScheme(): void {
-  if (installLinuxEntry(variant)) return;
+  if (installLinuxEntry()) return;
   const entry = process.argv[1];
   if (process.defaultApp && entry) {
-    app.setAsDefaultProtocolClient(variant.authScheme, process.execPath, [path.resolve(entry)]);
+    app.setAsDefaultProtocolClient(APP.authScheme, process.execPath, [path.resolve(entry)]);
   } else {
-    app.setAsDefaultProtocolClient(variant.authScheme);
+    app.setAsDefaultProtocolClient(APP.authScheme);
   }
 }
 
@@ -546,7 +541,7 @@ function openAuthLink(link: string): boolean {
  * Returns whether the link was one.
  */
 function openAppLink(link: string): boolean {
-  const open = parseOpenLink(link, appOrigin, variant.authScheme);
+  const open = parseOpenLink(link, appOrigin, APP.authScheme);
   if (open === null) return false;
   if (open.target !== null) appContents()?.loadURL(open.target).catch(ignoreLoadFailure);
   return true;
