@@ -944,6 +944,71 @@ describe('StripeBillingService', () => {
       ]);
     });
 
+    it('opens one new subscription for a credit, then ends the old one', async () => {
+      const list = jest.fn().mockResolvedValue({ data: [] });
+      const create = jest.fn().mockResolvedValue({ id: 'sub_2' });
+      const retrieve = jest.fn();
+      const voidInvoice = jest.fn();
+      stripeMock.subscriptions = { list, create, retrieve, cancel } as any;
+      stripeMock.checkout = {
+        sessions: { list: jest.fn().mockResolvedValue({ data: [] }) },
+      } as any;
+      stripeMock.prices = {
+        list: jest.fn().mockResolvedValue({
+          data: [{ id: 'price_1', lookup_key: 'frapp_pro_year' }],
+        }),
+      } as any;
+      stripeMock.invoices = {
+        list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),
+        voidInvoice,
+      } as any;
+      const params = {
+        chapterId: 'ch-1',
+        customerId: 'cus_1',
+        plan: 'pro' as const,
+        interval: 'year' as const,
+        creditId: 'credit-1',
+        until: august,
+        endsThen: true,
+        replaces: 'sub_1',
+      };
+
+      await service.restartSubscription(params);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trial_end: august.getTime() / 1000,
+          cancel_at_period_end: true,
+          metadata: {
+            chapter_id: 'ch-1',
+            last_credit: 'credit-1',
+            replaces: 'sub_1',
+          },
+        }),
+        { idempotencyKey: 'credit-credit-1' },
+      );
+
+      // A second try finds it.
+      list.mockResolvedValue({
+        data: [
+          {
+            id: 'sub_2',
+            status: 'trialing',
+            metadata: { last_credit: 'credit-1' },
+          },
+        ],
+      });
+      retrieve.mockResolvedValueOnce({ id: 'sub_2', status: 'trialing' });
+      await service.restartSubscription(params);
+      expect(create).toHaveBeenCalledTimes(1);
+
+      retrieve.mockResolvedValueOnce({ id: 'sub_1', status: 'past_due' });
+      await service.retireSubscription('sub_1');
+      retrieve.mockResolvedValueOnce({ id: 'sub_1', status: 'canceled' });
+      await service.retireSubscription('sub_1');
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(voidInvoice).toHaveBeenCalledWith('in_1');
+    });
+
     it('voids what an ended plan still owes', async () => {
       stripeMock.invoices = {
         list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),

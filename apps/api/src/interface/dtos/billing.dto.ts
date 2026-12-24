@@ -209,15 +209,6 @@ export class PlanCreditDto {
 
   @ApiProperty()
   months: number;
-
-  @ApiProperty({
-    type: String,
-    format: 'date',
-    nullable: true,
-    description:
-      "The plan's last day once they were added (US Eastern). Null until they are.",
-  })
-  active_through: string | null;
 }
 
 /** `GET /v1/billing/free-months`, for `billing:view`. */

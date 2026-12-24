@@ -14742,11 +14742,6 @@ export interface components {
             /** @description The other chapter's name. */
             chapter: string | null;
             months: number;
-            /**
-             * Format: date
-             * @description The plan's last day once they were added (US Eastern). Null until they are.
-             */
-            active_through: string | null;
         };
         FreeMonthsDto: {
             /** @description The link this chapter shares. */

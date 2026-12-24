@@ -183,11 +183,7 @@ function FreeMonthsSection() {
             />
           ) : null}
           {rows.map((row) => (
-            <Row
-              key={row.key}
-              title={row.title}
-              meta={row.meta ? `${row.value} · ${row.meta}` : row.value}
-            />
+            <Row key={row.key} title={row.title} meta={row.value} />
           ))}
         </Group>
       ) : read.isError ? (

@@ -293,7 +293,6 @@ describe('FreeMonthsService', () => {
           other_chapter_id: 'ch-2',
           chapter: 'Beta',
           months: 2,
-          active_through: '2028-01-31',
         },
       ],
     });

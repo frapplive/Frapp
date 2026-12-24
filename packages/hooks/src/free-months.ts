@@ -2,7 +2,6 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk/types";
-import { formatDay } from "@repo/formatting";
 import { FREE_MONTHS_EACH } from "@repo/validation";
 import {
   useActiveChapterId,
@@ -31,7 +30,6 @@ export const FREE_MONTHS_WORDS = {
   months: (count: number) => `+${count} months`,
   broughtYou: (name: string) => `${name} brought you in`,
   aChapter: "A chapter",
-  activeThrough: (day: string) => `Active through ${day}`,
 } as const;
 
 export function freeMonthsQuery(client: FrappClient, chapterId: string | null) {
@@ -58,7 +56,6 @@ export function useFreeMonths(enabled: boolean) {
 export type FreeMonthsRow = {
   key: string;
   title: string;
-  meta?: string;
   value: string;
 };
 
@@ -66,14 +63,10 @@ export type FreeMonthsRow = {
  * One row a chapter: those brought in, the newest first, then the one that
  * brought this chapter in. Months whose other chapter is gone keep a row.
  */
-export function freeMonthsRows(
-  { brought, credits }: FreeMonths,
-  now: Date = new Date(),
-): FreeMonthsRow[] {
-  const through = (day: string | null | undefined) => {
-    const said = formatDay(day, now);
-    return said ? FREE_MONTHS_WORDS.activeThrough(said) : undefined;
-  };
+export function freeMonthsRows({
+  brought,
+  credits,
+}: FreeMonths): FreeMonthsRow[] {
   const listed = new Set<string>();
   const rows = brought.map((chapter): FreeMonthsRow => {
     const credit = credits.find(
@@ -84,7 +77,6 @@ export function freeMonthsRows(
     return {
       key: chapter.chapter_id,
       title: chapter.name,
-      meta: through(credit?.active_through),
       value: credit
         ? FREE_MONTHS_WORDS.months(credit.months)
         : chapter.up_and_running
@@ -104,7 +96,6 @@ export function freeMonthsRows(
             credit.reason === "was_brought"
               ? FREE_MONTHS_WORDS.broughtYou(name)
               : name,
-          meta: through(credit.active_through),
           value: FREE_MONTHS_WORDS.months(credit.months),
         };
       }),

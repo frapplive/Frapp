@@ -185,7 +185,6 @@ function FreeMonthsSection() {
               key={row.key}
               size="compact"
               title={row.title}
-              meta={row.meta}
               trailing={<RowValue>{row.value}</RowValue>}
             />
           ))}

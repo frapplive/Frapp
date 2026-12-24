@@ -192,13 +192,12 @@ describe("the phone's Plan and billing", () => {
           other_chapter_id: "c2",
           chapter: "Beta",
           months: 2,
-          active_through: "2099-10-31",
         },
       ],
     };
     await draw();
     expect(said()).toContain("You both get 2 free months");
-    expect(said()).toContain("+2 months · Active through October 31, 2099");
+    expect(said()).toContain("+2 months");
     expect(said()).not.toContain("$");
     const button = pressables().find(
       (node) => node.props.accessibilityLabel === "Share link",

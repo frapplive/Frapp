@@ -58,8 +58,6 @@ export interface FreeMonths {
     other_chapter_id: string | null;
     chapter: string | null;
     months: number;
-    /** The plan's last day once they were added. Null until they are. */
-    active_through: string | null;
   }[];
 }
 
@@ -126,7 +124,6 @@ export class FreeMonthsService {
         other_chapter_id: credit.other_chapter_id,
         chapter: names.get(credit.other_chapter_id ?? '') ?? null,
         months: credit.months,
-        active_through: credit.active_through,
       })),
     };
   }

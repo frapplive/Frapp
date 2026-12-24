@@ -45064,12 +45064,6 @@
           },
           "months": {
             "type": "number"
-          },
-          "active_through": {
-            "type": "string",
-            "format": "date",
-            "nullable": true,
-            "description": "The plan's last day once they were added (US Eastern). Null until they are."
           }
         },
         "required": [
@@ -45077,8 +45071,7 @@
           "reason",
           "other_chapter_id",
           "chapter",
-          "months",
-          "active_through"
+          "months"
         ]
       },
       "FreeMonthsDto": {
