@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useHoldContent } from "./content-ready";
 import { StyleSheet, Text, View } from "react-native";
+import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -78,6 +79,7 @@ export function ErrorCard({
   /** The retry is in flight: the button dims in place. */
   retrying?: boolean;
 }) {
+  useErrorCardRecord(error);
   const line = body ?? (error === undefined ? null : errorCopy(error));
   const retry = onRetry && (error === undefined || canTryAgain(error));
   const inset = useOwnInset(size.screenInset);

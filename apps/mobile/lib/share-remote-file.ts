@@ -1,7 +1,6 @@
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Platform, Share } from "react-native";
-import { openShareSheet } from "@/lib/system-screens";
 
 /**
  * Downloads a member's file into the cache and hands it to the system share
@@ -140,9 +139,9 @@ export async function shareRemoteFile(
 
     const download = await downloadRemoteFile(file, folder);
     if (!download) return false;
+    if (!shouldPresent()) return true;
 
     if (onIos) {
-      if (!shouldPresent()) return true;
       // React Native's own share sheet, because it can exclude activities and
       // expo-sharing can't.
       await Share.share(
@@ -150,14 +149,10 @@ export async function shareRemoteFile(
         { excludedActivityTypes: EXCLUDED_IOS_ACTIVITIES },
       );
     } else {
-      await openShareSheet(
-        download.uri,
-        {
-          dialogTitle,
-          ...(file.mimeType ? { mimeType: file.mimeType } : {}),
-        },
-        shouldPresent,
-      );
+      await Sharing.shareAsync(download.uri, {
+        dialogTitle,
+        ...(file.mimeType ? { mimeType: file.mimeType } : {}),
+      });
     }
     return true;
   } catch {

@@ -10,7 +10,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  targetDeleted,
+} from "@repo/chat-core/composer-target";
 import type {
   MemberLookup,
   MessageActions,
@@ -235,7 +238,8 @@ export function ThreadPane({
   // As the conversation: a new member is named above their reply. The
   // channel's own catch-up never sees replies, nor a first message it
   // doesn't hold.
-  useRosterCatchUp([], useThreadMessages(root, thread.messages));
+  const drawn = useThreadMessages(root, thread.messages);
+  useRosterCatchUp([], drawn);
 
   const draftKey = `${channelId}:${rootId}`;
   const [{ text: draft, picks: draftPicks }, setDraftState] = useState(
@@ -260,6 +264,8 @@ export function ThreadPane({
     [keepDraft],
   );
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  // A message deleted underneath its edit takes the edit with it.
+  if (targetDeleted(target, drawn)) setTarget(null);
 
   // The first message's writes patch the channel's cache; a reply's, the
   // thread's. While the channel doesn't hold the first message, its write

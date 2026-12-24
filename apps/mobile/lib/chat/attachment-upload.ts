@@ -13,7 +13,6 @@ import {
   type DatedAsset,
 } from "@/lib/photo-capture-date";
 import { measureImage, withImage } from "@/lib/render-image";
-import { openCamera, openLibrary } from "@/lib/system-screens";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   chatPickLinks,
@@ -28,7 +27,7 @@ import {
   storageRefusalStatus,
   UPLOAD_REJECTED_COPY,
 } from "@repo/hooks/put-signed-upload";
-import { recordUploadFailure } from "@repo/hooks/upload-record";
+import { recordUpload, recordUploadFailure } from "@repo/hooks/upload-record";
 import {
   AVATAR_MAX_EDGE,
   MAX_UPLOAD_LABEL,
@@ -569,7 +568,7 @@ async function launchLibrary(
     };
   }
 
-  const picked = await openLibrary({
+  const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
     // Read for the capture time alone, which the upload writes back into its
     // re-encode (#7567); the rest goes at once (`capturedAssets`).
@@ -634,7 +633,7 @@ async function launchCamera(
   if (!permission.granted) {
     return { status: "refused", reason: CAMERA_COPY.askAccess };
   }
-  const shot = await openCamera({
+  const shot = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
     // No crop for chat, which draws the photo as taken (on Android a crop
     // re-encodes in the picker). A profile photo is framed square, as the
@@ -874,7 +873,12 @@ async function uploadPickedImageUntracked(
     // Both PUTs at once: the preview is a fraction of the original's bytes,
     // so it adds next to nothing to the wait.
     const [, previewOk] = await Promise.all([
-      putFile(signedUrl, image.uri, image.contentType, { onProgress, signal }),
+      recordUpload(() =>
+        putFile(signedUrl, image.uri, image.contentType, {
+          onProgress,
+          signal,
+        }),
+      ),
       previewTicket && previewUri
         ? putFile(previewTicket.signedUrl, previewUri, "image/jpeg", {
             signal,

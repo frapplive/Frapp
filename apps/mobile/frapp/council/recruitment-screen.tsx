@@ -175,6 +175,7 @@ export function CouncilRecruitmentScreen() {
         <Header
           lead="back"
           title={WORDS.title}
+          titleBelow
           views={
             page.allowed ? (
               <ViewSwitch

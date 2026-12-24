@@ -24,6 +24,8 @@
  * nothing about a member.
  */
 
+import { getRecorder } from "./recorder";
+
 /** A move with no screen loading for it is dropped as abandoned after this. */
 export const MOVE_ABANDON_MS = 10_000;
 
@@ -334,9 +336,7 @@ export function stallReport(stall: StallRecord): {
  * name can't ride along in one by mistake.
  */
 export function isMoveScreenName(name: string): boolean {
-  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(
-    name,
-  );
+  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(name);
 }
 
 /**
@@ -572,6 +572,7 @@ export function createContentGate(
       const { screen, address, seenBefore } = pending;
       pending = null;
       timer.content(screen, { seenBefore, address });
+      getRecorder()?.screenShown();
     });
   };
   return {
@@ -603,6 +604,11 @@ export function createContentGate(
         // A new address is the page answering a press; a marker remounting
         // on the same one isn't.
         timer.responded();
+        const open = timer.open();
+        getRecorder()?.screenOpened(
+          screen,
+          open && stall ? stall.now() - open.pressedAt : 0,
+        );
       }
       armedAddress = address;
       pending = { screen, address, seenBefore: holds === 0 };

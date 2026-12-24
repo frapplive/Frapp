@@ -49,6 +49,7 @@ const API_CONSUMED_PACKAGES = [
   "packages/validation/",
   "packages/org-archetypes/",
   "packages/chapter-theme/",
+  "packages/observability/",
 ];
 
 /**
