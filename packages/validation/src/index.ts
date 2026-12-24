@@ -7,7 +7,7 @@ export * from "./ai-copy";
 export * from "./ai-report";
 // Suggested tasks (#4313): the words web and mobile share.
 export * from "./ai-suggestion-copy";
-export * from "./alumni-email";
+export * from "./contact-email";
 export * from "./alumni-permission";
 // ── Analytics payload hygiene (issue #464) ───────────────────────────────────
 export {

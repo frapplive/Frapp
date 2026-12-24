@@ -21,7 +21,7 @@ import {
   ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { UserService } from '../../application/services/user.service';
-import { AlumniEmailService } from '../../application/services/alumni-email.service';
+import { ContactEmailService } from '../../application/services/contact-email.service';
 import { AccountDeletionService } from '../../application/services/account-deletion.service';
 import { RbacService } from '../../application/services/rbac.service';
 import { LegalAcceptanceService } from '../../application/services/legal-acceptance.service';
@@ -46,10 +46,11 @@ import {
   AcceptLegalTermsDto,
   WhatsNewSeenDto,
   RecordWhatsNewSeenDto,
-  AlumniEmailDto,
-  ConfirmAlumniEmailDto,
-  SendAlumniEmailCodeDto,
-  SentAlumniEmailCodeDto,
+  ContactEmailsDto,
+  ConfirmContactEmailDto,
+  PickContactEmailDto,
+  SendContactEmailCodeDto,
+  SentContactEmailCodeDto,
 } from '../dtos/user.dto';
 import type { RequestContext } from '../types/request-context.types';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
@@ -67,7 +68,7 @@ export class UserController {
     private readonly accountDeletionService: AccountDeletionService,
     private readonly rbacService: RbacService,
     private readonly legalAcceptance: LegalAcceptanceService,
-    private readonly alumniEmail: AlumniEmailService,
+    private readonly contactEmail: ContactEmailService,
   ) {}
 
   @Get('me')
@@ -175,46 +176,70 @@ export class UserController {
     );
   }
 
-  @Post('me/alumni-email')
+  @Post('me/contact-emails')
   // 200, not 201: nothing is stored until the code is confirmed.
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Send a code to an email for after graduation',
+    summary: 'Send a code to an email to add',
     description:
-      "Emails a six-digit code to the address (#8922). 400 `alumni_email.invalid` for one Frapp can't write to, or `alumni_email.same_as_sign_in`; 429 `alumni_email.code.cooldown` within a minute of the last code, or `alumni_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `alumni_email.code.send_failed`.",
+      "Emails a six-digit code to the address (#8944). 400 `contact_email.invalid` for one Frapp can't write to, `contact_email.already_added`, or `contact_email.limit` at five added; 429 `contact_email.code.cooldown` within a minute of the last code, or `contact_email.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `contact_email.code.send_failed`.",
   })
-  @ApiOkResponse({ type: SentAlumniEmailCodeDto })
-  sendAlumniEmailCode(
+  @ApiOkResponse({ type: SentContactEmailCodeDto })
+  sendContactEmailCode(
     @CurrentUser('id') userId: string,
-    @Body() dto: SendAlumniEmailCodeDto,
+    @Body() dto: SendContactEmailCodeDto,
     @Req() request: RequestContext,
-  ): Promise<SentAlumniEmailCodeDto> {
-    return this.alumniEmail.sendCode(userId, dto.email, clientAddress(request));
+  ): Promise<SentContactEmailCodeDto> {
+    return this.contactEmail.sendCode(
+      userId,
+      dto.email,
+      clientAddress(request),
+    );
   }
 
-  @Post('me/alumni-email/confirm')
+  @Post('me/contact-emails/confirm')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Confirm an email for after graduation with its code',
+    summary: 'Add an email with its code',
     description:
-      "Stores the address the newest code went to. The caller's chapters see it instead of the sign-in email once they are an alumnus; it never signs anyone in. 400 `alumni_email.code.wrong`, `alumni_email.code.expired` or `alumni_email.code.missing`; 429 `alumni_email.code.too_many_attempts` after five wrong tries.",
+      "Adds the address the newest code went to. The caller's chapters see it with their sign-in email; it never signs anyone in. 400 `contact_email.code.wrong`, `contact_email.code.expired`, `contact_email.code.missing` or `contact_email.limit`; 429 `contact_email.code.too_many_attempts` after five wrong tries.",
   })
-  @ApiOkResponse({ type: AlumniEmailDto })
-  confirmAlumniEmail(
+  @ApiOkResponse({ type: ContactEmailsDto })
+  confirmContactEmail(
     @CurrentUser('id') userId: string,
-    @Body() dto: ConfirmAlumniEmailDto,
-  ): Promise<AlumniEmailDto> {
-    return this.alumniEmail.confirmCode(userId, dto.code);
+    @Body() dto: ConfirmContactEmailDto,
+  ): Promise<ContactEmailsDto> {
+    return this.contactEmail.confirmCode(userId, dto.code);
   }
 
-  @Delete('me/alumni-email')
-  @ApiOperation({ summary: 'Remove the email for after graduation' })
-  @ApiOkResponse({ type: AlumniEmailDto })
-  async removeAlumniEmail(
+  @Put('me/contact-emails/preferred')
+  @ApiOperation({
+    summary: 'Set the preferred contact address',
+    description:
+      'One of the emails the caller added, or their sign-in email. 400 `contact_email.not_added` for any other.',
+  })
+  @ApiOkResponse({ type: ContactEmailsDto })
+  preferContactEmail(
     @CurrentUser('id') userId: string,
-  ): Promise<AlumniEmailDto> {
-    await this.alumniEmail.remove(userId);
-    return { alumni_email: null };
+    @Body() dto: PickContactEmailDto,
+  ): Promise<ContactEmailsDto> {
+    return this.contactEmail.prefer(userId, dto.email);
+  }
+
+  // A POST, not a DELETE, so the address stays out of the URL and its logs.
+  @Post('me/contact-emails/remove')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Remove an email the caller added',
+    description:
+      'Removing the preferred one leaves the sign-in email preferred. Repeating it changes nothing.',
+  })
+  @ApiOkResponse({ type: ContactEmailsDto })
+  removeContactEmail(
+    @CurrentUser('id') userId: string,
+    @Body() dto: PickContactEmailDto,
+  ): Promise<ContactEmailsDto> {
+    return this.contactEmail.remove(userId, dto.email);
   }
 
   @Delete('me')

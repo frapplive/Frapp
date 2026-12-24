@@ -278,6 +278,19 @@ describe("memberFacts", () => {
     expect(of("abc@users.invalid")).toEqual([]);
   });
 
+  it("lists the other emails a member shares after the one they prefer (#8944)", () => {
+    expect(
+      memberFacts({
+        member: { email: "c@work.test", other_emails: ["a@school.test"] },
+        className: null,
+        classWord: "Line",
+      }).map((fact) => [fact.label, fact.value]),
+    ).toEqual([
+      ["Email", "c@work.test"],
+      ["Other email", "a@school.test"],
+    ]);
+  });
+
   it("keeps the raw number to call or text", () => {
     const phone = memberFacts({
       member: { phone: "+15185550142" },

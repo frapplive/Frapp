@@ -9,36 +9,70 @@ import {
 import { codeOf } from "@repo/api-sdk";
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
-  ALUMNI_EMAIL_CODE_LENGTH,
-  ALUMNI_EMAIL_REFUSAL_COPY,
-  isAlumniEmailAddress,
+  CONTACT_EMAIL_CODE_LENGTH,
+  CONTACT_EMAIL_REFUSAL_COPY,
+  CONTACT_EMAILS_MAX,
+  emailReach,
+  HIDDEN_BY_APPLE,
+  isContactEmailAddress,
+  preferredEmail,
   REQUEST_VALIDATION_FAILED_CODE,
   toastLine,
+  type EmailsOfUser,
 } from "@repo/validation";
 import { canTryAgain, errorCopy, sentRefusalOf } from "./error-copy";
+import { ownEmailsOf } from "./own-profile";
 import { ACCOUNT_PAGE_WORDS as WORDS } from "./settings-user-pages";
 import { useSendAgainCountdown } from "./sign-in";
 import { useFrappClient } from "./use-frapp-client";
 import { useCurrentUser } from "./use-user";
 
 /**
- * The email for after graduation (#8922), Settings › Account on both apps:
- * an address a member gives beside the one they sign in with, proved by a
- * six-digit code. Once they are an alumnus their chapters see it in the
- * sign-in email's place. It never signs anyone in.
+ * The emails a member shares with their chapters (#8944), Settings › Account
+ * on both apps: the one they sign in with, and any they add, each proved by a
+ * six-digit code. One is preferred, which is the one everyone writes to.
+ * None that they add signs anyone in.
  */
 
-/** `alumni_email` off a `/v1/users/me` row, which carries no response type. */
-function alumniEmailOf(data: unknown): string | null {
-  const raw =
-    data && typeof data === "object"
-      ? (data as { alumni_email?: unknown }).alumni_email
-      : null;
-  return typeof raw === "string" && raw ? raw : null;
+/** One of your emails, as its row shows it. */
+export interface ContactEmailRow {
+  /** The address, which every change names it by. */
+  email: string;
+  /** What the row says: the address, or why it can't be shown. */
+  title: string;
+  preferred: boolean;
+  /** Another one that people can write to. */
+  canPrefer: boolean;
+  /** One you added; the sign-in email stays. */
+  canRemove: boolean;
 }
 
-export function useAlumniEmail() {
+/** Sign-in email first, then the added ones as they were added. */
+export function contactEmailRows(user: EmailsOfUser): ContactEmailRow[] {
+  const preferred = preferredEmail(user);
+  const added = user.contact_emails ?? [];
+  const row = (email: string, canRemove: boolean): ContactEmailRow => {
+    const reach = emailReach(email);
+    return {
+      email,
+      title: reach === "hidden" ? HIDDEN_BY_APPLE : email,
+      preferred: email === preferred,
+      canPrefer: email !== preferred && reach === "ok",
+      canRemove,
+    };
+  };
+  return [
+    // The stand-in of a sign-in that gave no address is no email.
+    ...(emailReach(user.email) === "none" || added.includes(user.email)
+      ? []
+      : [row(user.email, false)]),
+    ...added.map((email) => row(email, true)),
+  ];
+}
+
+export function useContactEmails() {
   const user = useCurrentUser();
+  const emails = ownEmailsOf(user.data);
   return {
     status: user.data
       ? ("ready" as const)
@@ -47,47 +81,84 @@ export function useAlumniEmail() {
         : ("loading" as const),
     error: user.error,
     retry: () => void user.refetch(),
-    email: alumniEmailOf(user.data),
+    rows: emails ? contactEmailRows(emails) : [],
+    /** Why no more can be added, or null. */
+    full:
+      (emails?.contact_emails?.length ?? 0) >= CONTACT_EMAILS_MAX
+        ? WORDS.contactEmailsFull
+        : null,
   };
 }
 
+/** What each change answers with: the emails you added, and the choice. */
+type Saved = { contact_email: string | null; contact_emails: string[] };
+
 /** Your row, and the lists that show your address to your chapter. */
-function saved(queryClient: QueryClient, alumni_email: string | null) {
+function saved(queryClient: QueryClient, answer: Saved) {
+  const { contact_email, contact_emails } = answer;
   queryClient.setQueryData(["user", "me"], (old: unknown) =>
-    old && typeof old === "object" ? { ...old, alumni_email } : old,
+    old && typeof old === "object"
+      ? { ...old, contact_email, contact_emails }
+      : old,
   );
   void queryClient.invalidateQueries({ queryKey: ["user", "me"], exact: true });
   void queryClient.invalidateQueries({ queryKey: ["members"] });
 }
 
-const recordAs = (action: "send" | "confirm" | "remove") => ({
-  onSuccess: () => captureUiEvent("alumni-email", { action, ok: true }),
-  onError: () => captureUiEvent("alumni-email", { action, ok: false }),
+const recordAs = (action: "send" | "confirm" | "prefer" | "remove") => ({
+  onSuccess: () => captureUiEvent("contact-email", { action, ok: true }),
+  onError: () => captureUiEvent("contact-email", { action, ok: false }),
 });
 
-export function useRemoveAlumniEmail() {
+export function usePreferContactEmail() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const record = recordAs("prefer");
+  return useMutation({
+    mutationKey: ["contact-email.prefer"],
+    mutationFn: async (email: string) => {
+      const { data, error } = await client.PUT(
+        "/v1/users/me/contact-emails/preferred",
+        { body: { email } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (answer) => {
+      record.onSuccess();
+      saved(queryClient, answer);
+    },
+    onError: record.onError,
+  });
+}
+
+export function useRemoveContactEmail() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const record = recordAs("remove");
   return useMutation({
-    mutationKey: ["alumni-email.remove"],
-    mutationFn: async () => {
-      const { error } = await client.DELETE("/v1/users/me/alumni-email");
+    mutationKey: ["contact-email.remove"],
+    mutationFn: async (email: string) => {
+      const { data, error } = await client.POST(
+        "/v1/users/me/contact-emails/remove",
+        { body: { email } },
+      );
       if (error) throw error;
+      return data;
     },
-    onSuccess: () => {
+    onSuccess: (answer) => {
       record.onSuccess();
-      saved(queryClient, null);
+      saved(queryClient, answer);
     },
     onError: record.onError,
   });
 }
 
 /**
- * Adding or changing it: the address, then its code. What was typed wrong is
+ * Adding one: the address, then its code. What was typed wrong is
  * said on the field it was typed in; anything else is the app's toast.
  */
-export function useAlumniEmailForm({
+export function useContactEmailForm({
   onSaved,
   sayFailed,
 }: {
@@ -104,10 +175,10 @@ export function useAlumniEmailForm({
   const wait = useSendAgainCountdown(0);
 
   const send = useMutation({
-    mutationKey: ["alumni-email.send"],
+    mutationKey: ["contact-email.send"],
     mutationFn: async (address: string) => {
       const { data, error: refused } = await client.POST(
-        "/v1/users/me/alumni-email",
+        "/v1/users/me/contact-emails",
         { body: { email: address } },
       );
       if (refused) throw refused;
@@ -117,10 +188,10 @@ export function useAlumniEmailForm({
   });
   const confirmed = recordAs("confirm");
   const confirm = useMutation({
-    mutationKey: ["alumni-email.confirm"],
+    mutationKey: ["contact-email.confirm"],
     mutationFn: async (value: string) => {
       const { data, error: refused } = await client.POST(
-        "/v1/users/me/alumni-email/confirm",
+        "/v1/users/me/contact-emails/confirm",
         { body: { code: value } },
       );
       if (refused) throw refused;
@@ -128,13 +199,13 @@ export function useAlumniEmailForm({
     },
     onSuccess: (answer) => {
       confirmed.onSuccess();
-      saved(queryClient, answer.alumni_email);
+      saved(queryClient, answer);
     },
     onError: confirmed.onError,
   });
 
   const failed = (cause: unknown, what: string) => {
-    const refusal = sentRefusalOf(cause, "alumni_email.");
+    const refusal = sentRefusalOf(cause, "contact_email.");
     if (refusal) setError(refusal);
     else sayFailed(toastLine(what, errorCopy(cause, what)));
   };
@@ -150,21 +221,21 @@ export function useAlumniEmailForm({
     } catch (cause) {
       // The address is all it sends, so a refused body is a refused address.
       if (codeOf(cause) === REQUEST_VALIDATION_FAILED_CODE) {
-        setError(ALUMNI_EMAIL_REFUSAL_COPY.invalid);
+        setError(CONTACT_EMAIL_REFUSAL_COPY.invalid);
         return;
       }
-      failed(cause, WORDS.alumniEmailSendFailed);
+      failed(cause, WORDS.contactEmailSendFailed);
     }
   }
 
   async function check(value: string) {
-    if (confirm.isPending || value.length < ALUMNI_EMAIL_CODE_LENGTH) return;
+    if (confirm.isPending || value.length < CONTACT_EMAIL_CODE_LENGTH) return;
     setError(null);
     try {
       await confirm.mutateAsync(value);
       onSaved();
     } catch (cause) {
-      failed(cause, WORDS.alumniEmailConfirmFailed);
+      failed(cause, WORDS.contactEmailConfirmFailed);
       // A dropped connection keeps the digits, so Confirm sends them again.
       if (!canTryAgain(cause)) setCode("");
     }
@@ -194,27 +265,27 @@ export function useAlumniEmailForm({
     main:
       sentTo === null
         ? {
-            label: WORDS.alumniEmailSendCode,
+            label: WORDS.contactEmailSendCode,
             // The wait is the account's, so another address owes it too.
             unmet: !typed
-              ? WORDS.alumniEmailNeeded
+              ? WORDS.contactEmailNeeded
               : wait.seconds > 0
-                ? WORDS.alumniEmailWait
+                ? WORDS.contactEmailWait
                 : null,
             press: () => {
               if (!typed || wait.seconds > 0) return;
-              if (!isAlumniEmailAddress(typed)) {
-                setError(ALUMNI_EMAIL_REFUSAL_COPY.invalid);
+              if (!isContactEmailAddress(typed)) {
+                setError(CONTACT_EMAIL_REFUSAL_COPY.invalid);
                 return;
               }
               void sendTo(typed);
             },
           }
         : {
-            label: WORDS.alumniEmailConfirm,
+            label: WORDS.contactEmailConfirm,
             unmet:
-              code.length < ALUMNI_EMAIL_CODE_LENGTH
-                ? WORDS.alumniEmailCodeNeeded
+              code.length < CONTACT_EMAIL_CODE_LENGTH
+                ? WORDS.contactEmailCodeNeeded
                 : null,
             press: () => void check(code),
           },

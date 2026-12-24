@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   GET: vi.fn(),
   POST: vi.fn(),
-  DELETE: vi.fn(),
+  PUT: vi.fn(),
 }));
 const capture = vi.hoisted(() => vi.fn());
 vi.mock("./use-frapp-client", () => ({ useFrappClient: () => api }));
@@ -15,10 +15,12 @@ vi.mock("@repo/observability/identified-posthog", () => ({
 }));
 
 import {
-  useAlumniEmail,
-  useAlumniEmailForm,
-  useRemoveAlumniEmail,
-} from "./use-alumni-email";
+  contactEmailRows,
+  useContactEmailForm,
+  useContactEmails,
+  usePreferContactEmail,
+  useRemoveContactEmail,
+} from "./use-contact-email";
 
 const onSaved = vi.fn();
 const sayFailed = vi.fn();
@@ -29,9 +31,10 @@ function draw() {
   });
   return renderHook(
     () => ({
-      saved: useAlumniEmail(),
-      form: useAlumniEmailForm({ onSaved, sayFailed }),
-      remove: useRemoveAlumniEmail(),
+      saved: useContactEmails(),
+      form: useContactEmailForm({ onSaved, sayFailed }),
+      prefer: usePreferContactEmail(),
+      remove: useRemoveContactEmail(),
     }),
     {
       wrapper: ({ children }: { children: ReactNode }) => (
@@ -40,6 +43,16 @@ function draw() {
     },
   );
 }
+
+const SIGN_IN = "ana@school.edu";
+const me = (contact_emails: string[] = [], contact_email?: string) => ({
+  id: "u1",
+  email: SIGN_IN,
+  contact_emails,
+  contact_email: contact_email ?? null,
+});
+const shown = (rows: { title: string; preferred: boolean }[]) =>
+  rows.map((row) => `${row.title}${row.preferred ? " *" : ""}`);
 
 const refusal = (code: string, message: string) => ({
   error: { statusCode: 400, code, message },
@@ -54,10 +67,10 @@ const sent = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  api.GET.mockResolvedValue({ data: { id: "u1", alumni_email: null } });
+  api.GET.mockResolvedValue({ data: me() });
 });
 
-describe("the email for after graduation (#8922)", () => {
+describe("your contact emails (#8944)", () => {
   async function toCode() {
     const view = draw();
     await waitFor(() => expect(view.result.current.saved.status).toBe("ready"));
@@ -67,38 +80,39 @@ describe("the email for after graduation (#8922)", () => {
     return view;
   }
 
-  it("sends a code to the address, checks it, and shows the address at once", async () => {
+  it("sends a code to the address, checks it, and lists the address at once", async () => {
     const { result } = await toCode();
-    expect(api.POST).toHaveBeenCalledWith("/v1/users/me/alumni-email", {
+    expect(api.POST).toHaveBeenCalledWith("/v1/users/me/contact-emails", {
       body: { email: "ana@example.com" },
     });
     expect(result.current.form.sentTo).toBe("ana@example.com");
     expect(result.current.form.wait).toBe(60);
     expect(result.current.form.main.unmet).toBe("Code needed");
 
-    api.GET.mockResolvedValue({
-      data: { id: "u1", alumni_email: "ana@example.com" },
-    });
-    api.POST.mockResolvedValueOnce({
-      data: { alumni_email: "ana@example.com" },
-    });
+    const after = me(["ana@example.com"]);
+    api.GET.mockResolvedValue({ data: after });
+    api.POST.mockResolvedValueOnce({ data: after });
     act(() => result.current.form.setCode("123456"));
     await act(async () => result.current.form.check("123456"));
     expect(onSaved).toHaveBeenCalledOnce();
     await waitFor(() =>
-      expect(result.current.saved.email).toBe("ana@example.com"),
+      // Added, not preferred: that is theirs to pick.
+      expect(shown(result.current.saved.rows)).toEqual([
+        `${SIGN_IN} *`,
+        "ana@example.com",
+      ]),
     );
     // What happened is recorded, never the address.
     expect(capture.mock.calls).toEqual([
-      ["alumni-email", { action: "send", ok: true }],
-      ["alumni-email", { action: "confirm", ok: true }],
+      ["contact-email", { action: "send", ok: true }],
+      ["contact-email", { action: "confirm", ok: true }],
     ]);
   });
 
   it("says a wrong code on the boxes and clears them", async () => {
     const { result } = await toCode();
     api.POST.mockResolvedValueOnce(
-      refusal("alumni_email.code.wrong", "That code isn't right."),
+      refusal("contact_email.code.wrong", "That code isn't right."),
     );
     act(() => result.current.form.setCode("000000"));
     await act(async () => result.current.form.check("000000"));
@@ -155,21 +169,73 @@ describe("the email for after graduation (#8922)", () => {
     expect(api.POST).toHaveBeenCalledOnce();
   });
 
-  it("removes it", async () => {
-    api.GET.mockResolvedValue({
-      data: { id: "u1", alumni_email: "ana@example.com" },
-    });
+  it("prefers one, then removes it, and the sign-in email is preferred again", async () => {
+    api.GET.mockResolvedValue({ data: me(["ana@example.com"]) });
     const { result } = draw();
-    await waitFor(() =>
-      expect(result.current.saved.email).toBe("ana@example.com"),
+    await waitFor(() => expect(result.current.saved.rows).toHaveLength(2));
+    // The sign-in email can't be removed, and what's preferred can't be again.
+    expect(result.current.saved.rows).toMatchObject([
+      { canPrefer: false, canRemove: false },
+      { canPrefer: true, canRemove: true },
+    ]);
+
+    const chosen = me(["ana@example.com"], "ana@example.com");
+    api.GET.mockResolvedValue({ data: chosen });
+    api.PUT.mockResolvedValue({ data: chosen });
+    await act(async () => result.current.prefer.mutateAsync("ana@example.com"));
+    expect(api.PUT).toHaveBeenCalledWith(
+      "/v1/users/me/contact-emails/preferred",
+      { body: { email: "ana@example.com" } },
     );
-    api.GET.mockResolvedValue({ data: { id: "u1", alumni_email: null } });
-    api.DELETE.mockResolvedValue({ data: { alumni_email: null } });
-    await act(async () => result.current.remove.mutateAsync());
-    await waitFor(() => expect(result.current.saved.email).toBeNull());
-    expect(capture).toHaveBeenCalledWith("alumni-email", {
-      action: "remove",
-      ok: true,
+    await waitFor(() =>
+      expect(shown(result.current.saved.rows)).toEqual([
+        SIGN_IN,
+        "ana@example.com *",
+      ]),
+    );
+
+    api.GET.mockResolvedValue({ data: me() });
+    api.POST.mockResolvedValue({ data: me() });
+    await act(async () => result.current.remove.mutateAsync("ana@example.com"));
+    expect(api.POST).toHaveBeenCalledWith(
+      "/v1/users/me/contact-emails/remove",
+      { body: { email: "ana@example.com" } },
+    );
+    await waitFor(() =>
+      expect(shown(result.current.saved.rows)).toEqual([`${SIGN_IN} *`]),
+    );
+    expect(capture.mock.calls).toEqual([
+      ["contact-email", { action: "prefer", ok: true }],
+      ["contact-email", { action: "remove", ok: true }],
+    ]);
+  });
+
+  it("says when there is no room for another", async () => {
+    const { result, rerender } = draw();
+    await waitFor(() => expect(result.current.saved.status).toBe("ready"));
+    expect(result.current.saved.full).toBeNull();
+    api.GET.mockResolvedValue({
+      data: me(["1", "2", "3", "4", "5"].map((n) => `${n}@example.com`)),
     });
+    act(() => result.current.saved.retry());
+    rerender();
+    await waitFor(() =>
+      expect(result.current.saved.full).toBe("5 emails added"),
+    );
+  });
+});
+
+describe("contactEmailRows", () => {
+  it("shows a sign-in email Apple hides as hidden, and an added one stands in for it", () => {
+    const rows = contactEmailRows({
+      email: "k7q2@privaterelay.appleid.com",
+      contact_emails: ["ana@example.com"],
+    });
+    expect(shown(rows)).toEqual(["Hidden by Apple", "ana@example.com *"]);
+    expect(rows[0]).toMatchObject({ canPrefer: false, canRemove: false });
+  });
+
+  it("leaves out the stand-in of an account with no address", () => {
+    expect(contactEmailRows({ email: "abc@users.invalid" })).toEqual([]);
   });
 });

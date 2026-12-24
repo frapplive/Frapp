@@ -1,1 +1,1 @@
-Your profile can carry a second email for after graduation, added in Settings under Account.
+You can share more than one email and set a preferred contact address, in Settings under Account.

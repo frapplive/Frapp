@@ -381,29 +381,28 @@ describe('ReportService', () => {
       expect(result.rows[0]?.name).toBe('Member u-blan');
     });
 
-    it('lists an alumnus at the email they gave for after graduation (#8922)', async () => {
+    it('lists each member at the email they prefer (#8944)', async () => {
       repo.findRosterMembers.mockResolvedValue(
-        complete([member('u-1', ['r-alum']), member('u-2', ['r-act'])]),
+        complete([member('u-1', ['r-act']), member('u-2', ['r-act'])]),
       );
       users.findContactsByIds.mockResolvedValue([
         {
           id: 'u-1',
           display_name: 'Alice',
           email: 'alice@school.test',
-          alumni_email: 'alice@home.test',
+          contact_email: 'alice@home.test',
+          contact_emails: ['alice@home.test'],
         },
         {
           id: 'u-2',
           display_name: 'Ben',
           email: 'ben@school.test',
-          alumni_email: 'ben@home.test',
+          contact_email: null,
+          contact_emails: ['ben@home.test'],
         },
       ]);
       repo.findMemberBalances.mockResolvedValue(complete([]));
-      roles.findByChapter.mockResolvedValue([
-        { id: 'r-alum', name: 'Alumni', system_key: 'ALUMNI' },
-        { id: 'r-act', name: 'Active', system_key: 'MEMBER' },
-      ]);
+      roles.findByChapter.mockResolvedValue([]);
 
       const result = await service.getRosterReport('ch-1');
 

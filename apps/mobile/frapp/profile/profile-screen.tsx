@@ -359,7 +359,7 @@ export function ProfileScreen({
       : []),
     ...facts.map((fact) => (
       <FactLine
-        key={fact.key}
+        key={`${fact.key} ${fact.value}`}
         fact={fact}
         onEdit={() => edit(ADD_FOCUS[fact.key])}
       />

@@ -9,8 +9,11 @@
  */
 import {
   type BirthdayVisibility,
+  type EmailsOfUser,
   isDisplayNameLocked,
+  otherEmails,
   parseBirthdayVisibility,
+  preferredEmail,
   PROFILE_FIELD_COPY,
   showsAfterGraduation,
 } from "@repo/validation";
@@ -63,6 +66,8 @@ export const OWN_PROFILE_WORDS = {
   /** Profile's own pick of the roles a member gives themselves (#7898 row 2). */
   pickRoles: "Pick your roles",
   phone: PROFILE_FIELD_COPY.phone.label,
+  email: "Email",
+  otherEmail: "Other email",
   major: PROFILE_FIELD_COPY.major.label,
   /**
    * The board's word (R9bEdit), and the label of the fact it fills on About
@@ -244,7 +249,9 @@ export function ownFacts(input: {
     birthdayDay?: number | null;
     birthdayVisibility?: string | null;
     phone?: string | null;
+    /** The one you prefer, then the others you share (#8944). */
     email?: string | null;
+    otherEmails?: readonly string[];
     currentCity?: string | null;
     currentCompany?: string | null;
   };
@@ -310,7 +317,16 @@ export function ownFacts(input: {
     value: text(input.phoneShown),
   });
   const email = text(profile.email);
-  if (email) facts.push({ key: "email", label: "Email", value: email });
+  if (email) {
+    facts.push({ key: "email", label: OWN_PROFILE_WORDS.email, value: email });
+  }
+  for (const other of profile.otherEmails ?? []) {
+    facts.push({
+      key: "email",
+      label: OWN_PROFILE_WORDS.otherEmail,
+      value: other,
+    });
+  }
   return facts;
 }
 
@@ -333,6 +349,7 @@ export type OwnProfile = {
   firstName: string | null;
   lastName: string | null;
   email: string | null;
+  otherEmails: string[];
   phone: string | null;
   pronouns: string | null;
   major: string | null;
@@ -358,11 +375,13 @@ export type OwnProfile = {
  */
 export function ownProfileFields(data: unknown): Omit<OwnProfile, "id"> | null {
   if (!isRecord(data)) return null;
+  const emails = ownEmailsOf(data);
   return {
     displayName: str(data, "display_name"),
     firstName: str(data, "first_name"),
     lastName: str(data, "last_name"),
-    email: str(data, "email"),
+    email: (emails && preferredEmail(emails)) || null,
+    otherEmails: emails ? otherEmails(emails) : [],
     phone: str(data, "phone"),
     pronouns: str(data, "pronouns"),
     major: str(data, "major"),
@@ -378,6 +397,19 @@ export function ownProfileFields(data: unknown): Omit<OwnProfile, "id"> | null {
     ),
     photoUrl: str(data, "avatar_url"),
     nameLocked: isDisplayNameLocked(data),
+  };
+}
+
+/** Your emails off your own row, or `null` before it is read. */
+export function ownEmailsOf(data: unknown): EmailsOfUser | null {
+  if (!isRecord(data)) return null;
+  const added = data.contact_emails;
+  return {
+    email: str(data, "email") ?? "",
+    contact_email: str(data, "contact_email"),
+    contact_emails: Array.isArray(added)
+      ? added.filter((address) => typeof address === "string")
+      : [],
   };
 }
 

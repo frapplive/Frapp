@@ -507,7 +507,7 @@ function MemberBody({
           <div role="list" aria-label={name} className="fr:flex fr:flex-col">
             {body.facts.map((fact) => (
               <FactRow
-                key={fact.key}
+                key={`${fact.key} ${fact.value}`}
                 label={fact.label}
                 value={fact.value}
                 copy={memberFactCopy(fact, false)}
