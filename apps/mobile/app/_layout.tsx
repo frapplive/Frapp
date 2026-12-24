@@ -20,6 +20,7 @@ import { AnalyticsProvider } from "@/lib/analytics-provider";
 import { ObservabilityIdentityProvider } from "@/lib/observability-identity-provider";
 import { AuthSessionProvider } from "@/lib/auth-session";
 import { KeyboardProviderGuarded } from "@/lib/keyboard";
+import { DoorLight, doorLight } from "@/frapp/house/door-light";
 import { fontFaces } from "@/frapp/theme";
 import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
@@ -106,6 +107,13 @@ void SplashScreen.preventAutoHideAsync();
  */
 const ROOT_SCREEN = { headerShown: false, animation: "fade" } as const;
 
+/** The light over the app as a member walks in goes once the app is up. */
+const APP_LISTENERS = {
+  transitionEnd: ({ data }: { data: { closing: boolean } }) => {
+    if (!data.closing) doorLight.appIsUp();
+  },
+};
+
 function RootLayoutContent() {
   const { tokens } = useFrappTheme();
   const navigationTheme = useMemo(() => navigationThemeFor(tokens), [tokens]);
@@ -132,9 +140,10 @@ function RootLayoutContent() {
           {/* `/`, which sends a cold start on to Chat (`app/index.tsx`). */}
           <Stack.Screen name="index" />
           <Stack.Screen name="(auth)" />
-          <Stack.Screen name="(app)" />
+          <Stack.Screen name="(app)" listeners={APP_LISTENERS} />
         </Stack>
       </ThemeProvider>
+      <DoorLight />
     </View>
   );
 }
