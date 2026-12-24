@@ -21,6 +21,10 @@ const YEARLY = {
   currency: 'usd',
   recurring: { interval: 'year', interval_count: 1 },
 };
+const COUNCIL = [
+  { ...MONTHLY, lookup_key: 'frapp_council_monthly', unit_amount: 99_00 },
+  { ...YEARLY, lookup_key: 'frapp_council_yearly', unit_amount: 990_00 },
+];
 
 describe('StripePriceConsistencyService', () => {
   const list = jest.fn();
@@ -60,8 +64,8 @@ describe('StripePriceConsistencyService', () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it('passes when the account sells both Prices as the app does', async () => {
-    list.mockResolvedValue({ data: [YEARLY, MONTHLY] });
+  it('passes when the account sells every Price as the app does', async () => {
+    list.mockResolvedValue({ data: [...COUNCIL, YEARLY, MONTHLY] });
     const service = serviceWith(REAL_SECRET);
 
     await expect(service.assertConfiguredPrice()).resolves.toBeUndefined();
@@ -73,7 +77,12 @@ describe('StripePriceConsistencyService', () => {
       }),
     );
     expect(list).toHaveBeenCalledWith({
-      lookup_keys: ['frapp_pro_monthly', 'frapp_pro_yearly'],
+      lookup_keys: [
+        'frapp_pro_monthly',
+        'frapp_pro_yearly',
+        'frapp_council_monthly',
+        'frapp_council_yearly',
+      ],
       active: true,
     });
   });

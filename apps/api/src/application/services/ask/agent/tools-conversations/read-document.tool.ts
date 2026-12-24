@@ -14,7 +14,7 @@ import { DOCUMENT_SOURCE_TYPE, recordSource } from './search-records.tool';
  * Passages in one part. A passage is at most 2,400 characters
  * (`CORPUS_CHUNK_MAX_CHARS`), so five are what one result can hold.
  */
-export const DOCUMENT_PART_PASSAGES = 5;
+const DOCUMENT_PART_PASSAGES = 5;
 const MAX_PART = 400;
 
 const input = z.object({

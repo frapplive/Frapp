@@ -53,7 +53,7 @@ const LISTED: ReadonlySet<string> = new Set([...RUNS, "title"]);
  * a message offline. Every other one POSTs straight to its controller.
  * Today's web composer reads the same set.
  */
-export const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
+const SLASH_QUEUED_COMMANDS: ReadonlySet<string> = new Set([
   "poll",
   "announce",
 ]);
@@ -212,11 +212,13 @@ export function slashStep({
         eventFormDraftFrom(eventFormPrefill(args), now),
       );
     case "task": {
-      if (parseTaskArgs(args, now).ok) break;
+      const isMember = (name: string) => resolveMember(name) !== null;
+      if (parseTaskArgs(args, now, isMember).ok) break;
       return form("task", () => {
         const { assigneeToken, title, dueDate, pointReward } = taskFormPrefill(
           args,
           now,
+          isMember,
         );
         const assignee = assigneeToken ? resolveMember(assigneeToken) : null;
         return {

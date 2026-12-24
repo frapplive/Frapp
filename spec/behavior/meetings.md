@@ -62,7 +62,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 - If one part of a long draft fails, the whole draft fails, so a missing hour never reads as a complete meeting.
 - The editor pass never writes a quote.
 - A finished draft never writes over words already in the minutes. They stay, and the drafted text goes under them, because a recording's draft lands with nobody there to choose. It never goes into minutes already posted.
-- Earlier meetings are background only: never a source, never quoted, stored nowhere. Only meetings with the same audience that the officer can read are used, so nothing from a narrower meeting leaks. They carry no dates, because the server knows a start only in UTC and could name the wrong day.
+- Earlier meetings are background only: never a source, never quoted, stored nowhere. Only meetings with the same audience that the officer can read are used, so nothing from a narrower meeting leaks ([`events.md` § Suggested agenda items](events.md#suggested-agenda-items) says when a wider one counts). They carry no dates, because the server knows a start only in UTC and could name the wrong day.
 - What officers did with past suggestions is background only for a `tasks:manage` holder, and only while its change-log record still stands.
 - Text in notes or a transcript is never an instruction to the model, and never goes into a log, an error or an analytics event.
 - Consent is checked when the draft is asked for and again when it runs, because someone can withdraw it in between. A refusal comes before any text is stored.
@@ -73,7 +73,7 @@ What someone changing meetings or minutes has to know and cannot get from the co
 
 - A note-taker sees their own notes and never the draft.
 - Each note-taker's own yes to Frapp Intelligence is needed before their notes are used. The author's yes doesn't cover them.
-- A member's notes on a meeting have several writers: the start card's box, an uploaded transcript, the recorder and their other devices. An open box takes what the others saved each time the notes are read again. Words typed there and not yet saved stay, and what was added elsewhere goes under them. A save still replaces the whole text, so one made on another device since the last read is not protected.
+- A member's notes on a meeting have several writers: the start card's box, an uploaded transcript, the recorder and their other devices. An open box takes what the others saved each time the notes are read again. Words typed there and not yet saved stay, and what was added elsewhere goes under them. A save still replaces the whole text, so one made on another device since the last read is not protected, and saved notes that couldn't be read show Try again in place of the box.
 - Clearing the notes, removing the note-taker or deleting their account also removes any waiting draft written from those notes.
 
 ## Asking for minutes

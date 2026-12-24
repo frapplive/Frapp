@@ -3,10 +3,9 @@
 import { useMemo } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-import { useListChapters, type ChapterMembershipSummary } from "./use-chapters";
-import { useRoles } from "./use-roles";
-import { alumniRoleIdOf, can } from "@repo/validation";
-import { usePermissionList } from "./use-user";
+import type { ChapterMembershipSummary } from "./use-chapters";
+import { useMyRoles } from "./use-my-roles";
+import { leftOutOf } from "@repo/validation";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
 
 /*
@@ -26,41 +25,31 @@ export type PickableRole = ChapterRole & { held: boolean; joinable: boolean };
  * The roles the viewer can join or leave themselves, by name: the marked
  * ones, which are the only roles the API lets a member join or leave (#5650;
  * a role an officer gave, or has stopped offering, stays until an officer
- * takes it off). Joinable: every marked role, unless the viewer is an alum
- * (the API refuses an alum's join, since a picked role an event lists would
- * let them check in past the alumni rule). Leave-only: a marked role an alum
- * holds (`spec/behavior/rbac.md` § Self-assignable roles). The
- * viewer's roles come from their membership summary (`GET /v1/chapters`),
- * which every member can read; the roles list needs `members:view`, so
- * `usePickableRoles` reads it only for a viewer who holds that.
+ * takes it off). Joinable: every marked role, unless a role the viewer holds
+ * leaves them out of events (the API refuses that join, since a picked role an
+ * event names would let them in). Then a marked role they hold is leave-only
+ * (`spec/behavior/rbac.md` § Self-assignable roles). A member with no base
+ * role still picks: no role of theirs leaves them out.
  */
 export function selectPickableRoles(
   rolesData: unknown,
   heldRoleIds: readonly string[] | undefined,
 ): PickableRole[] {
   const held = new Set((heldRoleIds ?? []).map((id) => id.toLowerCase()));
-  const alumniRoleId = alumniRoleIdOf(rolesData);
-  const isAlum = !!alumniRoleId && held.has(alumniRoleId.toLowerCase());
-  return parseChapterRoles(rolesData)
+  const roles = parseChapterRoles(rolesData);
+  const joinable =
+    leftOutOf(roles, "events", heldRoleIds ?? [])?.kind !== "role";
+  return roles
     .flatMap((role): PickableRole[] => {
       if (!role.self_assignable) return [];
       const holds = held.has(role.id.toLowerCase());
-      const joinable = !isAlum;
       return joinable || holds ? [{ ...role, held: holds, joinable }] : [];
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export function usePickableRoles() {
-  const chapterId = useActiveChapterId();
-  // `GET /v1/roles` needs `members:view`: a viewer without it is offered
-  // nothing rather than sending a read the API always refuses.
-  const canListRoles = can("members:view", usePermissionList());
-  const rolesQuery = useRoles({ enabled: canListRoles });
-  const chaptersQuery = useListChapters();
-  const heldRoleIds = chaptersQuery.data?.find(
-    (membership) => membership.chapter_id === chapterId,
-  )?.role_ids;
+  const { rolesQuery, chaptersQuery, heldRoleIds } = useMyRoles();
   const roles = useMemo(
     () => selectPickableRoles(rolesQuery.data, heldRoleIds),
     [rolesQuery.data, heldRoleIds],
@@ -69,7 +58,7 @@ export function usePickableRoles() {
     roles,
     /**
      * Whether the viewer's own roles have been read. Until they have, every
-     * role reads as not held and the viewer as no alum, so a surface that
+     * role reads as not held and joinable, so a surface that
      * draws Join or Leave from `roles` waits for this (#4958 review).
      */
     heldKnown: heldRoleIds !== undefined,

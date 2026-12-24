@@ -94,8 +94,14 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
 }));
+// Nobody is left out of Everyone here (#8816).
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [] }),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMembers: () => ({ data: [], isError: false }),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
     avatarFor: () => null,
@@ -143,7 +149,6 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
       { kind: "person", id: "u1", name: "Elias Brandt" },
       { kind: "person", id: "u2", name: "Maya Kim" },
     ],
-    memberCount: 2,
     nameOf: (_kind: string, id: string) =>
       ({ u1: "Elias Brandt", u2: "Maya Kim" })[id] ?? id,
     loading: false,

@@ -4,8 +4,8 @@ import { eventEditOpensFor } from "@repo/hooks/event-edit-target";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { FormGate } from "@/frapp/calendar/form-gate";
 import { EditEventScreen } from "@/frapp/events/event-form-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { EVENT_ID_PARAM, TABS, eventPath } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { asRoute } from "@/lib/href";
 import { firstParam } from "@/lib/route-params";
 
@@ -27,7 +27,7 @@ export default function NewFrappEventEdit() {
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
-  if (!eventId) return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+  if (!eventId) return <GoneScreen line={EVENT_PAGE_WORDS.gone} />;
   const back = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(eventPath(eventId)));

@@ -217,7 +217,7 @@ export function profileTabs(on: {
  * pages, which became panels of today's Profile with #5950 and are tabs of
  * the new one (3D7, #7439). Today's `standingHref` mints the same values.
  */
-export const PROFILE_DOORS = ["points", "service", "study"] as const;
+const PROFILE_DOORS = ["points", "service", "study"] as const;
 export type ProfileDoor = (typeof PROFILE_DOORS)[number];
 
 /** The view of the Hours tab: Service or Study. */
@@ -640,7 +640,7 @@ export function logAgainDraft(entry: ServiceEntryModel): LogHoursDraft {
   };
 }
 
-export function logDraftMinutes(draft: LogHoursDraft): number {
+function logDraftMinutes(draft: LogHoursDraft): number {
   return draft.hours * 60 + draft.minutes;
 }
 

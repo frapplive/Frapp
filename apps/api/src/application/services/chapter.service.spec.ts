@@ -143,6 +143,7 @@ describe('ChapterService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      replaceSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
       findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
@@ -607,6 +608,12 @@ describe('ChapterService', () => {
       // Every seeded role can be pinged, Everyone and Actives included, until
       // the chapter switches one off (Paul, 2026-12-06; #7107).
       mentionable: true,
+      // Alumni starts out of events, tasks, study hours and points (#8816);
+      // every other seeded role starts in all four.
+      included_in_events: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_tasks: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_study_hours: roleDef.system_key !== SystemRoleKeys.ALUMNI,
+      included_in_points: roleDef.system_key !== SystemRoleKeys.ALUMNI,
     }));
     expect(mockRoleRepo.createMany).toHaveBeenCalledWith(expectedRolesData);
     const byKey = (key: string) =>
@@ -1019,9 +1026,17 @@ describe('ChapterService', () => {
         is_read_only: false,
       }),
     ]);
-    for (const row of mockChannelRepo.createMany.mock.calls[0][0]) {
+    const rows = mockChannelRepo.createMany.mock.calls[0][0] as {
+      created_at: string;
+    }[];
+    for (const row of rows) {
       expect(row).not.toHaveProperty('required_permissions');
     }
+    // The list reads oldest first, so the seed's order has to be in the
+    // dates: a tie would fall to the random id (#8752).
+    const dates = rows.map((row) => row.created_at);
+    expect(new Set(dates).size).toBe(rows.length);
+    expect([...dates].sort()).toEqual(dates);
   });
 
   // #1008: the chapter seeder inserts DEFAULT_CHANNELS straight into

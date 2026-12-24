@@ -33,7 +33,7 @@ import { useFrappClient } from "./use-frapp-client";
  */
 
 /** The `channels:manage` permission the writes need. */
-export const ROLE_CHANNELS_PERMISSION = "channels:manage";
+const ROLE_CHANNELS_PERMISSION = "channels:manage";
 
 export const ROLE_CHANNELS_WORDS = {
   title: "Channels",

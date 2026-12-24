@@ -31,9 +31,13 @@ import type {
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import {
+  billingPlanOf,
   worksUntil,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
+  type PlanOffer,
+  type SummerOffState,
 } from '@repo/validation';
 import { AnalyticsService } from './analytics.service';
 import {
@@ -45,9 +49,15 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import {
   billingDay,
+  dayOf,
   firstChargeAt,
   lastBillingDay,
 } from '#domain/utils/billing-day';
+import {
+  cancelTakesEffect,
+  planOffer,
+  summerOff,
+} from '#domain/utils/plan-offers';
 import { pseudonymizeChapterId } from '../../infrastructure/observability/pseudonyms';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -65,6 +75,8 @@ export type ChapterBillingStatus = Pick<
 > & {
   billing_start: NonNullable<Chapter['billing_start']> | null;
   founding_number: number | null;
+  /** Which plan it pays for, and so its price. */
+  plan: BillingPlan;
   /** The last day before Stripe charges, pauses or ends it, `YYYY-MM-DD`. */
   active_through: string | null;
   billing_interval: BillingInterval | null;
@@ -77,6 +89,20 @@ export type ChapterBillingStatus = Pick<
   ends_on: string | null;
   /** The day an unpaid chapter goes chat only, `YYYY-MM-DD`. */
   works_until: string | null;
+  /** The next charge is the half price one. */
+  half_off_next: boolean;
+  /** The summer off it took or can take, first and last day `YYYY-MM-DD`. */
+  summer_off: {
+    state: SummerOffState;
+    from: string;
+    back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after: boolean;
+  } | null;
+  /** What the cancel screen offers instead. */
+  offer: PlanOffer | null;
+  /** The last day if it is canceled now, `YYYY-MM-DD`; null when at once. */
+  cancel_ends_on: string | null;
   contact: BillingContact | null;
 };
 
@@ -169,7 +195,8 @@ function awaitsSubscription(
     !chapter.subscription_id &&
     chapter.subscription_status === 'active' &&
     !chapter.synthetic &&
-    (chapter.billing_start === 'founding' || chapter.billing_start === 'new') &&
+    chapter.billing_start !== undefined &&
+    chapter.billing_start !== 'on_us' &&
     Boolean(chapter.current_period_end)
   );
 }
@@ -188,8 +215,20 @@ function sameTerms(
       at(terms.subscription_ends_at) === at(chapter.subscription_ends_at) &&
       terms.first_charge_pending === (chapter.first_charge_pending ?? false) &&
       (terms.card_on_file === undefined ||
-        terms.card_on_file === (chapter.card_on_file ?? false)))
+        terms.card_on_file === (chapter.card_on_file ?? false)) &&
+      at(terms.summer_off_from) === at(chapter.summer_off_from) &&
+      terms.half_off_next === (chapter.half_off_next ?? false) &&
+      (terms.half_off_at === undefined ||
+        at(terms.half_off_at) === at(chapter.half_off_at)))
   );
+}
+
+/**
+ * Now, in the whole seconds Stripe stamps its events with. Taken before a call
+ * to Stripe, so an event that lands during it still counts as newer.
+ */
+export function stripeNow(): string {
+  return new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
 }
 
 const ALREADY_SUBSCRIBED =
@@ -240,12 +279,15 @@ export class BillingService {
 
   private planOf(chapter: Chapter): Omit<ChapterBillingStatus, 'contact'> {
     const endsAt = chapter.subscription_ends_at ?? null;
+    const now = new Date();
+    const summer = summerOff(chapter, now);
     return {
       subscription_status: chapter.subscription_status,
       stripe_customer_id: chapter.stripe_customer_id,
       subscription_id: chapter.subscription_id,
       billing_start: chapter.billing_start ?? null,
       founding_number: chapter.founding_number ?? null,
+      plan: billingPlanOf(chapter),
       active_through: lastBillingDay(chapter.current_period_end),
       billing_interval: chapter.billing_interval ?? null,
       card_on_file: chapter.card_on_file ?? false,
@@ -254,6 +296,17 @@ export class BillingService {
       next_charge_on: endsAt ? null : billingDay(chapter.current_period_end),
       ends_on: lastBillingDay(endsAt),
       works_until: billingDay(worksUntil(chapter)?.toISOString()),
+      half_off_next: chapter.half_off_next ?? false,
+      summer_off: summer && {
+        state: summer.state,
+        from: dayOf(summer.from),
+        back_on: dayOf(summer.ends),
+        free_after: summer.free_months > 0,
+      },
+      offer: planOffer(chapter, now),
+      cancel_ends_on: lastBillingDay(
+        cancelTakesEffect(chapter, now)?.toISOString(),
+      ),
     };
   }
 
@@ -278,6 +331,7 @@ export class BillingService {
       this.billingProvider.startSubscription({
         chapterId: chapter.id,
         customerId,
+        plan: billingPlanOf(chapter),
         activeUntil,
       });
     const subscription = await this.withCustomer(chapter, start);
@@ -341,8 +395,7 @@ export class BillingService {
   }
 
   private async checkSubscription(chapterId: string): Promise<boolean> {
-    // Before the read, so an event that lands during it still counts as newer.
-    const readAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+    const readAt = stripeNow();
     const chapter = await this.chapterRepo.findById(chapterId);
     if (!chapter?.subscription_id) return false;
     let live = await this.billingProvider.getSubscription(
@@ -357,12 +410,36 @@ export class BillingService {
     if (live.status === 'paused' && subscriptionTerms(live).card_on_file) {
       live = await this.billingProvider.collect(live.id);
     }
+    if (!(await this.storeSubscription(chapter, live, readAt))) return false;
+    reportCaughtFailure(this.logger, {
+      level: 'warning',
+      site: 'billing-copy-corrected',
+      message: `Chapter ${chapter.id}'s copy of its subscription was out of date (${chapter.subscription_status}, now ${live.status}); a Stripe event was lost`,
+      error: new Error('A Stripe subscription event was lost'),
+    });
+    return true;
+  }
+
+  statusOf(live: SubscriptionWebhookObject): SubscriptionStatus {
     const status = this.mapStripeStatus(live.status ?? '');
     if (!status) {
       throw new ServerError(
         `Unknown Stripe subscription status: ${live.status}`,
       );
     }
+    return status;
+  }
+
+  /**
+   * Stores what Stripe just answered, as its webhook will say again. False
+   * where the copy already says it, or a newer event got there first.
+   */
+  async storeSubscription(
+    chapter: Chapter,
+    live: SubscriptionWebhookObject,
+    readAt: string,
+  ): Promise<boolean> {
+    const status = this.statusOf(live);
     const terms = subscriptionTerms(live);
     if (status === 'canceled') {
       if (chapter.subscription_status === 'canceled') return false;
@@ -380,14 +457,7 @@ export class BillingService {
         past_due_since: status === 'past_due' ? readAt : null,
       },
     );
-    // A newer event got there first, and it is the better copy.
     if (!applied) return false;
-    reportCaughtFailure(this.logger, {
-      level: 'warning',
-      site: 'billing-copy-corrected',
-      message: `Chapter ${chapter.id}'s copy of its subscription was out of date (${chapter.subscription_status}, now ${status}); a Stripe event was lost`,
-      error: new Error('A Stripe subscription event was lost'),
-    });
     await this.afterStatusChange(applied);
     return true;
   }
@@ -424,6 +494,7 @@ export class BillingService {
       }
       const subscription = await this.billingProvider.setInterval(
         live,
+        billingPlanOf(chapter),
         interval,
       );
       await this.chapterRepo.update(chapterId, subscriptionTerms(subscription));
@@ -483,7 +554,6 @@ export class BillingService {
       throw new InvalidInputError('This chapter cannot be billed.');
     }
 
-    // Councils have no price here yet, and the rest are ours (#8877).
     if (chapter.billing_start === 'on_us') {
       throw new InvalidInputError('This chapter has nothing to pay.');
     }
@@ -502,6 +572,7 @@ export class BillingService {
           chapterId: input.chapterId,
           customerId,
           customerEmail: input.customerEmail,
+          plan: billingPlanOf(chapter),
           interval: input.interval,
           successUrl: input.successUrl,
           cancelUrl: input.cancelUrl,
@@ -583,7 +654,7 @@ export class BillingService {
    * follows `Error.cause`. `extra` on `captureException` would be dropped by
    * `beforeSend` (allowlist).
    */
-  private stripeUnavailable(message: string, error: unknown): UnavailableError {
+  stripeUnavailable(message: string, error: unknown): UnavailableError {
     // caught-failure-exempt: rethrown as a 503 with cause; AllExceptionsFilter reports the 5xx
     logThrowable(this.logger, 'error', message, error);
     return new UnavailableError('Billing service is temporarily unavailable', {
@@ -616,6 +687,7 @@ export class BillingService {
               flow: {
                 kind: input.flow,
                 subscriptionId: chapter.subscription_id,
+                plan: billingPlanOf(chapter),
               },
             }
           : {}),
@@ -1135,6 +1207,9 @@ export class BillingService {
       customerIdFrom(subscription.customer),
     );
     if (!chapter) return;
+
+    // Stripe would go on trying the card for a bill left open.
+    await this.billingProvider.voidOpenBills(subscription.id);
 
     // FRA-242: an older/retried delivery must not overwrite a newer status.
     if (this.isStaleWebhook(chapter, event, 'customer.subscription.deleted')) {

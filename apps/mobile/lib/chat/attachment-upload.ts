@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { codeOf } from "@repo/api-sdk";
 import { abortable } from "@repo/api-sdk/abort";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { CaptureDate } from "@repo/validation";
@@ -157,6 +158,34 @@ export function safeBasename(value: string, fallback: string): string {
   return last.length > 0 && last !== "." ? last : fallback;
 }
 
+/** The allowlisted type a picked photo already is, or null when it is none. */
+function allowlistedType(
+  asset: { uri: string; fileName?: string | null; mimeType?: string },
+  kind: UploadKind,
+): string | null {
+  const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
+
+  // `asset.mimeType` is optional and, on Android, occasionally a generic
+  // `application/octet-stream`, so the extension map gets a say too — it is
+  // what `mimeForUploadFile` prefers for exactly this reason.
+  const declared =
+    asset.mimeType && isAllowedUploadMime(kind, asset.mimeType)
+      ? asset.mimeType
+      : mimeForUploadFile(kind, {
+          name: filename,
+          type: asset.mimeType ?? "",
+        });
+
+  // Both halves, not just the MIME: `inspectUploadFile` downstream requires an
+  // allowlisted extension as well, so accepting on the MIME alone would skip
+  // the transcode for a file the gate then refuses anyway — and refuse it with
+  // "Chat accepts common images", about an actual JPEG. A `photo.jfif` saved by
+  // Chrome (`mimeType: "image/jpeg"`, extension off the list) and an asset with
+  // no `fileName` at all both land here; iOS returns a null `fileName` for a
+  // limited-permission library pick, which is not a rare path.
+  return declared && isAllowedUploadExtension(kind, filename) ? declared : null;
+}
+
 /**
  * Resolve the type to declare, transcoding only when nothing allowlisted fits.
  *
@@ -186,25 +215,8 @@ export async function resolveUploadable(
 ): Promise<{ uri: string; filename: string; contentType: string }> {
   const filename = safeBasename(asset.fileName ?? asset.uri, "photo.jpg");
 
-  // `asset.mimeType` is optional and, on Android, occasionally a generic
-  // `application/octet-stream`, so the extension map gets a say too — it is
-  // what `mimeForUploadFile` prefers for exactly this reason.
-  const declared =
-    asset.mimeType && isAllowedUploadMime(kind, asset.mimeType)
-      ? asset.mimeType
-      : mimeForUploadFile(kind, {
-          name: filename,
-          type: asset.mimeType ?? "",
-        });
-
-  // Both halves, not just the MIME: `inspectUploadFile` downstream requires an
-  // allowlisted extension as well, so accepting on the MIME alone would skip
-  // the transcode for a file the gate then refuses anyway — and refuse it with
-  // "Chat accepts common images", about an actual JPEG. A `photo.jfif` saved by
-  // Chrome (`mimeType: "image/jpeg"`, extension off the list) and an asset with
-  // no `fileName` at all both land here; iOS returns a null `fileName` for a
-  // limited-permission library pick, which is not a rare path.
-  if (declared && isAllowedUploadExtension(kind, filename)) {
+  const declared = allowlistedType(asset, kind);
+  if (declared) {
     // A camera JPEG is the one allowlisted type re-encoded: no transparency
     // or animation to lose, a phone's 12-48 MP original is most of what made
     // an upload slow (see `PHOTO_MAX_EDGE`), and the re-encode drops the EXIF
@@ -487,7 +499,7 @@ export interface UploadedImage {
   previewStoragePath?: string;
 }
 
-export type ImageUploadResult =
+type ImageUploadResult =
   | { status: "cancelled" }
   | { status: "uploaded"; image: UploadedImage }
   /** `retryable` when another try may go through (`canRetryUpload`). */
@@ -497,6 +509,23 @@ const UPLOAD_FAILED = "Couldn't upload that photo. Try again in a moment.";
 
 /** A pick that threw: an unguarded native call, read as a sentence. */
 const PICK_FAILED = "Couldn't add that photo. Try again in a moment.";
+
+/**
+ * A photo or file lost to a native call that threw, in the picker or while its
+ * bytes were made ready: recorded with the call's own code, since the member
+ * reads one sentence for all of them (#9010). The console line is what the
+ * emulator walk's log shows; like the record, it leaves out the error's
+ * message, which can hold a file's path.
+ */
+export function pickFailed(
+  error: unknown,
+  reason: string = PICK_FAILED,
+): { status: "refused"; reason: string } {
+  recordUploadFailure(error);
+  const name = error instanceof Error ? error.name : typeof error;
+  console.warn(`A picked file couldn't be read: ${codeOf(error) ?? name}`);
+  return { status: "refused", reason };
+}
 
 /**
  * The sentence to show for a failed request.
@@ -576,7 +605,7 @@ export const CAMERA_COPY = {
 } as const;
 
 /** Why a shot didn't come back, beyond a cancel. */
-export type CameraRefusal =
+type CameraRefusal =
   | { status: "refused"; reason: string }
   /** The camera is off for Frapp in Settings; the OS won't ask again. */
   | { status: "blocked"; reason: string };
@@ -647,8 +676,14 @@ async function preparePickedAsset(
             safeBasename(asset.fileName ?? asset.uri, "photo.jpg"),
           )
         : await resolveUploadable(asset, kind);
-  } catch {
-    return { status: "refused", reason: copy.type };
+  } catch (error) {
+    // A photo already of an accepted type isn't the wrong type, so it reads as
+    // one to try again. One that had to be turned into a JPEG and couldn't be
+    // (HEIC on an Android phone that can't read it) needs another type.
+    return pickFailed(
+      error,
+      allowlistedType(asset, kind) ? PICK_FAILED : copy.type,
+    );
   }
 
   // `asset.fileSize` describes what the member picked. If `resolveUploadable`
@@ -718,8 +753,8 @@ export async function pickImage(
 ): Promise<ImagePickResult> {
   try {
     return await pickImageUnguarded(options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -739,8 +774,8 @@ export async function takeImage(
     const launched = await launchCamera(options.cropSquare === true);
     if (launched.status !== "picked") return launched;
     return await preparePickedAsset(launched.asset, options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -780,13 +815,13 @@ export async function pickImages(
       return { status: "refused", reason: refused ?? options.copy.type };
     }
     return { status: "picked", images, refused };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
 /** What a link for `image` is asked with, and its preview copy's. */
-export function signedUploadBody(
+function signedUploadBody(
   image: PickedImage,
   previewUri: string | null = null,
 ): Parameters<RequestSignedUpload>[0] {
@@ -1031,8 +1066,8 @@ export async function pickPhotos(
       status: "picked",
       photos: launched.assets.map((asset) => chatPhotoOf(asset)),
     };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1050,8 +1085,8 @@ export async function preparePickedPhoto(
 > {
   try {
     return await preparePickedAsset(photo.asset, options);
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1077,8 +1112,8 @@ export async function takeChatPhoto(): Promise<ChatPhotoTakeResult> {
     const launched = await launchCamera();
     if (launched.status !== "picked") return launched;
     return { status: "picked", photos: [chatPhotoOf(launched.asset)] };
-  } catch {
-    return { status: "refused", reason: PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error);
   }
 }
 
@@ -1174,7 +1209,7 @@ export async function recoverChatPhotos(
 }
 
 /** A chat photo ready to go up: the bytes, and what readers draw first. */
-export type PreparedChatPhoto = {
+type PreparedChatPhoto = {
   status: "ready";
   image: PickedImage;
   described: Awaited<ReturnType<typeof describeChatPhoto>>;
@@ -1184,7 +1219,7 @@ export type PreparedChatPhoto = {
  * Prepare one picked photo (transcode or shrink, then gate) and describe the
  * bytes it will send. Never throws: a failure is a sentence for its tile.
  */
-export async function prepareChatPhoto(
+async function prepareChatPhoto(
   photo: PickedChatPhoto,
 ): Promise<
   PreparedChatPhoto | { status: "refused"; reason: string; retryable: boolean }
@@ -1209,7 +1244,7 @@ export async function prepareChatPhoto(
 }
 
 /** What a prepared photo's link is asked with. */
-export function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
+function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
   return signedUploadBody(prepared.image, prepared.described.previewUri);
 }
 
@@ -1217,7 +1252,7 @@ export function chatPhotoUploadBody(prepared: PreparedChatPhoto) {
  * PUT a prepared photo with the link `ticket` brings, returning the claim a
  * send carries. Never throws: every failure is a sentence for its tile.
  */
-export async function sendChatPhoto(
+async function sendChatPhoto(
   prepared: PreparedChatPhoto,
   ticket: () => Promise<unknown>,
   /** Told how much of the photo has gone up, 0 to 1, for its ring. */

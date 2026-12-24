@@ -2,6 +2,7 @@ import type {
   AffiliationRefusal,
   AffiliationSide,
   CouncilChapter,
+  CouncilChapterRow,
   CouncilChapterStatus,
   CouncilChapterStatusResult,
 } from '../entities/council-chapter.entity';
@@ -90,6 +91,29 @@ export interface IAffiliationRepository {
     actor: string,
     linkId: string | null,
   ): Promise<CouncilChapterStatusResult>;
+
+  /**
+   * What waits on this tenant's answer: the invites a chapter got, or the
+   * requests a council got, newest first.
+   */
+  findAsksOf(tenantId: string): Promise<CouncilChapter[]>;
+  /**
+   * Notices that are due (`claim_council_link_notices`), each handed out for
+   * one try; with `linkId`, that link's first one, due or not.
+   */
+  claimNotices(limit: number, linkId?: string): Promise<CouncilChapterRow[]>;
+  /** The claimed notice is in their notifications, so a retry sends only the emails. */
+  markNoticeInApp(
+    claimed: Pick<CouncilChapterRow, 'id' | 'status' | 'notice_sent'>,
+  ): Promise<void>;
+  /**
+   * The claimed notice went. `nextDueAt` is the reminder after it, null for
+   * none. A link that moved on meanwhile keeps what it owes now.
+   */
+  settleNotice(
+    claimed: Pick<CouncilChapterRow, 'id' | 'status' | 'notice_sent'>,
+    nextDueAt: Date | null,
+  ): Promise<void>;
 
   /** Chapter-kind tenants with an `active` link to the school. */
   findActiveChapterIdsAtSchool(schoolId: string): Promise<string[]>;

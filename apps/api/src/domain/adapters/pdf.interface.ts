@@ -13,7 +13,7 @@ export interface ReportPdfColumn {
 }
 
 /** Chapter identity rendered into the header band, per spec/behavior/reports.md. */
-export interface ReportPdfBranding {
+interface ReportPdfBranding {
   chapterName: string;
   university: string;
   /**

@@ -74,7 +74,7 @@ export function chapterLogsFiltersOn(filters: ChapterLogFilters): number {
 }
 
 /** Where the page's read stands. */
-export type ChapterLogsStatus = "loading" | "error" | "empty" | "ready";
+type ChapterLogsStatus = "loading" | "error" | "empty" | "ready";
 
 export function useChapterLogsSettings() {
   const granted = useMyPermissions().data?.permissions;

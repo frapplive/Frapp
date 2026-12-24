@@ -31,8 +31,8 @@ import { Symbol } from "../ui/symbol";
 import { errorToast, toast, toastLine } from "../ui/toast";
 import { asRoute } from "@/lib/href";
 import { eventPath, suggestionEventPath, taskPath } from "../shell/places";
+import { ReportAnswerSheet } from "../ask/report-answer-sheet";
 import { ActionItemWhoChip } from "./action-item-who";
-import { ReportSuggestionSheet } from "./report-suggestion-sheet";
 import {
   handSuggestionEvent,
   type SuggestionChange,
@@ -86,7 +86,7 @@ function say(
  * - **A look-alike** is one quiet row: the open task, or that day's event,
  *   with Same task or Same event.
  *
- * Report this opens `report-suggestion-sheet.tsx` for a member who may use
+ * Report this opens `../ask/report-answer-sheet.tsx` for a member who may use
  * Frapp Intelligence, and goes from the menu once sent.
  */
 export function SuggestedTaskCard({
@@ -440,10 +440,12 @@ function CardMenu({ card, onChange }: { card: Card; onChange: () => void }) {
         ]}
       />
       {reporting ? (
-        <ReportSuggestionSheet
-          suggestionId={reporting}
+        <ReportAnswerSheet
+          askId={reporting}
+          subject="ai_suggestion"
+          receipt={null}
           onClose={() => setReporting(null)}
-          onReported={(id) => setReported((now) => new Set(now).add(id))}
+          onReported={() => setReported((now) => new Set(now).add(reporting))}
         />
       ) : null}
     </>

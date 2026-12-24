@@ -378,7 +378,6 @@ describe("useNextStudySessions", () => {
       "/v1/events": events,
       "/v1/event-types": types,
       "/v1/chapters": [{ chapter_id: CHAPTER, role_ids: ["member"] }],
-      "/v1/roles": [],
       "/v1/users/me": { id: VIEWER },
     };
     const client = {
@@ -397,7 +396,7 @@ describe("useNextStudySessions", () => {
         }),
       },
     );
-    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(5));
+    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(4));
     await waitFor(() => expect(result.current.reading).toBe(0));
     return result.current.list;
   }
@@ -462,13 +461,19 @@ describe("useStudyCandidates", () => {
     fraternal_position: null,
     ...over,
   });
-  const role = (id: string, name: string, system_key: string | null) => ({
+  const role = (
+    id: string,
+    name: string,
+    system_key: string | null,
+    included_in_study_hours = true,
+  ) => ({
     id,
     name,
     system_key,
     is_system: system_key !== null,
     permissions: [],
     display_order: 1,
+    included_in_study_hours,
   });
 
   async function candidates(reads: Record<string, unknown>) {
@@ -491,7 +496,7 @@ describe("useStudyCandidates", () => {
     const { result } = renderHook(() => useStudyCandidates(owing), {
       wrapper: createHookWrapper({ client, chapterId: CHAPTER }),
     });
-    await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+    await waitFor(() => expect(result.current.read.data).toBeDefined());
     await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(3));
     await act(async () => {});
     return result.current.people;
@@ -512,7 +517,7 @@ describe("useStudyCandidates", () => {
       "/v1/roles": [
         role("r-active", "Active", "MEMBER"),
         role("r-new", "New Member", "NEW_MEMBER"),
-        role("r-alum", "Alumni", "ALUMNI"),
+        role("r-alum", "Alumni", "ALUMNI", false),
       ],
       "/v1/pledge-classes": [{ id: "c1", name: "Alpha" }],
     });
@@ -536,9 +541,58 @@ describe("useStudyCandidates", () => {
     ]);
   });
 
+  it("leaves out a role with Study hours off and a member with no base role", async () => {
+    const people = await candidates({
+      "/v1/members": [
+        member("long", "Amy Long", ["r-active"]),
+        member("coach", "Dan Moss", ["r-active", "r-coach"]),
+        member("host", "Eli Nash", ["r-active", "r-host"]),
+        member("none", "Gus Orr", ["r-host"]),
+      ],
+      "/v1/roles": [
+        role("r-active", "Active", "MEMBER"),
+        role("r-coach", "Coaches", null, false),
+        { ...role("r-host", "Hosts", null), included_in_points: false },
+      ],
+      "/v1/pledge-classes": [],
+    });
+    expect(people.map((person) => person.name)).toEqual([
+      "Amy Long",
+      "Eli Nash",
+    ]);
+  });
+
+  it("waits for the roles, so nobody it leaves out is offered first", async () => {
+    let answerRoles = () => {};
+    const rolesOut = new Promise<void>((resolve) => (answerRoles = resolve));
+    const client = {
+      GET: vi.fn(async (path: string) => {
+        if (path === "/v1/roles") {
+          await rolesOut;
+          return ok([
+            role("r-active", "Active", "MEMBER"),
+            role("r-new", "New Member", "NEW_MEMBER"),
+            role("r-alum", "Alumni", "ALUMNI", false),
+          ]);
+        }
+        return ok(path === "/v1/members" ? members : []);
+      }),
+    };
+    const { result } = renderHook(
+      () => ({ list: useStudyCandidates([]), reading: useIsFetching() }),
+      { wrapper: createHookWrapper({ client, chapterId: CHAPTER }) },
+    );
+    await waitFor(() => expect(result.current.reading).toBe(1));
+    expect(result.current.list.read.data).toBeUndefined();
+    await act(async () => answerRoles());
+    await waitFor(() => expect(result.current.list.read.data).toBeDefined());
+    expect(result.current.list.people).toHaveLength(3);
+  });
+
   it("still lists everyone when the roles and classes don't load", async () => {
     const people = await candidates({ "/v1/members": members });
     expect(people.map((person) => person.name)).toEqual([
+      "Ben Alder",
       "Joe Hart",
       "Amy Long",
       "Cal Reyes",

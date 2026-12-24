@@ -1,10 +1,12 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   chapterId: "c1" as string | null,
   confirmGoogle: vi.fn(),
   confirmDiscord: vi.fn(),
+  readLink: vi.fn(),
+  write: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
@@ -13,6 +15,15 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
+vi.mock("../ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    useCopying: () =>
+      useCopyState(async (value, target) => {
+        await state.write(await value(), target);
+      }, 2000),
+  };
+});
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@repo/chat-core/discord-author-reads", () => ({
   discordAuthorsMovedByLink: () => ["d1"],
@@ -31,6 +42,8 @@ vi.mock("@repo/hooks", async () => {
     useConfirmGoogleCalendarConnect: () => ({
       mutateAsync: state.confirmGoogle,
     }),
+    useCalendarFeedLink: () => ({ data: undefined, refetch: state.readLink }),
+    useResetCalendarFeedLink: () => idle,
     useDiscordAuthorLink: () => ({ data: undefined }),
     useBeginDiscordAuthorLink: () => idle,
     useConfirmDiscordAuthorLink: () => ({
@@ -41,7 +54,12 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
-import { useDiscordRow, useGoogleCalendarRow } from "./linked-apps-actions";
+import { CALENDAR_LINK_COPY } from "@repo/hooks";
+import {
+  useCalendarLinkRow,
+  useDiscordRow,
+  useGoogleCalendarRow,
+} from "./linked-apps-actions";
 
 function arriveAt(search: string) {
   window.history.replaceState(null, "", `/preferences${search}`);
@@ -135,5 +153,36 @@ describe("Linked apps' returns", () => {
     expect(state.confirmGoogle).not.toHaveBeenCalled();
     expect(state.confirmDiscord).not.toHaveBeenCalled();
     expect(toast).not.toHaveBeenCalled();
+  });
+});
+
+describe("Copying the calendar link (#8600)", () => {
+  beforeEach(() => {
+    for (const fn of [state.readLink, state.write, toast]) fn.mockReset();
+  });
+
+  it("copies the link it just read, and the button can say so", async () => {
+    state.readLink.mockResolvedValue({ data: { url: "https://x.test/c.ics" } });
+    const { result } = renderHook(() => useCalendarLinkRow());
+    act(() => result.current.copy());
+    await waitFor(() => expect(result.current.copyShown).toBe("copied"));
+    expect(state.write).toHaveBeenCalledWith(
+      "https://x.test/c.ics",
+      "Copy calendar link",
+    );
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it("says a link that won't load, and nothing about the clipboard", async () => {
+    state.readLink.mockResolvedValue({ data: undefined });
+    const { result } = renderHook(() => useCalendarLinkRow());
+    act(() => result.current.copy());
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: CALENDAR_LINK_COPY.loadFailed }),
+      ),
+    );
+    expect(state.write).not.toHaveBeenCalled();
+    expect(result.current.copyShown).toBeNull();
   });
 });

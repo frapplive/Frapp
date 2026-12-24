@@ -19,7 +19,7 @@ export const NO_ROLE_LABEL = "No role";
  * `system_key` is found by it, and the API still reads it as Everyone, so a
  * picker can hold it before the roles load.
  */
-export const LEGACY_MEMBER_ROLE_NAME = "Member";
+const LEGACY_MEMBER_ROLE_NAME = "Member";
 
 /** A role an invite or a chapter link can grant, as a picker shows it. */
 export type InviteRoleChoice = {

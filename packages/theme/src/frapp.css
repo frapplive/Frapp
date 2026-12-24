@@ -294,6 +294,7 @@
   /* Container widths */
   --container-two-up: 760px;
   --container-bubble-wide: 640px;
+  --container-property-fold: 300px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
@@ -416,6 +417,7 @@
 
 /* A ring a class draws is the keyboard's alone, as the base layer's is. */
 @custom-variant focus-visible (&:focus-visible:where(:not(:root[data-last-input="pointer"] *)));
+@custom-variant focus-visible-within (&:focus-within:not(:has(:focus:not(:focus-visible))):where(:not(:root[data-last-input="pointer"] *)));
 
 @layer base {
   /* The page is dark: what the browser draws itself (a check, a picker's

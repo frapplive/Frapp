@@ -34,7 +34,7 @@ type MoveChoice = { account: string; person: string } | null;
  * "Move to another account" (#7732): which account a build paused at its account's limit goes to. Any with room comes
  * first and is picked; the others are the accounts that can be started, but the one it is paused in, each with its state.
  */
-export function MoveDialog({ row, from, onMove, onClose }: { row: WorkRow; from: NonNullable<WorkRow["menu"]["moveAccount"]>; onMove: (to: MoveChoice) => void; onClose: () => void }) {
+function MoveDialog({ row, from, onMove, onClose }: { row: WorkRow; from: NonNullable<WorkRow["menu"]["moveAccount"]>; onMove: (to: MoveChoice) => void; onClose: () => void }) {
   const { data } = useQuery(queryOf<AccountsData>(ACCOUNTS_READ));
   const [picked, setPicked] = useState("");
   // The one it is paused in is left out by its name and its person: another person's account of the same name is another account.
@@ -88,12 +88,12 @@ const withLine = (data: WorkData, drawn: (rows: readonly WorkRow[]) => WorkRow[]
 });
 
 /** The data without one row: a press that takes it out of its section (Granted, Restart) is drawn before the server answers. */
-export function withoutRow(data: WorkData, key: string): WorkData {
+function withoutRow(data: WorkData, key: string): WorkData {
   return { ...data, sections: data.sections.map((section) => ({ ...section, rows: section.rows.filter((one) => one.key !== key) })) };
 }
 
 /** The data with one row's press drawn in place: its chip, and its button gone while the press is open. */
-export function withChip(data: WorkData, key: string, chip: NonNullable<WorkRow["chip"]>): WorkData {
+function withChip(data: WorkData, key: string, chip: NonNullable<WorkRow["chip"]>): WorkData {
   return {
     ...data,
     sections: data.sections.map((section) => ({ ...section, rows: section.rows.map((row) => (row.key === key ? { ...row, chip, button: chip.open ? null : row.button } : row)) })),

@@ -193,12 +193,7 @@ export class EventExcuseService {
     );
     if (
       !member ||
-      !(await this.attendance.requiresMember(
-        chapterId,
-        event,
-        member.role_ids,
-        userId,
-      ))
+      !this.attendance.requiresMember(event, member.role_ids, userId)
     ) {
       throw new InvalidInputError(
         'You can only send an excuse for an event you are required to attend',
@@ -523,12 +518,7 @@ export class EventExcuseService {
     const markAbsent =
       decision === 'DECLINED' &&
       new Date() >= closesAt &&
-      (await this.attendance.requiresMember(
-        chapterId,
-        event,
-        sender.role_ids,
-        sender.user_id,
-      ));
+      this.attendance.requiresMember(event, sender.role_ids, sender.user_id);
 
     const decided = await this.excuseRepo.decideAtomic(
       excuse.id,

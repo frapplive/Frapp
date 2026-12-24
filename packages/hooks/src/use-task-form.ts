@@ -12,6 +12,7 @@ import {
   postingFormSave,
   postingFormStoredOf,
   TASK_FORM_LABELS,
+  taskFormChapter,
   taskFormDraftFrom,
   taskFormDraftOf,
   taskFormDraftOfSeed,
@@ -19,6 +20,7 @@ import {
   taskFormSave,
   taskFormSeriesLine,
   taskFormSet,
+  taskFormSetRemovable,
   taskFormUnmet,
   withTaskFormDefaults,
   type PostingFormEdit,
@@ -72,7 +74,12 @@ import {
   taskFormStoredOfRow,
   type TaskRowModel,
 } from "./task-page";
-import { taskFormKeep, useTaskWhoChoices } from "./task-who-finder";
+import {
+  taskFormKeep,
+  taskFormLeftOut,
+  taskWhoSetHint,
+  useTaskWhoChoices,
+} from "./task-who-finder";
 import type { TaskSuggestionEdits } from "./use-ai-suggestions";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
@@ -254,12 +261,14 @@ export function useNewTaskForm(
     }
     setProblem(null);
     if (step.kind === "open") {
-      void kept.send(() =>
-        postOpenTaskFromForm(step.body, {
-          create: createOpen.mutateAsync,
-          toast,
-          track,
-        }),
+      void kept.send(
+        () =>
+          postOpenTaskFromForm(step.body, {
+            create: createOpen.mutateAsync,
+            toast,
+            track,
+          }),
+        sent,
       );
       return;
     }
@@ -270,32 +279,36 @@ export function useNewTaskForm(
         nameFor(step.input.assignee_id),
         new Date(),
       );
-      kept.stage((held) => stage({ ...card, draft: held }));
+      kept.stage((held) => stage({ ...card, draft: held }), sent);
       return;
     }
     if (step.kind === "post" && chat) {
-      void kept.send(() =>
-        postFromForm(
-          () => chat.post(step.input),
-          CREATE_CARD_WORDS.taskUnconfirmed,
-          {
-            report,
-            lasting: (line) =>
-              toast({ line, track: `${track}: line`, lasting: true }),
-          },
-        ),
+      void kept.send(
+        () =>
+          postFromForm(
+            () => chat.post(step.input),
+            CREATE_CARD_WORDS.taskUnconfirmed,
+            {
+              report,
+              lasting: (line) =>
+                toast({ line, track: `${track}: line`, lasting: true }),
+            },
+          ),
+        sent,
       );
       return;
     }
     if (step.kind === "create") {
-      void kept.send(() =>
-        createTaskFromForm(step.body, {
-          create: create.mutateAsync,
-          inChat: Boolean(chat),
-          madeInstead,
-          toast,
-          track,
-        }),
+      void kept.send(
+        () =>
+          createTaskFromForm(step.body, {
+            create: create.mutateAsync,
+            inChat: Boolean(chat),
+            madeInstead,
+            toast,
+            track,
+          }),
+        sent,
       );
     }
   };
@@ -519,10 +532,8 @@ function useKeptEdit<Save extends { kind: "save" }>(
     channelId: string;
     blank: () => TaskFormDraft;
     save: (draft: TaskFormDraft, now: Date) => EditSave<Save>;
-    go: (
-      saved: Save,
-      send: (run: () => Promise<ActionFailure | null>) => void,
-    ) => void;
+    /** `sent` is the draft Save took, which a refused write puts back. */
+    go: (saved: Save, sent: TaskFormDraft) => void;
     onClose: () => void;
   },
 ) {
@@ -534,8 +545,10 @@ function useKeptEdit<Save extends { kind: "save" }>(
   );
   const draft = withTaskFormDefaults(kept.draft);
   const [problem, setProblem] = useState<TaskFormProblem>(null);
-  const send = (run: () => Promise<ActionFailure | null>) =>
-    void kept.send(run);
+  const send = (
+    run: () => Promise<ActionFailure | null>,
+    sent: TaskFormDraft,
+  ) => void kept.send(run, sent);
   const close = () => {
     kept.drop();
     onClose();
@@ -548,7 +561,7 @@ function useKeptEdit<Save extends { kind: "save" }>(
     }
     setProblem(null);
     if (saved.kind === "unchanged") close();
-    else go(saved, send);
+    else go(saved, sent);
   };
   return {
     send,
@@ -604,7 +617,10 @@ export function useEditTaskForm(
   // The task as Edit opened it: a refetch mid-edit (someone else's rename)
   // must not make a field this form never touched read as changed.
   const [stored] = useState<TaskFormStored>(() => taskFormStoredOfRow(task));
-  const [asking, setAsking] = useState<TaskFormEdit | null>(null);
+  const [asking, setAsking] = useState<{
+    body: TaskFormEdit;
+    sent: TaskFormDraft;
+  } | null>(null);
   const write = (body: TaskFormEdit, scope: "instance" | "series") => () =>
     saveTaskEdit(task, body, scope, {
       update: update.mutateAsync,
@@ -624,9 +640,9 @@ export function useEditTaskForm(
         { status: task.displayStatus ?? "TODO", series: task.series },
         now,
       ),
-    go: (saved, sendNow) => {
-      if (saved.scope === "ask") setAsking(saved.body);
-      else sendNow(write(saved.body, saved.scope));
+    go: (saved, sent) => {
+      if (saved.scope === "ask") setAsking({ body: saved.body, sent });
+      else send(write(saved.body, saved.scope), sent);
     },
     onClose,
   });
@@ -645,9 +661,8 @@ export function useEditTaskForm(
       words: TASK_SERIES_QUESTION_WORDS,
       onCancel: () => setAsking(null),
       onPick: (scope) => {
-        const body = asking;
         setAsking(null);
-        if (body) send(write(body, scope));
+        if (asking) send(write(asking.body, scope), asking.sent);
       },
     },
   };
@@ -669,16 +684,21 @@ export function useEditPostingForm(
   const [stored] = useState<PostingFormStored>(() =>
     postingFormStoredOf(posting),
   );
-  const { form } = useKeptEdit<{ kind: "save"; body: PostingFormEdit }>(kit, {
+  const { form, send } = useKeptEdit<{
+    kind: "save";
+    body: PostingFormEdit;
+  }>(kit, {
     channelId: `edit-posting:${posting.id}`,
     blank: () => postingFormDraftOf(stored),
     save: (draft, now) => postingFormSave(stored, draft, now),
-    go: (saved, send) =>
-      send(() =>
-        savePostingEdit(posting.id, saved.body, {
-          update: update.mutateAsync,
-          toast: kit.toast,
-        }),
+    go: (saved, sent) =>
+      send(
+        () =>
+          savePostingEdit(posting.id, saved.body, {
+            update: update.mutateAsync,
+            toast: kit.toast,
+          }),
+        sent,
       ),
     onClose,
   });
@@ -717,16 +737,32 @@ export function useTaskFormFields({
     managesTasks: can("tasks:manage", permissions),
     repeatEditable,
   });
+  // People's finder: the chapter, its tiers, roles and classes, then its
+  // people, where the task can go to a set (2026-12-17).
+  const who = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
+  const set = rows.grabs
+    ? (taskFormSet(draft) ?? taskFormChapter(draft))
+    : taskFormSet(draft);
   return {
     words,
     rows,
-    // People's finder: the chapter, its tiers, roles and classes, then its
-    // people, where the task can go to a set (2026-12-17).
-    who: useTaskWhoChoices({
-      sets: rows.peopleSets,
-      keep: taskFormKeep(draft),
-    }),
-    set: taskFormSet(draft),
+    who,
+    /**
+     * The set the task is for. Up for grabs with nobody picked, that is the
+     * chapter, which `setRemovable` says has no ×.
+     */
+    set,
+    setRemovable: taskFormSetRemovable(draft),
+    /** Whom Everyone leaves out, and whom the officer added (#8816). */
+    leftOut: rows.leftOut ? taskFormLeftOut(draft, who.directory) : null,
+    /** How many get a copy, or may claim it, once the chapter is read. */
+    reach:
+      set && !who.loading
+        ? taskWhoSetHint(set, who.directory, rows.grabs)
+        : null,
     followers: useWhoDirectory().followers,
     unmet: hold ?? taskFormUnmet(draft),
     /** The refusal on any of these rows, points' in the chapter's word (#7551). */

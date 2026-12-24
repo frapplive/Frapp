@@ -78,6 +78,49 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['the year', { body: { interval: 'year' } }, { interval: 'year' }],
     ],
   },
+  'BillingController.cancel': {
+    'plan-canceled': [
+      [
+        'a reason, never the words',
+        {
+          body: { reason: 'missing_something', comment: 'secret' },
+          result: { subscription_status: 'active' },
+        },
+        { reason: 'missing_something', at_once: false },
+      ],
+      [
+        'none, and at once',
+        { body: {}, result: { subscription_status: 'canceled' } },
+        { reason: 'none', at_once: true },
+      ],
+    ],
+  },
+  'BillingController.takeOffer': {
+    'plan-offer-taken': [
+      [
+        'on the cancel screen',
+        {
+          body: {
+            offer: 'half_off',
+            while_canceling: true,
+            reason: 'too_expensive',
+          },
+        },
+        { offer: 'half_off', while_canceling: true, reason: 'too_expensive' },
+      ],
+      [
+        'on its own',
+        { body: { offer: 'summer_off' } },
+        { offer: 'summer_off', while_canceling: false, reason: 'none' },
+      ],
+    ],
+  },
+  'BillingController.endSummerOff': {
+    'summer-off-ended': [
+      ['before it began', { body: {} }, { paid: false }],
+      ['during it', { body: { pay_today: true } }, { paid: true }],
+    ],
+  },
   'AttendanceController.checkIn': {
     'attendance-checked-in': [
       [
@@ -246,6 +289,40 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['an empty save', { body: {} }, null],
     ],
   },
+  'RbacController.update': {
+    'role-updated': [
+      [
+        'a switch turned off',
+        { body: { included_in_tasks: false } },
+        {
+          section: 'included_in_tasks',
+          included_in_events: undefined,
+          included_in_tasks: false,
+          included_in_study_hours: undefined,
+          included_in_points: undefined,
+        },
+      ],
+      [
+        'several settings, naming none of their values but the switches',
+        {
+          body: {
+            name: 'Social chair',
+            included_in_events: true,
+            included_in_study_hours: false,
+            included_in_points: 'no',
+          },
+        },
+        {
+          section: 'multiple',
+          included_in_events: true,
+          included_in_tasks: undefined,
+          included_in_study_hours: false,
+          included_in_points: undefined,
+        },
+      ],
+      ['an empty save', { body: {} }, null],
+    ],
+  },
   'ChapterDocumentController.confirmUploads': {
     'documents-imported': [
       [
@@ -298,16 +375,26 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       [
         'a directory chapter',
         {
-          body: { directory_id: 'd1' },
+          body: { directory_id: 'd1', brought_by: 'alpha-at-state' },
           result: { id: 'c9', org_archetype: 'ifc' },
           signInMethod: 'google',
         },
-        { archetype: 'ifc', from_directory: true, sign_in_method: 'google' },
+        {
+          archetype: 'ifc',
+          from_directory: true,
+          from_link: true,
+          sign_in_method: 'google',
+        },
       ],
       [
         'an unknown stored archetype',
         { body: {}, result: { id: 'c9', org_archetype: 'toString' } },
-        { archetype: null, from_directory: false, sign_in_method: null },
+        {
+          archetype: null,
+          from_directory: false,
+          from_link: false,
+          sign_in_method: null,
+        },
       ],
       [
         'a second try at a chapter the first one made (#8873)',

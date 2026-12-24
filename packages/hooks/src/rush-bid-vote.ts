@@ -67,13 +67,13 @@ export interface RushBidVoteQuestion {
 }
 
 /** One answer to press. Record every one as `RUSH_BID_VOTE_ANSWER_TRACK`. */
-export interface RushBidVotePill {
+interface RushBidVotePill {
   answer: RushBidVoteAnswer;
   label: string;
   picked: boolean;
 }
 
-export interface RushBidVoteTurnout {
+interface RushBidVoteTurnout {
   /** "31 of 47 have voted"; "19 of 47 voted" once closed. */
   line: string;
   /** "Quorum 24", over the bar's mark. */
@@ -85,7 +85,7 @@ export interface RushBidVoteTurnout {
   tone: "accent" | "warn";
 }
 
-export interface RushBidVoteCount {
+interface RushBidVoteCount {
   /** "39 yes, 4 no, 1 abstained". */
   line: string;
 }

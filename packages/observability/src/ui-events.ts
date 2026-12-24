@@ -160,6 +160,14 @@ export const UI_EVENTS = {
    * it worked. Never the address; a refusal's code is on `request-failed`.
    */
   "contact-email": ["action", "ok"],
+  /** A school email's code: `action` is `send` or `confirm`. Never the address. */
+  "school-email": ["action", "ok"],
+  /**
+   * A step on a chapter's link to a council (#8916), by whose space took it
+   * (`side`): `action` is `ask`, `invite`, or the status it moved to
+   * (`accepted`, `declined`, `suspended`, `ended`), and `ok` whether it saved.
+   */
+  "council-link": ["side", "action", "ok"],
   /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
@@ -178,10 +186,12 @@ export const UI_EVENTS = {
   "photos-picked": ["box", "source", "outcome", "count", "ms"],
   /**
    * One file didn't upload, whatever the reason (#8706); an upload its member
-   * stopped is not one. `kind` is `network` (no answer came), `refused` (the
+   * stopped is not one. On the phone it is also a picker or camera that threw,
+   * once however many files were chosen, and a photo that couldn't be
+   * re-encoded (#9010). `kind` is `network` (no answer came), `refused` (the
    * API or the storage bucket said no) or `error` (anything else, a crash in
    * our own code included); `status` is the answer's, or `none`; `code` is the
-   * API's error code, or the error's name.
+   * API's error code, the phone module's (`ERR_…`), or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
   /**

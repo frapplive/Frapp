@@ -86,7 +86,7 @@ import {
 import { ChapterService, type TenantSeed } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
-import { SchoolService } from './school.service';
+import { SchoolService } from './affiliation/school.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -94,6 +94,7 @@ import {
 import { CUSTOM_FIELD_REPOSITORY } from '#domain/repositories/custom-field.repository.interface';
 import { CHAPTER_DIRECTORY_REPOSITORY } from '#domain/repositories/chapter-directory.repository.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import { PLAN_CREDIT_REPOSITORY } from '#domain/repositories/plan-credit.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type { Chapter } from '#domain/entities/chapter.entity';
@@ -151,6 +152,7 @@ describe('ChapterOnboardingService', () => {
   let requestInsert: jest.Mock;
   let fieldsUpsert: jest.Mock;
   let findStartedByUserSince: jest.Mock;
+  const recordReferral = jest.fn();
   let linkFoundersSchool: jest.Mock;
   let findByDirectoryId: jest.Mock;
   let wasUsed: jest.Mock;
@@ -182,6 +184,7 @@ describe('ChapterOnboardingService', () => {
       requireOrAccept: jest.fn().mockResolvedValue(undefined),
     };
 
+    recordReferral.mockReset().mockResolvedValue(true);
     findChannelByName = jest.fn().mockResolvedValue({ id: 'chan-general' });
     messageInsert = jest.fn().mockResolvedValue({ id: 'msg-welcome' });
     requestInsert = jest.fn().mockResolvedValue(undefined);
@@ -227,6 +230,7 @@ describe('ChapterOnboardingService', () => {
           },
         },
         { provide: SchoolService, useValue: { linkFoundersSchool } },
+        { provide: PLAN_CREDIT_REPOSITORY, useValue: { recordReferral } },
       ],
     }).compile();
 
@@ -247,6 +251,18 @@ describe('ChapterOnboardingService', () => {
       colors: { accent: '#C9A56F' },
     },
   };
+
+  it('records who brought it in, and opens even when that fails', async () => {
+    recordReferral.mockRejectedValueOnce(new Error('database down'));
+    const opened = await service.onboard('user-1', {
+      ...directoryDto,
+      brought_by: 'alpha-at-state',
+    });
+    expect(recordReferral).toHaveBeenCalledWith(opened.id, 'alpha-at-state');
+
+    await service.onboard('user-2', directoryDto);
+    expect(recordReferral).toHaveBeenCalledTimes(1);
+  });
 
   it('refuses a directory row a chapter on Frapp already links (#6562)', async () => {
     findByDirectoryId.mockResolvedValue(

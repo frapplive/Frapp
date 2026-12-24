@@ -12,11 +12,19 @@ import { CodeCard } from "./code-card";
 
 const state = vi.hoisted(() => ({
   toDataURL: vi.fn(),
-  copyText: vi.fn(),
+  write: vi.fn(),
 }));
 
 vi.mock("qrcode", () => ({ default: { toDataURL: state.toDataURL } }));
-vi.mock("../ui/copy", () => ({ copyText: state.copyText }));
+vi.mock("../ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    useCopying: () =>
+      useCopyState(async (value, target) => {
+        await state.write(await value(), target);
+      }, 2000),
+  };
+});
 
 const CODE = {
   id: "l1",
@@ -39,12 +47,19 @@ describe("CodeCard", () => {
     ).toHaveAttribute("src", "data:image/png;base64,QR");
     expect(state.toDataURL).toHaveBeenCalledWith(url, expect.anything());
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
-    expect(state.copyText).toHaveBeenCalledWith(
-      url,
-      "Link copied",
-      "Copy sign-up link",
-      "Couldn't copy the link",
-    );
+    expect(state.write).toHaveBeenCalledWith(url, "Copy sign-up link");
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
+  });
+
+  it("says on the button that the clipboard refused (#8600)", async () => {
+    state.write.mockRejectedValueOnce(new Error("refused"));
+    render(<CodeCard code={CODE} onClose={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(
+      await screen.findByRole("button", { name: "Couldn't copy" }),
+    ).toBeInTheDocument();
   });
 
   it("opens the code full screen, and closes it", async () => {

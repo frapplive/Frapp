@@ -46,7 +46,7 @@ export interface HomePlaces {
 }
 
 /** What a first visit draws together: the sections, and the channels under them. */
-export type LandingPart = HomePart | "channels";
+type LandingPart = HomePart | "channels";
 const LANDING_PARTS: readonly LandingPart[] = [...HOME_PARTS, "channels"];
 
 /**

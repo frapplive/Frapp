@@ -6,7 +6,7 @@ import {
 import type { DirectoryOfficeSection } from "./use-directory";
 
 /** How many faces a role held by several shows before its count. */
-export const OFFICE_FACES_SHOWN = 3;
+const OFFICE_FACES_SHOWN = 3;
 
 /**
  * "Sorted by office" (R8Office, R8Phones' third screen) as web's and the

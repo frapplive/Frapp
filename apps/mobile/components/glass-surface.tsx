@@ -88,7 +88,7 @@ function safeLiquidGlassAvailable(): boolean {
  * (the frame is border-box). A child that lays out cells across the surface
  * measures from inside it (the quick-actions panel's cells, 2026-11-13).
  */
-export const GLASS_EDGE = StyleSheet.hairlineWidth;
+const GLASS_EDGE = StyleSheet.hairlineWidth;
 
 type GlassSurfaceProps = {
   /** The shape: size, radius, position. The radius also clips the blur. */

@@ -38,12 +38,12 @@ import { onAnnounce } from "./changes.js";
 import { jobName } from "./job-list.js";
 import type { Live } from "./live.js";
 
-export type { Placed, QueueAsk, QueueKind };
+export type { Placed, QueueKind };
 export { SILENT_SLOT_HOURS };
 import { blockersOfNumbers, item as readItem } from "./work.js";
 
 
-export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
+type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
 
 /** A row left as starting this long is one the console did not live to finish starting: it goes back in line. */
 const STARTING_SECONDS = 120;
@@ -175,7 +175,7 @@ export type NotMoved = { refused: "not_holding" | "not_allowed" | "not_paused" |
  * not watching its pull request, and its account is at its usage limit now.
  */
 /** A start that builds: a build, or a resume of one. Only such a start is moved to another account (#7732). */
-export const builds = (one: Pick<RunningStart, "kind" | "resumes">) => one.kind === "build" || (one.kind === "resume" && one.resumes === "build");
+const builds = (one: Pick<RunningStart, "kind" | "resumes">) => one.kind === "build" || (one.kind === "resume" && one.resumes === "build");
 
 export const isPaused = (one: Pick<RunningStart, "session" | "limitUntil">, at: Date) =>
   one.session !== null && one.session.state !== "waiting_for_review" && one.limitUntil !== null && one.limitUntil.getTime() > at.getTime();
@@ -225,7 +225,7 @@ const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 
 
-export type TiedBy = "get_start" | "link" | "account_and_issue";
+type TiedBy = "get_start" | "link" | "account_and_issue";
 
 /** One start that holds a slot now, and why. */
 export interface RunningStart {

@@ -118,6 +118,10 @@ vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
     data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
   }),
 }));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [{ id: "cab", name: "Cabinet" }] }),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const names: Record<string, string> = {
     [ME]: "Elias Brandt",

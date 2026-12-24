@@ -22,7 +22,7 @@ export const MARK_512_PATH = "/assets/mark-512.png";
 export const MARK_MASKABLE_PATH = "/assets/mark-maskable.png";
 
 /** Each icon the manifest names, by the address server.ts serves it at. */
-export const MANIFEST_ICONS = [
+const MANIFEST_ICONS = [
   { src: "/assets/mark.png", sizes: `${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`, type: "image/png", purpose: "any" },
   { src: MARK_512_PATH, sizes: "512x512", type: "image/png", purpose: "any" },
   { src: MARK_MASKABLE_PATH, sizes: "512x512", type: "image/png", purpose: "maskable" },

@@ -3,14 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   calendarFormKey,
   EVENT_FORM_LABELS,
+  eventFormDraftDuplicate,
   eventFormDraftFrom,
+  eventFormDraftOfProposal,
+  eventFormNotInvited,
   withEventFormCalendarOnly,
+  withEventFormInvited,
+  withEventFormType,
+  withEventFormWhoRemoved,
   type EventFormDraft,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import {
   COMPOSER_CARD_WORDS,
   CREATE_CARD_WORDS,
+  NO_BASE_ROLE_ENTRY,
   seriesRuleOf,
 } from "@repo/validation";
 import { forgetCreateDrafts, keptCreateDraft } from "./create-drafts";
@@ -21,9 +28,18 @@ const server = vi.hoisted(() => ({
   viewerId: "u-1",
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
-  eventTypes: [
-    { id: "et-social", name: "Social", color_key: "pink" },
-  ] as { id: string; name: string; color_key: string | null }[],
+  eventTypes: [{ id: "et-social", name: "Social", color_key: "pink" }] as {
+    id: string;
+    name: string;
+    color_key: string | null;
+  }[],
+  /** `GET /v1/roles`; undefined while it is out. */
+  roles: undefined as unknown,
+}));
+
+vi.mock("./use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-roles")>()),
+  useRoles: () => ({ data: server.roles }),
 }));
 
 vi.mock("./use-frapp-client", async (importOriginal) => ({
@@ -71,6 +87,25 @@ function validDraft(overrides: Partial<EventFormDraft> = {}): EventFormDraft {
   };
 }
 
+const CHAPTER_ROLES = [
+  { id: "act", name: "Actives", system_key: "MEMBER" },
+  {
+    id: "alum",
+    name: "Alumni",
+    system_key: "ALUMNI",
+    included_in_events: false,
+  },
+  { id: "abroad", name: "Studying abroad", included_in_events: true },
+];
+const withRoleOff = (id: string) =>
+  CHAPTER_ROLES.map((role) =>
+    role.id === id ? { ...role, included_in_events: false } : role,
+  );
+
+afterEach(() => {
+  server.roles = undefined;
+});
+
 describe("useNewEventForm", () => {
   beforeEach(() => {
     forgetCreateDrafts();
@@ -117,9 +152,9 @@ describe("useNewEventForm", () => {
         name: "Seeded edit",
       }),
     );
-    expect(keptCreateDraft<EventFormDraft>("u-1", "seed-key", "event")?.name).toBe(
-      "Seeded edit",
-    );
+    expect(
+      keptCreateDraft<EventFormDraft>("u-1", "seed-key", "event")?.name,
+    ).toBe("Seeded edit");
 
     // 2. template wins over chat
     const templated = renderHook(() =>
@@ -164,9 +199,9 @@ describe("useNewEventForm", () => {
         name: "Chat edit",
       }),
     );
-    expect(keptCreateDraft<EventFormDraft>("u-1", "ch-chat", "event")?.name).toBe(
-      "Chat edit",
-    );
+    expect(
+      keptCreateDraft<EventFormDraft>("u-1", "ch-chat", "event")?.name,
+    ).toBe("Chat edit");
 
     // 4. calendar fallback uses calendarFormKey
     const fromCalendar = renderHook(() =>
@@ -242,9 +277,7 @@ describe("useNewEventForm", () => {
       }),
     );
     expect(result.current.actionLabel).toBe(COMPOSER_CARD_WORDS.addToMessage);
-    act(() =>
-      result.current.update(validDraft({ eventTypeId: "et-social" })),
-    );
+    act(() => result.current.update(validDraft({ eventTypeId: "et-social" })));
     act(() => result.current.submit());
     expect(stage).toHaveBeenCalledTimes(1);
     expect(stage).toHaveBeenCalledWith(
@@ -327,7 +360,9 @@ describe("useNewEventForm", () => {
     act(() => result.current.update(validDraft({ name: "Formal" })));
     act(() => result.current.submit());
 
-    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("ev-new", "Formal"));
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith("ev-new", "Formal"),
+    );
     expect(server.createEvent).toHaveBeenCalledTimes(1);
     expect(toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -500,6 +535,181 @@ describe("useNewEventForm", () => {
   });
 });
 
+describe("whom Everyone leaves out of a new event (#8816)", () => {
+  beforeEach(() => {
+    forgetCreateDrafts();
+    server.createEvent.mockReset();
+    server.createEvent.mockResolvedValue({ id: "ev-new" });
+  });
+  afterEach(() => forgetCreateDrafts());
+
+  const open = (over: Partial<Parameters<typeof useNewEventForm>[0]> = {}) =>
+    renderHook(() =>
+      useNewEventForm({
+        fromCard: false,
+        viewerId: "u-1",
+        grants: ALLOW_ALL,
+        onClose: vi.fn(),
+        toast: vi.fn(),
+        report: vi.fn(),
+        lineTrack: "event-form: line",
+        ...over,
+      }),
+    );
+  const sent = () => server.createEvent.mock.calls[0]?.[0];
+
+  it("lays them on a form opened before the roles loaded, and doesn't count that as a change", () => {
+    const { result, rerender } = open();
+    expect(eventFormNotInvited(result.current.draft)).toEqual([]);
+    server.roles = CHAPTER_ROLES;
+    rerender();
+    expect(eventFormNotInvited(result.current.draft)).toEqual([
+      "alum",
+      NO_BASE_ROLE_ENTRY,
+    ]);
+    expect(result.current.changed).toBe(false);
+  });
+
+  it("follows a switch flipped after a draft was kept, and keeps who was invited", () => {
+    server.roles = CHAPTER_ROLES;
+    const first = open();
+    act(() =>
+      first.result.current.update(
+        withEventFormInvited(
+          { ...first.result.current.draft, name: "Formal" },
+          "alum",
+        ),
+      ),
+    );
+    first.unmount();
+    server.roles = withRoleOff("abroad");
+    const { result, rerender } = open();
+    expect(result.current.restored).toBe(true);
+    expect(result.current.draft.attendance.roles.alum).toBe("optional");
+    expect(eventFormNotInvited(result.current.draft).sort()).toEqual([
+      "abroad",
+      NO_BASE_ROLE_ENTRY,
+    ]);
+    // Turned back on: they follow Everyone again.
+    server.roles = CHAPTER_ROLES;
+    rerender();
+    expect(eventFormNotInvited(result.current.draft)).toEqual([
+      NO_BASE_ROLE_ENTRY,
+    ]);
+  });
+
+  it("sends whom the form showed left out, and members with no base role only when invited", async () => {
+    server.roles = CHAPTER_ROLES;
+    const { result } = open();
+    act(() => result.current.update(validDraft()));
+    act(() => result.current.submit());
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(sent()).toMatchObject({ excluded_role_ids: ["alum"] });
+    expect("no_base_role" in sent()).toBe(false);
+
+    server.createEvent.mockClear();
+    const second = open();
+    act(() => second.result.current.update(validDraft()));
+    act(() =>
+      second.result.current.update(
+        withEventFormInvited(
+          withEventFormInvited(second.result.current.draft, "alum"),
+          NO_BASE_ROLE_ENTRY,
+        ),
+      ),
+    );
+    act(() => second.result.current.submit());
+    await waitFor(() => expect(sent()).toBeDefined());
+    expect(sent()).toMatchObject({
+      optional_role_ids: ["alum"],
+      no_base_role: "optional",
+    });
+    expect("excluded_role_ids" in sent()).toBe(false);
+  });
+
+  it("leaves today's roles out of a Duplicate, a proposed event and a picked type", () => {
+    server.roles = CHAPTER_ROLES;
+    const before = editableEventOf({
+      id: "e-old",
+      name: "Chapter",
+      start_time: "2030-12-13T02:45:00.000Z",
+      end_time: "2030-12-13T04:00:00.000Z",
+      point_value: 10,
+      is_mandatory: true,
+      others_invited: true,
+    })!;
+    const copy = open({
+      seed: {
+        key: "dup",
+        draft: eventFormDraftDuplicate(before, new Date(2030, 11, 14)),
+      },
+    });
+    expect(eventFormNotInvited(copy.result.current.draft)).toEqual([
+      "alum",
+      NO_BASE_ROLE_ENTRY,
+    ]);
+    expect(copy.result.current.draft.required).toBe(true);
+
+    const proposed = open({
+      seed: {
+        key: "ask:1",
+        draft: eventFormDraftOfProposal(
+          {
+            name: "Mixer",
+            start_time: "2030-12-13T02:45:00.000Z",
+            end_time: "2030-12-13T04:00:00.000Z",
+            point_value: 5,
+            is_mandatory: false,
+            attendance: {
+              everyone: "optional",
+              off: ["alum"],
+              roles: { alum: "optional" },
+            },
+          },
+          "",
+        ),
+      },
+      fromCard: true,
+    });
+    expect(proposed.result.current.draft.attendance.roles.alum).toBe(
+      "optional",
+    );
+    expect(eventFormNotInvited(proposed.result.current.draft)).toEqual([
+      NO_BASE_ROLE_ENTRY,
+    ]);
+
+    const typed = open();
+    act(() =>
+      typed.result.current.update(
+        withEventFormType(typed.result.current.draft, {
+          id: "et-1",
+          name: "Chapter",
+          point_value: 10,
+          is_mandatory: true,
+        }),
+      ),
+    );
+    expect(typed.result.current.draft.attendance.everyone).toBe("required");
+    expect(eventFormNotInvited(typed.result.current.draft)).toEqual([
+      "alum",
+      NO_BASE_ROLE_ENTRY,
+    ]);
+  });
+
+  it("puts them on the draft a waiting card carries", () => {
+    server.roles = CHAPTER_ROLES;
+    const stage = vi.fn();
+    const { result } = open({
+      chat: { channelId: "ch-general", post: vi.fn(), stage },
+    });
+    act(() => result.current.update(validDraft()));
+    act(() => result.current.submit());
+    const [card] = stage.mock.calls[0]!;
+    expect(card.send.input.excluded_role_ids).toEqual(["alum"]);
+    expect(card.draft.attendance.off).toEqual(["alum", NO_BASE_ROLE_ENTRY]);
+  });
+});
+
 describe("useEditEventForm", () => {
   beforeEach(() => {
     forgetCreateDrafts();
@@ -549,6 +759,96 @@ describe("useEditEventForm", () => {
     act(() => result.current.submit());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onSaved).not.toHaveBeenCalled();
+    expect(server.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it("moves nobody on an event from before the switches (#8816)", async () => {
+    const onClose = vi.fn();
+    server.roles = CHAPTER_ROLES;
+    const target = targetOf();
+    const { result } = renderHook(() =>
+      useEditEventForm({
+        target,
+        onClose,
+        onSaved: vi.fn(),
+        grants: ALLOW_ALL,
+        toast: vi.fn(),
+      }),
+    );
+    expect(eventFormNotInvited(result.current.draft)).toEqual([]);
+    act(() => result.current.submit());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(server.updateEvent).not.toHaveBeenCalled();
+  });
+
+  it("shows who the event leaves out, whether the roles load before or after", async () => {
+    const stored = {
+      is_mandatory: false,
+      excluded_role_ids: ["alum"],
+      no_base_role: "not_invited",
+      base_role_ids: ["act", "alum"],
+    };
+    const target = targetOf(stored);
+    const { result, rerender } = renderHook(() =>
+      useEditEventForm({
+        target,
+        onClose: vi.fn(),
+        onSaved: vi.fn(),
+        grants: ALLOW_ALL,
+        toast: vi.fn(),
+      }),
+    );
+    server.roles = withRoleOff("abroad");
+    rerender();
+    // Studying abroad's switch went off after the event was made.
+    expect(eventFormNotInvited(result.current.draft)).toEqual([
+      "alum",
+      NO_BASE_ROLE_ENTRY,
+    ]);
+    act(() =>
+      result.current.update(withEventFormInvited(result.current.draft, "alum")),
+    );
+    act(() => result.current.submit());
+    await waitFor(() => expect(server.updateEvent).toHaveBeenCalled());
+    expect(server.updateEvent.mock.calls[0]?.[0].body).toEqual({
+      is_mandatory: false,
+      others_invited: true,
+      required_role_ids: [],
+      optional_role_ids: ["alum"],
+      excluded_role_ids: [],
+      no_base_role: "not_invited",
+      scope: "instance",
+    });
+  });
+
+  it("puts an invited role back under Not invited, and saves nothing then", () => {
+    server.roles = CHAPTER_ROLES;
+    const target = targetOf({
+      is_mandatory: false,
+      excluded_role_ids: ["alum"],
+    });
+    const onClose = vi.fn();
+    const { result } = renderHook(() =>
+      useEditEventForm({
+        target,
+        onClose,
+        onSaved: vi.fn(),
+        grants: ALLOW_ALL,
+        toast: vi.fn(),
+      }),
+    );
+    act(() =>
+      result.current.update(withEventFormInvited(result.current.draft, "alum")),
+    );
+    expect(eventFormNotInvited(result.current.draft)).toEqual([]);
+    act(() =>
+      result.current.update(
+        withEventFormWhoRemoved(result.current.draft, "role", "alum"),
+      ),
+    );
+    expect(eventFormNotInvited(result.current.draft)).toEqual(["alum"]);
+    act(() => result.current.submit());
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(server.updateEvent).not.toHaveBeenCalled();
   });
 

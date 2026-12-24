@@ -20,8 +20,9 @@ import { QuickReactions, reactWith } from "./row-reactions";
 const TOOLBAR_CLASS =
   "fr:absolute fr:-top-4 fr:z-sticky fr:flex fr:items-center fr:gap-0.5 fr:rounded-button fr:border fr:border-line fr:bg-float fr:p-0.5 fr:shadow-bar";
 const TOOLBAR_SHOWN_CLASS = "fr:flex";
-const TOOLBAR_HIDDEN_CLASS =
-  "fr:hidden fr:group-hover:flex fr:group-focus-within:flex";
+/** On hover, and while the keyboard is on something in the row. */
+export const TOOLBAR_HIDDEN_CLASS =
+  "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex";
 
 /**
  * The short toolbar over a sent message on hover: quick reactions, React,

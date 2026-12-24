@@ -892,7 +892,6 @@ export const ASK_COPY = {
   consent_action: "Turn on",
   /** Under a finished answer: copies its words, without the markers. */
   copy_answer: "Copy answer",
-  copied_answer: "Copied",
   /** Under Frapp's name in a composer's mention list (#4713). */
   mention_hint: "Only you see the answer",
   /**

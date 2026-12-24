@@ -3,14 +3,17 @@
 import { failureLine } from "./error-copy";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import {
   AFFILIATION_EXISTS_CODE,
   AFFILIATION_INVALID_TRANSITION_CODE,
   AFFILIATION_NO_SHARED_SCHOOL_CODE,
   AFFILIATION_NOT_FOUND_CODE,
+  AFFILIATION_SCHOOL_UNVERIFIED_CODE,
   COUNCIL_CHAPTERS_COPY,
   councilLinkLabel,
   type CouncilLinkDecision,
+  type CouncilLinkSide,
   type SchoolLinkDecision,
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
@@ -34,10 +37,26 @@ export type ChapterAffiliations =
 export type ChapterCouncilRow = components["schemas"]["ChapterCouncilDto"];
 export type CouncilLink = components["schemas"]["CouncilLinkDto"];
 
-const councilChaptersKey = (councilId: string | null) =>
+export const councilChaptersKey = (councilId: string | null) =>
   ["council-chapters", councilId] as const;
 export const chapterAffiliationsKey = (chapterId: string | null) =>
   ["chapter-affiliations", chapterId] as const;
+
+/** One step on a link, recorded whichever way it went (#8916). */
+async function recorded<T>(
+  side: CouncilLinkSide,
+  action: "ask" | "invite" | CouncilLinkDecision,
+  step: () => Promise<T>,
+): Promise<T> {
+  try {
+    const answer = await step();
+    captureUiEvent("council-link", { side, action, ok: true });
+    return answer;
+  } catch (error) {
+    captureUiEvent("council-link", { side, action, ok: false });
+    throw error;
+  }
+}
 
 // The council's side ------------------------------------------------------------
 
@@ -85,17 +104,36 @@ export function useInviteChapter() {
   const councilId = useActiveChapterId();
   return useMutation({
     mutationKey: ["council-chapters", "invite"],
-    mutationFn: async (chapterId: string) => {
-      const { data, error } = await client.POST("/v1/council/chapters", {
-        body: { chapter_id: chapterId },
-      });
-      if (error) throw error;
-      return data as CouncilLink;
-    },
+    mutationFn: (chapterId: string) =>
+      recorded("council", "invite", async () => {
+        const { data, error } = await client.POST("/v1/council/chapters", {
+          body: { chapter_id: chapterId },
+        });
+        if (error) throw error;
+        return data as CouncilLink;
+      }),
     onSettled: () =>
       queryClient.invalidateQueries({
         queryKey: councilChaptersKey(councilId),
       }),
+  });
+}
+
+/** The write alone, for a caller that refreshes its own reads. */
+export function decideCouncilChapter(
+  client: ReturnType<typeof useFrappClient>,
+  input: { linkId: string; status: CouncilLinkDecision },
+): Promise<CouncilLink> {
+  return recorded("council", input.status, async () => {
+    const { data, error } = await client.PATCH(
+      "/v1/council/chapters/{linkId}",
+      {
+        params: { path: { linkId: input.linkId } },
+        body: { status: input.status },
+      },
+    );
+    if (error) throw error;
+    return data as CouncilLink;
   });
 }
 
@@ -106,24 +144,19 @@ export function useDecideCouncilChapter() {
   const councilId = useActiveChapterId();
   return useMutation({
     mutationKey: ["council-chapters", "decide"],
-    mutationFn: async (input: {
-      linkId: string;
-      status: CouncilLinkDecision;
-    }) => {
-      const { data, error } = await client.PATCH(
-        "/v1/council/chapters/{linkId}",
-        {
-          params: { path: { linkId: input.linkId } },
-          body: { status: input.status },
-        },
-      );
-      if (error) throw error;
-      return data as CouncilLink;
-    },
-    onSettled: () =>
-      queryClient.invalidateQueries({
+    mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
+      decideCouncilChapter(client, input),
+    onSettled: () => {
+      // Needs you lists the chapters asking to join.
+      if (councilId) {
+        void queryClient.invalidateQueries({
+          queryKey: needsYouKeys.chapter(councilId),
+        });
+      }
+      return queryClient.invalidateQueries({
         queryKey: councilChaptersKey(councilId),
-      }),
+      });
+    },
   });
 }
 
@@ -211,32 +244,35 @@ export function useRequestCouncil() {
   const invalidate = useInvalidateChapterAffiliations();
   return useMutation({
     mutationKey: ["chapter-affiliations", "request"],
-    mutationFn: async (councilId: string) => {
-      const { data, error } = await client.POST(
-        "/v1/chapter/affiliations/councils",
-        { body: { council_id: councilId } },
-      );
-      if (error) throw error;
-      return data as CouncilLink;
-    },
+    mutationFn: (councilId: string) =>
+      recorded("chapter", "ask", async () => {
+        const { data, error } = await client.POST(
+          "/v1/chapter/affiliations/councils",
+          { body: { council_id: councilId } },
+        );
+        if (error) throw error;
+        return data as CouncilLink;
+      }),
     onSettled: invalidate,
   });
 }
 
 /** The write alone, for a caller that refreshes its own reads. */
-export async function decideChapterCouncil(
+export function decideChapterCouncil(
   client: ReturnType<typeof useFrappClient>,
   input: { linkId: string; status: CouncilLinkDecision },
 ): Promise<CouncilLink> {
-  const { data, error } = await client.PATCH(
-    "/v1/chapter/affiliations/councils/{linkId}",
-    {
-      params: { path: { linkId: input.linkId } },
-      body: { status: input.status },
-    },
-  );
-  if (error) throw error;
-  return data as CouncilLink;
+  return recorded("chapter", input.status, async () => {
+    const { data, error } = await client.PATCH(
+      "/v1/chapter/affiliations/councils/{linkId}",
+      {
+        params: { path: { linkId: input.linkId } },
+        body: { status: input.status },
+      },
+    );
+    if (error) throw error;
+    return data as CouncilLink;
+  });
 }
 
 /** Accepts or declines a council's invitation, withdraws a request, or leaves. */
@@ -263,7 +299,8 @@ export function affiliationErrorCopy(error: unknown, fallback: string): string {
       (code === AFFILIATION_EXISTS_CODE ||
         code === AFFILIATION_INVALID_TRANSITION_CODE ||
         code === AFFILIATION_NO_SHARED_SCHOOL_CODE ||
-        code === AFFILIATION_NOT_FOUND_CODE) &&
+        code === AFFILIATION_NOT_FOUND_CODE ||
+        code === AFFILIATION_SCHOOL_UNVERIFIED_CODE) &&
       typeof message === "string" &&
       message.trim()
     ) {

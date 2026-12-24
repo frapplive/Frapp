@@ -1,6 +1,9 @@
 import { eventSeriesKey } from '@repo/validation';
 import type { Event } from '../entities/event.entity';
 
+/** Whether what `source` talked about may be carried to `target` (`audienceCarries`). */
+type Carries = (source: Event, target: Event) => boolean;
+
 /**
  * How far ahead the next meeting is looked for: a year, so one scheduled
  * after a summer or winter break still counts as on the calendar.
@@ -12,7 +15,7 @@ export const NEXT_AGENDA_WAIT_DAYS = 30;
 
 /**
  * Whether `candidate` is a later meeting of the same kind as `source` (#5790):
- * it invites the same people by the same rule, and is the same event type
+ * its audience takes over from the source's, and it is the same event type
  * when the source has one, else the same series or the same name (a new
  * term's series of "Chapter Meeting" is a new series with the same name). So an officers-only meeting's item never lands on a
  * meeting the whole chapter attends, and a chapter meeting's never on a
@@ -21,10 +24,10 @@ export const NEXT_AGENDA_WAIT_DAYS = 30;
 export function isSameMeetingKind(
   source: Event,
   candidate: Event,
-  audienceKey: (event: Event) => string,
+  carries: Carries,
 ): boolean {
   if (candidate.id === source.id) return false;
-  if (audienceKey(candidate) !== audienceKey(source)) return false;
+  if (!carries(source, candidate)) return false;
   if (source.event_type_id) {
     return candidate.event_type_id === source.event_type_id;
   }
@@ -41,7 +44,7 @@ export function nextMeetingOf(
   source: Event,
   events: readonly Event[],
   now: Date,
-  audienceKey: (event: Event) => string,
+  carries: Carries,
 ): Event | null {
   const after = now.getTime();
   return (
@@ -49,7 +52,7 @@ export function nextMeetingOf(
       .filter(
         (event) =>
           Date.parse(event.start_time) > after &&
-          isSameMeetingKind(source, event, audienceKey),
+          isSameMeetingKind(source, event, carries),
       )
       .sort((a, b) => Date.parse(a.start_time) - Date.parse(b.start_time))[0] ??
     null

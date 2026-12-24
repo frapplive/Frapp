@@ -22,6 +22,7 @@ import { chatMessagesKey, type ChannelCache, type ChatMessage } from "./types";
 import { selectMessages, mergeServerRow } from "./cache";
 import { mergePersistedNotices, readNotices } from "./heavy-command-notices";
 import { emptyCache } from "./cache";
+import { rosterResolver } from "./match-member";
 import { memoryStore } from "./test/memory-store";
 import { stubOutbox } from "./test/outbox-stub";
 
@@ -1761,6 +1762,78 @@ describe("one member guard and one status read for every command", () => {
       expect(placeholderCount(ctx)).toBe(0);
     });
   }
+
+  describe("a member named with @, picked from the list or typed (#8942)", () => {
+    const run = async (command: SlashCommand, args: string) => {
+      const post = vi.fn().mockResolvedValue({
+        data: { card_posted: true },
+        error: undefined,
+        response: { status: 201 },
+      });
+      const result = await dispatchSlashCommand(buildCtx(post), {
+        command,
+        args,
+        channelId: CHANNEL_ID,
+        announcementsChannelId: null,
+        resolveMember: rosterResolver([
+          { user_id: "u-rivera", display_name: "Sam Rivera" },
+          { user_id: "u-park", display_name: "Alex Park" },
+          { user_id: "u-stone", display_name: "Alex Stone" },
+          { user_id: "u-day", display_name: "Robin Friedman" },
+          { user_id: "u-ford", display_name: "Kit Ford" },
+          { user_id: "u-lee", display_name: "Kit Lee" },
+          { user_id: "u-twin-1", display_name: "Jo Lane" },
+          { user_id: "u-twin-2", display_name: "Jo Lane" },
+        ]),
+      });
+      return { result, body: post.mock.calls[0]?.[1].body };
+    };
+
+    it.each([
+      ["grant @Sam Rivera 5 for Setup crew", "u-rivera", 5],
+      ["deduct @Sam Rivera 5 for Setup crew", "u-rivera", -5],
+      ["grant @sam 5 for Setup crew", "u-rivera", 5],
+      ["grant @alex stone 5 for Setup crew", "u-stone", 5],
+    ])("/points %s", async (args, target_user_id, amount) => {
+      const { result, body } = await run(POINTS_COMMAND, args);
+      expect(result.ok).toBe(true);
+      expect(body).toMatchObject({ target_user_id, amount });
+    });
+
+    it.each([
+      ['"Sweep" @Sam Rivera', "u-rivera"],
+      ['"Sweep" @Sam Rivera 2099-03-15 10', "u-rivera"],
+      ['"Sweep" @sam 2099-03-15', "u-rivera"],
+      ['"Sweep" @alex park 2099-03-15', "u-park"],
+    ])("/task %s", async (args, assignee_id) => {
+      const { result, body } = await run(TASK_COMMAND, args);
+      expect(result.ok).toBe(true);
+      expect(body).toMatchObject({ assignee_id });
+    });
+
+    it("reads a due date after a first name as the date, not a surname's start", async () => {
+      const { body } = await run(TASK_COMMAND, '"Sweep" @Robin fri 5');
+      expect(body).toMatchObject({ assignee_id: "u-day", point_reward: 5 });
+      expect(body.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it.each([
+      [POINTS_COMMAND, "grant @Kit for 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Kit f 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Alex 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Jo Lane 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Sam Whitlock 5 for Setup crew"],
+      [TASK_COMMAND, '"Sweep" @Alex 2099-03-15'],
+      [TASK_COMMAND, '"Sweep" @Jo Lane 2099-03-15'],
+    ])(
+      "never picks one for a name that isn't one member's: %o %s",
+      async (command, args) => {
+        const { result, body } = await run(command, args);
+        expect(result.ok).toBe(false);
+        expect(body).toBeUndefined();
+      },
+    );
+  });
 
   it("/rush bid does not read an empty-body gateway 502 as a marked bid (#1717)", async () => {
     const post = vi.fn().mockResolvedValue({

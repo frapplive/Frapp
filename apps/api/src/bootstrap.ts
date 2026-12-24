@@ -22,7 +22,6 @@ import { requestTripsMiddleware } from './interface/middleware/request-trips.mid
 import { ChecksDoneInterceptor } from './interface/interceptors/checks-done.interceptor';
 import { RequestReadsInterceptor } from './interface/interceptors/request-reads.interceptor';
 import { VALIDATION_PIPE_OPTIONS } from './interface/pipes/validation-pipe.options';
-import { LoggingInterceptor } from './interface/interceptors/logging.interceptor';
 import { RequestContextLogger } from './infrastructure/observability/request-context-logger';
 import { runsOnCloudRun } from './config/runtime-platform';
 
@@ -79,8 +78,10 @@ import { runsOnCloudRun } from './config/runtime-platform';
  *   production's chain client-supplied: a single forged `X-Forwarded-For`
  *   value set `req.ip` and with it the caller's own rate-limit bucket.
  *   Production moved to Cloud Run behind its own balancer of the same shape
- *   on 2026-11-17 (#5228), which documents the same two entries; the probe in
- *   `frapp-internal/services/api-address.mdx` re-checks `xffCount` there.
+ *   on 2026-11-17 (#5228), which documents the same two entries. To
+ *   measure again, call a member's route without signing in and read
+ *   `xffCount` on its `security_event`. A chain shorter than the count
+ *   reports itself (`proxy-chain-tripwire`).
  *
  * Why a count rather than `true`: `true` trusts the entire chain, so any client
  * can prepend a forged address and rotate it to evade the very rate limit this
@@ -277,7 +278,6 @@ export function configureApp(
   app.useGlobalInterceptors(
     // First: it marks where the checks end for the speed recorder (#7512).
     new ChecksDoneInterceptor(),
-    new LoggingInterceptor(),
     new RequestReadsInterceptor(app.get(Reflector)),
   );
 

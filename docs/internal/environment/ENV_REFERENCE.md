@@ -31,15 +31,16 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | set | set | The project's origin: Supabase dashboard → Settings → API → Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | set | set | set | A secret key (`sb_secret_…`) or the legacy `service_role` key: Settings → API Keys. It bypasses RLS, so it never goes under a public prefix. The API refuses to boot on a client key or an unresolved `${…}` |
 | `SUPABASE_ANON_KEY` | set | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the App Review seed reads `prod`'s |
-| `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. Its account and mode must hold Frapp Pro's Prices (`frapp-internal/services/stripe.mdx`) |
+| `STRIPE_SECRET_KEY` | staging's | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. Its account and mode must hold the Prices of both plans, Frapp Pro and Frapp Council (`frapp-internal/services/stripe.mdx`) |
 | `STRIPE_WEBHOOK_SECRET` | staging's, or the one `stripe listen` prints | set | set | Stripe dashboard → Developers → Webhooks → the environment's endpoint → Signing secret |
+| `FREE_MONTHS_RULE` | empty | empty | set by Paul | When a chapter that another brought in counts as up and running, so both get free months ([`billing.md` § Free months](../../../spec/behavior/billing.md#free-months)). Three whole numbers separated by commas. They are private: write them nowhere in this repo. Empty means nobody gets any yet, and anything else fails boot |
 | `API_URL` | `http://localhost:3001` | `https://api-staging.frapp.live` | `https://api.frapp.live` | The bare origin: no `/v1` and no trailing slash. The SDK's paths already carry `/v1`, so adding it gives `/v1/v1/…` |
 | `APP_URL` | `http://localhost:3000` | `https://app.staging.frapp.live` | `https://app.frapp.live` | The web dashboard's origin, used in invite emails, check-in codes and the Discord return. Unset falls back to production's. Against the production database, any other value fails boot |
 
 - Local Supabase values: `npm run -s supabase -- status -o env`.
 - To receive Stripe webhooks on a laptop, run `stripe listen --forward-to localhost:3001/v1/webhooks/stripe` and start the API with the signing secret it prints. Staging's endpoint can't reach you.
 - Use the main account's own test mode for `dev` and `staging`, not a separate Stripe sandbox: a sandbox is another account, and the Prices aren't in it.
-- At boot the API looks up Frapp Pro's two Prices by lookup key and refuses to start when the account doesn't have one, or has it at another amount. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
+- At boot the API looks up the four Prices of Frapp Pro and Frapp Council by lookup key and refuses to start when the account doesn't have one, or has it at another amount. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
 - A healthy boot does not prove `STRIPE_WEBHOOK_SECRET` right: nothing can check its value until Stripe sends an event. An endpoint that is disabled, on another host or missing an event type is only logged, and the API still boots. Setting the endpoint up: `frapp-internal/services/stripe.mdx`.
 - Google and Apple sign-in secrets are not variables. They live on each Supabase project (`frapp-internal/services/google-apple-sign-in.mdx`); don't add a copy here.
 
@@ -59,7 +60,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SUPABASE_JWT_SECRET` | empty | empty | empty | Read only for tokens signed with HS256. All our projects sign with ES256, so leave it out |
 | `EVENT_CHECK_IN_TOKEN_SECRET` | optional | set | set | Signs event check-in codes. `openssl rand -base64 48`, a different one per environment. Unset, showing a check-in code answers 503 |
 | `MOVED_TO_PRODUCTION` | empty | `true` | empty | Exactly `true` locks staging behind a "moved" notice and stops its jobs and pushes. Ignored outside staging |
-| `LOG_REQUEST_TRIPS` | optional | empty | empty | `1` logs each request's database trips, for measuring on a laptop |
+| `LOG_REQUEST_TRIPS` | optional | empty | empty | `1` logs each request's database trips, for measuring on a laptop. CI's demo stack sets it, so its API log lists each request |
 
 **The phone app's minimum version and install links**
 
@@ -118,10 +119,10 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 
 | Variable | `dev` | `staging` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- | --- |
-| `ANALYTICS_HMAC_SALT` | optional | set | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the security log. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all three |
+| `ANALYTICS_HMAC_SALT` | optional | set | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them |
 | `POSTHOG_API_KEY` | empty | set | same as staging | The project's write-only key. Both environments share one PostHog project (Paul, 2026-12-02) and every event carries its `environment`. Unset, or malformed, sends nothing |
 | `POSTHOG_HOST` | empty | optional | optional | Default is PostHog US |
-| `POSTHOG_LOGS_SAMPLE_RATE` | optional | optional | optional | 0 to 1, default 1 |
+| `TEAM_ACCOUNT_EMAILS` | empty | optional | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people the API's rows name ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
 
 ### Invite Email (Optional — API-only)
 
@@ -223,7 +224,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | `NEXT_PUBLIC_IOS_INSTALL_URL`, `NEXT_PUBLIC_ANDROID_INSTALL_URL` | `staging`; `prod` only to override the store listing | The install buttons |
 | `SENTRY_AUTH_TOKEN` | optional, build only | [§ apps/api](#appsapi-nestjs--cloud-run) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_RELEASE` | never set | `next.config.js` derives them from Vercel's `VERCEL_ENV` and `VERCEL_GIT_COMMIT_SHA`. A Vercel preview build is tagged `staging` |
-| `SUPABASE_AUTH_BYPASS` | tests only | Lets Playwright skip sign-in. Ignored when `NODE_ENV` is `production` |
+| `SUPABASE_AUTH_BYPASS` | tests only | Stops the proxy redirecting to sign-in, so Playwright runs without Supabase. Ignored when `NODE_ENV` is `production` |
 
 A production build fails unless the API and Supabase addresses are production's and the key is a client key. A secret key would publish access past RLS to every visitor. If the message says the anon key is empty, fix `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Infisical `prod`, not on Vercel.
 

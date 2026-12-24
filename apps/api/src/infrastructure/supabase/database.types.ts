@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
+import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
+import type {
+  ChapterReferral,
+  PlanCredit,
+} from '#domain/repositories/plan-credit.repository.interface';
 import type {
   ActivityCardReads,
   ActivityItemRead,
@@ -88,7 +93,7 @@ import type {
   ContactEmails,
   CorpusCandidate,
   CorpusSource,
-  CouncilChapter,
+  CouncilChapterRow,
   CouncilCheckInResult,
   CouncilEvent,
   CouncilEventChapterRow,
@@ -281,6 +286,22 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** `20261224071727` (#8877): who brought whom in. */
+export type ChapterReferralRow = ChapterReferral & {
+  from_chapter_id: string;
+};
+
+export type PlanCreditRow = PlanCredit & {
+  claimed_at: string | null;
+  told_at: string | null;
+};
+
+/** What an officer said on the cancel screen. */
+export type PlanCancellationRow = PlanCancellation & {
+  created_at: string;
+  emailed_at: string | null;
+};
+
 export interface Database {
   public: {
     Tables: {
@@ -330,6 +351,8 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      /** `20261224071727` (#8877): which chapter brought which in. */
+      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
@@ -357,7 +380,7 @@ export interface Database {
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
-      council_chapters: TableDefinition<CouncilChapter>;
+      council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
       council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
       council_event_going: TableDefinition<CouncilEventGoing>;
@@ -409,6 +432,10 @@ export interface Database {
       open_tasks: TableDefinition<OpenTask>;
       photo_album_photos: TableDefinition<PhotoAlbumPhoto>;
       photo_albums: TableDefinition<PhotoAlbum>;
+      /** `20261224035629` (#8877): what officers said when canceling. */
+      plan_cancellations: TableDefinition<PlanCancellationRow>;
+      /** `20261224071727` (#8877): free months given, and why. */
+      plan_credits: TableDefinition<PlanCreditRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -877,6 +904,11 @@ export interface Database {
       claim_corpus_sources: {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
+      };
+      /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
+      claim_council_link_notices: {
+        Args: { p_limit: number; p_link_id?: string };
+        Returns: CouncilChapterRow[];
       };
       /**
        * `20261222210842` (#8756). Council review emails that are due, each
@@ -1944,6 +1976,11 @@ export interface Database {
           events: Event[];
         } | null;
       };
+      /** `20261224071727` (#8877). */
+      record_chapter_referral: {
+        Args: { p_new_chapter: string; p_slug: string };
+        Returns: boolean;
+      };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
        * answers false when the row already says so; service role only.
@@ -2354,9 +2391,10 @@ export interface Database {
       };
       /**
        * `20261114171856` (#4958) — adds (`p_join`: a marked role, never for
-       * an alum) or removes (any unkeyed role outside the tiers) a role on a
+       * someone a role of theirs leaves out of events, `20261224065903`) or
+       * removes (any unkeyed role outside the tiers) a role on a
        * member, under the role-then-member locks `delete_role` takes. One
-       * row: `ok` with the written `role_ids`, `not_assignable`, `alumni` or
+       * row: `ok` with the written `role_ids`, `not_assignable`, `left_out` or
        * `no_member`.
        */
       self_assign_role: {
@@ -2367,7 +2405,7 @@ export interface Database {
           p_join: boolean;
         };
         Returns: {
-          outcome: 'ok' | 'not_assignable' | 'alumni' | 'no_member';
+          outcome: 'ok' | 'not_assignable' | 'left_out' | 'no_member';
           role_ids: string[] | null;
         }[];
       };
@@ -2578,6 +2616,15 @@ export interface Database {
           p_audio_seconds?: number;
         };
         Returns: string;
+      };
+      settle_chapter_referrals: {
+        Args: {
+          p_members: number;
+          p_weeks: number;
+          p_months: number;
+          p_yearly: number;
+        };
+        Returns: number;
       };
       /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
       settle_due_rush_bid_votes: {

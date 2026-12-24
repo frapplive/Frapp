@@ -103,14 +103,15 @@ describe("the school on a council's People", () => {
     expect(screen.getByText(WORDS.notOpened)).toBeInTheDocument();
   });
 
-  it("is only for who runs a council's recruitment, and reads nothing else", () => {
+  it("is only for who runs a council's recruitment, and reads none of it for others", () => {
     access.value = { kind: "council", permissions: ["members:view"] };
     const { container, unmount } = draw();
     expect(container).toBeEmptyDOMElement();
     unmount();
     access.value = { kind: "chapter", permissions: ["*"] };
     expect(draw().container).toBeEmptyDOMElement();
-    expect(api.GET).not.toHaveBeenCalled();
+    // The council's own record is the shell's read, not this section's.
+    expect(api.GET.mock.calls.map(([path]) => path)).not.toContain(SHARES);
   });
 
   it("shares numbers alone until a name is ticked, and a column ticks names", async () => {
@@ -211,6 +212,27 @@ describe("the school on a council's People", () => {
     await waitFor(() =>
       expect(screen.getByText(WORDS.none)).toBeInTheDocument(),
     );
+  });
+
+  it("only stops sharing while the council isn't paying", async () => {
+    api.GET.mockImplementation((path: string) =>
+      Promise.resolve({
+        data: path === "/v1/chapters/current" ? { chat_only: true } : school(),
+      }),
+    );
+    draw();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: WORDS.actions("dana@northfield.edu"),
+      }),
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: WORDS.stop }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: WORDS.change })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: WORDS.add, hidden: true }),
+    ).toBeNull();
   });
 
   it("offers nothing about candidates on a council that doesn't recruit", async () => {

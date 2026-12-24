@@ -66,7 +66,7 @@ export interface RouteMinute {
 }
 
 /** Calls to one route from one app and version in a minute. */
-export interface CallerMinute {
+interface CallerMinute {
   route: string;
   app: string;
   version: string;
@@ -87,7 +87,7 @@ export interface MinuteReport {
 export const MOST_ROUTES = 300;
 export const MOST_CALLERS = 200;
 const OTHER = '(other)';
-export const MINUTE_MS = 60_000;
+const MINUTE_MS = 60_000;
 
 interface RouteTotals {
   calls: [number, number, number, number];

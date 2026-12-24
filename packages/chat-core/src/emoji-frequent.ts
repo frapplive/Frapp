@@ -9,7 +9,7 @@
  * quick row (2026-12-03); a plain count is what Discord's members ask to reset,
  * because an emoji used a lot last month keeps its slot long after they've
  * moved on, and the fade lets this week's emoji overtake it. Slack and
- * WhatsApp rank theirs the same way. Kept per device, like the recents.
+ * WhatsApp rank theirs the same way. Kept per device.
  */
 
 import { QUICK_REACTIONS, emojiKey, parseRecentEmoji } from "./emoji-recent";

@@ -44,6 +44,8 @@ import {
   type EventAgendaTabledFrom,
   type EventAttachment,
   type EventAttendancePicks,
+  EVENT_ATTENDANCE_STATUSES,
+  type EventAttendanceStatus,
   EVENT_TIMINGS,
   type EventTiming,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
@@ -438,6 +440,16 @@ export class CreateEventDto {
   @IsStrictBoolean()
   others_invited?: boolean;
 
+  @ApiPropertyOptional({
+    enum: EVENT_ATTENDANCE_STATUSES,
+    description:
+      "What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, an event for everyone doesn't invite them, nor holders of a role whose `included_in_events` is off that no list names. `required` needs `events:update`; without it, it is written as `optional`.",
+  })
+  // Not `@IsOptional()`, which lets null through: omit it instead.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(EVENT_ATTENDANCE_STATUSES)
+  no_base_role?: EventAttendanceStatus;
+
   @ApiPropertyOptional({ maxLength: EVENT_NOTES_MAX_LENGTH })
   @IsOptional()
   @IsString()
@@ -533,7 +545,7 @@ export class CreateEventDto {
 
   @ApiPropertyOptional({
     description:
-      'When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.)',
+      'When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. An event that leaves anyone out posts a mention of itself instead, which holds none of its details: the app draws the event for a reader it invites, and "Private event" for anyone else.',
   })
   @IsOptional()
   @IsUUID()
@@ -541,7 +553,7 @@ export class CreateEventDto {
 
   @ApiPropertyOptional({
     description:
-      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one.',
+      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one.',
   })
   @IsOptional()
   @IsUUID()
@@ -696,6 +708,30 @@ export class EventResponseDto implements Event {
       'Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`).',
   })
   others_invited: boolean | null;
+
+  @ApiPropertyOptional({
+    enum: EVENT_ATTENDANCE_STATUSES,
+    nullable: true,
+    description:
+      'What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`.',
+  })
+  no_base_role?: EventAttendanceStatus | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    nullable: true,
+    description:
+      "The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is.",
+  })
+  base_role_ids?: string[] | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    nullable: true,
+    description:
+      'Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event.',
+  })
+  unheld_role_ids?: string[] | null;
 
   @ApiProperty({
     type: EventAttendancePicksDto,
@@ -1013,6 +1049,16 @@ export class UpdateEventDto {
   @IsStrictBoolean()
   others_invited?: boolean;
 
+  @ApiPropertyOptional({
+    enum: EVENT_ATTENDANCE_STATUSES,
+    description:
+      "What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, it is left as stored, except that an event this edit opens to everyone starts as a new one does: they and holders of a role whose `included_in_events` is off are not invited unless the request says otherwise.",
+  })
+  // Not `@IsOptional()`, which lets null through: omit it instead.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsIn(EVENT_ATTENDANCE_STATUSES)
+  no_base_role?: EventAttendanceStatus;
+
   @ApiPropertyOptional({ maxLength: EVENT_NOTES_MAX_LENGTH })
   @IsOptional()
   @IsString()
@@ -1286,7 +1332,7 @@ export class EventChannelReachDto {
     type: [String],
     format: 'uuid',
     description:
-      'The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller.',
+      'The readers someone left out of the event, by user id: shared there, it reads to them as a private event. Never the caller, nor a reader the Events switches or having no base role leave out of every event for everyone (#8816), unless the event names them Not invited.',
   })
   left_out: string[];
 

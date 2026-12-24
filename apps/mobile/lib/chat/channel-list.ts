@@ -40,7 +40,7 @@ export interface ChannelSummary {
   /**
    * The caller hid this 1:1 DM from their own list (#2303). The server still
    * returns the row, so a thread opened by id keeps resolving; only the list
-   * leaves it out (`listedChannels`). `false` unless the row says exactly
+   * leaves it out. `false` unless the row says exactly
    * `true`, so a server that predates the flag hides nothing.
    */
   hidden: boolean;
@@ -202,11 +202,6 @@ export function selectCategories(data: unknown): ChannelCategorySummary[] {
     if (typeof id !== "string" || typeof name !== "string") return [];
     return [{ id, name, ...accessLists(row) }];
   });
-}
-
-/** The rows the chat list renders: everything but the DMs the member hid. */
-export function listedChannels(channels: ChannelSummary[]): ChannelSummary[] {
-  return channels.filter((channel) => !channel.hidden);
 }
 
 /**

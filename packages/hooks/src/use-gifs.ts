@@ -294,29 +294,3 @@ export function useToggleMessageGifFavorite(
     onError,
   );
 }
-
-/**
- * Add GIF to favorites on a GIF message, web's More menu and the phone's
- * long-press sheet alike: whether to show the row, what it reads, and what a
- * press does. Hidden where GIFs aren't set up, and for a GIF from a provider
- * the server no longer uses, which Favorites could never send. `onError`
- * gets the server's reason and whether it was a star.
- */
-export function useMessageGifFavorite(
-  messageId: string,
-  gif: MessageGifRef,
-  onError: (error: Error, starring: boolean) => void,
-) {
-  const { available, provider } = useGifAvailability();
-  const visible = available && gif.provider === provider.toLowerCase();
-  const { isStarred } = useGifFavorites(visible);
-  const { mutate } = useToggleMessageGifFavorite((error, { starred }) =>
-    onError(error, starred),
-  );
-  const starred = visible && isStarred(gif.id);
-  return {
-    visible,
-    starred,
-    toggle: () => mutate({ messageId, gif, starred: !starred }),
-  };
-}

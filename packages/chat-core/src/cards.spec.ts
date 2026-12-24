@@ -143,6 +143,17 @@ describe("readEventPayload role fields (#4660)", () => {
     });
   });
 
+  it("reads members with no base role, and whom it doesn't hold to anything (#8816)", () => {
+    const rule = {
+      no_base_role: "not_invited",
+      base_role_ids: ["role-new", "role-active"],
+      unheld_role_ids: ["role-alum"],
+    };
+    expect(
+      readEventPayload(withPayload({ ...EVENT, ...ROLES, ...rule })),
+    ).toEqual({ ...EVENT, ...ROLES, ...rule });
+  });
+
   it("reads none when a card predates them", () => {
     expect(readEventPayload(withPayload(EVENT))).toEqual(EVENT);
   });

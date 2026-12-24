@@ -140,6 +140,11 @@ function presentRoleFields(
   if (roles.optional_user_ids) out.optional_user_ids = roles.optional_user_ids;
   if (roles.excluded_user_ids) out.excluded_user_ids = roles.excluded_user_ids;
   if (roles.others_invited !== null) out.others_invited = roles.others_invited;
+  // Members with no base role, and whom it shows itself to but doesn't hold
+  // to anything (#8816).
+  if (roles.no_base_role) out.no_base_role = roles.no_base_role;
+  if (roles.base_role_ids) out.base_role_ids = roles.base_role_ids;
+  if (roles.unheld_role_ids) out.unheld_role_ids = roles.unheld_role_ids;
   return out;
 }
 

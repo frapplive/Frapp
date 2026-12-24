@@ -928,7 +928,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     meetingId: string | null,
   ): Promise<string[]> {
     const invited = meetingId
-      ? await this.taskAudiences.activeAmong(
+      ? await this.taskAudiences.includedAmong(
           chapterId,
           await this.meetings.invitedMemberIdsOf(chapterId, meetingId),
         )
@@ -954,7 +954,7 @@ export class TaskSuggestionKind implements AiSuggestionKindHandler {
     chapterId: string,
     named: string[],
   ): Promise<string[]> {
-    const people = await this.taskAudiences.activeAmong(chapterId, named);
+    const people = await this.taskAudiences.membersAmong(chapterId, named);
     if (people.length === 0) {
       throw new InvalidInputError({
         code: 'ai.suggestion.incomplete',

@@ -58,5 +58,16 @@ export function pointCategoryLabel(
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * What an officer's adjustment writes: a fine always takes points away,
+ * whether or not a minus sign was typed (#8589).
+ */
+export function adjustmentAmount(
+  amount: number,
+  category: "MANUAL" | "FINE",
+): number {
+  return category === "FINE" ? -Math.abs(amount) : amount;
+}
+
 /** The one name for the officer action, wherever it is offered. */
 export const ADJUST_POINTS_LABEL = "Adjust points";

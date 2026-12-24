@@ -198,44 +198,13 @@ export function formatEventWindow(
 /**
  * A point count in a sentence or a metadata line: `"1 point"`, `"10
  * points"`, or in the chapter's own word, `"10 merits"` (#7551). Both apps
- * write a count this way wherever it is read as text (#4135); a chip, where
- * space is tight, takes {@link formatPointsChip}.
+ * write a count this way wherever it is read as text (#4135).
  */
 export function formatPoints(
   value: number,
   words: PointWords = DEFAULT_POINT_WORDS,
 ): string {
   return `${value} ${pointWord(value, words)}`;
-}
-
-/**
- * A reward on a chip or badge: `"+10 pts"`. The one short form both apps
- * draw on a points chip (#4135). A chapter with its own word reads it whole,
- * `"+10 merits"` (`"+1 merit"`), since only "points" has a known short form
- * (#7551).
- */
-export function formatPointsChip(
-  value: number,
-  words: PointWords = DEFAULT_POINT_WORDS,
-): string {
-  if (words.points === DEFAULT_POINT_WORDS.points) return `+${value} pts`;
-  return `+${formatPoints(value, words)}`;
-}
-
-/**
- * `"August 24 – December 12, 2026"`: a span of days, the year said once at the end
- * when both ends share it, and on each end when they don't.
- */
-export function formatDayRange(start: unknown, end: unknown): string | null {
-  const from = toDate(start);
-  const to = toDate(end);
-  if (!from || !to) return null;
-  const day: Intl.DateTimeFormatOptions = { month: "long", day: "numeric" };
-  const full: Intl.DateTimeFormatOptions = { ...day, year: "numeric" };
-  if (from.getFullYear() === to.getFullYear()) {
-    return `${from.toLocaleDateString(undefined, day)} – ${to.toLocaleDateString(undefined, full)}`;
-  }
-  return `${from.toLocaleDateString(undefined, full)} – ${to.toLocaleDateString(undefined, full)}`;
 }
 
 /**

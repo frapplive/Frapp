@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { postFromForm } from "@repo/chat-core/create-form";
 import {
@@ -17,6 +17,8 @@ import {
   eventFormNoCardLine,
   eventFormSave,
   eventFormSeriesLine,
+  withEventFormOff,
+  withEventFormStoredOff,
   type EventFormBody,
   type EventFormDraft,
   type EventFormField,
@@ -41,6 +43,7 @@ import { useCreateDraft } from "./create-drafts";
 import { canTryAgain, errorCopy, failureLine } from "./error-copy";
 import { actionFailure, type ActionFailure } from "./use-failure-line";
 import type { EditableEvent } from "./event-edit-target";
+import { useChapterEventsOff } from "./event-who-reach";
 import { useEventTypes } from "./use-event-types";
 import {
   EVENT_CREATE_UNCONFIRMED,
@@ -291,15 +294,22 @@ export function useNewEventForm({
     "event",
     () => seed?.draft ?? template?.draft ?? eventFormDraftFrom(prefill),
   );
+  // Read over the kept draft, never written to it: opening the form isn't a
+  // change, and the roles may load, or a switch flip, while it is open.
+  const off = useChapterEventsOff();
+  const draft = useMemo(
+    () => withEventFormOff(kept.draft, off),
+    [kept.draft, off],
+  );
   const [problem, setProblem] = useState<EventFormProblem>(null);
   const editing = chat?.editing !== undefined;
   const words = usePointWords();
-  const typeId = kept.draft.eventTypeId ?? null;
+  const typeId = draft.eventTypeId ?? null;
   const types = useEventTypes({ enabled: Boolean(chat?.stage && typeId) });
   // From a conversation an event that can carry a card waits in the
   // composer; one that can't (dated, calendar-only, kept to some) is made.
   const preview = chat?.stage
-    ? checkEventForm(kept.draft, {
+    ? checkEventForm(draft, {
         now: new Date(),
         setsRequirements: grants.setsRequirements,
       })
@@ -309,7 +319,7 @@ export function useNewEventForm({
     (!preview.ok || eventFormCardFor(preview.value) === "card");
 
   const submit = () => {
-    const checked = checkEventForm(kept.draft, {
+    const checked = checkEventForm(draft, {
       now: new Date(),
       setsRequirements: grants.setsRequirements,
     });
@@ -336,13 +346,14 @@ export function useNewEventForm({
         : undefined;
       const waiting = eventFormComposerCard(
         input,
+        draft.attendance,
         type
           ? { name: type.name, color_key: type.color_key ?? null }
           : undefined,
         words,
         new Date(),
       );
-      kept.stage((held) => stage({ ...waiting, draft: held }));
+      kept.stage(() => stage({ ...waiting, draft }));
       return;
     }
     if (chat && card === "card" && body.start_time && body.end_time) {
@@ -352,10 +363,14 @@ export function useNewEventForm({
         end_time: body.end_time,
       };
       void kept.send(() =>
-        postFromForm(() => chat.post(input), CREATE_CARD_WORDS.eventUnconfirmed, {
-          report,
-          lasting: (line) => toast({ line, track: lineTrack, lasting: true }),
-        }),
+        postFromForm(
+          () => chat.post(input),
+          CREATE_CARD_WORDS.eventUnconfirmed,
+          {
+            report,
+            lasting: (line) => toast({ line, track: lineTrack, lasting: true }),
+          },
+        ),
       );
       return;
     }
@@ -379,7 +394,7 @@ export function useNewEventForm({
   };
 
   return {
-    draft: kept.draft,
+    draft,
     update: (next: EventFormDraft) => {
       setProblem(null);
       kept.update(next);
@@ -445,6 +460,11 @@ export function useEditEventForm({
     "event",
     () => eventFormDraftOf(target.event, target.seriesRule),
   );
+  const off = useChapterEventsOff();
+  const draft = useMemo(
+    () => withEventFormStoredOff(kept.draft, target.event.attendance, off),
+    [kept.draft, target.event.attendance, off],
+  );
   const [problem, setProblem] = useState<EventFormProblem>(null);
   const [asking, setAsking] = useState<Extract<
     EventFormSave,
@@ -481,7 +501,7 @@ export function useEditEventForm({
   };
 
   const submit = () => {
-    const outcome = eventFormSave(target, kept.draft, {
+    const outcome = eventFormSave(target, draft, {
       now: new Date(),
       setsRequirements: grants.setsRequirements,
     });
@@ -507,10 +527,7 @@ export function useEditEventForm({
   };
 
   const now = new Date(useNow());
-  const start = localDateTimeToIso(
-    kept.draft.date,
-    kept.draft.startTime || "00:00",
-  );
+  const start = localDateTimeToIso(draft.date, draft.startTime || "00:00");
   const series = repeatEditSeriesOf(
     target,
     start ? new Date(start) : new Date(target.event.start_time),
@@ -518,7 +535,7 @@ export function useEditEventForm({
   );
 
   return {
-    draft: kept.draft,
+    draft,
     update: (next: EventFormDraft) => {
       setProblem(null);
       kept.update(next);
@@ -536,7 +553,7 @@ export function useEditEventForm({
       onClose();
     },
     asking: asking !== null,
-    seriesLine: eventFormSeriesLine(kept.draft),
+    seriesLine: eventFormSeriesLine(draft),
     cancelAsking: () => setAsking(null),
     pickScope: (scope: EventEditScope) => {
       const outcome = asking;

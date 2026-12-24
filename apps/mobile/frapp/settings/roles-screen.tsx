@@ -40,7 +40,7 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { space } from "../theme";
+import { size, space } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -223,7 +223,7 @@ function Overview({ data }: { data: RolesPageData }) {
       ))}
 
       {list.addsTier ? (
-        <View>
+        <View style={styles.addTier}>
           <LinkButton
             track="roles-screen: add tier"
             label={ROLES_PAGE_WORDS.addTier(words.singular)}
@@ -523,4 +523,5 @@ function TransferBody({ data }: { data: RolesPageData }) {
 
 const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  addTier: { paddingHorizontal: size.screenInset },
 });

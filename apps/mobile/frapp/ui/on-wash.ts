@@ -15,7 +15,7 @@ import { color } from "../theme";
  * blobs the phone draws (#6679). `contrast-pairs.ts` measures the wash with
  * this.
  */
-export const WASH_FADE_FLOOR = 0.02;
+const WASH_FADE_FLOOR = 0.02;
 
 /**
  * How far down the wash holds before it starts to fade, as a fraction of its
@@ -23,7 +23,7 @@ export const WASH_FADE_FLOOR = 0.02;
  * floor, because no web text sits straight on the wash (its sidebar is
  * glass); the phone's header and section titles do.
  */
-export const WASH_FADE_HOLD = 0.1;
+const WASH_FADE_HOLD = 0.1;
 
 /**
  * The ground's fade over the wash, top to bottom: the stops `Wash` draws and
@@ -71,6 +71,15 @@ export const CONVERSATION_QUIET_INK = color.textMuted;
  */
 export const CONVERSATION_ON_WASH_FILES = [
   "chat/message-row.tsx",
+  "chat/row-author.tsx",
+  "chat/row-bubbles.tsx",
+  "chat/row-lines.tsx",
+  "chat/row-marks.tsx",
+  "chat/row-quiet.tsx",
+  "chat/row-reactions.tsx",
+  "chat/row-styles.ts",
+  "chat/row-under.tsx",
+  "chat/row-words.tsx",
   "chat/timeline.tsx",
   "chat/thread-screen.tsx",
   "chat/album-offer.tsx",

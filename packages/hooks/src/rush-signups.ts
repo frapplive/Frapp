@@ -105,7 +105,6 @@ export const RUSH_SIGNUPS_WORDS = {
   showFewer: "Show fewer",
   noneToday: "Nobody has signed up today.",
   copyLink: "Copy link",
-  copied: "Link copied",
   copyFailed: "Couldn't copy the link",
   /** The phone's Share: the system's share sheet, with the link. */
   share: "Share",

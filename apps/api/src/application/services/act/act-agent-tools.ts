@@ -195,7 +195,7 @@ const InviteArgs = z
       'When the member names people ("a meeting with Alex, Sam and Jordan"), invite those people in the people lists, and never through a role or tier they hold: a role brings in everyone holding it. Then nobody else is invited unless the member said so.',
       "An event for the chapter's leaders (a leadership or leaders reception, an FSL, council or national event for officers, an officer training or transition, an exec board meeting) is for the top tier, the executive board or cabinet, and nobody else; add the chairs' tier only when the member or a source names chairs too. A committee's meeting is for that committee's roles. Those it is for are expected there: make them required, and everyone else not invited.",
       'A chapter meeting requires everyone. A social, a philanthropy event, study hours or anything casual is optional for everyone. When the whole chapter is meant, set only everyone_else and name no roles or tiers.',
-      'An event for alumni invites their role or tier.',
+      'An event for everyone leaves out the roles chapter_roles says it does, alumni in most chapters. To invite one of them, name its role or tier: beside everyone when the whole chapter is meant too, or on its own for an event that is theirs.',
       'When a recent event of the same name or kind invited a set list, follow it over these defaults.',
     ].join(' '),
   );

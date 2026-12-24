@@ -26,7 +26,7 @@ import { Symbol, type SymbolName } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
 
 /** One of the two buttons in a floating header's pair (`pair`). */
-export type HeaderTool = {
+type HeaderTool = {
   symbol: SymbolName;
   label: string;
   /** The name its presses are recorded under (`IconButton`'s). */

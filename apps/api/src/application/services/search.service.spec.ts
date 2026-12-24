@@ -1,3 +1,9 @@
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SearchService } from './search.service';
@@ -834,6 +840,46 @@ describe('SearchService', () => {
         );
         // The events:update check short-circuits before the role lookup.
         expect(members.findByUserAndChapter).not.toHaveBeenCalled();
+      });
+
+      describe('who an event for everyone leaves out (#8816)', () => {
+        const made = {
+          ...targetedEvent,
+          name: 'Fall cleanup',
+          is_mandatory: true,
+          required_role_ids: null,
+          others_invited: true,
+          ...newEventAudience(),
+        };
+        const found = async (roleIds: string[], event: typeof made) => {
+          repo.searchEvents.mockResolvedValue([event]);
+          members.findByUserAndChapter.mockResolvedValue(membership(roleIds));
+          const result = await service.search('ch-1', 'user-1', 'cleanup');
+          return result.events.map((one) => one.name);
+        };
+
+        it.each(LEFT_OUT_OF_EVENTS)(
+          'never finds it for %s, unless it names them',
+          async (_who, roleIds) => {
+            await expect(found(roleIds, made)).resolves.toEqual([]);
+            const named = { ...made, optional_user_ids: ['user-1'] };
+            await expect(found(roleIds, named)).resolves.toEqual([
+              'Fall cleanup',
+            ]);
+          },
+        );
+
+        it('still finds it for everyone else', async () => {
+          await expect(found([BASE_ROLE.actives], made)).resolves.toEqual([
+            'Fall cleanup',
+          ]);
+        });
+
+        it('still finds an alum an event made before the switches', async () => {
+          await expect(
+            found([BASE_ROLE.alumni], { ...made, ...olderEventAudience() }),
+          ).resolves.toEqual(['Fall cleanup']);
+        });
       });
 
       it('does not look up roles at all when no matched event is role-targeted', async () => {

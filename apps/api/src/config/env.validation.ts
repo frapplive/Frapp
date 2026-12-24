@@ -9,6 +9,7 @@ import { validateAiSpendEnv } from './ai-spend-config';
 import { validateAiStoredTextEnv } from './ai-stored-text-config';
 import { validateCalendarFeedEnv } from './calendar-feed-config';
 import { validateFrappTeamEnv } from './frapp-team-config';
+import { validateFreeMonthsEnv } from './free-months-config';
 import { validateGoogleCalendarEnv } from './google-calendar-config';
 import { validateGoogleDriveEnv } from './google-drive-config';
 import { classifySupabaseKey } from './supabase-key';
@@ -27,8 +28,10 @@ const REQUIRED_ENV_VARS = [
 //   - ANALYTICS_HMAC_SALT  per-environment salt for hmac_sha256(salt, user_id)
 //   - POSTHOG_API_KEY      enables the PostHog Node lifecycle adapter
 //   - POSTHOG_HOST         optional provider host override (default PostHog US)
-//   - POSTHOG_LOGS_SAMPLE_RATE  sanitized PostHog logs sample in [0, 1]
-//                          (default 1.0 via parseSampleRate; not a stdout pipe)
+//
+// Also optional: whose rows say who (`rows.ts`). Unset, nobody's do, and the
+// API says so once at start.
+//   - TEAM_ACCOUNT_EMAILS  the team's own sign-in emails, separated by commas
 //
 // Also optional, same reasoning (#994): the rotating event check-in code.
 // Unset, `GET /v1/events/:eventId/attendance/check-in-token` returns 503 and a
@@ -118,6 +121,11 @@ const REQUIRED_ENV_VARS = [
 // view:
 //   - FRAPP_TEAM_EMAILS  sign-in addresses, separated by commas; checked at boot
 //
+// Also optional (#8877): when a chapter that was brought in counts as up and
+// running (config/free-months-config.ts). Unset, nobody gets free months. Its
+// numbers are private:
+//   - FREE_MONTHS_RULE   three whole numbers; checked at boot
+//
 // Also optional (#4631): GIFs in chat. Unset, GET /v1/gifs/availability says
 // off and both clients hide the GIF picker. Not checked at boot.
 //   - KLIPY_API_KEY      the KLIPY app key (infrastructure/gifs/)
@@ -173,6 +181,11 @@ export function validateEnv(config: Record<string, unknown>) {
   const frappTeamProblems = validateFrappTeamEnv(config);
   if (frappTeamProblems.length > 0) {
     throw new Error(frappTeamProblems.join(' '));
+  }
+
+  const freeMonthsProblems = validateFreeMonthsEnv(config);
+  if (freeMonthsProblems.length > 0) {
+    throw new Error(freeMonthsProblems.join(' '));
   }
 
   const googleCalendarProblems = validateGoogleCalendarEnv(config);

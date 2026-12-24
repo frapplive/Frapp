@@ -29,18 +29,18 @@ export const RUNTIME_ACCOUNTS: Readonly<Record<Env, string>> = {
 /** The largest report taken: thirty held minutes of a busy instance fit well inside it. */
 export const MAX_REPORT_BYTES = 4 * 1024 * 1024;
 /** The recorder holds at most 30 minutes for a console it cannot reach; a little room over that. */
-export const MOST_MINUTES = 40;
+const MOST_MINUTES = 40;
 /** The recorder's caps (route-speed-recorder.ts `MOST_ROUTES`, `MOST_CALLERS`), each plus its `(other)` row. */
-export const MOST_ROUTES = 301;
-export const MOST_CALLERS = 201;
+const MOST_ROUTES = 301;
+const MOST_CALLERS = 201;
 /** A minute older than this is left out: past it, `api_speed_minutes` may have forgotten it was counted. */
-export const OLDEST_MINUTE_MS = 86_400_000;
+const OLDEST_MINUTE_MS = 86_400_000;
 /** How far ahead of the console's clock a minute may be and still count: the API's and the console's clocks drift a little. */
-export const CLOCK_DRIFT_MS = 60_000;
+const CLOCK_DRIFT_MS = 60_000;
 /** Minutes remembered (and the 7-day view's cold starts read from them): a day past the longest view. */
-export const MINUTES_KEPT_DAYS = 8;
+const MINUTES_KEPT_DAYS = 8;
 /** Hours kept: as long as the other speed windows (speed.ts `KEPT_DAYS`). */
-export const HOURS_KEPT_DAYS = 31;
+const HOURS_KEPT_DAYS = 31;
 
 /**
  * The time buckets, the same as the API's `speed-buckets.ts`: bucket 0 holds
@@ -65,7 +65,7 @@ export function bucketBounds(index: number): [number, number] {
  * A quantile read inside its bucket on a log scale, as the API's `quantileOf`
  * reads one: `within` is how far into the bucket the rank falls, 0 to 1.
  */
-export function withinBucket(index: number, within: number): number {
+function withinBucket(index: number, within: number): number {
   const [low, high] = bucketBounds(index);
   if (low === 0) return high * within;
   return low * (high / low) ** within;
@@ -87,7 +87,7 @@ export function quantileOf(sparse: readonly number[], q: number): number | null 
 }
 
 /** One route's minute as the recorder sends it (route-speed-recorder.ts `RouteMinute`). */
-export interface RouteMinute {
+interface RouteMinute {
   route: string;
   calls: [number, number, number, number];
   counts: number[];
@@ -104,7 +104,7 @@ export interface RouteMinute {
   heldMisses: number;
 }
 
-export interface CallerMinute {
+interface CallerMinute {
   route: string;
   app: string;
   version: string;
@@ -112,7 +112,7 @@ export interface CallerMinute {
   hidden: number;
 }
 
-export interface MinuteReport {
+interface MinuteReport {
   at: Date;
   cold: boolean;
   routes: RouteMinute[];
@@ -214,10 +214,10 @@ export function parseReport(body: unknown, now: Date): SpeedReport {
   return { env, instance, revision, minutes: parsed, skipped };
 }
 
-export const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
+const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
 
 /** Versions kept apart for one app in one hour; past it a new version is counted as `(other)`, so a caller cannot grow the table by inventing versions. */
-export const VERSIONS_PER_APP = 20;
+const VERSIONS_PER_APP = 20;
 
 type HourRoute = Omit<RouteMinute, "counts"> & { at: Date; buckets: Map<number, number>; hidden: number };
 
@@ -364,7 +364,7 @@ export async function storeReport(db: Db, report: SpeedReport): Promise<{ added:
  * free plan (500 MB), and at 50 chapters the record is expected to take roughly 100 to 150 MB, so this only bites if
  * that estimate is badly wrong.
  */
-export const SIZE_GUARD_BYTES = 400 * 1024 * 1024;
+const SIZE_GUARD_BYTES = 400 * 1024 * 1024;
 
 /**
  * Deletes minutes past `MINUTES_KEPT_DAYS` and hours past `HOURS_KEPT_DAYS` (past `MINUTES_KEPT_DAYS` while the
@@ -384,15 +384,15 @@ export async function pruneApiSpeed(db: Db, now = new Date(), ceiling = SIZE_GUA
 
 const RANGE_HOURS: Record<SpeedRange, number> = { "24h": 24, "7d": 7 * 24 };
 /** Routes read for the page: the ones that took the most of the API's time. */
-export const RECORD_ROUTES = 25;
+const RECORD_ROUTES = 25;
 /** Callers read for the page: the ones that called most. */
-export const RECORD_CALLERS = 15;
+const RECORD_CALLERS = 15;
 
 /** The first hour a range covers: the hour now is in, and the ones before it. */
 export const rangeStart = (range: SpeedRange, now: Date) => new Date(hourOf(now).getTime() - (RANGE_HOURS[range] - 1) * 3_600_000);
 
 /** One route over a range, as the page reads it. */
-export interface RecordRoute {
+interface RecordRoute {
   route: string;
   /** By class: 2xx, 3xx, 4xx, 5xx. */
   calls: [number, number, number, number];

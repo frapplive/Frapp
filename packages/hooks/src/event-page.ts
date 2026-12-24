@@ -559,7 +559,7 @@ export function myExcuseCard(
  * nobody invited has nobody to mark, and one still loading isn't known to
  * be done.
  */
-export function attendanceComplete(
+function attendanceComplete(
   rows: readonly { invited?: boolean; status?: string | null }[] | null,
 ): boolean {
   const invited = (rows ?? []).filter((row) => row.invited);

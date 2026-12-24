@@ -22,7 +22,7 @@ import { plural } from "./http/text.js";
 import { hasRoom, nextRoom, paceKey, roomFor, soonWords, type Pacing } from "./pacing.js";
 
 /** How far back "lost to it" counts. */
-export const LOST_DAYS = 7;
+const LOST_DAYS = 7;
 
 /** The symbol each state draws: green when an agent can start in it, amber when it waits on time or a look, red when its person must act. */
 export const ACCOUNT_SYMBOL: Record<AccountState["state"], StatusSymbol> = { ready: "ok", out_of_usage: "wt", not_picking_up: "wt", needs_setup: "bad" };
@@ -35,14 +35,14 @@ export function stateWords(state: AccountState): string {
 }
 
 /** What the console was told about an account's usage limit (console.account_limits). */
-export interface LimitSaid {
+interface LimitSaid {
   hitAt: Date;
   by: string;
   byAgent: boolean;
 }
 
 /** Where the state came from, in words: an agent's report, a person's entry, or a start that was never picked up. Null for Ready. */
-export function sourceWords(state: AccountState, limit: LimitSaid | null): string | null {
+function sourceWords(state: AccountState, limit: LimitSaid | null): string | null {
   if (state.state === "out_of_usage") {
     if (state.meter) return "Its usage meter is near full";
     if (!limit) return null;
@@ -58,7 +58,7 @@ function setupOf(needs: NonNullable<ReturnType<typeof accountNeeds>>): AgentsDat
 }
 
 /** How long ago a reading was taken: "4 min ago", "3 h ago", "2 days ago". */
-export function agoWords(then: Date, now: Date): string {
+function agoWords(then: Date, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - then.getTime()) / 60_000));
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
@@ -94,7 +94,7 @@ export function rowWords(state: AccountState, meter: AgentsData["accounts"][numb
  * for another · next room about 2:40 PM", "Room: its window resets in 8 min" when only the reset makes room, or
  * "Room for 2 more builds". Null without a fresh reading, or when the owner turned pacing off.
  */
-export function roomWords(pacing: Pacing | undefined, key: string, now: Date): string | null {
+function roomWords(pacing: Pacing | undefined, key: string, now: Date): string | null {
   const pace = pacing?.keepRoom ? pacing.paces.get(key) : undefined;
   if (!pacing || !pace) return null;
   const stop = pacing.stops.session;
@@ -248,7 +248,7 @@ export interface AccountFacts {
 }
 
 /** How far back an agent's word on its model counts for its account's row. */
-export const MODEL_DAYS = 3;
+const MODEL_DAYS = 3;
 
 /**
  * What each of an account's tasks runs on (#7010), as its agents said it on check_in: the newest model a session a

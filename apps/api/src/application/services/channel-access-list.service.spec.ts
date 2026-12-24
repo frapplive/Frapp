@@ -1,3 +1,4 @@
+import { roleFixture } from '#test/helpers/entity-fixtures';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import { createChapterGroupRepoMock } from '#test/helpers/chapter-group-repo.mock';
 import type { Role } from '#domain/entities/role.entity';
@@ -9,22 +10,7 @@ import { ChannelAccessListService } from './channel-access-list.service';
 import { InvalidInputError } from '#domain/errors/domain-error';
 
 function role(id: string, name: string, extra: Partial<Role> = {}): Role {
-  return {
-    id,
-    chapter_id: 'ch-1',
-    name,
-    system_key: null,
-    permissions: [],
-    is_system: false,
-    display_order: 1,
-    color: null,
-    mentionable: true,
-    tier_id: null,
-    permission_overrides: {},
-    self_assignable: false,
-    created_at: '2026-11-12T00:00:00Z',
-    ...extra,
-  };
+  return roleFixture({ id, name, display_order: 1, ...extra });
 }
 
 describe('ChannelAccessListService.listOptions', () => {

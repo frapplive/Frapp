@@ -59,7 +59,7 @@ export interface AskTurnsStore {
   set: (exchanges: readonly AskExchange[]) => void;
 }
 
-export const NO_ASK_TURNS: readonly AskExchange[] = [];
+const NO_ASK_TURNS: readonly AskExchange[] = [];
 const NO_PLACES: readonly AskChannelPlace[] = [];
 
 export function createAskTurnsStore(): AskTurnsStore {

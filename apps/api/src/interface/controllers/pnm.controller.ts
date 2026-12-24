@@ -25,7 +25,6 @@ import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
-import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
@@ -51,8 +50,7 @@ const RECRUITMENT_OFF =
 
 /**
  * A council's PNM records (#5974, `school-layer.md` § 2.5, § 3.3, § 4.2
- * rule 4). Council kind only (§ 4.2 rule 1), `@FreeTier` for the pilot
- * (§ 1). The master list is the council's own registrations for a season, for
+ * rule 4). Council kind only (§ 4.2 rule 1). The master list is the council's own registrations for a season, for
  * PNMs at its own school, each with the forms they filled out and the member
  * chapters they picked (Paul, 2026-12-22, #8788); a council Frapp hasn't
  * approved gets an empty list. Every read of a record is
@@ -63,7 +61,6 @@ const RECRUITMENT_OFF =
 @ApiBearerAuth()
 @UseGuards(SupabaseAuthGuard, ChapterGuard, PermissionsGuard)
 @TenantKinds('council')
-@FreeTier()
 @Controller('council/recruitment')
 export class CouncilRecruitmentController {
   constructor(private readonly pnms: PnmService) {}

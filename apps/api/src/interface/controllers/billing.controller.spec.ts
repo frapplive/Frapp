@@ -2,11 +2,19 @@ import { TestingModule } from '@nestjs/testing';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { BillingController } from './billing.controller';
 import { BillingService } from '../../application/services/billing.service';
+import { FreeMonthsService } from '../../application/services/free-months.service';
+import { PlanChangeService } from '../../application/services/plan-change.service';
 import { CreateCheckoutDto, CreatePortalDto } from '../dtos/billing.dto';
 
 describe('BillingController', () => {
   let controller: BillingController;
   let billingService: jest.Mocked<BillingService>;
+  const plan = {
+    cancel: jest.fn(),
+    keep: jest.fn(),
+    takeOffer: jest.fn(),
+    endSummerOff: jest.fn(),
+  };
 
   beforeEach(async () => {
     billingService = {
@@ -18,7 +26,11 @@ describe('BillingController', () => {
 
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [BillingController],
-      providers: [{ provide: BillingService, useValue: billingService }],
+      providers: [
+        { provide: BillingService, useValue: billingService },
+        { provide: PlanChangeService, useValue: plan },
+        { provide: FreeMonthsService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<BillingController>(BillingController);
@@ -200,5 +212,28 @@ describe('BillingController', () => {
       }),
     ).rejects.toThrow('cancel_url must be a Frapp dashboard address.');
     expect(billingService.createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('passes on what was said only when the offer replaced a cancel', async () => {
+    const canceling = {
+      offer: 'half_off' as const,
+      while_canceling: true,
+      comment: 'A budget',
+    };
+    await controller.takeOffer('ch-1', canceling);
+    await controller.takeOffer('ch-1', { offer: 'summer_off' });
+    expect(plan.takeOffer.mock.calls).toEqual([
+      ['ch-1', 'half_off', canceling],
+      ['ch-1', 'summer_off', undefined],
+    ]);
+  });
+
+  it('pays today only when the officer said so', async () => {
+    await controller.endSummerOff('ch-1', {});
+    await controller.endSummerOff('ch-1', { pay_today: true });
+    expect(plan.endSummerOff.mock.calls).toEqual([
+      ['ch-1', false],
+      ['ch-1', true],
+    ]);
   });
 });

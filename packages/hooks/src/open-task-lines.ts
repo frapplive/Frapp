@@ -12,7 +12,11 @@ import { formatDueLabel, formatPoints } from "@repo/formatting";
 import type { OpenTask } from "./use-open-tasks";
 import {
   DEFAULT_POINT_WORDS,
+  NO_BASE_ROLE_ENTRY,
+  NO_BASE_ROLE_LABEL,
   openTaskScopeLabel,
+  taskWhoAdded,
+  taskWhoOf,
   type PointWords,
 } from "@repo/validation";
 
@@ -63,12 +67,25 @@ export function openTaskLine(
 
 /**
  * Who may claim it, in full, for its screen: "Anyone in the chapter",
- * "Someone in Philanthropy Committee", "One of Sam, Alex and 3 others".
+ * "Someone in Philanthropy Committee", "One of Sam, Alex and 3 others", or
+ * the chapter with whom it adds, "Anyone in the chapter, Alumni" (#8816;
+ * a role `roleNameOf` has no name for goes unsaid).
  */
 export function openTaskWho(
   posting: OpenTask,
   nameOf: (userId: string) => string,
+  roleNameOf: (roleId: string) => string | null = () => null,
 ): string {
+  const who = taskWhoOf(posting);
+  const added =
+    who?.kind === "someone" && who.target.kind === "chapter"
+      ? taskWhoAdded(who.target).flatMap(
+          (entry) =>
+            (entry === NO_BASE_ROLE_ENTRY
+              ? NO_BASE_ROLE_LABEL
+              : roleNameOf(entry)) ?? [],
+        )
+      : [];
   return openTaskScopeLabel(
     posting,
     posting.scope === "people"
@@ -76,6 +93,7 @@ export function openTaskWho(
           (userId) => nameOf(userId).split(/\s+/)[0] ?? nameOf(userId),
         )
       : undefined,
+    added,
   );
 }
 

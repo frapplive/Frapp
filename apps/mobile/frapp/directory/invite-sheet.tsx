@@ -253,6 +253,7 @@ function JoinsAsList({
           {roles.bases.map((choice) => (
             <Radio
               key={choice.id}
+              track="Invite: base role"
               checked={joinsAs.base === choice.name}
               onPick={() => joinsAs.setBase(choice.name)}
             >

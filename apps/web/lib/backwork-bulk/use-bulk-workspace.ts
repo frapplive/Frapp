@@ -19,10 +19,9 @@ import {
 import { toast } from "@/lib/hooks/use-toast";
 import type { CollectedFiles } from "@/lib/bulk-upload/collect-files";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
-import { EMPTY_FIELDS, type BulkFields } from "./fields";
+import { EMPTY_FIELDS, nextDocumentFields, type BulkFields } from "./fields";
 import type { BoxesByPage } from "./geometry";
 import { mustFlatten } from "./finish";
-import { documentFields, takeStagedBulkUpload } from "./handoff";
 import { getBulkSession } from "./session";
 import { useSuggestedBoxes } from "./use-suggested-boxes";
 
@@ -81,9 +80,7 @@ export function useBulkWorkspace({
   const [formFor, setFormFor] = useState<string | null>(null);
   if (current && formFor !== current.id) {
     setFormFor(current.id);
-    // A Student Copy sent from the one-file sheet keeps what was typed there
-    // over the batch's sticky fields (`handoff.ts`).
-    setFields(documentFields(sticky, current.file));
+    setFields(nextDocumentFields(sticky, current.file.name));
     setBoxes({});
   }
 
@@ -162,13 +159,6 @@ export function useBulkWorkspace({
     },
     [queue],
   );
-
-  // Files dropped or picked on `/backwork` (`handoff.ts`). Taken once, so a
-  // remount (Strict Mode, coming back later) doesn't queue them twice.
-  useEffect(() => {
-    const staged = takeStagedBulkUpload();
-    if (staged) addCollected(staged);
-  }, [addCollected]);
 
   const loadPreview = useCallback(
     async (page: number) => {

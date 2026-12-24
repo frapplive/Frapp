@@ -152,10 +152,8 @@ export class AttendanceController {
   // id, the clock, and the signing secret. Beyond being the honest verb, it
   // keeps the host screen's requests on the read throttle bucket (100/60s)
   // instead of the write bucket (30/60s), which an officer running check-in
-  // also needs for everything else they are doing. The screen asks about once
-  // per 30s rotation, again each time it regains focus, and every 10s only
-  // while a request is failing in a way that may clear (`useMintCheckInToken`
-  // in `@repo/hooks`).
+  // also needs for everything else they are doing. No screen
+  // in the new look asks for one; phones already shipped do.
   @Get('check-in-token')
   @UseGuards(PermissionsGuard)
   @RequirePermissions(SystemPermissions.EVENTS_UPDATE)

@@ -1,3 +1,6 @@
+import type { RoleArea } from '@repo/validation';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
+import { inclusionCases } from '#test/helpers/inclusion-cases.fixture';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { StudySession } from '#domain/entities/study.entity';
 import {
@@ -122,13 +125,13 @@ class SessionTable implements IStudySessionRepository {
 
 describe('StudyTimerService', () => {
   let table: SessionTable;
-  let rbac: { isAlumni: jest.Mock; memberHasAnyPermission: jest.Mock };
+  let rbac: { isIncluded: jest.Mock; memberHasAnyPermission: jest.Mock };
   let timer: StudyTimerService;
 
   beforeEach(() => {
     table = new SessionTable();
     rbac = {
-      isAlumni: jest.fn().mockResolvedValue(false),
+      isIncluded: jest.fn().mockResolvedValue(true),
       memberHasAnyPermission: jest.fn(
         (_chapter: string, userId: string, permissions: string[]) =>
           Promise.resolve(
@@ -189,14 +192,34 @@ describe('StudyTimerService', () => {
       });
     });
 
-    it('refuses an alumnus', async () => {
-      rbac.isAlumni.mockResolvedValue(true);
+    it('refuses someone their roles leave out of study hours', async () => {
+      rbac.isIncluded.mockResolvedValue(false);
 
       await expect(timer.start(MEMBER, CHAPTER, after(0))).rejects.toThrow(
-        new NotAllowedError('Alumni keep no study hours.'),
+        new NotAllowedError("You're not included in study hours."),
+      );
+      expect(rbac.isIncluded).toHaveBeenCalledWith(
+        CHAPTER,
+        MEMBER,
+        'study_hours',
       );
       expect(table.rows).toHaveLength(0);
     });
+
+    it.each(inclusionCases('study_hours'))(
+      'reads $who as able to start: $included',
+      async ({ roles, roleIds, included }) => {
+        const inclusions = new RoleInclusions(roles);
+        rbac.isIncluded.mockImplementation(
+          async (_chapter: string, _user: string, area: RoleArea) =>
+            inclusions.includes(area, roleIds),
+        );
+        const start = timer.start(MEMBER, CHAPTER, after(0));
+        if (included) await start;
+        else await expect(start).rejects.toThrow(NotAllowedError);
+        expect(table.rows).toHaveLength(included ? 1 : 0);
+      },
+    );
 
     it('passes on a failure that is not a second start', async () => {
       jest

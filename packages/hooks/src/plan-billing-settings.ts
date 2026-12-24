@@ -5,25 +5,34 @@ import { MODULE_CATALOG } from "@repo/org-archetypes";
 import { formatDay } from "@repo/formatting";
 import {
   BILLING_NOTICE_TITLES,
+  BILLING_PLANS,
   can,
+  dollars,
   FOUNDING_CHAPTER_COUNT,
-  FRAPP_PRO_PRICES,
+  halfOffMonthCents,
   isBetaOffModule,
   isSubscriptionStatus,
+  planPrice,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type ChapterBillingStart,
+  type PlanCancelReason,
+  type PlanOffer,
   type StatusSymbolName,
   type SubscriptionStatus,
+  type SummerOffState,
 } from "@repo/validation";
 import { billingReturnUrl } from "./billing-paths";
 import { errorCopy } from "./error-copy";
 import { MODULE_HOMES } from "./settings-search";
 import {
   useBillingStatus,
+  useChangePlan,
   useCreateCheckout,
   useCreatePortal,
   useSetBillingInterval,
+  type PlanChange,
 } from "./use-billing";
 import { useCurrentChapter } from "./use-chapters";
 import { useCurrentUser, useMyPermissions } from "./use-user";
@@ -51,28 +60,31 @@ export const PLAN_BILLING_WORDS = {
   cantOpen: "Your role can't open the chapter's plan and billing.",
   loading: "Loading the plan",
   loadFailed: "The plan didn't load",
-  pro: "Frapp Pro",
+  pro: BILLING_PLANS.pro.name,
   /** The phone names no plan: Apple was told so in review. */
-  proOnPhone: "Frapp",
+  nameOnPhone: "Frapp",
   noSubscription: "No subscription",
   subscription: "Subscription",
   founding: (number: number) =>
     `Founding chapter, ${number} of ${FOUNDING_CHAPTER_COUNT}`,
-  firstDays: "First 30 days",
   freeUntil: (day: string) => `Free until ${day}`,
   /** The phone's, which has no Add card beside it to say so. */
   freeNoCard: (day: string) => `Free until ${day} · no card added`,
   freeEnded: (day: string) => `Free period ended ${day}`,
   nothingToPay: "Nothing to pay",
-  /** What a plan costs, whole dollars: "$39". */
-  price: (interval: BillingInterval) =>
-    `$${FRAPP_PRO_PRICES[interval].cents / 100}`,
-  paid: { month: "Frapp Pro, monthly", year: "Frapp Pro, yearly" },
+  halfPrice: (plan: BillingPlan) => dollars(halfOffMonthCents(plan)),
+  paid: (plan: BillingPlan, interval: BillingInterval) =>
+    `${BILLING_PLANS[plan].name}, ${interval === "month" ? "monthly" : "yearly"}`,
   charge: (price: string, day: string) => `${price} on ${day}`,
+  /** "$19.50 on November 1, then $39". */
+  thenPrice: (first: string, price: string) => `${first}, then ${price}`,
   firstChargeOn: (day: string, price: string) =>
     `First charge ${day} · ${price}`,
   /** The phone's line for a plan that goes on, with no price. */
   renews: (day: string) => `Renews ${day}`,
+  /** The same in May, when the summer off can be taken on the web. */
+  renewsOrSummerOff: (day: string, back: string) =>
+    `Renews ${day}, or ${back} with the summer off`,
   ends: (day: string) => `Frapp ends ${day}`,
   cardFailed: BILLING_NOTICE_TITLES.card_failed,
   chatOnlySince: (day: string | null) =>
@@ -85,11 +97,22 @@ export const PLAN_BILLING_WORDS = {
   firstChargeValue: (day: string, price: string) => `${day} · ${price}`,
   today: "Today",
   pay: "Pay",
-  payChoice: {
-    month: "Monthly",
-    year: `Yearly, $${FRAPP_PRO_PRICES.year.cents / 100}`,
-  },
+  payChoice: (plan: BillingPlan, interval: BillingInterval) =>
+    interval === "month" ? "Monthly" : `Yearly, ${planPrice(plan, "year")}`,
   receipts: "Receipts",
+  summerOff: "Summer off",
+  summerOffFrom: (day: string) => `Summer off from ${day}`,
+  summerOffer: (from: string, charge: string) =>
+    `Chat only from ${from} · ${charge}`,
+  back: (day: string) => `Back ${day}`,
+  backAt: (day: string, price: string) => `Back ${day} · ${price} a month`,
+  takeSummerOff: "Take summer off",
+  undo: "Undo",
+  comeBack: "Come back now",
+  comeBackAsk: "Come back now?",
+  chargedToday: (price: string) => `${price} is charged today.`,
+  payNow: (price: string) => `Pay ${price}`,
+  changeFailed: "Couldn't change the plan",
   cancelPlan: "Cancel plan",
   statusReadFailed: "Couldn't load this chapter's Stripe details.",
   retry: "Retry",
@@ -112,9 +135,30 @@ export const PLAN_BILLING_WORDS = {
   contactValue: (name: string, role: string) => `${name} · ${role}`,
   more: "More",
   modules: (count: number) => `${count} modules`,
-  closeBefore: "To close the chapter for good, write to",
+  closeBefore: (council: boolean) =>
+    `To close the ${council ? "council" : "chapter"} for good, write to`,
   /** The phone's one row in place of every Stripe control. */
   manageOnWebMeta: "Plan changes are made on the web dashboard.",
+} as const;
+
+/** The one screen a plan is canceled on, web only. */
+export const CANCEL_PLAN_WORDS = {
+  title: (chapter: string) => `Cancel ${chapter}'s plan?`,
+  paidThrough: (day: string) => `Paid through ${day}.`,
+  freeUntil: (day: string) => `Free until ${day}.`,
+  endsToday: "Ends today.",
+  reason: "What's the reason?",
+  optional: "Optional",
+  reasons: {
+    too_expensive: "Too expensive",
+    not_using: "Not using it enough",
+    missing_something: "Missing something",
+    switching: "Switching apps",
+  } satisfies Record<PlanCancelReason, string>,
+  missing: "What's missing?",
+  offer: { half_off: "Half off one month", summer_off: "Summer off" },
+  take: { half_off: "Take half off", summer_off: "Take summer off" },
+  failed: "Couldn't cancel the plan",
 } as const;
 
 export const PLAN_MATRIX_WORDS = {
@@ -126,10 +170,17 @@ export const PLAN_MATRIX_WORDS = {
   notIncluded: (column: string) => `Not included in ${column}`,
 } as const;
 
-/** The plan the chapter is on: Frapp Pro only while it holds the subscription. */
-export function planName(status: SubscriptionStatus | null): string {
-  if (status === "active" || status === "past_due")
-    return PLAN_BILLING_WORDS.pro;
+/** The plan's own name, which the phone (`priced` false) never says. */
+const nameOf = (plan: BillingPlan, priced: boolean): string =>
+  priced ? BILLING_PLANS[plan].name : PLAN_BILLING_WORDS.nameOnPhone;
+
+/** The plan the chapter is on, named only while it holds the subscription. */
+export function planName(
+  status: SubscriptionStatus | null,
+  plan: BillingPlan = "pro",
+  priced = true,
+): string {
+  if (status === "active" || status === "past_due") return nameOf(plan, priced);
   if (status === "incomplete" || status === "canceled")
     return PLAN_BILLING_WORDS.noSubscription;
   return PLAN_BILLING_WORDS.subscription;
@@ -176,6 +227,8 @@ export function subscriptionStatusSymbol(
 
 /** What the chapter's subscription says, off `/v1/billing/status`. */
 export type PlanTerms = {
+  /** Which plan it pays for; an older API sold only one and doesn't say. */
+  plan?: BillingPlan;
   subscription_id?: string | null;
   billing_start?: ChapterBillingStart | null;
   founding_number?: number | null;
@@ -188,7 +241,22 @@ export type PlanTerms = {
   ends_on?: string | null;
   /** The day an unpaid chapter goes chat only; `null` while it owes nothing. */
   works_until?: string | null;
+  /** The next charge is half price. */
+  half_off_next?: boolean;
+  summer_off?: {
+    state: SummerOffState;
+    from: string;
+    back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after?: boolean;
+  } | null;
+  offer?: PlanOffer | null;
+  /** The last day if it were canceled now; `null` when that is today. */
+  cancel_ends_on?: string | null;
 };
+
+const planOf = (terms: PlanTerms | undefined): BillingPlan =>
+  terms?.plan ?? "pro";
 
 /** Whether the chapter is chat only and since when, off its own record. */
 export type ChatOnly = { chatOnly: boolean; since: string | null };
@@ -196,7 +264,8 @@ export type ChatOnly = { chatOnly: boolean; since: string | null };
 const NOT_CHAT_ONLY: ChatOnly = { chatOnly: false, since: null };
 
 /**
- * How the plan reads (#8877): that the chapter is chat only, what it owes and
+ * How the plan reads (#8877): that the chapter has the summer off, that it
+ * is chat only, what it owes and
  * its last day, the day a canceled plan ends, the days it
  * started with while it has them, what it pays and when, or nothing to pay.
  * The phone's lines (`priced` false) leave out the plan's name and its price.
@@ -209,6 +278,17 @@ export function planLines(
   now: Date = new Date(),
   { chatOnly, since }: ChatOnly = NOT_CHAT_ONLY,
 ): { name: string; meta?: string } | null {
+  const summer = terms?.summer_off;
+  const back = formatDay(summer?.back_on, now);
+  if (summer?.state === "on" && back) {
+    return {
+      name: PLAN_BILLING_WORDS.summerOff,
+      meta:
+        priced && !summer.free_after
+          ? PLAN_BILLING_WORDS.backAt(back, monthlyPrice(terms))
+          : PLAN_BILLING_WORDS.back(back),
+    };
+  }
   if (chatOnly) {
     return {
       name: PLAN_BILLING_WORDS.chatOnlySince(formatDay(since, now)),
@@ -236,14 +316,15 @@ export function planLines(
   }
 
   const interval = terms.billing_interval ?? "month";
-  const price = PLAN_BILLING_WORDS.price(interval);
+  const plan = planOf(terms);
+  const price = planPrice(plan, interval);
   const next = formatDay(terms.next_charge_on, now);
   if (pending && last) {
     return {
       name:
         terms.billing_start === "founding" && terms.founding_number
           ? PLAN_BILLING_WORDS.founding(terms.founding_number)
-          : PLAN_BILLING_WORDS.firstDays,
+          : nameOf(plan, priced),
       meta:
         priced && terms.card_on_file && next
           ? PLAN_BILLING_WORDS.firstChargeOn(next, price)
@@ -255,20 +336,127 @@ export function planLines(
 
   if (!terms.subscription_id) {
     return {
-      name: PLAN_BILLING_WORDS.pro,
+      name: nameOf(plan, priced),
       meta: PLAN_BILLING_WORDS.nothingToPay,
     };
   }
   if (!next) return null;
-  return priced
-    ? {
-        name: PLAN_BILLING_WORDS.paid[interval],
-        meta: PLAN_BILLING_WORDS.charge(price, next),
-      }
-    : {
-        name: PLAN_BILLING_WORDS.proOnPhone,
-        meta: PLAN_BILLING_WORDS.renews(next),
-      };
+  if (priced) {
+    return {
+      name: PLAN_BILLING_WORDS.paid(plan, interval),
+      meta: nextCharge(terms, next),
+    };
+  }
+  const from = summer?.state === "taken" ? formatDay(summer.from, now) : null;
+  return {
+    name: PLAN_BILLING_WORDS.nameOnPhone,
+    meta: from
+      ? PLAN_BILLING_WORDS.summerOffFrom(from)
+      : summer?.state === "open" && back
+        ? PLAN_BILLING_WORDS.renewsOrSummerOff(next, back)
+        : PLAN_BILLING_WORDS.renews(next),
+  };
+}
+
+/** What a monthly plan's next charge is, and what follows a half price one. */
+function monthlyPrice(terms: PlanTerms | undefined): string {
+  const plan = planOf(terms);
+  const price = planPrice(plan, "month");
+  return terms?.half_off_next
+    ? PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.halfPrice(plan), price)
+    : price;
+}
+
+/** "$39 on November 1", or "$19.50 on November 1, then $39". */
+function nextCharge(terms: PlanTerms, day: string): string {
+  const plan = planOf(terms);
+  const price = planPrice(plan, terms.billing_interval ?? "month");
+  return terms.half_off_next && terms.billing_interval !== "year"
+    ? PLAN_BILLING_WORDS.thenPrice(
+        PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice(plan), day),
+        price,
+      )
+    : PLAN_BILLING_WORDS.charge(price, day);
+}
+
+export type SummerRow = {
+  /** Already taken, which everyone who sees the plan reads. */
+  taken: boolean;
+  title: string;
+  meta: string;
+  label: string;
+  change: PlanChange;
+};
+
+/**
+ * The summer off's own row, web only: to take while it is open, to undo until
+ * it begins. Once it has, the plan's row says so instead.
+ */
+export function summerRow(
+  terms: PlanTerms | undefined,
+  now: Date = new Date(),
+): SummerRow | null {
+  const summer = terms?.summer_off;
+  const from = formatDay(summer?.from, now);
+  const back = formatDay(summer?.back_on, now);
+  if (!terms || !summer || !from || !back) return null;
+  if (summer.state === "open") {
+    return {
+      taken: false,
+      title: PLAN_BILLING_WORDS.summerOff,
+      meta: PLAN_BILLING_WORDS.summerOffer(from, nextCharge(terms, back)),
+      label: PLAN_BILLING_WORDS.takeSummerOff,
+      change: { change: "take_offer", offer: "summer_off" },
+    };
+  }
+  if (summer.state === "taken") {
+    return {
+      taken: true,
+      title: PLAN_BILLING_WORDS.summerOffFrom(from),
+      meta: PLAN_BILLING_WORDS.back(back),
+      label: PLAN_BILLING_WORDS.undo,
+      change: { change: "end_summer_off" },
+    };
+  }
+  return null;
+}
+
+/** What the cancel screen says: when the plan would end, and the offer. */
+export function cancelPlanLines(
+  terms: PlanTerms | undefined,
+  now: Date = new Date(),
+): {
+  ends: string;
+  offer: { kind: PlanOffer; title: string; meta: string; take: string } | null;
+} {
+  const last = formatDay(terms?.cancel_ends_on, now);
+  const next = formatDay(terms?.next_charge_on, now);
+  const kind = terms?.offer ?? null;
+  const summer = summerRow(terms, now);
+  const plan = planOf(terms);
+  const price = planPrice(plan, "month");
+  const meta =
+    kind === "summer_off"
+      ? summer?.meta
+      : kind === "half_off" && next
+        ? `${PLAN_BILLING_WORDS.thenPrice(PLAN_BILLING_WORDS.charge(PLAN_BILLING_WORDS.halfPrice(plan), next), price)} a month`
+        : undefined;
+  return {
+    ends: !last
+      ? CANCEL_PLAN_WORDS.endsToday
+      : terms?.first_charge_pending
+        ? CANCEL_PLAN_WORDS.freeUntil(last)
+        : CANCEL_PLAN_WORDS.paidThrough(last),
+    offer:
+      kind && meta
+        ? {
+            kind,
+            title: CANCEL_PLAN_WORDS.offer[kind],
+            meta,
+            take: CANCEL_PLAN_WORDS.take[kind],
+          }
+        : null,
+  };
 }
 
 /** Where in Stripe a press goes: its checkout, or its portal on one task. */
@@ -277,8 +465,15 @@ export type StripeHandoff =
   | { to: "portal"; flow?: BillingPortalFlow };
 
 export type PlanAction = {
-  /** Checkout asks how to pay first, so the page adds the interval. */
-  to: { to: "checkout" } | Extract<StripeHandoff, { to: "portal" }>;
+  /**
+   * Checkout asks how to pay first, so the page adds the interval. Keeping a
+   * canceled plan is Frapp's own press, and coming back early asks first.
+   */
+  to:
+    | { to: "checkout" }
+    | Extract<StripeHandoff, { to: "portal" }>
+    | { to: "keep" }
+    | { to: "come_back"; free: boolean };
   label: string;
   main: boolean;
   /** What a viewer without `billing:manage` reads; `null` where nothing is blocked. */
@@ -333,7 +528,21 @@ export function planAction(
     return portal(label, "update_card", { main: true, ask });
   }
   if (!terms) return null;
-  if (terms.ends_on) return portal(PLAN_BILLING_WORDS.keepPlan);
+  const own = (to: PlanAction["to"], label: string): PlanAction => ({
+    to,
+    label,
+    main: false,
+    ask: null,
+  });
+  if (terms.ends_on) return own({ to: "keep" }, PLAN_BILLING_WORDS.keepPlan);
+  if (terms.summer_off?.state === "on") {
+    return own(
+      { to: "come_back", free: Boolean(terms.summer_off.free_after) },
+      PLAN_BILLING_WORDS.comeBack,
+    );
+  }
+  // Going yearly charges at once, which a summer off just put away.
+  if (terms.summer_off?.state === "taken") return null;
   if (needsCard) {
     return portal(PLAN_BILLING_WORDS.addCard, "update_card", { main: true });
   }
@@ -357,7 +566,7 @@ export function firstCharge(
     status === "active" ? formatDay(terms?.next_charge_on, now) : null;
   return PLAN_BILLING_WORDS.firstChargeValue(
     later ?? PLAN_BILLING_WORDS.today,
-    PLAN_BILLING_WORDS.price(interval),
+    planPrice(planOf(terms), interval),
   );
 }
 
@@ -448,9 +657,11 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
 
   const data = chapter.data as
     | {
+        name?: string;
         subscription_status?: unknown;
         chat_only?: boolean;
         chat_only_since?: string | null;
+        kind?: string;
       }
     | undefined;
   const status = isSubscriptionStatus(data?.subscription_status)
@@ -498,7 +709,10 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
     canManage: can("billing:manage", permissions),
     permissionsKnown: permissionsRead.isSuccess,
     isOffline,
-    name: lines?.name ?? planName(status),
+    chapterName: data?.name ?? null,
+    /** Its plan has no table of modules: those are a chapter's. */
+    council: data?.kind === "council",
+    name: lines?.name ?? planName(status, planOf(terms), priced),
     meta: lines ? lines.meta : subscriptionStatusLabel(shownStatus),
     contact: contact
       ? PLAN_BILLING_WORDS.contactValue(contact.name, contact.role)
@@ -526,6 +740,17 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
       Boolean(billingData?.stripe_customer_id) &&
       terms !== undefined &&
       !terms.first_charge_pending,
+    /** The summer off, to take or undo. */
+    summer: summerRow(terms),
+    /** What coming back during the summer off charges that day. */
+    comeBackPrice: terms?.half_off_next
+      ? PLAN_BILLING_WORDS.halfPrice(planOf(terms))
+      : planPrice(planOf(terms), "month"),
+    /** What each way to pay says. */
+    payChoice: (interval: BillingInterval) =>
+      PLAN_BILLING_WORDS.payChoice(planOf(terms), interval),
+    /** What the cancel screen says. */
+    cancel: cancelPlanLines(terms),
     /** Nothing to cancel until there is a card to charge. */
     canCancel:
       (status === "active" || status === "past_due") &&
@@ -621,6 +846,30 @@ export function useBillingInterval(saved: BillingInterval | null) {
         return null;
       } catch (error) {
         return `${PLAN_BILLING_WORDS.intervalFailed}. ${errorCopy(error, PLAN_BILLING_WORDS.tryAgain)}`;
+      }
+    },
+  };
+}
+
+/**
+ * Canceling, keeping the plan, the offer and the summer off, web only. Each
+ * resolves to the toast's line when it couldn't be done.
+ */
+export function usePlanChange() {
+  const save = useChangePlan();
+  return {
+    /** The one on its way, so its own button waits and the others hold. */
+    pending: save.isPending ? save.variables.change : null,
+    async make(change: PlanChange): Promise<string | null> {
+      try {
+        await save.mutateAsync(change);
+        return null;
+      } catch (error) {
+        const failed =
+          change.change === "cancel"
+            ? CANCEL_PLAN_WORDS.failed
+            : PLAN_BILLING_WORDS.changeFailed;
+        return `${failed}. ${errorCopy(error, PLAN_BILLING_WORDS.tryAgain)}`;
       }
     },
   };

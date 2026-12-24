@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useClientScopeIfAny } from "./use-frapp-client";
 
 /**
@@ -21,17 +14,11 @@ import { useClientScopeIfAny } from "./use-frapp-client";
  * Gmail keeps a compose window and the chat's + card keeps each form's draft
  * per channel (`use-plus-drafts.ts`, #3983).
  *
- * Two things are kept, apart:
- *
- * - **The draft**, by form (`useKeptFormDraft`): the fields, owned and
- *   written by the form. Saving or an explicit discard (Cancel, Discard) drops
- *   it; going back, Escape or leaving the page keep it. While a save is in
- *   flight it is held out of the store, so a member who leaves and comes back
- *   before it lands can't send it twice.
- * - **The open panel**, by page (`useKeptPanel`): whether the page had its
- *   form open when it was left. Closing the form from inside the page forgets
- *   it, so only a page that was left with a form open reopens it on return,
- *   and only while that form still holds a draft.
+ * The draft is kept by form (`useKeptFormDraft`): the fields, owned and
+ * written by the form. Saving or an explicit discard (Cancel, Discard) drops
+ * it; going back, Escape or leaving the page keep it. While a save is in
+ * flight it is held out of the store, so a member who leaves and comes back
+ * before it lands can't send it twice.
  *
  * In memory, for the life of the tab: a draft can hold a picked file, which no
  * storage can keep, and a reload is a deliberate fresh start. Keys carry the
@@ -40,7 +27,6 @@ import { useClientScopeIfAny } from "./use-frapp-client";
  * either changes.
  */
 const drafts = new Map<string, unknown>();
-const panels = new Map<string, unknown>();
 
 /** One member's key in one chapter, for anything kept in memory. */
 export function keptKey(
@@ -71,54 +57,6 @@ export function dropKeptDraft(key: string): void {
   drafts.delete(key);
 }
 
-export function readKeptPanel<T>(key: string): T | undefined {
-  return panels.get(key) as T | undefined;
-}
-
-/** The form a page has open, or `null` once it closes from inside the page. */
-export function writeKeptPanel(key: string, value: unknown): void {
-  if (value === null || value === undefined) panels.delete(key);
-  else panels.set(key, value);
-}
-
-/**
- * Saves in flight, by key: what each `hold()` took out of the store, until its
- * save lands or fails. A form that mounts on the same key mid-save (a phone
- * sheet mounted per open, #5086) opens on it rather than blank, and waits for
- * the outcome with the form that sent it instead of offering it again. A form
- * whose save is a `mutate` callback can't settle it once it has gone, so its
- * entry stays until a sign-out or chapter switch; only forms whose saves are
- * awaited wait on an entry, so nothing waits on one of those.
- */
-const sends = new Map<string, unknown>();
-const sendOutcomes = new Map<string, "landed" | "failed">();
-const sendListeners = new Set<() => void>();
-
-function startSend(key: string, value: unknown): void {
-  sends.set(key, value);
-  sendOutcomes.delete(key);
-  sendListeners.forEach((listener) => listener());
-}
-
-function endSend(key: string, outcome: "landed" | "failed"): void {
-  if (!sends.has(key)) return;
-  sends.delete(key);
-  sendOutcomes.set(key, outcome);
-  sendListeners.forEach((listener) => listener());
-}
-
-function subscribeSends(listener: () => void): () => void {
-  sendListeners.add(listener);
-  return () => {
-    sendListeners.delete(listener);
-  };
-}
-
-/** What a save in flight on `key` sent, or `undefined` when none is out. */
-export function readKeptSend<T>(key: string): T | undefined {
-  return sends.get(key) as T | undefined;
-}
-
 /**
  * Told when every draft goes at once, so a reader that shows which drafts
  * are kept (the chat plus's Draft marks, `create-drafts.ts`) shows none, and
@@ -139,26 +77,20 @@ export function onDropAllKeptDrafts(listener: () => void): () => void {
  */
 export function dropAllKeptDrafts(): void {
   drafts.clear();
-  panels.clear();
-  sends.clear();
-  sendOutcomes.clear();
   dropAllListeners.forEach((listener) => listener());
 }
 
 /**
- * The keys for one form and one page for the signed-in user in the active
- * chapter. `form` names the form and, for an edit, its record
- * (`event-edit:<id>`); `page` names the page (`events`).
+ * The keys for one form for the signed-in user in the active chapter.
+ * `form` names the form and, for an edit, its record (`event-edit:<id>`).
  */
 export function useKeptDraftKeys(): {
   draft: (form: string) => string;
-  panel: (page: string) => string;
 } {
   const { userId, chapterId } = useClientScopeIfAny();
   return useMemo(
     () => ({
       draft: (form: string) => keptKey(userId, chapterId, `draft:${form}`),
-      panel: (page: string) => keptKey(userId, chapterId, `panel:${page}`),
     }),
     [userId, chapterId],
   );
@@ -184,14 +116,6 @@ export function useKeptDraftKeys(): {
  *
  * `form` is `null` for a use that keeps nothing (the same form opened from
  * chat, which keeps its own drafts per channel).
- *
- * A form that mounted on another form's save in flight (`readKeptSend`, with
- * `adoptsSend`) keeps nothing while that save is out and reports
- * `sendingElsewhere`, so it can lock as the form that sent it did. If the save
- * fails, the draft is back in the store and this form, already showing it,
- * keeps it from then on; if it lands, what it shows is no longer a draft and
- * `landedElsewhere` turns true. A form that has gone calls `settleGone` for
- * a save it sent, so a form waiting on it hears the outcome.
  */
 export function useKeptFormDraft<T>(
   form: string | null,
@@ -202,8 +126,6 @@ export function useKeptFormDraft<T>(
     signature?: string;
     /** The form mounted on a kept draft it read itself. */
     restoredAtMount?: boolean;
-    /** What it mounted on was another form's save in flight (`readKeptSend`). */
-    adoptsSend?: boolean;
   },
 ): {
   /** The kept draft to open on, if there is one. Call it where the form fills on open. */
@@ -220,15 +142,6 @@ export function useKeptFormDraft<T>(
   hold: () => void;
   /** The save failed: keep what the form holds again. */
   release: () => void;
-  /**
-   * The form has gone and its save settled: end the hold without touching the
-   * store, which a later form may have written since.
-   */
-  settleGone: (outcome: "landed" | "failed") => void;
-  /** The save this form opened on is still out (`adoptsSend`). */
-  sendingElsewhere: boolean;
-  /** The save this form opened on landed: what it shows has been sent. */
-  landedElsewhere: boolean;
 } {
   const keys = useKeptDraftKeys();
   const key = form === null ? null : keys.draft(form);
@@ -262,32 +175,6 @@ export function useKeptFormDraft<T>(
   // until its fill lands; writing that would put a stale draft back.
   const writingTo = useRef<string | null>(null);
 
-  // Waiting on the save it opened on, if any, until that save settles. The
-  // key is the one it opened on: a form whose name changes mid-save (Mark
-  // done's goes once its task reads done, which an optimistic write sets
-  // before the save lands) still hears that save's outcome.
-  const [waitKey] = useState(() =>
-    options?.adoptsSend === true && key !== null ? key : null,
-  );
-  const [waiting, setWaiting] = useState(() => waitKey !== null);
-  const [landedElsewhere, setLandedElsewhere] = useState(false);
-  const sendOut = useSyncExternalStore(
-    subscribeSends,
-    () => waitKey !== null && sends.has(waitKey),
-    () => false,
-  );
-  if (waiting && !sendOut) {
-    setWaiting(false);
-    if (waitKey !== null && sendOutcomes.get(waitKey) === "landed") {
-      // Sent: what the form shows is no longer a draft.
-      setLandedElsewhere(true);
-      setRestored(false);
-    }
-    // Failed: the draft is back in the store, and this form, showing it,
-    // keeps it from here on.
-  }
-  const rebasedOnLanding = useRef(false);
-
   const take = useCallback((): T | undefined => {
     settle();
     if (key === null) {
@@ -317,26 +204,19 @@ export function useKeptFormDraft<T>(
       baseline.current = signature;
       return;
     }
-    if (waiting) return;
-    if (landedElsewhere && !rebasedOnLanding.current) {
-      rebasedOnLanding.current = true;
-      baseline.current = signature;
-      return;
-    }
     if (held.current?.key === key) return;
     if (restoredRef.current || signature !== baseline.current) {
       writeKeptDraft(key, latest.current);
     } else {
       dropKeptDraft(key);
     }
-  }, [open, key, settles, signature, whole, waiting, landedElsewhere]);
+  }, [open, key, settles, signature, whole]);
 
   // Each settles the key it was made for: a save's outcome lands on the form
   // it was sent from, even when this one has turned into another since.
   const drop = useCallback(() => {
     if (key !== null && held.current?.key === key) {
       held.current = null;
-      endSend(key, "landed");
     }
     if (key !== null) dropKeptDraft(key);
     if (writingTo.current === key || writingTo.current === null) {
@@ -347,7 +227,6 @@ export function useKeptFormDraft<T>(
     if (key !== null) dropKeptDraft(key);
     if (key !== null && held.current?.key === key) {
       held.current = null;
-      endSend(key, "landed");
     }
     setRestored(false);
     settle();
@@ -356,7 +235,6 @@ export function useKeptFormDraft<T>(
     if (key === null) return;
     held.current = { key, value: latest.current };
     dropKeptDraft(key);
-    startSend(key, latest.current);
   }, [key]);
   // Written even after the form has gone: a save that fails once the member
   // has left keeps their work for when they come back. What the form shows
@@ -368,15 +246,7 @@ export function useKeptFormDraft<T>(
     const stillThatForm =
       writingTo.current === key || writingTo.current === null;
     writeKeptDraft(key, stillThatForm ? latest.current : sent.value);
-    endSend(key, "failed");
   }, [key]);
-  const settleGone = useCallback((outcome: "landed" | "failed") => {
-    const sent = held.current;
-    if (sent === null) return;
-    held.current = null;
-    endSend(sent.key, outcome);
-  }, []);
-  const sendingElsewhere = waiting && sendOut;
 
   return useMemo(
     () => ({
@@ -387,22 +257,8 @@ export function useKeptFormDraft<T>(
       rebase: settle,
       hold,
       release,
-      settleGone,
-      sendingElsewhere,
-      landedElsewhere,
     }),
-    [
-      take,
-      restored,
-      drop,
-      discard,
-      settle,
-      hold,
-      release,
-      settleGone,
-      sendingElsewhere,
-      landedElsewhere,
-    ],
+    [take, restored, drop, discard, settle, hold, release],
   );
 }
 
@@ -412,45 +268,4 @@ function safeSignature(value: unknown): string {
   } catch {
     return "";
   }
-}
-
-/**
- * A page's side: reopen its form on return when the page was left with that
- * form open and the form still holds a draft (#4593). Closing the form from
- * inside the page forgets it, so the next visit is the page.
- *
- * `ready` holds the reopen until the page could open the form itself: the
- * member still may (a permission that loaded), and the subscription gate lets
- * the form open. Until then the "left open" mark stays.
- */
-export function useKeptPanel({
-  page,
-  form,
-  open,
-  setOpen,
-  ready = true,
-}: {
-  page: string;
-  form: string;
-  open: boolean;
-  setOpen: (open: boolean) => void;
-  ready?: boolean;
-}): void {
-  const keys = useKeptDraftKeys();
-  const panelKey = keys.panel(page);
-  const draftKey = keys.draft(form);
-  const [pending, setPending] = useState(
-    () => readKeptPanel(panelKey) === true && hasKeptDraft(draftKey),
-  );
-  useEffect(() => {
-    if (!pending || !ready) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reopen, once, the form the page was left with
-    setPending(false);
-    setOpen(true);
-  }, [pending, ready, setOpen]);
-  useEffect(() => {
-    // Waiting to reopen: the mark is what says to.
-    if (pending && !open) return;
-    writeKeptPanel(panelKey, open ? true : null);
-  }, [panelKey, open, pending]);
 }

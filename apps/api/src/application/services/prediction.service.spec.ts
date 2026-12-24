@@ -1,3 +1,6 @@
+import type { RoleArea } from '@repo/validation';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
+import { inclusionCases } from '#test/helpers/inclusion-cases.fixture';
 import { Logger } from '@nestjs/common';
 import {
   PredictionService,
@@ -143,7 +146,7 @@ function build() {
       .fn()
       .mockResolvedValue(new Date('2026-08-20T00:00:00.000Z')),
   };
-  const rbac = { isAlumni: jest.fn().mockResolvedValue(false) };
+  const rbac = { isIncluded: jest.fn().mockResolvedValue(true) };
   const service = new PredictionService(
     repo,
     memberRepo as unknown as IMemberRepository,
@@ -326,7 +329,7 @@ describe('PredictionService', () => {
       );
     });
 
-    it('looks up whether the viewer is alumni once per list, not once per question', async () => {
+    it('looks up whether points include the viewer once per list, not once per question', async () => {
       const { service, repo, rbac } = build();
       repo.listMarkets.mockResolvedValue([
         market({ id: 'a' }),
@@ -334,7 +337,8 @@ describe('PredictionService', () => {
         market({ id: 'c' }),
       ]);
       await service.list(actor(MEMBER), 'open');
-      expect(rbac.isAlumni).toHaveBeenCalledTimes(1);
+      expect(rbac.isIncluded).toHaveBeenCalledTimes(1);
+      expect(rbac.isIncluded).toHaveBeenCalledWith(CHAPTER, MEMBER, 'points');
     });
   });
 
@@ -363,31 +367,62 @@ describe('PredictionService', () => {
     });
 
     it.each([
-      ['its creator', CREATOR, market(), false],
-      ['its settler', SETTLER, market(), false],
-      ['the member it names', NAMED, market({ named_member_id: NAMED }), false],
-      ['an alumnus', MEMBER, market(), true],
+      ['its creator', CREATOR, market(), true],
+      ['its settler', SETTLER, market(), true],
+      ['the member it names', NAMED, market({ named_member_id: NAMED }), true],
+      [
+        'a member left out of points, on a question they could otherwise stake on',
+        MEMBER,
+        market(),
+        false,
+      ],
       [
         'anyone, once it closed',
         MEMBER,
         market({ closes_at: '2020-01-01T00:00:00Z' }),
-        false,
+        true,
       ],
       [
         'anyone, while it waits on consent',
         MEMBER,
         market({ status: 'awaiting_consent', named_member_id: MEMBER }),
-        false,
+        true,
       ],
-    ])('refuses %s', async (_name, who, found, alumni) => {
+    ])('refuses %s', async (_name, who, found, included) => {
       const { service, repo, rbac } = build();
       repo.findMarket.mockResolvedValue(found);
-      rbac.isAlumni.mockResolvedValue(alumni);
+      rbac.isIncluded.mockResolvedValue(included);
       await expect(
         service.stake(actor(who), 'market-1', input),
       ).rejects.toBeInstanceOf(NotAllowedError);
       expect(repo.placeStake).not.toHaveBeenCalled();
     });
+
+    it.each(inclusionCases('points'))(
+      'reads $who as able to stake: $included, and says why not',
+      async ({ roles, roleIds, included }) => {
+        const { service, repo, rbac } = build();
+        const inclusions = new RoleInclusions(roles);
+        rbac.isIncluded.mockImplementation(
+          async (_chapter: string, _user: string, area: RoleArea) =>
+            inclusions.includes(area, roleIds),
+        );
+        repo.listMarkets.mockResolvedValue([market()]);
+
+        const [listed] = await service.list(actor(MEMBER), 'open');
+        if (included) {
+          expect(listed.stake_blocked_reason).toBeNull();
+          await service.stake(actor(MEMBER), 'market-1', input);
+          expect(repo.placeStake).toHaveBeenCalledTimes(1);
+          return;
+        }
+        expect(listed.stake_blocked_reason).toMatch(/not included in points/);
+        await expect(
+          service.stake(actor(MEMBER), 'market-1', input),
+        ).rejects.toThrow(listed.stake_blocked_reason!);
+        expect(repo.placeStake).not.toHaveBeenCalled();
+      },
+    );
 
     it.each([
       ['prediction.stake.over_cap', InvalidInputError, /up to 25 points/],

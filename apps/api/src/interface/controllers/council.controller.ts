@@ -74,7 +74,7 @@ export class CouncilsController {
  * The council tenant's own routes (#5933). Every one declares
  * `@TenantKinds('council')` (`school-layer.md` § 4.2 rule 1), so a chapter
  * named here is refused as a non-member is, `403 chapter.context.invalid`.
- * `@FreeTier`: a council sets itself up before anyone pays (§ 1).
+ * `@FreeTier`: whoever checks a council can be answered whatever it pays.
  */
 @ApiTags('Councils')
 @ApiBearerAuth()

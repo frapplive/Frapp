@@ -127,6 +127,6 @@ export interface IMemberRepository {
 
 /** What {@link IMemberRepository.setSelfAssignedRole} did. */
 export interface SelfAssignResult {
-  outcome: 'ok' | 'not_assignable' | 'alumni' | 'no_member';
+  outcome: 'ok' | 'not_assignable' | 'left_out' | 'no_member';
   role_ids: string[] | null;
 }

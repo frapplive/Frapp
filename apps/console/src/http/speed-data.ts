@@ -31,7 +31,7 @@ import { count, plural } from "./text.js";
 export const GOAL_MS = 300;
 export const BAD_MS = 1_000;
 /** The most bars a source draws: its slowest. */
-export const BARS_MOST = 12;
+const BARS_MOST = 12;
 /**
  * The line's floor: a window or bucket with fewer calls is not drawn. With one or two calls a window, one cold start
  * (838 ms on staging's `/`) was the whole point and the line swung 0 to 800 ms; at 10, one call is a tenth of a point.
@@ -147,10 +147,10 @@ function whyEmpty(read: SpeedRead | undefined, none = "No requests in the last 2
 }
 
 /** The most routes the time split draws: the ten that took the most of the API's time. */
-export const SPLIT_MOST = 10;
+const SPLIT_MOST = 10;
 /** A version is flagged when at least this share of its calls, and this many, came from hidden tabs. */
-export const HIDDEN_FLAG_SHARE = 0.5;
-export const HIDDEN_FLAG_LEAST = 30;
+const HIDDEN_FLAG_SHARE = 0.5;
+const HIDDEN_FLAG_LEAST = 30;
 const RANGE_WORD: Record<SpeedRange, string> = { "24h": "Last 24 hours", "7d": "Last 7 days" };
 const RANGE_SPAN: Record<SpeedRange, string> = { "24h": "last 24 hours", "7d": "last 7 days" };
 const APP_WORD: Record<string, string> = { web: "Web", desktop: "Desktop", mobile: "Phone", other: "Other", "(other)": "Everything else" };
@@ -164,7 +164,7 @@ const perCall = (value: number) => (value < 10 ? (Math.round(value * 10) / 10).t
 const callsOf = (calls: readonly number[]) => calls.reduce((sum, one) => sum + one, 0);
 
 /** A route's sample requests in Sentry's trace explorer, for the same environment and span. Not for the routes the recorder could not name. */
-export function sentryTracesHref(route: string, env: SpeedEnv, range: SpeedRange): string | null {
+function sentryTracesHref(route: string, env: SpeedEnv, range: SpeedRange): string | null {
   if (route.endsWith("(unmatched)") || route === "(other)") return null;
   const query = new URLSearchParams({ query: `transaction:"${route}"`, environment: env, statsPeriod: range === "7d" ? "7d" : "24h" });
   return `https://${SENTRY_ORG}.sentry.io/explore/traces/?${query}`;
@@ -420,7 +420,7 @@ export function lineOf(windows: readonly LineWindow[], now: Date): { bucket: (ty
 type MemberRow = { source: MemberSource; range: "24h" | "7d"; route: string; calls: number; p50_ms: number; p95_ms: number | null };
 
 /** What members wait for: each kind's 24-hour figures, or its 7-day ones when a day holds fewer than `MEMBERS_FLOOR`. */
-export function memberBars(rows: readonly MemberRow[]): SpeedBar[] {
+function memberBars(rows: readonly MemberRow[]): SpeedBar[] {
   // Every op read is drawn, in the order read; one the glossary has no words for yet is named by its op, never dropped.
   return MEMBER_SOURCES.flatMap((source) => MEMBER_PROJECTS[source].ops.map((op) => [source, op] as const)).flatMap(([source, op]) => {
     const key = `${source}/${op}`;

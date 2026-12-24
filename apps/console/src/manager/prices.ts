@@ -14,7 +14,6 @@
  */
 
 export const PRICES_READ = "2026-12-05";
-export const PRICES_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing";
 
 interface Price {
   /** Per input token, in nanodollars ($ per million tokens × 1,000). */
@@ -25,7 +24,7 @@ interface Price {
 }
 
 /** The models the manager may use, with the first-party API's standard (global) prices. */
-export const PRICES: Readonly<Record<string, Price>> = {
+const PRICES: Readonly<Record<string, Price>> = {
   // $0.10 / $0.50 per MTok for a prompt up to 100,000 tokens; $0.50 / $2.50 over it.
   "claude-haiku-5-5": { input: 100, output: 500, longPrompt: { over: 100_000, input: 500, output: 2_500 } },
   // $2 / $10 per MTok across the whole context window.

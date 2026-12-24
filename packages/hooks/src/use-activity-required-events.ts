@@ -21,9 +21,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 export type RequiredEvent = components["schemas"]["RequiredEventDto"];
 
 /** Chapter-scoped keys; the read is `.chapter(chapterId)`. */
-export const requiredEventsKeys = createChapterQueryKeys(
-  "activity-required-events",
-);
+const requiredEventsKeys = createChapterQueryKeys("activity-required-events");
 
 /** Never fresh: a check-in, a mark or an excuse elsewhere changes it. */
 export function useRequiredEvents(options: { enabled?: boolean } = {}) {

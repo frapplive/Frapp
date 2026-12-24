@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { dayWord, daysFact, niceTop } from "./http/charts.js";
+import { dayWord, daysFact } from "./http/charts.js";
 
 /**
  * The server pages' chart kit (#6949): each kind drawn from fixed rows, and the rules it
@@ -10,9 +10,8 @@ import { dayWord, daysFact, niceTop } from "./http/charts.js";
 const days = (values: number[], from = 1) => values.map((value, index) => ({ day: `2026-12-${String(from + index).padStart(2, "0")}`, value }));
 
 describe("the chart kit", () => {
-  it("writes days out and rounds the axis top to 1, 2 or 5 times a power of ten", () => {
+  it("writes days out", () => {
     expect(dayWord("2026-12-05")).toBe("Dec 5");
-    expect([0, 1, 3, 7, 12, 40, 51, 999].map(niceTop)).toEqual([1, 1, 5, 10, 20, 50, 100, 1000]);
   });
 
   it("says a row's small bars in one sentence (an account's tool calls on Starting agents)", () => {

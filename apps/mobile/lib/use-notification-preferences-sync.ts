@@ -144,7 +144,7 @@ export type QuietHoursWindow = {
 type SyncIndicator = "synced" | "loading" | "pending" | "cached" | "unread";
 
 /** A change that didn't save, with the same change again. */
-export type FailedPreferenceSave = {
+type FailedPreferenceSave = {
   /** The category it was for and what it was turned to; quiet hours without. */
   category?: { key: NotificationCategoryKey; on: boolean };
   error: unknown;

@@ -12,8 +12,8 @@ import { describe, expect, it } from "vitest";
  *
  * 1. **Hand-rolled** — `new Date(value).toLocaleDateString()`, bypassing the
  *    package entirely.
- * 2. **Right package, wrong member** — `formatClock(bareDateColumn)` or
- *    `parseInstant(bareDateColumn)`, which is the *same* `new Date(value)`
+ * 2. **Right package, wrong member** — `parseInstant(bareDateColumn)`, which
+ *    is the *same* `new Date(value)`
  *    parse behind a blessed, lint-clean import. This is the more dangerous
  *    shape, and the first draft of this guard could not see it: it was green
  *    with three live wrong-day renders in the tree.
@@ -86,9 +86,8 @@ const HAND_ROLLED =
 
 /**
  * Rule 2 — the columns that are `date` in Postgres, not `timestamptz`. Read
- * one of these through `formatClock` or `parseInstant` and the rendered day is
- * wrong west of Greenwich; `formatBareDateMedium`, `formatBareDateShort`, or a
- * house display helper gets it right.
+ * one of these through `parseInstant` and the rendered day is wrong west of
+ * Greenwich; `formatBareDateMedium` or a house display helper gets it right.
  *
  * A ledger, because nothing in the TypeScript types distinguishes the two — a
  * `date` column and a `timestamptz` column are both `string` by the time they
@@ -103,7 +102,7 @@ const HAND_ROLLED =
  * | `effective_date` | `chapter_documents` | `20260831220000_chapter_documents_metadata.sql:24` |
  *
  * Every one of them now renders through the house display helpers
- * (`formatDay`, `formatDayRange`), which read a bare date at local noon. They
+ * (`formatDay`), which read a bare date at local noon. They
  * stay listed because reaching for a UTC-midnight member is exactly how the
  * two fixed sites got it wrong.
  *
@@ -122,14 +121,7 @@ const BARE_DATE_COLUMNS = [
  * The members that parse with `new Date(value)` and therefore read a bare
  * `YYYY-MM-DD` as UTC midnight.
  *
- * `formatClock` parses through `parseInstant` in
- * `packages/formatting/src/instant.ts` — confirmed under
- * `TZ=America/Los_Angeles`: `formatClock("2026-08-12")` is `"Aug 11, 5:00 PM"`.
- * No `apps/web` call site passes a bare-date column to it today; it is watched
- * because a rule narrower than the defect is how this guard was wrong the first
- * time.
- *
- * `parseInstant` itself is watched for the same reason: it *is* that
+ * `parseInstant` (`packages/formatting/src/instant.ts`) *is* that
  * `new Date(value)`, so reaching for it on a bare `date` column renders the
  * previous day. It was private to the package until it was exported to delete
  * the hand-rolled copies of it, and that export is what makes it rule 2's
@@ -139,15 +131,13 @@ const BARE_DATE_COLUMNS = [
  * rule covered the hand-rolled copies; they were found by reading, not by this
  * file.
  *
- * `formatBareDateMedium` and `formatBareDateShort` are what a bare `date`
- * column takes when a house display helper does not fit — line 90 above, and
- * the positive controls below both use `formatBareDateMedium`. They are absent
- * from this list for the same reason the two bare-date *parsers* are: they read
- * the column correctly. Do not read their absence as an invitation to hand-roll
- * a formatter on top of one; `formatBareDateMedium` and `formatBareDateShort`
- * already are those formatters.
+ * `formatBareDateMedium` is what a bare `date` column takes when a house
+ * display helper does not fit, as the positive controls below do. It is absent
+ * from this list for the same reason the two bare-date *parsers* are: it reads
+ * the column correctly. Do not read its absence as an invitation to hand-roll
+ * a formatter on top of one.
  */
-const UTC_MIDNIGHT_MEMBERS = ["formatClock", "parseInstant"] as const;
+const UTC_MIDNIGHT_MEMBERS = ["parseInstant"] as const;
 
 /**
  * Resolves what those members are called locally in a file — both call sites
@@ -159,7 +149,7 @@ function localNamesForUtcMidnightMembers(source: string): string[] {
   // `[^{}]` and not `[\s\S]*?`: a lazy match still *starts* at the first
   // `import {` in the file and runs to the first `} from "@repo/formatting"`,
   // swallowing every import in between — so the clause split then sees
-  // `import { formatClock` rather than `formatClock`, and the rule
+  // `import { parseInstant` rather than `parseInstant`, and the rule
   // silently resolves nothing. That draft was green against both files that
   // had actually shipped the bug.
   const names: string[] = [];
@@ -247,7 +237,7 @@ describe("date display goes through the right @repo/formatting member", () => {
     const aliased = `
       import { useMemo, useState } from "react";
       import { useTasks, useCreateTask } from "@repo/hooks";
-      import { formatClock as formatDate } from "@repo/formatting";
+      import { parseInstant as formatDate } from "@repo/formatting";
       <span>Due {formatDate(task.due_date)}</span>
     `;
     expect(wrongMemberCalls(aliased)).toEqual(["formatDate(task.due_date)"]);
@@ -264,34 +254,21 @@ describe("date display goes through the right @repo/formatting member", () => {
     // Rule 2 must not fire on the correct member, nor on a timestamptz column
     // — `member-detail-sheet.tsx` legitimately reads `created_at` this way.
     const correct = `
-      import { formatBareDateMedium as formatDate, formatClock } from "@repo/formatting";
+      import { formatBareDateMedium as formatDate, parseInstant } from "@repo/formatting";
       formatDate(invoice.due_date);
-      formatClock(doc.created_at);
-      formatClock(invite.expires_at);
+      parseInstant(doc.created_at);
+      parseInstant(invite.expires_at);
     `;
     expect(wrongMemberCalls(correct)).toEqual([]);
 
     // The bare `date` entry must not be triggered by `due_date`'s tail.
     const boundary = `
-      import { formatClock } from "@repo/formatting";
-      formatClock(entry.date)
+      import { parseInstant } from "@repo/formatting";
+      parseInstant(entry.date)
     `;
-    expect(wrongMemberCalls(boundary)).toEqual(["formatClock(entry.date)"]);
+    expect(wrongMemberCalls(boundary)).toEqual(["parseInstant(entry.date)"]);
 
-    // Both watched members share `instant.ts`'s `parseInstant`, so they carry
-    // the identical bare-date defect and are watched together.
-    const siblings = `
-      import { formatClock, parseInstant as read } from "@repo/formatting";
-      formatClock(task.due_date);
-      read(archive.start_date);
-    `;
-    expect(wrongMemberCalls(siblings)).toEqual([
-      "formatClock(task.due_date)",
-      "read(archive.start_date)",
-    ]);
-
-    // The primitive under all three, now that it is exported. This is the
-    // shape rule 1 cannot see — no `new Date(` token, a blessed import — and
+    // Both calls in one file. This is the shape rule 1 cannot see — no `new Date(` token, a blessed import — and
     // it is the habit the consolidation that exported it creates.
     const primitive = `
       import { parseInstant } from "@repo/formatting";

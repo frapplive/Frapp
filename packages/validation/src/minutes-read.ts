@@ -8,7 +8,6 @@ import {
   type MinutesNoteLine,
 } from "./meetings";
 import { aiSuggestionRefusalLine } from "./ai-suggestion-copy";
-import { meetingSectionLabel } from "./meeting-copy";
 import {
   TASK_AUDIENCE_COPY,
   taskGroupLabel,
@@ -76,8 +75,6 @@ export const MINUTES_READ_COPY = {
   attendance: "Attendance",
   attendanceNone: "Not taken",
   attended: (count: number) => `${count} attended`,
-  /** The jump bar's label, for a screen reader. */
-  jumpLabel: "Jump to a section",
   /** The ⋯ menu, in the order both apps draw it. */
   menu: {
     label: "More",
@@ -188,17 +185,6 @@ export function minutesActionMeta(parts: {
     .join(" · ");
 }
 
-/** What a screen reader hears before an action item's text. */
-export function minutesActionStatePrefix(
-  done: boolean,
-  hasTask: boolean,
-  overdue = false,
-): string {
-  if (done) return "Done: ";
-  if (!hasTask) return "";
-  return overdue ? "Overdue: " : "Open: ";
-}
-
 /**
  * The sections the read view draws as their own blocks, in order. The
  * Summary isn't one once there is a TL;DR: it opens under the TL;DR, behind
@@ -218,39 +204,9 @@ export function minutesReadSections(
   );
 }
 
-/** A jump bar stop: a section and how many it holds. */
-export interface MinutesJump {
-  key: MeetingSectionKey;
-  label: string;
-  count: number;
-}
-
-/**
- * The jump bar's stops (#5562): the sections a member scrolls for, each with
- * its count, and only where there's something to jump to.
- */
-export function minutesJumps(
-  sections: readonly MeetingSectionKey[],
-  content: MeetingContent,
-): MinutesJump[] {
-  const stops: MinutesJump[] = [];
-  const add = (key: MeetingSectionKey, count: number) => {
-    if (sections.includes(key)) {
-      stops.push({ key, label: meetingSectionLabel(key), count });
-    }
-  };
-  add("dates", content.dates.length);
-  add("decisions", content.decisions.length);
-  add("action_items", content.action_items.length);
-  add("tabled", content.tabled.length);
-  add("announcements", minutesSectionCount(content, "announcements") ?? 0);
-  add("discussion_log", minutesSectionCount(content, "discussion_log") ?? 0);
-  return stops.length > 1 ? stops : [];
-}
-
 /**
  * What a long text section counts, wherever it is drawn with a number (the
- * jump bar, the new look's Notes rows): an announcement per line, a topic
+ * Notes rows): an announcement per line, a topic
  * per heading of the notes. Null for a section with nothing to count.
  */
 export function minutesSectionCount(
@@ -358,39 +314,6 @@ export function minutesActionItemMatchKey(text: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
-}
-
-/**
- * Each action item's waiting suggested task, by the item's place in the
- * list (#6051): the row's Create task decides that suggestion, so the task
- * is the one the card would make and the card stops offering it. Two items
- * that read the same were one suggestion, so only the first gets it. A
- * suggestion carries the item's words as its quote.
- */
-export function minutesActionSuggestions<
-  T extends { quote: string | null; task: { title: string } | null },
->(
-  items: readonly MeetingActionItem[],
-  suggestions: readonly T[],
-): Map<number, T> {
-  const byKey = new Map<string, T>();
-  for (const suggestion of suggestions) {
-    if (!suggestion.task) continue;
-    const key = minutesActionItemMatchKey(
-      suggestion.quote ?? suggestion.task.title,
-    );
-    if (key && !byKey.has(key)) byKey.set(key, suggestion);
-  }
-  const result = new Map<number, T>();
-  const seen = new Set<string>();
-  items.forEach((item, index) => {
-    const key = minutesActionItemMatchKey(item.text);
-    if (!key || seen.has(key)) return;
-    seen.add(key);
-    const suggestion = byKey.get(key);
-    if (suggestion) result.set(index, suggestion);
-  });
-  return result;
 }
 
 /**

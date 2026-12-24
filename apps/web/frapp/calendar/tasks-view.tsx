@@ -20,9 +20,9 @@ import {
   useTaskRowClaim,
   useTasksViewSection,
 } from "@repo/hooks/use-tasks-view";
-import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
+import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
@@ -79,6 +79,11 @@ export function TasksView({
   openPosting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
+  const { open } = useCalendarMoves();
+  const claims = useTaskRowClaim({
+    toasts: TOASTS,
+    openTask: (id) => open(taskPagePath(id)),
+  });
   const sections = lingerInView(view.sections, ticks.lingering);
   let body;
   if (view.failed) {
@@ -103,6 +108,7 @@ export function TasksView({
         posting={posting}
         openPosting={openPosting}
         ticks={ticks}
+        claims={claims}
       />
     ));
   }
@@ -128,6 +134,7 @@ export function TasksView({
  * moves).
  */
 type Ticks = ReturnType<typeof useTaskTicks>;
+type Claims = ReturnType<typeof useTaskRowClaim>;
 
 function TasksSection({
   section,
@@ -136,6 +143,7 @@ function TasksSection({
   posting,
   openPosting,
   ticks,
+  claims,
 }: {
   section: TaskViewSection;
   scope: TaskViewScope;
@@ -143,6 +151,7 @@ function TasksSection({
   posting?: string;
   openPosting?: string;
   ticks: Ticks;
+  claims: Claims;
 }) {
   const { rows, holds, more } = useTasksViewSection(section, scope, posting);
   const box = useRef<HTMLElement>(null);
@@ -192,6 +201,7 @@ function TasksSection({
                 : undefined
             }
             onUntick={(task) => ticks.untickRow(row.key, task)}
+            claims={claims}
           />
         ))}
       </Group>
@@ -229,11 +239,13 @@ function TaskViewRowView({
   held = false,
   onTick,
   onUntick,
+  claims,
 }: {
   row: TaskViewRow;
   held?: boolean;
   onTick?: (task: TaskRowModel) => void;
   onUntick: (task: TaskRowModel) => void;
+  claims: Claims;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   // The task open beside the list is held grey (#8003).
@@ -246,7 +258,8 @@ function TaskViewRowView({
     group: row.kind === "group",
     onMarkDone: row.kind === "task" && row.tick ? onTick : undefined,
   });
-  if (row.kind === "open") return <OpenRow row={row} held={held} />;
+  if (row.kind === "open")
+    return <OpenRow row={row} claims={claims} held={held} />;
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
   if (row.kind === "last-year") return <LastYearRowView row={row} />;
   const face = (userId: string, size: "base" | "small" = "base") => (
@@ -367,16 +380,13 @@ function Tick({
  */
 function OpenRow({
   row,
+  claims,
   held,
 }: {
   row: Extract<TaskViewRow, { kind: "open" }>;
+  claims: Claims;
   held: boolean;
 }) {
-  const router = useRouter();
-  const { claim, claiming } = useTaskRowClaim({
-    toasts: TOASTS,
-    openTask: (id) => router.push(taskPagePath(id)),
-  });
   const hold = usePaidWriteHold();
   const hrefOf = usePostingPanelHref();
   return (
@@ -390,8 +400,8 @@ function OpenRow({
           <Button
             size="small"
             unmet={hold.hold}
-            pending={claiming}
-            onClick={() => claim(row.openTaskId)}
+            pending={claims.claimingId === row.openTaskId}
+            onClick={() => claims.claim(row.openTaskId)}
           >
             {TASK_VIEW_WORDS.claim}
           </Button>

@@ -62,6 +62,28 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-24",
+    title: "New in this update",
+    changes: [
+      "Billing lets a chapter that pays monthly take June and July off.",
+      "Claiming a task up for grabs now opens it and says it's yours.",
+      "Points: a fine always takes points away, with or without the minus sign.",
+      "Chapters can ask to join their council, and council invites show up under Needs you.",
+      "Minutes: if your saved notes don't load, you get Try again, not an empty box.",
+      "A task step you're still typing is kept if the task can't be saved.",
+      "Roles now choose who gets events and tasks for everyone, and who counts in study hours and points.",
+    ],
+    web: [
+      "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
+      "A chat you have open stays open when the channel list fails to refresh.",
+      "Points and tasks sent with /points and /task take the member you pick from the @ list.",
+      "Sign in from any Frapp link, then land on the page it opens.",
+    ],
+    phone: [
+      "A chat opened from a notification shows its message sooner.",
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "New in this update",
     changes: [

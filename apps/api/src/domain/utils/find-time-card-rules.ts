@@ -178,7 +178,7 @@ export function normalizeFindTimeCard(
 }
 
 /** The ids of the card's proposed times, or `null` for a card that can't be read. */
-export function findTimeOptionIds(cardPayload: unknown): Set<string> | null {
+function findTimeOptionIds(cardPayload: unknown): Set<string> | null {
   const options = (cardPayload as { options?: unknown } | null)?.options;
   if (!Array.isArray(options)) return null;
   const ids = new Set<string>();

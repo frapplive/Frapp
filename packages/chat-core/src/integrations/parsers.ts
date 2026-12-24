@@ -222,9 +222,11 @@ const POINTS_USAGE =
 /**
  * Parse `/points grant|deduct @member <amount> for <reason>`. The member token
  * (leading `@` stripped) is resolved to a user id at dispatch — the parser is
- * grammar-only and never touches the directory. Amount is a positive whole
- * number; the sign is applied from `action` downstream (grant → +/MANUAL,
- * deduct → −/FINE). The reason is everything after the literal `for`.
+ * grammar-only and never touches the directory. It is every word up to the
+ * amount, so the whole name the `@` list writes reads as one member (#8942).
+ * Amount is a positive whole number; the sign is applied from `action`
+ * downstream (grant → +/MANUAL, deduct → −/FINE). The reason is everything
+ * after the literal `for`.
  */
 export function parsePointsArgs(args: string): ParseResult<PointsArgs> {
   const tokens = tokenizeQuotedArgs(args.trim());
@@ -247,9 +249,17 @@ export function parsePointsArgs(args: string): ParseResult<PointsArgs> {
   if (!memberRaw || !memberRaw.startsWith("@") || memberRaw.length < 2) {
     return { ok: false, error: `Name a member with @. ${POINTS_USAGE}` };
   }
-  const memberToken = memberRaw.slice(1);
+  let at = 2;
+  while (
+    at < tokens.length &&
+    tokens[at]!.toLowerCase() !== "for" &&
+    parseNumericArg(tokens[at]) === null
+  ) {
+    at++;
+  }
+  const memberToken = tokens.slice(1, at).join(" ").slice(1);
 
-  const amount = parseNumericArg(tokens[2]);
+  const amount = parseNumericArg(tokens[at]);
   if (amount === null || !Number.isInteger(amount) || amount <= 0) {
     return {
       ok: false,
@@ -257,11 +267,14 @@ export function parsePointsArgs(args: string): ParseResult<PointsArgs> {
     };
   }
 
-  if (!tokens[3] || tokens[3].toLowerCase() !== "for") {
+  if (tokens[at + 1]?.toLowerCase() !== "for") {
     return { ok: false, error: `Add a reason after "for". ${POINTS_USAGE}` };
   }
 
-  const reason = tokens.slice(4).join(" ").trim();
+  const reason = tokens
+    .slice(at + 2)
+    .join(" ")
+    .trim();
   if (reason.length === 0) {
     return { ok: false, error: "A reason is required for point adjustments" };
   }
@@ -341,12 +354,40 @@ function readTaskDue(
   return { date, pointsToken: tokens[tokens.length - 1]! };
 }
 
+/** Whether a name, its `@` stripped, is one member of the chapter. */
+export type IsMember = (name: string) => boolean;
+
+/**
+ * Where the `@member` starting at `tokens[from]` ends: after the longest run
+ * of words that names one member and leaves nothing or a due date behind it,
+ * so the whole name the `@` list writes reads as one (#8942). Only the roster
+ * can say where a name stops and a due date starts: "April May 5" is April,
+ * due 5 May, whether or not an April May is in the chapter too. A run that
+ * names nobody is the first word alone.
+ */
+function memberEnd(
+  tokens: readonly string[],
+  from: number,
+  isMember: IsMember,
+  now: Date,
+): number {
+  const whole: number[] = [];
+  for (let end = tokens.length; end > from + 1; end--) {
+    if (isMember(tokens.slice(from, end).join(" ").slice(1))) whole.push(end);
+  }
+  const reads = [...whole, from + 1].find((end) => {
+    const rest = tokens.slice(end).filter((token) => token.trim() !== "");
+    return rest.length === 0 || readTaskDue(rest, now) !== null;
+  });
+  return reads ?? whole[0] ?? from + 1;
+}
+
 /**
  * Parse `/task "<title>" @assignee [due date] [points]`. The title is quoted
  * because chapter task titles routinely contain spaces (same rationale as
  * `/poll`). The assignee token (leading `@` stripped) is resolved to a user id
- * at dispatch — the parser is grammar-only and never touches the directory. The
- * due date is read as the task forms read it ({@link readTaskDue}): everything
+ * at dispatch; `isMember` says how many words of it are the name
+ * ({@link memberEnd}). The due date is read as the task forms read it ({@link readTaskDue}): everything
  * after the `@member` is the date, or the date and then the points. Nothing
  * after the `@member` is a task with no due date (#5761); points need a date
  * before them. Points are optional and, when present, a non-negative whole
@@ -355,6 +396,7 @@ function readTaskDue(
 export function parseTaskArgs(
   args: string,
   now: Date = new Date(),
+  isMember: IsMember = () => false,
 ): ParseResult<TaskArgs> {
   const tokens = tokenizeQuotedArgs(args.trim());
   if (tokens === null) {
@@ -379,9 +421,10 @@ export function parseTaskArgs(
   if (!assigneeRaw || !assigneeRaw.startsWith("@") || assigneeRaw.length < 2) {
     return { ok: false, error: `Name an assignee with @. ${TASK_USAGE}` };
   }
-  const assigneeToken = assigneeRaw.slice(1);
+  const end = memberEnd(tokens, 1, isMember, now);
+  const assigneeToken = tokens.slice(1, end).join(" ").slice(1);
 
-  const rest = tokens.slice(2).filter((token) => token.trim() !== "");
+  const rest = tokens.slice(end).filter((token) => token.trim() !== "");
   const due = rest.length === 0 ? null : readTaskDue(rest, now);
   if (rest.length > 0 && due === null) {
     return {
@@ -645,6 +688,7 @@ export interface TaskFormPrefill {
 export function taskFormPrefill(
   args: string,
   now: Date = new Date(),
+  isMember: IsMember = () => false,
 ): TaskFormPrefill {
   const trimmed = args.trim();
   if (trimmed.length === 0) return {};
@@ -670,7 +714,9 @@ export function taskFormPrefill(
   for (; i < tokens.length; i++) {
     const token = tokens[i]!.trim();
     if (token.startsWith("@") && token.length > 1) {
-      prefill.assigneeToken ??= token.slice(1);
+      const end = memberEnd(tokens, i, isMember, now);
+      prefill.assigneeToken ??= tokens.slice(i, end).join(" ").slice(1);
+      i = end - 1;
       continue;
     }
     if (token.length > 0) rest.push(token);

@@ -314,6 +314,62 @@ describe('SupabaseScheduledJobsRepository', () => {
       expect(supabase.builder.eq).toHaveBeenCalledWith('timing', 'timed');
       expect(supabase.builder.eq).toHaveBeenCalledWith('calendar_only', false);
     });
+
+    // The reminder's audience is read from this row, so a column missing here
+    // would remind members the event leaves out (#8816).
+    it('reads every column that says who the event leaves out', async () => {
+      const { repo, supabase } = await buildRepo([{ data: [], error: null }]);
+
+      await repo.findEventsStartingBetween(
+        new Date('2026-08-05T10:00:00Z'),
+        new Date('2026-08-05T10:30:00Z'),
+      );
+
+      const [[columns]] = supabase.builder.select.mock.calls as [[string]];
+      expect(columns.split(', ')).toEqual(
+        expect.arrayContaining([
+          'required_role_ids',
+          'optional_role_ids',
+          'excluded_role_ids',
+          'required_user_ids',
+          'optional_user_ids',
+          'excluded_user_ids',
+          'others_invited',
+          'no_base_role',
+          'base_role_ids',
+          'unheld_role_ids',
+        ]),
+      );
+    });
+
+    it('keeps an event that requires only members with no base role', async () => {
+      const row = {
+        id: 'evt-1',
+        is_mandatory: false,
+        required_role_ids: null,
+        others_invited: true,
+        base_role_ids: ['role-actives'],
+      };
+      const { repo, supabase } = await buildRepo([
+        {
+          data: [
+            { ...row, no_base_role: 'required' },
+            { ...row, id: 'evt-2', no_base_role: 'not_invited' },
+          ],
+          error: null,
+        },
+      ]);
+
+      const events = await repo.findEventsStartingBetween(
+        new Date('2026-08-05T10:00:00Z'),
+        new Date('2026-08-05T10:30:00Z'),
+      );
+
+      expect(events.map((event) => event.id)).toEqual(['evt-1']);
+      expect(supabase.builder.or).toHaveBeenCalledWith(
+        expect.stringContaining('no_base_role.eq.required'),
+      );
+    });
   });
 
   describe('findEventsPendingAutoAbsent', () => {

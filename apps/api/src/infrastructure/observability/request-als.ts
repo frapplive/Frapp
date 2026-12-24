@@ -5,13 +5,11 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  * the Express request.
  *
  * `spec/behavior/observability.md` § Request Tracing requires the id in
- * **all** log entries, not only the HTTP interceptor's JSON line. Service
- * loggers (`new Logger(FooService.name)`) never see `req`. Binding the store
- * in `requestIdMiddleware` — still Express middleware, so denials have an id
- * — is what makes that true. The store is request-id only: raw user/chapter
- * ids already travel on the interceptor / security-event JSON, and putting
- * them on every Nest prefix would duplicate them into lines that never
- * asked.
+ * **all** log entries. Service loggers (`new Logger(FooService.name)`) never
+ * see `req`. Binding the store in `requestIdMiddleware` — still Express
+ * middleware, so denials have an id — is what makes that true. The store is
+ * request-id only: who a request is about is on its row and its
+ * `security_event`, as codes, and on no line that never asked.
  *
  * `x-request-id` is not a Sentry/OTEL trace id. This store must
  * never be filled from `sentry-trace` / `baggage`.

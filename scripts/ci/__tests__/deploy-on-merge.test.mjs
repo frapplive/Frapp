@@ -81,7 +81,7 @@ describe("decide", () => {
 describe("shipsSomething", () => {
   const changed = (...paths) => shipsSomething({ from: "a", to: "b", changedPaths: () => paths });
   it("is true for anything production or an installed app runs", () => {
-    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "package-lock.json", ".github/environments.json", "scripts/ci/deploy-cloud-run.mjs"]) {
+    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "lake/load.sql", "package-lock.json", ".github/environments.json", "scripts/ci/deploy-cloud-run.mjs"]) {
       assert.equal(changed("docs/a.md", path), true, path);
     }
   });

@@ -116,7 +116,7 @@ export function launchedHidden(): boolean {
  * window in their face (`launchedHidden`). `onChange` redraws every menu that
  * shows it. `null` on Linux, where Electron can't register a login item.
  */
-export function openAtLoginItem(onChange: () => void): MenuItemConstructorOptions | null {
+function openAtLoginItem(onChange: () => void): MenuItemConstructorOptions | null {
   if (process.platform !== "darwin" && process.platform !== "win32") return null;
   return {
     label: process.platform === "darwin" ? "Open at Login" : `Start ${app.getName()} when you sign in`,
@@ -134,7 +134,7 @@ export function openAtLoginItem(onChange: () => void): MenuItemConstructorOption
  * (`shared/close-choice.ts`), so the answer can be changed later. `null` on
  * macOS, where closing the window keeps the app in the Dock.
  */
-export function quitOnCloseItem(onChange: () => void): MenuItemConstructorOptions | null {
+function quitOnCloseItem(onChange: () => void): MenuItemConstructorOptions | null {
   if (process.platform === "darwin") return null;
   return {
     label: "Quit when closing the window",

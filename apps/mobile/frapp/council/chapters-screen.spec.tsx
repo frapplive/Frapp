@@ -23,6 +23,7 @@ const h = vi.hoisted(() => ({
     name: "RPI IFC",
   } as Record<string, unknown> | undefined,
   toast: vi.fn(),
+  errorToast: vi.fn(),
   answer: vi.fn(),
   inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
@@ -40,7 +41,9 @@ vi.mock("@repo/hooks/use-council-review", async (original) => ({
 }));
 vi.mock("@/frapp/ui/toast", () => ({
   toast: h.toast,
-  errorToast: vi.fn(),
+  errorToast: h.errorToast,
+  tellAs: (track: string) => (line: string, outcome?: "failed") =>
+    (outcome === "failed" ? h.errorToast : h.toast)({ line, track }),
   dismissToast: vi.fn(),
 }));
 // The Directory's invite has its own spec; here it says whether it's open.
@@ -124,7 +127,17 @@ function row(
 ) {
   return {
     chapter: { id: `chapter-${id}`, name, ...listing, ...mark },
-    link: { id: `link-${id}`, status, proposed_by_side: side },
+    link: {
+      id: `link-${id}`,
+      status,
+      proposed_by_side: side,
+      asked_by: {
+        name: "Morgan Ellis",
+        title: "President",
+        school_email: "morgan@northfield.edu",
+      },
+      created_at: "2026-12-23T12:00:00",
+    },
   };
 }
 
@@ -185,6 +198,10 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("Northfield");
     // Pending approval: its invites haven't gone out (#8756).
     expect(shown).toContain(COPY.invitedHeld);
+    expect(shown).not.toContain("Invited December 23");
+    // A request says who asked, and when (#8916).
+    expect(shown).toContain("Morgan Ellis, President · morgan@northfield.edu");
+    expect(shown).toContain("Asked December 23");
     expect(shown).toContain("Omega Pi");
     // Pending approval is the notice's to say (#8756).
     expect(shown).toContain(COUNCIL_NOTICE_WORDS.pending);
@@ -201,6 +218,7 @@ describe("a council's Chapters on the phone", () => {
     };
     await draw();
     expect(text()).toContain(COPY.invited);
+    expect(text()).toContain("Invited December 23");
     expect(text()).not.toContain(COPY.invitedHeld);
     expect(text()).not.toContain(COUNCIL_NOTICE_WORDS.pending);
   });
@@ -299,7 +317,7 @@ describe("a council's Chapters on the phone", () => {
     });
     await draw();
     await press(`${COPY.accept}: Sigma Tau`);
-    expect(h.toast).toHaveBeenCalledWith(
+    expect(h.errorToast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "That chapter already left." }),
     );
   });
@@ -333,6 +351,9 @@ describe("a council's Chapters on the phone", () => {
     expect(shown).toContain("ZΨ");
     await press(/^Zeta Psi/);
     expect(h.invite).toHaveBeenCalledWith("c-z");
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ line: COPY.inviteHeld }),
+    );
   });
 
   it("says so when no chapter at the school can be invited", async () => {

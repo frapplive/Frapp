@@ -11,7 +11,6 @@ import {
   toLibraryRows,
   type BackworkResource,
 } from "./backwork-library";
-import { highlightRuns } from "./fuzzy-match";
 
 function resource(overrides: Partial<BackworkResource>): BackworkResource {
   return {
@@ -623,7 +622,6 @@ describe("highlights for a numeral matched through the course (#3848 third revie
     const [result] = queryLibrary(rows, "calc 1", NO_FILTERS);
     expect(result?.item.resource.id).toBe("ps1");
     expect(result?.hits).not.toContain("i");
-    expect(highlightRuns("Problem Set I", result!.hits).some((run) => run.hit)).toBe(false);
     expect(result?.courseHits).toContain("i");
   });
 });

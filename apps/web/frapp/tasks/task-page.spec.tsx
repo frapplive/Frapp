@@ -29,6 +29,8 @@ const state = vi.hoisted(() => ({
   viewer: "me",
   permissions: [] as string[],
   photoLinks: false,
+  /** Why writes are paused, when they are (`usePaidWriteHold`). */
+  hold: null as string | null,
   push: vi.fn(),
   replace: vi.fn(),
   update: vi.fn(() => Promise.resolve()),
@@ -99,7 +101,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams("view=tasks&task=t1"),
 }));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
@@ -137,7 +139,7 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/task-who-finder")>()),
   useTaskWhoChoices: () => ({
     loading: false,
-    directory: { activeIds: state.members },
+    directory: { people: state.members.map((userId) => ({ userId })) },
     choices: state.members.map((id) => ({ kind: "person", id, name: id })),
   }),
 }));
@@ -208,6 +210,7 @@ beforeEach(() => {
   state.viewer = "me";
   state.permissions = [];
   state.photoLinks = false;
+  state.hold = null;
   state.members = ["jordan", "sam", "officer"];
   state.addPeople.mockReset();
   for (const mock of [
@@ -400,6 +403,25 @@ describe("a member's task", () => {
     expect(screen.getByText(/You marked it done today/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Mark not done" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+  });
+
+  it("greys More time and Mark not done while writes are paused (#8775)", async () => {
+    state.hold = "Billing needs attention";
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "More time" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    cleanup();
+    state.task = taskRead({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: at(0, 9),
+      completed_by: "me",
+    });
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark not done" }),
+    );
+    expect(state.update).not.toHaveBeenCalled();
   });
 
   it("offers More time while the task is open", () => {
@@ -679,6 +701,13 @@ describe("an officer's task given to many", () => {
     expect(screen.queryByRole("button", { name: "Decline" })).toBeNull();
   });
 
+  it("greys Approve on a person's row while writes are paused (#8775)", async () => {
+    state.hold = "Billing needs attention";
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(state.approve).not.toHaveBeenCalled();
+  });
+
   it("opens a reviewer's proof thumbnail large, with Download (#6770)", async () => {
     state.photoLinks = true;
     const user = userEvent.setup();
@@ -794,7 +823,7 @@ describe("an officer's task given to many", () => {
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?task=t-1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
-    expect(state.push).toHaveBeenLastCalledWith("/events?view=tasks");
+    expect(state.replace).toHaveBeenLastCalledWith("/events?view=tasks");
   });
 
   it("puts Duplicate, Copy link and Send in chat first in More, the deletes after (#7897)", async () => {

@@ -229,7 +229,7 @@ export function pathPattern(path: string): string {
 }
 
 /** One request, as Health › Speed keeps it. */
-export interface Timed {
+interface Timed {
   path: string;
   ms: number;
   queries: number;
@@ -238,7 +238,7 @@ export interface Timed {
 }
 
 /** One bar of Health › Speed: a page pattern and how its loads went. */
-export interface SlowRow {
+interface SlowRow {
   path: string;
   loads: number;
   medianMs: number;
@@ -266,7 +266,7 @@ export interface Timings {
 }
 
 /** Speed's line: one point per five minutes, the same windows as the app's speed data (speed.ts `WINDOW_MS`). */
-export const SERIES_MS = 300_000;
+const SERIES_MS = 300_000;
 
 /** The middle of some values; the mean of the two middle ones for an even count. Callers pass at least one. */
 export const median = (values: readonly number[]) => {

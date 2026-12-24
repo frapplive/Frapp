@@ -25,6 +25,7 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
+import { useInFront } from "../ui/header-marks";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -47,15 +48,16 @@ type Ready = Extract<PostingPageData, { status: "ready" }>;
  */
 export function PostingScreen({ postingId }: { postingId: string }) {
   const router = useRouter();
-  const page = usePostingPage(postingId);
+  const read = usePostingPage(postingId);
   const hold = usePaidWriteHold();
-  const ready = page.status === "ready" ? page : null;
   const leave = () => {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
   // A posting that became a task opens that task in the posting's place.
   const moves = usePostingMoves({
+    read,
+    here: useInFront(),
     say: tellAs("posting-screen: line"),
     openTask: (taskId) => {
       if (taskId) router.replace(asRoute(taskPath(taskId)));
@@ -63,6 +65,8 @@ export function PostingScreen({ postingId }: { postingId: string }) {
     },
     leave,
   });
+  const { page } = moves;
+  const ready = page.status === "ready" ? page : null;
 
   const more: MenuEntry[] = ready?.canManage
     ? [

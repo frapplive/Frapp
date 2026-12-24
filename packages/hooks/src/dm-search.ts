@@ -158,7 +158,7 @@ export function dmSearchNoMatches(query: string): string {
 /** Under the conversations while members are held. */
 export const DM_SEARCH_CHECKING_BLOCK_LIST =
   "Checking your block list before listing other members.";
-export const DM_SEARCH_BLOCK_LIST_FAILED =
+const DM_SEARCH_BLOCK_LIST_FAILED =
   "Couldn't check your block list, so other members aren't listed.";
 
 /**
@@ -180,7 +180,7 @@ export const NEW_MESSAGE_MAX_PEOPLE = MAX_GROUP_DM_MEMBERS - 1;
 export const NEW_MESSAGE_MEMBERS_FAILED =
   "Couldn't load your chapter's members.";
 /** The search's and New message's line while the roster read waits for the network. */
-export const DM_SEARCH_MEMBERS_WAITING =
+const DM_SEARCH_MEMBERS_WAITING =
   "Your chapter's members will load when you're back online.";
 
 /**

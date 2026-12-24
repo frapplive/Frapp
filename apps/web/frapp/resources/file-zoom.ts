@@ -10,7 +10,7 @@
 export type Zoom = "fit" | number;
 
 /** The percentages − and + step through, as Chrome's and Drive's readers do. */
-export const ZOOM_STEPS = [
+const ZOOM_STEPS = [
   25, 33, 50, 67, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400,
 ] as const;
 

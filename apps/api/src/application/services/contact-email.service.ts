@@ -37,7 +37,7 @@ import {
   hashCodeIp,
   hashSchoolCode,
   type SentSchoolCode,
-} from './school.service';
+} from './affiliation/school.service';
 
 function invalid(
   reason:

@@ -30,7 +30,8 @@
 #     record itself. The questions it puts there run as `lake-job`, so what
 #     may leave `lake` for `answers` is held by review, as the API's own code is;
 #   - for the console's machine, `answers`: the counts, and no record;
-#   - one alert, for when the API has written no records for ten minutes;
+#   - two alerts, for when the API has written no records for ten minutes, and
+#     for when the hourly job has not worked for four hours;
 #   - a monthly budget that emails the billing account's owners at $10 and $50.
 
 set -euo pipefail
@@ -164,8 +165,17 @@ SCHEDULE="$(lake_schedule)"
 if [[ -n "$SCHEDULE" ]]; then
   echo "Already scheduled."
 else
+  # Google says a query scheduled on the hour can start twice. This one starts
+  # in 3 to 12 minutes, at a minute that ends in 7, and then every hour.
+  START="$(date -u -d '+5 minutes' +%FT%H:%M)"
   retry lake_bq mk --transfer_config --data_source=scheduled_query --display_name="$LAKE_SCHEDULE_NAME" \
-    --schedule="every 1 hours" --service_account_name="$JOB_SA" --params='{"query":"CALL lake_sql.hourly()"}'
+    --schedule="every 1 hours" --schedule_start_time="${START%?}7:00Z" \
+    --service_account_name="$JOB_SA" --params='{"query":"CALL lake_sql.hourly()"}'
+  SCHEDULE="$(lake_schedule)"
+  if [[ -z "$SCHEDULE" ]]; then
+    echo "Google doesn't list the new hourly job yet. Run this script again in a minute." >&2
+    exit 1
+  fi
 fi
 
 step "The alert for when recording stops"
@@ -204,6 +214,30 @@ else
     --budget-amount=50USD --filter-services="$BIGQUERY_BILLING_SERVICE" \
     --threshold-rule=percent=0.2 --threshold-rule=percent=1.0 >/dev/null
 fi
+
+step "The alert for when the hourly job stops working"
+# Counts the runs that worked, so a job that fails and one that no longer
+# starts look the same. Google's own email for a failed run can't be turned on
+# from here, and would come every hour. Google's pages write the state both as
+# succeeded and as SUCCEEDED, so either counts.
+write_policy stuck.json "Frapp lake (production): the hourly job is not working" \
+  "The job that loads the records and counts the answers has not worked for four hours. Members notice nothing. Google keeps the lines it reads for 14 days, so after that records are lost for good, and until it works the records of deleted accounts stay.
+
+What went wrong is on its last run: https://console.cloud.google.com/bigquery/scheduled-queries?project=$PROJECT_ID. It runs the SQL in lake/ of the repository." <<JSON
+{
+  "displayName": "No run worked in 4 hours",
+  "conditionThreshold": {
+    "filter": "metric.type=\"bigquerydatatransfer.googleapis.com/transfer_config/completed_runs\" AND resource.type=\"bigquery_dts_config\" AND resource.label.config_id=\"${SCHEDULE##*/}\" AND metric.label.completion_state=monitoring.regex.full_match(\"(?i)succeeded\")",
+    "aggregations": [{"alignmentPeriod": "14400s", "perSeriesAligner": "ALIGN_SUM", "crossSeriesReducer": "REDUCE_SUM"}],
+    "comparison": "COMPARISON_LT",
+    "thresholdValue": 1,
+    "duration": "60s",
+    "evaluationMissingData": "EVALUATION_MISSING_DATA_ACTIVE",
+    "trigger": {"count": 1}
+  }
+}
+JSON
+apply_policy stuck.json
 
 cat <<DONE
 

@@ -8,6 +8,7 @@ import {
 import {
   midSentence,
   MINUTES_DRAFT_COPY,
+  NO_BASE_ROLE_ENTRY,
   noTaskRepeatDraft,
   TASK_EXTENSION_COPY,
   TASK_FOLLOWER_COPY,
@@ -16,14 +17,20 @@ import {
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
+  TASK_AUDIENCE_COPY,
   taskFirstDue,
   taskRepeatDraftFromRule,
   taskRepeatRuleOf,
   taskRepeatSummary,
   taskSaveScope,
+  taskWhoAdded,
+  taskWhoChapter,
+  taskWhoRequest,
   tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
+  type TaskWhoChapter,
+  type TaskWhoOpenTaskFields,
   type TaskWhoSet,
   raised,
   type PointWords,
@@ -89,7 +96,30 @@ export interface TaskFormDraft {
  * A who the form holds in place of people: everyone the meeting invites,
  * or a set picked in People's finder.
  */
-export type TaskFormAudience = "invited" | TaskWhoSet | null;
+export type TaskFormAudience = "invited" | TaskWhoSet | TaskFormAnyone | null;
+
+/**
+ * Up for grabs' own chapter, once it adds someone the chapter leaves out
+ * (#8816): nobody picked Everyone, so it goes when the switch does.
+ */
+export interface TaskFormAnyone extends TaskWhoChapter {
+  implied: true;
+}
+
+const isImplied = (audience: TaskFormAudience): audience is TaskFormAnyone =>
+  audience !== null && audience !== "invited" && "implied" in audience;
+
+/**
+ * Whether the set People shows can be taken off. Up for grabs, the chapter
+ * can't: it is who may claim the task with nobody picked, so taking it off
+ * would change nothing.
+ */
+export function taskFormSetRemovable(
+  draft: Pick<TaskFormDraft, "audience" | "upForGrabs">,
+): boolean {
+  const set = taskFormSet(draft);
+  return set !== null && !(draft.upForGrabs && set.kind === "chapter");
+}
 
 /** The set People holds, or null for people or Everyone invited. */
 export function taskFormSet(
@@ -97,6 +127,18 @@ export function taskFormSet(
 ): TaskWhoSet | null {
   const { audience } = draft;
   return audience && audience !== "invited" ? audience : null;
+}
+
+/**
+ * The chapter, where the task is for everyone in it: picked in People, or up
+ * for grabs with nobody picked, which anyone may claim. Null otherwise.
+ */
+export function taskFormChapter(
+  draft: Pick<TaskFormDraft, "assigneeIds" | "audience" | "upForGrabs">,
+): TaskWhoChapter | null {
+  const set = taskFormSet(draft);
+  if (set) return set.kind === "chapter" ? set : null;
+  return draft.upForGrabs && !hasWho(draft) ? taskWhoChapter() : null;
 }
 
 /** A new task's draft: for whoever the plus or the page already names. */
@@ -256,9 +298,53 @@ export function withTaskFormAudience(
   return { ...draft, assigneeIds: [], audience };
 }
 
-/** Everyone invited's or a set's chip ×, or its line unticked: People asks for who again. */
+/**
+ * Everyone invited's or a set's chip ×, or its line unticked: People asks for
+ * who again. A role added beside Everyone stays, as it does on an event, and
+ * the task is then for it; two can't be one task's set.
+ */
 export function withoutTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
-  return { ...draft, audience: null };
+  const set = taskFormSet(draft);
+  const [added, ...more] = set?.kind === "chapter" ? taskWhoAdded(set) : [];
+  const stays =
+    added && added !== NO_BASE_ROLE_ENTRY && more.length === 0 ? added : null;
+  return { ...draft, audience: stays ? { kind: "role", id: stays } : null };
+}
+
+/**
+ * Up for grabs turned on or off. Off, a chapter it stood in for goes too, so
+ * the form asks who the task is for rather than giving everyone a copy.
+ */
+export function withTaskFormUpForGrabs(
+  draft: TaskFormDraft,
+  upForGrabs: boolean,
+): TaskFormDraft {
+  const audience =
+    !upForGrabs && isImplied(draft.audience) ? null : draft.audience;
+  return { ...draft, upForGrabs, audience };
+}
+
+/**
+ * One of those Everyone leaves out, added to this task or put back (#8816):
+ * `entry` is a role's id or `NO_BASE_ROLE_ENTRY`. Only a task for the
+ * chapter has them.
+ */
+export function withTaskFormLeftOut(
+  draft: TaskFormDraft,
+  entry: string,
+  added: boolean,
+): TaskFormDraft {
+  const chapter = taskFormChapter(draft);
+  if (!chapter) return draft;
+  const others = taskWhoAdded(chapter).filter((held) => held !== entry);
+  const adds = added ? [...others, entry] : others;
+  const next = taskWhoChapter(adds);
+  if (draft.audience !== null && !isImplied(draft.audience)) {
+    return withTaskFormAudience(draft, next);
+  }
+  return adds.length > 0
+    ? withTaskFormAudience(draft, { ...next, implied: true })
+    : { ...draft, audience: null };
 }
 
 /** Whether People holds anyone: picked people, a set, or Everyone invited. */
@@ -348,6 +434,9 @@ export interface TaskFormBody {
   audience_role_id?: string;
   audience_group_id?: string;
   audience_tier_id?: string;
+  /** With the chapter alone: whom it adds of those it leaves out. */
+  audience_also_role_ids?: string[];
+  audience_also_no_base_role?: boolean;
   due_date?: string;
   due_at?: string;
   recurrence_rule?: string;
@@ -361,9 +450,10 @@ export interface TaskFormBody {
 
 /**
  * The create body for a task up for grabs: `POST /v1/open-tasks`'s. Who may
- * claim it is the people picked (`user_ids`), else the whole chapter.
+ * claim it is the people picked (`user_ids`), a set in their place, else the
+ * whole chapter.
  */
-export interface OpenTaskFormBody {
+export interface OpenTaskFormBody extends TaskWhoOpenTaskFields {
   title: string;
   description?: string;
   due_date: string;
@@ -371,11 +461,6 @@ export interface OpenTaskFormBody {
   point_reward?: number;
   proof_kind?: TaskProofKind;
   subtasks?: string[];
-  user_ids?: string[];
-  /** A set who may claim it, in place of `user_ids`. */
-  role_id?: string;
-  group_id?: string;
-  tier_id?: string;
 }
 
 /** Which create a New task sends. */
@@ -513,10 +598,7 @@ export function checkTaskForm(
   // the minutes' own.
   const set = taskFormSet(draft);
   if (set) {
-    body.audience = "everyone";
-    if (set.kind === "role") body.audience_role_id = set.id;
-    if (set.kind === "group") body.audience_group_id = set.id;
-    if (set.kind === "tier") body.audience_tier_id = set.id;
+    Object.assign(body, taskWhoRequest({ kind: "each", target: set })?.fields);
   } else if (draft.audience !== "invited") {
     if (draft.assigneeIds.length === 1) body.assignee_id = draft.assigneeIds[0];
     else body.assignee_ids = [...draft.assigneeIds];
@@ -580,10 +662,12 @@ export function taskFormCreate(
   if (steps.length > 0) body.subtasks = steps;
   // Nobody picked, or the chapter, is open to the whole chapter.
   const set = taskFormSet(draft);
-  if (set?.kind === "role") body.role_id = set.id;
-  else if (set?.kind === "group") body.group_id = set.id;
-  else if (set?.kind === "tier") body.tier_id = set.id;
-  else if (!set && draft.assigneeIds.length > 0) {
+  if (set) {
+    Object.assign(
+      body,
+      taskWhoRequest({ kind: "someone", target: set })?.fields,
+    );
+  } else if (draft.assigneeIds.length > 0) {
     body.user_ids = [...draft.assigneeIds];
   }
   return { ok: true, value: { route: "open-tasks", body } };
@@ -679,6 +763,13 @@ export const TASK_FORM_LABELS = {
   people: "People",
   addPeople: "Add",
   removePerson: (name: string) => `Remove ${name}`,
+  /** Under People: whom Everyone leaves out, each with Add (#8816). */
+  leftOut: TASK_AUDIENCE_COPY.leftOut,
+  addLeftOut: TASK_AUDIENCE_COPY.addLeftOut,
+  /** Add's name on its own: "Add Alumni". */
+  addLeftOutNamed: (name: string) => `${TASK_AUDIENCE_COPY.addLeftOut} ${name}`,
+  /** One of them once added, on the phone's list. */
+  leftOutAdded: "Added",
   /** People's chip for a suggested task's meeting invitees (#7533). */
   everyoneInvited: MINUTES_DRAFT_COPY.everyoneInvited,
   due: "Due",
@@ -702,7 +793,6 @@ export const TASK_FORM_LABELS = {
   fixedDeadline: TASK_EXTENSION_COPY.fixedDeadline,
   fixedDeadlineHint: TASK_EXTENSION_COPY.fixedDeadlineHint,
   upForGrabs: "Up for grabs",
-  upForGrabsHint: "First to claim it gets it.",
   posted: (title: string) => `${title} is up for grabs`,
   none: "None",
   given: (title: string) => `${title} is given out`,
@@ -824,6 +914,11 @@ export interface TaskFormRows {
    * task and an action item's go to people.
    */
   peopleSets: boolean;
+  /**
+   * Left out, under People, while the task is for the chapter (#8816): on
+   * New task only, since a suggestion's accept takes no one to add.
+   */
+  leftOut: boolean;
   /** Due's clear: a posting keeps a due day. */
   clearDue: boolean;
   /** Up for grabs is on: the task goes to whoever claims it first. */
@@ -875,6 +970,7 @@ export function taskFormRows(
   return {
     people: !posting,
     peopleSets: mode === "new" || suggestion,
+    leftOut: mode === "new" && taskFormChapter(draft) !== null,
     clearDue: !posting,
     grabs,
     dueTime: !item,

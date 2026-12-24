@@ -178,7 +178,7 @@ function dated(word: string, at: string | null, today: string): string {
   return at ? `${word} ${rushInstantInSentence(at, today)}` : word;
 }
 
-export const RUSH_NO_CONTACT_YET = "No contact logged yet";
+const RUSH_NO_CONTACT_YET = "No contact logged yet";
 
 /**
  * Who a follow-up is for, said only when it isn't the viewer: "For Chris".

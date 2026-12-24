@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import {
   byteSizeOf,
+  pickFailed,
   pickImage,
   resolveUploadable,
   safeBasename,
@@ -80,7 +81,7 @@ import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
  */
 
 /** The two mutations the screen holds, narrowed to what this needs. */
-export interface DocumentUploadMutations {
+interface DocumentUploadMutations {
   requestUploadUrl: RequestSignedUpload;
   confirm: (
     body: components["schemas"]["ConfirmDocumentUploadDto"],
@@ -99,7 +100,7 @@ export interface SentUpload {
   documentType?: string | null;
 }
 
-export type DocumentUploadResult =
+type DocumentUploadResult =
   /** `title` is the title the document is filed under. */
   | { status: "uploaded"; title: string }
   /**
@@ -245,11 +246,11 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
           },
           "document",
         );
-      } catch {
+      } catch (error) {
         // A photo that wouldn't decode or re-encode (out of memory on a huge
         // one, or HEIC on an Android phone that can't read it) is not the
         // wrong type, so it reads as a failure to try again or send as PDF.
-        return { status: "refused", reason: PHOTO_FILE_FAILED };
+        return pickFailed(error, PHOTO_FILE_FAILED);
       }
     }
 
@@ -284,8 +285,8 @@ export async function pickDocumentFile(): Promise<ImagePickResult> {
         byteSize: size,
       },
     };
-  } catch {
-    return { status: "refused", reason: FILE_PICK_FAILED };
+  } catch (error) {
+    return pickFailed(error, FILE_PICK_FAILED);
   }
 }
 
@@ -325,7 +326,7 @@ const DOCUMENT_GATE_COPY: GateCopy = {
 };
 
 /** The two calls a new version takes (#6055), bound to its document. */
-export interface DocumentVersionMutations {
+interface DocumentVersionMutations {
   /** `POST /v1/documents/{id}/version-upload-url`. */
   requestUploadUrl: RequestSignedUpload;
   /** `PUT /v1/documents/{id}/file`. */

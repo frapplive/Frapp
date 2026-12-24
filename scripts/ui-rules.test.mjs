@@ -855,6 +855,14 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
     for (const code of [
       'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;',
       'export const A = () => <><FilterButton>{x}</FilterButton><IconButton size="small" symbol="close" label="c" onPress={f} /></>;',
+      // A number box and a chip that is pressed or taken away are 32 (#8731).
+      'export const A = () => <View><NumberField label="a" value={v} onChange={f} /><Choice label="b" /></View>;',
+      'export const A = () => <View><Chip label="a" onPress={f} /><Button label="b" onPress={f} /></View>;',
+      'export const A = () => <View><Chip label="a" onRemove={f} /><Picker label="b" /></View>;',
+      // A control inside a component: the kit's by name, a file's own by
+      // what it returns.
+      'export const A = () => <View><CopyWordsButton value="a" /><Button label="b" onPress={f} /></View>;',
+      'function Resend() { const f = useF(); return <Button size="small" label="a" onPress={f} />; }\nexport const A = () => <View><Resend /><Button label="b" onPress={f} /></View>;',
     ]) {
       assert.ok(has(await sizeHits("mobile", file, code), SHARE), `${file}: ${code}`);
     }
@@ -867,6 +875,12 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
       'export const A = () => <View><Button label="a" onPress={f} /><Picker label="b" lead={<Face size="small" />} /></View>;',
       'export const A = () => <View><Button size="small" label="a" onPress={f} /><View><Picker label="b" /></View></View>;',
       'export const A = () => <View><Button size={step} label="a" onPress={f} /><Picker label="b" /></View>;',
+      // A chip that only says something, a control that matches, and a
+      // component that returns one thing or another.
+      'export const A = () => <View><Chip label="a" /><Button label="b" onPress={f} /></View>;',
+      'export const A = () => <View><NumberField label="a" value={v} onChange={f} /><Choice size="small" label="b" /></View>;',
+      'function Resend() { return <Button size="small" label="a" onPress={f} />; }\nexport const A = () => <View><Resend /><Chip label="b" onPress={f} /></View>;',
+      'function One({ on }) { if (on) return <Button size="small" label="a" onPress={f} />; return <Text>a</Text>; }\nexport const A = () => <View><One /><Button label="b" onPress={f} /></View>;',
     ],
     sizeHits,
   );
@@ -886,6 +900,8 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
     // A Button is base (36) and a Picker small (32) with none written.
     'export const A = () => <div className="fr:flex fr:gap-2"><Button>a</Button><Picker label="b" /></div>;',
     'export const A = () => <span className={cn("fr:inline-flex fr:gap-2", x)}><TextField size="base" /><IconButton size="small" label="c" /></span>;',
+    'export const A = () => <div className="fr:flex fr:gap-2"><CopyWordsButton value="a" /><Button>b</Button></div>;',
+    'function Resend() { return <Button size="small">a</Button>; }\nexport const A = () => <div className="fr:flex fr:gap-2"><Resend /><Button>b</Button></div>;',
   ]) {
     assert.ok(has(await sizeHits("web", file, code), SHARE), code);
   }
