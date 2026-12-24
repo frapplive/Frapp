@@ -43,7 +43,11 @@ describe('OpenTaskController (2026-11-18)', () => {
   });
 
   it.each([
-    [{}, { kind: 'chapter' }],
+    [{}, { kind: 'chapter', alsoRoleIds: [], alsoNoBaseRole: false }],
+    [
+      { also_role_ids: ['r-9'], also_no_base_role: true },
+      { kind: 'chapter', alsoRoleIds: ['r-9'], alsoNoBaseRole: true },
+    ],
     [{ role_id: 'r-1' }, { kind: 'role', id: 'r-1' }],
     [{ group_id: 'g-1' }, { kind: 'group', id: 'g-1' }],
     [{ user_ids: ['a', 'b'] }, { kind: 'people', userIds: ['a', 'b'] }],
@@ -63,6 +67,20 @@ describe('OpenTaskController (2026-11-18)', () => {
         target,
       }),
     );
+  });
+
+  it.each([
+    { role_id: 'r-1', also_role_ids: ['r-9'] },
+    { user_ids: ['a', 'b'], also_no_base_role: true },
+  ])('refuses adding people to a narrower scope: %j', async (scope) => {
+    await expect(
+      controller.create('ch-1', 'officer-1', {
+        title: 'A',
+        due_date: '2026-11-21',
+        ...scope,
+      }),
+    ).rejects.toThrow(InvalidInputError);
+    expect(openTasks.create).not.toHaveBeenCalled();
   });
 
   it('refuses more than one scope', async () => {
@@ -101,7 +119,9 @@ describe('OpenTaskController (2026-11-18)', () => {
       'ch-1',
       'posting-1',
       'officer-1',
-      { target: { kind: 'chapter' } },
+      {
+        target: { kind: 'chapter', alsoRoleIds: [], alsoNoBaseRole: false },
+      },
     );
     await expect(
       controller.update('ch-1', 'officer-1', 'posting-1', {

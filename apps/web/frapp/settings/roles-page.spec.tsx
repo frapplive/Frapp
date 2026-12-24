@@ -741,6 +741,121 @@ describe("Roles and permissions", () => {
     });
   });
 
+  describe("A role's Included in (#8816)", () => {
+    /** A role outside the tiers, opened, with `extra` fields on its row. */
+    const open = (extra: Record<string, unknown> = {}) => {
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-abroad", "Studying abroad", null, 8, extra),
+      ];
+      return render(
+        <RolesPage context={context()} view="role" item="r-abroad" />,
+      );
+    };
+    const group = () =>
+      screen.getByRole("heading", { name: "Included in" }).closest("section")!;
+    const rows = () =>
+      within(group())
+        .getAllByRole("listitem")
+        .map((row) => row.textContent);
+
+    it("draws four switches in order, under the first group and over Channels, on for a new role", () => {
+      open();
+      expect(rows()).toEqual([
+        "Events for everyone",
+        "Tasks for everyone",
+        "Study hours",
+        "Points",
+      ]);
+      for (const toggle of within(group()).getAllByRole("switch")) {
+        expect(toggle).toHaveAttribute("aria-checked", "true");
+      }
+      const after = (node: Element) =>
+        group().compareDocumentPosition(node) &
+        Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(
+        after(screen.getByRole("switch", { name: "Non-chapter business" })),
+      ).toBe(0);
+      expect(
+        after(screen.getByRole("button", { name: /View as Studying abroad/ })),
+      ).toBeTruthy();
+    });
+
+    it.each([
+      ["Events for everyone", "included_in_events"],
+      ["Tasks for everyone", "included_in_tasks"],
+      ["Study hours", "included_in_study_hours"],
+      ["Points", "included_in_points"],
+    ])("saves %s on the flip, and only it", async (title, field) => {
+      open();
+      await userEvent.click(
+        screen.getByRole("switch", { name: `Included in ${title}` }),
+      );
+      expect(state.updateRole).toHaveBeenCalledExactlyOnceWith({
+        id: "r-abroad",
+        body: { [field]: false },
+      });
+    });
+
+    it("says a failed save in a toast and goes back", async () => {
+      state.updateRole.mockRejectedValue(new Error("nope"));
+      open();
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Included in Points" }),
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't update Studying abroad\./),
+        }),
+      );
+      expect(
+        screen.getByRole("switch", { name: "Included in Points" }),
+      ).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("holds offline", () => {
+      state.offline = true;
+      open();
+      for (const toggle of within(group()).getAllByRole("switch")) {
+        expect(toggle).toBeDisabled();
+      }
+    });
+
+    it("reads On or Off with a lock for a viewer who can't change the role", () => {
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      open({ included_in_events: false, included_in_study_hours: false });
+      expect(within(group()).queryAllByRole("switch")).toHaveLength(0);
+      expect(rows()).toEqual([
+        "Events for everyoneOff",
+        "Tasks for everyoneOn",
+        "Study hoursOff",
+        "PointsOn",
+      ]);
+      expect(group().querySelectorAll("[data-locked]")).toHaveLength(4);
+    });
+
+    it("isn't on the Everyone role", () => {
+      open({ system_key: "EVERYONE", is_system: true });
+      expect(screen.queryByText("Included in")).toBeNull();
+    });
+
+    it("isn't on a role members pick themselves", () => {
+      open({ self_assignable: true });
+      expect(screen.queryByText("Included in")).toBeNull();
+    });
+
+    it("greys Non-chapter business, saying why, while one is off", () => {
+      open({ included_in_points: false });
+      expect(
+        screen.getByRole("switch", { name: "Non-chapter business" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByText("Only for roles included in everything."),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe("Groups", () => {
     it("opens from its row and switches who can @mention one", async () => {
       render(<RolesPage context={context()} />);

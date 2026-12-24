@@ -310,7 +310,7 @@ export class PredictionService {
     const blocked = this.stakeBlockedReason(
       actor,
       market,
-      await this.rbac.isAlumni(actor.chapterId, actor.userId),
+      await this.rbac.isIncluded(actor.chapterId, actor.userId, 'points'),
     );
     if (blocked) throw new NotAllowedError(blocked);
 
@@ -597,7 +597,7 @@ export class PredictionService {
   private stakeBlockedReason(
     actor: PredictionActor,
     market: PredictionMarket,
-    isAlumni: boolean,
+    includedInPoints: boolean,
   ): string | null {
     if (market.status === 'awaiting_consent') {
       return 'This question is waiting for the member it names to agree.';
@@ -617,8 +617,8 @@ export class PredictionService {
     if (market.named_member_id === actor.userId) {
       return "This question is about you, so you can't stake on it.";
     }
-    if (isAlumni) {
-      return "Alumni can't stake points.";
+    if (!includedInPoints) {
+      return "You're not included in points.";
     }
     return null;
   }
@@ -676,11 +676,11 @@ export class PredictionService {
   ): Promise<PredictionMarketView[]> {
     if (markets.length === 0) return [];
     const ids = markets.map((m) => m.id);
-    const [answers, stakes, questions, isAlumni] = await Promise.all([
+    const [answers, stakes, questions, includedInPoints] = await Promise.all([
       this.repo.listAnswers(actor.chapterId, ids),
       this.repo.listStakes(actor.chapterId, ids),
       this.repo.listOpenQuestions(actor.chapterId, ids),
-      this.rbac.isAlumni(actor.chapterId, actor.userId),
+      this.rbac.isIncluded(actor.chapterId, actor.userId, 'points'),
     ]);
     return markets.map((market) => ({
       market,
@@ -696,7 +696,11 @@ export class PredictionService {
         stakes.filter((s) => s.market_id === market.id),
         actor.userId,
       ),
-      stake_blocked_reason: this.stakeBlockedReason(actor, market, isAlumni),
+      stake_blocked_reason: this.stakeBlockedReason(
+        actor,
+        market,
+        includedInPoints,
+      ),
     }));
   }
 }

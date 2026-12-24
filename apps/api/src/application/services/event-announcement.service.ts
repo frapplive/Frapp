@@ -18,13 +18,12 @@ import { NotificationService } from './notification.service';
 import type { NotifyPayload, NotifyRecipient } from './notification.service';
 import { ChatSendService } from './chat-send.service';
 import { ChatCardService } from './chat-card.service';
-import { RbacService } from './rbac.service';
 import { memberAttendance } from './event-role-targeting';
 import type { EventAttendanceStatus as EventAttendance } from '@repo/validation';
 import type { CreateEventInput, UpdateEventInput } from './event-input';
 import {
   DEFAULT_PUSH_TIME_ZONE,
-  formatEventDays,
+  eventLine,
   formatEventWhen,
   joinFacts,
 } from './push-copy';
@@ -140,7 +139,6 @@ export class EventAnnouncementService {
     private readonly notificationService: NotificationService,
     private readonly chatSends: ChatSendService,
     private readonly chatCards: ChatCardService,
-    private readonly rbac: RbacService,
   ) {}
 
   /**
@@ -296,6 +294,9 @@ export class EventAnnouncementService {
       optional_user_ids: event.optional_user_ids ?? [],
       excluded_user_ids: event.excluded_user_ids ?? [],
       others_invited: event.others_invited ?? true,
+      no_base_role: event.no_base_role ?? null,
+      base_role_ids: event.base_role_ids ?? null,
+      unheld_role_ids: event.unheld_role_ids ?? [],
       check_in_opens_minutes: event.check_in_opens_minutes,
       created_at: event.created_at,
       content_is_label: note === null,
@@ -388,31 +389,15 @@ export class EventAnnouncementService {
   }
 
   /**
-   * The card's one line, the text a build that can't draw the card shows:
-   * "Jane scheduled "Chapter" — …" for a create, the event alone for a share,
-   * which doesn't say the sender scheduled it.
-   *
-   * The server has no creator-timezone context, so the snapshot time is
-   * rendered explicitly in UTC (labelled) rather than the API host's local
-   * zone. The event card itself localises start_time per viewer. A dated
-   * event (#6098) names its days, which are zone-free, never a time.
+   * The card's one line ({@link eventLine}), the text a build that can't draw
+   * the card shows: "Jane scheduled "Chapter" — …" for a create, the event
+   * alone for a share, which doesn't say the sender scheduled it.
    */
   private async eventCardLine(
     event: Event,
     card: { sender_id: string; linked?: boolean },
   ): Promise<string> {
-    const startLabel =
-      formatEventDays(event) ??
-      `${new Date(event.start_time).toLocaleString('en-US', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      })} UTC`;
-    const locationSuffix = event.location ? ` at ${event.location}` : '';
-    const when = `"${event.name}" — ${joinFacts(
-      event.is_tentative && EVENT_TENTATIVE_LABEL,
-      startLabel,
-    )}${locationSuffix}`;
+    const when = eventLine(event);
     if (card.linked) return when;
     const users = await this.userRepo.findByIds([card.sender_id]);
     const creatorName = memberLabel(
@@ -501,11 +486,8 @@ export class EventAnnouncementService {
     /** Only these members, of those the event is for. */
     only?: ReadonlySet<string>,
   ): Promise<void> {
-    const [members, alumniRoleId, actorZone] = await Promise.all([
+    const [members, actorZone] = await Promise.all([
       this.memberRepo.findByChapter(chapterId),
-      // Only the Required/Optional label for alumni depends on it, so a
-      // failed read costs that label, never the push.
-      this.rbac.getAlumniRoleId(chapterId).catch(() => null),
       actorId ? this.notificationService.timeZoneFor(actorId) : null,
     ]);
 
@@ -516,7 +498,6 @@ export class EventAnnouncementService {
       const attendance = memberAttendance(
         event,
         member.role_ids,
-        alumniRoleId,
         member.user_id,
       );
       if (attendance !== 'not_invited') {

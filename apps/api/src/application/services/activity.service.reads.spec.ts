@@ -352,13 +352,11 @@ function load(permissions: string[]) {
       invited: [],
       made: [],
       ended: [],
-      alumni_role_id: 'role-alumni',
       attendance: [],
     }),
     getChannels: stub([{ id: 'channel-1', name: 'general', type: 'PUBLIC' }]),
     listBlockedUserIds: stub([]),
     getEffectivePermissions: stub(permissions),
-    getAlumniRoleId: stub('role-alumni'),
     // The polls, sign-ups and forms with the caller's votes, every claim
     // and the caller's form answers: one function call (#6061). One open
     // card of each kind from another member, each voted, claimed or
@@ -387,7 +385,6 @@ function load(permissions: string[]) {
     { listBlockedUserIds: reads.listBlockedUserIds } as never,
     {
       getEffectivePermissions: reads.getEffectivePermissions,
-      getAlumniRoleId: reads.getAlumniRoleId,
     } as never,
     { listFor: reads.linksListFor } as never,
     { listFor: remindersListFor } as never,

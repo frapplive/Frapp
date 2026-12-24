@@ -82,7 +82,12 @@ export function profile(
  * read them (#5853). Matching is the product's (`resolveAudience`).
  */
 export function audienceOver(
-  options: AudienceOptions = { tiers: [], untiered: [], groups: [] },
+  options: AudienceOptions = {
+    tiers: [],
+    untiered: [],
+    groups: [],
+    leftOut: { events: [], tasks: [] },
+  },
   roster: readonly AudienceMember[] = [],
 ): ActAudienceResolver {
   return {

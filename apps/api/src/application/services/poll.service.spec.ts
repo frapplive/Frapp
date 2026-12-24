@@ -97,7 +97,6 @@ describe('PollService', () => {
   });
   const ALUMNUS: ChannelAccessHolder = {
     ...holderOf(`role:${ALUMNI_ROLE}`),
-    alumniEntries: new Set([`role:${ALUMNI_ROLE}`]),
   };
 
   const baseVote: PollVote = {

@@ -100,6 +100,7 @@ export function directoryFixture(
     },
     modules: { points: true, service: true },
     roles: [],
+    includes: () => true,
     givableRoles: [],
     givableRolesFor: () => [],
     takeableRolesFor: () => [],

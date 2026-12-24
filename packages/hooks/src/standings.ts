@@ -123,6 +123,14 @@ export type Standings = {
    * them, and says the tie to a screen reader on each (#5579).
    */
   tiedOf: (userId: string) => number;
+  /**
+   * Whether the board lists them. The points board leaves out a member their
+   * roles leave out of points until they have some (#8816), and one it leaves
+   * out isn't at 0: they have no figure.
+   */
+  onBoard: (userId: string) => boolean;
+  /** How many the board lists: what a place is out of. */
+  size: number;
   /** The total as the row prints it: "45 points", "2h 30m". */
   figure: (total: number) => string;
   isLoading: boolean;
@@ -226,6 +234,7 @@ export function useStandings(
     },
     [places],
   );
+  const onBoard = useCallback((userId: string) => places.has(userId), [places]);
   const tiedOf = useMemo(() => {
     const sharing = new Map<number, number>();
     for (const place of places.values()) {
@@ -252,6 +261,8 @@ export function useStandings(
     totalOf,
     rankOf,
     tiedOf,
+    onBoard,
+    size: places.size,
     figure,
     isLoading:
       metric !== null &&

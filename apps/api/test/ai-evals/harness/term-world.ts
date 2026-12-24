@@ -46,6 +46,8 @@ import type {
   ChatChannelView,
 } from '#domain/entities/chat.entity';
 import type { BackworkResource } from '#domain/entities/backwork.entity';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
+import { olderEventAudience } from '#test/helpers/event-audience.fixture';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { FinancialInvoice } from '#domain/entities/financial-invoice.entity';
@@ -263,6 +265,11 @@ export function createTermWorld(
     color: null,
     mentionable: true,
     self_assignable: false,
+    // As a chapter is created: Alumni left out of all four (#8816).
+    included_in_events: name !== 'Alumni',
+    included_in_tasks: name !== 'Alumni',
+    included_in_study_hours: name !== 'Alumni',
+    included_in_points: name !== 'Alumni',
     tier_id: null,
     permission_overrides: {},
     created_at: stamp,
@@ -287,6 +294,10 @@ export function createTermWorld(
       color: null,
       mentionable: true,
       self_assignable: false,
+      included_in_events: true,
+      included_in_tasks: true,
+      included_in_study_hours: true,
+      included_in_points: true,
       tier_id: null,
       permission_overrides: {},
       created_at: stamp,
@@ -422,7 +433,7 @@ export function createTermWorld(
   };
   const rbac = {
     findByChapter: (asked: string) => quietly(asked === chapterId ? roles : []),
-    getAlumniRoleId: () => quietly(alumniRoleId),
+    inclusions: () => quietly(new RoleInclusions(roles)),
     // The asker's own, as the invocation gives them. Nobody else asks.
     getEffectivePermissions: () => quietly(caller.permissions),
   };
@@ -528,7 +539,8 @@ export function createTermWorld(
     optional_role_ids: termEvent.invites?.optional
       ? roleIdsOf(termEvent.invites.optional.map(inviteKey))
       : null,
-    excluded_role_ids: null,
+    // On the calendar since before the switches: alumni see it, held to nothing.
+    ...olderEventAudience(alumniRoleId),
     others_invited: termEvent.invites
       ? termEvent.invites.everyoneElse !== 'not_invited'
       : null,

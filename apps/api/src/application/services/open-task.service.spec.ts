@@ -5,6 +5,11 @@ import { TaskStatus, type Task } from '#domain/entities/task.entity';
 import type { IOpenTaskRepository } from '#domain/repositories/open-task.repository.interface';
 import { memberFixture } from '#test/helpers/entity-fixtures';
 import {
+  ALL_OFF,
+  BASE_ROLE,
+  chapterInclusions,
+} from '#test/helpers/inclusions.fixture';
+import {
   ConflictError,
   InvalidInputError,
   NotAllowedError,
@@ -29,6 +34,9 @@ const posting = (over: Partial<OpenTask> = {}): OpenTask => ({
   scope_id: null,
   scope_name: null,
   scope_user_ids: null,
+  also_role_ids: [],
+  also_no_base_role: false,
+  skips_role_ids: [],
   status: 'open',
   claimed_task_id: null,
   claimed_by: null,
@@ -105,14 +113,22 @@ describe('OpenTaskService (2026-11-18)', () => {
       timeZoneFor: jest.fn().mockResolvedValue(null),
     };
     const members = [
-      memberFixture({ user_id: OFFICER, role_ids: ['role-officer'] }),
-      memberFixture({ user_id: 'sam', role_ids: ['role-phil'] }),
-      memberFixture({ user_id: 'alex', role_ids: ['role-phil'] }),
-      memberFixture({ user_id: 'jo', role_ids: ['role-member'] }),
+      memberFixture({ user_id: OFFICER, role_ids: [BASE_ROLE.actives] }),
+      memberFixture({
+        user_id: 'sam',
+        role_ids: [BASE_ROLE.actives, 'role-phil'],
+      }),
+      memberFixture({
+        user_id: 'alex',
+        role_ids: [BASE_ROLE.actives, 'role-phil'],
+      }),
+      memberFixture({ user_id: 'jo', role_ids: [BASE_ROLE.actives] }),
       memberFixture({
         user_id: 'alum',
-        role_ids: ['role-alumni', 'role-phil'],
+        role_ids: [BASE_ROLE.alumni, 'role-phil'],
       }),
+      // Joined, and no officer has given them a base role yet.
+      memberFixture({ user_id: 'new', role_ids: [] }),
     ];
     roleRepo = {
       findByChapter: jest.fn().mockResolvedValue([
@@ -123,7 +139,12 @@ describe('OpenTaskService (2026-11-18)', () => {
           tier_id: 'tier-chairs',
         },
         { id: 'role-empty', name: 'Treasurer', system_key: null },
-        { id: 'role-alumni', name: 'Alumni', system_key: 'ALUMNI' },
+        {
+          id: BASE_ROLE.alumni,
+          name: 'Alumni',
+          system_key: 'ALUMNI',
+          ...ALL_OFF,
+        },
       ]),
       findByIds: jest.fn().mockResolvedValue([]),
     };
@@ -142,7 +163,7 @@ describe('OpenTaskService (2026-11-18)', () => {
           .fn()
           .mockResolvedValue([{ id: 'tier-chairs', name: 'Chairs' }]),
       } as never,
-      { getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni') } as never,
+      { inclusions: jest.fn().mockResolvedValue(chapterInclusions()) } as never,
     );
     service = new OpenTaskService(
       repo,
@@ -176,7 +197,7 @@ describe('OpenTaskService (2026-11-18)', () => {
     });
 
   describe('create', () => {
-    it("posts one task for a role's holders, alumni left out, and pushes them", async () => {
+    it("posts one task for a role's holders, alumni too, and pushes them", async () => {
       const view = await create({ kind: 'role', id: 'role-phil' });
 
       expect(repo.create).toHaveBeenCalledWith(
@@ -191,11 +212,11 @@ describe('OpenTaskService (2026-11-18)', () => {
         }),
       );
       expect(view).toMatchObject({
-        eligible_count: 2,
+        eligible_count: 3,
         viewer_can_claim: false,
       });
       const pushed = notifications.notifyUser.mock.calls.map((c) => c[0]);
-      expect(pushed.sort()).toEqual(['alex', 'sam']);
+      expect(pushed.sort()).toEqual(['alex', 'alum', 'sam']);
       expect(notifications.notifyUser.mock.calls[0][2]).toMatchObject({
         title: 'Up for grabs: Drive to the store',
         category: 'tasks',
@@ -228,7 +249,7 @@ describe('OpenTaskService (2026-11-18)', () => {
       expect(pushed.sort()).toEqual(['alex', 'jo', 'sam']);
     });
 
-    it("keeps a group's active members, and the people listed", async () => {
+    it("keeps a group's members, and the people listed", async () => {
       await create({ kind: 'group', id: 'grp-1' });
       expect(repo.create).toHaveBeenLastCalledWith(
         expect.objectContaining({ scope: 'group', scope_name: 'Fall 2026' }),
@@ -257,13 +278,55 @@ describe('OpenTaskService (2026-11-18)', () => {
     it.each([
       [{ kind: 'tier', id: 'tier-other' }, "That tier isn't in this chapter"],
       [{ kind: 'role', id: 'role-empty' }, 'Nobody holds that role yet'],
-      [{ kind: 'role', id: 'role-alumni' }, "Alumni don't get chapter tasks"],
-      [{ kind: 'people', userIds: ['sam', 'alum'] }, 'active member'],
+      [{ kind: 'people', userIds: ['sam', 'stranger'] }, 'must be a member'],
+      [
+        { kind: 'chapter', alsoRoleIds: ['role-of-another-chapter'] },
+        "That role isn't in this chapter",
+      ],
     ] as const)('refuses %j, writing nothing', async (target, message) => {
       await expect(
         create(target as Parameters<typeof create>[0]),
       ).rejects.toThrow(message);
       expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['the Alumni role', { kind: 'role', id: BASE_ROLE.alumni }, ['alum']],
+      [
+        'an alum',
+        { kind: 'people', userIds: ['sam', 'alum'] },
+        ['alum', 'sam'],
+      ],
+      ['someone new', { kind: 'people', userIds: ['new'] }, ['new']],
+      [
+        'everyone and the Alumni role',
+        { kind: 'chapter', alsoRoleIds: [BASE_ROLE.alumni] },
+        ['alex', 'alum', 'jo', 'sam'],
+      ],
+      [
+        'everyone and those with no base role',
+        { kind: 'chapter', alsoNoBaseRole: true },
+        ['alex', 'jo', 'new', 'sam'],
+      ],
+    ] as const)('reaches %s when it says so', async (_who, target, reached) => {
+      await create(target as unknown as Parameters<typeof create>[0]);
+      const pushed = notifications.notifyUser.mock.calls.map((c) => c[0]);
+      expect(pushed.sort()).toEqual(reached);
+    });
+
+    it('keeps whom it adds, and skips nobody a role or person names', async () => {
+      await create({
+        kind: 'chapter',
+        alsoRoleIds: [BASE_ROLE.alumni, BASE_ROLE.alumni],
+        alsoNoBaseRole: true,
+      });
+      expect(repo.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          also_role_ids: [BASE_ROLE.alumni],
+          also_no_base_role: true,
+          skips_role_ids: [],
+        }),
+      );
     });
 
     it('checks the fields as a task does', async () => {
@@ -332,13 +395,17 @@ describe('OpenTaskService (2026-11-18)', () => {
         ]),
       ).toEqual([
         ['p-anyone', null, 4, true],
-        ['p-phil', 'Philanthropy Chair', 2, false],
+        ['p-phil', 'Philanthropy Chair', 3, false],
         ['p-gone', 'Spring 2025', 0, false],
       ]);
     });
 
-    it('never offers one to an alum', async () => {
-      expect(await service.list(CHAPTER, 'alum', false)).toEqual([]);
+    it('offers someone left out only what names them', async () => {
+      // The alum holds the philanthropy role; nobody gave `new` any.
+      expect(
+        (await service.list(CHAPTER, 'alum', false)).map((view) => view.id),
+      ).toEqual(['p-phil']);
+      expect(await service.list(CHAPTER, 'new', false)).toEqual([]);
     });
   });
 
@@ -394,18 +461,57 @@ describe('OpenTaskService (2026-11-18)', () => {
       );
     });
 
-    it('refuses a member the posting is not for, and an alum, with 403', async () => {
+    it('refuses a member the posting is not for, with 403', async () => {
       repo.findById.mockResolvedValue(
         posting({ scope: 'role', scope_id: 'role-phil' }),
       );
       await expect(service.claim(CHAPTER, 'posting-1', 'jo')).rejects.toThrow(
         NotAllowedError,
       );
-      await expect(service.claim(CHAPTER, 'posting-1', 'alum')).rejects.toThrow(
-        NotAllowedError,
-      );
       expect(repo.claim).not.toHaveBeenCalled();
     });
+
+    it.each(['alum', 'new'])(
+      'refuses %s one for anyone, by its id too, with 403',
+      async (userId) => {
+        await expect(
+          service.claim(CHAPTER, 'posting-1', userId),
+        ).rejects.toThrow(NotAllowedError);
+        expect(repo.claim).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['alum', { scope: 'role', scope_id: 'role-phil' }],
+      ['alum', { scope: 'people', scope_user_ids: ['alum'] }],
+      ['alum', { also_role_ids: [BASE_ROLE.alumni] }],
+      ['new', { also_no_base_role: true }],
+    ] as const)('lets %s claim one that says %j', async (userId, over) => {
+      repo.findById.mockResolvedValue(posting(over as Partial<OpenTask>));
+      await service.claim(CHAPTER, 'posting-1', userId);
+      expect(repo.claim).toHaveBeenCalledTimes(1);
+    });
+
+    // Postings from before the switches keep who could claim them.
+    it.each([
+      { scope: 'role', scope_id: 'role-phil' },
+      { scope: 'people', scope_user_ids: ['alum', 'sam'] },
+    ] as const)(
+      'still refuses an alum one from before the switches: $scope',
+      async (over) => {
+        repo.findById.mockResolvedValue(
+          posting({
+            ...(over as Partial<OpenTask>),
+            skips_role_ids: [BASE_ROLE.alumni],
+          }),
+        );
+        await expect(
+          service.claim(CHAPTER, 'posting-1', 'alum'),
+        ).rejects.toThrow(NotAllowedError);
+        await service.claim(CHAPTER, 'posting-1', 'sam');
+        expect(repo.claim).toHaveBeenCalledTimes(1);
+      },
+    );
 
     it('answers 404 for no such posting', async () => {
       repo.findById.mockResolvedValue(null);
@@ -416,7 +522,7 @@ describe('OpenTaskService (2026-11-18)', () => {
   });
 
   describe('assign', () => {
-    it('hands it to any active member, eligible or not, with the assignment push', async () => {
+    it('hands it to any member, eligible or not, with the assignment push', async () => {
       repo.findById.mockResolvedValue(
         posting({ scope: 'role', scope_id: 'role-phil' }),
       );
@@ -439,9 +545,12 @@ describe('OpenTaskService (2026-11-18)', () => {
       );
     });
 
-    it('refuses an alum or a non-member', async () => {
+    it('hands it to an alum an officer names, and refuses a non-member', async () => {
+      await service.assign(CHAPTER, 'posting-1', OFFICER, 'alum');
+      expect(repo.claim).toHaveBeenCalledTimes(1);
+      repo.claim.mockClear();
       await expect(
-        service.assign(CHAPTER, 'posting-1', OFFICER, 'alum'),
+        service.assign(CHAPTER, 'posting-1', OFFICER, 'stranger'),
       ).rejects.toThrow(InvalidInputError);
       expect(repo.claim).not.toHaveBeenCalled();
     });
@@ -510,12 +619,16 @@ describe('OpenTaskService (2026-11-18)', () => {
         scope_id: 'role-phil',
         scope_name: 'Philanthropy Chair',
         scope_user_ids: null,
+        also_role_ids: [],
+        also_no_base_role: false,
+        skips_role_ids: [],
       });
-      // Sam could already; the alum never may; Alex is new.
+      // Sam could already; Alex and the alum hold the role it names now.
       expect(notifications.notifyUser.mock.calls.map((c) => c[0])).toEqual([
         'alex',
+        'alum',
       ]);
-      expect(view).toMatchObject({ scope: 'role', eligible_count: 2 });
+      expect(view).toMatchObject({ scope: 'role', eligible_count: 3 });
     });
 
     it('opens it to the chapter, the editor never pushed (#6302)', async () => {

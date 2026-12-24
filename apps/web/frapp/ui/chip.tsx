@@ -6,7 +6,7 @@ import {
 } from "@repo/validation";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import { FOCUS_CLASS, REACH_CLASS } from "./focus";
+import { FOCUS_CLASS, goThenKeepFocus, REACH_CLASS } from "./focus";
 import { pressAttributes } from "./press-name";
 import { S } from "./symbol";
 
@@ -45,6 +45,17 @@ const CHIP_TOGGLE_CLASSES = {
 const CHIP_PICKED_CLASS =
   "fr:rounded-full fr:border-transparent fr:bg-fill-control fr:pr-1 fr:pl-2.5 fr:text-text";
 
+/** A picked value that can't be taken away here: the same pill, with no X. */
+const CHIP_FIXED_CLASS =
+  "fr:rounded-full fr:border-transparent fr:bg-fill-control fr:px-2.5 fr:text-text";
+
+/**
+ * An offered chip: the picked chip's pill before it is picked, its last word
+ * adding it ("Alumni 62 Add").
+ */
+const CHIP_OFFERED_CLASS =
+  "fr:rounded-full fr:border-transparent fr:bg-fill-control fr:px-2.5 fr:text-text fr:hover:bg-fill-control-hover";
+
 /** A picked chip whose value is wrong: an address that isn't one (R15Directory). */
 const CHIP_PICKED_WRONG_CLASS =
   "fr:rounded-full fr:border-bad fr:bg-fill-control fr:pr-1 fr:pl-2.5 fr:text-bad";
@@ -62,15 +73,18 @@ export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
  * or the field after it.
  */
 const CHIP_REMOVE_CLASS =
-  "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text fr:before:size-control-small";
+  "fr:grid fr:size-icon fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-full fr:text-text-muted fr:transition-colors fr:hover:bg-fill-active fr:hover:text-text fr:before:size-control-small";
 
 export function Chip({
   tone = "plain",
   lead,
   onPress,
   pressed,
+  offer,
+  count = null,
   onRemove,
   removeLabel,
+  fixed = false,
   wrong = false,
   tint = null,
   wash = null,
@@ -85,10 +99,19 @@ export function Chip({
   onPress?: () => void;
   /** With `onPress`: whether it is on. It then wears the chapter's colour. */
   pressed?: boolean;
+  /**
+   * With `onPress`: the word a press does ("Add"), after a value that can be
+   * picked. The chip is then the pill it is once picked.
+   */
+  offer?: string;
+  /** How many a pill's value is ("Alumni 62"), kept when a long name is cut. */
+  count?: number | null;
   /** Makes it a picked chip: a pill with an X that takes the value away. */
   onRemove?: () => void;
   /** The X's name: "Remove Jordan Ellis". Required with `onRemove`. */
   removeLabel?: string;
+  /** A picked value with nothing to take away: the pill without its X. */
+  fixed?: boolean;
   /** With `onRemove`: the picked value is wrong, so the chip is red. */
   wrong?: boolean;
   /**
@@ -121,17 +144,34 @@ export function Chip({
     ? wrong
       ? CHIP_PICKED_WRONG_CLASS
       : CHIP_PICKED_CLASS
-    : onPress
-      ? // `tone="on"` on an action chip ("Add role") wears the tint too, as
-        // the phone's does.
-        shown === "on"
-        ? CHIP_TOGGLE_CLASSES.on
-        : CHIP_TOGGLE_CLASSES.off
-      : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
+    : onPress && offer
+      ? CHIP_OFFERED_CLASS
+      : onPress
+        ? // `tone="on"` on an action chip ("Add role") wears the tint too, as
+          // the phone's does.
+          shown === "on"
+          ? CHIP_TOGGLE_CLASSES.on
+          : CHIP_TOGGLE_CLASSES.off
+        : fixed
+          ? CHIP_FIXED_CLASS
+          : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
+  // A pill's words are someone's own (a role, a person, an address), so a long
+  // one is cut to the row and what it does stays in sight.
+  const pill = Boolean(onRemove || (onPress && offer) || fixed);
   const body = (
     <>
       {lead}
-      {children}
+      {pill ? (
+        <span className="fr:min-w-0 fr:truncate">{children}</span>
+      ) : (
+        children
+      )}
+      {count === null ? null : (
+        <>
+          {/* Read as two words; the flex gap alone draws the space. */}{" "}
+          <span className="fr:shrink-0">{count}</span>
+        </>
+      )}
     </>
   );
   if (onPress && !onRemove) {
@@ -140,10 +180,15 @@ export function Chip({
         {...pressAttributes(track)}
         type="button"
         aria-pressed={pressed}
-        onClick={onPress}
+        onClick={
+          offer
+            ? (event) => goThenKeepFocus(event.currentTarget, onPress)
+            : onPress
+        }
         className={cn(
           CHIP_BASE_CLASS,
           lookClass,
+          pill && "fr:max-w-full",
           "fr:cursor-pointer fr:transition-colors",
           FOCUS_CLASS,
           REACH_CLASS,
@@ -151,18 +196,32 @@ export function Chip({
         )}
       >
         {body}
+        {offer ? (
+          <>
+            {" "}
+            <span className="fr:shrink-0 fr:text-accent-text">{offer}</span>
+          </>
+        ) : null}
       </button>
     );
   }
   return (
-    <span className={cn(CHIP_BASE_CLASS, lookClass, className)} style={paint}>
+    <span
+      className={cn(
+        CHIP_BASE_CLASS,
+        lookClass,
+        pill && "fr:max-w-full",
+        className,
+      )}
+      style={paint}
+    >
       {body}
       {onRemove ? (
         <button
           {...pressAttributes(track ? `${track}: remove` : "Remove chip")}
           type="button"
           aria-label={removeLabel}
-          onClick={onRemove}
+          onClick={(event) => goThenKeepFocus(event.currentTarget, onRemove)}
           className={cn(CHIP_REMOVE_CLASS, REACH_CLASS, FOCUS_CLASS)}
         >
           <S.close aria-hidden="true" className="fr:size-icon-small" />

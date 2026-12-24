@@ -7,6 +7,12 @@ import {
   createEventServiceFixture,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  eventInclusions,
+  LEFT_OUT_OF_EVENTS,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
 
 jest.mock('@sentry/nestjs', () => ({
@@ -102,12 +108,12 @@ describe('EventAnnouncementService', () => {
       );
     });
 
-    it('says Required to members a mandatory event holds, and Optional to alumni', async () => {
+    it('says Required to members a mandatory event holds, and Optional to whoever it doesn’t hold', async () => {
       mockEventRepo.create.mockResolvedValue({
         ...thanksgiving,
         is_mandatory: true,
+        ...olderEventAudience(),
       });
-      mockRbacService.getAlumniRoleId.mockResolvedValue('role-alumni');
 
       await service.create({
         chapter_id: 'ch-1',
@@ -126,6 +132,32 @@ describe('EventAnnouncementService', () => {
       );
     });
 
+    it('tells nobody a new event for everyone leaves out (#8816)', async () => {
+      mockRbacService.inclusions.mockResolvedValue(eventInclusions());
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        { user_id: 'user-active', role_ids: [BASE_ROLE.actives] },
+        { user_id: 'user-new', role_ids: [BASE_ROLE.newMember] },
+        ...LEFT_OUT_OF_EVENTS.map(([who, role_ids]) => ({
+          user_id: who,
+          role_ids,
+        })),
+      ]);
+      mockEventRepo.create.mockImplementation(async (row) => ({
+        ...thanksgiving,
+        ...row,
+      }));
+
+      await service.create({
+        chapter_id: 'ch-1',
+        name: 'Chapter',
+        start_time: thanksgiving.start_time,
+        end_time: thanksgiving.end_time,
+        created_by: 'user-creator',
+      });
+
+      expect(recipients()).toEqual(['user-active', 'user-new']);
+    });
+
     // Attendance by role: each reader's answer is the one their roles reach,
     // an alumnus a role names is held to it, and a role left out hears nothing.
     it('says each reader the answer their roles reach, and skips a role left out', async () => {
@@ -134,7 +166,6 @@ describe('EventAnnouncementService', () => {
         { user_id: 'user-alum', role_ids: ['role-alumni'] },
         { user_id: 'user-new', role_ids: ['role-new'] },
       ]);
-      mockRbacService.getAlumniRoleId.mockResolvedValue('role-alumni');
       mockEventRepo.create.mockResolvedValue({
         ...thanksgiving,
         is_mandatory: false,

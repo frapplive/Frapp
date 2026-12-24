@@ -366,6 +366,11 @@ export class EventSeriesService {
       optional_user_ids: parent.optional_user_ids ?? [],
       excluded_user_ids: parent.excluded_user_ids ?? [],
       others_invited: parent.others_invited,
+      // Who everyone left out when the series was made (#8816), so a meeting
+      // made later is for the same people as its first.
+      no_base_role: parent.no_base_role ?? null,
+      base_role_ids: parent.base_role_ids ?? null,
+      unheld_role_ids: parent.unheld_role_ids ?? [],
       attendance_picks: parent.attendance_picks,
       notes: parent.notes,
       // The zone is part of "where this event is", so every occurrence needs

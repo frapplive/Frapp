@@ -7,6 +7,14 @@ import {
   occurrenceRows,
   type EventServiceFixture,
 } from '#test/helpers/event-service.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  eventInclusions,
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { eventAttendanceFor } from '@repo/validation';
 import { InvalidInputError } from '#domain/errors/domain-error';
 
 // Moved out of `event.service.spec.ts` with the methods (#3270). Cases drive
@@ -34,10 +42,10 @@ describe('EventSeriesService', () => {
   let mockEventRepo: EventServiceFixture['mockEventRepo'];
   let mockNotificationService: EventServiceFixture['mockNotificationService'];
   let mockMemberRepo: EventServiceFixture['mockMemberRepo'];
+  let mockRbacService: EventServiceFixture['mockRbacService'];
 
   beforeEach(async () => {
     captureException.mockClear();
-    let mockRbacService: EventServiceFixture['mockRbacService'];
     ({
       service,
       mockEventRepo,
@@ -289,6 +297,42 @@ describe('EventSeriesService', () => {
       expect(occurrences).toHaveLength(12);
       for (const occurrence of occurrences) {
         expect(occurrence).toMatchObject(attendance);
+      }
+    });
+
+    it('leaves the same people out of every date as out of its first (#8816)', async () => {
+      const inclusions = eventInclusions();
+      mockRbacService.inclusions.mockResolvedValue(inclusions);
+      mockEventRepo.create.mockImplementation(async (row) => ({
+        ...baseEvent,
+        ...row,
+      }));
+
+      await service.create({
+        created_by: OFFICER,
+        chapter_id: 'ch-1',
+        name: 'Chapter Meeting',
+        start_time: baseEvent.start_time,
+        end_time: baseEvent.end_time,
+        is_mandatory: true,
+        recurrence_rule: 'WEEKLY',
+      });
+
+      const dates = [
+        mockEventRepo.create.mock.calls[0][0],
+        ...occurrenceRows(mockEventRepo),
+      ];
+      expect(dates).toHaveLength(13);
+      for (const date of dates) {
+        expect(date).toMatchObject(newEventAudience(inclusions));
+        for (const [, roleIds] of LEFT_OUT_OF_EVENTS) {
+          expect(eventAttendanceFor(date, roleIds, 'me').status).toBe(
+            'not_invited',
+          );
+        }
+        expect(eventAttendanceFor(date, [BASE_ROLE.actives], 'me').status).toBe(
+          'required',
+        );
       }
     });
 
@@ -783,6 +827,63 @@ describe('EventSeriesService', () => {
           expect.any(Array),
         );
         expect(occurrenceRows(mockEventRepo)).toHaveLength(6);
+      });
+
+      // Its later dates are for the people its first was, whatever the
+      // switches say by then (#8816).
+      it('keeps who a series made before the switches is for when its dates are rebuilt', async () => {
+        mockRbacService.inclusions.mockResolvedValue(eventInclusions());
+        const older = olderEventAudience();
+        const [head, ...dates] = [parent, ...wholeSeries].map((row) => ({
+          ...row,
+          ...older,
+        }));
+        mockEventRepo.findById.mockResolvedValue(head);
+        mockEventRepo.findChildren.mockResolvedValue(dates);
+        mergeUpdate([head, ...dates]);
+
+        await service.update(
+          'parent-1',
+          'ch-1',
+          { recurrence_rule: 'MONTHLY' },
+          'series',
+        );
+
+        const rebuilt = occurrenceRows(mockEventRepo);
+        expect(rebuilt).toHaveLength(6);
+        for (const date of rebuilt) expect(date).toMatchObject(older);
+      });
+
+      it('writes whom everyone leaves out on every date of a series opened to everyone', async () => {
+        const inclusions = eventInclusions();
+        mockRbacService.inclusions.mockResolvedValue(inclusions);
+        const [head, ...dates] = [parent, ...wholeSeries].map((row) => ({
+          ...row,
+          others_invited: false,
+          required_role_ids: ['role-exec'],
+        }));
+        mockEventRepo.findById.mockResolvedValue(head);
+        mockEventRepo.findChildren.mockResolvedValue(dates);
+        mergeUpdate([head, ...dates]);
+
+        await service.update(
+          'parent-1',
+          'ch-1',
+          { others_invited: true, required_role_ids: [] },
+          'series',
+        );
+
+        const audience = newEventAudience(inclusions);
+        expect(mockEventRepo.update).toHaveBeenCalledWith(
+          'child-future-1',
+          'ch-1',
+          expect.objectContaining(audience),
+        );
+        expect(mockEventRepo.updateMany).toHaveBeenCalledWith(
+          ['child-future-2'],
+          'ch-1',
+          expect.objectContaining(audience),
+        );
       });
 
       // A client that PATCHes the whole event back (web did until #3667) sends

@@ -4,6 +4,7 @@ import {
   isBaseRole,
   isEveryoneRole,
   needsBaseRole,
+  NO_BASE_ROLE_LABEL,
   permissionLabel,
   tierPositionsOf,
 } from "@repo/validation";
@@ -243,9 +244,6 @@ export function memberAssignmentSections(
 /** The heading of the base role section, the same on both apps. */
 export const BASE_ROLE_HEADING = "Base role";
 
-/** What a member with no base role shows where it would be. */
-export const NO_BASE_ROLE_LABEL = "No base role";
-
 /** The chapter's base roles in their one order: New Member, Actives, Alumni. */
 export function baseRolesInOrder<R extends { system_key?: string | null }>(
   roles: readonly R[],
@@ -256,7 +254,7 @@ export function baseRolesInOrder<R extends { system_key?: string | null }>(
 }
 
 /** Shared with the API's join notice: `@repo/validation`. */
-export { needsBaseRole };
+export { needsBaseRole, NO_BASE_ROLE_LABEL };
 
 /**
  * The Members Role filter's pick for members holding none of New Member,

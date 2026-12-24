@@ -1,3 +1,9 @@
+import {
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 import { EMPTY_MEETING_CONTENT } from '@repo/validation';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type {
@@ -147,7 +153,6 @@ const holderOf = (
 ): ChannelAccessHolder => ({
   entries: new Set((member?.role_ids ?? []).map((id) => `role:${id}`)),
   wildcard: member ? (PERMISSIONS[member.user_id] ?? []).includes('*') : false,
-  alumniEntries: null,
   holdsMembersView: true,
 });
 
@@ -1078,6 +1083,74 @@ describe('MeetingService', () => {
         meeting_id: 'mtg-exec',
         meeting_type: 'exec',
       });
+    });
+  });
+
+  describe('who a meeting for everyone leaves out (#8816)', () => {
+    const LEFT_OUT = 'user-left-out';
+    const ACTIVE = 'user-active';
+    const posted = () => {
+      rows.set(
+        'mtg-1',
+        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' }),
+      );
+    };
+    const join = (userId: string, roleIds: string[]) => {
+      extraMembers.push(member(userId, roleIds));
+      PERMISSIONS[userId] = ['members:view'];
+    };
+
+    beforeEach(() => {
+      events.set(CHAPTER_EVENT.id, event(newEventAudience()));
+      join(ACTIVE, [BASE_ROLE.actives]);
+      posted();
+    });
+    afterEach(() => {
+      delete PERMISSIONS[ACTIVE];
+      delete PERMISSIONS[LEFT_OUT];
+    });
+
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'keeps its minutes from %s, at every door',
+      async (_who, roleIds) => {
+        join(LEFT_OUT, roleIds);
+        await expect(service.canRead(CHAPTER, 'mtg-1', LEFT_OUT)).resolves.toBe(
+          false,
+        );
+        await expect(
+          service.get(CHAPTER, 'mtg-1', LEFT_OUT),
+        ).rejects.toBeInstanceOf(NotFoundError);
+        expect(await service.list(CHAPTER, LEFT_OUT)).toEqual([]);
+        expect(
+          await service.readablePosted(CHAPTER, LEFT_OUT, ['mtg-1']),
+        ).toEqual(new Map());
+        // Nor are they one of "everyone" an action item goes to.
+        const invited = await service.invitedMemberIds(CHAPTER, meeting());
+        expect(invited).toContain(ACTIVE);
+        expect(invited).not.toContain(LEFT_OUT);
+      },
+    );
+
+    it('opens them to an active, and to a left-out member the meeting names', async () => {
+      await expect(service.canRead(CHAPTER, 'mtg-1', ACTIVE)).resolves.toBe(
+        true,
+      );
+      join(LEFT_OUT, [BASE_ROLE.alumni]);
+      events.set(
+        CHAPTER_EVENT.id,
+        event({ ...newEventAudience(), optional_user_ids: [LEFT_OUT] }),
+      );
+      await expect(service.canRead(CHAPTER, 'mtg-1', LEFT_OUT)).resolves.toBe(
+        true,
+      );
+    });
+
+    it('still opens an alum those of a meeting from before the switches', async () => {
+      join(LEFT_OUT, [BASE_ROLE.alumni]);
+      events.set(CHAPTER_EVENT.id, event(olderEventAudience()));
+      await expect(service.canRead(CHAPTER, 'mtg-1', LEFT_OUT)).resolves.toBe(
+        true,
+      );
     });
   });
 
