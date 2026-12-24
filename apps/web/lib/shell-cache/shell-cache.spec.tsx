@@ -184,17 +184,9 @@ describe("keeping and offering (#5049)", () => {
         { chapter_id: "chapter-2", role_ids: ["r-2"], chapter: { name: "B" } },
       ],
     });
-    await client.fetchQuery({
-      queryKey: ["roles", "chapter-1"],
-      queryFn: () => [
-        { id: "r-1", name: "Member" },
-        { id: "r-9", name: "Alumni", system_key: "ALUMNI" },
-      ],
-    });
     stop();
     const rows = readShellRows(A);
     expect(rows.get("roles")?.data).toEqual(["r-1"]);
-    expect(rows.has("alumni")).toBe(true);
     expect(Object.values(localStorage).join("")).not.toContain("r-2");
   });
 

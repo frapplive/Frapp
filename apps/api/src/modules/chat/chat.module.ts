@@ -94,6 +94,7 @@ import { ChatMentionService } from '../../application/services/chat-mention.serv
 import { ChapterPresenceReader } from '../../application/services/chapter-presence-reader.service';
 import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
+import { ChatEventNamesModule } from '../chat-event-names/chat-event-names.module';
 import { ChatScheduledMessageController } from '../../interface/controllers/chat-scheduled-message.controller';
 import { ChatScheduledMessageService } from '../../application/services/chat-scheduled-message.service';
 import { ChatScheduledMessageSweepService } from '../../application/workers/chat-scheduled-message-sweep.service';
@@ -127,6 +128,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChapterModule,
     ChannelCacheModule,
     ChatBlockModule,
+    // Which readers a preview names a mentioned event to (#8816).
+    ChatEventNamesModule,
     // `USER_REPOSITORY`: a forward's copy names the original's author (#4864).
     AuthModule,
   ],

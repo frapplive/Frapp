@@ -583,7 +583,7 @@ export class ActivityEventDto implements ActivityEvent {
   @ApiProperty({
     enum: ACTIVITY_EVENT_ATTENDANCE,
     description:
-      'What the event asks of the caller, not the event’s default: a role of theirs the event lists decides it, and an alumnus the default alone would require is optional.',
+      'What the event asks of the caller, not the event’s default: read with `eventAttendanceFor` in `@repo/validation`.',
   })
   attendance: ActivityEvent['attendance'];
 

@@ -32,6 +32,7 @@ import {
   type ChannelAccessHolder,
 } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
+import { eventNamesProviders } from '#test/helpers/chat-event-names.fixture';
 import type { ChatMessage } from '#domain/entities';
 import {
   ChannelCacheService,
@@ -322,6 +323,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
           },
         },
         ...profilePhotoProviders(),
+        ...eventNamesProviders(),
         { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
         { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
         ChannelCacheService,

@@ -385,8 +385,17 @@ export function BackgroundScreen({
 
 const styles = StyleSheet.create({
   stack: { gap: space[3] },
-  actions: { flexDirection: "row", gap: space[2] },
-  swatches: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  actions: {
+    flexDirection: "row",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
+  swatches: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+  },
   swatchFrame: {
     width: size.controlLarge,
     height: size.controlLarge,

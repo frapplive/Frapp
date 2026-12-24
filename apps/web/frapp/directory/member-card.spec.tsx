@@ -179,6 +179,8 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
     totalOf: () => (metric ? 212 : 0),
     rankOf: () => (metric ? 3 : null),
     tiedOf: () => 1,
+    onBoard: () => true,
+    size: 47,
     figure: (total: number) => `${total}`,
     isLoading: false,
     isError: false,
@@ -228,6 +230,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     can: { invite: false, giveRole: false, seesPhoneReach: false },
     modules: { points: true, service: false },
     roles,
+    includes: () => true,
     givableRoles: [],
     givableRolesFor: () => [],
     takeableRolesFor: () => [],
@@ -412,6 +415,7 @@ describe("MemberCard", () => {
       current_city: "Chicago",
     };
     open({
+      includes: () => false,
       rowFor: () => ({
         member: state.member,
         name: "Cole Hartman",
@@ -1060,6 +1064,21 @@ describe("MemberCard", () => {
       expect(
         screen.getByText("3rd of 47", { exact: false }),
       ).toBeInTheDocument();
+    });
+
+    it("shows none of it on a member points leave out, who is no alumnus", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      open({ includes: (area: string) => area !== "points" });
+      expect(screen.getByText(/Recruitment Chair/)).toBeInTheDocument();
+      expect(screen.queryByText(/212/)).toBeNull();
+      expect(screen.queryByText("Points")).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Cole Hartman" }),
+      );
+      expect(
+        screen.queryByRole("menuitem", { name: "Adjust points" }),
+      ).toBeNull();
     });
 
     it('opens Adjust on them from "..." for an officer who may adjust', async () => {

@@ -222,7 +222,7 @@ export class MarkAttendanceByHandResultDto {
 
   @ApiProperty({
     description:
-      "Picked members the event doesn't invite (its roles, alumni the event doesn't name, or not in the chapter), left unmarked.",
+      "Picked members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked.",
   })
   not_invited: number;
 }
@@ -352,7 +352,7 @@ export class MarkAttendanceHereResultDto {
 
   @ApiProperty({
     description:
-      "Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked.",
+      "Listed members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked.",
   })
   not_invited: number;
 }

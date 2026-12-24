@@ -188,7 +188,6 @@ const READS = new Set([
   'points.getLeaderboard',
   'points.getUserSummary',
   'rbac.findByChapter',
-  'rbac.getAlumniRoleId',
   'search.searchBackwork',
   'service.findByChapterFiltered',
   'service.leaderboard',

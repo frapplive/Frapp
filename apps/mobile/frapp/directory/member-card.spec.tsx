@@ -170,6 +170,8 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
     totalOf: () => 212,
     rankOf: () => (metric ? 3 : null),
     tiedOf: () => 1,
+    onBoard: () => true,
+    size: 47,
     figure: (total: number) => `${total}`,
     isLoading: false,
     isError: false,
@@ -220,6 +222,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     can: { invite: false, giveRole: false, seesPhoneReach: false },
     modules: { points: true, service: true },
     roles: ROLES,
+    includes: () => true,
     givableRoles: ROLES,
     givableRolesFor: () => ROLES,
     takeableRolesFor: () => ROLES,
@@ -459,6 +462,7 @@ describe("a member's card on the phone", () => {
       current_company: "Halden Partners",
       current_city: "Chicago",
     };
+    state.dir = directory({ includes: () => false });
     await draw();
     await press(/^Email, /);
     expect(menuRows()).toEqual([WORDS.email, MEMBER_CONTACT_COPY.copyEmail]);
@@ -884,6 +888,19 @@ describe("a member's card on the phone", () => {
       expect(menuRows()[0]).toMatch(/^Adjust/);
       await press(/^Adjust/);
       expect(text()).toContain("Adjust");
+    });
+
+    it("shows none of it on a member points leave out, who is no alumnus", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      state.dir = directory({
+        includes: (area: string) => area !== "points",
+      });
+      await draw();
+      expect(text()).toContain("Recruitment Chair");
+      expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
+      await press(/^More for/);
+      expect(menuRows().some((row) => row.startsWith("Adjust"))).toBe(false);
     });
 
     it("comes back from the history to the card", async () => {

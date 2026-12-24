@@ -19,13 +19,14 @@ import type { IEventCheckInScreenRepository } from '#domain/repositories/event-c
 import { RbacService } from './rbac.service';
 import {
   attendanceFor,
+  checkInAdmits,
+  memberAttendance,
   visibleEventOrNotFound,
   visibleEventWithOrganizerRole,
 } from './event-role-targeting';
 import {
   checkInWindowBounds,
   eventRequiresAnyone,
-  eventSetsRolesApart,
   EVENT_NO_ATTENDANCE_COPY,
   eventNoAttendanceReason,
   eventTakesAttendance,
@@ -75,34 +76,15 @@ export interface CheckInOptions {
   accuracyMeters?: number;
 }
 
-/**
- * How an event requires a member, by `attendanceFor`: through a role it names
- * (`'role'`), through its default (`'default'`), or not at all (`null`).
- */
-function requiredBy(
+/** Whether `event` requires the member `userId`, holding `roleIds`. */
+function requires(
   event: EventAttendanceFields,
-  roleIds: string[],
+  roleIds: readonly string[],
   userId: string,
-): 'role' | 'default' | null {
-  const attendance = attendanceFor(event, roleIds, userId);
-  if (attendance.status !== 'required') return null;
-  return attendance.byRole ? 'role' : 'default';
+): boolean {
+  return memberAttendance(event, roleIds, userId) === 'required';
 }
 
-/**
- * Whether a member the event requires is held to it. Alumni cannot check in
- * to an event that doesn't name a role of theirs, so one required only by the
- * default is not; a role that names an alumnus is an explicit decision.
- */
-function holdsTo(
-  by: 'role' | 'default' | null,
-  roleIds: string[],
-  alumniRoleId: string | null,
-): boolean {
-  if (by === 'role') return true;
-  if (by !== 'default') return false;
-  return !alumniRoleId || !roleIds.includes(alumniRoleId);
-}
 /** Where the host screen (s22) says it is, when it can tell. */
 export interface CheckInScreenFix {
   lat?: number;
@@ -157,7 +139,7 @@ type CheckInRefusal =
   | 'window'
   | 'not_member'
   | 'not_invited'
-  | 'alumni'
+  | 'not_held'
   | 'needs_code'
   | 'bad_code'
   | 'zone_invalid'
@@ -189,11 +171,6 @@ function logCheckInRefusal(
       ...(userHash ? { user_hash: userHash } : {}),
     },
   });
-}
-
-/** The chapter's Alumni role, read at most once per run of marks. */
-interface AlumniRoleRead {
-  id?: string | null;
 }
 
 @Injectable()
@@ -384,40 +361,27 @@ export class AttendanceService {
     // card again should hear "already checked in", not "scan the code".
 
     // Attendance by role (`spec/behavior/events.md`): a member the event
-    // doesn't invite can't check in. Read only when some role is listed or
-    // the default leaves anyone out; an untargeted event invites everyone.
-    let invitedByRole = false;
-    if (eventSetsRolesApart(event)) {
-      const member = await this.memberRepo.findByUserAndChapter(
-        userId,
-        chapterId,
-      );
-      if (!member) {
-        logCheckInRefusal('not_member', userId, options);
-        throw new NotAllowedError('You are not a member of this chapter');
-      }
-
-      const attendance = attendanceFor(event, member.role_ids, userId);
-      if (attendance.status === 'not_invited') {
-        logCheckInRefusal('not_invited', userId, options);
-        throw new NotAllowedError(
-          'You are not eligible to check in for this event',
-        );
-      }
-      invitedByRole = attendance.byRole;
+    // doesn't invite can't check in, and neither can one it doesn't hold to it
+    // (an alum, on an event for everyone made before the Events switches,
+    // #8816). The route carries no permission, so the rule is enforced here.
+    const member = await this.memberRepo.findByUserAndChapter(
+      userId,
+      chapterId,
+    );
+    if (!member) {
+      logCheckInRefusal('not_member', userId, options);
+      throw new NotAllowedError('You are not a member of this chapter');
     }
-
-    // Alumni do not check in to events or accrue attendance points
-    // (`spec/behavior/alumni.md`), and the route carries no permission
-    // requirement, so the lifecycle rule is enforced here. An event that
-    // names a role of theirs as required or optional is an explicit chapter
-    // decision about who attends (an alumni homecoming lists the Alumni role),
-    // so the lifecycle rule does not override it.
-    if (!invitedByRole && (await this.rbac.isAlumni(chapterId, userId))) {
-      logCheckInRefusal('alumni', userId, options);
+    const asked = attendanceFor(event, member.role_ids, userId);
+    if (asked.status === 'not_invited') {
+      logCheckInRefusal('not_invited', userId, options);
       throw new NotAllowedError(
-        'Alumni members cannot check in to chapter events',
+        'You are not eligible to check in for this event',
       );
+    }
+    if (!asked.held) {
+      logCheckInRefusal('not_held', userId, options);
+      throw new NotAllowedError("There's no check-in for you at this event.");
     }
 
     const existing = await this.attendanceRepo.findByEventAndUser(
@@ -777,8 +741,6 @@ export class AttendanceService {
     ]);
     const byUser = new Map(members.map((m) => [m.user_id, m]));
     const recorded = new Set(existing.map((row) => row.user_id));
-    // Read once, only when someone could be left out by it.
-    const alumni: AlumniRoleRead = {};
 
     const toMark: string[] = [];
     let alreadyMarked = 0;
@@ -793,7 +755,7 @@ export class AttendanceService {
         alreadyMarked += 1;
         continue;
       }
-      if (!(await this.invitesForMarking(event, chapterId, member, alumni))) {
+      if (!checkInAdmits(event, member.role_ids, userId)) {
         notInvited += 1;
         continue;
       }
@@ -855,28 +817,6 @@ export class AttendanceService {
   }
 
   /**
-   * Whether an officer may mark `member` at `event`: the rules a check-in
-   * holds them to (`spec/behavior/events.md` § Attendance by role), invited
-   * by the event's roles and not an alumnus the event doesn't name. Shared by
-   * the by-hand marks and the roll call so the two can't drift. `alumni`
-   * caches the chapter's Alumni role across a run of members.
-   */
-  private async invitesForMarking(
-    event: Event,
-    chapterId: string,
-    member: { user_id: string; role_ids: string[] },
-    alumni: AlumniRoleRead,
-  ): Promise<boolean> {
-    const attendance = attendanceFor(event, member.role_ids, member.user_id);
-    if (attendance.status === 'not_invited') return false;
-    if (attendance.byRole) return true;
-    if (alumni.id === undefined) {
-      alumni.id = await this.rbac.getAlumniRoleId(chapterId);
-    }
-    return !(alumni.id && member.role_ids.includes(alumni.id));
-  }
-
-  /**
    * A roll-call tick (#6288, `spec/behavior/events.md` § Roll call): an
    * `events:update` holder ticks a member off on the event's roster, and it
    * counts as their check-in, PRESENT and the event's points in one
@@ -921,10 +861,7 @@ export class AttendanceService {
       userId,
       chapterId,
     );
-    if (
-      !member ||
-      !(await this.invitesForMarking(event, chapterId, member, {}))
-    ) {
+    if (!member || !checkInAdmits(event, member.role_ids, userId)) {
       throw new NotAllowedError({
         code: 'attendance.roll_call.not_invited',
         message: "This member isn't on this event's list.",
@@ -1056,12 +993,8 @@ export class AttendanceService {
    * see that event through `GET /v1/events` at all.
    *
    * The rule is `eventAttendanceFor` (`spec/behavior/events.md` § Attendance
-   * by role): every member it calls Required, except an alumnus who is
-   * required only by the event's default. Alumni cannot check in to an event
-   * that doesn't name a role of theirs and cannot self-excuse, so including
-   * them would hand every alumnus a guaranteed ABSENT record on every
-   * mandatory event. A role that names them is an explicit decision, so it
-   * holds. An event that requires nobody returns `[]`.
+   * by role): every member it calls Required. An event that requires nobody
+   * returns `[]`.
    */
   async resolveRequiredMembers(
     chapterId: string,
@@ -1069,42 +1002,25 @@ export class AttendanceService {
   ): Promise<Awaited<ReturnType<IMemberRepository['findByChapter']>>> {
     if (!eventRequiresAnyone(event)) return [];
 
-    const allMembers = await this.memberRepo.findByChapter(chapterId);
     // `attendanceFor`, the rule `GET /v1/events` and search filter visibility
     // with: this list decides who is told an event's *name*, so any drift from
     // the visibility rule is a disclosure, not a mismatch. A required member
     // is always an invited one.
-    const required = allMembers
-      .map((m) => ({ m, by: requiredBy(event, m.role_ids, m.user_id) }))
-      .filter(({ by }) => by !== null);
-    // The Alumni role is read only when someone is required by the default,
-    // the one case it can drop.
-    const alumniRoleId = required.some(({ by }) => by === 'default')
-      ? await this.rbac.getAlumniRoleId(chapterId)
-      : null;
-    return required
-      .filter(({ m, by }) => holdsTo(by, m.role_ids, alumniRoleId))
-      .map(({ m }) => m);
+    const members = await this.memberRepo.findByChapter(chapterId);
+    return members.filter((m) => requires(event, m.role_ids, m.user_id));
   }
 
   /**
    * Whether `event` requires the member `userId`, holding `roleIds`: the
-   * single-member form of {@link resolveRequiredMembers}, through the same
-   * two helpers, so the member who may send an excuse (#3735) is exactly one
-   * the sweep would mark absent.
+   * single-member form of {@link resolveRequiredMembers}, so the member who
+   * may send an excuse (#3735) is exactly one the sweep would mark absent.
    */
-  async requiresMember(
-    chapterId: string,
+  requiresMember(
     event: EventAttendanceFields,
-    roleIds: string[],
+    roleIds: readonly string[],
     userId: string,
-  ): Promise<boolean> {
-    if (!eventRequiresAnyone(event)) return false;
-    const by = requiredBy(event, roleIds, userId);
-    if (by === null) return false;
-    const alumniRoleId =
-      by === 'default' ? await this.rbac.getAlumniRoleId(chapterId) : null;
-    return holdsTo(by, roleIds, alumniRoleId);
+  ): boolean {
+    return eventRequiresAnyone(event) && requires(event, roleIds, userId);
   }
 
   /**

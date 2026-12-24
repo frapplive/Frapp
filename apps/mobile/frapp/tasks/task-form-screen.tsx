@@ -7,6 +7,8 @@ import {
   withoutTaskFormAudience,
   withTaskFormAudience,
   withTaskFormDue,
+  withTaskFormLeftOut,
+  withTaskFormUpForGrabs,
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import type { OpenTask } from "@repo/hooks";
@@ -20,7 +22,7 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
   taskFormWhoPicked,
-  taskWhoSetHint,
+  taskLeftOutLabel,
   taskWhoSetLabel,
   toggleTaskFormWho,
 } from "@repo/hooks/task-who-finder";
@@ -54,6 +56,7 @@ import {
   SwitchRow,
   TypeRow,
 } from "../calendar/form-rows";
+import { LeftOutList } from "../calendar/left-out-list";
 import { RepeatRow } from "../calendar/repeat-row";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
@@ -312,6 +315,8 @@ function TaskFormFrame({
     rows,
     who: people,
     set,
+    leftOut,
+    reach,
     followers,
     unmet,
     problemOf,
@@ -324,7 +329,10 @@ function TaskFormFrame({
   const who = invited
     ? TASK_FORM_LABELS.everyoneInvited
     : set
-      ? taskWhoSetLabel(set, people.directory, rows.grabs)
+      ? [
+          taskWhoSetLabel(set, people.directory, rows.grabs),
+          ...(leftOut?.added ?? []).map(taskLeftOutLabel),
+        ].join(", ")
       : names.length > 0
         ? names.join(", ")
         : null;
@@ -424,7 +432,40 @@ function TaskFormFrame({
                 }
                 picked={(choice) => taskFormWhoPicked(draft, choice)}
                 onToggle={(choice, on) =>
-                  update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+                  update(
+                    toggleTaskFormWho(draft, choice, on, {
+                      oneOnly: mode === "edit",
+                    }),
+                  )
+                }
+              />
+            </PickRow>
+          ) : null}
+          {leftOut ? (
+            // Drawn once everyone left out was added too: it is where they
+            // are put back, as web's chips are.
+            <PickRow
+              title={TASK_FORM_LABELS.leftOut}
+              value={leftOut.out.map((each) => each.name).join(", ") || null}
+              placeholder={TASK_FORM_LABELS.none}
+            >
+              <LeftOutList
+                lines={leftOut.listed.map((each) => ({
+                  id: each.entry,
+                  name: each.name,
+                  count: each.memberIds.length,
+                  color: each.color,
+                  added: leftOut.added.includes(each),
+                }))}
+                words={{
+                  add: TASK_FORM_LABELS.addLeftOut,
+                  added: TASK_FORM_LABELS.leftOutAdded,
+                  addNamed: TASK_FORM_LABELS.addLeftOutNamed,
+                  removeNamed: TASK_FORM_LABELS.removePerson,
+                }}
+                track="task-form-screen: left out"
+                onChange={(entry, added) =>
+                  update(withTaskFormLeftOut(draft, entry, added))
                 }
               />
             </PickRow>
@@ -539,18 +580,14 @@ function TaskFormFrame({
               <SwitchRow
                 title={TASK_FORM_LABELS.upForGrabs}
                 checked={draft.upForGrabs}
-                onChange={(upForGrabs) => update({ ...draft, upForGrabs })}
+                onChange={(on) => update(withTaskFormUpForGrabs(draft, on))}
               />
             ) : null}
           </Group>
         ) : null}
-        {rows.grabs || set ? (
+        {reach ? (
           // Who may claim it, or how many copies go out for a set.
-          <Text style={styles.hint}>
-            {set
-              ? taskWhoSetHint(set, people.directory, rows.grabs)
-              : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
-          </Text>
+          <Text style={styles.hint}>{reach}</Text>
         ) : null}
         <ProblemLine problem={problemOf("steps")} />
       </View>

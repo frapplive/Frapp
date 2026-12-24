@@ -1,7 +1,7 @@
-import { Switch as NativeSwitch } from "react-native";
+import { Platform, StyleSheet, Switch as NativeSwitch } from "react-native";
 import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color } from "../theme";
+import { color, opacity } from "../theme";
 import { LockedValue } from "./locked";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
@@ -65,6 +65,12 @@ export function Switch({
       // iOS paints the off track from this, not from `trackColor.false`.
       ios_backgroundColor={color.fillActive}
       thumbColor={checked ? accent.onPrimary : color.textMuted}
+      // iOS dims its own; Android keeps the colours it was given.
+      style={disabled && Platform.OS !== "ios" ? styles.off : undefined}
     />
   );
 }
+
+const styles = StyleSheet.create({
+  off: { opacity: opacity.disabled },
+});

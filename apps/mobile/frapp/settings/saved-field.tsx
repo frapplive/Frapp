@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
-import { color, space } from "../theme";
+import { color, size, space } from "../theme";
+import { useOwnInset } from "../ui/edge";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
 import { LockedValue } from "../ui/locked";
@@ -182,41 +183,46 @@ export function SavedField({
   accept?: (next: string) => boolean;
 }) {
   const saving = useSavedText({ value, onSave, check, required });
+  const edge = { paddingHorizontal: useOwnInset(size.screenInset) };
   if (locked) {
     return (
-      <Field label={label}>
-        <LockedValue
-          why={typeof locked === "string" ? locked : null}
-          tone="body"
-        >
-          {value.trim() || LOCKED_WORDS.notSet}
-        </LockedValue>
-      </Field>
+      <View style={edge}>
+        <Field label={label}>
+          <LockedValue
+            why={typeof locked === "string" ? locked : null}
+            tone="body"
+          >
+            {value.trim() || LOCKED_WORDS.notSet}
+          </LockedValue>
+        </Field>
+      </View>
     );
   }
   return (
-    <Field label={label} error={saving.problem}>
-      <View style={styles.line}>
-        <View style={styles.entry}>
-          <TextField
-            value={saving.shown}
-            placeholder={placeholder}
-            maxLength={maxLength}
-            keyboardType={keyboardType}
-            autoCapitalize={keyboardType === "url" ? "none" : undefined}
-            returnKeyType="done"
-            disabled={disabled}
-            onChangeText={(next) => {
-              if (accept && !accept(next)) return;
-              saving.change(next);
-            }}
-            onBlur={saving.commit}
-            onSubmitEditing={saving.commit}
-          />
+    <View style={edge}>
+      <Field label={label} error={saving.problem}>
+        <View style={styles.line}>
+          <View style={styles.entry}>
+            <TextField
+              value={saving.shown}
+              placeholder={placeholder}
+              maxLength={maxLength}
+              keyboardType={keyboardType}
+              autoCapitalize={keyboardType === "url" ? "none" : undefined}
+              returnKeyType="done"
+              disabled={disabled}
+              onChangeText={(next) => {
+                if (accept && !accept(next)) return;
+                saving.change(next);
+              }}
+              onBlur={saving.commit}
+              onSubmitEditing={saving.commit}
+            />
+          </View>
+          {saving.saved ? <SavedMark /> : null}
         </View>
-        {saving.saved ? <SavedMark /> : null}
-      </View>
-    </Field>
+      </Field>
+    </View>
   );
 }
 

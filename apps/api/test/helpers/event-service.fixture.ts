@@ -1,6 +1,7 @@
 import { CHAPTER_DOCUMENT_REPOSITORY } from '#domain/repositories/chapter-document.repository.interface';
 import { FrappLinkChecker } from '../../src/application/services/frapp-link/frapp-link-checker.service';
 import { frappLinkRepoMocks } from './frapp-link-repos.fixture';
+import { everyoneIncluded } from './inclusions.fixture';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ATTENDANCE_REPOSITORY } from '#domain/repositories/attendance.repository.interface';
 import { EVENT_REPOSITORY } from '#domain/repositories/event.repository.interface';
@@ -122,11 +123,12 @@ export async function createEventServiceFixture() {
   };
   const mockRbacService: {
     memberHasAnyPermission: jest.Mock;
-    getAlumniRoleId: jest.Mock;
+    inclusions: jest.Mock;
     findUserIdsWithAnyPermissions: jest.Mock;
   } = {
     memberHasAnyPermission: jest.fn().mockResolvedValue(false),
-    getAlumniRoleId: jest.fn().mockResolvedValue(null),
+    // Nobody is left out of an event for everyone unless a test says so (#8816).
+    inclusions: jest.fn().mockResolvedValue(everyoneIncluded()),
     // Someone in the chapter can edit events, as in nearly every chapter.
     findUserIdsWithAnyPermissions: jest.fn().mockResolvedValue(['officer-1']),
   };

@@ -169,6 +169,7 @@ export {
   mentionRoleHint,
   needsBaseRole,
   NEW_MEMBER_ROLE_SYSTEM_KEY,
+  NO_BASE_ROLE_LABEL,
   reservedMentionName,
   reservedRoleName,
   reservedRoleNameReason,
@@ -392,6 +393,9 @@ export * from "./school-verification";
 // the phone (#5943).
 export * from "./sections";
 // Roles members pick themselves (#4958): the safety rule and its words.
+// What a role's holders are included in (#8816): the four switches and the one
+// answer every limit reads from them.
+export * from "./role-inclusion";
 export * from "./self-assignable-roles";
 export * from "./semester-settings";
 export * from "./service-points";

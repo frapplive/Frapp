@@ -269,6 +269,7 @@ function WhoCanClaim({
       <SectionHeader title={POSTING_PAGE_WORDS.whoCanClaim} />
       <Group>
         <Row
+          wrap
           lead={
             <S.people
               aria-hidden="true"
@@ -277,8 +278,8 @@ function WhoCanClaim({
           }
           title={page.who}
           meta={POSTING_PAGE_WORDS.canClaim(page.posting.eligible_count)}
-          trailing={
-            <>
+          under={
+            <div className="fr:flex fr:gap-2">
               <WhoFinder
                 label={POSTING_PAGE_WORDS.whoCanClaim}
                 words={TASK_WHO_FINDER_WORDS}
@@ -325,7 +326,7 @@ function WhoCanClaim({
                   </Button>
                 }
               />
-            </>
+            </div>
           }
         />
       </Group>

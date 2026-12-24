@@ -87,6 +87,9 @@ export function needsBaseRole(
   return !base.some((role) => held.has(role.id.toLowerCase()));
 }
 
+/** What a member with none of the base roles is called, wherever roles are listed. */
+export const NO_BASE_ROLE_LABEL = "No base role";
+
 /** The Everyone role's name. Fixed: the API refuses to rename it. */
 export const EVERYONE_ROLE_NAME = "Everyone";
 

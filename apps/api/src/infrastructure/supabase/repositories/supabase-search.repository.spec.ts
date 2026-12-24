@@ -668,6 +668,10 @@ describe('SupabaseSearchRepository — query shape', () => {
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_zone');
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_zone_name');
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_opens_minutes');
+    // Without these a member the event leaves out would find it (#8816).
+    for (const column of ['no_base_role', 'base_role_ids', 'unheld_role_ids']) {
+      expect(EVENT_SEARCH_COLUMNS.split(', ')).toContain(column);
+    }
     // and the tsvector is still excluded, which is why the list is explicit
     expect(EVENT_SEARCH_COLUMNS).not.toContain('search_vector');
     expect(BACKWORK_SEARCH_COLUMNS).not.toContain('search_vector');

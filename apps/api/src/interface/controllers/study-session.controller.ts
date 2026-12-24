@@ -67,7 +67,9 @@ export class StudySessionController {
       'Answers the one already running when there is one. The server keeps the time, and it stops itself at three hours.',
   })
   @ApiCreatedResponse({ type: StudySessionDto })
-  @ApiForbiddenResponse({ description: 'Alumni keep no study hours.' })
+  @ApiForbiddenResponse({
+    description: "The caller's roles leave them out of study hours.",
+  })
   @FeatureEvent('study-session-started')
   start(
     @CurrentUser('id') userId: string,

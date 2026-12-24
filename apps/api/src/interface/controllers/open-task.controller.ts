@@ -52,11 +52,18 @@ function targetOf(dto: OpenTaskClaimScopeDto): TaskAudienceTarget {
       'Send at most one of role_id, group_id, tier_id and user_ids',
     );
   }
+  const alsoRoleIds = dto.also_role_ids ?? [];
+  const alsoNoBaseRole = dto.also_no_base_role === true;
+  if (given.length > 0 && (alsoRoleIds.length > 0 || alsoNoBaseRole)) {
+    throw new InvalidInputError(
+      'also_role_ids and also_no_base_role go with a task for anyone in the chapter',
+    );
+  }
   if (dto.role_id) return { kind: 'role', id: dto.role_id };
   if (dto.group_id) return { kind: 'group', id: dto.group_id };
   if (dto.tier_id) return { kind: 'tier', id: dto.tier_id };
   if (dto.user_ids) return { kind: 'people', userIds: dto.user_ids };
-  return { kind: 'chapter' };
+  return { kind: 'chapter', alsoRoleIds, alsoNoBaseRole };
 }
 
 /**

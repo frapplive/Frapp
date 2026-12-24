@@ -246,6 +246,40 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ['an empty save', { body: {} }, null],
     ],
   },
+  'RbacController.update': {
+    'role-updated': [
+      [
+        'a switch turned off',
+        { body: { included_in_tasks: false } },
+        {
+          section: 'included_in_tasks',
+          included_in_events: undefined,
+          included_in_tasks: false,
+          included_in_study_hours: undefined,
+          included_in_points: undefined,
+        },
+      ],
+      [
+        'several settings, naming none of their values but the switches',
+        {
+          body: {
+            name: 'Social chair',
+            included_in_events: true,
+            included_in_study_hours: false,
+            included_in_points: 'no',
+          },
+        },
+        {
+          section: 'multiple',
+          included_in_events: true,
+          included_in_tasks: undefined,
+          included_in_study_hours: false,
+          included_in_points: undefined,
+        },
+      ],
+      ['an empty save', { body: {} }, null],
+    ],
+  },
   'ChapterDocumentController.confirmUploads': {
     'documents-imported': [
       [

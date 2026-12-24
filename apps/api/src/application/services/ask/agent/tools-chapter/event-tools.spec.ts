@@ -14,6 +14,15 @@ import {
 } from '../../../required-events';
 import { OpenEventAgentTool } from './open-event.tool';
 import { NotFoundError } from '#domain/errors/domain-error';
+import type { Event } from '#domain/entities/event.entity';
+import {
+  EVENTS_OFF_ROLE,
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
+import { createEventServiceFixture } from '#test/helpers/event-service.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 
 const context = askerContext();
 const host = askerContext({
@@ -64,7 +73,6 @@ const members = {
     { user_id: 'user-3', display_name: 'Jordan Lee' },
   ]),
 };
-const rbac = { getAlumniRoleId: jest.fn(async () => 'r-alumni') };
 const row = (
   userId: string,
   status: string,
@@ -76,11 +84,7 @@ beforeEach(() => jest.clearAllMocks());
 
 describe('events', () => {
   const tool = (findByChapter: jest.Mock) =>
-    new EventsAgentTool(
-      { findByChapter } as never,
-      members as never,
-      rbac as never,
-    );
+    new EventsAgentTool({ findByChapter } as never, members as never);
   const none = { from: '', to: '', words: '' };
 
   it('reads a month back and four months ahead as the asker, coming events first', async () => {
@@ -218,7 +222,6 @@ describe('open_event', () => {
         attendance as never,
         excuses as never,
         members as never,
-        rbac as never,
       ),
     };
   };
@@ -450,7 +453,6 @@ describe('my_attendance', () => {
         events as never,
         attendance as never,
         memberOf as never,
-        rbac as never,
         excuses as never,
       ),
     };
@@ -619,7 +621,6 @@ describe('my_attendance', () => {
           chapterId: 'chapter-a',
           userId: 'user-1',
           member: { role_ids: ['r-member'], created_at: joined },
-          alumniRoleId: 'r-alumni',
           since: new Date('2026-07-15T18:00:00.000Z'),
           now: context.now,
           reach: 'open_check_ins',
@@ -931,5 +932,126 @@ describe('attendance tools at the size of a real chapter', () => {
     );
     expect(result.note).toBe(`Showing ${listed.length} of ${size} members.`);
     expectNothingLeaked(result);
+  });
+});
+
+/**
+ * Who an event for everyone leaves out (#8816), asked of Frapp Intelligence
+ * by the member left out: the real `EventService` over the stored rows, so
+ * what a tool can't see is what the calendar hides.
+ */
+describe('event tools, asked by a member an event for everyone leaves out (#8816)', () => {
+  const none = { from: '', to: '', words: '' };
+  const made = (over: Record<string, unknown> = {}) =>
+    event({
+      id: 'event-new',
+      name: 'Fall cleanup',
+      ...newEventAudience(),
+      ...over,
+    }) as unknown as Event;
+
+  async function askedBy(roleIds: string[], calendar: Event[]) {
+    const { service, mockEventRepo, mockMemberRepo } =
+      await createEventServiceFixture();
+    const holder = { id: 'member-1', user_id: 'user-1', role_ids: roleIds };
+    mockEventRepo.findByChapter.mockResolvedValue(calendar);
+    mockEventRepo.findById.mockImplementation(async (id) =>
+      Promise.resolve(calendar.find((one) => one.id === id) ?? null),
+    );
+    mockMemberRepo.findByUserAndChapter.mockResolvedValue(holder);
+    const memberOf = { findByUserAndChapter: jest.fn(async () => holder) };
+    const attendance = {
+      getMyAttendance: jest.fn(async () => null),
+      getMyAttendanceForEvents: jest.fn(async () => []),
+    };
+    const excuses = {
+      getMine: jest.fn(async () => ({ excuse: null })),
+      pendingEventIdsOf: jest.fn(async () => []),
+    };
+    return {
+      list: new EventsAgentTool(service, memberOf as never),
+      open: new OpenEventAgentTool(
+        service,
+        attendance as never,
+        excuses as never,
+        memberOf as never,
+      ),
+      mine: new MyAttendanceAgentTool(
+        service,
+        attendance as never,
+        memberOf as never,
+        excuses as never,
+      ),
+    };
+  }
+
+  it.each(LEFT_OUT_OF_EVENTS)(
+    'never tells %s about it',
+    async (_who, roleIds) => {
+      const over = made({
+        id: 'event-new-past',
+        start_time: lastWeek.start_time,
+        end_time: lastWeek.end_time,
+      });
+      const { list, open, mine } = await askedBy(roleIds, [made(), over]);
+
+      const listed = await list.run(none, context);
+      expect(listed).toMatchObject({
+        sources: [],
+        note: 'No events in that range.',
+      });
+      const opened = await open.run({ event: 'cleanup', on: '' }, context);
+      expect(opened.sources).toEqual([]);
+      const attended = await mine.run({ from: '', to: '' }, context);
+      expect(attended.sources).toEqual([]);
+      expect(JSON.stringify([listed, opened, attended])).not.toContain(
+        'Fall cleanup',
+      );
+    },
+  );
+
+  it.each(LEFT_OUT_OF_EVENTS)(
+    'tells %s about one that names them',
+    async (_who, roleIds) => {
+      const named = made({
+        required_user_ids: ['user-1'],
+      });
+      const { list } = await askedBy(roleIds, [named]);
+      expect(linesOf(await list.run(none, context)).at(-1)).toMatch(
+        /^"Fall cleanup": .* You are required to attend\./,
+      );
+    },
+  );
+
+  it('still tells everyone else about it', async () => {
+    const { list, open } = await askedBy([BASE_ROLE.actives], [made()]);
+    expect(linesOf(await list.run(none, context)).at(-1)).toMatch(
+      /^"Fall cleanup": .* You are required to attend\./,
+    );
+    expect(
+      linesOf(await open.run({ event: 'cleanup', on: '' }, context)),
+    ).toContain('You are required to attend.');
+  });
+
+  it('still tells an alum about an event made before the switches, as optional', async () => {
+    const older = made({ ...olderEventAudience() });
+    const { list, open } = await askedBy([BASE_ROLE.alumni], [older]);
+    expect(linesOf(await list.run(none, context)).at(-1)).toMatch(
+      /^"Fall cleanup": .* Optional for you\./,
+    );
+    expect(
+      linesOf(await open.run({ event: 'cleanup', on: '' }, context)),
+    ).toContain('It is optional for you.');
+  });
+
+  it('leaves a role switched off later in the events already made', async () => {
+    const older = made({ ...olderEventAudience() });
+    const { list } = await askedBy(
+      [BASE_ROLE.actives, EVENTS_OFF_ROLE],
+      [older],
+    );
+    expect(linesOf(await list.run(none, context)).at(-1)).toMatch(
+      /You are required to attend\./,
+    );
   });
 });

@@ -25,6 +25,13 @@ import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
+  alumniInEvents,
+  LEFT_OUT_OF_EVENTS,
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 import { enqueueSanitizedLog } from '../../infrastructure/analytics/posthog-runtime';
 import {
   ConflictError,
@@ -61,8 +68,6 @@ describe('AttendanceService', () => {
   };
   let mockScreenRepo: jest.Mocked<IEventCheckInScreenRepository>;
   let mockRbac: {
-    isAlumni: jest.Mock;
-    getAlumniRoleId: jest.Mock;
     memberHasAnyPermission: jest.Mock;
   };
 
@@ -150,7 +155,10 @@ describe('AttendanceService', () => {
       clearChatTimeout: jest.fn(),
       findEndedChatTimeouts: jest.fn(),
       findById: jest.fn(),
-      findByUserAndChapter: jest.fn(),
+      // The caller is an active member unless a test says otherwise.
+      findByUserAndChapter: jest
+        .fn()
+        .mockResolvedValue(memberFixture({ role_ids: [BASE_ROLE.actives] })),
       findByChapter: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -179,10 +187,7 @@ describe('AttendanceService', () => {
       deleteExpired: jest.fn(),
     };
 
-    // Default to an active (non-alumni) member so existing cases are unaffected.
     mockRbac = {
-      isAlumni: jest.fn().mockResolvedValue(false),
-      getAlumniRoleId: jest.fn().mockResolvedValue(null),
       memberHasAnyPermission: jest.fn().mockResolvedValue(false),
     };
 
@@ -204,106 +209,170 @@ describe('AttendanceService', () => {
     service = module.get(AttendanceService);
   });
 
-  // Alumni do not check in to events or accrue attendance points
-  // (spec/behavior/alumni.md). POST check-in carries no permission requirement,
-  // so the denial has to happen in the service.
-  describe('Alumni lifecycle restrictions', () => {
-    it('denies check-in for an alumni member and awards no points', async () => {
-      const duringEvent = new Date('2026-02-26T18:30:00.000Z');
+  // POST check-in carries no permission requirement, so whom an event for
+  // everyone leaves out (#8816) is turned away in the service, before the
+  // atomic attendance and points write.
+  describe('who an event for everyone leaves out (#8816)', () => {
+    beforeEach(() => {
       jest.useFakeTimers();
-      jest.setSystemTime(duringEvent);
-
-      mockRbac.isAlumni.mockResolvedValue(true);
-      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      jest.setSystemTime(new Date('2026-02-26T18:30:00.000Z'));
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
-
-      await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).rejects.toThrow(
-        NotAllowedError,
-      );
-
-      expect(mockRbac.isAlumni).toHaveBeenCalledWith('ch-1', 'user-1');
-      // Denied before the atomic attendance + points write.
-      expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
-
-      jest.useRealTimers();
-    });
-
-    // An event that names roles is an explicit decision about who attends, so
-    // an alumni-facing event (homecoming) must stay reachable by alumni.
-    it('allows alumni check-in to an event that explicitly targets their role', async () => {
-      const duringEvent = new Date('2026-02-26T18:30:00.000Z');
-      jest.useFakeTimers();
-      jest.setSystemTime(duringEvent);
-
-      const alumniEvent: Event = {
-        ...baseEvent,
-        required_role_ids: ['role-alumni'],
-        others_invited: false,
-      };
-      const alumniMember: Member = memberFixture({
-        role_ids: ['role-alumni'],
-        has_completed_onboarding: true,
-        created_at: '2026-02-01T00:00:00.000Z',
-        updated_at: '2026-02-01T00:00:00.000Z',
-      });
-
-      mockRbac.isAlumni.mockResolvedValue(true);
-      mockEventRepo.findById.mockResolvedValue(alumniEvent);
-      mockMemberRepo.findByUserAndChapter.mockResolvedValue(alumniMember);
-      mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
-      mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
-
-      await expect(service.checkIn('evt-1', 'user-1', 'ch-1')).resolves.toEqual(
-        baseAttendance,
-      );
-      expect(mockAttendanceRepo.checkInAtomic).toHaveBeenCalled();
-
-      jest.useRealTimers();
-    });
-
-    // Alumni can neither check in nor self-excuse, so auto-absent must not hand
-    // them a guaranteed ABSENT record on every mandatory event.
-    it('excludes alumni from auto-absent marking on a non-targeted event', async () => {
-      const mandatoryEvent: Event = {
-        ...baseEvent,
-        is_mandatory: true,
-        required_role_ids: null,
-      };
-      const activeMember: Member = memberFixture({
-        user_id: 'user-active',
-        role_ids: ['role-member'],
-        has_completed_onboarding: true,
-        created_at: '2026-02-01T00:00:00.000Z',
-        updated_at: '2026-02-01T00:00:00.000Z',
-      });
-      const alumniMember: Member = {
-        ...activeMember,
-        id: 'member-2',
-        user_id: 'user-alumni',
-        role_ids: ['role-alumni'],
-        custom_role_ids: [],
-      };
-
-      mockEventRepo.findById.mockResolvedValue(mandatoryEvent);
-      mockMemberRepo.findByChapter.mockResolvedValue([
-        activeMember,
-        alumniMember,
-      ]);
       mockAttendanceRepo.findByEvent.mockResolvedValue([]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
       mockAttendanceRepo.createMany.mockImplementation(
         async (rows: Partial<EventAttendance>[]) => rows as EventAttendance[],
       );
+    });
 
-      const result = await service.markAutoAbsent('evt-1', 'ch-1');
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-      expect(mockRbac.getAlumniRoleId).toHaveBeenCalledWith('ch-1');
-      expect(result).toEqual({ marked: 1 });
-      const rows = mockAttendanceRepo.createMany.mock.calls[0][0];
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toEqual(
-        expect.objectContaining({ user_id: 'user-active', status: 'ABSENT' }),
+    const afterClose = new Date('2026-02-26T21:00:00.000Z');
+
+    /** The caller, holding `roleIds`, checks in to `event`. */
+    const checkInAs = (roleIds: string[], event: Event) => {
+      mockEventRepo.findById.mockResolvedValue(event);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(
+        memberFixture({ role_ids: roleIds }),
       );
+      return service.checkIn('evt-1', 'user-1', 'ch-1');
+    };
+
+    const newEvent: Event = {
+      ...baseEvent,
+      is_mandatory: true,
+      ...newEventAudience(),
+    };
+    const olderEvent: Event = {
+      ...baseEvent,
+      is_mandatory: true,
+      ...olderEventAudience(),
+    };
+
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'refuses %s a check-in and awards no points',
+      async (_who, roleIds) => {
+        await expect(checkInAs(roleIds, newEvent)).rejects.toThrow(
+          'You are not eligible to check in for this event',
+        );
+        expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(LEFT_OUT_OF_EVENTS)('never marks %s absent', async (_who, held) => {
+      mockEventRepo.findById.mockResolvedValue(newEvent);
+      mockMemberRepo.findByChapter.mockResolvedValue([
+        memberFixture({
+          user_id: 'user-active',
+          role_ids: [BASE_ROLE.actives],
+        }),
+        memberFixture({ user_id: 'user-left-out', role_ids: held }),
+      ]);
+
+      jest.setSystemTime(afterClose);
+      await expect(service.markAutoAbsent('evt-1', 'ch-1')).resolves.toEqual({
+        marked: 1,
+      });
+      expect(mockAttendanceRepo.createMany.mock.calls[0][0]).toEqual([
+        expect.objectContaining({ user_id: 'user-active', status: 'ABSENT' }),
+      ]);
+    });
+
+    // Naming a role or a person always reaches them, whatever the switches say.
+    it.each<[string, Partial<Event>]>([
+      ['requires their role', { required_role_ids: [BASE_ROLE.alumni] }],
+      ['invites their role', { optional_role_ids: [BASE_ROLE.alumni] }],
+      ['names them', { optional_user_ids: ['user-1'] }],
+    ])('checks an alum in to an event that %s', async (_how, named) => {
+      await expect(
+        checkInAs([BASE_ROLE.alumni], {
+          ...baseEvent,
+          others_invited: false,
+          ...named,
+        }),
+      ).resolves.toEqual(baseAttendance);
+      expect(mockAttendanceRepo.checkInAtomic).toHaveBeenCalled();
+    });
+
+    describe('with Events switched on for Alumni', () => {
+      const switchedOn: Event = {
+        ...baseEvent,
+        is_mandatory: true,
+        ...newEventAudience(alumniInEvents()),
+      };
+
+      it('checks an alum in', async () => {
+        await expect(checkInAs([BASE_ROLE.alumni], switchedOn)).resolves.toBe(
+          baseAttendance,
+        );
+      });
+
+      it('holds an alum to a new required event, so the sweep marks them', async () => {
+        mockEventRepo.findById.mockResolvedValue(switchedOn);
+        mockMemberRepo.findByChapter.mockResolvedValue([
+          memberFixture({
+            user_id: 'user-alumni',
+            role_ids: [BASE_ROLE.alumni],
+          }),
+        ]);
+        expect(
+          service.requiresMember(switchedOn, [BASE_ROLE.alumni], 'user-alumni'),
+        ).toBe(true);
+        jest.setSystemTime(afterClose);
+        await expect(service.markAutoAbsent('evt-1', 'ch-1')).resolves.toEqual({
+          marked: 1,
+        });
+      });
+    });
+
+    describe('an event made before the switches', () => {
+      it.each([
+        ['an alum', [BASE_ROLE.alumni]],
+        ['an alum with another role', [BASE_ROLE.alumni, BASE_ROLE.actives]],
+      ])('still refuses %s a check-in', async (_who, roleIds) => {
+        await expect(checkInAs(roleIds, olderEvent)).rejects.toThrow(
+          "There's no check-in for you",
+        );
+        expect(mockAttendanceRepo.checkInAtomic).not.toHaveBeenCalled();
+      });
+
+      it('still checks in a member with no base role', async () => {
+        await expect(checkInAs([], olderEvent)).resolves.toBe(baseAttendance);
+      });
+
+      it('still checks an alum in through a role it names', async () => {
+        await expect(
+          checkInAs([BASE_ROLE.alumni, 'role-exec'], {
+            ...olderEvent,
+            required_role_ids: ['role-exec'],
+          }),
+        ).resolves.toBe(baseAttendance);
+      });
+
+      it('still never marks an alum absent, and marks everyone else', async () => {
+        mockEventRepo.findById.mockResolvedValue(olderEvent);
+        mockMemberRepo.findByChapter.mockResolvedValue([
+          memberFixture({
+            user_id: 'user-active',
+            role_ids: [BASE_ROLE.actives],
+          }),
+          memberFixture({ user_id: 'user-no-base', role_ids: [] }),
+          memberFixture({
+            user_id: 'user-alumni',
+            role_ids: [BASE_ROLE.alumni, BASE_ROLE.actives],
+          }),
+        ]);
+
+        jest.setSystemTime(afterClose);
+        await service.markAutoAbsent('evt-1', 'ch-1');
+
+        expect(
+          mockAttendanceRepo.createMany.mock.calls[0][0].map(
+            (row) => row.user_id,
+          ),
+        ).toEqual(['user-active', 'user-no-base']);
+      });
     });
   });
 
@@ -349,18 +418,18 @@ describe('AttendanceService', () => {
       expect(members.map((m) => m.user_id)).toEqual(['user-exec']);
     });
 
-    it('drops a role marked optional from an everyone-required event, and alumni by default', async () => {
+    it('drops a role marked optional from an everyone-required event, and alumni on an older one', async () => {
       mockMemberRepo.findByChapter.mockResolvedValue([
         activeMember,
         execMember,
         alumniMember,
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: true,
         optional_role_ids: ['role-exec'],
         others_invited: true,
+        unheld_role_ids: ['role-alumni'],
       });
 
       expect(members.map((m) => m.user_id)).toEqual(['user-active']);
@@ -371,7 +440,6 @@ describe('AttendanceService', () => {
         activeMember,
         execMember,
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue(null);
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: true,
@@ -397,7 +465,6 @@ describe('AttendanceService', () => {
     // emptiness — not nullness — has to be the test.
     it('treats an empty required_role_ids as untargeted, not as targeting nobody', async () => {
       mockMemberRepo.findByChapter.mockResolvedValue([activeMember]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: true,
@@ -429,31 +496,34 @@ describe('AttendanceService', () => {
         activeMember,
         alumniMember,
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: false,
         required_role_ids: ['role-alumni'],
         others_invited: false,
+        unheld_role_ids: ['role-alumni'],
       });
 
       expect(members.map((m) => m.user_id)).toEqual(['user-alumni']);
-      expect(mockRbac.getAlumniRoleId).not.toHaveBeenCalled();
     });
 
-    it('excludes alumni from a mandatory untargeted event', async () => {
+    it('leaves alumni out of a mandatory event for everyone, made before the switches or after', async () => {
       mockMemberRepo.findByChapter.mockResolvedValue([
         activeMember,
         alumniMember,
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
 
-      const members = await service.resolveRequiredMembers('ch-1', {
-        is_mandatory: true,
-        required_role_ids: null,
-      });
-
-      expect(members.map((m) => m.user_id)).toEqual(['user-active']);
+      for (const audience of [
+        { unheld_role_ids: ['role-alumni'] },
+        { excluded_role_ids: ['role-alumni'], unheld_role_ids: [] },
+      ]) {
+        const members = await service.resolveRequiredMembers('ch-1', {
+          is_mandatory: true,
+          required_role_ids: null,
+          ...audience,
+        });
+        expect(members.map((m) => m.user_id)).toEqual(['user-active']);
+      }
     });
 
     it('falls back to every member when the chapter has no alumni role', async () => {
@@ -461,11 +531,11 @@ describe('AttendanceService', () => {
         activeMember,
         alumniMember,
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue(null);
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: true,
         required_role_ids: null,
+        ...olderEventAudience(null),
       });
 
       expect(members).toHaveLength(2);
@@ -1073,7 +1143,7 @@ describe('AttendanceService', () => {
       expect(mockAttendanceRepo.rollCallCheckInAtomic).not.toHaveBeenCalled();
     });
 
-    it("refuses a member the event's roles leave out, and an alumnus it doesn't name", async () => {
+    it("refuses a member the event's roles leave out, and an alum on one from before the switches", async () => {
       mockEventRepo.findById.mockResolvedValue({
         ...baseEvent,
         others_invited: false,
@@ -1087,8 +1157,10 @@ describe('AttendanceService', () => {
         service.rollCallCheckIn('evt-1', 'ch-1', 'u-1', 'admin-1'),
       ).rejects.toBeInstanceOf(NotAllowedError);
 
-      mockEventRepo.findById.mockResolvedValue(baseEvent);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        ...olderEventAudience(),
+      });
       mockMemberRepo.findByUserAndChapter.mockResolvedValue({
         user_id: 'u-1',
         role_ids: ['role-alumni'],
@@ -1249,7 +1321,7 @@ describe('AttendanceService', () => {
       });
     });
 
-    it('leaves out non-members, members the roles leave out, and alumni the event does not name', async () => {
+    it('leaves out non-members, members the roles leave out, and alumni on an older event', async () => {
       mockEventRepo.findById.mockResolvedValue({
         ...baseEvent,
         others_invited: false,
@@ -1274,11 +1346,13 @@ describe('AttendanceService', () => {
         not_invited: 2,
       });
 
-      mockEventRepo.findById.mockResolvedValue(baseEvent);
+      mockEventRepo.findById.mockResolvedValue({
+        ...baseEvent,
+        ...olderEventAudience(),
+      });
       mockMemberRepo.findByChapter.mockResolvedValue([
         member('alum', ['role-alumni']),
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
       const alumni = await service.markByHand(
         'evt-1',
         'ch-1',
@@ -1659,7 +1733,6 @@ describe('AttendanceService', () => {
       jest.useFakeTimers();
       jest.setSystemTime(duringEvent);
 
-      mockRbac.isAlumni.mockResolvedValue(false);
       mockEventRepo.findById.mockResolvedValue(baseEvent);
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
       mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
@@ -1801,7 +1874,6 @@ describe('AttendanceService', () => {
       jest.useFakeTimers();
       jest.setSystemTime(duringEvent);
 
-      mockRbac.isAlumni.mockResolvedValue(false);
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
       mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
     });
@@ -1886,45 +1958,55 @@ describe('AttendanceService', () => {
   });
 
   describe('requiresMember', () => {
-    it('is true for a member a mandatory event requires by default', async () => {
-      await expect(
-        service.requiresMember(
-          'ch-1',
-          { ...baseEvent, is_mandatory: true },
-          ['role-member'],
-          'user-1',
-        ),
-      ).resolves.toBe(true);
+    const mandatory: Event = { ...baseEvent, is_mandatory: true };
+
+    it('is true for a member a mandatory event requires by default', () => {
+      expect(service.requiresMember(mandatory, ['role-member'], 'user-1')).toBe(
+        true,
+      );
     });
 
-    it('is false on an optional event', async () => {
-      await expect(
-        service.requiresMember('ch-1', baseEvent, ['role-member'], 'user-1'),
-      ).resolves.toBe(false);
+    it('is false on an optional event', () => {
+      expect(service.requiresMember(baseEvent, ['role-member'], 'user-1')).toBe(
+        false,
+      );
     });
 
-    it('leaves out an alumnus required only by the default, as the sweep does', async () => {
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
-      await expect(
+    it.each(LEFT_OUT_OF_EVENTS)(
+      'is false for %s on a new event for everyone, as the sweep reads it',
+      (_who, roleIds) => {
+        expect(
+          service.requiresMember(
+            { ...mandatory, ...newEventAudience() },
+            roleIds,
+            'user-1',
+          ),
+        ).toBe(false);
+      },
+    );
+
+    it('leaves out an alum on an event from before the switches', () => {
+      expect(
         service.requiresMember(
-          'ch-1',
-          { ...baseEvent, is_mandatory: true },
+          { ...mandatory, ...olderEventAudience() },
           ['role-alumni'],
           'user-1',
         ),
-      ).resolves.toBe(false);
+      ).toBe(false);
     });
 
-    it('holds an alumnus whose role the event names as required', async () => {
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
-      await expect(
+    it('holds an alum whose role the event names as required', () => {
+      expect(
         service.requiresMember(
-          'ch-1',
-          { ...baseEvent, required_role_ids: ['role-alumni'] },
+          {
+            ...baseEvent,
+            ...olderEventAudience(),
+            required_role_ids: ['role-alumni'],
+          },
           ['role-alumni'],
           'user-1',
         ),
-      ).resolves.toBe(true);
+      ).toBe(true);
     });
   });
 
@@ -1977,7 +2059,6 @@ describe('AttendanceService', () => {
       jest.useFakeTimers();
       jest.setSystemTime(duringEvent);
 
-      mockRbac.isAlumni.mockResolvedValue(false);
       mockEventRepo.findById.mockResolvedValue(baseEvent);
       mockAttendanceRepo.findByEventAndUser.mockResolvedValue(null);
       mockAttendanceRepo.checkInAtomic.mockResolvedValue(baseAttendance);
@@ -2479,7 +2560,6 @@ describe('AttendanceService', () => {
         onePerson('user-b', ['role-cabinet']),
         onePerson('user-c', ['role-cabinet']),
       ]);
-      mockRbac.getAlumniRoleId.mockResolvedValue(null);
 
       const members = await service.resolveRequiredMembers('ch-1', {
         is_mandatory: false,
@@ -2492,10 +2572,9 @@ describe('AttendanceService', () => {
       expect(members.map((m) => m.user_id)).toEqual(['user-a']);
     });
 
-    it('requires a person named Required even when their role is optional', async () => {
-      await expect(
+    it('requires a person named Required even when their role is optional', () => {
+      expect(
         service.requiresMember(
-          'ch-1',
           {
             ...baseEvent,
             optional_role_ids: ['role-cabinet'],
@@ -2505,7 +2584,7 @@ describe('AttendanceService', () => {
           ['role-cabinet'],
           'user-1',
         ),
-      ).resolves.toBe(true);
+      ).toBe(true);
     });
 
     it('marks by hand a guest the event names, and nobody it leaves out', async () => {

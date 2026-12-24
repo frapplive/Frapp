@@ -74,6 +74,7 @@ import {
   LIST_QUERY_LIMIT_MAX,
   LIST_QUERY_LIMIT_MIN,
 } from '#domain/constants/list-query-limits';
+import { TASK_ALSO_ROLES_MAX } from '#domain/constants/field-limits';
 import type { AssertNever } from './drift-guard';
 import { FrappLinkDto } from './frapp-link.dto';
 import { ChatCardNoteDto, MentionPickDto } from './chat.dto';
@@ -168,7 +169,7 @@ export class CreateTaskDto {
     minItems: 1,
     maxItems: TASK_PEOPLE_MAX,
     description:
-      'Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: "people"`. Each must be an active member of the chapter (alumni refused); duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply.',
+      'Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: "people"`. Each must be a member of the chapter; duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply.',
   })
   @IsOptional()
   @IsArray()
@@ -180,7 +181,7 @@ export class CreateTaskDto {
   @ApiPropertyOptional({
     enum: TASK_AUDIENCES,
     description:
-      'A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each active member (the chapter minus its alumni) gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first.',
+      'A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each member, less whoever holds a role whose `included_in_tasks` is off or holds no base role (#8816), gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first.',
   })
   @IsOptional()
   @IsIn(TASK_AUDIENCES)
@@ -189,7 +190,7 @@ export class CreateTaskDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'With `audience: "everyone"` only (2026-11-18): just the active members holding this role get a copy. The chapter’s Everyone role means everyone; the Alumni role is refused, and a role nobody holds is a 400 ("Nobody holds that role yet"). Not with `audience_group_id`.',
+      'With `audience: "everyone"` only (2026-11-18): just the members holding this role get a copy, whatever their Tasks switches say. The chapter’s Everyone role means everyone; a role nobody holds is a 400 ("Nobody holds that role yet"). Not with `audience_group_id`.',
   })
   @IsOptional()
   @IsUUID()
@@ -198,7 +199,7 @@ export class CreateTaskDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'With `audience: "everyone"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`.',
+      'With `audience: "everyone"` only (2026-11-18): just the members of this chapter group (a pledge class, class year or major) get a copy, less whoever holds a role whose `included_in_tasks` is off. An empty group is a 400. Not with `audience_role_id`.',
   })
   @IsOptional()
   @IsUUID()
@@ -207,11 +208,31 @@ export class CreateTaskDto {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'With `audience: "everyone"` only (#5473): just the active members holding a role in this tier get a copy ("Exec board"). A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`.',
+      'With `audience: "everyone"` only (#5473): just the members holding a role in this tier get a copy ("Exec board"), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`.',
   })
   @IsOptional()
   @IsUUID()
   audience_tier_id?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: TASK_ALSO_ROLES_MAX,
+    description:
+      'With `audience: "everyone"` on its own (400 with a narrower audience): roles whose `included_in_tasks` is off whose holders get a copy too (#8816).',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(TASK_ALSO_ROLES_MAX)
+  @IsUUID(undefined, { each: true })
+  audience_also_role_ids?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'With `audience: "everyone"` on its own: members who hold none of the base roles, New Member, Actives and Alumni, get a copy too (#8816). Default false.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  audience_also_no_base_role?: boolean;
 
   @ApiPropertyOptional({
     type: String,

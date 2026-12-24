@@ -22,6 +22,7 @@ import { NotificationService } from './notification.service';
 import { ChatSendService } from './chat-send.service';
 import { ChapterPointsConfigService } from './chapter-points-config.service';
 import { RbacService } from './rbac.service';
+import type { RoleInclusions } from '#domain/utils/role-inclusions';
 import { clampListLimit } from '#domain/constants/list-query-limits';
 import { instantOrThrow } from './instant-bound';
 import {
@@ -320,8 +321,8 @@ export class PointsService {
    * see {@link resolveLeaderboardWindow} for why they are not re-derived in SQL.
    *
    * Zero is a standing, not a gap (`spec/behavior/points.md` § Leaderboard):
-   * every current member who isn't an alumnus is on the board, at 0 when they
-   * have no transaction in the window, so a new chapter's board is its whole
+   * every current member the Points switch includes (#8816) is on the board, at
+   * 0 when they have no transaction in the window, so a new chapter's board is its whole
    * roster tied for first rather than nothing. An archived semester is the
    * exception: today's roster says nothing about who was in the chapter then,
    * so that board stays the members who earned or lost points in it.
@@ -343,13 +344,13 @@ export class PointsService {
     );
 
     const archived = Boolean(semesterArchiveId);
-    const [board, roster, alumniRoleId] = await Promise.all([
+    const [board, roster, inclusions] = await Promise.all([
       this.pointTxnRepo.leaderboard(chapterId, bounds),
       archived ? [] : this.memberRepo.findByChapter(chapterId),
-      archived ? null : this.rbacService.getAlumniRoleId(chapterId),
+      archived ? null : this.rbacService.inclusions(chapterId),
     ]);
 
-    return withRosterAtZero(board, roster, alumniRoleId);
+    return withRosterAtZero(board, roster, inclusions);
   }
 
   private static readonly RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
@@ -413,9 +414,9 @@ export class PointsService {
     // so without this an officer could fine someone in another chapter and
     // push them the reason. The 404 is the one a stranger, a departed member
     // and a nonexistent id all get, so it reveals nothing about other chapters.
-    // An alumnus still holds a `members` row and stays adjustable: the alumni
-    // rule restricts what they earn themselves, and a wrong grant on someone
-    // who just graduated must stay correctable in an append-only ledger.
+    // Someone the Points switch leaves out (#8816) still holds a `members` row
+    // and stays adjustable: a wrong grant on someone who just graduated must
+    // stay correctable in an append-only ledger.
     //
     // Before the replay check, so a forged or reused key never reaches it on a
     // non-member's behalf. The cost: a retry of a committed adjustment whose
@@ -742,21 +743,20 @@ export class PointsService {
 /**
  * The board plus every roster member it lacks, at 0, in the order
  * `get_points_leaderboard` ranks by: total descending, ties by `user_id`.
- * Alumni are left out unless they already have a row: they can't earn points
- * themselves (`spec/behavior/alumni.md`), so a 0 for them is no standing at
- * all. A departed member keeps the row their transactions give them.
+ * Whoever the roles' Points switch leaves out (#8816) is on it only with a row
+ * already: they have no standing until they have points. A departed member keeps the row their transactions give them.
  */
 function withRosterAtZero(
   board: { user_id: string; total: number }[],
   roster: { user_id: string; role_ids: string[] }[],
-  alumniRoleId: string | null,
+  inclusions: RoleInclusions | null,
 ): { user_id: string; total: number }[] {
   const ranked = new Set(board.map((row) => row.user_id));
   const zeros = roster
     .filter(
       (member) =>
         !ranked.has(member.user_id) &&
-        !(alumniRoleId && member.role_ids.includes(alumniRoleId)),
+        (inclusions?.includes('points', member.role_ids) ?? true),
     )
     .map((member) => ({ user_id: member.user_id, total: 0 }));
   if (zeros.length === 0) return board;

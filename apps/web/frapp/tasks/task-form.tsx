@@ -9,6 +9,8 @@ import {
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
+  withTaskFormLeftOut,
+  withTaskFormUpForGrabs,
   type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
@@ -26,7 +28,6 @@ import type { TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_WHO_FINDER_WORDS,
   taskFormWhoPicked,
-  taskWhoSetHint,
   taskWhoSetLabel,
   toggleTaskFormWho,
 } from "@repo/hooks/task-who-finder";
@@ -231,6 +232,9 @@ function TaskFormFrame({
     rows,
     who,
     set,
+    setRemovable,
+    leftOut,
+    reach,
     followers,
     unmet,
     problemOf,
@@ -291,6 +295,7 @@ function TaskFormFrame({
     >
       {rows.people ? (
         <PropertyRow
+          folds
           label={TASK_FORM_LABELS.people}
           problem={problemOf("people")}
         >
@@ -307,8 +312,15 @@ function TaskFormFrame({
           ) : null}
           {set ? (
             // A set in place of people: the chapter, a tier, a role or a class.
+            // Up for grabs, the chapter is who may claim it with nobody
+            // picked, so it has no ×.
             <Chip
-              onRemove={() => update(withoutTaskFormAudience(draft))}
+              fixed={!setRemovable}
+              onRemove={
+                setRemovable
+                  ? () => update(withoutTaskFormAudience(draft))
+                  : undefined
+              }
               removeLabel={TASK_FORM_LABELS.removePerson(
                 taskWhoSetLabel(set, who.directory, rows.grabs),
               )}
@@ -316,6 +328,20 @@ function TaskFormFrame({
               {taskWhoSetLabel(set, who.directory, rows.grabs)}
             </Chip>
           ) : null}
+          {leftOut?.added.map((each) => (
+            // Someone Everyone leaves out, added to this task (#8816).
+            <Chip
+              key={each.entry}
+              track="task-form: left out"
+              count={each.memberIds.length || null}
+              onRemove={() =>
+                update(withTaskFormLeftOut(draft, each.entry, false))
+              }
+              removeLabel={TASK_FORM_LABELS.removePerson(each.name)}
+            >
+              {each.name}
+            </Chip>
+          ))}
           {draft.assigneeIds.map((id) => {
             const name = who.personName(id);
             return (
@@ -352,16 +378,37 @@ function TaskFormFrame({
             loading={who.loading}
             picked={(choice) => taskFormWhoPicked(draft, choice)}
             onToggle={(choice, on) =>
-              update(toggleTaskFormWho(draft, choice, on, mode === "edit"))
+              update(
+                toggleTaskFormWho(draft, choice, on, {
+                  oneOnly: mode === "edit",
+                }),
+              )
             }
             trigger={<Button size="small">{TASK_FORM_LABELS.addPeople}</Button>}
           />
-          {set && !rows.grabs ? (
+          {reach && !rows.grabs ? (
             // How many copies go out, before Give task sends them.
             <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
-              {taskWhoSetHint(set, who.directory, false)}
+              {reach}
             </p>
           ) : null}
+        </PropertyRow>
+      ) : null}
+      {leftOut && leftOut.out.length > 0 ? (
+        <PropertyRow folds label={TASK_FORM_LABELS.leftOut}>
+          {leftOut.out.map((each) => (
+            <Chip
+              key={each.entry}
+              track="task-form: add left out"
+              count={each.memberIds.length || null}
+              offer={TASK_FORM_LABELS.addLeftOut}
+              onPress={() =>
+                update(withTaskFormLeftOut(draft, each.entry, true))
+              }
+            >
+              {each.name}
+            </Chip>
+          ))}
         </PropertyRow>
       ) : null}
       <PropertyRow label={TASK_FORM_LABELS.due} problem={problemOf("due")}>
@@ -418,7 +465,7 @@ function TaskFormFrame({
         </PropertyRow>
       ) : null}
       {rows.proof ? (
-        <PropertyRow label={TASK_FORM_LABELS.proof}>
+        <PropertyRow folds label={TASK_FORM_LABELS.proof}>
           <Choice<TaskProofKind>
             label={TASK_FORM_LABELS.proof}
             value={draft.proof}
@@ -488,13 +535,11 @@ function TaskFormFrame({
           <Switch
             label={TASK_FORM_LABELS.upForGrabs}
             checked={draft.upForGrabs}
-            onCheckedChange={(upForGrabs) => update({ ...draft, upForGrabs })}
+            onCheckedChange={(on) => update(withTaskFormUpForGrabs(draft, on))}
           />
-          {rows.grabs ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {set
-                ? taskWhoSetHint(set, who.directory, true)
-                : TASK_FORM_LABELS.upForGrabsHint(draft.assigneeIds.length)}
+          {reach && rows.grabs ? (
+            <p className="fr:m-0 fr:basis-full fr:text-right fr:text-meta fr:text-text-muted">
+              {reach}
             </p>
           ) : null}
         </PropertyRow>

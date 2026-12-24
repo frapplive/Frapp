@@ -17,8 +17,12 @@ import type { EventInput, TaskInput } from "@repo/chat-core/dispatch";
 import { closesAtFor, type PollCloseChoice } from "@repo/chat-core/poll-draft";
 import { buildPollMessage } from "@repo/chat-core/polls";
 import {
+  attendanceSetApart,
+  attendanceToWire,
   CHAT_CARD_WORDS,
   DEFAULT_POINT_WORDS,
+  eventLimitsAudience,
+  type EventAttendanceDraft,
   type PointWords,
   type TaskProofKind,
 } from "@repo/validation";
@@ -67,32 +71,41 @@ export function taskFormComposerCard(
   });
 }
 
-/** New event's card, drawn as the event's card will be. */
+/**
+ * New event's card, drawn as the event's card will be. `attendance` is the
+ * form's own answer to who's coming: it alone knows whom Everyone leaves out
+ * anyway from whom the member left out.
+ */
 export function eventFormComposerCard(
   input: EventInput,
+  attendance: EventAttendanceDraft,
   type: { name: string; color_key: string | null } | undefined,
   words: PointWords,
   now: Date,
 ): ComposerCard {
-  return eventComposerCard(input, {
-    type: eventCardType(type?.name, { required: input.is_mandatory }),
-    facts: eventCardFacts(
-      {
-        event_id: "",
-        name: input.name,
-        start_time: input.start_time,
-        end_time: input.end_time,
-        location: input.location ?? null,
-        point_value: input.point_value ?? 0,
-        is_mandatory: input.is_mandatory ?? false,
-        check_in_opens_minutes: 0,
-        created_at: now.toISOString(),
-      },
-      now,
-      words,
-    ),
-    colour: type?.color_key ?? null,
-  });
+  return eventComposerCard(
+    input,
+    {
+      type: eventCardType(type?.name, { required: input.is_mandatory }),
+      facts: eventCardFacts(
+        {
+          event_id: "",
+          name: input.name,
+          start_time: input.start_time,
+          end_time: input.end_time,
+          location: input.location ?? null,
+          point_value: input.point_value ?? 0,
+          is_mandatory: input.is_mandatory ?? false,
+          check_in_opens_minutes: 0,
+          created_at: now.toISOString(),
+        },
+        now,
+        words,
+      ),
+      colour: type?.color_key ?? null,
+    },
+    eventLimitsAudience(attendanceToWire(attendanceSetApart(attendance))),
+  );
 }
 
 /** What Send in chat reads of a task: its row as Calendar and its page hold it. */

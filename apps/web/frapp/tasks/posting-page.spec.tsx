@@ -50,6 +50,10 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [{ id: "r1", name: "Philanthropy" }] }),
+}));
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
   useMeeting: (id: string | null) => ({
@@ -373,6 +377,25 @@ describe("a manager", () => {
     );
     await userEvent.keyboard("{Escape}");
     expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("shows a role added to the chapter, and unticking it takes it off (#8816)", async () => {
+    state.update.mockImplementation((_body, options) => options.onSuccess());
+    state.postings = [posting({ also_role_ids: ["r1"] })];
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: `${POSTING_PAGE_WORDS.whoCanClaim}: Anyone in the chapter, Philanthropy`,
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Philanthropy/, checked: true }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(state.update).toHaveBeenCalledWith(
+      { id: "open-1", body: { claim_scope: {} } },
+      expect.anything(),
+    );
   });
 
   it("offers the chapter's groups, as today's picker does", async () => {

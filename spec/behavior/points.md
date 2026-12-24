@@ -13,7 +13,7 @@ What someone changing points has to know and can't get from the code or the test
 ## Admin Adjustments
 - Only a member of the chapter can be adjusted. This is checked before the replay, the rate limit and the notification, because the guards check only the caller and the foreign keys accept any user.
 - Someone in another chapter, someone who left and an id that names nobody all get the same 404, so the answer says nothing about other chapters.
-- Alumni stay adjustable, because a wrong grant to someone who just graduated must still be correctable.
+- Someone left out of points stays adjustable, because a wrong grant to someone who just graduated must still be correctable.
 
 ## Anti-Fraud
 - The ledger is append-only. A correction is a new row with the opposite amount.
@@ -31,7 +31,7 @@ What someone changing points has to know and can't get from the code or the test
 ## Leaderboard
 - The leaderboard is open to every member. A member sees only their own transactions, and anyone else's need `points:view_all`.
 - A member with no points is on the board at 0, so a new chapter's board is its roster. An archived semester adds nobody, because today's roster doesn't say who was in the chapter then.
-- Alumni are on the board only when they have points.
+- Someone left out of points ([`rbac.md` § Included in](rbac.md#included-in)) is on the board only when they have points, and their member card shows none. What they earn still counts. The switch is read live.
 - Someone who left keeps their place on the board, so nobody below them moves. The places on screen can skip a number.
 - Search and filters never renumber the board.
 - Equal totals share a place, and a total of 0 or less has none (Paul, 2026-11-24), because a place tied for last tells a member nothing they can act on.

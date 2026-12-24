@@ -1,5 +1,5 @@
 import { channelAccessEntry, channelListEntry } from '@repo/validation';
-import { SystemPermissions, SystemRoleKeys } from '../constants/permissions';
+import { SystemPermissions } from '../constants/permissions';
 import type { ChannelType } from '../entities/chat.entity';
 import type { Role } from '../entities/role.entity';
 
@@ -113,14 +113,6 @@ export interface ChannelAccessHolder {
    */
   wildcard: boolean;
   /**
-   * The entries that come from the Alumni role (`role:<id>`, and its tier's
-   * when it sits in one) when they hold it, else `null`. Chat ignores it: a
-   * channel's lists decide an alumnus's reads and posts as anyone's (Paul,
-   * 2026-11-30). Task audiences read it to leave alumni out
-   * (`TaskAudienceService`).
-   */
-  alumniEntries: ReadonlySet<string> | null;
-  /**
    * One of their roles here carries `members:view` or `*` (#5643). Every
    * chat route requires it, as does `can_read_chat_channel`, so
    * {@link canAccessChannel} refuses every channel without it.
@@ -135,7 +127,6 @@ export interface ChannelAccessHolder {
 export const EMPTY_ACCESS_HOLDER: ChannelAccessHolder = {
   entries: new Set(),
   wildcard: false,
-  alumniEntries: null,
   holdsMembersView: false,
 };
 
@@ -154,16 +145,15 @@ export const MEMBER_ACCESS_HOLDER: ChannelAccessHolder = {
  * is not foreign-keyed, so a stale or foreign id must contribute nothing).
  *
  * `*` comes from a role's own `permissions`; custom roles never carry it
- * (`flattenPermissionSets`), so they are not read. The Alumni role is the one
- * with `system_key` `ALUMNI`, as `RbacService.getAlumniRoleId` resolves it.
+ * (`flattenPermissionSets`), so they are not read.
  *
  * `groupIds` are the groups they are in (#4076), read from
  * `chapter_group_memberships` only when a list can name one
- * ({@link listsNameGroups}). A group carries no permissions and is never the
- * Alumni role, so it adds entries and nothing else.
+ * ({@link listsNameGroups}). A group carries no permissions, so it adds
+ * entries and nothing else.
  */
 export function accessHolderFromRoles(
-  roles: readonly Pick<Role, 'id' | 'tier_id' | 'permissions' | 'system_key'>[],
+  roles: readonly Pick<Role, 'id' | 'tier_id' | 'permissions'>[],
   groupIds: readonly string[] = [],
   userId?: string,
 ): ChannelAccessHolder {
@@ -173,25 +163,18 @@ export function accessHolderFromRoles(
   if (userId) entries.add(channelListEntry('user', userId));
   let wildcard = false;
   let holdsMembersView = false;
-  let alumniEntries: Set<string> | null = null;
   for (const role of roles) {
-    const held = [channelAccessEntry('role', role.id)];
-    if (role.tier_id) held.push(channelAccessEntry('tier', role.tier_id));
-    for (const entry of held) entries.add(entry);
+    entries.add(channelAccessEntry('role', role.id));
+    if (role.tier_id) entries.add(channelAccessEntry('tier', role.tier_id));
     const permissions = role.permissions ?? [];
     if (permissions.includes('*')) wildcard = true;
     if (permissions.includes(SystemPermissions.MEMBERS_VIEW)) {
       holdsMembersView = true;
     }
-    if (role.system_key === SystemRoleKeys.ALUMNI) {
-      alumniEntries ??= new Set();
-      for (const entry of held) alumniEntries.add(entry);
-    }
   }
   return {
     entries,
     wildcard,
-    alumniEntries,
     holdsMembersView: holdsMembersView || wildcard,
   };
 }

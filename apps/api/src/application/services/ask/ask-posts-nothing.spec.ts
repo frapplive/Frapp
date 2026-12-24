@@ -152,7 +152,6 @@ const CALLS = new Set([
   'excuses.getMine',
   'excuses.pendingEventIdsOf',
   'groups.list',
-  'rbac.getAlumniRoleId',
   'service.findByChapterFiltered',
   'service.leaderboard',
   'standing.getStanding',

@@ -121,6 +121,14 @@ describe("fileReaders", () => {
     expect(readers(doc, [], { ...open, excluded_user_ids: ["alex"] })).toEqual([
       "Everyone invited",
     ]);
+    // Members with no base role are left out in a field of their own (#8816).
+    expect(
+      readers(doc, [], {
+        ...open,
+        no_base_role: "not_invited",
+        base_role_ids: ["active"],
+      }),
+    ).toEqual(["Everyone invited"]);
     // Someone it leaves out can still be added to the file.
     expect(
       readers({ ...doc, also_seen_by: ["tier:exec"] }, [], {
@@ -128,6 +136,24 @@ describe("fileReaders", () => {
         excluded_user_ids: ["alex"],
       }),
     ).toEqual(["Everyone invited", "Exec"]);
+    // Nobody but members with no base role is left out: still not everyone.
+    const base_role_ids = ["active"];
+    expect(
+      readers(doc, [], { ...open, no_base_role: "not_invited", base_role_ids }),
+    ).toEqual(["Everyone invited"]);
+  });
+
+  it("names members with no base role where only some are invited", () => {
+    const some = { ...event, required_user_ids: [], base_role_ids: ["active"] };
+    expect(readers(doc, [], { ...some, no_base_role: "optional" })).toEqual([
+      "Active Member",
+      "Advisor",
+      "No base role",
+    ]);
+    expect(readers(doc, [], { ...some, no_base_role: "not_invited" })).toEqual([
+      "Active Member",
+      "Advisor",
+    ]);
   });
 
   it("says Limited for an event this member can't see", () => {

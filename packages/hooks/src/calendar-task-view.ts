@@ -125,7 +125,8 @@ export const TASK_VIEW_WORDS = {
     mine: "Nothing to do. Tasks given to you show here.",
     given: "You haven't given out any tasks that are still open.",
     chapter: "Nothing open in the chapter.",
-    memberChapter: "Nothing up for grabs right now.",
+    // "For you": what isn't offered to them isn't in their list.
+    memberChapter: "Nothing up for grabs for you right now.",
   },
   loading: "Loading tasks",
   cantLoad: "Tasks couldn't load.",

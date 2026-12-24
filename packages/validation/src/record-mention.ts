@@ -278,8 +278,8 @@ export function mentionableProse(content: string): string {
 // ---------------------------------------------------------------------------
 
 /**
- * What a reader who can't open the record reads in its place, and what every
- * preview says: never a name.
+ * What a reader who can't open the record reads in its place, and what a
+ * preview that can't tell its readers apart says: never a name.
  */
 export const RECORD_MENTION_HIDDEN_LABELS: Record<RecordMentionKind, string> = {
   task: "a task",
@@ -304,23 +304,28 @@ export const RECORD_MENTION_KIND_NAMES: Record<RecordMentionKind, string> = {
 
 /**
  * A body with each record token read as "a task", "an event" or "a
- * document", for every place that shows a message as one plain line to
- * readers the server can't tell apart: the channel preview, a reply's quote,
- * a chat push, a notification row and a search snippet. Never the name, so
- * none of them can tell a reader what a record they can't open is called.
+ * document", for every place that shows a message as one plain line: a
+ * reply's quote, a chat push, a notification row and a search snippet. Never
+ * the name, so none of them can tell a reader what a record they can't open is
+ * called. A caller that knows its one reader passes `wordOf`, which answers
+ * what that reader may read in a token's place (`alone`: the token is all the
+ * text there is), or `undefined` for the neutral words.
  */
 export function plainRecordMentions(
   content: string,
   origins: readonly string[] = [],
+  wordOf?: (target: RecordMentionTarget, alone: boolean) => string | undefined,
 ): string {
   const spans = findRecordMentionSpans(content, origins);
   if (spans.length === 0) return content;
   let out = "";
   let cursor = 0;
   for (const span of spans) {
+    const alone = content.trim().length === span.end - span.start;
     out +=
       content.slice(cursor, span.start) +
-      RECORD_MENTION_HIDDEN_LABELS[span.kind];
+      (wordOf?.({ kind: span.kind, id: span.id }, alone) ??
+        RECORD_MENTION_HIDDEN_LABELS[span.kind]);
     cursor = span.end;
   }
   return out + content.slice(cursor);

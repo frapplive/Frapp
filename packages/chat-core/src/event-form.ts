@@ -17,20 +17,24 @@ import {
   attendanceToWire,
   emptyAttendanceDraft,
   isEmptyEventPatch,
+  EVENT_ATTENDANCE_LABELS,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   eventDatesProblem,
   eventDayNumber,
+  eventDefaultAttendance,
   eventEditPatch,
   eventIsDated,
   eventLastDay,
+  eventNoBaseRoleAttendance,
   eventRequiresAnyone,
   eventCarriesOfficerSettings,
   eventEditKeepsAttendance,
   eventTakesAttendance,
   eventTiming,
   midSentence,
+  NO_BASE_ROLE_ENTRY,
   noRepeatDraft,
   othersInvitedForCreate,
   peopleForCreate,
@@ -43,8 +47,11 @@ import {
   saveScopeFor,
   SERIES_SCOPE_COPY,
   tooLongRefusal,
+  withAttendanceOff,
   withEveryone,
+  withRole,
   type EventAttendanceDraft,
+  type EventAttendanceFields,
   type EventAttendanceStatus,
   type EventEditPatch,
   type EventEditScope,
@@ -251,18 +258,150 @@ export function eventFormDraftOfTimes(
 const invited = (status: EventAttendanceStatus) => status !== "not_invited";
 
 /**
+ * Whether `entry` was invited beside Everyone, who leaves it out (#8816), and
+ * needn't come: how Invite asks it, whatever Required says of Everyone.
+ */
+const optionalBeside = (attendance: EventAttendanceDraft, entry: string) =>
+  invited(attendance.everyone) &&
+  attendance.off?.includes(entry) === true &&
+  attendance.roles[entry] === "optional";
+
+/**
  * Whether everyone a stored rule invites must come: what Required reads
  * when Edit opens. An event that requires some and not others (made in
- * today's form) reads as off.
+ * today's form) reads as off; whoever was invited beside Everyone doesn't
+ * count, since coming is optional for them unless someone chose otherwise.
  */
 function requiresAllInvited(attendance: EventAttendanceDraft): boolean {
   if (attendance.calendarOnly) return false;
   const statuses = [
     attendance.everyone,
-    ...Object.values(attendance.roles),
+    ...Object.entries(attendance.roles)
+      .filter(([id]) => !optionalBeside(attendance, id))
+      .map(([, status]) => status),
     ...Object.values(attendance.people ?? {}),
   ].filter(invited);
   return statuses.length > 0 && statuses.every((s) => s === "required");
+}
+
+/**
+ * The draft with who comes changed, and Required's switch read off it, so it
+ * never says one thing while Who says another. It holds while nobody is
+ * invited, for whoever is added next, and on the calendar only.
+ */
+function withWho(
+  draft: EventFormDraft,
+  attendance: EventAttendanceDraft,
+): EventFormDraft {
+  const next = { ...draft, attendance };
+  return eventFormRequiredEntries(next).length === 0
+    ? next
+    : { ...next, required: requiresAllInvited(attendance) };
+}
+
+/** Each role, tier or no-base-role entry a stored event names, and its answer. */
+function namedByEvent(
+  event: EventAttendanceFields,
+): [entry: string, status: EventAttendanceStatus][] {
+  const picks = event.attendance_picks;
+  const as = (
+    status: EventAttendanceStatus,
+    list: readonly string[] | null | undefined,
+  ) => (list ?? []).map((id): [string, EventAttendanceStatus] => [id, status]);
+  const noBaseRole = eventNoBaseRoleAttendance(event);
+  return [
+    ...as("required", picks?.required ?? event.required_role_ids),
+    ...as("optional", picks?.optional ?? event.optional_role_ids),
+    ...as("not_invited", picks?.not_invited ?? event.excluded_role_ids),
+    ...as(noBaseRole ?? "optional", noBaseRole ? [NO_BASE_ROLE_ENTRY] : []),
+  ];
+}
+
+/** What Everyone is asked at a stored event, as the form's draft holds it. */
+const everyoneAt = (event: EventAttendanceFields): EventAttendanceStatus =>
+  event.calendar_only ? "optional" : eventDefaultAttendance(event);
+
+/**
+ * A stored event's attendance as a draft, before the chapter's roles are
+ * known: a role listed with Everyone's own answer is kept, since it may be
+ * one Everyone leaves out that was invited (#8816). {@link withEventFormOff}
+ * and {@link withEventFormStoredOff} let it go when it isn't.
+ */
+function attendanceAsStored(
+  event: EventAttendanceFields,
+): EventAttendanceDraft {
+  const everyone = everyoneAt(event);
+  return attendanceFromEvent(
+    event,
+    invited(everyone)
+      ? namedByEvent(event)
+          .filter(([, status]) => status === everyone)
+          .map(([id]) => id)
+      : [],
+  );
+}
+
+/** `off` as a draft holds it, or the draft itself when it already does. */
+function withOff(
+  draft: EventFormDraft,
+  off: readonly string[],
+): EventFormDraft {
+  const { attendance } = draft;
+  const held = attendance.off ?? [];
+  if (
+    held.length === off.length &&
+    off.every(
+      (id) =>
+        held.includes(id) &&
+        (!invited(attendance.everyone) || attendance.roles[id] !== undefined),
+    )
+  ) {
+    return draft;
+  }
+  return withWho(draft, withAttendanceOff(attendance, off));
+}
+
+/**
+ * New event's draft with whom the chapter's Events switches leave out now
+ * (`attendanceOffEntries`, #8816), or as it is while the roles are out
+ * (`off` null; the API leaves the same people out of a plain event then).
+ * Asked every time the form reads its draft, so a draft opened before the
+ * roles loaded, one kept from before a switch was flipped, a Duplicate, last
+ * year's event and a proposed one all say who is left out today. Who an
+ * officer invited stays invited.
+ */
+export function withEventFormOff(
+  draft: EventFormDraft,
+  off: readonly string[] | null,
+): EventFormDraft {
+  return off === null ? draft : withOff(draft, off);
+}
+
+/**
+ * Edit's draft with whom Everyone leaves out at this event. The switches
+ * never move anyone on an event already made: one for everyone leaves out
+ * whom it was made leaving out, and only one that wasn't takes today's
+ * switches, for when Everyone is added to it, as the API does.
+ */
+export function withEventFormStoredOff(
+  draft: EventFormDraft,
+  stored: EventAttendanceFields,
+  off: readonly string[] | null,
+): EventFormDraft {
+  if (off === null) return draft;
+  if (!invited(everyoneAt(stored))) return withOff(draft, off);
+  return withOff(draft, [
+    ...new Set(
+      namedByEvent(stored)
+        .filter(
+          ([id, status]) =>
+            status === "not_invited" ||
+            id === NO_BASE_ROLE_ENTRY ||
+            off.includes(id),
+        )
+        .map(([id]) => id),
+    ),
+  ]);
 }
 
 /**
@@ -281,7 +420,7 @@ export function eventFormDraftOf(
   const date =
     dated && event.start_date ? event.start_date : localIsoDate(start);
   const last = dated ? eventLastDay(event) : null;
-  const attendance = attendanceFromEvent(event.attendance);
+  const attendance = attendanceAsStored(event.attendance);
   return {
     name: event.name,
     date,
@@ -366,6 +505,29 @@ export function eventFormZone(
 }
 
 /**
+ * A stored event as New event starts from it: who it asked, and with
+ * `setsRequirements` false (no `events:update`) all of them optional, since
+ * its maker can't make anyone required and the form draws no Required to
+ * take it off (Create would refuse it).
+ */
+function eventFormCopyOf(
+  event: EventEditStored,
+  setsRequirements: boolean,
+): EventFormDraft {
+  const read = eventFormDraftOf(event, null);
+  if (setsRequirements) return read;
+  const { attendance } = read;
+  if (!invited(attendance.everyone)) return withEventFormRequired(read, false);
+  // Everyone's answer becomes theirs too, which must not read as following
+  // Everyone: `withEventFormOff` says who does.
+  const beside = eventFormWho(attendance).roles;
+  return withEventFormRequired(
+    { ...read, attendance: { ...attendance, off: beside } },
+    false,
+  );
+}
+
+/**
  * An event's Duplicate (#7897, today's `duplicateEventTemplate`): New event
  * filled in from it, as a one-time event, under its own key. One that has
  * already begun moves forward a week at a time until it starts ahead of
@@ -375,15 +537,10 @@ export function eventFormZone(
 export function eventFormDraftDuplicate(
   event: EventEditStored,
   now: Date,
-  /**
-   * Holds `events:update`. Without it the copy is optional for everyone,
-   * since its maker can't make anyone required and the form draws no
-   * Required to take it off (Create would refuse it).
-   */
+  /** Holds `events:update` ({@link eventFormCopyOf}). */
   setsRequirements = true,
 ): EventFormDraft {
-  const read = eventFormDraftOf(event, null);
-  const draft = setsRequirements ? read : withEventFormRequired(read, false);
+  const draft = eventFormCopyOf(event, setsRequirements);
   const ahead = (date: string, time: string) => {
     if (draft.allDay || !time) return date >= localIsoDate(now);
     const at = localDateTimeToIso(date, time);
@@ -425,8 +582,7 @@ export function eventFormDraftLastYear(
   now: Date,
   setsRequirements = true,
 ): EventFormDraft {
-  const read = eventFormDraftOf(event, null);
-  const draft = setsRequirements ? read : withEventFormRequired(read, false);
+  const draft = eventFormCopyOf(event, setsRequirements);
   if (draft.allDay || draft.timeTbd) {
     const days = datedDaysThisYear(draft.date, draft.lastDay, now);
     if (!days) return draft;
@@ -624,6 +780,8 @@ export function withEventFormType(
     next.pointsInput = String(type.point_value);
     const { attendance } = draft;
     if (!attendance.calendarOnly && invited(attendance.everyone)) {
+      // Whoever Everyone leaves out stays left out, and coming stays optional
+      // for one invited beside them.
       next.attendance = withEveryone(
         attendance,
         type.is_mandatory ? "required" : "optional",
@@ -641,7 +799,7 @@ export function withEventFormType(
 /** Who the form's Who row lists: Everyone, and the roles and people named. */
 export interface EventFormWho {
   everyone: boolean;
-  /** Role ids, or tier entries, invited. */
+  /** Role ids, tier entries or `NO_BASE_ROLE_ENTRY`, invited. */
   roles: string[];
   /** User ids invited one by one. */
   people: string[];
@@ -649,9 +807,9 @@ export interface EventFormWho {
 
 /**
  * The Who row's chips: Everyone while the chapter is invited, then each role
- * and person invited apart from it. One left out (Not invited) isn't a chip;
- * a stored event that leaves someone out keeps it through the form. On the
- * calendar only it reads Everyone, since the event shows to the chapter.
+ * and person invited apart from it. A role left out isn't a chip: it is
+ * under Not invited ({@link eventFormNotInvited}). On the calendar only it
+ * reads Everyone, since the event shows to the chapter.
  */
 export function eventFormWho(attendance: EventAttendanceDraft): EventFormWho {
   return {
@@ -663,6 +821,46 @@ export function eventFormWho(attendance: EventAttendanceDraft): EventFormWho {
       .filter(([, status]) => invited(status))
       .map(([id]) => id),
   };
+}
+
+/**
+ * Not invited's entries (#8816): whom Everyone doesn't reach, whether the
+ * chapter's Events switches or an officer left them out. Empty while
+ * Everyone isn't in Who, since nobody is left out of a list of names, and on
+ * the calendar only, where Who can't be changed.
+ */
+export function eventFormNotInvited(draft: EventFormDraft): string[] {
+  const { attendance } = draft;
+  if (!eventFormWhoEditable(draft) || !invited(attendance.everyone)) return [];
+  return Object.entries(attendance.roles)
+    .filter(([, status]) => !invited(status))
+    .map(([id]) => id);
+}
+
+/**
+ * Whom Everyone leaves out that this event invites anyway (#8816): their
+ * chips beside Everyone. Empty while Everyone isn't in Who, where a role is
+ * invited by name like any other.
+ */
+export function eventFormInvitedBeside(draft: EventFormDraft): string[] {
+  const { attendance } = draft;
+  if (!eventFormWhoEditable(draft) || !invited(attendance.everyone)) return [];
+  return (attendance.off ?? []).filter((id) =>
+    invited(attendance.roles[id] ?? "not_invited"),
+  );
+}
+
+/**
+ * Not invited's Invite: the role comes beside Everyone, and needn't come
+ * whatever Required says, until someone chooses otherwise. Its chip's ×
+ * ({@link withEventFormWhoRemoved}) leaves it out again.
+ */
+export function withEventFormInvited(
+  draft: EventFormDraft,
+  id: string,
+): EventFormDraft {
+  if (!eventFormNotInvited(draft).includes(id)) return draft;
+  return { ...draft, attendance: withRole(draft.attendance, id, "optional") };
 }
 
 /** The status Required gives a pick. */
@@ -715,16 +913,30 @@ export function eventFormRequiredEntries(
   return entries;
 }
 
+const someRequired = (entries: readonly EventFormRequiredEntry[]): boolean =>
+  entries.some((entry) => entry.required) &&
+  entries.some((entry) => !entry.required);
+
 /**
  * Whether some invited must come and others needn't (#7897): Required then
- * shows who, and its switch isn't drawn, so one press can't flatten a rule
- * made per role or person.
+ * says who must.
+ */
+export function eventFormRequiredPartly(draft: EventFormDraft): boolean {
+  return someRequired(eventFormRequiredEntries(draft));
+}
+
+/**
+ * Whether that is a rule someone made per role or person, so Required's
+ * switch isn't drawn and one press can't flatten it. Someone invited beside
+ * Everyone needn't come whatever the switch says (#8816), so they alone
+ * don't make one: the switch that made Everyone required stays to undo it.
  */
 export function eventFormRequiredMixed(draft: EventFormDraft): boolean {
-  const entries = eventFormRequiredEntries(draft);
-  return (
-    entries.some((entry) => entry.required) &&
-    entries.some((entry) => !entry.required)
+  return someRequired(
+    eventFormRequiredEntries(draft).filter(
+      ({ kind, id }) =>
+        kind !== "role" || !id || !optionalBeside(draft.attendance, id),
+    ),
   );
 }
 
@@ -756,28 +968,56 @@ export function withEventFormEntryRequired(
   return { ...draft, attendance: next, required: requiresAllInvited(next) };
 }
 
-/** Required turned on or off: every invited entry follows it. */
+/**
+ * Required turned on or off: every invited entry follows it, but for one
+ * invited beside Everyone, which is asked the same whether Invite or
+ * Required was pressed first.
+ */
 export function withEventFormRequired(
   draft: EventFormDraft,
   required: boolean,
 ): EventFormDraft {
   if (draft.attendance.calendarOnly) return draft;
   const status: EventAttendanceStatus = required ? "required" : "optional";
-  const follow = (entries: Record<string, EventAttendanceStatus>) =>
-    Object.fromEntries(
-      Object.entries(entries).map(([id, s]) => [id, invited(s) ? status : s]),
-    );
   const { attendance } = draft;
+  const follow = (
+    entries: Record<string, EventAttendanceStatus>,
+    keeps: (id: string) => boolean = () => false,
+  ) =>
+    Object.fromEntries(
+      Object.entries(entries).map(([id, s]) => [
+        id,
+        invited(s) && !keeps(id) ? status : s,
+      ]),
+    );
   return {
     ...draft,
     required,
     attendance: withEveryone(
       {
         ...attendance,
-        roles: follow(attendance.roles),
+        roles: follow(attendance.roles, (id) => optionalBeside(attendance, id)),
         people: follow(attendance.people ?? {}),
       },
       invited(attendance.everyone) ? status : "not_invited",
+    ),
+  };
+}
+
+/**
+ * The draft for only who is named: the chapter's default leaves, and with it
+ * whoever it left out; each entry already named keeps its answer.
+ */
+function withoutEveryone(
+  attendance: EventAttendanceDraft,
+): EventAttendanceDraft {
+  return {
+    ...attendance,
+    everyone: "not_invited",
+    roles: Object.fromEntries(
+      Object.entries(attendance.roles).filter(
+        ([id, status]) => invited(status) || !attendance.off?.includes(id),
+      ),
     ),
   };
 }
@@ -794,17 +1034,13 @@ export function withEventFormWhoAdded(
 ): EventFormDraft {
   if (!eventFormWhoEditable(draft)) return draft;
   const { attendance } = draft;
-  // The chapter's default leaves; each entry already named keeps its answer.
-  const narrowed: EventAttendanceDraft = {
-    ...attendance,
-    everyone: "not_invited",
-  };
+  const narrowed = withoutEveryone(attendance);
   const status = statusOf(draft);
   return {
     ...draft,
     attendance:
       kind === "role"
-        ? { ...narrowed, roles: { ...attendance.roles, [id]: status } }
+        ? { ...narrowed, roles: { ...narrowed.roles, [id]: status } }
         : {
             ...narrowed,
             people: { ...(attendance.people ?? {}), [id]: status },
@@ -823,7 +1059,10 @@ export function withEventFormEveryone(draft: EventFormDraft): EventFormDraft {
   };
 }
 
-/** A chip's ×: Everyone, a role or a person comes off Who. */
+/**
+ * A chip's ×: Everyone, a role or a person comes off Who. A role Everyone
+ * leaves out goes back under Not invited.
+ */
 export function withEventFormWhoRemoved(
   draft: EventFormDraft,
   kind: "everyone" | "role" | "person",
@@ -832,17 +1071,15 @@ export function withEventFormWhoRemoved(
   if (!eventFormWhoEditable(draft)) return draft;
   const { attendance } = draft;
   if (kind === "everyone") {
-    return { ...draft, attendance: { ...attendance, everyone: "not_invited" } };
+    return withWho(draft, withoutEveryone(attendance));
   }
   if (!id) return draft;
   if (kind === "role") {
-    const roles = { ...attendance.roles };
-    delete roles[id];
-    return { ...draft, attendance: { ...attendance, roles } };
+    return withWho(draft, withRole(attendance, id, null));
   }
   const people = { ...(attendance.people ?? {}) };
   delete people[id];
-  return { ...draft, attendance: { ...attendance, people } };
+  return withWho(draft, { ...attendance, people });
 }
 
 /**
@@ -925,6 +1162,7 @@ export interface EventFormBody {
   required_role_ids?: string[];
   optional_role_ids?: string[];
   excluded_role_ids?: string[];
+  no_base_role?: EventAttendanceStatus;
   required_user_ids?: string[];
   optional_user_ids?: string[];
   excluded_user_ids?: string[];
@@ -1190,6 +1428,11 @@ export function checkEventForm(
   if (wire.excluded_role_ids.length > 0) {
     body.excluded_role_ids = wire.excluded_role_ids;
   }
+  // The API leaves members with no base role out by itself, so they go only
+  // when invited.
+  if (wire.no_base_role && invited(wire.no_base_role)) {
+    body.no_base_role = wire.no_base_role;
+  }
   Object.assign(body, peopleForCreate(wire));
   const location = draft.location.trim();
   if (location) body.location = location;
@@ -1345,6 +1588,9 @@ export function eventFormNoCardLine(name: string): string {
   return `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
 }
 
+const whoWithCount = (name: string, count: number | null) =>
+  count === null ? name : `${name} ${count}`;
+
 /**
  * The words New event and Edit show, in R15Calendar's order, so web's pane
  * and the phone's screen read alike.
@@ -1371,12 +1617,19 @@ export const EVENT_FORM_LABELS = {
   where: "Where",
   wherePlaceholder: "Add a place",
   who: "Who",
-  everyone: (count: number | null) =>
-    count === null ? "Everyone" : `Everyone ${count}`,
+  everyone: (count: number | null) => whoWithCount("Everyone", count),
+  /** One Who chip or Not invited line, with how many it reaches. */
+  whoCount: whoWithCount,
   addWho: "Add people or roles",
   addEveryone: "Add everyone",
   removeWho: (name: string) => `Remove ${name}`,
   calendarOnlyWho: "Everyone sees it on the calendar",
+  /** Whom Everyone leaves out (#8816), each with its Invite. */
+  notInvited: EVENT_ATTENDANCE_LABELS.not_invited,
+  invite: "Invite",
+  /** One of them once invited, on the phone's list. */
+  invited: "Invited",
+  inviteWho: (name: string) => `Invite ${name}`,
   required: "Required",
   /** Required's chooser (#7897): who must come, entry by entry. */
   chooseRequired: "Choose who must come",

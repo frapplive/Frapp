@@ -105,10 +105,50 @@ vi.mock("@repo/hooks/task-who-finder", async (importOriginal) => {
   const directory = buildWhoDirectory({
     viewerUserId: null,
     members: [
-      { user_id: "u2", display_name: "Sam Ortiz", role_ids: ["r-rush"] },
-      { user_id: "u1", display_name: "Alex Rivera", role_ids: [] },
+      {
+        user_id: "u2",
+        display_name: "Sam Ortiz",
+        role_ids: ["r-act", "r-rush"],
+      },
+      { user_id: "u1", display_name: "Alex Rivera", role_ids: ["r-act"] },
+      // Everyone leaves these four out (#8816).
+      { user_id: "u4", display_name: "Theo Grant", role_ids: ["r-alum"] },
+      { user_id: "u5", display_name: "Nina Hart", role_ids: ["r-alum"] },
+      {
+        user_id: "u6",
+        display_name: "Omar Reed",
+        role_ids: ["r-act", "r-abroad"],
+      },
+      { user_id: "u7", display_name: "Quinn Ash", role_ids: [] },
     ],
-    roles: [{ id: "r-rush", name: "Rush Chair", display_order: 1 }],
+    roles: [
+      { id: "r-rush", name: "Rush Chair", display_order: 1 },
+      {
+        id: "r-act",
+        name: "Actives",
+        system_key: "MEMBER",
+        display_order: 2,
+      },
+      {
+        id: "r-alum",
+        name: "Alumni",
+        system_key: "ALUMNI",
+        display_order: 3,
+        included_in_tasks: false,
+      },
+      {
+        id: "r-abroad",
+        name: "Studying abroad",
+        display_order: 4,
+        included_in_tasks: false,
+      },
+      {
+        id: "r-leave",
+        name: "On leave",
+        display_order: 5,
+        included_in_tasks: false,
+      },
+    ],
   });
   return {
     ...real,
@@ -150,7 +190,8 @@ import {
   REPEAT_MENU_WORDS,
   REPEAT_PANEL_WORDS,
 } from "@repo/chat-core/repeat-panel";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, TASK_AUDIENCE_COPY } from "@repo/validation";
+import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
 import { WhenRow } from "@/frapp/calendar/when-row";
 import { Beside } from "@/frapp/ui/beside";
 import { Sheet } from "@/frapp/ui/sheet";
@@ -218,6 +259,13 @@ describe("New task and Edit on the phone", () => {
     if (!node) throw new Error(`No field "${label}"`);
     await act(async () => node.props.onChangeText(words));
   };
+  /** What a row says it holds; null while the row isn't drawn. */
+  const rowValue = (title: string) =>
+    (
+      pressables()
+        .map((each) => each.props.accessibilityLabel as string | undefined)
+        .find((label) => label?.startsWith(`${title}, `)) ?? null
+    )?.slice(title.length + 2) ?? null;
   const give = () => named(TASK_FORM_LABELS.give)!;
   /** A tap outside an open bubble puts it away. */
   const closeBubble = async () => {
@@ -391,6 +439,118 @@ describe("New task and Edit on the phone", () => {
     });
   });
 
+  describe("whom Everyone leaves out (#8816)", () => {
+    const { leftOut, addLeftOutNamed, removePerson } = TASK_FORM_LABELS;
+    const forEveryone = async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await type(TASK_FORM_LABELS.name, "House dues");
+      await pressRow(TASK_FORM_LABELS.people);
+      await press(EVERYONE_IN_CHAPTER);
+      await closeBubble();
+    };
+
+    it("lists each left-out role, and none that nobody holds", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      expect(rowValue(leftOut)).toBeNull();
+      act(() => tree?.unmount());
+      await forEveryone();
+      expect(rowValue(TASK_FORM_LABELS.people)).toBe("Everyone");
+      expect(rowValue(leftOut)).toBe("Alumni, Studying abroad, No base role");
+      expect(screenText(tree!)).toContain(TASK_AUDIENCE_COPY.eachHint(2));
+      await press(TASK_FORM_LABELS.give);
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        audience: "everyone",
+      });
+    });
+
+    it("adds Alumni in the bubble under the row, counts them, and puts them back", async () => {
+      await forEveryone();
+      await pressRow(leftOut);
+      expect(sheets()).toHaveLength(0);
+      const bubble = tree!.root.find(
+        (node) => node.type === Beside && node.props.at !== null,
+      );
+      expect(bubble.props.label).toBe(leftOut);
+      await press(addLeftOutNamed("Alumni"));
+      expect(rowValue(TASK_FORM_LABELS.people)).toBe("Everyone, Alumni 2");
+      expect(rowValue(leftOut)).toBe("Studying abroad, No base role");
+      expect(screenText(tree!)).toContain(TASK_AUDIENCE_COPY.eachHint(4));
+      await press(removePerson("Alumni"));
+      expect(rowValue(TASK_FORM_LABELS.people)).toBe("Everyone");
+      expect(rowValue(leftOut)).toBe("Alumni, Studying abroad, No base role");
+      await press(addLeftOutNamed("Alumni"));
+      await press(addLeftOutNamed("No base role"));
+      await closeBubble();
+      await press(TASK_FORM_LABELS.give);
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        audience: "everyone",
+        audience_also_role_ids: ["r-alum"],
+        audience_also_no_base_role: true,
+      });
+    });
+
+    it("puts it up for grabs to anyone in the chapter, and whom it adds", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await type(TASK_FORM_LABELS.name, "House dues");
+      const grabs = tree!.root.find(
+        (node) =>
+          node.props.label === TASK_FORM_LABELS.upForGrabs &&
+          typeof node.props.onCheckedChange === "function",
+      );
+      await act(async () => grabs.props.onCheckedChange(true));
+      const at = new Date();
+      at.setDate(at.getDate() + 3);
+      const day = `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+      await pressRow(TASK_FORM_LABELS.due);
+      const when = tree!.root.find((node) => node.type === WhenRow);
+      await act(async () => when.props.onDay(day));
+      await closeBubble();
+      await pressRow(leftOut);
+      await press(addLeftOutNamed("Alumni"));
+      await closeBubble();
+      expect(screenText(tree!)).toContain(TASK_AUDIENCE_COPY.someoneHint(4));
+      await press(TASK_FORM_LABELS.give);
+      expect(state.createOpenTask).toHaveBeenCalledWith({
+        title: "House dues",
+        due_date: day,
+        also_role_ids: ["r-alum"],
+      });
+    });
+
+    it("isn't drawn for a role or a person, and a named alum gets their task", async () => {
+      await draw(<NewTaskScreen onClose={onClose} />);
+      await type(TASK_FORM_LABELS.name, "House dues");
+      await pressRow(TASK_FORM_LABELS.people);
+      await press("Alumni");
+      expect(rowValue(TASK_FORM_LABELS.people)).toBe("Everyone in Alumni");
+      expect(rowValue(leftOut)).toBeNull();
+      expect(screenText(tree!)).toContain(TASK_AUDIENCE_COPY.eachHint(2));
+      await press("Theo Grant");
+      await closeBubble();
+      expect(rowValue(leftOut)).toBeNull();
+      await press(TASK_FORM_LABELS.give);
+      expect(state.createTask).toHaveBeenCalledWith({
+        title: "House dues",
+        assignee_id: "u4",
+      });
+    });
+
+    it("says why the server refused who it was for", async () => {
+      state.createTask.mockRejectedValueOnce({
+        statusCode: 400,
+        message: "Everyone is left out of tasks right now",
+      });
+      await forEveryone();
+      await press(TASK_FORM_LABELS.give);
+      expect(JSON.stringify(state.toasts)).toContain(
+        "Everyone is left out of tasks right now.",
+      );
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
+
   it("keeps a step still being typed when Give is pressed (#7976)", async () => {
     await draw(<NewTaskScreen onClose={onClose} />);
     await type(TASK_FORM_LABELS.name, "Take out the recycling");
@@ -416,14 +576,20 @@ describe("New task and Edit on the phone", () => {
     await act(async () => grabs.props.onCheckedChange(true));
     // Nobody picked is the whole chapter: Give can be pressed.
     expect(give().props.accessibilityHint).toBeUndefined();
-    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.upForGrabsHint(0));
+    expect(rowValue(TASK_FORM_LABELS.people)).toBe(TASK_AUDIENCE_COPY.anyone);
+    expect(screenText(tree!)).toContain(TASK_AUDIENCE_COPY.someoneHint(2));
     await press(TASK_FORM_LABELS.give);
     expect(state.createOpenTask).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(TASK_FORM_WORDS.grabsNeedsDue);
     act(() => tree?.unmount());
     state.permissions = ["tasks:create", "members:view"];
     await draw(<NewTaskScreen onClose={onClose} />);
-    expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.upForGrabs);
+    // The kept draft still says how many may claim it, so ask for the switch.
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.label === TASK_FORM_LABELS.upForGrabs,
+      ),
+    ).toHaveLength(0);
   });
 
   it("keeps Give greyed until there is a name and someone it's for", async () => {

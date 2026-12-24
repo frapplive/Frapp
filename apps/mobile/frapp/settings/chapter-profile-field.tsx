@@ -4,7 +4,8 @@ import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
-import { color, space } from "../theme";
+import { color, size } from "../theme";
+import { useOwnInset } from "../ui/edge";
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -62,8 +63,9 @@ export function ConfigGate({
  * `ViewOnly` in the header's `action` instead.
  */
 export function ReadOnlyLine({ why = WORDS.readOnly }: { why?: string }) {
+  const edge = { paddingHorizontal: useOwnInset(size.screenInset) };
   return (
-    <View style={styles.viewOnly}>
+    <View style={[styles.viewOnly, edge]}>
       <ViewOnly why={why} />
     </View>
   );
@@ -130,6 +132,5 @@ const styles = StyleSheet.create({
   viewOnly: {
     flexDirection: "row",
     justifyContent: "flex-end",
-    paddingHorizontal: space[1],
   },
 });

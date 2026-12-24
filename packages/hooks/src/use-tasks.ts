@@ -1194,7 +1194,7 @@ export type AddToTaskGroupResult =
  * Add members to a group task after it's made (#5905), the mirror of
  * {@link useRemoveFromTaskGroup}: each gets a To do copy of it. `id` is any
  * copy of the group. **Not optimistic**: the new copies are rows the server
- * makes, and an alum or a stranger is a 400 the caller says. A member who
+ * makes, and someone not in the chapter is a 400 the caller says. A member who
  * already has a copy is skipped, so a lost answer is safe to try again.
  * Every task read and Activity are read again, since each copy carries the
  * group's counts.

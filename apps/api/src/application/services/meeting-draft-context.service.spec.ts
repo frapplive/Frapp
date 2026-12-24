@@ -1,10 +1,14 @@
+import {
+  newEventAudience,
+  olderEventAudience,
+} from '#test/helpers/event-audience.fixture';
 import type { Meeting } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { MinutesRosterMember } from '#domain/utils/minutes-draft';
 import { CARRIED_HEADING } from '#domain/utils/minutes-context';
 import {
   MeetingDraftContextService,
-  sameAudience,
+  audienceCarries,
 } from './meeting-draft-context.service';
 import type { MeetingService } from './meeting.service';
 import type { EventService } from './event.service';
@@ -396,30 +400,83 @@ describe('MeetingDraftContextService (#5477)', () => {
     ).toEqual({ agenda: [] });
   });
 
+  // Agenda items and past minutes are shared between meetings by this, so a
+  // meeting whose minutes some members can't open never lends them (#8816).
+  describe('between a meeting everyone could see and one that leaves members out', () => {
+    const made = event('new', newEventAudience());
+    const older = event('older', olderEventAudience());
+
+    it('carries on from one new meeting to the next', () => {
+      expect(audienceCarries(made, event('next', newEventAudience()))).toBe(
+        true,
+      );
+    });
+
+    it('carries on from the last meeting before the switches', () => {
+      expect(audienceCarries(older, made)).toBe(true);
+    });
+
+    it('never shows what a meeting left members out of to those members', () => {
+      expect(audienceCarries(made, older)).toBe(false);
+      // Members with no base role count on their own, the roles held equal.
+      expect(
+        audienceCarries(
+          made,
+          event('b', { ...newEventAudience(), no_base_role: 'optional' }),
+        ),
+      ).toBe(false);
+    });
+
+    it('keeps a chapter meeting out of one for some roles, or that others must come to', () => {
+      expect(
+        audienceCarries(
+          older,
+          event('exec', {
+            others_invited: false,
+            optional_role_ids: ['officers'],
+          }),
+        ),
+      ).toBe(false);
+      expect(
+        audienceCarries(
+          older,
+          event('b', {
+            ...newEventAudience(),
+            required_role_ids: ['officers'],
+            others_invited: true,
+          }),
+        ),
+      ).toBe(false);
+    });
+  });
+
   it('compares audiences by rule, not by order', () => {
     expect(
-      sameAudience(
+      audienceCarries(
         event('a', { required_role_ids: ['x', 'y'] }),
         event('b', { required_role_ids: ['y', 'x'] }),
       ),
     ).toBe(true);
     // No answer stored for everyone else reads as the rule's default.
-    expect(sameAudience(event('a'), event('b', { others_invited: true }))).toBe(
-      true,
-    );
+    expect(
+      audienceCarries(event('a'), event('b', { others_invited: true })),
+    ).toBe(true);
     // Each role list counts on its own, everyone else's rule held equal.
     const closed = { others_invited: false };
     expect(
-      sameAudience(event('a'), event('b', { excluded_role_ids: ['pledge'] })),
+      audienceCarries(
+        event('b', { excluded_role_ids: ['pledge'] }),
+        event('a'),
+      ),
     ).toBe(false);
     expect(
-      sameAudience(
+      audienceCarries(
         event('a', { ...closed, required_role_ids: ['officers'] }),
         event('b', { ...closed, required_role_ids: ['officers', 'chairs'] }),
       ),
     ).toBe(false);
     expect(
-      sameAudience(
+      audienceCarries(
         event('a', { ...closed, optional_role_ids: ['officers'] }),
         event('b', { ...closed, optional_role_ids: ['officers', 'chairs'] }),
       ),

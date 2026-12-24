@@ -93,6 +93,14 @@ describe("the app's section names and New actions", () => {
         enabledModules: { hours: false },
       }),
     ).not.toContain("study");
+    // Nor for someone whose roles leave them out of study hours (#8816).
+    expect(
+      availableNewActions({
+        permissions: ["members:view"],
+        enabledModules: undefined,
+        studyHours: false,
+      }),
+    ).toEqual(["search", "message"]);
     // Unknown permissions offer nothing.
     expect(
       availableNewActions({

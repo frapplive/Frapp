@@ -7,11 +7,16 @@ import {
   memberLabel,
   TASK_AUDIENCE_COPY,
   DEFAULT_POINT_WORDS,
+  NO_BASE_ROLE_ENTRY,
   type PointWords,
+  taskWhoAdded,
+  taskWhoChapter,
   taskWhoOf,
   type TaskWho,
+  type TaskWhoChapter,
   type TaskWhoTarget,
 } from "@repo/validation";
+import { parseChapterRoles } from "./chapter-roles";
 import type { WhoChoice } from "./event-who-choices";
 import { openTaskWho } from "./open-task-lines";
 import { taskDueLine } from "./task-card";
@@ -21,10 +26,12 @@ import { useNow } from "./use-now";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { usePointWords } from "./use-point-words";
 import {
+  taskWhoSetKeep,
   taskWhoSetOf,
   useTaskWhoChoices,
   type TaskWhoKeepIds,
 } from "./task-who-finder";
+import { useRoles } from "./use-roles";
 import { taskPageFacts, type TaskPageFact } from "./use-task-page";
 import { useMyPermissions } from "./use-user";
 
@@ -120,6 +127,8 @@ export function postingPageOf(
   parts: {
     canManage: boolean;
     nameOf: (userId: string) => string;
+    /** A role's name, for the ones the chapter adds; null until it's read. */
+    roleNameOf?: (roleId: string) => string | null;
     meeting: string | null;
     now: Date;
     words?: PointWords;
@@ -141,7 +150,7 @@ export function postingPageOf(
   }
   if (posting.status !== "open") return { status: "gone" };
   const dueAt = posting.due_at ?? posting.due_date;
-  const who = openTaskWho(posting, parts.nameOf);
+  const who = openTaskWho(posting, parts.nameOf, parts.roleNameOf);
   return {
     status: "ready",
     posting,
@@ -177,9 +186,13 @@ export function usePostingPage(postingId: string): PostingPage {
   const { nameFor } = useMemberDisplayNames();
   const nowMs = useNow();
   const words = usePointWords();
-  const meetingId =
-    read.data?.find((each) => each.id === postingId)?.meeting_id ?? null;
-  const meeting = useMeeting(meetingId);
+  const posting = read.data?.find((each) => each.id === postingId);
+  const meeting = useMeeting(posting?.meeting_id ?? null);
+  // Read only for a posting that adds a role to the chapter (#8816).
+  const rolesRead = useRoles({
+    enabled: (posting?.also_role_ids?.length ?? 0) > 0,
+  }).data;
+  const roles = useMemo(() => parseChapterRoles(rolesRead), [rolesRead]);
   const meetingName = meeting.data?.event_name ?? null;
   const canManage = can("tasks:manage", granted);
   return useMemo(
@@ -187,25 +200,26 @@ export function usePostingPage(postingId: string): PostingPage {
       postingPageOf(read, postingId, {
         canManage,
         nameOf: (userId) => nameFor(userId) ?? memberLabel(null, userId),
+        roleNameOf: (roleId) =>
+          roles.find((role) => role.id === roleId)?.name ?? null,
         meeting: meetingName,
         now: new Date(nowMs),
         words,
       }),
-    [read, postingId, canManage, nameFor, meetingName, nowMs, words],
+    [read, postingId, canManage, nameFor, roles, meetingName, nowMs, words],
   );
 }
 
 function targetOfChoice(choice: WhoChoice): TaskWhoTarget {
-  return (
-    taskWhoSetOf(choice) ?? { kind: "people", userIds: [choice.id] }
-  );
+  return taskWhoSetOf(choice) ?? { kind: "people", userIds: [choice.id] };
 }
 
 /**
  * The Who can claim finder's lines: the task finder's tiers, roles,
  * classes and people (`taskWhoChoicesOf`), with no chapter line, since
  * nothing picked is the whole chapter. The posting's own answer stays
- * listed, even a tier of one role or a role nobody active holds now.
+ * listed, even a tier of one role or a role nobody holds now, and members
+ * with no base role where it adds them.
  */
 export function usePostingWhoChoices(posting: OpenTask) {
   const { choices, loading } = useTaskWhoChoices({
@@ -215,13 +229,13 @@ export function usePostingWhoChoices(posting: OpenTask) {
   return { choices, loading };
 }
 
-/** What Who can claim keeps listed: its set, or its people. */
+/** What Who can claim keeps listed: its set and the roles it adds, or its people. */
 export function postingWhoKeep(who: TaskWho | null): TaskWhoKeepIds {
   if (!who) return {};
   if (who.kind === "person") return { userIds: [who.userId] };
   const { target } = who;
   if (target.kind === "people") return { userIds: target.userIds };
-  return { sets: [target] };
+  return { sets: taskWhoSetKeep(target) };
 }
 
 /**
@@ -246,7 +260,7 @@ export function usePostingWhoDraft(
   return {
     picked: (choice: WhoChoice) => postingWhoPicked(shown, choice),
     toggle: (choice: WhoChoice, on: boolean) =>
-      set(postingWhoToggle(shown, choice, on)),
+      set(postingWhoToggle(shown, choice, on, chapterOf(taskWhoOf(posting)))),
     done: () => {
       const picked = draftRef.current;
       set(undefined);
@@ -254,6 +268,13 @@ export function usePostingWhoDraft(
     },
     dismiss: () => set(undefined),
   };
+}
+
+/** The chapter as the posting has it, with whomever it adds (#8816). */
+function chapterOf(who: TaskWho | null): TaskWhoChapter {
+  return who && who.kind !== "person" && who.target.kind === "chapter"
+    ? who.target
+    : taskWhoChapter();
 }
 
 function peopleOf(who: TaskWho | null): string[] {
@@ -264,7 +285,8 @@ function peopleOf(who: TaskWho | null): string[] {
 
 /**
  * Whether the Who can claim finder ticks a line, on the posting's answer as
- * picked so far: its role or tier, or one of its people.
+ * picked so far: its role or tier, one the chapter adds, or one of its
+ * people.
  */
 export function postingWhoPicked(
   who: TaskWho | null,
@@ -272,6 +294,9 @@ export function postingWhoPicked(
 ): boolean {
   if (choice.kind === "person") return peopleOf(who).includes(choice.id);
   if (!who || who.kind === "person") return false;
+  if (who.target.kind === "chapter") {
+    return taskWhoAdded(who.target).includes(choice.id);
+  }
   const target = targetOfChoice(choice);
   return (
     who.target.kind === target.kind &&
@@ -285,15 +310,18 @@ export function postingWhoPicked(
  * The posting's answer after a tick in the Who can claim finder: a role or
  * tier is the one set who may claim it, people are a list of their own, so
  * picking one kind replaces the other, as today's picker does. Nothing
- * picked is the whole chapter. One person left is handed it once saved
- * (`openTaskWhoEdit`).
+ * picked is the whole chapter, `everyone`, which keeps whom the posting adds
+ * of those the chapter leaves out; while it is the chapter, unticking one of
+ * them leaves them out, and ticking them again adds them back. One person
+ * left is handed it once saved (`openTaskWhoEdit`).
  */
 export function postingWhoToggle(
   who: TaskWho | null,
   choice: WhoChoice,
   on: boolean,
+  everyone: TaskWhoChapter = taskWhoChapter(),
 ): TaskWho {
-  const chapter: TaskWho = { kind: "someone", target: { kind: "chapter" } };
+  const chapter: TaskWho = { kind: "someone", target: everyone };
   if (choice.kind === "person") {
     const was = peopleOf(who);
     const userIds = on
@@ -302,6 +330,19 @@ export function postingWhoToggle(
     return userIds.length > 0
       ? { kind: "someone", target: { kind: "people", userIds } }
       : chapter;
+  }
+  // No base role isn't a set of its own, so ticking it is the chapter's too.
+  const held = who && who.kind !== "person" ? who.target : everyone;
+  const from = held.kind === "chapter" ? held : everyone;
+  if (
+    taskWhoAdded(everyone).includes(choice.id) &&
+    (from === held || choice.id === NO_BASE_ROLE_ENTRY)
+  ) {
+    const others = taskWhoAdded(from).filter((id) => id !== choice.id);
+    return {
+      kind: "someone",
+      target: taskWhoChapter(on ? [...others, choice.id] : others),
+    };
   }
   return on ? { kind: "someone", target: targetOfChoice(choice) } : chapter;
 }

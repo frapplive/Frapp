@@ -1,4 +1,5 @@
 import { useShellLook } from "@repo/hooks/shell-look";
+import { useIncludesMe } from "@repo/hooks/use-my-roles";
 import { availableNewActions } from "@repo/validation";
 import {
   DIRECTORY_INVITE_PATH,
@@ -20,11 +21,13 @@ import {
  */
 export function useNewActionKeys(): PlusSheetActionKey[] {
   const { access } = useShellLook();
+  const studyHours = useIncludesMe("study_hours");
   return plusSheetActions(
     availableNewActions({
       permissions: access.permissions,
       enabledModules: access.enabledModules,
       council: access.kind === "council",
+      studyHours,
     }),
   );
 }

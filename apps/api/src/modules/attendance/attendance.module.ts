@@ -22,8 +22,8 @@ import { EVENT_CHECK_IN_SCREEN_REPOSITORY } from '#domain/repositories/event-che
 import { SupabaseEventCheckInScreenRepository } from '../../infrastructure/supabase/repositories/supabase-event-check-in-screen.repository';
 import { CheckInScreenSweepService } from '../../application/workers/check-in-screen-sweep.service';
 
-// Imports `RbacModule` so `AttendanceService` can resolve the Alumni lifecycle
-// role and deny event check-in (`spec/behavior/alumni.md`). Excuses (#3735)
+// Imports `RbacModule` so the attendance and excuse services can ask who may
+// manage events. Excuses (#3735)
 // live here too, since the sweep reads them: `NotificationModule` pushes them
 // and `AuthModule` gives `USER_REPOSITORY` for the names they show.
 @Module({

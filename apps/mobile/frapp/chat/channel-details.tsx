@@ -556,7 +556,7 @@ function BackgroundRow({ channelId }: { channelId: string }) {
 
 const styles = StyleSheet.create({
   details: { gap: space[3], paddingBottom: space[3] },
-  fields: { gap: space[3], paddingHorizontal: size.screenInset },
+  fields: { gap: space[3] },
   description: {
     ...text("label"),
     color: color.text,

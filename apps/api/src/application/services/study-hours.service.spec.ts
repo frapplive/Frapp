@@ -10,6 +10,9 @@ import type {
   StudyWindow,
 } from '#domain/repositories/study.repository.interface';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import { BASE_ROLE, chapterInclusions } from '#test/helpers/inclusions.fixture';
+import { inclusionCases } from '#test/helpers/inclusion-cases.fixture';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { owedWords, StudyHoursService } from './study-hours.service';
 
@@ -158,7 +161,9 @@ describe('StudyHoursService', () => {
   let inChapter: string[];
   let active: StudySession | null;
   let notifyUser: jest.Mock;
-  let alumni: string[];
+  /** Who holds something other than Actives alone. */
+  let holds: Record<string, string[]>;
+  let inclusions: ReturnType<typeof chapterInclusions>;
   let service: StudyHoursService;
 
   beforeEach(() => {
@@ -166,14 +171,15 @@ describe('StudyHoursService', () => {
     archives = [];
     inChapter = Object.keys(PEOPLE);
     active = null;
-    alumni = [];
+    holds = {};
+    inclusions = chapterInclusions();
     notifyUser = jest.fn().mockResolvedValue(undefined);
     const member = (user_id: string) =>
       memberFixture({
         id: `member-${user_id}`,
         user_id,
         chapter_id: CHAPTER,
-        role_ids: [alumni.includes(user_id) ? 'role-alumni' : 'role-member'],
+        role_ids: holds[user_id] ?? [BASE_ROLE.actives],
       });
     service = new StudyHoursService(
       table,
@@ -210,7 +216,7 @@ describe('StudyHoursService', () => {
           ),
       } as never,
       { notifyUser } as never,
-      { getAlumniRoleId: () => Promise.resolve('role-alumni') } as never,
+      { inclusions: () => Promise.resolve(inclusions) } as never,
     );
   });
 
@@ -282,7 +288,7 @@ describe('StudyHoursService', () => {
     });
 
     it('says alumni can’t start a timer, which the timer would refuse', async () => {
-      alumni = ['casey'];
+      holds.casey = [BASE_ROLE.alumni];
       await expect(
         service.mine(CHAPTER, 'casey', reader()),
       ).resolves.toMatchObject({ can_start: false });
@@ -542,7 +548,7 @@ describe('StudyHoursService', () => {
     it('leaves out alumni, who keep no study hours', async () => {
       table.owes('casey');
       table.owes('devon');
-      alumni = ['casey'];
+      holds.casey = [BASE_ROLE.alumni];
 
       const week = await service.week(CHAPTER, undefined, reader());
 
@@ -652,7 +658,8 @@ describe('StudyHoursService', () => {
     });
 
     it('lists alumni only with study in it', async () => {
-      alumni = ['devon', 'ellis'];
+      holds.devon = [BASE_ROLE.alumni];
+      holds.ellis = [BASE_ROLE.alumni];
 
       const now = await service.semester(CHAPTER, undefined, reader());
 
@@ -898,7 +905,7 @@ describe('StudyHoursService', () => {
     });
 
     it('owes nothing as an alumnus, and hours can’t be set', async () => {
-      alumni = ['casey'];
+      holds.casey = [BASE_ROLE.alumni];
       table.owes('casey');
       table.studied('casey', '2026-12-16T20:00:00Z', 45);
 
@@ -1105,8 +1112,8 @@ describe('StudyHoursService', () => {
     });
   });
 
-  it('sets nobody’s when someone picked is an alumnus', async () => {
-    alumni = ['devon'];
+  it('sets nobody’s when someone picked is left out of study hours', async () => {
+    holds.devon = [BASE_ROLE.alumni];
 
     await expect(
       service.setRequirements(
@@ -1115,8 +1122,59 @@ describe('StudyHoursService', () => {
         'host',
         reader(),
       ),
-    ).rejects.toThrow(new InvalidInputError('Alumni owe no study hours.'));
+    ).rejects.toThrow(
+      new InvalidInputError("Someone picked isn't included in study hours."),
+    );
     expect(table.setRequirements).not.toHaveBeenCalled();
+  });
+
+  // The Study hours switch on a role (#8816), read as the member and as the
+  // officer who runs study hours. Casey holds what each case says and owes a
+  // goal set before; the others are actives.
+  describe('who study hours are for', () => {
+    it.each(inclusionCases('study_hours'))('$who', async (given) => {
+      const { included } = given;
+      inclusions = new RoleInclusions(given.roles);
+      holds.casey = given.roleIds;
+      table.owes('casey');
+      table.owes('devon');
+
+      const mine = await service.mine(CHAPTER, 'casey', reader());
+      expect(mine.can_start).toBe(included);
+      expect(mine.owed !== null).toBe(included);
+      const week = await service.week(CHAPTER, undefined, reader());
+      expect(week.members.map(({ user_id }) => user_id)).toEqual(
+        included ? ['casey', 'devon'] : ['devon'],
+      );
+      const semester = await service.semester(CHAPTER, undefined, reader());
+      expect(semester.members.some(({ user_id }) => user_id === 'casey')).toBe(
+        included,
+      );
+      await expect(
+        service.person(CHAPTER, 'casey', undefined, reader()),
+      ).resolves.toMatchObject({ can_owe: included });
+      const set = service.setRequirements(
+        CHAPTER,
+        { user_ids: ['casey'], minutes: 180, kind: 'weekly' },
+        'host',
+        reader(),
+      );
+      if (included) await expect(set).resolves.toBeDefined();
+      else await expect(set).rejects.toThrow(InvalidInputError);
+    });
+
+    it('keeps the hours someone left out studied before', async () => {
+      holds.casey = [BASE_ROLE.alumni];
+      table.studied('casey', '2026-12-16T20:00:00Z', 45);
+
+      await expect(
+        service.mine(CHAPTER, 'casey', reader()),
+      ).resolves.toMatchObject({ semester_minutes: 45, owed: null });
+      const semester = await service.semester(CHAPTER, undefined, reader());
+      expect(semester.members).toContainEqual(
+        expect.objectContaining({ user_id: 'casey', minutes: 45 }),
+      );
+    });
   });
 
   describe('taking a member off', () => {

@@ -49,6 +49,7 @@ import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.reposit
 import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
+import { ChatEventNamesModule } from '../chat-event-names/chat-event-names.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChatModule } from '../chat/chat.module';
 import { EventModule } from '../event/event.module';
@@ -74,6 +75,8 @@ import { TaskModule } from '../task/task.module';
     EventModule,
     ChatModule,
     ChatBlockModule,
+    // The names a reminder's message gives the events its reader may see.
+    ChatEventNamesModule,
     // `ChannelAccessService`, for the read check behind a member's Done or Hide.
     ChannelAccessModule,
     RbacModule,

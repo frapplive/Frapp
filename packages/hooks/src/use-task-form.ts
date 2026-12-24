@@ -12,6 +12,7 @@ import {
   postingFormSave,
   postingFormStoredOf,
   TASK_FORM_LABELS,
+  taskFormChapter,
   taskFormDraftFrom,
   taskFormDraftOf,
   taskFormDraftOfSeed,
@@ -19,6 +20,7 @@ import {
   taskFormSave,
   taskFormSeriesLine,
   taskFormSet,
+  taskFormSetRemovable,
   taskFormUnmet,
   withTaskFormDefaults,
   type PostingFormEdit,
@@ -72,7 +74,12 @@ import {
   taskFormStoredOfRow,
   type TaskRowModel,
 } from "./task-page";
-import { taskFormKeep, useTaskWhoChoices } from "./task-who-finder";
+import {
+  taskFormKeep,
+  taskFormLeftOut,
+  taskWhoSetHint,
+  useTaskWhoChoices,
+} from "./task-who-finder";
 import type { TaskSuggestionEdits } from "./use-ai-suggestions";
 import { useActiveChapterId } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
@@ -717,16 +724,32 @@ export function useTaskFormFields({
     managesTasks: can("tasks:manage", permissions),
     repeatEditable,
   });
+  // People's finder: the chapter, its tiers, roles and classes, then its
+  // people, where the task can go to a set (2026-12-17).
+  const who = useTaskWhoChoices({
+    sets: rows.peopleSets,
+    keep: taskFormKeep(draft),
+  });
+  const set = rows.grabs
+    ? (taskFormSet(draft) ?? taskFormChapter(draft))
+    : taskFormSet(draft);
   return {
     words,
     rows,
-    // People's finder: the chapter, its tiers, roles and classes, then its
-    // people, where the task can go to a set (2026-12-17).
-    who: useTaskWhoChoices({
-      sets: rows.peopleSets,
-      keep: taskFormKeep(draft),
-    }),
-    set: taskFormSet(draft),
+    who,
+    /**
+     * The set the task is for. Up for grabs with nobody picked, that is the
+     * chapter, which `setRemovable` says has no ×.
+     */
+    set,
+    setRemovable: taskFormSetRemovable(draft),
+    /** Whom Everyone leaves out, and whom the officer added (#8816). */
+    leftOut: rows.leftOut ? taskFormLeftOut(draft, who.directory) : null,
+    /** How many get a copy, or may claim it, once the chapter is read. */
+    reach:
+      set && !who.loading
+        ? taskWhoSetHint(set, who.directory, rows.grabs)
+        : null,
     followers: useWhoDirectory().followers,
     unmet: hold ?? taskFormUnmet(draft),
     /** The refusal on any of these rows, points' in the chapter's word (#7551). */

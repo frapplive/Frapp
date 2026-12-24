@@ -135,7 +135,6 @@ const KEPT: KeptShell = {
   home: null,
   events: null,
   roleIds: null,
-  alumniRoleId: null,
   categories: null,
   arrangement: null,
 };

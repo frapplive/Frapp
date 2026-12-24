@@ -26,7 +26,7 @@ const reach = (over: Partial<EventChannelReach>): EventChannelReach => ({
 describe("eventReachNotice (#8279)", () => {
   it("says nothing while it is read, or when everyone here is invited", () => {
     expect(eventReachNotice(undefined, nameOf)).toBeNull();
-    expect(eventReachNotice(reach({}), nameOf)).toBeNull();
+    expect(eventReachNotice(reach({ members: 31 }), nameOf)).toBeNull();
   });
 
   it("names one person, with Invite only for a sender who may add them", () => {
@@ -110,8 +110,10 @@ describe("eventInviteSheet (#8279)", () => {
 
 describe("waitingCardWarn (#8279)", () => {
   // Only the card's `send` is read here.
-  const made = (input: Record<string, unknown>) =>
-    ({ send: { via: "event", input } }) as unknown as ComposerCard;
+  const made = (leavesOut: boolean) =>
+    ({
+      send: { via: "event", input: {}, leavesOut },
+    }) as unknown as ComposerCard;
   const shared = {
     send: { via: "shareEvent", eventId: "e1" },
   } as unknown as ComposerCard;
@@ -130,10 +132,10 @@ describe("waitingCardWarn (#8279)", () => {
     });
   });
 
-  it("warns that an event made here and leaving people out goes as private", () => {
+  it("warns that an event made here goes as private to whoever was left out of it", () => {
     expect(
       waitingCardWarn({
-        card: made({ others_invited: false }),
+        card: made(true),
         event: null,
         document: undefined,
         onInvite,
@@ -141,7 +143,7 @@ describe("waitingCardWarn (#8279)", () => {
     ).toEqual({ line: COMPOSER_CARD_WORDS.madeNotInvited });
     expect(
       waitingCardWarn({
-        card: made({ others_invited: true }),
+        card: made(false),
         event: null,
         document: undefined,
         onInvite,
@@ -170,7 +172,7 @@ describe("waitingCardWarn (#8279)", () => {
 
   it("reads the shared event's id only from a shared event", () => {
     expect(sharedEventIdOf(shared)).toBe("e1");
-    expect(sharedEventIdOf(made({}))).toBeNull();
+    expect(sharedEventIdOf(made(false))).toBeNull();
     expect(sharedEventIdOf(null)).toBeNull();
   });
 });
