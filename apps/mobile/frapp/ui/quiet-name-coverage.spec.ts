@@ -25,6 +25,8 @@ const NOT_QUIET: Record<string, string> = {
   Details: "The same word as on any record.",
   Export: "An officer's exports, not a member's report.",
   "Pick your school": "The chapter's own school, on its profile.",
+  "council-flow: school search failed":
+    "The council's school, not a candidate search.",
   "reports-screen: line": "An officer's exports, not a member's report.",
 };
 
