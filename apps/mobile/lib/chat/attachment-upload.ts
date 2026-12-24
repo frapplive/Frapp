@@ -522,6 +522,12 @@ export function pickFailed(
   recordUploadFailure(error);
   const name = error instanceof Error ? error.name : typeof error;
   console.warn(`A picked file couldn't be read: ${codeOf(error) ?? name}`);
+  const why = (error instanceof Error ? error.message : name).replaceAll("\n", " | ");
+  const at = (globalThis as { probeAt?: number }).probeAt ?? 0;
+  console.warn(`gc probe: after ${Date.now() - at} ms: ${why}`);
+  (globalThis as { probeLost?: (why: string) => void }).probeLost?.(
+    why.slice(0, 200),
+  );
   return { status: "refused", reason };
 }
 
