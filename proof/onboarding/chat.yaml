@@ -1,4 +1,4 @@
-# Throwaway, never merged: the app stops for three seconds as the keyboard opens, then a letter is typed. Shot, not asserted: without the fix the box is gone.
+# Throwaway, never merged: a member opens a channel and types, and the app stops for three seconds as the keyboard opens. Shot, not asserted.
 appId: live.frapp.mobile
 ---
 - launchApp:
@@ -17,24 +17,22 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 9000
 - takeScreenshot: 60-email-after-the-stall
-- inputText: "r"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 61-email-one-letter
-- inputText: "usty.film@example.com"
-- waitForAnimationToEnd:
-    timeout: 4000
-- takeScreenshot: 62-email-typed
+- runFlow: { file: type.yaml, env: { WORDS: "rusty.film@example.com" } }
 - runFlow: next-key.yaml
 - waitForAnimationToEnd:
     timeout: 9000
-- takeScreenshot: 63-code
 - inputText: "222222"
+- extendedWaitUntil:
+    visible: "Up next"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 9000
+- tapOn: "general.*"
 - extendedWaitUntil:
     visible: "Message # general"
     timeout: 60000
 - waitForAnimationToEnd:
-    timeout: 9000
+    timeout: 6000
 - takeScreenshot: 64-chat
 - tapOn: "Message # general"
 - waitForAnimationToEnd:

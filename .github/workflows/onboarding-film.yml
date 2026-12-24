@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-3
+  group: onboarding-film-4
   cancel-in-progress: true
 
 env:
@@ -38,7 +38,7 @@ jobs:
         with: { persist-credentials: false }
       - id: kept
         uses: actions/cache/restore@v6
-        with: { path: ios-app, key: onboarding-film-ios-app-1, lookup-only: true }
+        with: { path: ios-app, key: onboarding-film-ios-app-1 }
       - if: steps.kept.outputs.cache-hit != 'true'
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer" && xcodebuild -version
       - if: steps.kept.outputs.cache-hit != 'true'
@@ -54,6 +54,9 @@ jobs:
       - if: steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with: { path: ios-app, key: onboarding-film-ios-app-1 }
+      # The kept one can be dropped before the phones ask for it.
+      - uses: actions/upload-artifact@v7
+        with: { name: ios-app, path: ios-app/app.tgz, retention-days: 1 }
 
   iphone:
     needs: iphone-app
@@ -61,8 +64,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: small, device: "iPhone SE (3rd generation)" }
-          - { name: large, device: "iPhone 17 Pro" }
+          - { name: small, device: "iPhone SE (3rd generation)", walk: new }
+          - { name: large, device: "iPhone 17 Pro", walk: new }
+          - { name: small, device: "iPhone SE (3rd generation)", walk: invite }
+          - { name: large, device: "iPhone 17 Pro", walk: invite }
+          - { name: small, device: "iPhone SE (3rd generation)", walk: member }
+          - { name: large, device: "iPhone 17 Pro", walk: member }
     runs-on: macos-26-intel
     timeout-minutes: 170
     steps:
@@ -73,8 +80,8 @@ jobs:
         with: { install: ci }
       - uses: ./.github/actions/turbo-packages-build
       - run: npm install --no-save --no-audit --no-fund ffmpeg-static ws
-      - uses: actions/cache/restore@v6
-        with: { path: ios-app, key: onboarding-film-ios-app-1, fail-on-cache-miss: true }
+      - uses: actions/download-artifact@v8
+        with: { name: ios-app, path: ios-app }
       - name: This tree's JavaScript in the kept app, compiled as a store build's is
         run: |
           set -euo pipefail
@@ -93,11 +100,11 @@ jobs:
           echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - run: bash proof/onboarding/ios.sh ${{ matrix.name }} "${{ matrix.device }}"
+        env: { WALKS: "${{ matrix.walk }}" }
       - if: always()
         run: bash proof/onboarding/print.sh
 
   android:
-    if: false # filmed once the trials below have answered
     runs-on: ubuntu-latest
     timeout-minutes: 130
     steps:
@@ -126,7 +133,7 @@ jobs:
           echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"; echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
       - name: Walk it
-        timeout-minutes: 80
+        timeout-minutes: 100
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -146,9 +153,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [stall-with, stall-without, letgo-a, letgo-b, letgo-c]
+        variant: [letgo-now, chat-with, chat-without]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
@@ -178,7 +185,7 @@ jobs:
       - run: |
           v="${{ matrix.variant }}"; echo "WALKS=${v%%-*}" >> "$GITHUB_ENV"
       - name: Walk it
-        timeout-minutes: 45
+        timeout-minutes: 75
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34

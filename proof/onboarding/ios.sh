@@ -14,7 +14,7 @@ open -a Simulator; sleep 20
 xcrun simctl install "$id" "$APP"
 export MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 bad=0
-for walk in member new invite; do
+for walk in ${WALKS:-member new invite}; do
   out="$PWD/out-$name-$walk"
   for try in 1 2; do
     rm -rf "$out"; mkdir -p "$out/shots"

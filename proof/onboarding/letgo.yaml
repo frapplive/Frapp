@@ -50,17 +50,13 @@ appId: live.frapp.mobile
 - waitForAnimationToEnd:
     timeout: 9000
 - takeScreenshot: 71-link-opened
-- runFlow: { file: back.yaml }
+- tapOn: "Find another chapter"
+- extendedWaitUntil:
+    visible: "Organization, chapter or school"
+    timeout: 30000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 72-back-from-the-invite
-- runFlow:
-    when:
-      notVisible: "Organization, chapter or school"
-    commands:
-      - runFlow: { file: back.yaml }
-      - waitForAnimationToEnd:
-          timeout: 5000
 - tapOn: "Organization, chapter or school"
 - waitForAnimationToEnd:
     timeout: 4000

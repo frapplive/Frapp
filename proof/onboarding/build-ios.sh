@@ -11,7 +11,9 @@
 set -euo pipefail
 : "${RUNNER_TEMP:?}"
 
-(cd apps/mobile && npx expo prebuild --clean --platform ios)
+# One dropped download of a pod ends the install, so it is tried again.
+(cd apps/mobile && npx expo prebuild --clean --platform ios --no-install)
+for try in 1 2 3 4; do (cd apps/mobile/ios && pod install) && break; [ "$try" = 4 ] && exit 1; sleep 30; done
 
 cd apps/mobile/ios
 ws="$(ls -d *.xcworkspace | head -n 1)"
