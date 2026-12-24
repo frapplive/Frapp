@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: onboarding-film-12
+  group: onboarding-film-13
   cancel-in-progress: true
 
 env:
@@ -32,7 +32,7 @@ jobs:
     # One walk each, so all three are filmed in the time of one.
     strategy:
       fail-fast: false
-      matrix: { walk: [invite] }
+      matrix: { walk: [member] }
     env: { WALKS: "${{ matrix.walk }}" }
     runs-on: ubuntu-latest
     timeout-minutes: 130
