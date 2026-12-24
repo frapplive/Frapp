@@ -18,7 +18,7 @@
  *   a task or a study hours goal (#8816).
  *
  * The database holds a second copy (`role_self_assignable_safe`, migration
- * `20261114171856`, and `roles_self_assignable_included`, `20261224060519`),
+ * `20261114171856`, and `roles_self_assignable_included`, `20261224065903`),
  * whose constraints refuse any write that leaves a marked role unsafe. This copy is what the API answers 400 with and what clients
  * explain a disabled switch by. Each copy is tested on its own against the
  * same cases and nothing compares them, so change both together.

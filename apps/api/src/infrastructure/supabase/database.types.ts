@@ -2368,7 +2368,7 @@ export interface Database {
       };
       /**
        * `20261114171856` (#4958) — adds (`p_join`: a marked role, never for
-       * someone a role of theirs leaves out of events, `20261224060519`) or
+       * someone a role of theirs leaves out of events, `20261224065903`) or
        * removes (any unkeyed role outside the tiers) a role on a
        * member, under the role-then-member locks `delete_role` takes. One
        * row: `ok` with the written `role_ids`, `not_assignable`, `left_out` or
