@@ -34,6 +34,8 @@ const NOT_QUIET_ROUTES: Record<string, string> = {
 
 /** Bodies that hold a telling word, on routes that aren't quiet: what the word is there. */
 const NOT_QUIET_BODIES: Record<string, string> = {
+  'ChapterCouncilOfficersController.match':
+    'An officer’s job, “Recruitment chair”, not a recruit.',
   'ChatController.sendMessage': 'The kind of card a channel’s members all see.',
   'ChatController.setMessageFlag': '“Interesting” is not an interest form.',
   'InviteDetailsController.funnelStep': '“Forbidden” is not a bid.',

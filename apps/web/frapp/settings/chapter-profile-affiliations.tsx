@@ -43,6 +43,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs, tellNoticeAs } from "../ui/toast";
+import { CouncilMatches } from "./council-matches";
 
 /**
  * Chapter profile › School and council's School and Councils on web
@@ -211,6 +212,8 @@ export function SchoolAndCouncil() {
           </Group>
         )}
       </section>
+
+      {page.lists.joined ? <CouncilMatches /> : null}
 
       <Dialog
         track="chapter-profile-affiliations: asked title"
