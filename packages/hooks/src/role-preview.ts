@@ -1,4 +1,4 @@
-import { READ_METHODS } from "@repo/validation/read-methods";
+import { READ_METHODS } from "@repo/validation";
 
 /**
  * "View as a role" (#4072), the rules both apps keep: what a preview is,

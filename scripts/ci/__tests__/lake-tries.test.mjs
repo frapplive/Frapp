@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 
-import { isPreviewBlockedWrite } from "../../../packages/hooks/src/role-preview.ts";
 import { MEMBER_CAUSED_ERROR_CODES } from "../../../packages/observability/src/api-error-codes.ts";
+
+// CI runs this with no packages installed, and this one file is all that the role preview takes from ours.
+const readMethods = new URL("../../../packages/validation/src/read-methods.ts", import.meta.url).href;
+registerHooks({ resolve: (name, context, next) => next(name === "@repo/validation" ? readMethods : name, context) });
+const { isPreviewBlockedWrite } = await import("../../../packages/hooks/src/role-preview.ts");
 
 // The lists in lake/tries.sql, against the code they are about. What the SQL makes of them is
 // tested by lake/check/tries.sql, which only BigQuery can run.
