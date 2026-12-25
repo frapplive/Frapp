@@ -28,15 +28,28 @@ import type { SymbolName } from "../ui/symbol";
  * `PLACE_PATHS` and `SHELL_PAGES` are for web: a tab, a row, a notification
  * and the gate all read a path from here, so none of them types one.
  */
-export const TAB_KEYS = ["chat", "calendar", "messages", "profile"] as const;
+export const TAB_KEYS = [
+  "chapter",
+  "chat",
+  "calendar",
+  "notifications",
+  "profile",
+] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];
 
-/** Each tab's route, its name and its symbol, in the boards' order (R10Phones). */
+/** Each tab's route, its name and its symbol, in the bar's order (#9142). */
 export const TABS: Record<
   TabKey,
   { path: string; label: string; symbol: SymbolName; place: ShellPlace | null }
 > = {
+  // A council's is named Council (`ShellBar`).
+  chapter: {
+    path: "/chapter",
+    label: SHELL_WORDS.chapter,
+    symbol: "home",
+    place: null,
+  },
   chat: {
     path: "/chat",
     label: SHELL_WORDS.chat,
@@ -49,11 +62,11 @@ export const TABS: Record<
     symbol: "calendar",
     place: "calendar",
   },
-  messages: {
-    path: "/messages",
-    label: SHELL_PLACE_NAMES.messages,
-    symbol: "messages",
-    place: "messages",
+  notifications: {
+    path: "/notifications",
+    label: SHELL_WORDS.notifications,
+    symbol: "notifications",
+    place: null,
   },
   profile: {
     path: "/profile",
@@ -63,12 +76,13 @@ export const TABS: Record<
   },
 };
 
-/** Where the new Frapp opens: Chat, as the boards draw ("What opens first"). */
-export const HOME_PATH = TABS.chat.path;
+/** The tab the new Frapp opens on, and goes back to: Chat. */
+export const HOME_TAB = "chat" satisfies TabKey;
+export const HOME_PATH = TABS[HOME_TAB].path;
 
-/** Where each of the shell's places opens. Calendar and Messages are tabs. */
+/** Where each of the shell's places opens. Calendar is a tab. */
 export const PLACE_PATHS: Record<ShellPlace, string> = {
-  messages: TABS.messages.path,
+  messages: "/messages",
   calendar: TABS.calendar.path,
   resources: "/resources",
   directory: "/directory",
@@ -77,7 +91,7 @@ export const PLACE_PATHS: Record<ShellPlace, string> = {
   chapterSettings: "/chapter-settings",
 };
 
-/** Each place's symbol on the chapter's page. */
+/** Each place's symbol, in the bar's Go to. */
 export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   messages: "messages",
   calendar: "calendar",
@@ -90,7 +104,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
-  chapter: "/chapter",
+  /** Everything that needs the member, over the Chapter tab (#9142). */
+  needsYou: "/needs-you",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
   channel: "/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
@@ -141,7 +156,6 @@ export const SHELL_PATHS = {
   channelCreate: "/channel-create",
   /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
-  notifications: "/notifications",
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",

@@ -51,6 +51,7 @@ export {
   formatEventWhen,
   formatEventWhenOr,
   formatEventDayOwner,
+  formatEventStart,
   formatEventStartsAt,
 } from "./event-when";
 export {

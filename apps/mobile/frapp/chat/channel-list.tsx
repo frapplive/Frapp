@@ -2,11 +2,8 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
-  FILTER_CHANNELS_LABEL,
-  FILTER_CHANNELS_ON_LABEL,
   NO_MATCHING_CHANNELS,
   SIDEBAR_SAVE_FAILED_LINE,
-  UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
   filtersWait,
@@ -47,13 +44,11 @@ import {
   CHANNEL_LIST_WORDS,
   canCreateChannel,
   isDirectChannel,
-  showAllLabel,
 } from "@repo/validation";
 import { color, radius, size, space } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import {
   EmptyLine,
   ErrorCard,
@@ -68,6 +63,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "../ui/unread-marks";
+import { ShownWord } from "../ui/view-word";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
@@ -101,7 +97,8 @@ type ListedChannel = {
 };
 
 /**
- * The chapter's channels on the Chat tab (#6851, the phone's half of
+ * The chapter's channels on the Chat tab, in two parts: the `list`, and the
+ * `word` beside the tab's title that says what the list shows (#6851, the phone's half of
  * R6Side): Pinned first, then each category in the chapter's order, each
  * under a heading that folds. A folded category keeps showing what is
  * unread in it, and Unread only is one flat list with a way back to all.
@@ -116,25 +113,25 @@ type ListedChannel = {
  * counts could not be read: unknown is never drawn as read. Direct
  * messages are not here; they are the Messages tab.
  *
- * Unread only, Hide muted and Fold all are under the filter symbol at the
- * right end of the line over the list, the entries, order and words of
- * web's (#6980). The symbol wears the chapter's colour while a filter is on;
- * it holds only how the list is viewed.
+ * The word is Everything, Unread or Not muted, in the chapter's color while
+ * a filter is on (#9142). Its menu is Unread only, Hide muted and Fold all,
+ * the entries, order and words of web's (#6980), then New channel for whoever
+ * may make one.
  *
  * A long press on a row opens that channel's own menu (#7833,
- * `useChannelRowMenus`), and whoever may make channels has a + beside the
- * filter symbol for New channel, as web's sidebar does. A long press on a
- * category's heading opens that category's menu: New channel there and,
+ * `useChannelRowMenus`). A long press on a category's heading opens that category's menu: New channel there and,
  * for an officer who manages channels, Arrange channels (#7696; out of the
  * filter menu since #7899, which is the view's, not the officer's), Rename,
  * Who can see and post, and Delete category.
  */
-export function ChannelList({
+export function useChannelList({
   onOpen,
   onArrange,
   holding = false,
   returnTo = null,
   unreadJump,
+  above,
+  aboveComing,
 }: {
   onOpen: (channelId: string) => void;
   /** Opens Arrange channels; given only to who may arrange them. */
@@ -160,7 +157,11 @@ export function ChannelList({
     refFor: (key: string) => (node: View | null) => void;
     litKey: string | null;
   };
-}) {
+  /** Over the channels, landing with them: the member's conversations. */
+  above?: ReactNode;
+  /** Its place while they are on their way. */
+  aboveComing?: ReactNode;
+}): { word: ReactNode; list: ReactNode } {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
@@ -340,29 +341,34 @@ export function ChannelList({
           onSelect: entry.onSelect,
         },
   );
-  const filtersOn = filterRule.filtersOn;
-  const head = (
-    <View style={styles.head}>
-      <View style={styles.rule} />
-      {canCreate ? (
-        <IconButton
-          symbol="plus"
-          label={CHAPTER_CHANNELS_WORDS.newChannel}
-          onPress={menus.newChannel}
-        />
-      ) : null}
-      <View ref={filterButton} collapsable={false}>
-        <IconButton
-          symbol="filter"
-          label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
-          tone={filtersOn ? "on" : "plain"}
-          held={filterMenu.at !== null}
-          onPress={(event) => filterMenu.openAt(event, filterButton.current)}
-        />
-      </View>
+  if (canCreate) {
+    listMenu.push("separator", {
+      label: CHAPTER_CHANNELS_WORDS.newChannel,
+      icon: "plus",
+      onSelect: menus.newChannel,
+    });
+  }
+  const { filtersOn } = filterRule;
+  const { unreadOnly, hideMuted } = preferences.filters;
+  const showing = unreadOnly
+    ? CHANNEL_LIST_WORDS.unread
+    : hideMuted
+      ? CHANNEL_LIST_WORDS.notMuted
+      : CHANNEL_LIST_WORDS.everything;
+  const word = (
+    <>
+      <ShownWord
+        ref={filterButton}
+        words={showing}
+        lit={filtersOn}
+        label={`${CHANNEL_LIST_WORDS.list}, ${showing}`}
+        track="Channel list view"
+        open={filterMenu.at !== null}
+        onPress={(event) => filterMenu.openAt(event, filterButton.current)}
+      />
       <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
       {menus.node}
-    </View>
+    </>
   );
 
   if (
@@ -383,55 +389,36 @@ export function ChannelList({
       </View>
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
+        {aboveComing}
         <SkeletonHeading over="section" />
-        <Group look="bare">
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" width="short" />
-          <SkeletonRow lead="none" size="compact" />
+        <Group>
+          <SkeletonRow lead="none" size="base" />
+          <SkeletonRow lead="none" size="base" width="short" />
+          <SkeletonRow lead="none" size="base" />
         </Group>
         <SkeletonHeading over="section" />
-        <Group look="bare">
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" width="long" />
+        <Group>
+          <SkeletonRow lead="none" size="base" />
+          <SkeletonRow lead="none" size="base" width="long" />
         </Group>
       </Skeleton>
     );
-    return (
-      <View style={styles.list}>
-        {/* The line under the sections would move as they land. */}
-        {waiting ? null : head}
-        {body}
-      </View>
-    );
+    return { word, list: body };
   }
 
   if (listed.length === 0) {
-    return (
-      <View style={styles.list}>
-        {head}
-        <EmptyLine line={CHANNEL_LIST_WORDS.none} />
-      </View>
-    );
+    return {
+      word,
+      list: (
+        <>
+          {above}
+          <EmptyLine line={CHANNEL_LIST_WORDS.none} />
+        </>
+      ),
+    };
   }
 
-  const unreadOnly = preferences.filters.unreadOnly;
   const blocks: ReactNode[] = [];
-  if (unreadOnly) {
-    blocks.push(
-      <SectionHeader
-        key="unread-only"
-        title={UNREAD_ONLY_LABEL}
-        action={
-          <LinkButton
-            track="channel-list: show all label"
-            size="meta"
-            label={showAllLabel(listed.length)}
-            onPress={() => setFilter.mutate({ unread_only: false })}
-          />
-        }
-      />,
-    );
-  }
   const spoken = returnTo ? [returnTo] : undefined;
   const flat: ReactNode[] = [];
   for (const section of arranged.sections) {
@@ -444,7 +431,7 @@ export function ChannelList({
       const jumpKey = unreadJumpRowKey(channel.id);
       const row = (
         <Row
-          size="compact"
+          size="base"
           lead={
             <Symbol
               name="channel"
@@ -511,33 +498,32 @@ export function ChannelList({
           }
           entries={menus.sectionEntriesFor(section.key)}
         />
-        {rows.length > 0 ? <Group look="bare">{rows}</Group> : null}
+        {rows.length > 0 ? <Group>{rows}</Group> : null}
       </View>,
     );
   }
   if (unreadOnly && flat.length > 0) {
-    blocks.push(
-      <Group key="unread-rows" look="bare">
-        {flat}
-      </Group>,
-    );
+    blocks.push(<Group key="unread-rows">{flat}</Group>);
   }
 
-  return (
-    <View style={styles.list}>
-      {head}
-      <View
-        accessibilityRole="list"
-        accessibilityLabel={CHANNEL_LIST_WORDS.list}
-        style={styles.list}
-      >
-        {blocks}
-        {arranged.emptiedByFilters ? (
-          <EmptyLine line={NO_MATCHING_CHANNELS} />
-        ) : null}
-      </View>
-    </View>
-  );
+  return {
+    word,
+    list: (
+      <>
+        {above}
+        <View
+          accessibilityRole="list"
+          accessibilityLabel={CHANNEL_LIST_WORDS.list}
+          style={styles.list}
+        >
+          {blocks}
+          {arranged.emptiedByFilters ? (
+            <EmptyLine line={NO_MATCHING_CHANNELS} />
+          ) : null}
+        </View>
+      </>
+    ),
+  };
 }
 
 /** Where every drawn row sits, section by section, in order. */
@@ -564,18 +550,6 @@ const styles = StyleSheet.create({
   section: { gap: space[1] },
   inset: { paddingHorizontal: size.screenInset },
   lit: { backgroundColor: color.held, borderRadius: radius.control },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    paddingLeft: size.screenInset,
-    paddingRight: space[1],
-  },
-  rule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: color.line,
-  },
 });
 
 /**

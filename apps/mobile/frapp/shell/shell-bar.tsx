@@ -2,13 +2,19 @@ import { useState } from "react";
 import {
   useCurrentUser,
   useMyChatTimeout,
+  useNeedsYou,
+  useNotifications,
   useOwnAvatarTint,
   useWarmAskSuggestions,
 } from "@repo/hooks";
 import { useWarmPlace } from "@repo/hooks/place-reads";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
-import { BAR_WORDS, TAB_COUNT_WORDS } from "@repo/validation";
+import { useChatTabCounts } from "@repo/hooks/tab-counts";
+import {
+  BAR_WORDS,
+  CHAPTER_TAB_WORDS,
+  TAB_COUNT_WORDS,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { size } from "@repo/theme/phone";
 import { useMayAsk } from "../ask/ask-access";
@@ -20,10 +26,12 @@ import { Face } from "../ui/face";
 import { useUi } from "../ui/provider";
 import { isTabPath, TAB_KEYS, TABS, type TabKey } from "./places";
 import { ShellPanel } from "./shell-panel";
+import { useHomeReads } from "./use-home-reads";
 import { useBarNav } from "./use-shell-nav";
 
 /**
- * The shell's bar (#9140): Chat, Calendar, Messages and Profile, with the
+ * The shell's bar (#9140, #9142): Chapter, Chat, Calendar, Notifications and
+ * Profile, with the
  * line to ask or find anything and the button of the screen in front over
  * them. It is drawn once, over the whole stack (`BarHost`), so it stays where
  * it is from tab to tab. A page opened from there turns it into one row, with
@@ -35,13 +43,13 @@ import { useBarNav } from "./use-shell-nav";
  * left waits on the line, as a message half written does.
  *
  * A place is drawn only for someone who has it (`shellPlaces`): a chapter
- * with events off, or a council's space, has no Calendar. Profile shows the
- * member's own face.
+ * with events off, or a council's space, has no Calendar, and a council's
+ * first place is named Council. Profile shows the member's own face.
  *
- * Counts (#8300; Paul, 2026-12-19): Chat wears the pings in the chapter's
- * channels, Calendar the member's own tasks overdue or due today, and
- * Messages the conversations with something new. A channel that is only
- * unread adds nothing, and Profile wears none.
+ * Counts (#8300, #9142): Chapter wears what needs the member, their own late
+ * tasks among it, Chat the pings in channels and the conversations with
+ * something new, and Notifications what is unread. A channel that is only
+ * unread adds nothing, and Calendar and Profile wear none.
  */
 export function ShellBar({
   place: current,
@@ -81,14 +89,17 @@ export function ShellBar({
   // web's shell does, so a channel opens with its composer or its held box
   // already known. The bar stays mounted under every pushed screen.
   useMyChatTimeout();
-  const due = useDueTaskCount({ enabled: places.includes("calendar") });
+  const { tasks, events } = useHomeReads();
+  const waiting = useNeedsYou({ tasks, events })?.rows.length ?? 0;
+  const notices = (useNotifications().data ?? []) as {
+    read_at?: string | null;
+  }[];
+  const unread = notices.filter((notice) => !notice.read_at).length;
+  const forThem = chat.pings + chat.conversations;
   const counts: Partial<Record<TabKey, BarPlace<TabKey>["count"]>> = {
-    chat: { value: chat.pings, spoken: TAB_COUNT_WORDS.pings(chat.pings) },
-    calendar: { value: due, spoken: TAB_COUNT_WORDS.due(due) },
-    messages: {
-      value: chat.conversations,
-      spoken: TAB_COUNT_WORDS.new(chat.conversations),
-    },
+    chapter: { value: waiting, spoken: TAB_COUNT_WORDS.waiting(waiting) },
+    chat: { value: forThem, spoken: TAB_COUNT_WORDS.new(forThem) },
+    notifications: { value: unread, spoken: TAB_COUNT_WORDS.unread(unread) },
   };
 
   const tabs: BarPlace<TabKey>[] = TAB_KEYS.filter((key) => {
@@ -96,7 +107,10 @@ export function ShellBar({
     return place === null || places.includes(place);
   }).map((key) => ({
     key,
-    label: TABS[key].label,
+    label:
+      key === "chapter" && access.kind === "council"
+        ? CHAPTER_TAB_WORDS.council
+        : TABS[key].label,
     symbol: TABS[key].symbol,
     count: counts[key],
     glyph:

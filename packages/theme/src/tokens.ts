@@ -622,6 +622,9 @@ export const size = {
    * 2026-12-17: "could we make these shorter?").
    */
   faceCard: 64,
+  /** A person in the row of them atop the phone's Chat, and the room each has. */
+  faceStrip: 56,
+  stripPerson: 72,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -734,17 +737,36 @@ export const size = {
    * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
    * stub, the strip it tears along, whose half is the bite out of each edge,
    * and the thing drawn in its corner. `Next` is the one coming up, which is
-   * bigger, and `Tall` holds a title of two lines over its picture.
+   * bigger, and `Tall` holds a title of two lines over its picture; `Small` is
+   * one in a sidebar, with no picture.
    */
   ticket: 88,
+  ticketSmall: 56,
   ticketNext: 148,
   ticketNextTall: 176,
   ticketStub: 76,
+  ticketStubSmall: 52,
   ticketStubNext: 96,
   ticketTear: 16,
+  ticketTearSmall: 12,
   ticketTearNext: 20,
   ticketPicture: 78,
   ticketPictureNext: 98,
+  /**
+   * A note (`packages/ui/src/note`): how tall a strip is at least, and one of
+   * two that stand side by side.
+   */
+  note: 68,
+  noteSquare: 142,
+  /**
+   * A tile on the phone's Chapter tab: a square one with its picture, a wide
+   * one, a wide one with only words, and a square one with nothing in it yet,
+   * whose picture is a scene.
+   */
+  tile: 156,
+  tileWide: 128,
+  tileShort: 74,
+  tileEmpty: 172,
   /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
    * the office, the pledge class, and the graduation year. The name takes
@@ -1253,9 +1275,10 @@ export function replyElbow(from: number, to: number) {
 
 /**
  * Shadows. A pane has none: it floats by the gap around it, its line and its
- * luminance. Only a layer above the page casts one, as the boards draw it: a
- * soft, dark, downward shadow, never a glow. The one exception is a
- * lit window's light (`roomGlow`, #6559), which sits on the page.
+ * luminance. A layer above the page casts one, as the boards draw it, and so
+ * does a slip of paper lying on it (`paper`): a soft, dark, downward shadow,
+ * never a glow. The one exception is a lit window's light (`roomGlow`, #6559),
+ * which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1265,6 +1288,8 @@ export type Shadow = {
 };
 
 export const shadow = {
+  /** A slip of paper lying on the page: a note. */
+  paper: { y: 5, blur: 10, color: "rgba(0, 0, 0, 0.42)" },
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */

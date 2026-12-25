@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Chat home drawn whole (#8114): the real `ChatTab`, its real `ChannelList`,
- * unread pills (`useUnreadJump`), the sections above it, launch jump and
+ * unread pills (`useUnreadJump`), the sections over it, launch jump and
  * swipe back, wired as the app wires them, with only the data faked (and a
  * channel's own menu, which reaches the chapter's writes). `shell.spec.tsx` stands the list and the
  * pills in, so it never drew the pair that hung on 2026-12-15: the list named
@@ -55,28 +55,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useChannelLatestMessages: () => ({ data: [] }),
     useNowOrNext: () => null,
     useNowOrNextState: () => "in",
-    useSetupRow: () => null,
-    useSetupRowState: () => "in",
-    useHideSetup: () => vi.fn(),
-    useNeedsYou: () => chatList.needsYou,
-    useNeedsYouState: () => "in",
-    useCouncilAnswer: () => ({
-      asking: null,
-      open: vi.fn(),
-      close: vi.fn(),
-      answer: vi.fn(),
-    }),
-    useNeedsYouWrites: () => ({
-      hide: vi.fn(),
-      clear: vi.fn(),
-      remind: vi.fn(),
-    }),
     useNowDate: () => now,
-    useAskThreads: () => ({ startThread: vi.fn(), openThread: vi.fn() }),
-    useAskThreadRows: () => ({
-      rows: askRows.rows,
-      reads: "in",
-    }),
   };
 });
 vi.mock("@repo/hooks/shell-look", async (original) => {
@@ -106,12 +85,8 @@ vi.mock("@/frapp/chat/channel-row-menu", () => ({
   }),
 }));
 
-const askRows = vi.hoisted(() => ({
-  access: "no" as "yes" | "no",
-  rows: [] as { key: string; title: string }[],
-}));
 vi.mock("../ask/ask-access", () => ({
-  useMayAsk: () => askRows.access,
+  useMayAsk: () => "no",
   useMayAskReads: () => "in",
 }));
 
@@ -126,6 +101,7 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
   usePushReminder: () => reminder,
 }));
 
+import { MESSAGES_PAGE_WORDS } from "@repo/validation";
 import { NOTIFICATIONS_CARD_WORDS } from "@/frapp/chat/notifications-card";
 import { ChatTab } from "@/frapp/shell/chat-tab";
 import { claimLaunchJump } from "@/lib/chat/last-channel";
@@ -144,42 +120,6 @@ describe("Chat home, drawn with its real channel list", () => {
   beforeEach(() => {
     resetChatList();
     reminder.show = false;
-    askRows.access = "no";
-    askRows.rows = [];
-  });
-
-  it("draws Frapp Intelligence and its threads last over the channels, under Needs you (#8548)", async () => {
-    claimLaunchJump();
-    askRows.access = "yes";
-    askRows.rows = [
-      { key: "t2", title: "formal dates" },
-      { key: "t1", title: "the van" },
-    ];
-    chatList.needsYou = {
-      rows: [
-        {
-          kind: "task",
-          key: "task:t",
-          taskId: "t",
-          title: "Book the bus",
-          detail: "Due today",
-          day: "Today",
-          late: false,
-        },
-      ],
-      reminders: [],
-    };
-    let tree: ReactTestRenderer | undefined;
-    await act(async () => {
-      tree = create(home);
-    });
-    const said = screenText(tree!);
-    const order = ["Book the bus", "Frapp", "formal dates", "general"].map(
-      (words) => said.indexOf(words),
-    );
-    expect(order.every((at) => at > -1)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    act(() => tree!.unmount());
   });
 
   it("carries a council's approval (#8756)", async () => {
@@ -193,34 +133,22 @@ describe("Chat home, drawn with its real channel list", () => {
     act(() => tree!.unmount());
   });
 
-  it("opens with the notifications card while push is off, above Needs you (#8306)", async () => {
+  it("opens with the notifications card while push is off, under its name (#8306)", async () => {
     // The launch jump spent, so the tab draws its cards at once.
     claimLaunchJump();
     reminder.show = true;
-    chatList.needsYou = {
-      rows: [
-        {
-          kind: "task",
-          key: "task:t",
-          taskId: "t",
-          title: "Book the bus",
-          detail: "Due today",
-          day: "Today",
-          late: false,
-        },
-      ],
-      reminders: [],
-    };
     let tree: ReactTestRenderer | undefined;
     await act(async () => {
       tree = create(home);
     });
-    const words = tree!.root
-      .findAll((node) => typeof node.props.children === "string")
-      .map((node) => node.props.children as string);
-    const card = words.indexOf(NOTIFICATIONS_CARD_WORDS.title);
-    expect(card).toBeGreaterThan(-1);
-    expect(card).toBeLessThan(words.indexOf("Book the bus"));
+    const said = screenText(tree!);
+    const order = [
+      MESSAGES_PAGE_WORDS.title,
+      NOTIFICATIONS_CARD_WORDS.title,
+      "general",
+    ].map((words) => said.indexOf(words));
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
     act(() => tree!.unmount());
   });
 
@@ -239,24 +167,6 @@ describe("Chat home, drawn with its real channel list", () => {
   it("goes quiet once drawn with a muted unread channel", async () => {
     chatList.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
     chatList.levels = [{ channel_id: "a", level: "off" }];
-    await expectSettles(home);
-  });
-
-  it("goes quiet once drawn with something in Needs you", async () => {
-    chatList.needsYou = {
-      rows: [
-        {
-          kind: "task",
-          key: "task:t",
-          taskId: "t",
-          title: "Book the bus",
-          detail: "Due today",
-          day: "Today",
-          late: false,
-        },
-      ],
-      reminders: [],
-    };
     await expectSettles(home);
   });
 });

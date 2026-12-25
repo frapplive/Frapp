@@ -14,7 +14,7 @@ import {
   type NotificationItem,
 } from "@repo/hooks/use-notification-list";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
+import { NOTIFICATIONS_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
@@ -89,7 +89,7 @@ function kindBadge(kind: NotificationKind) {
 
 /**
  * Notifications (R10Phones, "Notifications"; R15Shell for nothing unread and
- * for someone new): one inbox, opened by the bell atop Chat. Today, then
+ * for someone new): one inbox, a tab of its own (#9142). Today, then
  * Earlier, newest first; what is unread is white and bold with a dot before
  * it. All and Unread are the page's two views, and Mark all read is greyed
  * when nothing is unread. A press marks the notification read and opens the
@@ -210,9 +210,6 @@ export function NotificationsScreen() {
 
   return (
     <Screen
-      bar={{
-        backTo: SHELL_WORDS.chat,
-      }}
       refreshable
       header={
         <Header

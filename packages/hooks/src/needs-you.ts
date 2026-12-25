@@ -23,6 +23,7 @@ import {
 } from "@repo/validation";
 import {
   dueTasks,
+  tickOf,
   useOwnOpenTaskRows,
   type DueTask,
 } from "./calendar-task-view";
@@ -41,6 +42,9 @@ import {
   useManagesCouncilVisits,
 } from "./use-council-visits";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import type { TaskRowModel } from "./task-page";
+import { useHeldTicks } from "./task-ticks";
+import type { Notice } from "./use-failure-line";
 import { useOwnOpenTasks } from "./use-tasks";
 import { useNowDate } from "./use-now";
 import { useViewerUserId } from "./use-user";
@@ -100,6 +104,8 @@ export type NeedsYouTaskRow = RowWords & {
   taskId: string;
   /** Past its day or time: its line is in the warning colour. */
   late: boolean;
+  /** What a tick marks done, when the task asks for nothing more. */
+  tick: TaskRowModel | null;
 };
 export type NeedsYouAskRow = RowWords &
   MessagePlace & { kind: NeedsYouAskKind };
@@ -192,6 +198,7 @@ function taskRow({ row, overdue }: DueTask, now: Date): Dated<NeedsYouRow> {
       detail: `Due ${day}${clock}`,
       day: due ? formatDayHeading(due, now) : null,
       late: overdue,
+      tick: tickOf(row),
     },
   };
 }
@@ -444,6 +451,46 @@ export function shownNeedsYou(
   return {
     rows: all ? rows : rows.slice(0, NEEDS_YOU_ROWS),
     more: Math.max(0, rows.length - NEEDS_YOU_ROWS),
+  };
+}
+
+/** A row as it is drawn: one just ticked stays a moment, done. */
+export type DrawnNeedsYou = { row: NeedsYouRow; done: boolean };
+
+/**
+ * The rows with their tasks' ticks: a tick saves at once and says so with
+ * Undo, and its row stays where it was, ticked, before it leaves
+ * (`useHeldTicks`). `notify` is the app's `toast`.
+ */
+export function useNeedsYouTicks(
+  rows: readonly NeedsYouRow[],
+  notify: (notice: Notice) => void,
+) {
+  const {
+    held,
+    tick: hold,
+    untickRow,
+  } = useHeldTicks<{ row: NeedsYouTaskRow; index: number }>(notify);
+  const drawn = useMemo(() => {
+    const out: DrawnNeedsYou[] = rows
+      .filter(({ key }) => !held[key])
+      .map((row) => ({ row, done: false }));
+    for (const { at } of Object.values(held).sort(
+      (a, b) => a.at.index - b.at.index,
+    ))
+      out.splice(at.index, 0, { row: at.row, done: true });
+    return out;
+  }, [rows, held]);
+  return {
+    rows: drawn,
+    /** Its box: ticks it, or takes the tick back while it stays. */
+    tick: ({ row, done }: DrawnNeedsYou) => {
+      if (row.kind !== "task" || !row.tick) return;
+      if (!done) {
+        const index = drawn.findIndex((each) => each.row === row);
+        void hold(row.tick, row.key, { row, index });
+      } else if (held[row.key]?.undo) untickRow(row.key, row.tick);
+    },
   };
 }
 

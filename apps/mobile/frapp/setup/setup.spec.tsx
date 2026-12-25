@@ -25,14 +25,12 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useSetupRow: () => h.row,
   useSetupRowState: () => "in",
   useSetupChecklist: () => h.setup,
   useHideSetup: () => h.hide,
 }));
 
 import { SETUP_CHECKLIST_WORDS as WORDS } from "@repo/validation";
-import { SetupRow } from "@/frapp/setup/setup-row";
 import { SetupScreen } from "@/frapp/setup/setup-screen";
 import {
   DIRECTORY_INVITE_PATH,
@@ -96,29 +94,11 @@ const parts = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.row = null;
   h.setup = setup();
 });
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
-});
-
-describe("the setup row atop Chat", () => {
-  const open = vi.fn();
-
-  it("says how far along it is, and opens the page", async () => {
-    h.row = { title: WORDS.title, list: list(ROWS) };
-    await draw(<SetupRow onOpenPath={open} />);
-    expect(text()).toContain("1 of 4 done");
-    await press(/^First steps/);
-    expect(open).toHaveBeenCalledWith(SHELL_PATHS.setup);
-  });
-
-  it("isn't there for an officer who has none", async () => {
-    await draw(<SetupRow onOpenPath={open} />);
-    expect(text()).toBe("");
-  });
 });
 
 describe("the setup page", () => {

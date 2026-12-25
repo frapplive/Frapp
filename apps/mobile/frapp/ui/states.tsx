@@ -129,16 +129,13 @@ export function SkeletonLine({
   );
 }
 
-/** A face that is loading: a member's card's or your Profile's. */
-export function SkeletonFace({ size: step }: { size: "card" | "portrait" }) {
-  return (
-    <View
-      style={[
-        styles.lead,
-        step === "card" ? styles.faceCard : styles.facePortrait,
-      ]}
-    />
-  );
+/** A face that is loading: a member's card's, your Profile's, or one atop Chat. */
+export function SkeletonFace({
+  size: step,
+}: {
+  size: "card" | "portrait" | "strip";
+}) {
+  return <View style={[styles.lead, FACE[step]]} />;
 }
 
 /** One bar in the middle of a line of words, holding that line's height. */
@@ -208,17 +205,34 @@ export function SkeletonRow({
   );
 }
 
-/** An event's ticket that is loading, or the bigger one of the next event. */
-export function SkeletonTicket({ next = false }: { next?: boolean }) {
+/** An event's ticket that is loading, the bigger next one, or the small one atop Chat. */
+export function SkeletonTicket({
+  next = false,
+  small = false,
+}: {
+  next?: boolean;
+  small?: boolean;
+}) {
   const inset = useOwnInset(size.screenInset);
   return (
     <View
       style={[
         styles.ticket,
         next && styles.ticketNext,
+        small && styles.ticketSmall,
         { marginHorizontal: inset },
       ]}
     />
+  );
+}
+
+/** Two notes that are loading, on the Chapter tab. */
+export function SkeletonNotes() {
+  return (
+    <View style={styles.notes}>
+      <View style={styles.note} />
+      <View style={styles.note} />
+    </View>
   );
 }
 
@@ -360,7 +374,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: color.fillHover,
   },
+  faceStrip: { width: size.faceStrip, height: size.faceStrip },
+  notes: {
+    flexDirection: "row",
+    gap: space[3.5],
+    paddingTop: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  note: {
+    flex: 1,
+    height: size.noteSquare,
+    borderRadius: radius.pane,
+    backgroundColor: color.raised,
+  },
   ticketNext: { height: size.ticketNext },
+  ticketSmall: { height: size.ticketSmall },
   leadCircle: {
     width: size.icon,
     height: size.icon,
@@ -381,3 +409,9 @@ const styles = StyleSheet.create({
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },
 });
+
+const FACE = {
+  card: styles.faceCard,
+  portrait: styles.facePortrait,
+  strip: styles.faceStrip,
+} as const;

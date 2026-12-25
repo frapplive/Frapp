@@ -29,10 +29,12 @@ type HeaderProps = {
   thing?: string;
   /**
    * The name is a door: a press opens what it names, and a chevron after it
-   * says so (the chapter's name atop Chat opens the chapter's page).
-   * `titleLabel` is what a screen reader hears in the door's place.
+   * says so: to the right for a page of its own, as Messages atop Chat, or
+   * down for a pick over this one, as the chapter's name for someone in
+   * several. `titleLabel` is what a screen reader hears in the door's place.
    */
   onTitle?: () => void;
+  titleOpens?: "page" | "pick";
   titleLabel?: string;
   /** Before the name: the face of the person the page is about. */
   lead?: ReactNode;
@@ -47,7 +49,7 @@ type HeaderProps = {
   view?: ReactNode;
   /**
    * A symbol of its own beside the menu, about the whole page: Resources'
-   * Google Drive status, the bell atop Chat. It is on no glass and no fill.
+   * Google Drive status. It is on no glass and no fill.
    */
   aside?: ReactNode;
   /**
@@ -68,6 +70,7 @@ export function Header({
   title,
   thing,
   onTitle,
+  titleOpens = "page",
   titleLabel,
   lead,
   picture,
@@ -110,7 +113,12 @@ export function Header({
           {lead}
           <View style={styles.names}>
             {title ? (
-              <Name title={title} label={titleLabel} onPress={onTitle} />
+              <Name
+                title={title}
+                label={titleLabel}
+                opens={titleOpens}
+                onPress={onTitle}
+              />
             ) : null}
             {line ? <Text style={styles.line}>{line}</Text> : null}
           </View>
@@ -152,10 +160,12 @@ const NAME = "pageName";
 function Name({
   title,
   label,
+  opens,
   onPress,
 }: {
   title: string;
   label?: string;
+  opens: "page" | "pick";
   onPress?: () => void;
 }) {
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
@@ -188,7 +198,11 @@ function Name({
         onPress={press}
         hitSlop={SMALL_SYMBOL_REACH}
       >
-        <Symbol name="expand" size="small" tint={color.textMuted} />
+        <Symbol
+          name={opens === "page" ? "open" : "expand"}
+          size="small"
+          tint={color.textMuted}
+        />
       </Pressable>
     </Pressable>
   );

@@ -1,69 +1,26 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket as cuts } from "@repo/theme/paper";
-import type { ComponentType } from "react";
-import { StyleSheet } from "react-native";
-import {
-  act,
-  create,
-  type ReactTestInstance,
-  type ReactTestRenderer,
-} from "react-test-renderer";
 import { describe, expect, it } from "vitest";
+import {
+  draw,
+  partsOnPhone,
+  partsOnWeb,
+  styleOnPhone,
+  words,
+} from "../look/parts";
 import { ticketLook } from "./ticket.look";
 import { ticketPicks, type TicketProps } from "./ticket.model";
 import { Ticket as PhoneTicket } from "./ticket.phone";
 import { ticketStates } from "./ticket.states";
 import { Ticket as WebTicket } from "./ticket.web";
 
-const kebab = (part: string) =>
-  part.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
-const PART = new Map(
-  Object.keys(ticketLook.parts).map((part) => [kebab(part), part]),
-);
-
-function draw(Ticket: ComponentType<TicketProps>, props: TicketProps) {
-  let drawn: ReactTestRenderer;
-  act(() => {
-    drawn = create(<Ticket {...props} />);
-  });
-  return drawn!.root;
-}
-
-/** Every line of words a drawing puts on the screen, in order. */
-const words = (root: ReactTestInstance) =>
-  root
-    .findAll(({ type }) => typeof type === "string")
-    .flatMap(({ children }) =>
-      children.filter((child) => typeof child === "string"),
-    );
-
 describe.each(Object.entries(ticketStates))("%s", (_, { props, draws }) => {
   it("draws its parts on web", () => {
-    const parts = draw(WebTicket, props)
-      .findAll(({ type }) => typeof type === "string")
-      .map(
-        ({ props: { className } }) =>
-          /^ui-ticket-([a-z-]+?)(?: |$)/.exec(className ?? "")?.[1],
-      )
-      .filter((name) => name !== undefined);
-    expect(parts.map((name) => PART.get(name))).toEqual(draws);
+    expect(partsOnWeb(ticketLook, draw(WebTicket, props))).toEqual(draws);
   });
 
   it("draws its parts on the phone", () => {
-    const seen = new Set<ReactTestInstance>();
-    const parts = draw(PhoneTicket, props)
-      .findAll(({ props: { testID } }) => /^ticket\./.test(testID ?? ""))
-      // A component hands its test id on to what it draws: count it once.
-      .filter((at) => {
-        const inner =
-          at.parent &&
-          seen.has(at.parent) &&
-          at.parent.props.testID === at.props.testID;
-        seen.add(at);
-        return !inner;
-      })
-      .map((at) => (at.props.testID as string).slice("ticket.".length));
-    expect(parts).toEqual(draws);
+    expect(partsOnPhone(ticketLook, draw(PhoneTicket, props))).toEqual(draws);
   });
 
   it("says the same words on both", () => {
@@ -107,11 +64,7 @@ describe("what a ticket looks like", () => {
   const LATER = ticketStates["an event later on"]!.props;
   /** How the phone draws a part, all its styles as one. */
   const seen = (props: Partial<TicketProps>, part: string) =>
-    StyleSheet.flatten(
-      draw(PhoneTicket, { ...LATER, ...props }).findAll(
-        ({ props: { testID } }) => testID === `ticket.${part}`,
-      )[0]!.props.style,
-    );
+    styleOnPhone(ticketLook, draw(PhoneTicket, { ...LATER, ...props }), part);
   const stamp = { word: "Required", ink: "bad" } as const;
 
   it("has a bright stub and a dark body in its color", () => {

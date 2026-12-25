@@ -163,6 +163,7 @@ import {
   isTabPath,
   OPENING_PARAMS,
   SHELL_PATHS,
+  TABS,
 } from "@/frapp/shell/places";
 import { appAlert } from "@/lib/ask";
 
@@ -528,11 +529,11 @@ export function usePushRuntime(): void {
               : EXCUSE_OTHER_CHAPTER_NOTICE;
           appAlert(notice.title, notice.body);
         }
-        // Already on it, they stay: a push would stack the list on itself.
-        if (pathnameRef.current === SHELL_PATHS.notifications) press?.stayed();
+        // Already on it, they stay: there is nothing to go to.
+        if (pathnameRef.current === TABS.notifications.path) press?.stayed();
         else {
           press?.went();
-          router.push(asRoute(SHELL_PATHS.notifications));
+          router.dismissTo(asRoute(TABS.notifications.path));
         }
         return;
       }
@@ -564,7 +565,7 @@ export function usePushRuntime(): void {
     }
     // The screens on the stack were the chapter just left's, and now read
     // under the new one, so the target opens over the tabs, as the chapter
-    // page's own switch goes home (`frapp/shell/chapter-page.tsx`).
+    // page's own switch goes home (`frapp/chapter/switch-chapter.tsx`).
     const switched = chapterSwitch === "landed";
     // Minutes are read before they open (`tapMinutes`), the launch logo
     // still up on a cold start.

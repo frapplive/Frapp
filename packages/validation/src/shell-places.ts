@@ -65,6 +65,8 @@ export const SHELL_WORDS = {
   /** The officer setup checklist (#6563); its page says the chapter's name. */
   setup: "Setup",
   signOut: "Sign out",
+  /** The phone's first tab: everything that is the chapter's. */
+  chapter: "Chapter",
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
@@ -78,9 +80,12 @@ export const SHELL_WORDS = {
  * (#8300): "Chat, 3 pings". The number on screen is the count itself.
  */
 export const TAB_COUNT_WORDS = {
+  waiting: (count: number) =>
+    `${count} ${count === 1 ? "thing needs" : "things need"} you`,
   pings: (count: number) => `${count} ${count === 1 ? "ping" : "pings"}`,
   due: (count: number) => `${count} due`,
   new: (count: number) => `${count} new`,
+  unread: (count: number) => `${count} unread`,
 } as const;
 
 /**
@@ -430,9 +435,3 @@ export const BAR_WORDS = {
   goTo: "Go to",
   start: "Start",
 } as const;
-
-/** The chapter's page on the phone, for a screen reader: "Northfield, the chapter's page". */
-export function chapterPageLabel(name: string | null | undefined): string {
-  const shown = name?.trim();
-  return shown ? `${shown}, the chapter's page` : "The chapter's page";
-}

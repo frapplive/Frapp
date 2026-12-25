@@ -44,15 +44,13 @@ vi.mock("@/frapp/ui/toast", async () => ({
 
 import {
   ARRANGE_CHANNELS_LABEL,
-  FILTER_CHANNELS_LABEL,
-  FILTER_CHANNELS_ON_LABEL,
   FOLD_ALL_LABEL,
   HIDE_MUTED_LABEL,
   SIDEBAR_SAVE_FAILED_LINE,
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
-import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
+import { CHANNEL_LIST_WORDS } from "@repo/validation";
 import {
   KeptShellContextProvider,
   keptShellFrom,
@@ -60,9 +58,9 @@ import {
 } from "@repo/hooks/kept-shell";
 import { HomePlacesProvider } from "@repo/hooks/home-places";
 import { useRouter } from "expo-router";
-import { ChannelList } from "@/frapp/chat/channel-list";
+import { useChannelList } from "@/frapp/chat/channel-list";
 import { channelPath, threadPath } from "@/frapp/shell/places";
-import { IconButton } from "@/frapp/ui/button";
+import { ShownWord } from "@/frapp/ui/view-word";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
 import {
@@ -72,6 +70,21 @@ import {
   type FakeChannel,
 } from "@/test/chat-list-fakes";
 import { screenText } from "@/test/screen-text";
+
+/** The list with its word over it, as Chat's title row and page hold them. */
+function ChannelList(props: Parameters<typeof useChannelList>[0]) {
+  const { word, list } = useChannelList(props);
+  return (
+    <>
+      {word}
+      {list}
+    </>
+  );
+}
+
+const ALL_SHOWN = `${CHANNEL_LIST_WORDS.list}, ${CHANNEL_LIST_WORDS.everything}`;
+const NO_MUTED_SHOWN = `${CHANNEL_LIST_WORDS.list}, ${CHANNEL_LIST_WORDS.notMuted}`;
+const UNREAD_SHOWN = `${CHANNEL_LIST_WORDS.list}, ${CHANNEL_LIST_WORDS.unread}`;
 
 /** A chapter's channel list at a size: `count` channels in three categories. */
 function chapter(count: number): FakeChannel[] {
@@ -139,7 +152,7 @@ describe("the phone's channel list", () => {
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.channels);
     expect(labels()).toEqual([
-      FILTER_CHANNELS_LABEL,
+      ALL_SHOWN,
       CHANNEL_LIST_WORDS.channels,
       "general",
       "rides",
@@ -274,7 +287,7 @@ describe("the phone's channel list", () => {
     expect(
       labels().filter((label) => label.startsWith("channel-")),
     ).toHaveLength(9);
-    expect(labels().slice(0, 2)).toEqual([FILTER_CHANNELS_LABEL, "Chapter"]);
+    expect(labels().slice(0, 2)).toEqual([ALL_SHOWN, "Chapter"]);
     act(() => tree?.unmount());
 
     chatList.channels = chapter(61);
@@ -424,7 +437,7 @@ describe("the phone's channel list", () => {
     chatList.unread = undefined as never;
     await draw();
     expect(labels()).toEqual([
-      FILTER_CHANNELS_LABEL,
+      ALL_SHOWN,
       CHANNEL_LIST_WORDS.channels,
       "general",
       "rides",
@@ -451,7 +464,7 @@ describe("the phone's channel list", () => {
     });
   });
 
-  it("is one flat list on Unread only, with the way back to all of them", async () => {
+  it("is one flat list on Unread only, and says Unread", async () => {
     chatList.channels = chapter(9);
     chatList.filters = { unreadOnly: true, hideMuted: false };
     chatList.unread = [
@@ -462,8 +475,7 @@ describe("the phone's channel list", () => {
       labels().filter((label) => label.startsWith("channel-")),
     ).toHaveLength(1);
     expect(labels()).not.toContain("Chapter");
-    await press(showAllLabel(9));
-    expect(chatList.setFilter).toHaveBeenCalledWith({ unread_only: false });
+    expect(labels()[0]).toBe(UNREAD_SHOWN);
   });
 
   /** Threads under their channel, as Discord lists them (#5277, #8210). */
@@ -559,13 +571,13 @@ describe("the phone's channel list", () => {
     ];
     await draw();
     expect(labels()).toEqual([
-      FILTER_CHANNELS_LABEL,
+      ALL_SHOWN,
       CHANNEL_LIST_WORDS.channels,
       "general",
     ]);
   });
   /** Opens the filter symbol's menu and reads its rows and lines in order. */
-  const openFilters = async (label = FILTER_CHANNELS_LABEL) => {
+  const openFilters = async (label = ALL_SHOWN) => {
     const button = pressables().find(
       (each) => each.props.accessibilityLabel === label,
     );
@@ -599,15 +611,10 @@ describe("the phone's channel list", () => {
         node.props.accessibilityLabel === label,
     );
 
-  const filterButton = () =>
-    tree!.root
-      .findAllByType(IconButton)
-      .find((button) => button.props.symbol === "filter")!;
-
-  it("keeps web's three filters under the filter symbol, in web's order and words", async () => {
+  it("keeps web's three filters under the word, in web's order and words", async () => {
     chatList.channels = chapter(9);
     await draw();
-    expect(filterButton().props.tone).toBe("plain");
+    expect(tree!.root.findByType(ShownWord).props.lit).toBe(false);
     expect(await openFilters()).toEqual([
       UNREAD_ONLY_LABEL,
       HIDE_MUTED_LABEL,
@@ -632,13 +639,14 @@ describe("the phone's channel list", () => {
     ).toEqual(["Menu of general", "Menu of rides"]);
   });
 
-  it("shows the + for New channel only to who can make one (#7833)", async () => {
+  it("ends its menu with New channel only for who can make one (#7833)", async () => {
     await draw();
-    expect(labels()).not.toContain("New channel");
+    expect(await openFilters()).not.toContain("New channel");
     act(() => tree?.unmount());
     chatList.permissions = ["channels:create", "channels:manage"];
     await draw();
-    await press("New channel");
+    expect((await openFilters()).at(-1)).toBe("New channel");
+    await act(async () => menuItem("New channel").props.onPress());
     expect(state.newChannel).toHaveBeenCalledTimes(1);
   });
 
@@ -672,9 +680,9 @@ describe("the phone's channel list", () => {
     chatList.channels = chapter(9);
     chatList.filters = { unreadOnly: false, hideMuted: true };
     await draw();
-    expect(labels()).not.toContain(FILTER_CHANNELS_LABEL);
-    expect(filterButton().props.tone).toBe("on");
-    await openFilters(FILTER_CHANNELS_ON_LABEL);
+    expect(labels()).not.toContain(ALL_SHOWN);
+    expect(tree!.root.findByType(ShownWord).props.lit).toBe(true);
+    await openFilters(NO_MUTED_SHOWN);
     expect(menuItem(HIDE_MUTED_LABEL).props.accessibilityState.checked).toBe(
       true,
     );
@@ -718,7 +726,7 @@ describe("the phone's channel list", () => {
     chatList.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
     await draw();
     expect(labels()).not.toContain("Exec");
-    expect((await openFilters(FILTER_CHANNELS_ON_LABEL)).at(-1)).toBe(
+    expect((await openFilters(NO_MUTED_SHOWN)).at(-1)).toBe(
       UNFOLD_ALL_LABEL,
     );
     await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());

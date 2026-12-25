@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import type { NeedsYouList } from "@repo/hooks";
 
 /**
  * The data the phone's channel list reads, faked once for every spec that
@@ -40,7 +39,6 @@ export const chatList = {
   /** `GET /v1/threads`, for the rows under each channel (#5277). */
   threads: [] as unknown[],
   /** The section above the list, on Chat home drawn whole (#8301). */
-  needsYou: null as NeedsYouList | null,
 };
 
 export const fakeChannel = (
@@ -66,7 +64,6 @@ export function resetChatList() {
   chatList.writeErrors = [];
   chatList.permissions = [];
   chatList.threads = [];
-  chatList.needsYou = null;
 }
 resetChatList();
 

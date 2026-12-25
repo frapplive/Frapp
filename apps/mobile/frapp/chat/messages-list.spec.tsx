@@ -29,8 +29,6 @@ const state = vi.hoisted(() => ({
   reopen: vi.fn(),
   refetch: vi.fn(),
   toasts: [] as string[],
-  // The conversation this phone last had open (`writeLastChannel`).
-  stored: null as string | null,
   // What each row's long press was built with (#7899).
   menuArgs: null as Record<string, unknown> | null,
   menuOmits: [] as { id: string; omit?: readonly string[] }[],
@@ -40,9 +38,6 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
-}));
-vi.mock("@/lib/chat/last-channel", () => ({
-  readLastChannel: vi.fn(async () => state.stored),
 }));
 vi.mock("@repo/hooks", async () => {
   // The threads as the shared rule picks them (#5277), one answer per list
@@ -169,7 +164,7 @@ import {
 import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 import { NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
-import { MessagesList, MessagesTab } from "@/frapp/chat/messages-list";
+import { MessagesList, MessagesScreen } from "@/frapp/chat/messages-list";
 import {
   channelPath,
   channelPinnedPath,
@@ -190,7 +185,7 @@ const dm = (id: string, other: string, extra: Partial<Conversation> = {}) => ({
 });
 
 /**
- * The phone's Messages tab (#6981): the order and the words are the shared
+ * The phone's Messages (#6981): the order and the words are the shared
  * rules web's Messages reads (`orderConversations`, `conversationTitle`,
  * `channelPreviewLine`, `conversationReadStatus`); this checks the phone
  * draws them, as `messages-page.spec.tsx` checks web's.
@@ -231,11 +226,20 @@ describe("the phone's Messages", () => {
     tree = undefined;
   });
 
-  const draw = async () => {
+  const clearSearch = vi.fn();
+  const draw = async (
+    search = "",
+    view: "everyone" | "unread" = "everyone",
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <MessagesList onOpen={onOpen} />
+          <MessagesList
+            search={search}
+            onClearSearch={clearSearch}
+            view={view}
+            onOpen={onOpen}
+          />
         </FrappUi>,
       );
     });
@@ -418,16 +422,27 @@ describe("the phone's Messages", () => {
   });
 
   it("says when a search matches nothing", async () => {
-    await draw();
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    expect(field.props.placeholder).toBe(MESSAGES_PAGE_WORDS.search);
-    await act(async () => field.props.onChangeText("zzz"));
+    await draw("zzz");
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noMatch);
-    await act(async () => field.props.onChangeText("ava"));
+    act(() => tree?.unmount());
+    await draw("ava");
     expect(screenText(tree!)).toContain("Ava Stone");
     expect(screenText(tree!)).not.toContain("Jordan Ellis");
+  });
+
+  it("shows only what has something new under Unread, and says when nothing has", async () => {
+    state.unread = [{ channel_id: "new", unread_count: 2, mention_count: 0 }];
+    await draw("", "unread");
+    expect(screenText(tree!)).toContain("Ava Stone");
+    expect(screenText(tree!)).not.toContain("Jordan Ellis");
+    act(() => tree?.unmount());
+    // A search looks through everyone.
+    await draw("jordan", "unread");
+    expect(screenText(tree!)).toContain("Jordan Ellis");
+    act(() => tree?.unmount());
+    state.unread = [];
+    await draw("", "unread");
+    expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noneUnread);
   });
 
   /** A conversation's threads under it, as Discord's sidebar (#5300, #8210). */
@@ -465,11 +480,7 @@ describe("the phone's Messages", () => {
 
   it("lists no threads under search results", async () => {
     state.threads = [thread(0)];
-    await draw();
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    await act(async () => field.props.onChangeText("ava"));
+    await draw("ava");
     expect(rows().some((label) => label.startsWith("Thread:"))).toBe(false);
   });
 });
@@ -499,7 +510,7 @@ describe("the phone's Messages starts a new message", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <MessagesTab />
+          <MessagesScreen />
         </FrappUi>,
       );
     });
@@ -559,123 +570,13 @@ describe("the phone's Messages starts a new message", () => {
   });
 });
 
-type Pan = {
-  config: Record<string, unknown>;
-  handlers: Record<string, (...args: unknown[]) => void>;
-};
-
-/**
- * The tab's swipe left to the last conversation (#7161), as the Chat tab's
- * (#7155, `swipe-to-last.spec.tsx`): the same conversation, the rows'
- * spoken action, the swipe guard, and the search field left to its drag.
- */
-describe("the phone's Messages swipes back to the last conversation", () => {
-  let tree: ReactTestRenderer | undefined;
-  const router = vi.mocked(useRouter)();
-  beforeEach(() => {
-    vi.clearAllMocks();
-    state.channels = [dm("dm-1", "u1"), dm("dm-2", "u2")];
-    state.channelsError = false;
-    state.latest = [];
-    state.unread = [];
-    state.pinnedIds = new Set();
-    state.stored = "dm-2";
-  });
-  afterEach(() => {
-    act(() => tree?.unmount());
-    tree = undefined;
-    state.stored = null;
-  });
-  const draw = async () => {
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <MessagesTab />
-        </FrappUi>,
-      );
-    });
-    // The stored conversation is read when the tab comes into view.
-    await act(async () => {
-      await Promise.resolve();
-    });
-  };
-  const pan = () =>
-    tree!.root.findByType("GestureDetector" as never).props.gesture as Pan;
-  const rowOf = (name: string) =>
-    tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        typeof node.props.accessibilityLabel === "string" &&
-        node.props.accessibilityLabel.startsWith(name),
-    );
-  const resumed = (channelId: string) =>
-    channelPath(channelId, undefined, { resume: true, landing: false });
-
-  it("goes quiet once drawn with conversations, one of them unread (#8114)", () => {
-    state.unread = [{ channel_id: "dm-1", unread_count: 2, mention_count: 1 }];
-    return expectSettles(
-      <FrappUi>
-        <MessagesTab />
-      </FrappUi>,
-    );
-  });
-
-  it("opens the last conversation at the member's place on a swipe left", async () => {
-    await draw();
-    expect(pan().config.enabled).toBe(true);
-    const { handlers } = pan();
-    act(() => {
-      handlers.onBegin?.({});
-      handlers.onStart?.({});
-      handlers.onEnd?.({ translationX: -120, velocityX: 0 }, true);
-      // The row the slide started on is released after the pan, on device.
-      rowOf("Jordan Ellis").props.onPress();
-      handlers.onFinalize?.({}, true);
-    });
-    expect(vi.mocked(router.push).mock.calls).toEqual([[resumed("dm-2")]]);
-  });
-
-  it("offers the swipe on every row as Return to, for a screen reader", async () => {
-    await draw();
-    const row = rowOf("Jordan Ellis");
-    // After its menu's own rows (#7899).
-    expect(row.props.accessibilityActions.at(-1)).toEqual({
-      name: "return-to",
-      label: "Return to Ava Stone",
-    });
-    await act(async () =>
-      row.props.onAccessibilityAction({
-        nativeEvent: { actionName: "return-to" },
-      }),
-    );
-    expect(vi.mocked(router.push).mock.calls).toEqual([[resumed("dm-2")]]);
-  });
-
-  it("is off with nothing to bring back, and a row then offers no action", async () => {
-    state.stored = null;
-    await draw();
-    expect(pan().config.enabled).toBe(false);
-    expect(
-      (
-        rowOf("Jordan Ellis").props.accessibilityActions as { name: string }[]
-      ).map((action) => action.name),
-    ).not.toContain("return-to");
-  });
-
-  it("pauses while the search field has focus, so a drag there moves the caret", async () => {
-    await draw();
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    await act(async () => field.props.onFocus());
-    expect(pan().config.enabled).toBe(false);
-    await act(async () => field.props.onBlur());
-    expect(pan().config.enabled).toBe(true);
-  });
-
-  it("still opens a row on a plain tap", async () => {
-    await draw();
-    await act(async () => rowOf("Jordan Ellis").props.onPress());
-    expect(vi.mocked(router.push).mock.calls).toEqual([[channelPath("dm-1")]]);
-  });
+it("goes quiet once drawn with conversations, one of them unread (#8114)", () => {
+  state.channels = [dm("dm-1", "u1"), dm("dm-2", "u2")];
+  state.latest = [];
+  state.unread = [{ channel_id: "dm-1", unread_count: 2, mention_count: 1 }];
+  return expectSettles(
+    <FrappUi>
+      <MessagesScreen />
+    </FrappUi>,
+  );
 });

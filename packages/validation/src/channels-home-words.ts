@@ -31,8 +31,7 @@ export const CHANNELS_HOME_WORDS = {
   /** The green half of an event that is on: "Until 8:30 PM". */
   until: (clock: string) => `Until ${clock}`,
   /** The member's own mark on it, once it is taken. */
-  checkedIn: (clock: string | null) =>
-    clock ? `Checked in ${clock}` : "Checked in",
+  checkedIn: "Checked in",
   /** Said of web's folded channel list while something is on. */
   eventOn: "event on now",
   /** "Poll in social", "Sign-up in a direct message". */
