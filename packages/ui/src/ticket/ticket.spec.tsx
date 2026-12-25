@@ -1,5 +1,6 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket as cuts } from "@repo/theme/paper";
+import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import {
   draw,
