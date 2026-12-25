@@ -144,7 +144,7 @@ walk() {
     focus="$(adb shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' || true)"
     echo "$focus" >"$run/idle-focus.txt"
     timeout 120 "${maestro[@]}" hierarchy --compact >"$run/idle-hierarchy.csv" 2>/dev/null || true
-    if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -q 'Filter channels' "$run/idle-hierarchy.csv"; then
+    if printf '%s' "$focus" | grep -q 'live.frapp.mobile' && grep -qE 'New message([^s]|$)' "$run/idle-hierarchy.csv"; then
       on=home
     fi
   fi
