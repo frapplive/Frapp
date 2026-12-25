@@ -56,7 +56,7 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * Paul, 2026-12-14: "merge Take attendance with People"). The organizer
  * goes down the list and gives each person Here, Late or Excused; a tap on
  * the held one clears it. One list in the chapter's fraternal order (#6526,
- * #6529), each row led by its place, under Everyone | Not marked and Mark
+ * #6529), each row led by its place, under Everyone | Unmarked and Mark
  * all N here; a mark changes its row in place. Find a name or number
  * searches everyone. What it says, and in which order, is
  * `useTakeAttendancePage` (`@repo/hooks/take-attendance-page`), which the
@@ -117,7 +117,7 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 }
 
 /**
- * The tally, Find a name or number, then Everyone | Not marked with Mark all
+ * The tally, Find a name or number, then Everyone | Unmarked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
  * A study event has no tally and no Mark all: the switch counts who is here.
  */

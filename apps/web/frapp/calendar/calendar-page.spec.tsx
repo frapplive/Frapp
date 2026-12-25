@@ -25,7 +25,7 @@ import { CalendarPage } from "./calendar-page";
 
 /**
  * Calendar in the new look (#7002, #7003): Schedule's days and rows, the
- * overdue row, Mine and Whole chapter, Required with how each went, the
+ * overdue row, Mine and All, Required with how each went, the
  * event types filter, Month's grid, and `?day=`.
  */
 
@@ -383,9 +383,9 @@ describe("Schedule", () => {
     expect(screen.getByText("Jordan Ellis's birthday")).toBeTruthy();
   });
 
-  it("shows every event it can see under Whole chapter", async () => {
+  it("shows every event it can see under All", async () => {
     draw();
-    await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
     expect(screen.getByRole("link", { name: "Open game night" })).toBeTruthy();
   });
 
@@ -821,7 +821,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
     await userEvent.pointer({
       keys: "[MouseRight]",
       target: screen.getByRole("link", { name: /Stack the chairs/ }),
@@ -840,7 +840,7 @@ describe("Tasks (#7004)", () => {
     ).toBe("true");
   });
 
-  it("nudges everyone about their overdue tasks from Whole chapter's Overdue heading, after a confirm naming them (#8003)", async () => {
+  it("nudges everyone about their overdue tasks from the Overdue heading under All, after a confirm naming them (#8003)", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.tasks = [
       taskRead("t-late", "Stack the chairs", {
@@ -850,7 +850,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
     await userEvent.click(screen.getByRole("button", { name: "Nudge all" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Nudge 1 person?");
@@ -873,7 +873,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
     await userEvent.pointer({
       keys: "[MouseRight]",
       target: screen.getByRole("link", { name: /Stack the chairs/ }),
@@ -924,15 +924,15 @@ describe("Tasks (#7004)", () => {
     expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
   });
 
-  it("shows a member only Up for grabs under Whole chapter, and no Given by you", async () => {
+  it("shows a member only Up for grabs under All, and no Given", async () => {
     state.tasks = [taskRead("t-mine", "Mine")];
     state.open = [
       posting("o-1", "Set up chairs"),
       posting("o-2", "Not for you", { viewer_can_claim: false }),
     ];
     await openTasks();
-    expect(screen.queryByRole("radio", { name: "Given by you" })).toBeNull();
-    await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    expect(screen.queryByRole("radio", { name: "Given" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
     expect(headings()).toEqual(["Up for grabs"]);
     expect(screen.getByText("Set up chairs")).toBeTruthy();
     expect(screen.queryByText("Not for you")).toBeNull();
@@ -969,7 +969,7 @@ describe("Tasks (#7004)", () => {
       ),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
     expect(headings()).toEqual(["Waiting on you", "Open"]);
     const waiting = screen.getByRole("link", { name: "Wash the rags" });
     expect(waiting).toHaveAttribute("href", "/events?task=t-done");
@@ -1129,7 +1129,7 @@ describe("Tasks (#7004)", () => {
     expect(headings()).not.toContain("Suggested");
   });
 
-  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", () => {
+  it("holds the posting a link names, on All, past a long section's first rows (#7713)", () => {
     state.open = Array.from({ length: 12 }, (_, index) =>
       posting(`o-${index}`, `Posting ${index}`),
     );
@@ -1141,7 +1141,7 @@ describe("Tasks (#7004)", () => {
       screen.getByRole("tab", { name: "Tasks", selected: true }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("radio", { name: "Whole chapter", checked: true }),
+      screen.getByRole("radio", { name: "All", checked: true }),
     ).toBeTruthy();
     // The section opens whole, so the held row is drawn.
     expect(screen.getAllByRole("listitem")).toHaveLength(12);
@@ -1155,13 +1155,13 @@ describe("Tasks (#7004)", () => {
     expect(state.scrolled).not.toContain(null);
   });
 
-  it("opens a posting on Whole chapter when its address names no scope (#7713 review)", () => {
+  it("opens a posting on All when its address names no scope (#7713 review)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     // The phone's shape of the address, without `whose`.
     state.params = new URLSearchParams({ view: "tasks", posting: "o-1" });
     draw();
     expect(
-      screen.getByRole("radio", { name: "Whole chapter", checked: true }),
+      screen.getByRole("radio", { name: "All", checked: true }),
     ).toBeTruthy();
   });
 

@@ -556,7 +556,7 @@ describe("the phone's Calendar", () => {
       }),
     ];
     await openTasks();
-    await press("Given by you");
+    await press("Given");
     const row = named("Stack the chairs");
     const actions: { name: string; label: string }[] =
       row?.props.accessibilityActions ?? [];
@@ -604,8 +604,8 @@ describe("the phone's Calendar", () => {
     ];
     state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
-    expect(named("Given by you")).toBeUndefined();
-    await press("Whole chapter");
+    expect(named("Given")).toBeUndefined();
+    await press("All");
     const text = screenText(tree!);
     expect(text).toContain("Up for grabs");
     expect(text).not.toContain("Mine to do");
@@ -620,7 +620,7 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
-  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
+  it("holds the posting a link names, on All, past a long section's first rows (#7713)", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = Array.from({ length: 12 }, (_, index) => ({
       id: `o-${index}`,
@@ -793,7 +793,7 @@ describe("the phone's Calendar", () => {
     await draw();
     await press("Filter");
     expect(screenText(tree!)).toContain("Shown on Calendar");
-    await press("Whole chapter");
+    await press("All");
     expect(screenText(tree!)).toContain("Open game night");
   });
 

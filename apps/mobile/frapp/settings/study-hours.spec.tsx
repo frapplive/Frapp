@@ -279,7 +279,7 @@ describe("Study hours, for whoever manages them", () => {
       const shown = lines();
       for (const { display_name } of chapter)
         expect(shown, display_name).toContain(display_name);
-      expect(find("Owe hours, 50").length).toBeGreaterThan(0);
+      expect(find("Assigned, 50").length).toBeGreaterThan(0);
     });
 
     it("opens a person from their row", async () => {

@@ -610,7 +610,7 @@ export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}
 export const CALENDAR_POSTING_PARAM = "posting";
 
 /**
- * Calendar's Tasks view on Whole chapter with one posting up for grabs
+ * Calendar's Tasks view on All with one posting up for grabs
  * scrolled to and held, `/calendar?view=tasks&posting=<id>` (#7713):
  * where today's Activity posting link (`/activity?posting=`) lands.
  */

@@ -55,7 +55,7 @@ function cellKey(cell: Cell): string {
 /**
  * Add photos (#7694; `spec/behavior/photos.md` § Screens), a tall sheet
  * over the album with its three sources: **Upload** (the library, several at
- * once), **Take photo** (the camera, one at a time) and **From a channel**
+ * once), **Take photo** (the camera, one at a time) and **Channel**
  * (one of the channels the whole chapter reads, then its photos newest
  * first, a page at a time), as Google Photos' "Add to album" and Apple
  * Photos' add take a multi-select. What is picked from each stays picked,
@@ -312,7 +312,7 @@ export function AddPhotosSheet({
         </View>
       ) : null}
       {choosing ? (
-        // From a channel's pick, in the sheet's place: the list, with its
+        // Channel's pick, in the sheet's place: the list, with its
         // search line past eight, as every pick does.
         <PickerList
           value={channelId}

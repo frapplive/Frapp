@@ -76,7 +76,7 @@ export const WEB_ADDRESS_PARAMS = {
     view: "view",
     whose: "whose",
     // An open task up for grabs, its row picked out in the Tasks view on
-    // Whole chapter (#7713), where today's Activity opened it (`posting`).
+    // All (#7713), where today's Activity opened it (`posting`).
     posting: "posting",
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.

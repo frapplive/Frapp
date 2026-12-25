@@ -405,9 +405,10 @@ describe("for someone who doesn't manage study hours", () => {
 describe("who owes hours", () => {
   it("splits the week into Short, furthest off first, and Done, each counted", () => {
     render(<StudyHoursView />);
-    expect(
-      screen.getByRole("tab", { name: /^Owe hours\s*3$/ }),
-    ).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /^Assigned\s*3$/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(rowsOf("Short")).toEqual([
       "Owen Park, Nothing yet, 0 of 3 hours",
       "Dylan Frost, Monday, and alone, 1.8 of 3 hours",
@@ -516,7 +517,7 @@ describe("who owes hours", () => {
     await press("Hours");
     await waitFor(() => expect(address()).toBe(hoursTabAddress()));
     rerender(settings());
-    expect(screen.queryByRole("tab", { name: /^Owe hours/ })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /^Assigned/ })).toBeNull();
     expect(screen.getByRole("tab", { name: "Hours" })).toBeInTheDocument();
   });
 

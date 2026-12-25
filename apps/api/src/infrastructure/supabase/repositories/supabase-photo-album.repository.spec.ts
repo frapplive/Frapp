@@ -96,7 +96,7 @@ const seed = () => ({
   chat_channels: [
     inA(channel(CHANNEL_A)),
     inB(channel(CHANNEL_B)),
-    // Channels not open to the whole chapter, which "From a channel" must
+    // Channels not open to the whole chapter, which the pick must
     // never list: a private one, one limited to a role, and the audit log.
     ...[
       { id: 'private', type: 'PRIVATE' },

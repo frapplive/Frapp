@@ -19,7 +19,7 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 /**
  * The event's people on the phone (R3Phones), web's `EventPeople`: the
  * organizer, once check-in opens, gets "People · 50 required" with All,
- * Here and Not here; everyone else, and the organizer before it opens,
+ * Here and Absent; everyone else, and the organizer before it opens,
  * gets Who's coming. The first eight show, then "Show all N". The switch
  * sits on its own line under the heading: a phone's heading has no room
  * beside it.

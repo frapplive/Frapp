@@ -271,7 +271,7 @@ describe("the phone's Calendar for a 50-member chapter (3A10)", () => {
     state.data = calendar([], []);
     state.tasks = sixtyOpenTasks();
     const first = await timedDraw(<CalendarScreen initialView="tasks" />);
-    await press("Whole chapter");
+    await press("All");
     const started = performance.now();
     for (;;) {
       const more = pressables().find((node) =>

@@ -90,7 +90,7 @@ export function taskRowLead(
 }
 
 /**
- * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
+ * Nudge all on the Overdue heading under All (#8003; Paul's pick,
  * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
  * a person. Tasks nudged today are left out; once every one was, it reads
  * All nudged and waits. `held` is whether the chapter's writes are on hold.

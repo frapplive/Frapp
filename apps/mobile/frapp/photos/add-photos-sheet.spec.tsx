@@ -138,11 +138,11 @@ afterEach(() => {
 });
 
 describe("Add photos on the phone", () => {
-  it("offers Upload, Take photo and From a channel, and reads Add photos with nothing picked", async () => {
+  it("offers Upload, Take photo and Channel, and reads Add photos with nothing picked", async () => {
     await draw();
     expect(text()).toContain(PHOTOS_COPY.upload);
     expect(text()).toContain(PHOTOS_COPY.takePhoto);
-    expect(text()).toContain(PHOTOS_COPY.fromChannel);
+    expect(text().split("\n")).toContain("Channel");
     expect(commit().props.accessibilityLabel).toBe(PHOTOS_COPY.addPhotos);
     await press(PHOTOS_COPY.addPhotos);
     expect(h.send).not.toHaveBeenCalled();
