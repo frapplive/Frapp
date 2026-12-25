@@ -3,16 +3,18 @@
 import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import {
+  useImperativeHandle,
   useRef,
   useState,
   type ComponentProps,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from "react";
 import { flushSync } from "react-dom";
 import { float } from "@repo/theme/tokens";
-import { CONTROL_WORDS, menuOrder } from "@repo/validation";
+import { CONTROL_WORDS, menuBackLabel, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
@@ -77,9 +79,10 @@ export type MenuEntry =
        */
       checked?: boolean;
       /**
-       * The row opens a second, short list beside it instead of doing
-       * something: the chapters to switch to, the statuses to set. It draws
-       * its own arrow, and `onSelect` is not called.
+       * The row opens a second, short list instead of doing something: the
+       * chapters to switch to, the statuses to set. The list opens beside the
+       * menu, or in its place in a window too narrow for both (#9039). It
+       * draws its own arrow, and `onSelect` is not called.
        */
       submenu?: readonly MenuEntry[];
     };
@@ -202,16 +205,22 @@ function useFocusMoved() {
   };
 }
 
-/** The rows of a menu, and of a list a row opens beside it. */
-function MenuRows({
-  entries,
-  after,
-  kind = "dropdown",
-}: {
+type RowsProps = {
   entries: MenuEntries;
   /** Does what a picked row does once the menu has closed (`movesFocus`). */
   after: (run: () => void) => void;
   kind?: MenuKind;
+};
+
+/** The rows of a menu, and of a list a row opens. */
+function MenuRows({
+  entries,
+  after,
+  kind = "dropdown",
+  step,
+}: RowsProps & {
+  /** Opens a row's list in the menu's place, where none fits beside it. */
+  step?: (label: string) => void;
 }) {
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
@@ -227,6 +236,26 @@ function MenuRows({
         key={entryKey(entry, index)}
         className={MENU_SEPARATOR_CLASS}
       />
+    ) : entry.submenu && step ? (
+      <Parts.Item
+        key={entryKey(entry, index)}
+        {...pressAttributes(entry.track ?? entry.label)}
+        disabled={entry.disabled}
+        aria-haspopup="menu"
+        data-steps={entry.label}
+        onSelect={(event) => {
+          event.preventDefault();
+          step(entry.label);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowRight" && !entry.disabled) step(entry.label);
+        }}
+        className={cn(MENU_ITEM_CLASS, "fr:text-text")}
+      >
+        <EntryBody
+          entry={{ ...entry, trailing: <S.open aria-hidden="true" /> }}
+        />
+      </Parts.Item>
     ) : entry.submenu ? (
       <Parts.Sub key={entryKey(entry, index)}>
         <Parts.SubTrigger
@@ -278,6 +307,130 @@ function MenuRows({
   );
 }
 
+/** The list open at the end of `path`, and as much of the path as is there. */
+function listAt(entries: MenuEntries, path: readonly string[]) {
+  let shown = typeof entries === "function" ? entries() : entries;
+  const open: string[] = [];
+  for (const label of path) {
+    const row = shown.find(
+      (entry) => entry !== "separator" && entry.label === label,
+    );
+    if (!row || row === "separator" || !row.submenu) break;
+    shown = row.submenu;
+    open.push(label);
+  }
+  return { shown, open };
+}
+
+/** Leaves the list a menu shows in its place; false when it shows its own. */
+type StepBack = () => boolean;
+
+/**
+ * A menu's rows in a window too narrow for a list beside them: the list a row
+ * opens takes their place, under a row that names it and leads back (#9039),
+ * as Slack's and Linear's menus do on a phone. The focus goes to the list's
+ * first choice, and back to the row it came from.
+ */
+function SteppedRows({
+  entries,
+  after,
+  kind = "dropdown",
+  head,
+  stepBackRef,
+}: RowsProps & { head?: ReactNode; stepBackRef: Ref<StepBack> }) {
+  const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
+  const [path, setPath] = useState<readonly string[]>([]);
+  const list = useRef<HTMLDivElement>(null);
+  const { shown, open } = listAt(entries, path);
+  const from = open.at(-1);
+
+  const go = (next: readonly string[], row: string) => {
+    // Drawn at once, so the row to focus is there by the next line.
+    flushSync(() => setPath(next));
+    list.current?.querySelector<HTMLElement>(row)?.focus();
+  };
+  const back = () => {
+    if (from === undefined) return false;
+    go(open.slice(0, -1), `[data-steps="${CSS.escape(from)}"]`);
+    return true;
+  };
+  // Escape is heard by the menu around these rows.
+  useImperativeHandle(stepBackRef, () => back);
+
+  return (
+    <div
+      ref={list}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") back();
+      }}
+    >
+      {from === undefined ? (
+        head
+      ) : (
+        <>
+          <Parts.Item
+            {...pressAttributes("Menu back")}
+            aria-label={menuBackLabel(from)}
+            data-back=""
+            onSelect={(event) => {
+              event.preventDefault();
+              back();
+            }}
+            className={cn(MENU_ITEM_CLASS, "fr:text-text")}
+          >
+            <EntryBody
+              entry={{
+                label: from,
+                track: "Menu back",
+                icon: <S.back />,
+                onSelect: back,
+              }}
+            />
+          </Parts.Item>
+          <Parts.Separator className={MENU_SEPARATOR_CLASS} />
+        </>
+      )}
+      <MenuRows
+        entries={shown}
+        after={after}
+        kind={kind}
+        step={(label) => go([...open, label], FIRST_CHOICE)}
+      />
+    </div>
+  );
+}
+
+/** The first row of a list that can be picked, past the row that leads back. */
+const FIRST_CHOICE = '[role^="menuitem"]:not([data-back]):not([data-disabled])';
+
+/** A menu's rows, with the lists they open beside them or in their place. */
+function Rows({
+  head,
+  stepBackRef,
+  ...rows
+}: RowsProps & { head?: ReactNode; stepBackRef: Ref<StepBack> }) {
+  if (useWholeWindowForm() === "rail") {
+    return <SteppedRows {...rows} head={head} stepBackRef={stepBackRef} />;
+  }
+  return (
+    <>
+      {head}
+      <MenuRows {...rows} />
+    </>
+  );
+}
+
+/** Escape leaves a list opened in the menu's place before it closes the menu. */
+function useStepBack() {
+  const stepBackRef = useRef<StepBack>(null);
+  return {
+    stepBackRef,
+    onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
+      if (stepBackRef.current?.()) event.preventDefault();
+    },
+  };
+}
+
 /** A thing's menu under its button: the "..." of a row or a header. */
 export function Menu({
   trigger,
@@ -315,6 +468,7 @@ export function Menu({
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   const moved = useFocusMoved();
+  const { stepBackRef, onEscapeKeyDown } = useStepBack();
   return (
     <RadixDropdown.Root open={open} onOpenChange={onOpenChange}>
       <RadixDropdown.Trigger asChild disabled={disabled}>
@@ -329,14 +483,21 @@ export function Menu({
           aria-label={label}
           className={menuClass}
           onCloseAutoFocus={moved.onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
         >
-          {head ? (
-            <>
-              <div className="fr:px-2.5 fr:pt-1.5 fr:pb-1">{head}</div>
-              <RadixDropdown.Separator className={MENU_SEPARATOR_CLASS} />
-            </>
-          ) : null}
-          <MenuRows entries={entries} after={moved.after} />
+          <Rows
+            entries={entries}
+            after={moved.after}
+            stepBackRef={stepBackRef}
+            head={
+              head ? (
+                <>
+                  <div className="fr:px-2.5 fr:pt-1.5 fr:pb-1">{head}</div>
+                  <RadixDropdown.Separator className={MENU_SEPARATOR_CLASS} />
+                </>
+              ) : null
+            }
+          />
         </RadixDropdown.Content>
       </RadixDropdown.Portal>
     </RadixDropdown.Root>
@@ -380,6 +541,7 @@ export function ContextMenu({
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   const moved = useFocusMoved();
+  const { stepBackRef, onEscapeKeyDown } = useStepBack();
   return (
     <RadixContext.Root>
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
@@ -388,8 +550,14 @@ export function ContextMenu({
           aria-label={label}
           className={menuClass}
           onCloseAutoFocus={moved.onCloseAutoFocus}
+          onEscapeKeyDown={onEscapeKeyDown}
         >
-          <MenuRows entries={entries} after={moved.after} kind="context" />
+          <Rows
+            entries={entries}
+            after={moved.after}
+            kind="context"
+            stepBackRef={stepBackRef}
+          />
         </ContextContent>
       </RadixContext.Portal>
     </RadixContext.Root>
@@ -398,7 +566,7 @@ export function ContextMenu({
 
 /**
  * The row that holds a menu's rare actions (R6Menu): "More", with the "..."
- * symbol, opening them beside it. Written here because this file is the only
+ * symbol, opening them. Written here because this file is the only
  * one that draws the "..." (lint, `moreMenu`).
  */
 export function moreEntry(entries: readonly MenuEntry[]): MenuEntry {
@@ -510,6 +678,7 @@ export function MoreTray({
     if (
       picked &&
       !picked.hasAttribute("aria-haspopup") &&
+      !picked.hasAttribute("data-back") &&
       picked.getAttribute("aria-disabled") !== "true"
     ) {
       closeAfter();

@@ -1,7 +1,15 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
-import { ContextMenu, MoreMenu, moreEntry, type MenuEntry } from "./menu";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { size } from "@repo/theme/tokens";
+import { IconButton } from "./icon-button";
+import {
+  ContextMenu,
+  MoreMenu,
+  MoreTray,
+  moreEntry,
+  type MenuEntry,
+} from "./menu";
 import { S } from "./symbol";
 
 /**
@@ -280,5 +288,141 @@ describe("a row that puts the focus somewhere", () => {
     );
     await settled();
     expect(button).toHaveFocus();
+  });
+});
+
+describe("a list a row opens, in a window too narrow for it beside the menu (#9039)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("innerWidth", size.windowRail - 1);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const picked = vi.fn();
+  const STATUS: MenuEntry[] = [
+    { label: "Copy", icon: <S.copy />, onSelect: vi.fn() },
+    {
+      label: "Online",
+      icon: <S.edit />,
+      onSelect: vi.fn(),
+      submenu: [
+        {
+          label: "Away",
+          icon: <S.edit />,
+          onSelect: vi.fn(),
+          disabled: true,
+        },
+        { label: "Idle", icon: <S.edit />, onSelect: picked },
+        {
+          label: "Do Not Disturb",
+          icon: <S.edit />,
+          onSelect: vi.fn(),
+          submenu: [
+            { label: "For 1 hour", icon: <S.edit />, onSelect: picked },
+          ],
+        },
+      ],
+    },
+  ];
+  const row = (name: string) => screen.getByRole("menuitem", { name });
+  const names = () =>
+    screen
+      .getAllByRole("menuitem")
+      .map((item) => item.getAttribute("aria-label") ?? item.textContent);
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    render(<MoreMenu label="Your menu" entries={STATUS} />);
+    await user.click(screen.getByRole("button", { name: "Your menu" }));
+    await screen.findByRole("menu");
+  };
+
+  it("takes the menu's place, a level at a time, and leads back to its row", async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await user.click(row("Online"));
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    expect(names()).toEqual([
+      "Back from Online",
+      "Away",
+      "Idle",
+      "Do Not Disturb",
+    ]);
+    // Its first choice that can be picked.
+    expect(row("Idle")).toHaveFocus();
+
+    await user.click(row("Do Not Disturb"));
+    expect(names()).toEqual(["Back from Do Not Disturb", "For 1 hour"]);
+
+    await user.click(row("Back from Do Not Disturb"));
+    expect(row("Do Not Disturb")).toHaveFocus();
+    await user.click(row("Back from Online"));
+    expect(names()).toEqual(["Copy", "Online"]);
+    expect(row("Online")).toHaveFocus();
+  });
+
+  it("is walked with the arrows, and Escape leaves the list before the menu", async () => {
+    const user = userEvent.setup();
+    await open(user);
+    act(() => row("Online").focus());
+    await user.keyboard("{ArrowRight}");
+    expect(row("Idle")).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(row("Online")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(row("Idle")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(row("Online")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("does what a choice does and closes, and opens on its own rows again", async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await user.click(row("Online"));
+    await user.click(row("Idle"));
+    expect(picked).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Your menu" }));
+    expect(names()).toEqual(["Copy", "Online"]);
+  });
+
+  it("does the same on right click", async () => {
+    const user = userEvent.setup();
+    render(
+      <ContextMenu entries={STATUS} label="Your menu">
+        <div>You</div>
+      </ContextMenu>,
+    );
+    await user.pointer({ keys: "[MouseRight]", target: screen.getByText("You") });
+    await user.click(await screen.findByRole("menuitem", { name: "Online" }));
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    expect(row("Idle")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(row("Online")).toHaveFocus();
+  });
+
+  it("keeps a header's folded row open while its menu is walked", async () => {
+    const user = userEvent.setup();
+    render(
+      <MoreTray label="More controls for Rush">
+        <MoreMenu label="Your menu" entries={STATUS} />
+        <IconButton label="Search">
+          <S.search />
+        </IconButton>
+      </MoreTray>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: "More controls for Rush" }),
+    );
+    await user.click(await screen.findByRole("button", { name: "Your menu" }));
+    await user.click(row("Online"));
+    await user.click(row("Back from Online"));
+    await act(() => new Promise((done) => setTimeout(done, 20)));
+    expect(names()).toEqual(["Copy", "Online"]);
+    await user.click(row("Copy"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Search" })).toBeNull(),
+    );
   });
 });

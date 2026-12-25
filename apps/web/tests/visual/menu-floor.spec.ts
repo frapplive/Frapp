@@ -4,10 +4,9 @@ import { SIGNED_IN, openScreen, useDemoSession } from "./signed-in";
 /**
  * A menu (`frapp/ui/menu.tsx`) opens whole inside a phone-width window,
  * wherever its row is pressed, and at the pointer in a wide one (#6398).
- * Measured in a browser, since what places it is the browser's own layout.
- *
- * It doesn't open the list a row opens (More, your status): at 375 that is
- * still half off the screen (#9039), and its fix brings the check.
+ * The list a row opens (More, your status) takes the menu's place there, and
+ * stands beside it in a wide one (#9039). Measured in a browser, since what
+ * places it is the browser's own layout.
  */
 
 const PHONE = { width: 375, height: 800 };
@@ -72,6 +71,45 @@ test.describe("a menu stays in the window", () => {
     await openScreen(page, GENERAL);
     await page.getByRole("button", { name: /, your menu/ }).click();
     await expectInside(page, PHONE);
+  });
+
+  test("the list a row opens takes the menu's place at 375", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await openScreen(page, GENERAL);
+    // By keyboard, with the pointer out of the way: a menu's focus follows a
+    // pointer that rests on it.
+    const step = async (name: RegExp) => {
+      await page.mouse.move(0, 0);
+      await page.getByRole("menuitem", { name }).press("Enter");
+      // One menu still, inside the window, with its first choice ready.
+      await expectInside(page, PHONE);
+      await expect(
+        page.getByRole("menuitem", { name: /^Back from/ }),
+      ).toHaveCount(1);
+      await expect(page.locator('[role^="menuitem"]:focus')).toHaveCount(1);
+    };
+    await rightClickMessage(page, 0.5);
+    await step(/^More$/);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menuitem", { name: /^More$/ })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /, your menu/ }).click();
+    await step(/^(Online|Idle|Do Not Disturb|Invisible)/);
+    await step(/^Do Not Disturb/);
+  });
+
+  test("the list a row opens stands beside the menu at 1440", async ({
+    page,
+  }) => {
+    await page.setViewportSize(WIDE);
+    await openScreen(page, GENERAL);
+    await rightClickMessage(page, 0.4);
+    await page.getByRole("menuitem", { name: /^More$/ }).click();
+    await expect(page.getByRole("menu")).toHaveCount(2);
   });
 
   test("a right-click menu opens at the pointer at 1440", async ({ page }) => {
