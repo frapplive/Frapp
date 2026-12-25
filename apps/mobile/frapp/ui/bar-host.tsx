@@ -13,6 +13,7 @@ import {
 import type { GestureResponderEvent } from "react-native";
 import { useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
+import { GateOpenProvider, useGateOpen } from "@repo/hooks/kept-gate";
 import { useMainActionTaken } from "@repo/hooks/main-action";
 import { backLabel, CONTROL_WORDS } from "@repo/validation";
 import type { BarLeave } from "./bar";
@@ -36,10 +37,15 @@ type BarSays = {
   fact: BarFact | null;
   options: readonly BarOption[];
   holds: boolean;
+  /**
+   * Whether the gate that screen is behind has opened (`useGateOpen`): the
+   * bar is drawn above it, and keeps the same places while the check is out.
+   */
+  gateOpen: boolean;
 };
 
 /** The bar as it stands: what the screen in front, or the last one, asked. */
-export type DrawnBar = Omit<BarSays, "holds"> & {
+export type DrawnBar = Omit<BarSays, "holds" | "gateOpen"> & {
   /** The screen that asked. */
   screen: string;
   holds: ReactNode;
@@ -175,8 +181,9 @@ export function BarHost({
   return (
     <HostContext value={host}>
       {children}
-      {shown
-        ? draw({
+      {shown ? (
+        <GateOpenProvider value={shown[1].gateOpen}>
+          {draw({
             ...shown[1],
             screen: shown[0],
             place: tab?.place ?? null,
@@ -187,8 +194,9 @@ export function BarHost({
             away: front === null,
             folded,
             onUnfold,
-          })
-        : null}
+          })}
+        </GateOpenProvider>
+      ) : null}
     </HostContext>
   );
 }
@@ -243,6 +251,7 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
   const place = useContext(BarPlaceContext);
   const inFront = useInFront();
   const taken = useMainActionTaken();
+  const gateOpen = useGateOpen();
   const navigation = useContext(NavigationContext);
   const router = useRouter();
   const id = useId();
@@ -300,8 +309,9 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
           now.current.asks.options?.[at]?.onPress(event),
       })),
       holds,
+      gateOpen,
     });
-  }, [host, says, place, id, words, leaves, cancels, navigation]);
+  }, [host, says, place, id, words, leaves, cancels, navigation, gateOpen]);
   useEffect(() => {
     if (!host || !says) return;
     return () => host.leave(id);

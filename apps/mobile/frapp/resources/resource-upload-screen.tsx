@@ -164,10 +164,14 @@ function UploadForm({
     queue.add([{ name: picked.image.filename, file: { image: picked.image } }]);
   };
 
+  // Leaving stops nothing that has gone, so there is nothing to cancel then.
+  const begun =
+    queue.sending || queue.summary.filed > 0 || queue.summary.finished;
   return (
     <Screen
       bar={{
-        onCancel: onClose,
+        onBack: onClose,
+        onCancel: begun ? undefined : onClose,
         main: {
           track: "resource-upload-screen: done",
           label: queue.summary.button,

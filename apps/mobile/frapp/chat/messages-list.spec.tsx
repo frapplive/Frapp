@@ -164,6 +164,7 @@ import {
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
   EMPTY_PLACES,
+  NEW_ACTION_LABELS,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
@@ -176,6 +177,7 @@ import {
   threadPath,
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 
@@ -526,6 +528,8 @@ describe("the phone's Messages starts a new message", () => {
     );
     expect(labelled(NEW_MESSAGE_WORDS.keepWriting)).toHaveLength(1);
     expect(labelled(NEW_MESSAGE_TITLE)).toHaveLength(0);
+    // Still New message by name, which is how Start knows not to repeat it.
+    expect(pressNames(tree!.root)).toContain(NEW_ACTION_LABELS.message);
     await act(async () =>
       keepNewMessageDraft("me", "chapter", { to: [], text: "" }),
     );

@@ -152,7 +152,7 @@ export function ShellBar({
           key={panel.screen}
           from={short || leave ? size.barRow : BAR_TALL}
           mayAsk={mayAsk}
-          main={main?.label ?? null}
+          main={main?.track ?? main?.label ?? null}
           typed={[typed, (words) => setLeft({ chapterId, words })]}
           onClose={() => setOpen((all) => all.filter((each) => each !== panel))}
           // A tab is under this page, so going there takes the page away.

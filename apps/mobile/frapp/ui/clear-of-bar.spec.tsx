@@ -169,6 +169,27 @@ describe("a field someone is typing in, over the bar", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it("goes up as the page it is on grows with it", () => {
+    act(() => {
+      tree = create(
+        <BarPlaceContext value={OPENED}>
+          <Screen>{null}</Screen>
+        </BarPlaceContext>,
+        {
+          createNodeMock: ({ type }) =>
+            (type as unknown) === "ScrollView" ? { scrollTo } : null,
+        },
+      );
+    });
+    const list = tree!.root.findByType("ScrollView" as never).props;
+    list.innerViewRef.current = content;
+    act(() => list.onContentSizeChange(390, 800));
+    scrollTo.mockClear();
+    typeIn(480);
+    act(() => list.onContentSizeChange(390, 820));
+    expect(scrollTo.mock.calls).toEqual([[{ y: 20, animated: true }]]);
+  });
+
   it("is watched on every opened page, and on no tab's own", () => {
     const scroller = (place: string | typeof OPENED) => {
       act(() => {

@@ -112,11 +112,11 @@ export function MessagesTab() {
       bar={{
         main: {
           label: draftKept ? NEW_MESSAGE_WORDS.keepWriting : NEW_MESSAGE_TITLE,
+          track: NEW_MESSAGE_TITLE,
           symbol: "compose",
           onPress: startNew,
         },
       }}
-
       refreshable
       header={<Header title={MESSAGES_PAGE_WORDS.title} />}
     >

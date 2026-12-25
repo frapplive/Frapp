@@ -217,6 +217,12 @@ describe("the phone's notifications", () => {
     // All and Unread are the page's views, and Unread says how many.
     expect(named("Unread, 1")).toBeDefined();
     expect(named(NOTIFICATIONS_WORDS.markAllRead)).toBeDefined();
+    // Once, whichever of the two is first, and never as the bar's button.
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.main?.label === NOTIFICATIONS_WORDS.markAllRead,
+      ),
+    ).toEqual([]);
   });
 
   it("draws Frapp's mark on what Frapp answered, and opens it there (#8869)", async () => {

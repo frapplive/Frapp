@@ -12,8 +12,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { commitHaptic } from "@/lib/haptics";
-import { BAR_EDGE, useMove } from "./bar-move";
-import { BAR_WORD_MAX_SCALE, Unseen } from "./bar-words";
+import { BAR_EDGE, useFade, useMove } from "./bar-move";
+import { BAR_WORD_LEAST, BAR_WORD_MAX_SCALE, Unseen } from "./bar-words";
 import { useHoverWord } from "./hover-word";
 import { pressState, pressTag } from "./press-name";
 import { useAccent } from "./provider";
@@ -60,9 +60,10 @@ export function MainButton({
   const natural = measured
     ? Math.min(lead + words.width + tail, most > 0 ? most : Infinity)
     : null;
-  const fold = useMove(
-    folds || (main?.symbol && natural !== null && natural > room) ? 1 : 0,
-  );
+  const folded =
+    folds || Boolean(main?.symbol && natural !== null && natural > room);
+  const fold = useMove(folded ? 1 : 0);
+  const wordsShow = useFade(folded ? 0 : 1);
   // Until its words are measured it is as wide as the last one was, and the
   // first is as wide as its words lay out: a button never grows from nothing.
   const [last, setLast] = useState(0);
@@ -84,7 +85,7 @@ export function MainButton({
       pointerEvents={main ? "auto" : "none"}
     >
       {main ? (
-        <Pressed main={main} fold={fold} lead={lead}>
+        <Pressed main={main} wordsShow={wordsShow} lead={lead}>
           {(width) => setWords({ of: main.label, width })}
         </Pressed>
       ) : null}
@@ -94,19 +95,19 @@ export function MainButton({
 
 function Pressed({
   main,
-  fold,
+  wordsShow,
   lead,
   children: onWords,
 }: {
   main: BarMain;
-  fold: SharedValue<number>;
+  wordsShow: SharedValue<number>;
   /** Before its symbol, or its words when it has none. */
   lead: number;
   children: (width: number) => void;
 }) {
   const accent = useAccent();
   const { anchor, show: say, node: reason } = useHoverWord();
-  const fade = useAnimatedStyle(() => ({ opacity: 1 - fold.get() }));
+  const fade = useAnimatedStyle(() => ({ opacity: wordsShow.get() }));
   const unmet = main.unmet ?? null;
   const pending = main.pending ?? false;
   const held = unmet !== null || pending;
@@ -143,6 +144,10 @@ function Pressed({
         <Animated.View style={[styles.words, fade]}>
           <Text
             numberOfLines={1}
+            // On the narrowest phone, at the largest text the bar takes, the
+            // button is a little narrower than its words.
+            adjustsFontSizeToFit
+            minimumFontScale={BAR_WORD_LEAST}
             maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
             style={[styles.word, { color: ink }]}
           >

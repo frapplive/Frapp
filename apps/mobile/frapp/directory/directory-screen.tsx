@@ -39,8 +39,10 @@ import { useChapterModules } from "../chat/chapter-modules";
 import { SchoolSection } from "../council/school-section";
 import { MEMBER_PARAM } from "../shell/places";
 import { useOpenMember } from "./member-sheet";
+import { useHoldSwipeBack } from "@/lib/back-target";
 import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "@repo/theme/phone";
+import { useAndroidBack } from "../ui/android-back";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
@@ -164,6 +166,15 @@ export function DirectoryScreen({
   // filter, or another sort, closes it.
   const [editing, setEditing] = useState(false);
   const ordering = editing && dir.order.draggable;
+  // The phone's own back leaves a mode as the bar's does: the page it would
+  // pop holds what they chose.
+  const leaveMode = ordering
+    ? () => setEditing(false)
+    : mode.on
+      ? mode.leave
+      : undefined;
+  useAndroidBack(leaveMode);
+  useHoldSwipeBack(leaveMode !== undefined);
   // A chapter with no class yet has no order view to add one in.
   const classesRead = usePledgeClasses({ enabled: dir.can.order });
   const noClasses = dir.can.order && classesRead.data?.length === 0;
@@ -290,7 +301,7 @@ export function DirectoryScreen({
       bar={
         ordering
           ? {
-              onBack: () => setEditing(false),
+              onBack: leaveMode,
               main: {
                 label: ORDER_WORDS.done,
                 symbol: "check",

@@ -113,7 +113,6 @@ export function AskThreadsScreen({ showing }: { showing: string | null }) {
   return (
     <Screen
       bar={{
-        backTo: ASK_COPY.name,
         main: {
           label: ASK_COPY.new_thread,
           symbol: "compose",

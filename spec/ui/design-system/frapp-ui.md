@@ -673,13 +673,14 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 - **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit, or to Search's symbol alone. It is never cut. Words left half typed in the panel wait on it in white, until they are sent or emptied, or the panel is closed by its X.
 - **The button** is the one thing most visits to that screen come to do, or the form's commit, for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture. Edit is the button of an event, a task or a posting with nothing else to do there; otherwise it is the first row of the page's "...".
 - **The page's own search** is typed in the bar, which rides up on the keyboard. While someone types it has the bar to itself but for the way back. With words left in it the page's button is back as its symbol, since what it does may be for what was found (Copy emails). Its X, or Android's back, empties it and puts the keyboard away. It says what it searches ("Search 26 members") where that fits, and Search where it doesn't.
-- **The way back** does what the swipe does. Cancel asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
+- **The way back** does what the swipe does. In a mode of the page (the Directory's Edit order, giving a role to several) the bar's way out and Android's back both leave the mode, and the swipe waits until it is over. Cancel asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
 - **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
 
 On a tab, reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
 On an opened page it rides on the keyboard, and the field being typed in is scrolled clear of it, so Save is never under either.
 A conversation, New message, Frapp Intelligence and an open file have a box or a header of their own, so under them it waits below the edge.
 It is one height at any text size: its words stop growing at 1.3 times.
+With Reduce Motion nothing in it slides or grows: one shape fades into the next.
 `BarHost` draws it once, over the whole stack; a screen only says what it needs (`Screen`'s `bar`). An opened page has its way back without asking, one that failed to load included.
 
 ### BarPanel

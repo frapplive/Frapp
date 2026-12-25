@@ -1,20 +1,11 @@
 import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
-  FadeIn,
   useAnimatedStyle,
   useDerivedValue,
 } from "react-native-reanimated";
 import { useKeyboardRoom } from "@/lib/keyboard";
-import {
-  color,
-  motion,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { BAR_TALL, useFloatingBarBottom } from "./bar-foot";
 import { type BarMain, MainButton } from "./bar-main";
 import {
@@ -29,12 +20,11 @@ import {
   Search,
   type SearchUse,
 } from "./bar-middle";
-import { BAR_EDGE, useMove } from "./bar-move";
+import { BAR_EDGE, swapIn, useFade, useMove } from "./bar-move";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { Glass } from "./glass";
 import { useScreenTaken } from "./layer";
 import { pressTag } from "./press-name";
-import { useUi } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
@@ -136,7 +126,6 @@ export function Bar<Key extends string>({
   screen,
   away = false,
 }: BarProps<Key>) {
-  const { reduceMotion } = useUi();
   const bottom = useFloatingBarBottom();
   const page = leave !== null;
   const one = folded || page;
@@ -156,7 +145,9 @@ export function Bar<Key extends string>({
   const row = useMove(one ? 1 : 0);
   const leads = useMove(led ? 1 : 0);
   const gone = useMove(away ? 1 : 0);
-  const lift = useKeyboardLift(page && !away);
+  const leadShows = useFade(led ? 1 : 0);
+  const placesShow = useFade(one ? 0 : 1);
+  const lift = useKeyboardLift(page && !away, screen);
   const [width, setWidth] = useState(0);
   const [use, setUse] = useState<SearchUse>(null);
   const [factNeeds, setFactNeeds] = useState(0);
@@ -189,10 +180,10 @@ export function Bar<Key extends string>({
     width: size.barControl * leads.get(),
     // Gone, it takes its gap with it, so the line starts at the bar's edge.
     marginRight: -BAR_EDGE * unled.get(),
-    opacity: leads.get(),
+    opacity: leadShows.get(),
   }));
   const under = useAnimatedStyle(() => ({
-    opacity: 1 - row.get(),
+    opacity: placesShow.get(),
     transform: [{ translateY: space[6] * row.get() }],
   }));
 
@@ -243,11 +234,7 @@ export function Bar<Key extends string>({
           <Animated.View
             // What someone types in one screen's search isn't the next one's.
             key={middle === "search" ? `search ${screen}` : middle}
-            entering={
-              reduceMotion
-                ? undefined
-                : FadeIn.duration(motion.standard.duration)
-            }
+            entering={swapIn}
             style={styles.middle}
           >
             {middle === "holds" ? (
@@ -336,9 +323,11 @@ export function Bar<Key extends string>({
 /**
  * How far the bar has risen for the keyboard, frame by frame: to a step over
  * it. A sheet, a dialog or the bar's own panel brings its own keyboard, which
- * the bar under it has nothing to do with.
+ * the bar under it has nothing to do with. Another screen in front has left
+ * those behind, so a keyboard still up is that screen's: a form opened from
+ * the panel takes it over without its going down.
  */
-function useKeyboardLift(rides: boolean) {
+function useKeyboardLift(rides: boolean, screen: string | undefined) {
   const { up, height } = useKeyboardRoom();
   const taken = useScreenTaken();
   const bottom = useFloatingBarBottom();
@@ -347,6 +336,11 @@ function useKeyboardLift(rides: boolean) {
   if (up !== wasUp) {
     setWasUp(up);
     if (up) setOwn(!taken());
+  }
+  const [over, setOver] = useState(screen);
+  if (screen !== over) {
+    setOver(screen);
+    if (up) setOwn(true);
   }
   const on = rides && own;
   return useDerivedValue(() =>

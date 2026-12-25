@@ -5,6 +5,7 @@ import {
   AccessibilityInfo,
   BackHandler,
   Keyboard,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -22,9 +23,10 @@ const palette = vi.hoisted(() => ({
   value: null as null | Record<string, string>,
 }));
 
+import { GateOpenProvider, useGateOpen } from "@repo/hooks/kept-gate";
 import { MainActionPlace, useTakeMainAction } from "@repo/hooks/main-action";
 import { backLabel, CONTROL_WORDS } from "@repo/validation";
-import { accent, color, size, space } from "@repo/theme/phone";
+import { accent, color, motion, size, space } from "@repo/theme/phone";
 import { useRouter } from "expo-router";
 import { Bar } from "@/frapp/ui/bar";
 import { BAR_TALL } from "@/frapp/ui/bar-foot";
@@ -42,8 +44,10 @@ import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { BarPanel } from "@/frapp/ui/bar-panel";
 import { Layer } from "@/frapp/ui/layer";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { pressNames } from "@/test/press-names";
+import { screenText } from "@/test/screen-text";
 import { drawnSymbol } from "@/test/symbols";
 
 const flat = (style: unknown) =>
@@ -153,8 +157,8 @@ const lifted = () => {
   return -translateY;
 };
 
-/** Draws under Reduce Motion, and says how many things moved meanwhile. */
-const movesWithLessMotion = async (draws: () => Promise<void>) => {
+/** Draws under Reduce Motion, and says how long each change meanwhile took. */
+const changesWithLessMotion = async (draws: () => Promise<void>) => {
   vi.mocked(useReducedMotion).mockReturnValue(true);
   vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
   try {
@@ -162,11 +166,18 @@ const movesWithLessMotion = async (draws: () => Promise<void>) => {
     await draws();
     vi.mocked(withTiming).mockClear();
     await draws();
-    return vi.mocked(withTiming).mock.calls.length;
+    return vi
+      .mocked(withTiming)
+      .mock.calls.map(([, config]) => config?.duration);
   } finally {
     vi.mocked(useReducedMotion).mockReturnValue(false);
     vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
   }
+};
+
+/** For them nothing slides or grows: what comes and goes fades, briefly. */
+const onlyFades = (changes: (number | undefined)[]) => {
+  expect(new Set(changes)).toEqual(new Set([motion.standard.duration]));
 };
 
 const PLACES = [
@@ -383,7 +394,7 @@ describe("the bar", () => {
     expect(line.props.accessibilityValue).toEqual({ text: "banquet" });
   });
 
-  it("moves as it folds, and only changes for someone who asked for less motion", async () => {
+  it("moves as it folds, and only fades for someone who asked for less motion", async () => {
     await bar();
     vi.mocked(withTiming).mockClear();
     await bar({ folded: true });
@@ -391,11 +402,11 @@ describe("the bar", () => {
     act(() => tree?.unmount());
     tree = undefined;
     let folded = true;
-    const moves = await movesWithLessMotion(async () => {
+    const changes = await changesWithLessMotion(async () => {
       folded = !folded;
       await bar({ folded, away: folded, current: folded ? "chat" : "profile" });
     });
-    expect(moves).toBe(0);
+    onlyFades(changes);
     expect(box("bar").height).toBe(size.barRow);
   });
 
@@ -530,6 +541,35 @@ describe("the bar over the screens", () => {
     fold();
     await host(tab("messages"));
     expect(drawn).toMatchObject({ place: "messages", folded: false });
+  });
+
+  it("stays open as a list grows under it, and folded as one bounces off its end", async () => {
+    await host(
+      <BarPlaceContext value="chat">
+        <Screen>{null}</Screen>
+      </BarPlaceContext>,
+    );
+    const at = (y: number, content: number) =>
+      act(() =>
+        tree!.root.findByType(ScrollView).props.onScroll({
+          nativeEvent: {
+            contentOffset: { y },
+            layoutMeasurement: { height: 600 },
+            contentSize: { height: content },
+          },
+        }),
+      );
+    at(0, 640);
+    // Rows come in over the ones showing, which stay where they are.
+    at(500, 1140);
+    expect(drawn!.folded).toBe(false);
+    at(0, 640);
+    // The end is 40 down, and the bounce goes past it and back.
+    at(39, 640);
+    expect(drawn!.folded).toBe(true);
+    at(120, 640);
+    at(41, 640);
+    expect(drawn!.folded).toBe(true);
   });
 
   it("has no say over a pushed screen's list", async () => {
@@ -694,6 +734,16 @@ describe("the bar on an opened page", () => {
     expect(drawnSymbol(pressable("Send back")).name).toBe("undo");
     act(() => pressable("Send back").props.onPress());
     expect(sendBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("shrinks the button's words a little before it cuts them", async () => {
+    await page({ main: { ...SAVE, label: "Take attendance" } });
+    const [word] = pressable("Take attendance").findAllByType(Text);
+    expect(word!.props).toMatchObject({
+      numberOfLines: 1,
+      adjustsFontSizeToFit: true,
+      minimumFontScale: 0.8,
+    });
   });
 
   it("gives the button's words up before a fact's, down to its symbol", async () => {
@@ -870,6 +920,31 @@ describe("the bar on an opened page", () => {
     expect(lifted()).toBeCloseTo(0);
   });
 
+  it("rides on a keyboard the panel left up for the form opened from it", async () => {
+    const keyboard = phoneKeyboard();
+    const over = (screen: string, panel: boolean) =>
+      draw(
+        <>
+          <Bar
+            line={{ words: ["Search"], label: "Search", onPress: onLine }}
+            main={SAVE}
+            leave={screen === "form" ? CANCEL : null}
+            screen={screen}
+          />
+          {panel ? (
+            <Layer onBack={vi.fn()}>
+              <Text>The panel</Text>
+            </Layer>
+          ) : null}
+        </>,
+      );
+    await over("calendar", true);
+    await keyboard.up(300);
+    expect(lifted()).toBeCloseTo(0);
+    await over("form", false);
+    expect(lifted()).toBe(300 + space[2] - size.floatingBarFoot);
+  });
+
   it("stays where it is for the keyboard on a tab", async () => {
     const keyboard = phoneKeyboard();
     await page({ leave: null });
@@ -908,20 +983,26 @@ describe("the bar on an opened page", () => {
     expect(lifted()).toBeGreaterThan(0);
   });
 
-  it("only changes for someone who asked for less motion", async () => {
+  it("fades one thing into the next, all there is for someone who asked for less motion", async () => {
     let opened = false;
-    const moves = await movesWithLessMotion(async () => {
+    const changes = await changesWithLessMotion(async () => {
       opened = !opened;
       await page(
         opened ? { leave: CANCEL, main: SAVE } : { leave: null, main: null },
       );
     });
-    expect(moves).toBe(0);
+    onlyFades(changes);
     await page({ leave: CANCEL, main: SAVE });
     expect(box("bar").height).toBe(size.barRow);
-    expect(
-      tree!.root.findAll((node) => node.props.entering !== undefined),
-    ).toEqual([]);
+    // What the bar holds fades in whatever the phone's setting.
+    const [middle] = tree!.root.findAll(
+      (node) => node.props.entering !== undefined,
+    );
+    expect(middle!.props.entering).toMatchObject({
+      animation: "FadeIn",
+      durationMs: motion.standard.duration,
+      reduceMotionMode: "never",
+    });
   });
 
   it("names Back, Cancel, each choice and the button for the record", async () => {
@@ -975,6 +1056,20 @@ describe("what a page asks of the bar", () => {
     placeholder: "Search messages",
   };
 
+  it("is drawn behind the same gate as the page that asks (#8691)", async () => {
+    const Open = () => <Text>{useGateOpen() ? "open" : "kept copy"}</Text>;
+    const behind = (open: boolean) =>
+      draw(
+        <BarHost draw={() => <Open />}>
+          <GateOpenProvider value={open}>{opened()}</GateOpenProvider>
+        </BarHost>,
+      );
+    await behind(false);
+    expect(screenText(tree!)).toContain("kept copy");
+    await behind(true);
+    expect(screenText(tree!)).not.toContain("kept copy");
+  });
+
   it("has Back without asking, which goes back", async () => {
     await host(opened());
     act(() => pressable(CONTROL_WORDS.back).props.onPress());
@@ -994,6 +1089,22 @@ describe("what a page asks of the bar", () => {
       vi.advanceTimersByTime(500);
       act(() => pressable(CONTROL_WORDS.back).props.onPress());
       expect(second).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("takes a double tap on the button as one", async () => {
+    const save = vi.fn();
+    vi.useFakeTimers();
+    try {
+      await host(opened({ main: { label: "Save", onPress: save } }));
+      act(() => pressable("Save").props.onPress());
+      act(() => pressable("Save").props.onPress());
+      expect(save).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(500);
+      act(() => pressable("Save").props.onPress());
+      expect(save).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }
@@ -1208,12 +1319,12 @@ describe("the bar's panel", () => {
     expect(withTiming).toHaveBeenCalled();
     act(() => tree?.unmount());
     tree = undefined;
-    const moves = await movesWithLessMotion(async () => {
+    const changes = await changesWithLessMotion(async () => {
       await panel("");
       settle(400);
       box("bar-panel");
     });
-    expect(moves).toBe(0);
+    expect(changes).toEqual([]);
   });
 
   it("sends what is typed, from the arrow the X becomes or the keyboard", async () => {

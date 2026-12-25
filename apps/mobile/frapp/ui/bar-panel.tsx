@@ -10,7 +10,6 @@ import {
 import Animated, {
   Easing,
   type ExitAnimationsValues,
-  FadeIn,
   ReduceMotion,
   useAnimatedStyle,
   useDerivedValue,
@@ -35,6 +34,7 @@ import {
 import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { useFloatingBarBottom } from "./bar-foot";
+import { BAR_EDGE, swapIn } from "./bar-move";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { Layer } from "./layer";
@@ -154,9 +154,7 @@ export function BarPanel({
               >
                 <Animated.View
                   style={styles.inside}
-                  entering={FadeIn.duration(motion.standard.duration).delay(
-                    motion.micro.duration,
-                  )}
+                  entering={swapIn.delay(motion.micro.duration)}
                 >
                   <EdgeTaken value>{children}</EdgeTaken>
                 </Animated.View>
@@ -212,9 +210,6 @@ export function BarPanel({
   );
 }
 
-/** The bar's own margin round a control in its row. */
-const EDGE = (size.barRow - size.barControl) / 2;
-
 const styles = StyleSheet.create({
   fill: { ...StyleSheet.absoluteFill },
   dock: {
@@ -235,8 +230,8 @@ const styles = StyleSheet.create({
     height: size.barRow,
     flexDirection: "row",
     alignItems: "center",
-    gap: EDGE,
-    paddingHorizontal: EDGE,
+    gap: BAR_EDGE,
+    paddingHorizontal: BAR_EDGE,
   },
   well: {
     flex: 1,

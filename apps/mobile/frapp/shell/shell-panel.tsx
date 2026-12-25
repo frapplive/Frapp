@@ -84,7 +84,7 @@ export function ShellPanel({
   /** The bar's height as it opened. */
   from: number;
   mayAsk: boolean;
-  /** The words on the bar's own button, which Start doesn't repeat. */
+  /** What the bar's own button does by name, which Start doesn't repeat. */
   main: string | null;
   /** What is typed, held by the bar, so leaving to check something keeps it. */
   typed: readonly [string, (words: string) => void];
