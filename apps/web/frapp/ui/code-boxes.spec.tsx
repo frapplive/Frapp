@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CodeBoxes, codeDigits } from "./code-boxes";
+import { CodeBoxes } from "./code-boxes";
 import { webMoveTimer } from "./content-ready";
 import { OnHouseProvider } from "./on-house";
 
@@ -48,6 +48,9 @@ describe("CodeBoxes", () => {
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     expect(field()).toHaveAttribute("autocomplete", "one-time-code");
     expect(field()).toHaveAttribute("inputmode", "numeric");
+    // Never see-through altogether: iOS takes no paste into a hidden field.
+    expect(field()).toHaveClass("fr:opacity-unseen", "fr:text-transparent");
+    expect(field()).not.toHaveClass("fr:opacity-hidden");
   });
 
   it("draws a box a digit, sharing the whole width", async () => {
@@ -90,7 +93,23 @@ describe("CodeBoxes", () => {
     render(<Held onComplete={done} />);
     fireEvent.change(field(), { target: { value: "Your code: 123 456" } });
     expect(done).toHaveBeenCalledWith("123456");
-    expect(codeDigits("12 34-56 78", 6)).toBe("123456");
+  });
+
+  it("types after the last digit, whichever box was pressed, and still lets all of it be selected", async () => {
+    render(<Held autoFocus />);
+    const input = field() as HTMLInputElement;
+    // React says what is selected as a press ends, so the whole press is made.
+    const press = (from: number, to: number) => {
+      fireEvent.mouseDown(input);
+      act(() => input.setSelectionRange(from, to));
+      fireEvent.mouseUp(input);
+      return [input.selectionStart, input.selectionEnd];
+    };
+    await userEvent.keyboard("482");
+    expect(press(0, 0)).toEqual([3, 3]);
+    await userEvent.keyboard("9");
+    expect(input).toHaveValue("4829");
+    expect(press(0, 4)).toEqual([0, 4]);
   });
 
   it("keeps the focus while a code is checked, and leaves out what's typed then", async () => {

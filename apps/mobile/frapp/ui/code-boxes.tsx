@@ -13,15 +13,11 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { color, motion, radius, size, space, text } from "../theme";
+import { typedCode } from "@repo/validation";
+import { color, motion, opacity, radius, size, space, text } from "../theme";
 import { phoneMoveTimer } from "./content-ready";
 import { useOnHouse } from "./on-house";
 import { useAccent, useUi } from "./provider";
-
-/** Only the digits, at most `length` of them. */
-export function codeDigits(text: string, length: number): string {
-  return text.replace(/\D/g, "").slice(0, length);
-}
 
 /**
  * What the phone's keyboard offers the code from: iOS reads Mail
@@ -134,18 +130,19 @@ export function CodeBoxes({
         keyboardType="number-pad"
         keyboardAppearance="dark"
         {...ONE_TIME_CODE_AUTOFILL}
-        maxLength={length}
         caretHidden
+        // Always after the last digit: a press on a box would put it among them.
+        selection={{ start: value.length, end: value.length }}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         onChangeText={(typed) => {
-          if (checking) return;
-          const digits = codeDigits(typed, length);
+          const code = typedCode(typed, value, length);
+          if (checking || code === null) return;
           // The last digit is what sends it, and the keyboard's keys are no
           // touches: the wait for what it opens begins here.
-          if (digits.length === length) phoneMoveTimer.press();
-          onChange(digits);
-          if (digits.length === length) onComplete?.(digits);
+          if (code.length === length) phoneMoveTimer.press();
+          onChange(code);
+          if (code.length === length) onComplete?.(code);
         }}
         style={styles.field}
       />
@@ -170,7 +167,11 @@ const styles = StyleSheet.create({
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
-  // Over the boxes and see-through, so a press lands in it and the
-  // keyboard's suggestion fills it; nothing of it is drawn.
-  field: { ...StyleSheet.absoluteFill, opacity: 0 },
+  // Over the boxes, and never `opacity: 0`: iOS lets nobody press or paste
+  // into a field it can't see.
+  field: {
+    ...StyleSheet.absoluteFill,
+    color: color.clear,
+    opacity: opacity.unseen,
+  },
 });
