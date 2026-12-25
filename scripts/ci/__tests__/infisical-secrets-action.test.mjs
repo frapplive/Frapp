@@ -168,8 +168,6 @@ describe("Infisical call sites", () => {
     // roster the cutover actually has to preserve.
     const EXPECTED = [
       ["check-migration-drift.yml", "check-drift", "prod"],
-      ["db-backup.yml", "backup-staging", "staging"],
-      ["db-backup.yml", "backup-staging-storage", "staging"],
       ["db-backup.yml", "backup-production", "prod"],
       ["db-backup.yml", "backup-production-storage", "prod"],
       ["db-backup.yml", "restore-production", "prod"],
@@ -193,9 +191,8 @@ describe("Infisical call sites", () => {
       ["app-review-seed.yml", "seed", "prod"],
       ["deploy-production.yml", "app-review-seed", "prod"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
-      // The quota watch reads both projects, in the `automation` environment,
-      // with each environment's own read-only token (#2531).
-      ["supabase-quota.yml", "quota", "staging"],
+      // The quota watch, in the `automation` environment, with a read-only
+      // token (#2531).
       ["supabase-quota.yml", "quota", "prod"],
     ];
 
@@ -221,7 +218,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 14);
+    assert.equal(actual.length, 11);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
