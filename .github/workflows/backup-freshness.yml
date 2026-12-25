@@ -1,16 +1,14 @@
 name: Backup freshness
 
-# Daily watch: each of Nightly Backup's (`db-backup.yml`) four jobs must keep
-# succeeding. Those jobs are the only copies of `frapp-prod` and
-# `frapp-staging` (Postgres and Storage) outside Supabase, and nothing inside
-# that workflow fails closed if a job stops, skips, hangs or ages out.
-# `frapp-staging` holds the owner's real chapter, so its watches are P1 like
-# production's.
+# Daily watch: each of Nightly Backup's (`db-backup.yml`) two backup jobs must
+# keep succeeding. They are the only copies of `frapp-prod` (Postgres and
+# Storage) outside Supabase, and nothing inside that workflow fails closed if a
+# job stops, skips, hangs or ages out.
 #
-# One job per backup job, each with its own alert issue, so a recovered
-# staging backup never closes production's alert. What each watch judges and
-# says lives in `scripts/ci/production-backup-freshness.mjs` (`WATCHES`), with
-# the rules in `scripts/ci/lib/backup-job-freshness.mjs`. Do not change
+# One job per backup job, each with its own alert issue, so a recovered dump
+# never closes the Storage mirror's alert. What each watch judges and says
+# lives in `scripts/ci/production-backup-freshness.mjs` (`WATCHES`), with the
+# rules in `scripts/ci/lib/backup-job-freshness.mjs`. Do not change
 # `db-backup.yml` to make this green.
 #
 # 14:15 UTC: Google Cloud Scheduler starts the backup at 06:30
@@ -20,9 +18,8 @@ name: Backup freshness
 #
 # Names no GitHub environment. A scheduled job must never wait for a person: if
 # `production` had required reviewers again, a job naming it would wait and
-# expire unrun (#1435). `staging` would hand it secrets it never uses.
-# GITHUB_TOKEN only; a PAT here could only be a repository secret (#2518). Not a
-# required PR check.
+# expire unrun (#1435). GITHUB_TOKEN only; a PAT here could only be a repository
+# secret (#2518). Not a required PR check.
 
 on:
   schedule:
@@ -47,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        watch: [dump, storage, staging-dump, staging-storage]
+        watch: [dump, storage]
     permissions:
       contents: read
       # List Nightly Backup runs and jobs.

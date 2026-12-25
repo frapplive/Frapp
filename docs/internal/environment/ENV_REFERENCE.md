@@ -11,7 +11,7 @@ App values live in Infisical. Two sets do not: the mobile `EXPO_PUBLIC_*` values
 | UI name     | **Slug**      | When it's used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Maps to                                                                                                                                  |
 | ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Development | **`dev`**     | Running the app on your machine against local Docker Supabase                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `npm run dev:stack` (API + web + landing); per-app: see [`LOCAL_DEV.md`](./LOCAL_DEV.md)                                                 |
-| Staging     | **`staging`** | The old staging. Nothing deploys it any more: only its nightly backup and the storage quota check still read this environment, until staging is deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643))                                                                                                                                                                                                                                                                                                                                       | The staging API on Cloud Run (through its Secret Manager sync), Supabase staging project                                                 |
+| Staging     | **`staging`** | Nothing. It was deleted on 2026-12-24, and the staging values listed below went with it ([#7643](https://github.com/frapplive/Frapp/issues/7643))                                                                                                                                                                                                                                                                                                                                                                                                       | Nothing                                                                                                                                  |
 | Production  | **`prod`**    | Deployed to production infra when a commit is dispatched through `deploy-production.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Vercel Production, Cloud Run production (#5228), Supabase production project                                                             |
 
 Use the slug, never the UI name: `infisical run`, a workflow's `env-slug:` and `.infisical.json` all take the slug. `npm run check:env-slugs` fails on any other.
@@ -148,21 +148,21 @@ To make the token: https://supabase.com/dashboard/account/tokens → **Generate 
 
 - `SUPABASE_ACCESS_TOKEN`: the **Read-only** preset. `supabase-quota.yml` also needs **Disk Config** and **Database** read; without one its alert reports HTTP 403.
 
-Supabase tokens expire, so note the date when you make one. Staging's current `SUPABASE_ACCESS_TOKEN` expires on 2027-09-01. Staging should be gone by then ([#7643](https://github.com/frapplive/Frapp/issues/7643)).
+Supabase tokens expire, so note the date when you make one.
 
 ### Offsite Backup Secrets
 
-The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these. Each environment's jobs read its own column. Both hold the same values, one bucket and one token (#8663), so whoever holds staging's copy can delete production's dumps. When staging is deleted, roll the token and set the new one in `prod` only.
+The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these. Staging's Infisical environment held this same token until it was deleted on 2026-12-24 (#8663), so roll the token and set the new one in `prod`.
 
-| Variable | `staging`, `prod` | What it is |
+| Variable | `prod` | What it is |
 | --- | --- | --- |
-| `BACKUP_S3_ENDPOINT` | set, the same | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
-| `BACKUP_S3_BUCKET` | set, the same | The private backup bucket's name alone, with no `s3://` |
-| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set, the same | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
+| `BACKUP_S3_ENDPOINT` | set | Cloudflare dashboard → R2 → Account Details → the S3 API address, with no trailing slash and no bucket name |
+| `BACKUP_S3_BUCKET` | set | The private backup bucket's name alone, with no `s3://` |
+| `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | set | An R2 API token with Object Read & Write on that one bucket. The secret is shown once |
 | `BACKUP_S3_REGION` | optional | Default `auto` |
 | `BACKUP_RETENTION_DAYS` | optional | Default 30 |
 
-After you change an environment's bucket, run **Nightly Backup** once with `storage_new_destination` set to that environment. Without it the next Storage run refuses. Restoring: `frapp-internal/database/backups.mdx` § Backups: what exists.
+After you change the bucket, run **Nightly Backup** once with `storage_new_destination` ticked. Without it the next Storage run refuses. Restoring: `frapp-internal/database/backups.mdx` § Backups: what exists.
 
 ---
 

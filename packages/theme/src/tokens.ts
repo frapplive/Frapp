@@ -1325,6 +1325,12 @@ export const opacity = {
   /** Where a layer that fades in starts from. */
   hidden: 0,
   /**
+   * The field over an emailed code's boxes: too faint to see, and still there
+   * to iOS, which takes no press or paste for anything under 0.01 (0.01 itself
+   * is rounded under it).
+   */
+  unseen: 0.02,
+  /**
    * Drawn in full: what a control hidden at rest comes back to under the
    * pointer or on focus (a sortable row's "...", #7283).
    */

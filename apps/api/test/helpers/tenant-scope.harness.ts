@@ -282,20 +282,6 @@ function readColumn(row: Row, column: string): unknown {
   return current;
 }
 
-/**
- * A stand-in for `.textSearch()`: every whitespace-separated term of the query
- * appears, case-insensitively, in the seeded column value. No stemming, no
- * parse modes, no negation — enough for a tenancy spec whose twins carry the
- * same text, where the only question is which chapter's row comes back. What
- * a real `websearch` query matches belongs to the live-PostgREST suite.
- */
-function matchesTextSearch(value: unknown, query: string): boolean {
-  if (typeof value !== 'string') return false;
-  const haystack = value.toLowerCase();
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-  return terms.length > 0 && terms.every((term) => haystack.includes(term));
-}
-
 function compare(a: unknown, b: unknown): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return String(a).localeCompare(String(b));
@@ -428,8 +414,6 @@ function applyFilter(row: Row, filter: Filter): boolean {
         Array.isArray(actual) &&
         (expected as unknown[]).some((item) => actual.includes(item))
       );
-    case 'fts':
-      return matchesTextSearch(actual, String(expected));
     default:
       throw new Error(
         `tenant-scope harness: unsupported PostgREST operator "${filter.op}" on ` +
@@ -890,9 +874,6 @@ export function createTenantHarness(
       ilike: jest.fn((c: string, v: unknown) => addFilter('ilike', c, v)),
       contains: jest.fn((c: string, v: unknown) => addFilter('contains', c, v)),
       overlaps: jest.fn((c: string, v: unknown) => addFilter('overlaps', c, v)),
-      textSearch: jest.fn((c: string, query: string) =>
-        addFilter('fts', c, query),
-      ),
       filter: jest.fn((c: string, op: string, v: unknown) =>
         addFilter(op, c, v),
       ),

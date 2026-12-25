@@ -57,7 +57,7 @@ The API reads the database with a key that skips row-level security, so a reposi
 - A chapter filter inside `.or()` doesn't count. A call that runs no query fails.
 - Some methods take only a row id and trust their caller. Assert that they are unscoped, name the service that checks the chapter, and cover the route in `apps/api/test/cross-tenant-isolation.e2e-spec.ts`.
 - When you teach the harness something new, add a case to `tenant-scope.harness.spec.ts`.
-- The harness ignores column lists and only imitates text search. Prove those in the integration suite.
+- The harness ignores column lists. Prove those in the integration suite.
 
 ## 5. CI parity (lint and API test jobs)
 

@@ -386,6 +386,7 @@
 
   /* Opacity */
   --opacity-hidden: 0;
+  --opacity-unseen: 0.02;
   --opacity-shown: 1;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;

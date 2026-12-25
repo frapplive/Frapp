@@ -6,7 +6,7 @@ import { withSequence } from "react-native-reanimated";
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { color } from "../theme";
-import { codeDigits, CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
+import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
 import { OnHouseProvider } from "./on-house";
 import { FrappUi } from "./provider";
 
@@ -63,11 +63,29 @@ describe("an emailed code, a box for each digit", () => {
     });
   });
 
+  it("is there to iOS, which passes over a field too faint to press, and draws nothing", () => {
+    draw();
+    const style = StyleSheet.flatten(field().props.style);
+    // iOS keeps opacity in 32 bits, where 0.01 is a hair under its own floor.
+    expect(Math.fround(style.opacity)).toBeGreaterThanOrEqual(0.01);
+    expect(style.opacity).toBeLessThanOrEqual(0.02);
+    expect(style.color).toBe(color.clear);
+  });
+
+  it("types after the last digit, whichever box was pressed", () => {
+    draw({ value: "48" });
+    expect(field().props.selection).toEqual({ start: 2, end: 2 });
+  });
+
   it("takes the digits out of whatever was pasted, and no more than it holds", () => {
     draw();
+    // Cut to six by the field itself, "Your code: 482 913" would hold no digit.
+    expect(field().props.maxLength).toBeUndefined();
     act(() => field().props.onChangeText("Your code: 482 913 7"));
     expect(onChange).toHaveBeenCalledWith("482913");
-    expect(codeDigits("no digits", 6)).toBe("");
+    draw({ value: "48" });
+    act(() => field().props.onChangeText("48Your code: 482 913"));
+    expect(onChange).toHaveBeenLastCalledWith("482913");
   });
 
   it("edges a filled box in Frapp's gold, and the next one in the text's colour", () => {
@@ -114,6 +132,11 @@ describe("an emailed code, a box for each digit", () => {
     draw({ value: "482913", checking: true, onComplete });
     act(() => field().props.onChangeText("48291"));
     expect(onChange).not.toHaveBeenCalled();
+    // A seventh digit is not the code again.
+    draw({ value: "482913", onComplete });
+    act(() => field().props.onChangeText("4829137"));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledOnce();
   });
 
   it("shakes once for each wrong code, and not at all with Reduce Motion", async () => {

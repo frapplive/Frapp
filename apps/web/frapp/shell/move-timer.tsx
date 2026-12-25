@@ -13,12 +13,16 @@ import { isTextEntry } from "../ui/text-entry";
 
 /**
  * Keys that can move: Enter and Space on a control (not typed into a
- * field), and a shortcut with a modifier other than Shift.
+ * field), Enter in one line of text, which sends it (a password, a page found
+ * by its name), and a shortcut with a modifier other than Shift.
  */
 export function isMovingKey(event: KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) return true;
   if (event.key !== "Enter" && event.key !== " ") return false;
-  return !isTextEntry(event.target);
+  return (
+    !isTextEntry(event.target) ||
+    (event.key === "Enter" && event.target instanceof HTMLInputElement)
+  );
 }
 
 /**
