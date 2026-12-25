@@ -1,13 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import {
   CALENDAR_WORDS,
   calendarTaskOpenId,
+  dayRuns,
+  eventTicket,
+  eventTicketLabel,
   nothingOnSchedule,
   useCalendarSchedule,
   useMemberDisplayNames,
   type CalendarData,
+  type EventRow,
   type ScheduleDay,
   type ScheduleOverdue,
   type ScheduleRow,
@@ -16,7 +21,7 @@ import {
 import { localIsoDate } from "@repo/formatting";
 import { calendarTaskMenuTarget } from "@repo/hooks/calendar-tasks";
 import { moreLabel } from "@repo/validation";
-import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { Ticket } from "@repo/ui/web/ticket";
 import { useEventMenu } from "../events/event-menu";
 import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
 import {
@@ -25,20 +30,15 @@ import {
   useTaskPanel,
   useTaskPanelHref,
 } from "./calendar-panel";
+import { cn } from "../ui/cn";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FactSymbol } from "../ui/fact-symbol";
-import {
-  DayGroup,
-  DayList,
-  DaySection,
-  TaskCircle,
-  TimeRow,
-} from "../ui/day-list";
+import { DayList, DaySection, TaskCircle } from "../ui/day-list";
 import { Face } from "../ui/face";
-import { Group } from "../ui/row";
+import { FOCUS_CLASS } from "../ui/focus";
+import { ContextMenu } from "../ui/menu";
+import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
 import { S } from "../ui/symbol";
 
 /**
@@ -71,45 +71,6 @@ export function ScheduleDayView({
   menu: ReturnType<typeof useEventMenu>;
 }) {
   const names = useMemberDisplayNames();
-  const openEventId = useEventPanel();
-  const eventHref = useEventPanelHref();
-
-  const rowOf = (row: ScheduleRow) => {
-    if (row.kind === "event") {
-      return (
-        <TimeRow
-          key={row.key}
-          time={row.time}
-          color={row.color}
-          title={row.event.name}
-          meta={row.meta}
-          href={eventHref(row.event)}
-          current={row.event.id === openEventId}
-          // A council's event is the council's to change, so it has no menu.
-          menu={
-            row.event.council ? undefined : () => menu.entriesFor(row.event)
-          }
-          menuLabel={moreLabel(row.event.name)}
-          outline={row.now}
-          outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
-          trailing={
-            row.mark ? (
-              <StatusSymbol status={row.mark.status} word={row.mark.word} />
-            ) : row.required ? (
-              // A fact, not a control (#7897): its word on hover.
-              <FactSymbol
-                icon={<S.attendance />}
-                word={EVENT_PAGE_WORDS.facts.required}
-              />
-            ) : undefined
-          }
-        />
-      );
-    }
-    if (row.kind === "task") return <ScheduleTaskRow key={row.key} row={row} />;
-    return null;
-  };
-
   const birthdays = entry.rows.filter((row) => row.kind === "birthday");
   const rows = entry.rows.filter((row) => row.kind !== "birthday");
 
@@ -137,22 +98,42 @@ export function ScheduleDayView({
 
   const content =
     rows.length > 0 || overdue ? (
-      <DayGroup>
+      <div className="fr:flex fr:flex-col fr:gap-2.5">
         {overdue ? (
-          <TimeRow
-            title={CALENDAR_WORDS.overdue(overdue.count)}
-            meta={overdue.line}
-            onOpen={onOverdue}
-            trailing={
-              <S.open
-                aria-hidden="true"
-                className="fr:size-icon fr:text-text-muted"
-              />
-            }
-          />
+          <Group>
+            <Row
+              title={CALENDAR_WORDS.overdue(overdue.count)}
+              meta={overdue.line}
+              onOpen={onOverdue}
+              trailing={
+                <S.open
+                  aria-hidden="true"
+                  className="fr:size-icon fr:text-text-muted"
+                />
+              }
+            />
+          </Group>
         ) : null}
-        {rows.map(rowOf)}
-      </DayGroup>
+        {dayRuns(rows).map((run) =>
+          run.tickets ? (
+            <div
+              key={run.rows[0]!.key}
+              role="list"
+              className="fr:flex fr:flex-col fr:gap-2.5"
+            >
+              {run.rows.map((row) => (
+                <EventTicket key={row.key} row={row} menu={menu} />
+              ))}
+            </div>
+          ) : (
+            <Group key={run.rows[0]!.key}>
+              {run.rows.map((row) => (
+                <ScheduleTaskRow key={row.key} row={row} />
+              ))}
+            </Group>
+          ),
+        )}
+      </div>
     ) : birthdays.length === 0 ? (
       empty !== undefined && !waiting ? (
         empty
@@ -254,6 +235,48 @@ export function ScheduleView({
 }
 
 /**
+ * An event's ticket: a link to the event beside the list, and its right click
+ * the event's own menu (#7897). The phone's twin is in its own
+ * `schedule-view.tsx`.
+ */
+function EventTicket({
+  row,
+  menu,
+}: {
+  row: EventRow;
+  menu: ReturnType<typeof useEventMenu>;
+}) {
+  const current = row.event.id === useEventPanel();
+  const href = useEventPanelHref()(row.event);
+  const ticket = (
+    <div role="listitem" aria-current={current ? "true" : undefined}>
+      <Link
+        href={href}
+        aria-label={eventTicketLabel(row)}
+        className={cn(
+          "fr:block fr:rounded-control fr:no-underline fr:transition-opacity fr:active:opacity-pressed",
+          current && "fr:ring-2 fr:ring-text",
+          FOCUS_CLASS,
+        )}
+      >
+        <Ticket {...eventTicket(row)} />
+      </Link>
+    </div>
+  );
+  // A council's event is the council's to change, so it has no menu.
+  return row.event.council ? (
+    ticket
+  ) : (
+    <ContextMenu
+      entries={() => menu.entriesFor(row.event)}
+      label={moreLabel(row.event.name)}
+    >
+      {ticket}
+    </ContextMenu>
+  );
+}
+
+/**
  * A Schedule task row. Its right click is the task's menu (#8003), as on
  * Calendar's Tasks; a row of one group's copies acts on every copy, and a
  * row that merged copies of different tasks has none
@@ -274,7 +297,7 @@ function ScheduleTaskRow({
     group: target?.group ?? false,
   });
   return (
-    <TimeRow
+    <Row
       lead={
         <TaskCircle overdue={row.due === "late"} today={row.due === "today"} />
       }

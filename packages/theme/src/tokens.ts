@@ -719,6 +719,21 @@ export const size = {
   dayColumn: 176,
   timeColumn: 72,
   /**
+   * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
+   * stub, the strip it tears along, whose half is the bite out of each edge,
+   * and the thing drawn in its corner. `Next` is the one coming up, which is
+   * bigger, and `Tall` holds a title of two lines over its picture.
+   */
+  ticket: 88,
+  ticketNext: 148,
+  ticketNextTall: 176,
+  ticketStub: 76,
+  ticketStubNext: 96,
+  ticketTear: 16,
+  ticketTearNext: 20,
+  ticketPicture: 78,
+  ticketPictureNext: 98,
+  /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
    * the office, the pledge class, and the graduation year. The name takes
    * what's left. Alumni have the year, their city, company and email (#8922).
@@ -729,7 +744,7 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
-  /** The event type's colour down an event row's edge, and a month chip's. */
+  /** The event type's colour down a month chip's edge. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */
   monthCell: 128,
@@ -856,6 +871,13 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /** A ticket: a long name fits on one line from here. */
+  ticketWide: 560,
+  /**
+   * A list of days: each day's name stands beside its rows from here, and over
+   * them in a narrower pane, where a ticket needs the whole width.
+   */
+  dayBeside: 480,
 } as const;
 
 /**
@@ -1012,6 +1034,9 @@ export const type = {
   displaySmall: { size: 24, lineHeight: 30, weight: "light", tracking: -0.015 },
   /** The lead row of a page (what is on now, what is next), and a dialog's title. */
   heading: { size: 22, lineHeight: 28, weight: "semibold", tracking: -0.01 },
+  /** The hour on a ticket's stub, and on the stub of the one coming up. */
+  hour: { size: 24, lineHeight: 26, weight: "bold", tracking: -0.045 },
+  hourLarge: { size: 36, lineHeight: 40, weight: "bold", tracking: -0.045 },
   /** A file's or a card's name, a figure. */
   title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },
   /** A row's title on the phone. */
@@ -1342,6 +1367,8 @@ export const opacity = {
    * (#6680).
    */
   away: 0.55,
+  /** The thing drawn on a card whose time has passed. */
+  over: 0.7,
   /**
    * A link or a symbol under a finger: the phone's answer to a press where
    * there is no fill to change.

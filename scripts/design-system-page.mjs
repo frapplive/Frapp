@@ -340,6 +340,8 @@ const KNOWN_GROUPS = [
   "typingDots",
   "emptyPiece",
 ];
+/** The `size` keys the page lists as Paper: a ticket's own sizes. */
+const isPaperSize = (key) => /^ticket/.test(key);
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,
@@ -637,7 +639,8 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
       })),
     },
     // Sizes outgrew one family (the type shows at most 60 tokens in one), so
-    // the window's, panes' and floating layers' widths are their own.
+    // the window's, panes' and floating layers' widths are their own, and so
+    // are the sizes of things cut from paper.
     size: {
       tokens: family(
         "size",
@@ -645,8 +648,11 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
         "--spacing",
         px,
         "size",
-        (key) => !LAYOUT_SIZES.has(key),
+        (key) => !LAYOUT_SIZES.has(key) && !isPaperSize(key),
       ),
+    },
+    paper: {
+      tokens: family("size", "size", "--spacing", px, "size", isPaperSize),
     },
     // The widths a pane measures itself against (#7573) sit with the layout.
     layout: {

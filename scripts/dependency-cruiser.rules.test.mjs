@@ -493,14 +493,14 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
 // a new-tree file that imports every subpath it exports, so the fence is
 // pinned to the paths those really resolve to: all fenced, but for the token
 // modules once #6444 adds them, the symbol register (#7952), the role tints
-// (#8176), the empty screens' pictures (#9088) and the phone's own styles.
+// (#8176), Frapp's pictures (#9088) and the phone's own styles.
 test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the modules it opens by name", () => {
   const themeDir = path.join(REPO_ROOT, "packages/theme");
   const { exports } = JSON.parse(
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
   const OPEN =
-    /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts|empty-art\/index\.ts|phone\/(index|density)\.ts)$/;
+    /^\.\/src\/((tokens|ink|paper)\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts|art\/(draw|empty\/index|pictures\/index)\.ts|phone\/(index|density)\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),

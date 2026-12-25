@@ -1,7 +1,9 @@
+import type { paper, ticket, TicketColour, turn } from "@repo/theme/paper";
 import type {
   color,
   eventTypeColor,
   FontWeightToken,
+  opacity,
   radius,
   size,
   space,
@@ -27,7 +29,13 @@ import type {
  */
 
 export type Colour =
-  keyof typeof color | `event.${keyof typeof eventTypeColor}`;
+  | keyof typeof color
+  | `event.${keyof typeof eventTypeColor}`
+  | `paper.${keyof typeof paper}`
+  | `ticket.${TicketColour}`
+  | `ticketStub.${TicketColour}`;
+/** What a part is cut from: a color that falls away from its lit side. */
+export type Paper = "sheet" | `ticket.${keyof typeof ticket}`;
 export type Space = keyof typeof space;
 /** A size by name, a step of the spacing scale, or the whole width there is. */
 export type Length = keyof typeof size | Space | "full";
@@ -38,17 +46,40 @@ export type Style = {
   top?: Space;
   bottom?: Space;
   left?: Space;
+  right?: Space;
+  flexDirection?: "row";
+  /** Takes what room is left. */
+  flex?: 1;
+  alignItems?: "center";
+  alignSelf?: "flex-start";
+  justifyContent?: "center" | "flex-start";
+  gap?: Space;
   marginTop?: Space;
   paddingVertical?: Space;
   paddingLeft?: Space;
-  paddingRight?: Space;
+  /** A size by name keeps words clear of what is drawn beside them. */
+  paddingRight?: Length;
   width?: Length;
   maxWidth?: Length;
+  height?: Length;
+  minHeight?: Length;
   backgroundColor?: Colour;
+  paper?: Paper;
+  /** A shape of a drawing, or its line. */
+  fill?: Colour;
+  stroke?: Colour;
   borderColor?: Colour;
-  /** The thinnest line a screen draws: 1px on web, a hairline on the phone. */
-  borderWidth?: "hair";
+  /** `hair` is the thinnest line a screen draws; `ink` is one drawn by hand. */
+  borderWidth?: "hair" | "ink";
   borderRadius?: Radius;
+  /** The corners of one side, for a part that meets another. */
+  borderTopLeftRadius?: Radius;
+  borderBottomLeftRadius?: Radius;
+  borderTopRightRadius?: Radius;
+  borderBottomRightRadius?: Radius;
+  /** Laid by hand, a little off square. */
+  rotate?: keyof typeof turn;
+  opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */
   text?: TypeRoleName;
@@ -88,9 +119,16 @@ export function look<
   return it;
 }
 
-/** Whether a part holds words, which each side lays out as words. */
-export const isWords = (it: Look, part: string) =>
-  rulesOf(it, part).some(({ style }) => style.text !== undefined);
+/**
+ * What a part is, by any of its rules: a box, which lays out its children as a
+ * view does, words, or a shape inside a drawing, which lays out nothing.
+ */
+export const kindOf = (it: Look, part: string): "box" | "words" | "shape" => {
+  const says = (key: "text" | "fill" | "stroke") =>
+    rulesOf(it, part).some(({ style }) => style[key] !== undefined);
+  if (says("text")) return "words";
+  return says("fill") || says("stroke") ? "shape" : "box";
+};
 
 /** One style, and the option it is for; no option is the part's own. */
 export type Rule = {

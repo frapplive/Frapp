@@ -8,6 +8,8 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Ticket } from "@repo/ui/phone/ticket";
+import { ticketStates } from "@repo/ui/states/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
 import { Button, IconButton, NewButton } from "../ui/button";
@@ -170,11 +172,7 @@ export function Controls({
             pending
             onPress={() => undefined}
           />
-          <Button
-            label="Sending back"
-            pending
-            onPress={() => undefined}
-          />
+          <Button label="Sending back" pending onPress={() => undefined} />
         </Line>
         <Note>Greyed until it can be done: a press says why</Note>
         <Line>
@@ -471,6 +469,16 @@ export function Lists({ say }: { say: Say }) {
   ];
   return (
     <>
+      <Section title="Ticket">
+        <Stack>
+          {Object.entries(ticketStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Ticket {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
       <Section title="Section header">
         <SectionHeader
           title="People"
@@ -1318,11 +1326,7 @@ export function Layers({ say }: { say: Say }) {
             lead="close"
             onLead={() => setAsking(true)}
             action={
-              <Button
-                variant="main"
-                label="Save"
-                onPress={() => say("Save")}
-              />
+              <Button variant="main" label="Save" onPress={() => say("Save")} />
             }
           />
           <View style={styles.rule} />
@@ -1438,10 +1442,7 @@ export function Layers({ say }: { say: Say }) {
         line="They lose their roles and their place in every channel."
         actions={
           <>
-            <Button
-              label="Keep them"
-              onPress={() => setAsking(false)}
-            />
+            <Button label="Keep them" onPress={() => setAsking(false)} />
             <Button
               variant="danger"
               label="Remove"
@@ -1463,6 +1464,7 @@ const styles = StyleSheet.create({
     gap: space[2],
     paddingHorizontal: size.screenInset,
   },
+  ticket: { gap: space[1] },
   glassCell: { flex: 1, gap: space[1] },
   glassSample: {
     height: size.floatingBar,
