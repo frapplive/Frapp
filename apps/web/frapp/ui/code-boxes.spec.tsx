@@ -86,14 +86,18 @@ describe("CodeBoxes", () => {
   it("types after the last digit, whichever box was pressed, and still lets all of it be selected", async () => {
     render(<Held autoFocus />);
     const input = field() as HTMLInputElement;
+    // React says what is selected as a press ends, so the whole press is made.
+    const press = (from: number, to: number) => {
+      fireEvent.mouseDown(input);
+      act(() => input.setSelectionRange(from, to));
+      fireEvent.mouseUp(input);
+      return [input.selectionStart, input.selectionEnd];
+    };
     await userEvent.keyboard("482");
-    act(() => input.setSelectionRange(0, 0));
-    fireEvent.select(input);
+    expect(press(0, 0)).toEqual([3, 3]);
     await userEvent.keyboard("9");
     expect(input).toHaveValue("4829");
-    act(() => input.setSelectionRange(0, 4));
-    fireEvent.select(input);
-    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+    expect(press(0, 4)).toEqual([0, 4]);
   });
 
   it("keeps the focus while a code is checked, and leaves out what's typed then", async () => {
