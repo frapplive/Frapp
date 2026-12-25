@@ -32,6 +32,12 @@ import { PHONE_WORDS } from "./words";
 /** How far below the edge the bar waits, so none of its shadow shows. */
 const BAR_SHADOW = space[10];
 
+/**
+ * A place's share of the row: some room of its own, and more for a longer
+ * word, so "Notifications" is whole on the narrowest phone.
+ */
+const placeShare = ({ label }: BarPlace) => 12 + label.length;
+
 /** The most of the bar the screen's own button takes, whatever it says. */
 const MAIN_SHARE = 0.62;
 
@@ -280,7 +286,7 @@ export function Bar<Key extends string>({
         >
           <Lens
             at={places.findIndex((place) => place.key === current)}
-            of={places.length}
+            shares={places.map(placeShare)}
             width={width}
           />
           {places.map((place) => {
@@ -300,6 +306,7 @@ export function Bar<Key extends string>({
                 onPressIn={() => onPlacePressIn?.(place.key)}
                 style={({ pressed }) => [
                   styles.place,
+                  { flexGrow: placeShare(place) },
                   pressed && !on && styles.placePressed,
                 ]}
               >
@@ -349,17 +356,29 @@ function useKeyboardLift(rides: boolean, screen: string | undefined) {
 }
 
 /** The grey lens under the place someone is in. It slides from one to the next. */
-function Lens({ at, of, width }: { at: number; of: number; width: number }) {
-  const slot = of > 0 ? (width - space[1] * 2) / of : 0;
-  const x = useMove(Math.max(at, 0) * slot);
+function Lens({
+  at,
+  shares,
+  width,
+}: {
+  at: number;
+  shares: readonly number[];
+  width: number;
+}) {
+  const all = shares.reduce((sum, share) => sum + share, 0);
+  const each = all > 0 ? (width - space[1] * 2) / all : 0;
+  const before = shares.slice(0, Math.max(at, 0));
+  const x = useMove(before.reduce((sum, share) => sum + share, 0) * each);
+  const wide = useMove((shares[at] ?? 0) * each, false);
   const slide = useAnimatedStyle(() => ({
+    width: wide.get(),
     transform: [{ translateX: x.get() }],
   }));
-  if (at < 0 || slot <= 0) return null;
+  if (at < 0 || each <= 0) return null;
   return (
     <Animated.View
       pointerEvents="none"
-      style={[styles.lens, { width: slot }, slide]}
+      style={[styles.lens, slide]}
       testID="bar-lens"
     />
   );
@@ -440,7 +459,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.held,
   },
   place: {
-    flex: 1,
+    flexBasis: 0,
     height: size.tab,
     alignItems: "center",
     justifyContent: "center",

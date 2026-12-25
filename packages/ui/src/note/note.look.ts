@@ -67,6 +67,8 @@ export const noteLook = look({
         justifyContent: "center",
         color: "paper.stampRust",
       },
+      // The box's width, so the words of a column of notes line up.
+      when: { size: { small: { width: 5 } } },
     },
     box: {
       base: { width: 7, height: 7 },

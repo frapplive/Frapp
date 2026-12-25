@@ -40,7 +40,7 @@ export function Note(props: NoteProps) {
           </Svg>
         </View>
       ) : lead ? (
-        <View {...ui("lead")}>{lead}</View>
+        <View {...ui("lead", { size })}>{lead}</View>
       ) : null}
       <View {...ui("words", { size, state })}>
         <Text

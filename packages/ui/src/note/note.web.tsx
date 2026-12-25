@@ -36,7 +36,7 @@ export function Note(props: NoteProps) {
           </svg>
         </span>
       ) : lead ? (
-        <span className={uiClass("lead")}>{lead}</span>
+        <span className={uiClass("lead", { size })}>{lead}</span>
       ) : null}
       <span className={uiClass("words", { size, state })}>
         <span

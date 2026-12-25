@@ -66,6 +66,9 @@
     justify-content: center;
     color: var(--fr-color-paper-stamp-rust);
   }
+  .ui-note-lead:where(.ui-note-lead--size-small) {
+    width: var(--fr-spacing-5);
+  }
   .ui-note-box {
     position: relative;
     display: flex;
