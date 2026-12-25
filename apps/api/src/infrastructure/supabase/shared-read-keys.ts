@@ -72,6 +72,11 @@ export const sharedReadKeys = {
   message: (messageId: string) => `chat_messages:id:${messageId}`,
   newestMessages: (channelId: string, limit: number) =>
     `chat_messages:newest:${channelId}:${limit}`,
+  importantMessages: (channelId: string, limit: number) =>
+    `chat_messages:important:${channelId}:${limit}`,
+  /** Covers message ids. */
+  importantSeen: (chapterId: string, userId: string) =>
+    `chat_message_important_seen:${chapterId}:${userId}`,
   messageActions: 'message_rows:actions',
   messageAttachments: (channelId: string) =>
     `message_rows:attachments:${channelId}`,
