@@ -17,6 +17,9 @@
 --    answer came through the API, which stays up about 15 minutes after a
 --    request, past the 5 the sweep waits. Everything else in the function is
 --    as it was.
+--
+-- To undo: drop the index, and run the `api_work_due` in
+-- 20261224065903_role_included_in.sql again. No row is changed.
 
 create index if not exists idx_chat_messages_unended_find_time
   on public.chat_messages (id)
