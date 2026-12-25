@@ -60,7 +60,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - Chat backgrounds stay behind messages, though no board draws them (2026-12-03).
 - Threads are listed under their channel. There is no Threads list (2026-12-17).
-- Officers edit a channel's details in place (2026-12-13). On the phone they are a screen of their own, opened from the channel's title or its More, which replaces the Members symbol on R6Phones (2026-12-14).
+- Officers edit a channel's details in place (2026-12-13). On the phone they are a screen of their own, opened from the channel's title or its More, which replaces the Members symbol on R6Phones (2026-12-14). Changed in #9145: on the phone the channel's name opens one menu, and its details are a row in it.
 
 ### Directory, Profile and Settings
 
@@ -83,7 +83,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - The working steps fold to one line above the answer, "Thought for 12 seconds" (2026-11-29).
 - History is a small button beside new conversation, not a switch (2026-11-30).
-  Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
+  Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Changed again in #9145: on the phone both are rows in the menu that Frapp Intelligence's name opens. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
 - An answer's sources fold into a count under it, which replaces the chips on R11Answer (2026-12-15).
 - Ask opens beside the page, with Full page to widen it (2026-12-15).
   Changed in #8548 by Paul, 2026-12-22: Full page is gone ("full page is not right for this"). On the web New, a thread and All threads all open in the panel beside the page.

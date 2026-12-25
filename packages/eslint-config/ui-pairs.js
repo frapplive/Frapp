@@ -48,15 +48,16 @@ export const UI_PAIRS = [
       /** What the glyph map exports, for the rule's message. */
       glyphMapName: "COMPOSER_GLYPH",
       /** The icon set's names for the anatomy's glyphs (`COMPOSER_GLYPH`). */
-      icons: ["ArrowUp", "Camera", "Check", "Mic", "Plus", "X"],
+      icons: ["ArrowUp", "Check", "Mic", "Plus", "X"],
     },
     phone: {
       shells: [
         "apps/mobile/frapp/chat/composer.tsx",
         "apps/mobile/frapp/chat/composer-box.tsx",
-        "apps/mobile/frapp/chat/composer-field.tsx",
         "apps/mobile/frapp/chat/composer-strips.tsx",
         "apps/mobile/frapp/chat/composer-tools.tsx",
+        "apps/mobile/frapp/ui/drop-foot.tsx",
+        "apps/mobile/frapp/ui/drop-words.tsx",
         "apps/mobile/frapp/ui/send-button.tsx",
         "apps/mobile/frapp/chat/composer-uploads.tsx",
         "apps/mobile/frapp/chat/composer-gif.tsx",
@@ -64,7 +65,7 @@ export const UI_PAIRS = [
       ],
       contract: "apps/mobile/frapp/chat/composer.spec.tsx",
       /** The anatomy's glyphs as the phone's `Symbol` names them (`composerAnatomy.glyph`). */
-      glyphs: ["camera", "check", "close", "mic", "plus", "send"],
+      glyphs: ["check", "close", "mic", "plus", "send"],
     },
   },
 ];

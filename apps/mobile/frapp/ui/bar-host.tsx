@@ -22,6 +22,7 @@ import { BarInPlace } from "./bar-in-place";
 import type { BarMain } from "./bar-main";
 import type { BarFact, BarOption, BarSearch } from "./bar-middle";
 import { useInFront } from "./in-front";
+import { useOnePress } from "./one-press";
 
 /** What the screen in front asks of the bar, as the bar hears it. */
 type BarSays = {
@@ -87,24 +88,6 @@ const FOLD_AFTER = 32;
 /** How far back up before it opens again. */
 const UNFOLD_AFTER = 16;
 
-/** About how long one page takes to give way to the next (ms). */
-const PAGE_MOVES = 400;
-
-/**
- * One press at a time: Back and the button stay under the thumb while the
- * page changes, so the second tap of a double would be the next page's.
- */
-function oneAtATime() {
-  let last = -Infinity;
-  return <Args extends unknown[]>(press: (...args: Args) => void) =>
-    (...args: Args) => {
-      const now = Date.now();
-      if (now - last < PAGE_MOVES) return;
-      last = now;
-      press(...args);
-    };
-}
-
 /**
  * Holds the phone's one bar over every screen (#9140), so it stays where it
  * is while the screens change under it: each screen says what it needs of
@@ -124,7 +107,7 @@ export function BarHost({
   const [folded, setFolded] = useState(false);
   const run = useRef(0);
   const [held] = useState(heldStore);
-  const [once] = useState(oneAtATime);
+  const once = useOnePress();
   const host = useMemo<Host>(
     () => ({
       held,

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   Keyboard,
   Pressable,
@@ -20,7 +20,8 @@ import {
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
 import { editMentionPicks } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
+import { BAR_EDGE } from "../ui/bar-move";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
@@ -47,7 +48,7 @@ type Step =
 
 /**
  * What the member has scheduled here (R15Messages, #4956), web's
- * `ScheduledLine`: a line over the box while there is any, "2 scheduled
+ * `ScheduledLine`: hands the page's foot (`children`) a line over the words while there is any, "2 scheduled
  * messages · next tomorrow at 9:00 AM" with how many didn't send, which
  * opens the list in a sheet. Each row is its time and its words on one
  * line, or, for one that didn't send, why, in the bad colour; a press opens
@@ -57,14 +58,17 @@ type Step =
  * With `threadRootId`, over a thread's reply box, only that thread's
  * (#5005). The line shows wherever the member reads the conversation, even
  * where they can't post now, so what they scheduled before can still be
- * changed or deleted.
+ * changed or deleted. The sheets stand beside the foot, so one being
+ * written in outlives the box under it giving way to a timeout.
  */
-export function ScheduledLine({
+export function Scheduled({
   channelId,
   threadRootId = null,
+  children,
 }: {
   channelId: string;
   threadRootId?: string | null;
+  children: (line: ReactNode) => ReactNode;
 }) {
   const { rows, now, line, sendNow, sending, remove, removing } =
     useScheduledLine(channelId, threadRootId, TOASTS);
@@ -104,8 +108,8 @@ export function ScheduledLine({
 
   return (
     <>
-      {line ? (
-        <View pointerEvents="box-none" style={styles.lineWrap}>
+      {children(
+        line ? (
           <Pressable
             testID="scheduled-line"
             accessibilityRole="button"
@@ -115,25 +119,23 @@ export function ScheduledLine({
                 : line.label
             }
             onPress={() => setStep({ kind: "list" })}
-            style={({ pressed }) => [
-              menuParts.surface,
-              styles.line,
-              pressed && styles.pressed,
-            ]}
+            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
           >
-            <Symbol name="remind" size="small" tint={color.textMuted} />
+            {/* The symbol is what is red: small red words don't read on glass. */}
+            {line.failed > 0 ? (
+              <Symbol name="problem" size="small" tint={color.bad} />
+            ) : (
+              <Symbol name="remind" size="small" tint={color.textMuted} />
+            )}
             <Text style={styles.lineWords} numberOfLines={1}>
-              {line.label}
-              {line.failed > 0 ? (
-                <Text style={styles.bad}>
-                  {` · ${SCHEDULE_COPY.notSent(line.failed)}`}
-                </Text>
-              ) : null}
+              {line.failed > 0
+                ? `${line.label} · ${SCHEDULE_COPY.notSent(line.failed)}`
+                : line.label}
             </Text>
             <Symbol name="open" size="small" tint={color.textMuted} />
           </Pressable>
-        </View>
-      ) : null}
+        ) : null,
+      )}
       <Sheet
         scrolls={false}
         open={step?.kind === "list"}
@@ -315,11 +317,13 @@ function EditScheduled({
           />
         </Field>
         {list.open ? (
-          <MentionList
-            rows={list.rows}
-            mentions={mentions}
-            onPick={list.pick}
-          />
+          <View style={menuParts.surface}>
+            <MentionList
+              rows={list.rows}
+              mentions={mentions}
+              onPick={list.pick}
+            />
+          </View>
         ) : null}
         <WhenFields
           words={{ day: SCHEDULE_COPY.date, time: SCHEDULE_COPY.time }}
@@ -341,24 +345,16 @@ function EditScheduled({
 }
 
 const styles = StyleSheet.create({
-  lineWrap: {
-    paddingHorizontal: size.screenInset,
-    alignItems: "flex-start",
-  },
-  // Read over the messages, which pass under the composer, so solid (the
-  // glass rule, #6445), as what is read over the box is.
+  // The whole width of the bar, its words level with what is written under it.
   line: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space[1.5],
+    gap: space[2.5],
     minHeight: size.touch,
-    paddingVertical: space[1],
-    paddingHorizontal: space[3],
-    borderRadius: radius.full,
+    paddingHorizontal: BAR_EDGE + size.controlInset,
   },
-  pressed: { backgroundColor: color.held },
-  lineWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
-  bad: { color: color.bad },
+  pressed: { backgroundColor: color.fillActive },
+  lineWords: { ...text("meta"), flex: 1, color: color.text },
   list: { gap: space[3], paddingBottom: space[2] },
   note: { ...text("meta"), color: color.textMuted },
 });

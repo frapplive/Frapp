@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { loneMenuRow } from "@repo/hooks/event-menu";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { useHeaderMarks } from "./header-marks";
-import { type MenuEntry, MoreMenu } from "./menu";
+import { HeaderMenu } from "./header-menu";
+import type { MenuEntry } from "./menu";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
 
@@ -32,7 +31,7 @@ type HeaderProps = {
   titleLabel?: string;
   /**
    * One quiet line under a title that is a door, and what a press on it
-   * opens. Under a title with a face (`titleIcon`) it is only words.
+   * opens. Under any other title it is only words.
    */
   titleLine?: string;
   onTitleLine?: () => void;
@@ -93,9 +92,6 @@ export function Header({
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
   const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
   const name = thing ?? title;
-  // A greyed row stays in its menu, which has the room to say why.
-  const only = loneMenuRow(more);
-  const lone = only?.disabled ? null : only;
   const trails = filter || aside || marks || (more && more.length > 0);
   // A page with no title and nothing to press has no row to leave empty.
   const row =
@@ -170,15 +166,22 @@ export function Header({
             </View>
           </View>
         ) : title ? (
-          <Text
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            // The name gives way last: a long one takes a second line.
-            numberOfLines={2}
-            style={[styles.fill, styles.titleText]}
-          >
-            {emojiText(title, TITLE)}
-          </Text>
+          <View style={styles.fill}>
+            <Text
+              accessibilityRole="header"
+              accessibilityLabel={title}
+              // The name gives way last: a long one takes a second line.
+              numberOfLines={2}
+              style={styles.titleText}
+            >
+              {emojiText(title, TITLE)}
+            </Text>
+            {titleLine ? (
+              <Text numberOfLines={1} style={styles.titleLineText}>
+                {titleLine}
+              </Text>
+            ) : null}
+          </View>
         ) : (
           <View style={styles.fill} />
         )}
@@ -190,17 +193,8 @@ export function Header({
             {marks}
             {filter}
             {aside}
-            {lone ? (
-              <IconButton
-                track="Header: its one row"
-                surface="glass"
-                symbol={lone.icon}
-                label={lone.label}
-                onPress={lone.onSelect}
-              />
-            ) : more ? (
-              <MoreMenu
-                surface="glass"
+            {more ? (
+              <HeaderMenu
                 label={
                   moreIsSettings?.label ??
                   (name ? moreLabel(name) : CONTROL_WORDS.more)

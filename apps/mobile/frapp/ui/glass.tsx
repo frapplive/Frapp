@@ -246,7 +246,7 @@ const EDGE_TINT = {
 } as const;
 
 /**
- * The soft blur under a floating header (#7834): strongest at the screen's
+ * The soft blur under a page's name (#7834): strongest at the screen's
  * top, under the clock, thinning all the way down the header and gone at
  * `height`, as Messages, Slack and Telegram fade what scrolls under theirs.
  * Without it the messages read sharp behind the clock and through the

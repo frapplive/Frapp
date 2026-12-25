@@ -70,9 +70,9 @@ function usePhotoShare(shownId: string | null) {
 /**
  * A message's photos full screen on the phone (#7570, #8280), in the frame
  * an album's and a task's photos open in too (`ui/photo-pages.tsx`): who
- * sent them, when and "2 of 3" over the photo, and Share, Copy Image, Save,
- * Reply and Go to message in the glass bar, as WhatsApp's viewer offers
- * Reply.
+ * sent them, when and "2 of 3" over the photo, and in its bar Reply, as
+ * WhatsApp's viewer offers it, Share and Save. The sender's name opens the
+ * rest: Copy Image and Go to message.
  *
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
@@ -130,6 +130,16 @@ export function PhotoViewer({
       : null,
   );
   const actions: PhotoAction[] = [];
+  if (onReply) {
+    actions.push({
+      symbol: "reply",
+      label: MESSAGE_MENU_WORDS.reply,
+      onPress: () => {
+        onClose();
+        onReply();
+      },
+    });
+  }
   if (shown) {
     actions.push({
       symbol: "share",
@@ -148,16 +158,6 @@ export function PhotoViewer({
       },
     ]);
     if (save) actions.push(save);
-  }
-  if (onReply) {
-    actions.push({
-      symbol: "reply",
-      label: MESSAGE_MENU_WORDS.reply,
-      onPress: () => {
-        onClose();
-        onReply();
-      },
-    });
   }
   if (onGoTo) {
     actions.push({

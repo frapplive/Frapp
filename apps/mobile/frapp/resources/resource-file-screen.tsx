@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
@@ -13,37 +12,39 @@ import {
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
-import { driveLink, fileKind, isDriveCopy } from "@repo/hooks/document-library";
+import {
+  classifyFile,
+  driveLink,
+  isDriveCopy,
+} from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { FloatingHeader, TitleMark } from "../ui/floating-header";
+import type { BarAsks } from "../ui/bar-asks";
+import { useFloatingBarRoom } from "../ui/bar-foot";
+import { BarTeller } from "../ui/bar-host";
+import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { errorToast } from "../ui/toast";
 import { Wash } from "../ui/wash";
-import { FileFacts } from "./file-facts";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
 import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
-import { FILE_KIND_SYMBOLS } from "./resource-rows";
 
 /**
  * A file opened from Resources on the phone (3C8, #7300; R4Phones2), at
  * `/resource-file?id=<id>`, pushed over Resources by a tap: web's
- * `resources/resource-file.tsx` on a phone. The header holds Back to the
- * file's folder, its name in the glass pill a conversation's is in, and
- * More (the file's one menu). The name opens what Details says: its event or
- * folder, who added it, who can see it (Paul, 2026-12-21).
+ * `resources/resource-file.tsx` on a phone. Its top says its name, what it
+ * is and the folder it is in, with its one menu beside them. The bar holds
+ * Back to that folder, the page being read, and Save or share.
  *
  * A PDF is drawn by pdf.js in our own page in the WebView (`pdf-file.tsx`)
  * and a photo natively (`image-file.tsx`), each from its bytes; neither
  * loads the file as a page (`chapter-docs.md` § Two links). A file that
  * can't be previewed (a Sheet, a Word file, or a PDF on a build without the
- * WebView) says so, with Open in Google Drive first on a Drive copy and
- * Save or share beside it. A meeting's minutes are no file: they open their
+ * WebView) says so, and on a Drive copy the bar's main button is Open in
+ * Google Drive, with Save or share beside it. A meeting's minutes are no file: they open their
  * meeting.
  */
 export function ResourceFileScreen({
@@ -69,6 +70,8 @@ export function ResourceFileScreen({
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const backTo = place?.label ?? RESOURCES_WORDS.documents;
 
+  const [reading, setReading] = useState<Reading>(null);
+
   let body: ReactNode;
   if (data.failed) {
     body = (
@@ -87,51 +90,71 @@ export function ResourceFileScreen({
     body = <EmptyLine line={RESOURCES_WORDS.noSuchFile} />;
   } else {
     // Keyed by the file, so opening another starts its own viewer.
-    body = (
-      <FilePreview key={doc.id} doc={doc} onShare={() => menu.shareFile(doc)} />
-    );
+    body = <FilePreview key={doc.id} doc={doc} onPage={setReading} />;
   }
 
-  const title = doc?.title ?? RESOURCES_WORDS.documents;
-  const entries =
-    doc && index && !minutes
-      ? menu.fileEntries(index, doc, { opened: true })
-      : [];
-
-  const drive = !!doc && isDriveCopy(doc);
+  const file = doc && index && !minutes ? doc : null;
   return (
     <FileFrame
       header={
-        <FloatingHeader
-          backTo={backTo}
-          onLead={onBack}
-          title={title}
-          titleIcon={
-            <TitleMark
-              symbol={
-                drive
-                  ? "drive"
-                  : doc
-                    ? FILE_KIND_SYMBOLS[fileKind(doc)]
-                    : "document"
-              }
-              label={drive ? RESOURCES_WORDS.fromDriveMark : undefined}
-            />
-          }
-          titleLabel={RESOURCES_WORDS.details}
-          titlePanel={
-            doc && index && !minutes
-              ? (close) => <FileFacts doc={doc} index={index} onLeave={close} />
+        <Header
+          title={doc?.title ?? RESOURCES_WORDS.documents}
+          titleLine={
+            file
+              ? RESOURCES_WORDS.fileIn(
+                  classifyFile(file).label,
+                  backTo,
+                  isDriveCopy(file),
+                )
               : undefined
           }
-          more={entries}
+          more={file && index ? menu.fileEntries(index, file) : undefined}
         />
       }
     >
       {body}
+      <BarTeller
+        bar={{
+          backTo,
+          onBack,
+          fact: reading
+            ? { title: RESOURCES_WORDS.pageOf(reading.page, reading.pages) }
+            : null,
+          ...(file ? fileActions(file, menu) : {}),
+        }}
+      />
       {menu.dialogs}
     </FileFrame>
   );
+}
+
+/** The page of a PDF being read, once it is drawn. */
+type Reading = { page: number; pages: number } | null;
+
+/**
+ * What the bar offers for an open file: Save or share, except that a Drive
+ * copy the phone can't draw is opened in Google Drive first.
+ */
+function fileActions(
+  doc: ResourceDocumentRow,
+  menu: Pick<ReturnType<typeof useResourceMenu>, "shareFile" | "openPage">,
+): Pick<BarAsks, "main" | "options"> {
+  const drive = driveLink(doc);
+  const share = {
+    label: PHONE_DOWNLOAD_LABEL,
+    symbol: "share" as const,
+    onPress: () => menu.shareFile(doc),
+  };
+  if (!drive || viewerDraws(doc, { drawsPdf: canDrawPdf() })) {
+    return { main: share };
+  }
+  return {
+    main: {
+      label: RESOURCE_MENU_LABELS["open-in-drive"],
+      onPress: () => menu.openPage(drive),
+    },
+    options: [share],
+  };
 }
 
 /**
@@ -164,10 +187,10 @@ function FileFrame({
  */
 function FilePreview({
   doc,
-  onShare,
+  onPage,
 }: {
   doc: ResourceDocumentRow;
-  onShare: () => void;
+  onPage: (at: Reading) => void;
 }) {
   const kind = previewKind(doc);
   // The tap's rule, so a file that grew past the cap while open (a new
@@ -191,7 +214,7 @@ function FilePreview({
     void refetch().then(() => setAttempt((n) => n + 1));
   }, [refetch]);
 
-  if (!draws) return <NoPreview doc={doc} onShare={onShare} />;
+  if (!draws) return <NoPreview doc={doc} />;
   if (query.isError && !url) {
     return (
       <View style={styles.inset}>
@@ -215,53 +238,22 @@ function FilePreview({
       key={attempt}
       docId={doc.id}
       url={url}
-      title={doc.title}
+      onPage={onPage}
       onRetry={retry}
     />
   );
 }
 
-function NoPreview({
-  doc,
-  onShare,
-}: {
-  doc: ResourceDocumentRow;
-  onShare: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const drive = driveLink(doc);
-  const openDrive = () => {
-    if (!drive) return;
-    void WebBrowser.openBrowserAsync(drive).catch(() =>
-      errorToast({ line: RESOURCES_WORDS.cantOpen }),
-    );
-  };
+function NoPreview({ doc }: { doc: ResourceDocumentRow }) {
+  const room = useFloatingBarRoom();
   return (
-    <View style={[styles.card, { paddingBottom: insets.bottom + space[16] }]}>
-      {drive ? (
+    <View style={[styles.card, { paddingBottom: room }]}>
+      {driveLink(doc) ? (
         <Symbol name="drive" size="large" tint={color.textFaint} />
       ) : null}
       <Text style={styles.cardTitle}>
         {RESOURCES_WORDS.cantPreview(previewLabel(doc))}
       </Text>
-      <View style={styles.cardActions}>
-        {drive ? (
-          <>
-            <Button
-              variant="main"
-              label={RESOURCE_MENU_LABELS["open-in-drive"]}
-              onPress={openDrive}
-            />
-            <Button label={PHONE_DOWNLOAD_LABEL} onPress={onShare} />
-          </>
-        ) : (
-          <Button
-            variant="main"
-            label={PHONE_DOWNLOAD_LABEL}
-            onPress={onShare}
-          />
-        )}
-      </View>
     </View>
   );
 }
@@ -278,11 +270,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   cardTitle: { ...text("body"), color: color.text, textAlign: "center" },
-  cardActions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    gap: space[2],
-    marginTop: space[3],
-  },
 });

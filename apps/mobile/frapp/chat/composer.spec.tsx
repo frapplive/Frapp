@@ -244,7 +244,7 @@ import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { Face } from "@/frapp/ui/face";
-import { composerAnatomy } from "@repo/theme/phone";
+import { composerAnatomy, size } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -664,8 +664,7 @@ describe("the composer's plus on the phone", () => {
     const attach = attachOf({ photos: [photo("p1"), photo("p2")] });
     await draw({ attach });
     const bar = tree!.root.find(
-      (node) =>
-        typeof node.type === "string" && node.props.testID === "composer-bar",
+      (node) => typeof node.type === "string" && node.props.testID === "drop",
     );
     expect(
       bar.findAll((node) => node.props.testID === "composer-uploads").length,
@@ -836,7 +835,6 @@ describe("what the plus adds (useComposerAttach)", () => {
     const shot = { previewUri: "file:///shot.jpg", width: 10, height: 10 };
     state.shot = { status: "picked", photos: [shot] };
     const attach = await mount(chat);
-    expect(attach.cameraOff).toBeNull();
     await act(async () => attach.takePhoto!());
     expect(state.shots).toEqual(["ch1"]);
     expect(chat.addPhotos).toHaveBeenCalledOnce();
@@ -856,8 +854,7 @@ describe("what the plus adds (useComposerAttach)", () => {
   it("greys the camera offline, as Photo is, and opens nothing", async () => {
     state.offline = true;
     const attach = await mount(chatOf());
-    expect(attach.cameraOff).toBe(attach.photoOff);
-    expect(attach.cameraOff).not.toBeNull();
+    expect(attach.photoOff).not.toBeNull();
     await act(async () => attach.takePhoto!());
     expect(state.shots).toEqual([]);
   });
@@ -1062,14 +1059,13 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(state.toasts).toEqual([COMPOSER_WORDS.tooMany(3)]);
   });
 
-  it("waits Photo and the camera while a pick's photos are still coming", async () => {
+  it("waits Photo, and the camera with it, while a pick's photos are still coming", async () => {
     state.pick = new Promise(() => undefined);
     await act(async () => {
       tree = create(<Probe chat={chatOf()} />);
     });
     await act(async () => seen!.pickPhotos!());
     expect(seen!.photoOff).toBe(COMPOSER_WORDS.photosComing);
-    expect(seen!.cameraOff).toBe(COMPOSER_WORDS.photosComing);
   });
 
   it("says why a pick was refused", async () => {
@@ -1225,10 +1221,10 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(said()).not.toContain(COMPOSER_WORDS.forwardingFrom);
   });
 
-  it("draws no quote with nothing waiting", async () => {
+  it("draws no quote with nothing waiting, and no Send", async () => {
     await draw({ target: null });
     expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(0);
-    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+    expect(sendButton()).toBeUndefined();
   });
 
   it("is removed by its own button, and nothing is forwarded", async () => {
@@ -1793,7 +1789,7 @@ describe("a thread reply's attach (useThreadAttach)", () => {
     });
     expect(seen!.attach.photos).toHaveLength(1);
 
-    // Offline greys Photo, camera, and GIF with "Reconnect first", as in channels.
+    // Offline greys Photo, with the camera, and GIF with "Reconnect first", as in channels.
     state.offline = true;
     await act(async () => {
       tree!.update(
@@ -1801,7 +1797,6 @@ describe("a thread reply's attach (useThreadAttach)", () => {
       );
     });
     expect(seen!.attach.photoOff).toBe("Reconnect first");
-    expect(seen!.attach.cameraOff).toBe("Reconnect first");
     expect(seen!.attach.gif!.off).toBe("Reconnect first");
   });
 });
@@ -1851,7 +1846,6 @@ describe("the phone's composer against the shared composer states", () => {
       ),
       pickPhotos: input.adds.photos ? vi.fn() : null,
       takePhoto: input.adds.photos ? vi.fn() : null,
-      cameraOff: null,
       gif: input.adds.gif
         ? { provider: "KLIPY", send: vi.fn(), off: null }
         : null,
@@ -1919,30 +1913,23 @@ describe("the phone's composer against the shared composer states", () => {
       (node) =>
         typeof node.type === "string" && node.props.testID === "send-button",
     );
-  const barStyle = () =>
-    Object.assign(
-      {},
-      ...[
-        tree!.root.find(
-          (node) =>
-            typeof node.type === "string" &&
-            node.props.testID === "composer-bar",
-        ).props.style,
-      ].flat(3),
-    ) as Record<string, unknown>;
-
   it.each(statesFor("phone").map((s) => [s.name, s] as const))(
     "%s",
     async (_name, s) => {
       const handlers = await drawState(s);
-      const parts = ["drop", "error", "status", "dictated", "box"];
-      expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
-        s.expect.parts.map((part) => `composer-${part}`),
+      const part = {
+        drop: "composer-drop",
+        error: "composer-error",
+        status: "composer-status",
+        dictated: "composer-dictated",
+        box: "drop-well",
+      };
+      expect(inOrder(Object.values(part))).toEqual(
+        s.expect.parts.map((name) => part[name]),
       );
       // The photos waiting sit inside the box, over the words (#8179).
       const bar = tree!.root.find(
-        (node) =>
-          typeof node.type === "string" && node.props.testID === "composer-bar",
+        (node) => typeof node.type === "string" && node.props.testID === "drop",
       );
       expect(
         bar.findAll((node) => node.props.testID === "composer-uploads").length >
@@ -1957,7 +1944,7 @@ describe("the phone's composer against the shared composer states", () => {
       ).toBe(s.expect.quote ?? false);
       if (s.expect.quote) {
         expect(
-          inOrder(["composer-quote", "composer-uploads", "composer-row"])[0],
+          inOrder(["composer-quote", "composer-uploads", "drop-well"])[0],
         ).toBe("composer-quote");
       }
       // A card waits inside the box too, never as a strip over it (#8187).
@@ -1967,7 +1954,6 @@ describe("the phone's composer against the shared composer states", () => {
       const box = {
         plus: "composer-plus",
         field: "composer-field",
-        camera: "composer-camera",
         mic: "composer-mic",
         send: "send-button",
         cancel: "composer-cancel",
@@ -1978,37 +1964,23 @@ describe("the phone's composer against the shared composer states", () => {
       expect(inOrder(Object.values(box))).toEqual(
         s.expect.box.phone.map((part) => box[part]),
       );
-      // The box's rows are real rows (Paul, 2026-12-14): one row holds every
-      // part; two hold the words on top and every other part, Send with
-      // them, in the row under it. Nothing is left to a row that wraps.
-      const within = (row: string) =>
-        tree!.root
-          .findAll(
-            (node) =>
-              typeof node.type === "string" && node.props.testID === row,
-          )
-          .flatMap((node) =>
-            node
-              .findAll(
-                (inner) =>
-                  typeof inner.type === "string" &&
-                  Object.values(box).includes(inner.props.testID as string),
-              )
-              .map((inner) => inner.props.testID as string),
-          );
-      expect(barStyle().flexWrap).toBeUndefined();
-      const phoneBox = s.expect.box.phone.map((part) => box[part]);
-      if (s.expect.shape === "stacked") {
-        expect(within("composer-row")).toEqual(phoneBox.slice(0, 1));
-        expect(within("composer-tools")).toEqual(phoneBox.slice(1));
-      } else {
-        expect(within("composer-tools")).toEqual([]);
-        expect(within("composer-row")).toEqual(phoneBox);
-      }
-      // Send, the plus and the box are the anatomy's sizes (#7629): another
-      // size token is legal to lint, so it is measured here.
-      expect(barStyle().minHeight).toBe(
-        composerAnatomy[COMPOSER_SIZED_PARTS.box],
+      // One row of parts, whatever is written (#9140): the words and what they are
+      // written with are in the well, Stop and Send after it.
+      const drawnWell = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "drop-well",
+      );
+      const well = drawnWell
+        .findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            Object.values(box).includes(node.props.testID as string),
+        )
+        .map((node) => node.props.testID as string);
+      expect(well).toEqual(
+        s.expect.box.phone
+          .filter((name) => !["cancel", "heard", "stop", "send"].includes(name))
+          .map((name) => box[name]),
       );
       const plus = tree!.root.findAll(
         (node) =>
@@ -2020,10 +1992,14 @@ describe("the phone's composer against the shared composer states", () => {
       for (const node of plus) {
         const drawn = flatStyle(node.props.style);
         expect([drawn.width, drawn.height]).toEqual([
-          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
-          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
+          size[COMPOSER_SIZED_PARTS.phone.plus],
+          size[COMPOSER_SIZED_PARTS.phone.plus],
         ]);
       }
+      expect(flatStyle(drawnWell.props.style).minHeight).toBe(
+        size[COMPOSER_SIZED_PARTS.phone.box],
+      );
+      if (!s.expect.box.phone.includes("send")) return;
       expect(send().props.accessibilityState.disabled).toBe(
         s.expect.send === "off",
       );
@@ -2032,8 +2008,8 @@ describe("the phone's composer against the shared composer states", () => {
       );
       const sendDrawn = flatStyle(send().props.style);
       expect([sendDrawn.width, sendDrawn.height]).toEqual([
-        composerAnatomy[COMPOSER_SIZED_PARTS.send],
-        composerAnatomy[COMPOSER_SIZED_PARTS.send],
+        size[COMPOSER_SIZED_PARTS.phone.send],
+        size[COMPOSER_SIZED_PARTS.phone.send],
       ]);
       // Only an inert Send sets `disabled`, which React Native would read
       // over `accessibilityState` (#7626 review).
@@ -2044,7 +2020,9 @@ describe("the phone's composer against the shared composer states", () => {
       await act(async () => send().props.onPress());
       if (s.input.dictation !== "idle") {
         // Dictating, Send stops listening and sends once the words land.
-        expect(state.dictation.finish).toHaveBeenCalledOnce();
+        expect(state.dictation.finish).toHaveBeenCalledTimes(
+          s.input.dictation === "listening" ? 1 : 0,
+        );
         expect(handlers.onSend).not.toHaveBeenCalled();
         state.dictation.phase = "idle";
         await act(async () => {
@@ -2164,15 +2142,59 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(state.dictation.cancel).toHaveBeenCalledTimes(2);
   });
 
-  it("starts listening from the mic, and puts the words in where the cursor was", async () => {
+  /** Dictate, in the plus's menu: the mic's place once there are words. */
+  const dictateFromPlus = async () => {
+    await act(async () =>
+      tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === COMPOSER_WORDS.add,
+        )[0]!
+        .props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+    const row = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menuitem" &&
+        node.props.accessibilityLabel === DICTATION_COPY.dictate,
+    )[0]!;
+    await act(async () => row.props.onPress({}));
+  };
+
+  it("starts listening from the mic while nothing is written, with no second way in the plus", async () => {
+    await draw({ attach: attachOf({}) });
+    await act(async () =>
+      tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityLabel === COMPOSER_WORDS.add,
+        )[0]!
+        .props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "menuitem" &&
+          node.props.accessibilityLabel === DICTATION_COPY.dictate,
+      ),
+    ).toHaveLength(0);
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    expect(state.dictation.start).toHaveBeenCalledOnce();
+  });
+
+  it("dictates on to what is written from the plus, where the cursor was", async () => {
     const onDraft = vi.fn();
-    await draw({ onDraft, draft: "Who drives? Bring cones." });
+    const attach = attachOf({});
+    await draw({ onDraft, attach, draft: "Who drives? Bring cones." });
+    expect(byId("composer-mic")).toHaveLength(0);
     await act(async () =>
       byId("composer-field")[0]!.props.onSelectionChange({
         nativeEvent: { selection: { start: 12, end: 12 } },
       }),
     );
-    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await dictateFromPlus();
     expect(state.dictation.start).toHaveBeenCalledOnce();
     await act(async () => state.dictation.options!.onText("Rides at six."));
     expect(onDraft).toHaveBeenLastCalledWith(
@@ -2183,10 +2205,14 @@ describe("the phone composer's mic, camera and two rows", () => {
     // The next try goes on after these words, not where the first began.
     await act(async () => {
       tree!.update(
-        ui({ onDraft, draft: "Who drives? Rides at six. Bring cones." }),
+        ui({
+          onDraft,
+          attach,
+          draft: "Who drives? Rides at six. Bring cones.",
+        }),
       );
     });
-    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await dictateFromPlus();
     await act(async () =>
       state.dictation.options!.onText("Bring the trailer."),
     );
@@ -2197,8 +2223,8 @@ describe("the phone composer's mic, camera and two rows", () => {
 
   it("puts the words after what is written while the field has had no cursor", async () => {
     const onDraft = vi.fn();
-    await draw({ onDraft, draft: "Who drives?" });
-    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    await draw({ onDraft, attach: attachOf({}), draft: "Who drives?" });
+    await dictateFromPlus();
     await act(async () => state.dictation.options!.onText("Rides at six."));
     expect(onDraft).toHaveBeenLastCalledWith("Who drives? Rides at six.");
   });
@@ -2225,15 +2251,6 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(state.dictation.finish).toHaveBeenCalledOnce();
     await act(async () => byId("composer-cancel")[0]!.props.onPress());
     expect(state.dictation.cancel).toHaveBeenCalledOnce();
-  });
-
-  it('stands Stop apart from Send (Paul, 2026-12-14: "they look like they touch")', async () => {
-    state.dictation.phase = "listening";
-    await draw({ draft: "x" });
-    const stop = flatStyle(
-      byId("composer-stop")[0]!.props.style({ pressed: false }),
-    );
-    expect(stop.marginRight).toBeGreaterThan(0);
   });
 
   it("sends from Send while listening once the words land, and not after a cancel", async () => {
@@ -2288,38 +2305,33 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(onSend).toHaveBeenCalledOnce();
   });
 
-  it("puts the camera beside the mic only while nothing is written, and says why it is grey", async () => {
+  it("takes a photo from the plus, under Photo, and greys it as Photo is (#9145)", async () => {
     const takePhoto = vi.fn();
-    const attach = attachOf({ takePhoto, cameraOff: null });
+    const labelled = (label: string) =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === label,
+      )[0]!;
+    const attach = attachOf({ pickPhotos: vi.fn(), takePhoto, photoOff: null });
     await draw({ attach });
-    await act(async () => byId("composer-camera")[0]!.props.onPress());
+    await act(async () =>
+      labelled(COMPOSER_WORDS.add).props.onPress({
+        nativeEvent: { pageX: 0, pageY: 0 },
+      }),
+    );
+    await act(async () => labelled(COMPOSER_WORDS.takePhoto).props.onPress());
     expect(takePhoto).toHaveBeenCalledOnce();
     await act(async () => {
-      tree!.update(ui({ attach, draft: "hi" }));
+      tree!.update(ui({ attach: { ...attach, photoOff: "Reconnect first" } }));
     });
-    expect(byId("composer-camera")).toHaveLength(0);
-    const grey = attachOf({ takePhoto, cameraOff: "Reconnect first" });
-    await act(async () => {
-      tree!.update(ui({ attach: grey }));
-    });
-    const camera = byId("composer-camera")[0]!;
-    expect(camera.props.accessibilityState).toEqual({ disabled: true });
-    await act(async () => camera.props.onPress());
-    expect(takePhoto).toHaveBeenCalledOnce();
-    expect(state.toasts).toContain("Reconnect first");
-  });
-
-  it("goes to two rows on focus and back on blur, without remounting the field", async () => {
-    await draw({ draft: "hi" });
-    const field = byId("composer-field")[0]!;
-    const twoRows = () => byId("composer-tools").length === 1;
-    expect(twoRows()).toBe(false);
-    await act(async () => field.props.onFocus());
-    expect(twoRows()).toBe(true);
-    // The same field, still mounted: it keeps its focus on the phone.
-    expect(byId("composer-field")[0]).toBe(field);
-    await act(async () => field.props.onBlur());
-    expect(twoRows()).toBe(false);
+    await act(async () =>
+      labelled(COMPOSER_WORDS.add).props.onPress({
+        nativeEvent: { pageX: 0, pageY: 0 },
+      }),
+    );
+    const row = labelled(`${COMPOSER_WORDS.takePhoto}. Reconnect first`);
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("keeps the same field, still mounted, as a reply comes and goes (#8755)", async () => {
@@ -2335,62 +2347,65 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(byId("composer-field")[0]).toBe(field);
   });
 
-  it("goes to two rows once the words wrap, and stays there until they get shorter", async () => {
-    const onDraft = vi.fn();
-    const line = "Who's driving to the game on Saturday?";
-    await draw({ draft: line, onDraft });
-    const field = byId("composer-field")[0]!;
-    const wraps = () => byId("composer-tools").length === 1;
-    const measure = (height: number) =>
-      act(async () =>
-        byId("composer-field")[0]!.props.onContentSizeChange({
-          nativeEvent: { contentSize: { width: 200, height } },
-        }),
-      );
-    await measure(80);
-    expect(wraps()).toBe(true);
-    // Two rows give the field more room: the line fits on one again, and
-    // the box stays two rows rather than flipping back and forth.
-    await measure(composerAnatomy.control);
-    expect(wraps()).toBe(true);
-    expect(byId("composer-field")[0]).toBe(field);
-    // Shorter words: one row again.
-    await act(async () => {
-      tree!.update(ui({ draft: "Who's driving?", onDraft }));
-    });
-    expect(wraps()).toBe(false);
-  });
-
-  it("stays one row at rest however long the placeholder, with the plus first and Send last (Paul, 2026-12-14)", async () => {
+  it("draws the placeholder on one line however long, and none of the field's own (Paul, 2026-12-14)", async () => {
     await draw({
       placeholder: "Message # A channel whose name runs far past one line",
-      attach: attachOf({}),
     });
-    // The phone measured the wrapped placeholder as words and held the box
-    // in two rows with nothing written.
-    await act(async () =>
-      byId("composer-field")[0]!.props.onContentSizeChange({
-        nativeEvent: { contentSize: { width: 120, height: 80 } },
-      }),
-    );
-    expect(byId("composer-tools")).toHaveLength(0);
-    const row = byId("composer-row")[0]!;
-    const ids = row
-      .findAll((node) => typeof node.type === "string" && node.props.testID)
-      .map((node) => node.props.testID as string)
-      .filter((id) =>
-        ["composer-plus", "composer-field", "send-button"].includes(id),
-      );
-    expect(ids).toEqual(["composer-plus", "composer-field", "send-button"]);
-    // Ours, on one line; the field draws none of its own.
-    const placeholder = byId("composer-placeholder")[0]!;
+    const placeholder = byId("drop-placeholder")[0]!;
     expect(placeholder.props.numberOfLines).toBe(1);
     expect(byId("composer-field")[0]!.props.placeholder).toBeUndefined();
     // Gone once there are words.
     await act(async () => {
       tree!.update(ui({ draft: "hi" }));
     });
-    expect(byId("composer-placeholder")).toHaveLength(0);
+    expect(byId("drop-placeholder")).toHaveLength(0);
+  });
+
+  it("gives the mic's place to Send with the first word (#9140)", async () => {
+    const attach = attachOf({ pickPhotos: vi.fn() });
+    await draw({ attach });
+    expect(byId("composer-mic")).toHaveLength(1);
+    expect(byId("send-button")).toHaveLength(0);
+    const field = byId("composer-field")[0]!;
+    await act(async () => {
+      tree!.update(ui({ attach, draft: "h" }));
+    });
+    expect(byId("composer-mic")).toHaveLength(0);
+    expect(byId("send-button")).toHaveLength(1);
+    // The same field, still mounted: it keeps its focus on the phone.
+    expect(byId("composer-field")[0]).toBe(field);
+  });
+
+  it("doesn't start listening on the second tap of Send", async () => {
+    vi.useFakeTimers();
+    try {
+      await draw({ draft: "On my way" });
+      await act(async () => byId("send-button")[0]!.props.onPress());
+      await act(async () => tree!.update(ui({ draft: "" })));
+      await act(async () => byId("composer-mic")[0]!.props.onPress());
+      expect(state.dictation.start).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      await act(async () => byId("composer-mic")[0]!.props.onPress());
+      expect(state.dictation.start).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stands Stop apart from Send (Paul, 2026-12-14)", async () => {
+    state.dictation.phase = "listening";
+    await draw();
+    const style = byId("composer-stop")[0]!.props.style;
+    const drawn = Object.assign(
+      {},
+      ...[typeof style === "function" ? style({ pressed: false }) : style].flat(
+        3,
+      ),
+    );
+    expect(drawn.marginRight).toBe(composerAnatomy.stopApart);
+    expect(composerAnatomy.stopApart).toBeGreaterThan(0);
   });
 
   it("tells an iPhone's empty field it is one line tall, and leaves its height to the words once there are some (#8533)", async () => {
@@ -2422,10 +2437,10 @@ describe("the phone composer's mic, camera and two rows", () => {
     }
   });
 
-  it("lets go of the field before listening, so its blur reaches the shape and the @ list", async () => {
+  it("lets go of the field before listening, so its blur reaches the @ list", async () => {
     const blur = vi.fn();
     await act(async () => {
-      tree = create(ui({ draft: "hi" }), {
+      tree = create(ui({}), {
         createNodeMock: (element) =>
           (element.props as { testID?: string }).testID === "composer-field"
             ? { blur }
@@ -2442,43 +2457,16 @@ describe("the phone composer's mic, camera and two rows", () => {
     // foot: the box lifted off the keyboard, or sank under it, until the
     // animation caught up (Paul, 2026-12-19, with a photo and an @ list).
     await draw();
-    expect(byId("composer-bar")[0]!.props.layout).toBeUndefined();
-    expect(byId("composer-bar")[0]!.props.entering).toBeUndefined();
+    expect(byId("drop")[0]!.props.layout).toBeUndefined();
+    expect(byId("drop")[0]!.props.entering).toBeUndefined();
   });
 
-  it("keeps its rounded corners off a long draft's words, never a capsule (#7560)", async () => {
+  it("keeps the well's corners at one line's as the draft grows, never a capsule (#7560)", async () => {
     await draw({ draft: "A long note. ".repeat(40) });
     // Six lines stand 132 tall, so round ends would be a radius of 66 or more
     // and eat into the words; the corner stops at one line's.
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
-    expect(box.borderRadius).toBeLessThanOrEqual(30);
-  });
-
-  it("clips the photo strip to the box's own edges and top corners (Paul, 2026-12-21)", async () => {
-    await draw({ attach: attachOf({ photos: [photo("p1"), photo("p2")] }) });
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
-    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
-    expect(strip.overflow).toBe("hidden");
-    // Out over the box's inset, so a photo is cut at the box's edge and
-    // nowhere short of it or past it.
-    expect(box.paddingLeft).toBe(box.paddingRight);
-    expect(strip.marginHorizontal).toBe(-Number(box.paddingRight));
-    expect(strip.marginTop).toBe(-Number(box.paddingVertical));
-    expect(strip.borderTopLeftRadius).toBe(box.borderRadius);
-    expect(strip.borderTopRightRadius).toBe(box.borderRadius);
-  });
-
-  it("clips the photo strip square under a reply, and never over it (#8755)", async () => {
-    await draw({
-      attach: attachOf({ photos: [photo("p1"), photo("p2")] }),
-      target: { kind: "reply", messageId: "m1", name: "Maya", text: "Rides?" },
-    });
-    expect(byId("composer-quote")).toHaveLength(1);
-    const box = StyleSheet.flatten(byId("composer-bar")[0]!.props.style);
-    const strip = StyleSheet.flatten(byId("composer-uploads")[0]!.props.style);
-    expect(strip.marginHorizontal).toBe(-Number(box.paddingRight));
-    expect(strip.marginTop ?? 0).toBe(0);
-    expect(strip.borderTopLeftRadius ?? 0).toBe(0);
+    const well = StyleSheet.flatten(byId("drop-well")[0]!.props.style);
+    expect(well.borderRadius).toBeLessThanOrEqual(30);
   });
 
   it("stands clear of the home bar, and a gap over the keyboard once it is up (Paul, 2026-12-19: no gap)", async () => {
@@ -2749,7 +2737,9 @@ describe("Send later from the phone's composer (R15Messages)", () => {
 
   it("isn't offered with nothing to send, or for an edit", async () => {
     await draw("", { offline: false, schedule: vi.fn() });
-    expect(sendButton().props.onLongPress).toBeUndefined();
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "send-button"),
+    ).toHaveLength(0);
     act(() => tree?.unmount());
     await draw(
       "Half a thought",
@@ -2972,7 +2962,7 @@ describe("the card waiting in the phone's box", () => {
     const hint = tree!.root.find(
       (node) =>
         typeof node.type === "string" &&
-        node.props.testID === "composer-placeholder",
+        node.props.testID === "drop-placeholder",
     );
     expect(hint.children).toContain(COMPOSER_CARD_WORDS.placeholder);
     // The card itself and its pencil both open it to change it.

@@ -10,9 +10,9 @@ import { describe, expect, it } from "vitest";
  * one (`frapp/ui/bar-host.tsx`), so a screen drawn in one has it without
  * asking. This walks every route in `app/(app)` and fails a new one until
  * the screen it draws (a component under `frapp/` that its route file
- * imports) is a `Screen`, or, for a conversation and an open file, which have
- * a box of their own at the foot, a `FloatingHeader`, which leads
- * with one. A route that can't pass that way is named here with what
+ * imports) is a `Screen`, or, for a page that is not one scroll (a
+ * conversation, an open file), stands in a `ConversationFrame`, whose
+ * message box leads with one, or tells the bar itself (`BarTeller`). A route that can't pass that way is named here with what
  * it owes this rule, or fails.
  *
  * The tabs (`(tabs)/`, #6447) are the bottom of the stack: nothing is under
@@ -48,8 +48,8 @@ const ROUTES = routesUnder();
 type Drawn = {
   /** Drawn in a `Screen`, whose bar holds the way back. */
   screen: boolean;
-  /** Under a `FloatingHeader`, which leads with Back or a close. */
-  floats: boolean;
+  /** In a `ConversationFrame`, or telling the bar itself. */
+  tells: boolean;
   /** Its `Screen` says where Back goes or what it does. */
   asks: boolean;
 };
@@ -65,7 +65,7 @@ function drawnBy(source: string): Drawn {
     true,
     ts.ScriptKind.TSX,
   );
-  const drawn: Drawn = { screen: false, floats: false, asks: false };
+  const drawn: Drawn = { screen: false, tells: false, asks: false };
   const visit = (node: ts.Node): void => {
     if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
       const name = node.tagName.getText();
@@ -79,7 +79,7 @@ function drawnBy(source: string): Drawn {
         const bar = given("bar")?.getText() ?? "";
         drawn.asks ||= LEAVES.some((leave) => bar.includes(`${leave}:`));
       }
-      drawn.floats ||= name === "FloatingHeader";
+      drawn.tells ||= name === "ConversationFrame" || name === "BarTeller";
     }
     ts.forEachChild(node, visit);
   };
@@ -99,7 +99,7 @@ function drawnOn(route: string): Drawn[] {
 }
 
 const hasWayBack = (route: string) =>
-  drawnOn(route).some(({ screen, floats }) => screen || floats);
+  drawnOn(route).some(({ screen, tells }) => screen || tells);
 
 describe("every phone screen is walked, or named with what it owes", () => {
   it("finds the routes", () => {
@@ -115,7 +115,7 @@ describe("every phone screen is walked, or named with what it owes", () => {
   it.each(ROUTES.filter((route) => route.startsWith(TABS)))(
     "%s is a tab, with nothing under it to go back to",
     (route) => {
-      expect(drawnOn(route).some(({ asks, floats }) => asks || floats)).toBe(
+      expect(drawnOn(route).some(({ asks, tells }) => asks || tells)).toBe(
         false,
       );
     },
@@ -127,18 +127,18 @@ describe("every phone screen is walked, or named with what it owes", () => {
       expect(
         hasWayBack(route) || Boolean(OWES[route]),
         `${route} is a route whose screen is neither a Screen, whose bar ` +
-          "holds the way back, nor under a FloatingHeader. Draw " +
-          "it in one, or name the route in OWES with what it must add.",
+          "holds the way back, nor in a ConversationFrame, nor telling the " +
+          "bar itself. Draw it in one, or name the route in OWES with what it must add.",
       ).toBe(true);
     },
   );
 
-  it("reads what a screen asks of the bar, and whether it is under a floating header", () => {
+  it("reads what a screen asks of the bar, and whether it tells the bar itself", () => {
     expect(
       drawnBy("<Screen bar={{ onCancel: () => leave(), main }} />"),
-    ).toEqual({ screen: true, floats: false, asks: true });
+    ).toEqual({ screen: true, tells: false, asks: true });
     expect(drawnBy("<Screen bar={{ main }} />").asks).toBe(false);
-    expect(drawnBy('<FloatingHeader title="Edit" />').floats).toBe(true);
+    expect(drawnBy("<BarTeller bar={{ onBack }} />").tells).toBe(true);
   });
 
   it.each(Object.keys(OWES))("%s is still a route", (route) => {
