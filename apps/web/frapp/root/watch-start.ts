@@ -17,6 +17,7 @@
  */
 
 import { timing } from "@repo/theme/tokens";
+import { RETRY_SHOWN_MS } from "@repo/validation";
 
 /** Holds a `StuckStart` from the first trouble until it has been reported. */
 export const STUCK_START_KEY = "frapp_stuck_start";
@@ -48,8 +49,10 @@ export interface StuckStart {
   reloads: number;
   /** The last thing the page did was reload itself. */
   reloaded: boolean;
-  /** Set once the app runs whole: when, and whether nobody had to help. */
-  ended?: { at: number; itself: boolean };
+  /** Someone pressed Try again, or came back by themselves. */
+  helped: boolean;
+  /** Set once the app runs whole: when. */
+  ended?: number;
 }
 
 declare global {
@@ -63,6 +66,7 @@ declare global {
 export const START_SETTINGS = {
   key: STUCK_START_KEY,
   slowMs: timing.startSlow,
+  pressMs: RETRY_SHOWN_MS,
   start: START_ATTRIBUTE,
   noteOf: START_NOTE_ATTRIBUTE,
   retry: START_RETRY_ATTRIBUTE,
@@ -73,6 +77,7 @@ export const START_SETTINGS = {
 export function watchStart({
   key,
   slowMs,
+  pressMs,
   start,
   noteOf,
   retry,
@@ -81,21 +86,21 @@ export function watchStart({
   type Cause = StuckStart["cause"];
   type PageFile = HTMLScriptElement | HTMLLinkElement;
 
-  /** After the page's own `load`, and after every file is here. */
+  /** From the last file's arrival to the first look, and to the next. */
   const settleMs = 4_000;
   const graceMs = 5_000;
-  /** A file that sends nothing for this long isn't coming. */
+  /** With nothing at all coming for this long, nothing is on its way. */
   const silentMs = 15_000;
   const longestWaitMs = 15_000;
   /** Reloading a page whose files are all here seldom helps twice. */
   const maxReloads = 2;
   /** Nor does putting one file back, when something on the device bars it. */
   const maxPuts = 2;
-  /** A press shows for at least this long, or it looks like nothing heard it. */
-  const pressMs = 600;
 
   /** The app said it runs, and what to call once the watch is over. */
   let running: (() => void) | undefined;
+  /** Someone has typed something, which a reload would lose. */
+  let typed = false;
   let over = false;
   let looking = false;
   /** The page's own `load` has fired: each file has arrived or failed. */
@@ -106,6 +111,8 @@ export function watchStart({
   let cut = false;
   /** Out of reloads: only a press asks for another. */
   let spent = false;
+  /** When anything of the page last arrived. */
+  let heard = 0;
   let tries = 0;
   let pressed = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -138,10 +145,10 @@ export function watchStart({
   let stuck = kept && !kept.ended ? kept : null;
   /** Someone who came back by themselves gets the full count again. */
   let reloads = stuck?.reloaded ? stuck.reloads : 0;
-  let helped = stuck ? !stuck.reloaded : false;
+  let helped = stuck ? stuck.helped || !stuck.reloaded : false;
   const note = (cause: Cause, reloaded: boolean): boolean => {
     if (reloaded && !cut) reloads += 1;
-    stuck = { at: stuck?.at ?? Date.now(), cause, reloads, reloaded };
+    stuck = { at: stuck?.at ?? Date.now(), cause, reloads, reloaded, helped };
     // With nowhere to count reloads, only a cut network may ask for one.
     return keep(stuck) || cut;
   };
@@ -150,6 +157,9 @@ export function watchStart({
 
   const frame = () => document.querySelector(`[${start}]`);
   const hold = (held: boolean) => {
+    // With no note in it the frame has the gate's card, which holds the rows
+    // itself (`AppFrame`).
+    if (!frame()?.querySelector(`[${noteOf}]`)) return;
     // A row pressed with no connection trades Frapp for the browser's own
     // error page.
     frame()?.querySelector("nav")?.toggleAttribute("inert", held);
@@ -191,21 +201,24 @@ export function watchStart({
   const arrived = (url: string) =>
     !lost[url] &&
     (got[url] || (settled && !puts[url]) || sizes(url).some(Boolean));
-  const whole = () => files().every((file) => arrived(addressOf(file)));
+  const filesHere = () => files().every((file) => arrived(addressOf(file)));
+  /** False for good when the connection drops partway through the page. */
+  const pageHere = () => document.readyState !== "loading";
+  const whole = () => pageHere() && filesHere();
 
-  /** Reads all of one address, however slowly, as long as it keeps coming. */
+  /**
+   * Reads all of one address, however slowly, for as long as anything of the
+   * page keeps coming: on a slow connection this one may be far down the line.
+   */
   const read = (
     url: string,
     cache: RequestCache,
-    count?: (bytes: number) => void,
   ): Promise<"here" | "unreachable" | "down" | "missing"> => {
     const stop = new AbortController();
-    let quiet: ReturnType<typeof setTimeout> | undefined;
-    const heard = () => {
-      clearTimeout(quiet);
-      quiet = setTimeout(() => stop.abort(), silentMs);
-    };
-    heard();
+    heard = Date.now();
+    const quiet = setInterval(() => {
+      if (Date.now() - heard >= silentMs) stop.abort();
+    }, 1_000);
     return fetch(url, { cache, signal: stop.signal })
       .then((answer) => {
         if (answer.status >= 400 && answer.status < 500) return "missing";
@@ -213,16 +226,15 @@ export function watchStart({
         if (!answer.body) return "here";
         const body = answer.body.getReader();
         const next = (): Promise<"here"> =>
-          body.read().then(({ done, value }) => {
-            heard();
-            count?.(value?.length ?? 0);
+          body.read().then(({ done }) => {
+            heard = Date.now();
             return done ? "here" : next();
           });
         return next();
       })
       .catch(() => "unreachable" as const)
       .then((end) => {
-        clearTimeout(quiet);
+        clearInterval(quiet);
         return end;
       }) as Promise<"here" | "unreachable" | "down" | "missing">;
   };
@@ -259,30 +271,27 @@ export function watchStart({
     lookIn(Math.min(1_000 * 2 ** tries, longestWaitMs));
   };
 
-  /** The app has opened, whatever is missing: it isn't reloaded in use. */
-  const open = () => running && !frame();
+  /**
+   * The app has opened, whatever is missing, so it isn't reloaded in use. One
+   * whose page was cut short is, until someone types: it has a sidebar, and a
+   * page that never comes.
+   */
+  const inUse = () => running && !frame() && (pageHere() || typed);
 
   const reload = (cause: Cause) => {
-    if (open()) return finish();
+    if (inUse()) {
+      note(cause, false);
+      return finish();
+    }
     // The page has to be there too, or the reload trades it for the
-    // browser's own error page.
-    let size = 0;
-    void read(location.href, "no-store", (bytes) => {
-      size += bytes;
-    }).then((end) => {
+    // browser's own error page. The copy goes into the browser's cache, over
+    // one that hangs partway: a reload would go on waiting for that one.
+    void read(location.href, "reload").then((end) => {
       if (over) return;
       if (end === "unreachable") return again("offline");
       if (end === "down") return again("broken");
       // It started while the page was asked for.
-      if (open() || (running && whole())) return lookIn(0);
-      // This one was cut short on its way, so that is the network's doing.
-      const [came] = performance.getEntriesByType(
-        "navigation",
-      ) as PerformanceNavigationTiming[];
-      if (came?.decodedBodySize && came.decodedBodySize < size * 0.99) {
-        cut = true;
-        cause = "unreachable";
-      }
+      if (inUse() || (running && whole())) return lookIn(0);
       if ((cut || reloads < maxReloads) && note(cause, true)) location.reload();
       else giveUp(cause);
     });
@@ -290,6 +299,7 @@ export function watchStart({
 
   const giveUp = (cause: Cause) => {
     note(cause, false);
+    if (running && !frame()) return finish();
     say("broken");
     spent = true;
     looking = false;
@@ -314,10 +324,14 @@ export function watchStart({
       return lookIn(graceMs);
     }
     if (running && whole()) return finish();
-    if (waited && !running) return reload(cut ? "unreachable" : "silent");
+    if (waited && !(running && pageHere())) {
+      // An app that opened all the same isn't reloaded without end for it.
+      if (!running) cut ||= !pageHere();
+      return reload(cut || running ? "unreachable" : "silent");
+    }
     // It may be starting right now.
     waited = true;
-    lookIn(running ? longestWaitMs : graceMs);
+    lookIn(filesHere() ? graceMs : longestWaitMs);
   };
 
   /** Asks for every file of the page. What did arrive is in the cache. */
@@ -366,7 +380,13 @@ export function watchStart({
     if (!url) return;
     delete lost[url];
     got[url] = true;
+    heard = Date.now();
+    onHere();
+  };
+  /** Everything asked for so far is here, so the app should be starting. */
+  const onHere = () => {
     if (running && whole()) finish();
+    else if (filesHere() && !looking && !cut && !waited) lookIn(settleMs);
   };
   const onLoad = () => {
     // One that failed before this script ran told nobody, and left an entry
@@ -376,8 +396,11 @@ export function watchStart({
       if (!got[url] && held.length && !held.some(Boolean)) lost[url] = true;
     }
     settled = true;
-    if (running && whole()) finish();
-    else if (!looking && !cut) lookIn(whole() ? settleMs : 0);
+    if (filesHere()) onHere();
+    else if (!looking && !cut) lookIn(0);
+  };
+  const onInput = () => {
+    typed = true;
   };
   const onOnline = () => {
     if (cut) look();
@@ -402,12 +425,13 @@ export function watchStart({
     window.removeEventListener("load", onLoad);
     window.removeEventListener("online", onOnline);
     document.removeEventListener("click", onClick);
+    document.removeEventListener("input", onInput, true);
     // The app has its own words for anything but a wait that goes on.
     if (frame()?.getAttribute(start) !== "slow") {
       frame()?.setAttribute(start, "");
       hold(false);
     }
-    if (stuck) keep({ ...stuck, ended: { at: Date.now(), itself: !helped } });
+    if (stuck) keep({ ...stuck, helped, ended: Date.now() });
     running?.();
   }
 
@@ -417,6 +441,7 @@ export function watchStart({
   window.addEventListener("load", onLoad);
   window.addEventListener("online", onOnline);
   document.addEventListener("click", onClick);
+  document.addEventListener("input", onInput, true);
   const slow = setTimeout(() => {
     if (frame()?.getAttribute(start) === "") say("slow");
   }, slowMs);
@@ -425,7 +450,7 @@ export function watchStart({
   window.__frappStarted = (ended) => {
     running = ended;
     if (over) ended();
-    else if (whole()) finish();
+    else onHere();
   };
 }
 

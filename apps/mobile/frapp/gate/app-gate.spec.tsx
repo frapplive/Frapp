@@ -82,6 +82,7 @@ import {
   OFFLINE_COPY,
 } from "@repo/validation";
 import { accessHold, endAccessHold } from "@repo/hooks/access-hold";
+import { onlineManager } from "@tanstack/react-query";
 import { GATE_RETRY_MS, useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "@/frapp/gate/app-gate";
@@ -267,10 +268,12 @@ describe("the new Frapp's gate on the phone", () => {
   });
 
   it("says there is no connection when a read can't be sent", () => {
+    onlineManager.setOnline(false);
     state.permissions = { ...read(undefined), fetchStatus: "paused" };
     draw();
     expect(screenText(tree!)).toContain(OFFLINE_COPY);
     expect(screenText(tree!)).toContain(APP_GATE_WORDS.failedTitle);
+    act(() => onlineManager.setOnline(true));
   });
 
   it("draws its own page for a member whose roles grant nothing", () => {

@@ -38,6 +38,29 @@ describe("offlinePageHtml", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ["before it asks", RETRY_MS - 1],
+    ["while it asks", RETRY_MS + 1],
+  ])("goes once for a press %s", async (_when, pressedAt) => {
+    vi.useFakeTimers();
+    const html = offlinePageHtml("https://app.frapp.live/chat", "Frapp");
+    const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+    let press = () => {};
+    const went = vi.fn();
+    const answered = () => new Promise((resolve) => setTimeout(resolve, 2_000));
+    new Function("location", "fetch", "document", "window", script)(
+      { set href(address: string) { went(address); } },
+      answered,
+      { getElementById: () => ({ addEventListener: (_type: string, heard: () => void) => { press = heard; } }) },
+      { addEventListener: () => {} },
+    );
+    await vi.advanceTimersByTimeAsync(pressedAt);
+    press();
+    await vi.advanceTimersByTimeAsync(ARRIVE_MS - 1);
+    expect(went).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("may ask the app's own address and no other", () => {
     expect(offlinePageHtml("https://app.frapp.live/chat?channel=c1", "Frapp")).toContain(
       "connect-src https://app.frapp.live\">",

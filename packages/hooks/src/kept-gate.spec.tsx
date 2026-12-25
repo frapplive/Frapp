@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import { onlineManager } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RETRY_SHOWN_MS } from "@repo/validation";
 import { accessHold, accessHoldFor, endAccessHold } from "./access-hold";
 import type { AppGateVerdict } from "./app-gate";
-import { GATE_PRESS_MS, GATE_RETRY_MS, useKeptGate } from "./kept-gate";
+import { GATE_RETRY_MS, useKeptGate } from "./kept-gate";
 
 const copy = { keepOpen: vi.fn(), forget: vi.fn() };
 const toasts = { errorToast: vi.fn(() => 7), dismissToast: vi.fn() };
@@ -114,15 +116,18 @@ describe("useKeptGate", () => {
   it("says there is no connection while a check can't be sent", () => {
     const { result, rerender } = gate({ verdict: "hold", mayDraw: false });
     expect(result.current.failure).toBeNull();
+    // Paused, and yet online: the app is behind another window.
     rerender({ verdict: "hold", mayDraw: false, fetchStatus: "paused" });
+    expect(result.current.failure).toBeNull();
+    act(() => onlineManager.setOnline(false));
     expect(result.current.failure).toEqual({ offline: true, error: undefined });
     // Not being tried, so its button is there to press, and shows the press.
     expect(result.current.trying).toBe(false);
     act(() => result.current.tryAgain());
     expect(result.current.trying).toBe(true);
-    act(() => void vi.advanceTimersByTime(GATE_PRESS_MS));
+    act(() => void vi.advanceTimersByTime(RETRY_SHOWN_MS));
     expect(result.current.trying).toBe(false);
-    rerender({ verdict: "hold", mayDraw: false });
+    act(() => onlineManager.setOnline(true));
     expect(result.current.failure).toBeNull();
   });
 

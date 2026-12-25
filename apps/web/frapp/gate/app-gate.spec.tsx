@@ -125,6 +125,7 @@ import {
   accessHoldFor,
   endAccessHold,
 } from "@repo/hooks/access-hold";
+import { onlineManager } from "@tanstack/react-query";
 import { GATE_RETRY_MS, useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { setRecorder } from "@repo/observability/identified-posthog";
@@ -454,10 +455,12 @@ describe("AppGate", () => {
   });
 
   it("says there is no connection when a read can't even be sent", () => {
+    onlineManager.setOnline(false);
     state.permissions = { ...read(undefined), fetchStatus: "paused" };
     drawGate();
     expect(screen.getByText("No connection.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    onlineManager.setOnline(true);
   });
 
   it("keeps the page up through a refetch that fails", () => {

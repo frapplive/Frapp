@@ -29,6 +29,11 @@ const tagOf = (url: string) =>
   document.querySelector<HTMLScriptElement>(`script[src="${url}"]`)!;
 const fileFails = (url = FILE) => tagOf(url).dispatchEvent(new Event("error"));
 const fileArrives = (url = FILE) => tagOf(url).dispatchEvent(new Event("load"));
+/** The connection drops partway: the browser never calls the page read. */
+const pageCutShort = () =>
+  vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+const pageComes = () =>
+  vi.spyOn(document, "readyState", "get").mockReturnValue("complete");
 /** The page's own `load`: each file has arrived or failed. */
 const pageLoads = () => window.dispatchEvent(new Event("load"));
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -110,7 +115,7 @@ describe("watchStart", () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.mocked(performance.getEntriesByName).mockRestore?.();
-    vi.mocked(performance.getEntriesByType).mockRestore?.();
+    pageComes();
   });
 
   it("does nothing to a start that works", async () => {
@@ -162,7 +167,8 @@ describe("watchStart", () => {
     expect(ended).toHaveBeenCalledTimes(1);
     expect(kept()).toMatchObject({
       cause: "unreachable",
-      ended: { itself: true },
+      helped: false,
+      ended: Date.now(),
     });
     // The one that had arrived was asked for once.
     expect(asked.mock.calls.filter(([url]) => url === OTHER)).toHaveLength(1);
@@ -195,6 +201,20 @@ describe("watchStart", () => {
     expect(tagOf(FILE)).not.toBe(failed);
   });
 
+  // Everything is asked for at once, so on a slow connection the last ones
+  // wait their turn for long while the first are still coming.
+  it("waits for a file as long as others keep arriving", async () => {
+    answers[FILE] = "hangs";
+    open();
+    for (let second = 0; second < 60; second += 5) {
+      await pass(5_000);
+      fileArrives(OTHER);
+    }
+    expect(kept()).toBeNull();
+    await pass(16_000);
+    expect(kept()).toMatchObject({ cause: "unreachable" });
+  });
+
   it("goes around a download that hangs", async () => {
     answers[FILE] = "hangs";
     open();
@@ -225,7 +245,25 @@ describe("watchStart", () => {
     fileArrives(FILE);
     fileArrives(OTHER);
     runs();
-    expect(kept()).toMatchObject({ ended: { itself: true } });
+    expect(kept()).toMatchObject({ helped: false, ended: Date.now() });
+  });
+
+  it("remembers a press through its own reload", async () => {
+    answers[FILE] = "gone";
+    open();
+    const button = document.createElement("button");
+    button.setAttribute(START_RETRY_ATTRIBUTE, "");
+    document.body.append(button);
+    fileFails();
+    button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await pass(1_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    open();
+    fileArrives(FILE);
+    fileArrives(OTHER);
+    runs();
+    expect(kept()).toMatchObject({ helped: true, ended: Date.now() });
   });
 
   it("stops putting back a file something on the device bars", async () => {
@@ -247,6 +285,8 @@ describe("watchStart", () => {
     answers[PAGE] = "ok";
     await pass(30_000);
     expect(reload).toHaveBeenCalledTimes(1);
+    // Over a copy that hangs partway, which a reload would go on waiting for.
+    expect(asked).toHaveBeenLastCalledWith(PAGE, "reload");
   });
 
   it("leaves a page that is starting slowly alone", async () => {
@@ -271,21 +311,19 @@ describe("watchStart", () => {
 
   // Paul's network could cut every load of it, not only the first.
   it("keeps reloading a page that came cut short", async () => {
-    const came = (decodedBodySize: number) =>
-      vi
-        .spyOn(performance, "getEntriesByType")
-        .mockReturnValue([{ decodedBodySize } as never]);
-    came(40);
+    pageCutShort();
     for (let load = 0; load < 5; load += 1) {
       open();
-      pageLoads();
-      await pass(60_000);
+      // Neither `load` nor an error tells of it, only its files' arrival.
+      fileArrives(FILE);
+      fileArrives(OTHER);
+      await pass(20_000);
     }
     expect(reload).toHaveBeenCalledTimes(5);
     expect(kept()).toMatchObject({ cause: "unreachable", reloads: 0 });
 
     // Whole at last, and still not starting: that isn't the network.
-    came(100);
+    pageComes();
     for (let load = 0; load < 3; load += 1) {
       open();
       pageLoads();
@@ -323,6 +361,38 @@ describe("watchStart", () => {
       fileArrives();
       expect(ended).toHaveBeenCalledTimes(1);
       expect(reload).not.toHaveBeenCalled();
+    });
+
+    /** Enough of it came for the app to open, and not for its page. */
+    const openCutShort = () => {
+      open();
+      fileArrives(FILE);
+      fileArrives(OTHER);
+      runs();
+    };
+
+    it("reloads one whose page was cut short, twice at most", async () => {
+      pageCutShort();
+      for (let load = 0; load < 3; load += 1) {
+        openCutShort();
+        expect(ended).not.toHaveBeenCalled();
+        await pass(20_000);
+      }
+      expect(reload).toHaveBeenCalledTimes(2);
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(kept()).toMatchObject({ cause: "unreachable", reloads: 2 });
+    });
+
+    it("leaves one someone has typed in", async () => {
+      pageCutShort();
+      openCutShort();
+      const field = document.createElement("input");
+      document.body.append(field);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      await pass(60_000);
+      expect(reload).not.toHaveBeenCalled();
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(kept()).toMatchObject({ cause: "unreachable" });
     });
 
     it("doesn't mind a font or a picture", async () => {
@@ -420,7 +490,21 @@ describe("watchStart", () => {
       runs();
       expect(says()).toBe("");
       expect(sidebarHeld()).toBe(false);
-      expect(kept()).toMatchObject({ ended: { itself: false } });
+      expect(kept()).toMatchObject({ helped: true, ended: Date.now() });
+    });
+
+    it("leaves the sidebar to the gate's own card", () => {
+      openFrame();
+      fileArrives(OTHER);
+      runs();
+      // The gate's card takes the notes' place, and holds the rows itself.
+      frame()
+        .querySelectorAll(`[${START_NOTE_ATTRIBUTE}]`)
+        .forEach((note) => note.remove());
+      frame().querySelector("nav")!.toggleAttribute("inert", true);
+      fileArrives(FILE);
+      expect(ended).toHaveBeenCalledTimes(1);
+      expect(sidebarHeld()).toBe(true);
     });
 
     it("says it is slow while a file is still coming, and leaves that up for the app", async () => {

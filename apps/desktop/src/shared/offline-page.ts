@@ -66,17 +66,21 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
 </main>
 <script>
   const target = ${target};
-  const retry = () => { location.href = target; };
+  let timer = 0, goes = 0;
+  const askIn = (ms) => { clearTimeout(timer); timer = setTimeout(ask, ms); };
+  // Once it goes, nothing asks again for a while, because a second going
+  // cancels the first.
+  const retry = () => { goes += 1; askIn(${ARRIVE_MS}); location.href = target; };
   document.getElementById("retry").addEventListener("click", retry);
   window.addEventListener("online", retry);
   // It asks before it goes: going to an address that doesn't answer lands
-  // back here, one step of history longer each time. Once it goes, nothing
-  // asks again for a while, because a second going cancels the first.
+  // back here, one step of history longer each time.
   const ask = () => {
+    const before = goes;
     fetch(target, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(${ANSWER_MS}) })
-      .then(() => { retry(); setTimeout(ask, ${ARRIVE_MS}); }, () => setTimeout(ask, ${RETRY_MS}));
+      .then(() => { if (goes === before) retry(); }, () => { if (goes === before) askIn(${RETRY_MS}); });
   };
-  setTimeout(ask, ${RETRY_MS});
+  askIn(${RETRY_MS});
 </script>
 </body>
 </html>`;

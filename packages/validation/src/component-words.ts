@@ -167,6 +167,12 @@ export const ERROR_CARD_WORDS = {
   retry: "Try again",
 } as const;
 
+/**
+ * A pressed Try again shows it for at least this long, however fast the
+ * answer is no: without it a press looks like nothing heard it.
+ */
+export const RETRY_SHOWN_MS = 600;
+
 /** The action a toast offers to take back what was just done. */
 export const TOAST_UNDO_WORD = "Undo";
 

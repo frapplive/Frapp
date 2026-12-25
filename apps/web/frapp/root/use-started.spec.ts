@@ -26,7 +26,8 @@ const keep = (stuck: Partial<StuckStart>) =>
       cause: "unreachable",
       reloads: 0,
       reloaded: true,
-      ended: { at: NOW, itself: true },
+      helped: false,
+      ended: NOW,
       ...stuck,
     }),
   );
@@ -88,7 +89,7 @@ it("reports nothing of a start that is still stuck", () => {
 it.each(["missing", "silent"] as const)(
   "alerts once, at once, on one the network didn't cause: %s",
   (cause) => {
-    keep({ cause, ended: { at: NOW, itself: false } });
+    keep({ cause, helped: true });
     renderHook(useStarted).unmount();
     renderHook(useStarted);
     expect(sent.captureMessage).toHaveBeenCalledTimes(1);

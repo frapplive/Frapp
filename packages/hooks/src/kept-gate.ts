@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
-import { APP_GATE_WORDS } from "@repo/validation";
+import { APP_GATE_WORDS, RETRY_SHOWN_MS } from "@repo/validation";
 import { canTryAgain, errorCopy } from "./error-copy";
 import {
   accessHold,
@@ -11,6 +11,7 @@ import {
   startAccessHold,
 } from "./access-hold";
 import type { AppGateMembership, AppGateVerdict } from "./app-gate";
+import { useQueryOnline } from "./use-query-online";
 
 /**
  * Whether the check says this member has lost the chapter the saved copy is
@@ -39,9 +40,6 @@ export function lostTheChapter({
 
 /** How long after a check that failed the gate asks again by itself. */
 export const GATE_RETRY_MS = 15_000;
-
-/** Try again shows it was pressed for at least this long. */
-export const GATE_PRESS_MS = 600;
 
 /** One of the reads the gate waits on, as its query gives it. */
 export interface GateRead {
@@ -209,13 +207,17 @@ export function useKeptGate({
   } else if (last && !out) setLast(null);
 
   // The device says it has no connection: what the gate waits on isn't sent
-  // however often it is asked, and goes by itself once there is one.
+  // however often it is asked, and goes by itself once there is one. A read
+  // is paused as well while nobody is looking at the app, which is no trouble.
+  const online = useQueryOnline();
   const offline =
-    verdict === "hold" && reads.some((read) => read.fetchStatus === "paused");
+    !online &&
+    verdict === "hold" &&
+    reads.some((read) => read.fetchStatus === "paused");
   const [pressed, setPressed] = useState(false);
   useEffect(() => {
     if (!pressed) return;
-    const timer = setTimeout(() => setPressed(false), GATE_PRESS_MS);
+    const timer = setTimeout(() => setPressed(false), RETRY_SHOWN_MS);
     return () => clearTimeout(timer);
   }, [pressed]);
 

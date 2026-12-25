@@ -47,7 +47,7 @@ function reportStuckStart(): void {
       fingerprint: ["start-stuck", note.cause],
       tags: {
         "start.cause": note.cause,
-        "start.itself": note.ended?.itself ? "yes" : "no",
+        "start.itself": note.helped ? "no" : "yes",
       },
     });
     keep({ ...note, told: true });
@@ -61,8 +61,8 @@ function reportStuckStart(): void {
     captureUiEvent("start-stuck", {
       cause: now.cause,
       reloads: now.reloads,
-      itself: now.ended.itself,
-      ms: now.ended.at - now.at,
+      itself: !now.helped,
+      ms: now.ended - now.at,
     });
   });
 }
