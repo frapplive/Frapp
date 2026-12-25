@@ -1,4 +1,5 @@
 import { isUUID } from 'class-validator';
+import { IMPORTANT_PAGE_SIZE, importantSince } from '#domain/constants/chat';
 import { chapterPeopleReads } from './chapter-people-reads';
 import type { Database } from './database.types';
 import type { EarlyRead } from './early-reads';
@@ -32,6 +33,8 @@ export const readChannelOpenEarly: EarlyRead = async (
     p_chapter_id: chapterId,
     p_channel_id: channelId,
     p_limit: CHANNEL_OPEN_PAGE_LIMIT,
+    p_important_since: importantSince(new Date()),
+    p_important_limit: IMPORTANT_PAGE_SIZE,
   });
   if (error) throw new SupabaseQueryError(error);
   // Null for a caller the guards are about to refuse.
@@ -66,6 +69,14 @@ function channelOpenReads(
     sharedReadKeys.blockedUserIds(chapterId, rows.user_id),
     rows.blocked_user_ids,
   );
+  reads.set(
+    sharedReadKeys.importantMessages(channelId, IMPORTANT_PAGE_SIZE),
+    rows.important,
+  );
+  reads.set(sharedReadKeys.importantSeen(chapterId, rows.user_id), {
+    ids: rows.important.map((message) => message.id),
+    rows: rows.important_seen,
+  } satisfies CoveredRows);
   reads.set(sharedReadKeys.messageActions, onPage(rows.actions));
   reads.set(
     sharedReadKeys.messageAttachments(channelId),

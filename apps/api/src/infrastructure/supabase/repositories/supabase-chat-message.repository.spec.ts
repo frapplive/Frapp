@@ -1,6 +1,12 @@
 import { ChatMessageCursorNotFoundError } from '#domain/repositories/chat.repository.interface';
 import { SupabaseChatMessageRepository } from './supabase-chat-message.repository';
 import type { FrappSupabaseClient } from '../database.types';
+import {
+  readEarly,
+  runWithEarlyReads,
+  runWithRequestReads,
+} from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { SupabaseQueryError } from '../supabase-query-error';
 import {
   CHAPTER_A,
@@ -232,6 +238,41 @@ describe('SupabaseChatMessageRepository — tenant scope', () => {
         ['flagged_at', 'gte', '2026-10-28T00:00:00.000Z'],
       ]),
     );
+  });
+
+  it('findImportantInChannel drops what left the window since an open read it (#8804)', async () => {
+    const read = (flaggedSince: string) =>
+      repo.findImportantInChannel(CHANNEL_A, flaggedSince, {
+        offset: 0,
+        limit: 200,
+      });
+    const flagged = (id: string, flagged_at: string) => ({
+      id,
+      sender_id: null,
+      author_name: null,
+      content: id,
+      flagged_by: null,
+      flagged_at,
+      created_at: flagged_at,
+    });
+    // As the early read leaves them: read against a window that began earlier.
+    const early = new Map([
+      [
+        sharedReadKeys.importantMessages(CHANNEL_A, 200),
+        [
+          flagged('in', '2026-10-28T00:00:00.5+00:00'),
+          flagged('out', '2026-10-28T00:00:00.1+00:00'),
+        ],
+      ],
+    ]);
+
+    const rows = await runWithRequestReads('GET', () => {
+      readEarly(() => Promise.resolve(early));
+      return runWithEarlyReads(() => read('2026-10-28T00:00:00.200Z'));
+    });
+
+    expect(rows.map((row) => row.id)).toEqual(['in']);
+    expect(harness.ops).toEqual([]);
   });
 
   it('findImportantInChannel pages newest flag first, ties by id', async () => {

@@ -711,16 +711,16 @@ export class ChatController {
   /**
    * Everything the channel screen reads when it opens, in one request
    * (#7465): the channel, its newest page with reactions, files and link
-   * images, the member list, the mention picker and the background. Each
-   * part is what its own route answers and is decided by the same service
-   * method, so the old routes stay for shipped builds and for every later
-   * read. No `@VerifySessionLocally`: it returns signed URLs to files.
+   * images, the member list, the mention picker, the background and the
+   * Important strip (#8804). Each part is what its own route answers and is
+   * decided by the same service method, so the old routes stay for shipped
+   * builds and for every later read. No `@VerifySessionLocally`: it returns signed URLs to files.
    */
   @Get(':id/open')
   @ReadsEarly(readChannelOpenEarly)
   @ApiOperation({
     summary:
-      'What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background',
+      'What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles, background and unseen Important messages',
   })
   @ApiOkResponse({ type: ChannelOpenDto })
   async openChannel(
