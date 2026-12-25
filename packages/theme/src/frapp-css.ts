@@ -256,6 +256,11 @@ export function frappThemeVars(): readonly (readonly [
           "--spacing-float-room-across",
           "var(--radix-popper-available-width)",
         ] as const,
+        // Across the window, for a dialog: the shell's own inset each side.
+        [
+          "--spacing-window-room-across",
+          `calc(100vw - ${px(size.windowInset * 2)})`,
+        ] as const,
       ],
     ],
     [

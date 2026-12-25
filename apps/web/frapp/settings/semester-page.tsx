@@ -110,6 +110,7 @@ function SemesterOverview({
           <Row
             size="compact"
             title={COPY.currentRow}
+            trailingGives
             trailing={since !== null ? <RowValue>{since}</RowValue> : null}
           />
           {canStart ? <StartRow opensOn={opensOn} onOpen={onStart} /> : null}

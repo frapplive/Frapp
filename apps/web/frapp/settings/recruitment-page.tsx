@@ -368,6 +368,8 @@ function PickRow({
       setting={settingId}
       title={title}
       meta={meta}
+      wrap
+      trailingFolds
       trailing={
         locked ? (
           <LockedValue why={locked}>

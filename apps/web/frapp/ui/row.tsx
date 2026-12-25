@@ -178,7 +178,7 @@ function RowFrame({
         <div
           className={cn(
             "fr:relative fr:ml-auto fr:flex fr:items-center fr:gap-2 fr:has-[>[data-marks]:only-child]:pointer-events-none fr:has-[>svg:only-child]:pointer-events-none",
-            trailingGives ? "fr:min-w-0" : "fr:shrink-0",
+            trailingGives ? "fr:min-w-0" : "fr:max-w-full fr:shrink-0",
           )}
         >
           {trailing}
