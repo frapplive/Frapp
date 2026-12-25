@@ -409,6 +409,7 @@ function ChapterGroup({
                 key={row.key}
                 size="compact"
                 title={row.label}
+                wrap
                 trailing={
                   preferences.data ? (
                     <Switch

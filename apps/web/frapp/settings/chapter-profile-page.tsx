@@ -189,6 +189,7 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
               key={fact.title}
               size="compact"
               title={fact.title}
+              trailingGives
               trailing={<RowValue>{fact.value}</RowValue>}
             />
           ))}
@@ -464,6 +465,7 @@ function AboutRows({
           key={row.view}
           size="compact"
           title={CHAPTER_PROFILE_VIEW_TITLES[row.view]}
+          trailingGives
           onOpen={() => onOpen(row.view)}
           trailing={
             <>

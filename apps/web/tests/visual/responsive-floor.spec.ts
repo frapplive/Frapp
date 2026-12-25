@@ -405,3 +405,50 @@ test.describe("rows keep their names at a phone's width", () => {
     expect(past, "days wider than the panel").toBe(0);
   });
 });
+
+/**
+ * Settings at a phone's width shows its list or a page, never both (#8859):
+ * the list kept its full width and left the page 56 pixels. Every page in
+ * the list opens, fits the window and is left again by its arrow.
+ */
+test.describe("Settings opens every page at a phone's width", () => {
+  test.skip(!SIGNED_IN, "needs a signed-in chapter: APP_WALK=1 or FLOOR_SIGN_IN=1");
+  useDemoSession(test);
+
+  test(`each page opens and is left again at ${FLOOR}px`, async ({ page }) => {
+    await page.setViewportSize({ width: FLOOR, height: 800 });
+    await page.goto("/settings");
+    const list = page.getByRole("navigation", { name: "Settings" });
+    await expect(
+      list.getByRole("heading", { name: /^Chapter settings/ }),
+    ).toBeVisible({ timeout: 15_000 });
+    const rows = list.getByRole("group").getByRole("button");
+    const names = await rows.allTextContents();
+    expect(names.length).toBeGreaterThan(15);
+    const window = page.getByRole("dialog", { name: "Settings" });
+    for (const [index, name] of names.entries()) {
+      await rows.nth(index).click();
+      const title = window.getByRole("heading", { level: 1 });
+      await expect(title).toHaveText(name);
+      await expect(list).toBeHidden();
+      // Its own content, once it is in.
+      await expect(window.getByRole("status", { name: /^Loading/ })).toHaveCount(0, {
+        timeout: 15_000,
+      });
+      const wide = await window.evaluate((node) =>
+        [node, ...node.querySelectorAll("section, h1")]
+          .filter((each) => each.scrollWidth > each.clientWidth)
+          .map((each) => `${each.tagName} ${each.scrollWidth}`),
+      );
+      expect.soft(wide, `${name} is wider than its window`).toEqual([]);
+      await window.getByRole("button", { name: "Back to Settings" }).click();
+      await expect(rows.nth(index)).toBeFocused();
+    }
+    // A link straight to a page opens it, and the arrow finds the list.
+    await page.goto("/settings/chapter/members");
+    await window.getByRole("button", { name: "Back to Settings" }).click();
+    await expect(list).toBeVisible();
+    await window.getByRole("button", { name: "Close settings" }).click();
+    await expect(window).toHaveCount(0);
+  });
+});

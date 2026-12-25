@@ -69,6 +69,7 @@ import {
 import { ROLES_PATH, rolesViewAddress } from "./roles-address";
 import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
+import { isSettingsList } from "./use-one-column";
 
 /** Where the page is: its list, or a view opened inside the window. */
 type Place =
@@ -108,7 +109,10 @@ function usePlaces() {
   };
   const back = () => {
     if (!here.current) return;
-    const under = (address: string) => isSettingsPath(address.split("?")[0]!);
+    // A narrow window's list of pages is not one of them: its own arrow goes
+    // there (#8859).
+    const under = (address: string) =>
+      isSettingsPath(address.split("?")[0]!) && !isSettingsList(address);
     if (!backToAddress(under)) closeToAddress(ROLES_PATH);
   };
   return { open, back };
