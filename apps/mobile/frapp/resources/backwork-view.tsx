@@ -98,7 +98,7 @@ export function useBackworkView({
       <>
         {search.filterRows.length > 0 ? (
           <View style={styles.tools}>
-            <FilterButton form="worded" count={search.filterCount}>
+            <FilterButton count={search.filterCount}>
               <FilterRowsBody filters={search.filterRows} />
             </FilterButton>
           </View>

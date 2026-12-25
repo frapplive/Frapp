@@ -51,6 +51,12 @@ export function besideTop(
 }
 
 /**
+ * Which of the thing's edges the bubble lines up with: a value's end, a
+ * page's own word at its start.
+ */
+export type BesideAlign = "start" | "middle" | "end";
+
+/**
  * Where a picker's bubble goes (its top left corner): right under its pill
  * and lined up with the pill's trailing edge, as Apple Calendar's time and
  * date open under the value tapped, or right over the pill when there is
@@ -62,13 +68,13 @@ export function besidePosition(
   bubble: { width: number; height: number },
   frame: { width: number; height: number },
   inset: { top: number; bottom: number; side: number },
-  /** `middle` centres it on the pill: a header's title. */
-  align: "end" | "middle" = "end",
+  align: BesideAlign = "end",
 ): { left: number; top: number } {
-  const start =
-    align === "middle"
-      ? pill.x + (pill.width - bubble.width) / 2
-      : pill.x + pill.width - bubble.width;
+  const start = {
+    start: pill.x,
+    middle: pill.x + (pill.width - bubble.width) / 2,
+    end: pill.x + pill.width - bubble.width,
+  }[align];
   const left = Math.min(
     Math.max(start, inset.side),
     Math.max(inset.side, frame.width - inset.side - bubble.width),
@@ -175,7 +181,7 @@ export function Beside({
    * suggested task's who chip (`events/action-item-who.tsx`).
    */
   wide?: boolean;
-  align?: "end" | "middle";
+  align?: BesideAlign;
 }) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();

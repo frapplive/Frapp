@@ -149,6 +149,7 @@ import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 import { flatStyle } from "@/test/flat-style";
 
 const listing = {
@@ -630,8 +631,8 @@ describe("a council's Officers on the phone (#8921)", () => {
     h.council = { ...h.council, review: { status: "approved" } };
     await draw();
     expect(officers.enabled).not.toContain(true);
-    await press("Officers");
-    await press("President");
+    await viewWord(() => tree!).pick("Officers");
+    await viewWord(() => tree!).pick("President");
     for (const words of [
       "Northfield · Archon",
       "jordan@example.com",
@@ -650,7 +651,7 @@ describe("a council's Officers on the phone (#8921)", () => {
   it("gives way to Chapters when a notice opens the screen where it is", async () => {
     h.council = { ...h.council, review: { status: "approved" } };
     await draw();
-    await press("Officers");
+    await viewWord(() => tree!).pick("Officers");
     expect(text()).not.toContain("Member chapters");
     await act(async () => tellOpenedAgain());
     expect(text()).toContain("Member chapters");

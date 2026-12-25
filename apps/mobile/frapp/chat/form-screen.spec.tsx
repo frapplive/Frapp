@@ -55,6 +55,7 @@ import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
 import { ProgressBar } from "@/frapp/ui/progress";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 import { rememberFormRow } from "./form-rows";
 import { FormScreen } from "./form-screen";
 
@@ -353,7 +354,7 @@ describe("a form's responses", () => {
 
   it("shows each person's answers, and exports them", async () => {
     await draw("responses");
-    await press(only("tab", /^Individual/));
+    await viewWord(() => tree!).pick("Individual");
     expect(text()).toContain("Sam Rivera");
     expect(text()).toContain("Chicken");
     await press(only("button", FORM_RESPONSES_WORDS.export));

@@ -10,28 +10,29 @@ export function loneEntry(entries: readonly MenuEntry[] | undefined) {
 }
 
 /**
- * A page's menu at the top of it: a round ··· on glass, or, where it would
- * hold one row, that row's own button, never a ··· of one (`loneMenuRow`).
+ * A page's menu at the top of it: a ···, or, where it would hold one row, that
+ * row's own button, never a ··· of one (`loneMenuRow`). It is on glass only
+ * over something that scrolls under it.
  */
 export function HeaderMenu({
   label,
   entries,
-  symbol = "more",
+  surface,
 }: {
   label: string;
   entries: readonly MenuEntry[];
-  symbol?: "more" | "settings";
+  surface?: "glass";
 }) {
   const lone = loneEntry(entries);
   return lone ? (
     <IconButton
       track={lone.track ?? "Header: its one row"}
-      surface="glass"
+      surface={surface}
       symbol={lone.icon}
       label={lone.label}
       onPress={lone.onSelect}
     />
   ) : (
-    <MoreMenu surface="glass" label={label} symbol={symbol} entries={entries} />
+    <MoreMenu surface={surface} label={label} entries={entries} />
   );
 }

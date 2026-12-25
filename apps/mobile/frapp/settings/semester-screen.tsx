@@ -86,7 +86,7 @@ function SemesterScreen({
     <Screen
       bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
 
-      header={<Header title={COPY.title} />}
+      header={<Header title={COPY.title} picture="bunting" />}
     >
       <View style={styles.groups}>
         <View>
@@ -213,7 +213,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
     <Screen
       bar={{ backTo: COPY.title }}
 
-      header={<Header title={COPY.newTitle} />}
+      header={<Header title={COPY.newTitle} picture="bunting" />}
     >
       <View style={styles.form}>
         {semester.started ? (

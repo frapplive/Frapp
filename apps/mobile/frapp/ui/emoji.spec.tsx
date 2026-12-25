@@ -150,10 +150,10 @@ describe("Emoji on the phone", () => {
     const drawn = draw(<Header title="🏈 game day" />);
     const [image] = images(drawn);
     const style = flatStyle(image!.props.style);
-    expect(style.width).toBe(typeRoles.displayLarge.size * emojiSize.inText);
+    expect(style.width).toBe(typeRoles.pageName.size * emojiSize.inText);
     const title = drawn.root.findByProps({ accessibilityRole: "header" });
     expect(title.props.accessibilityLabel).toBe("🏈 game day");
-    expect(flatStyle(title.props.style)).toMatchObject(text("displayLarge"));
+    expect(flatStyle(title.props.style)).toMatchObject(text("pageName"));
   });
 
   it("names a title that opens something with the characters too", () => {

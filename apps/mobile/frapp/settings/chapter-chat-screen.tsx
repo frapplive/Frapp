@@ -66,7 +66,7 @@ import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row, GroupNote } from "../ui/row";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
-import { Choice } from "../ui/segments";
+import { ViewWord } from "../ui/view-word";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
@@ -210,7 +210,7 @@ export function ReportQueueScreen({
     <Screen
       bar={{ backTo: channelId ? undefined : CHAT_TITLE }}
 
-      header={<Header title={CHAPTER_CHAT_WORDS.reports} />}
+      header={<Header title={CHAPTER_CHAT_WORDS.reports} picture="padlock" />}
     >
       {body}
     </Screen>
@@ -226,11 +226,11 @@ function ReportQueue({ channelId }: { channelId?: string }) {
   return (
     <View style={styles.groups}>
       <Text style={styles.line}>{chatReportCopy.description}</Text>
-      <Choice<ChatReportStatus>
+      <ViewWord<ChatReportStatus>
         label={CHAPTER_CHAT_WORDS.reportStatus}
         value={status}
         onChange={setStatus}
-        options={statusOptions}
+        views={statusOptions}
       />
       <ReportList
         key={status}

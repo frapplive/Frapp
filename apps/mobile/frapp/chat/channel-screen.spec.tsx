@@ -1986,7 +1986,7 @@ describe("a channel on the phone", () => {
     expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
   });
 
-  it("shows who reacted on a chip's long-press, on that emoji's tab (#6627)", async () => {
+  it("shows who reacted on a chip's long-press, on that emoji's people (#6627)", async () => {
     const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
       reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
     } as Partial<ChatMessage>);
@@ -2008,12 +2008,12 @@ describe("a channel on the phone", () => {
     );
     await act(async () => chip!.props.onLongPress());
     expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
-    const lit = pressables().find(
-      (node) =>
-        node.props.accessibilityState?.selected === true &&
-        node.props.accessibilityLabel === REACTORS_WORDS.tab("🎉", 1),
-    );
-    expect(lit).toBeDefined();
+    expect(
+      pressables().some(
+        (node) =>
+          node.props.accessibilityLabel === `${REACTORS_WORDS.title}, 🎉`,
+      ),
+    ).toBe(true);
   });
 
   it("names who reacted from the chapter's names, never a member the viewer blocked", async () => {

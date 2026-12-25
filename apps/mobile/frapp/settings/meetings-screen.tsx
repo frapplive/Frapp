@@ -117,7 +117,7 @@ export function MeetingSectionsScreen() {
     <Screen
       bar={{ backTo: MEETINGS_TITLE }}
 
-      header={<Header title={WORDS.title} />}
+      header={<Header title={WORDS.title} picture="gavel" />}
     >
       {body}
     </Screen>

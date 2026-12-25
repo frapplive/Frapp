@@ -1,7 +1,4 @@
-import { drawArt } from "@repo/theme/drawing";
-import { PICTURE_SIZE, PICTURES } from "@repo/theme/pictures";
-import { useId, useMemo } from "react";
-import { Drawing } from "../drawing/drawing.web";
+import { Picture } from "../drawing/drawing.web";
 import { webLook } from "../look/web";
 import type { TicketLook } from "./ticket.look";
 import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
@@ -12,11 +9,6 @@ const uiClass = webLook<TicketLook>("ticket");
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, stamp } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
-  const id = useId();
-  const art = useMemo(
-    () => drawArt(PICTURES[picture], id, false),
-    [picture, id],
-  );
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
       <span className={uiClass("stub", { ...stub, size })}>
@@ -68,14 +60,7 @@ export function Ticket(props: TicketProps) {
         )}
       >
         <span className={uiClass("picture", { size, state })}>
-          <svg
-            viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
-            fill="none"
-            aria-hidden="true"
-            className={uiClass("art")}
-          >
-            <Drawing art={art} />
-          </svg>
+          <Picture name={picture} className={uiClass("art")} />
         </span>
         <span className={uiClass("title", { size }, "fr:line-clamp-2")}>
           {title}

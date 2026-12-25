@@ -491,9 +491,7 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /**
-   * `glass` in a header, over content; `plain` on a row or a pane (`IconButton`'s surfaces).
-   */
+  /** `glass` over a photo or the first screens; `plain` everywhere else. */
   surface?: "glass" | "plain";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: ControlSize;

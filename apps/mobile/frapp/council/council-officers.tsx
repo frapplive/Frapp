@@ -1,4 +1,4 @@
-import { Linking, ScrollView, StyleSheet, View } from "react-native";
+import { Linking, StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS, type useCouncilOfficerList } from "@repo/hooks";
 import {
   COUNCIL_JOBS,
@@ -7,19 +7,21 @@ import {
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { size, space } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
 import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ViewWord } from "../ui/view-word";
+
+const JOBS = COUNCIL_JOBS.map((job) => ({ value: job, label: job }));
 
 /**
  * A council's Officers on the phone (#8921): web's
- * `apps/web/frapp/council/council-officers.tsx`, its jobs in a line that
- * scrolls and each address under the person's chapter and role, where it has
- * the row's width.
+ * `apps/web/frapp/council/council-officers.tsx`, one job at a time under
+ * the word that says which (`ViewWord`, #9141), and each address under the
+ * person's chapter and role, where it has the row's width.
  */
 export function CouncilOfficers({
   list,
@@ -49,25 +51,16 @@ export function CouncilOfficers({
   if (list.empty) return <EmptyPlace place="chapters" />;
   return (
     <View style={styles.sections}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityLabel={WORDS.jobs}
-        contentContainerStyle={styles.chips}
-      >
-        {COUNCIL_JOBS.map((job) => (
-          <Chip
-            key={job}
-            label={job}
-            track={`${WORDS.jobs}: ${job}`}
-            pressed={job === list.job}
-            onPress={() => list.setJob(job)}
+      <View>
+        <View style={styles.inset}>
+          <ViewWord
+            label={WORDS.jobs}
+            views={JOBS}
+            value={list.job}
+            onChange={list.setJob}
           />
-        ))}
-      </ScrollView>
-      {people.length > 0 ? (
-        <View>
-          <SectionHeader title={list.job} count={people.length} />
+        </View>
+        {people.length > 0 ? (
           <Group>
             {people.map((row) => (
               <Row
@@ -84,8 +77,8 @@ export function CouncilOfficers({
               />
             ))}
           </Group>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
       {gaps.length > 0 ? (
         <View>
           <SectionHeader title={WORDS.noOne} count={gaps.length} />
@@ -146,9 +139,5 @@ function Mark({
 
 const styles = StyleSheet.create({
   sections: { gap: space[4] },
-  chips: {
-    flexDirection: "row",
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-  },
+  inset: { paddingHorizontal: size.screenInset },
 });

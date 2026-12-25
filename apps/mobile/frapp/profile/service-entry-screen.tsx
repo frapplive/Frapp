@@ -277,9 +277,7 @@ function EntryFrame({
     <Screen
       bar={{ backTo: OWN_PROFILE_WORDS.hours }}
 
-      header={
-        <Header thing={WORDS.entryTitle} title={WORDS.entryTitle} more={more} />
-      }
+      header={<Header title={WORDS.entryTitle} more={more} />}
     >
       {children}
     </Screen>

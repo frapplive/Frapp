@@ -216,7 +216,8 @@ describe("the phone's notifications", () => {
       /^Unread, /,
     );
     // All and Unread are the page's views, and Unread says how many.
-    expect(named("Unread, 1")).toBeDefined();
+    await press("Notifications, All");
+    expect(named("Unread. 1")).toBeDefined();
     expect(named(NOTIFICATIONS_WORDS.markAllRead)).toBeDefined();
     // Once, whichever of the two is first, and never as the bar's button.
     expect(
@@ -599,6 +600,7 @@ describe("the phone's notifications", () => {
 
   it("leads back to everything when nothing is unread", async () => {
     await draw([row("a", { read_at: today(10) })]);
+    await press("Notifications, All");
     await press(NOTIFICATIONS_WORDS.unread);
     expect(screenText(tree!)).toContain(NOTIFICATIONS_WORDS.nothingUnread);
     await press(NOTIFICATIONS_WORDS.showAll);

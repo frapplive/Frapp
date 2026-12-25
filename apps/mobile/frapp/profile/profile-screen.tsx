@@ -219,21 +219,16 @@ export function ProfileScreen({
     },
   ];
   const mayLog = useNewActionKeys().includes("logHours");
-  const gear = { label: SHELL_WORDS.settings };
 
   if (!profile) {
     return (
       <Screen
         refreshable
-        // The loading shape stands where the page will: under its header.
-        headerFloats={!me.isError}
+        // The loading shape stands where your photo and name will.
         header={
-          <Header
-            title={me.isError ? WORDS.title : undefined}
-            thing={me.isError ? undefined : WORDS.title}
-            more={settingsMenu}
-            moreIsSettings={gear}
-          />
+          me.isError ? (
+            <Header title={WORDS.title} more={settingsMenu} />
+          ) : undefined
         }
       >
         {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
@@ -365,13 +360,8 @@ export function ProfileScreen({
             }
           : null,
       }}
-
       refreshable
-      headerFloats
       bleed={typeof photoSrc === "string"}
-      header={
-        <Header thing={WORDS.title} more={settingsMenu} moreIsSettings={gear} />
-      }
     >
       <ProfileTop
         name={name}
@@ -385,6 +375,7 @@ export function ProfileScreen({
         statusComing={own.coming}
         onStatus={() => setStatusOpen(true)}
         photoEntries={photoEntries}
+        settingsEntries={settingsMenu}
         points={figures.points}
         hours={figures.hours}
         study={figures.study}

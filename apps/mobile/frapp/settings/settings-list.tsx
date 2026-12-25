@@ -219,7 +219,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           placeholder: SETTINGS_WINDOW_WORDS.search,
         },
       }}
-      header={<Header title={SETTINGS_LIST_TITLES[area]} />}
+      header={<Header title={SETTINGS_LIST_TITLES[area]} picture="keys" />}
     >
       <View style={styles.groups}>
         {found ? (

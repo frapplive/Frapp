@@ -106,6 +106,7 @@ import { AskHost } from "@/frapp/ui/ask-host";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 /** Settings › Chapter › Chat on the phone (3F7, #7449; R12Phones). */
 describe("the phone's Chapter › Chat", () => {
@@ -387,8 +388,8 @@ describe("the phone's Chapter › Chat", () => {
       state.reports = { open: [report()], dismissed: [] };
       await draw(<ReportQueueScreen />);
       await press("Mark reviewed: report on message from Devin Okafor");
-      await press("Dismissed");
-      await press("Open");
+      await viewWord(() => tree!).pick("Dismissed");
+      await viewWord(() => tree!).pick("Open");
       const button = named(
         "Mark reviewed: report on message from Devin Okafor",
       )[0]!;
@@ -418,7 +419,7 @@ describe("the phone's Chapter › Chat", () => {
     it("goes back to Open when a notice opens it where it is", async () => {
       state.reports = { open: [report()], dismissed: [] };
       await draw(<ReportQueueScreen />);
-      await press("Dismissed");
+      await viewWord(() => tree!).pick("Dismissed");
       expect(screenText(tree!)).not.toContain("Devin Okafor");
       await act(async () => tellOpenedAgain());
       expect(screenText(tree!)).toContain("Devin Okafor");

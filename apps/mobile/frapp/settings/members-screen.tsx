@@ -106,7 +106,7 @@ function MembersScreen({
     <Screen
       bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
 
-      header={<Header title={WORDS.title} />}
+      header={<Header title={WORDS.title} picture="lanyard" />}
     >
       {invites || members ? null : (
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />

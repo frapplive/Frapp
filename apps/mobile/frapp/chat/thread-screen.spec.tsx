@@ -1323,9 +1323,7 @@ describe("a thread on the phone", () => {
       chip(MESSAGE_WORDS.reactedWith(1, "👍"))!.props.onLongPress(),
     );
     expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
-    expect(chip(REACTORS_WORDS.tab("👍", 1))?.props.accessibilityState).toEqual(
-      { selected: true },
-    );
+    expect(chip(`${REACTORS_WORDS.title}, 👍`)).toBeDefined();
     // Named from the chapter's names, through the screen's own lookup.
     expect(
       drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
@@ -1343,9 +1341,7 @@ describe("a thread on the phone", () => {
     await act(async () =>
       chip(MESSAGE_WORDS.reactedWith(2, "🎉"))!.props.onLongPress(),
     );
-    expect(chip(REACTORS_WORDS.tab("🎉", 2))?.props.accessibilityState).toEqual(
-      { selected: true },
-    );
+    expect(chip(`${REACTORS_WORDS.title}, 🎉`)).toBeDefined();
   });
 
   it("says why a reply didn't send, and keeps it as a row to retry", async () => {

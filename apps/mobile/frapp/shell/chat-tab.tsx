@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useKeepHomeHeights } from "@/lib/launch/kept-shell-provider";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
@@ -85,7 +86,8 @@ export function ChatTab() {
   const scrollRef = useRef<ScrollView | null>(null);
   const [targets, setTargets] = useState<UnreadJumpTarget[]>([]);
   const room = useFloatingBarRoom(true);
-  const insets = useMemo(() => ({ top: 0, bottom: room }), [room]);
+  const { top } = useSafeAreaInsets();
+  const insets = useMemo(() => ({ top, bottom: room }), [top, room]);
   const unread = useUnreadJump({ targets, scrollRef, insets });
   const pills = (
     <>
