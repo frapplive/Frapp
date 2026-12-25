@@ -104,6 +104,7 @@ export * from "./new-messages";
 export * from "./new-minutes";
 export * from "./now-or-next";
 export * from "./open-chat-transport";
+export * from "./paper-box";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";
 export * from "./permission-preview";

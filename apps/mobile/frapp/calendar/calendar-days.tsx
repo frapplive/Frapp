@@ -22,6 +22,7 @@ import {
   useWaitingOnYou,
 } from "@repo/hooks/calendar-task-view";
 import { useWarmRecord } from "@repo/hooks/place-reads";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { asRoute } from "@/lib/href";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { layOf, type NoteLay } from "@repo/ui/phone/note";
@@ -37,7 +38,7 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useThingMenu } from "../ui/menu";
 import { PressedNote } from "../ui/notes";
-import { type PaperBox, PaperGrid } from "../ui/paper";
+import { PaperGrid } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { tellNoticeAs } from "../ui/toast";

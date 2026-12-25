@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Children, type ReactNode } from "react";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { cn } from "./cn";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "./focus";
 import { ContextMenu, type MenuEntries } from "./menu";
@@ -93,13 +94,6 @@ export function PressedPaper({
     </ContextMenu>
   );
 }
-
-export type PaperBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
 
 /** The press over a box drawn on paper. `className` is how far it reaches. */
 export function BoxPress({

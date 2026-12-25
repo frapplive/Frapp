@@ -13,6 +13,7 @@ import {
 } from "./calendar-task-view";
 import { failureLine } from "./error-copy";
 import { useKeptView } from "./kept-view";
+import { taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useClaimPosting } from "./use-claim-posting";
 import type { SaysToasts } from "./use-failure-line";
@@ -144,14 +145,11 @@ export function taskBox(
   { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
   press: (task: TaskRowModel) => void,
 ) {
-  return {
+  return taskTickBox(task.title, {
     done,
-    label: done
-      ? TASK_VIEW_WORDS.untick(task.title)
-      : TASK_VIEW_WORDS.tick(task.title),
     track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
     onPress: () => press(task),
-  };
+  });
 }
 
 /**

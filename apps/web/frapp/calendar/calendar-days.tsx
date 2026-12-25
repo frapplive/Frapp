@@ -22,6 +22,7 @@ import {
   TASK_VIEW_WORDS,
   useWaitingOnYou,
 } from "@repo/hooks/calendar-task-view";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { moreLabel } from "@repo/validation";
 import { Picture } from "@repo/ui/web/drawing";
 import { layOf, type NoteLay } from "@repo/ui/web/note";
@@ -37,12 +38,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu } from "../ui/menu";
 import { PressedNote } from "../ui/notes";
-import {
-  PAPER_CLASS,
-  PAPER_CURRENT_CLASS,
-  type PaperBox,
-  PaperGrid,
-} from "../ui/paper";
+import { PAPER_CLASS, PAPER_CURRENT_CLASS, PaperGrid } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { S } from "../ui/symbol";

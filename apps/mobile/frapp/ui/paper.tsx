@@ -6,6 +6,7 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
@@ -83,13 +84,6 @@ export function PressedPaper({
     </View>
   );
 }
-
-export type PaperBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
 
 /** The press over a box drawn on paper: its corner, or all down its side. */
 export function BoxPress({

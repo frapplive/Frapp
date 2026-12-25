@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import { TASK_VIEW_WORDS, tickOf } from "./calendar-task-view";
+import { tickOf } from "./calendar-task-view";
 import type { ScheduleDay, ScheduleRow } from "./calendar-view";
+import { type PaperBox, taskTickBox } from "./paper-box";
 import { readTaskRows } from "./task-page";
 import { useHeldTicks } from "./task-ticks";
 import type { Notice } from "./use-failure-line";
@@ -69,28 +70,26 @@ export function useDayTicks(
   return {
     days: shown,
     /** Its box, or nothing for a task that isn't theirs to tick. */
-    boxOf: (day: ScheduleDay, row: DayTask) => {
+    boxOf: (day: ScheduleDay, row: DayTask): PaperBox | null => {
       if (row.task.kind !== "mine") return null;
       const ticked = held[row.key];
       if (ticked) {
-        return {
+        return taskTickBox(row.task.title, {
           done: true,
-          label: TASK_VIEW_WORDS.untick(row.task.title),
           track: TICK_TRACK,
           onPress: () => untickRow(row.key, ticked.task),
-        };
+        });
       }
       const own = byId.get(row.task.taskId);
       const task = own && tickOf(own);
       if (!task) return null;
       const { rows, ...on } = day;
-      return {
+      return taskTickBox(row.task.title, {
         done: false,
-        label: TASK_VIEW_WORDS.tick(row.task.title),
         track: TICK_TRACK,
         onPress: () =>
           void tick(task, row.key, { day: on, row, index: rows.indexOf(row) }),
-      };
+      });
     },
   };
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { Note, type NoteLay } from "@repo/ui/web/note";
 import { EmojiText } from "./emoji";
 import type { MenuEntries } from "./menu";
-import { BoxPress, type PaperBox, PressedPaper } from "./paper";
+import { BoxPress, PressedPaper } from "./paper";
 import type { SymbolIcon } from "./symbol";
 
 /** How far a press reaches past the box drawn: its corner, or its whole end. */

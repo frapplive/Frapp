@@ -23,6 +23,7 @@ import {
   useTasksViewSection,
   type TaskBlock,
 } from "@repo/hooks/use-tasks-view";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { size, space } from "@repo/theme/tokens";
 import { Flyer } from "@repo/ui/web/flyer";
 import { layOf, type NoteLay } from "@repo/ui/web/note";
@@ -52,7 +53,6 @@ import {
   BoxPress,
   OVER_PAPER_CLASS,
   PAPER_CLASS,
-  type PaperBox,
   PaperGrid,
   PressedPaper,
 } from "../ui/paper";

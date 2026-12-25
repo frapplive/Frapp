@@ -24,6 +24,7 @@ import {
   useTasksViewSection,
   type TaskBlock,
 } from "@repo/hooks/use-tasks-view";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { Flyer } from "@repo/ui/phone/flyer";
 import { layOf, type NoteLay } from "@repo/ui/phone/note";
 import { Pad, PadHeading, PadLine, PadMore } from "@repo/ui/phone/pad";
@@ -43,7 +44,7 @@ import { Face, FaceStack } from "../ui/face";
 import { useHoverWord } from "../ui/hover-word";
 import { useInFront } from "../ui/in-front";
 import { PressedNote } from "../ui/notes";
-import { BoxPress, type PaperBox, PaperGrid, PressedPaper } from "../ui/paper";
+import { BoxPress, PaperGrid, PressedPaper } from "../ui/paper";
 import { pressState, pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";

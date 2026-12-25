@@ -1,14 +1,10 @@
 import type { ReactNode } from "react";
 import { StyleSheet } from "react-native";
+import type { PaperBox } from "@repo/hooks/paper-box";
 import { Note, type NoteLay } from "@repo/ui/phone/note";
 import { paper } from "@repo/theme/paper";
 import { emojiText } from "./emoji";
-import {
-  BoxPress,
-  type PaperAction,
-  type PaperBox,
-  PressedPaper,
-} from "./paper";
+import { BoxPress, type PaperAction, PressedPaper } from "./paper";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** A note under a finger. */
