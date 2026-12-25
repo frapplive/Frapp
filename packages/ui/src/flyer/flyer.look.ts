@@ -16,13 +16,13 @@ export const flyerLook = look({
     frame: {
       base: {
         width: "full",
+        // As tall as the one beside it.
+        flexGrow: 1,
         paper: "sheet",
         borderRadius: "bar",
         shadow: "paper",
       },
       when: {
-        // As tall as the one beside it.
-        size: { square: { flexGrow: 1 } },
         lean: { left: { rotate: "left" }, right: { rotate: "right" } },
       },
     },

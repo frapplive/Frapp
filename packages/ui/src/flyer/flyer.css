@@ -9,12 +9,10 @@
   }
   .ui-flyer-frame {
     width: 100%;
+    flex-grow: 1;
     background-image: var(--fr-background-image-paper-sheet);
     border-radius: var(--fr-radius-bar);
     box-shadow: var(--fr-shadow-paper);
-  }
-  .ui-flyer-frame:where(.ui-flyer-frame--size-square) {
-    flex-grow: 1;
   }
   .ui-flyer-frame:where(.ui-flyer-frame--lean-left) {
     transform: rotate(-1.2deg);

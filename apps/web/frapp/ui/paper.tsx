@@ -10,7 +10,7 @@ import { pressAttributes } from "./press-name";
 
 /** A thing cut from paper that is pressed: the paper is the button. */
 export const PAPER_CLASS =
-  "fr:block fr:w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:active:opacity-pressed fr:aria-disabled:cursor-default";
+  "fr:flex fr:flex-col fr:w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:active:opacity-pressed fr:aria-disabled:cursor-default";
 
 /** The ring round the one that is open beside the list. */
 export const PAPER_CURRENT_CLASS =
