@@ -8,6 +8,7 @@ import {
 } from "@repo/chat-core/composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { composerAnatomy } from "@repo/theme/tokens";
+import { ChatCardStripe } from "@repo/ui/web/chat-card";
 import { COMPOSER_CARD_WORDS } from "@repo/validation";
 import { eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -15,7 +16,6 @@ import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { IconButton } from "../ui/icon-button";
-import { EVENT_COLOR_CLASSES } from "../ui/chip";
 import { S } from "../ui/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";
 
@@ -180,15 +180,7 @@ function CardFace({
     <div
       className={cn("fr:relative fr:py-3", striped ? "fr:pl-6" : "fr:pl-3.5")}
     >
-      {striped ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "fr:absolute fr:inset-y-3 fr:left-2 fr:w-1 fr:rounded-bar",
-            colour ? EVENT_COLOR_CLASSES[colour] : "fr:bg-line-strong",
-          )}
-        />
-      ) : null}
+      {striped ? <ChatCardStripe stripe={colour ?? "plain"} /> : null}
       <div className="fr:flex fr:items-start fr:gap-2.5">
         {face.mark ? (
           <Mark

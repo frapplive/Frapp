@@ -81,6 +81,7 @@ export function useAppVerdict(pathname: string) {
     chapters,
     legal,
     permissions,
+    me,
     chapterId,
     memberships: memberships.data,
     previewingRole,

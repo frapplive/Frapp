@@ -10,8 +10,9 @@ import {
 import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { EmojiText } from "../ui/emoji";
-import { CardLine, CardLink, CardShell, CardType } from "../ui/message-card";
+import { CardLine, CardLink, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -40,7 +41,7 @@ export function HoursCard({
   const description = payload.description.trim();
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>
         {live
           ? CHAT_CARD_WORDS.typed(
@@ -72,7 +73,7 @@ export function HoursCard({
       {live?.status === "PENDING" && payload.user_id !== kit.viewerId ? (
         <ReviewLink loggedBy={payload.user_id} viewerId={kit.viewerId} />
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

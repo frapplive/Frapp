@@ -7,13 +7,8 @@ import {
   minutesCardLine,
   type MinutesCardPayload,
 } from "@repo/validation";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { ChatCard } from "@repo/ui/web/chat-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 
 /**
  * Posted minutes sent to a channel (#7285, board R15Meetings "The card a
@@ -35,7 +30,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
   const title = payload.title.trim();
 
   return (
-    <CardShell stripe={stripe}>
+    <ChatCard stripe={stripe}>
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       {title ? <CardTitle text={title} /> : null}
       <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
@@ -48,6 +43,6 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
           </CardLink>
         ) : null}
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }

@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "../theme";
-import { CardLine, CardShell } from "../ui/message-card";
+import { CardLine } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { EventCard } from "./event-card";
 import type { RowKit } from "./row-kit";
@@ -26,7 +27,7 @@ export function SharedEventCard({
   const shown = useSharedEvent(payload.record_id);
   if (shown.event) return <EventCard payload={shown.event} kit={kit} />;
   return (
-    <CardShell>
+    <ChatCard>
       <View testID={`shared-event-card-${shown.state}`} style={styles.face}>
         <Symbol
           name={shown.state === "hidden" ? "lock" : "event"}
@@ -41,7 +42,7 @@ export function SharedEventCard({
           {shown.line ? <CardLine>{shown.line}</CardLine> : null}
         </View>
       </View>
-    </CardShell>
+    </ChatCard>
   );
 }
 

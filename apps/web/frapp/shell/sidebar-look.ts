@@ -84,15 +84,24 @@ export const COUNCIL_CALENDAR_ROW: NavRow = {
   name: SHELL_PLACE_NAMES.calendar,
 };
 
+/**
+ * The rows only a council has, in the order it has them. The frame draws
+ * them for everyone and hides them unless its copy says otherwise, so a new
+ * one goes here and nowhere else.
+ */
+export const COUNCIL_ROWS: readonly NavRow[] = [
+  COUNCIL_CALENDAR_ROW,
+  COUNCIL_RECRUITMENT_ROW,
+  CHAPTERS_ROW,
+];
+
 /** The key of every row a member may not have, for the frame's copy. */
-export const FRAME_ROWS = [
-  "council-calendar",
-  "council-recruitment",
-  "chapters",
+export const FRAME_ROWS: readonly string[] = [
+  ...COUNCIL_ROWS.map(({ key }) => key),
   "calendar",
   "resources",
   "more",
-] as const;
+];
 
 export const NAV_ROW_BASE_CLASS =
   "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";

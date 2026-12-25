@@ -12,11 +12,12 @@ import {
   MORE_CARD_WORDS,
   OFFLINE_WORD,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
 import { usePickRole } from "../profile/use-pick-role";
 
@@ -118,11 +119,11 @@ export function RolePickerCard({
   }
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.rolePicker}</CardType>
       <CardTitle text={payload.title} />
       {body}
-    </CardShell>
+    </ChatCard>
   );
 }
 

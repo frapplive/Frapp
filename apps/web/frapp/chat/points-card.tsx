@@ -4,9 +4,10 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 
 import { pointsChange } from "@repo/chat-core/cards";
 import type { PointsPayload } from "@repo/chat-core/integrations/payloads";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardType } from "../ui/message-card";
+import { CardLine, CardType } from "../ui/message-card";
 
 /**
  * A points change posted in a conversation (#7590): "Sam granted +5 points
@@ -19,7 +20,7 @@ export function PointsCard({ payload }: { payload: PointsPayload }) {
   const change = pointsChange(payload);
   const reason = payload.reason.trim();
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.points}</CardType>
       <p className="fr:m-0 fr:text-body fr:break-words fr:text-text-muted">
         <span className="fr:font-semibold fr:text-text">
@@ -46,6 +47,6 @@ export function PointsCard({ payload }: { payload: PointsPayload }) {
           &rdquo;
         </CardLine>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }

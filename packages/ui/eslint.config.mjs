@@ -1,0 +1,49 @@
+import { config as reactInternalConfig } from "@repo/eslint-config/react-internal";
+import {
+  mobileUiSyntaxExcept,
+  newTreeClassSelectors,
+  newTreeMobileSyntax,
+  newTreeWebSyntax,
+  webUiSyntaxExcept,
+} from "@repo/eslint-config/ui-rules";
+import betterTailwind from "eslint-plugin-better-tailwindcss";
+
+/**
+ * Each drawing keeps the rules it had in its own app's new tree
+ * (`spec/ui/cutover.md` § The fence).
+ *
+ * @type {import("eslint").Linter.Config[]}
+ */
+export default [
+  ...reactInternalConfig,
+  {
+    files: ["src/**/*.web.tsx"],
+    plugins: { "better-tailwindcss": betterTailwind },
+    settings: {
+      "better-tailwindcss": {
+        entryPoint: "../../apps/web/frapp/frapp.css",
+        selectors: { extends: newTreeClassSelectors },
+      },
+    },
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntax,
+      ],
+      // A look's own classes come from its generated CSS.
+      "better-tailwindcss/no-unknown-classes": ["error", { ignore: ["^ui-"] }],
+    },
+  },
+  {
+    // A look needs none of this: its types take a token's name and no value.
+    files: ["src/**/*.phone.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...mobileUiSyntaxExcept([]),
+        ...newTreeMobileSyntax,
+      ],
+    },
+  },
+];
