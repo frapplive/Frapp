@@ -13,7 +13,8 @@ import { db, miss } from "../harness.mjs";
 //   - a message deleted in chat takes its photo out (#6263's trigger);
 //   - off stops adding and keeps the album; on again reuses it and catches up;
 //   - on while already on changes nothing, so a removed photo stays out;
-//   - a full album (500) takes no more, and the photo still posts;
+//   - it holds every photo of its channel, past the 500 an album filled by
+//     hand stops at (since 20261225205807), however they reach it;
 //   - deleting a followed open channel succeeds and leaves its album unlinked;
 //   - a channel with a who-can-see list links, and one limited after it was
 //     linked keeps adding (both since 20261201193846, #6439 A).
@@ -184,36 +185,30 @@ console.log(
       { repeat, held: await held(album) },
     );
 
-    // The cap (ALBUM_PHOTOS_MAX, 500): a full album takes no more, and the
-    // photo still posts.
+    // The cap (ALBUM_PHOTOS_MAX, 500) is for albums filled by hand: the
+    // catch-up and the posting trigger both go past it.
     await db.exec(`
       insert into chat_channels (id, chapter_id, name, type, member_ids) values
         ('${CAP}', '${CH}', 'busy', 'PUBLIC', '{}'::uuid[]);
       insert into chat_messages (id, channel_id, sender_id, content, kind) values
-        ('${M6}', '${CAP}', '${U1}', 'one more', 'text');
+        ('${M6}', '${CAP}', '${U1}', 'a lot of them', 'text');
+      insert into chat_message_attachments (message_id, channel_id, bucket, storage_path, filename, content_type)
+      select '${M6}', '${CAP}', 'chat', 'busy/' || g || '.jpg', 'f', 'image/jpeg'
+        from generate_series(1, 501) g;
     `);
     const capAlbum = await setAlbum(CAP, true, "busy");
-    await db.exec(`
-      insert into photo_album_photos (album_id, chapter_id, storage_path)
-      select '${capAlbum}', '${CH}', 'chapters/${CH}/photos/' || g || '/a.jpg'
-        from generate_series(1, 500) g;
-    `);
-    await attach(M6, CAP, "over.jpg");
-    const capCount = (
-      await db.query(
-        `select count(*)::int as n from photo_album_photos where album_id = $1`,
-        [capAlbum],
-      )
-    ).rows[0].n;
-    const posted = (
-      await db.query(
-        `select count(*)::int as n from chat_message_attachments where storage_path = 'over.jpg'`,
-      )
-    ).rows[0].n;
+    const caughtUp = await held(capAlbum);
     check(
-      "a full album (500) takes no more from its channel, and the photo still posts",
-      capCount === 500 && posted === 1,
-      { capCount, posted },
+      "turning it on for a channel with more than 500 photos adds every one of them",
+      new Set(caughtUp).size === 501,
+      caughtUp.length,
+    );
+    await attach(M6, CAP, "over.jpg");
+    const capHeld = await held(capAlbum);
+    check(
+      "a photo posted in a channel whose album is past 500 joins it",
+      capHeld.length === 502 && capHeld.includes("over.jpg"),
+      capHeld.length,
     );
 
     // Deleting a channel whose switch is on unlinks it; the album stays.

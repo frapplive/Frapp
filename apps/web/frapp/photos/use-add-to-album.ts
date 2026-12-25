@@ -68,6 +68,8 @@ export function useAddToAlbum(): {
     albumId: string;
     uploads: readonly PickedUpload[];
     chatAttachmentIds: readonly string[];
+    /** The locked channel the member was told the album becomes, if any. */
+    limitToChannelId: string | null;
   }) => Promise<PhotoAlbum>;
   pending: boolean;
 } {
@@ -80,10 +82,12 @@ export function useAddToAlbum(): {
     albumId,
     uploads,
     chatAttachmentIds,
+    limitToChannelId,
   }: {
     albumId: string;
     uploads: readonly PickedUpload[];
     chatAttachmentIds: readonly string[];
+    limitToChannelId: string | null;
   }): Promise<PhotoAlbum> {
     setPending(true);
     try {
@@ -132,6 +136,7 @@ export function useAddToAlbum(): {
         ...(chatAttachmentIds.length > 0
           ? { chat_attachment_ids: [...chatAttachmentIds] }
           : {}),
+        ...(limitToChannelId ? { limit_to_channel_id: limitToChannelId } : {}),
       });
     } finally {
       setPending(false);

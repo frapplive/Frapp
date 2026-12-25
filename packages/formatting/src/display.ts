@@ -82,6 +82,32 @@ export function formatDay(
   return at ? monthDay(at, now) : null;
 }
 
+/**
+ * Two days and the ones between: `"October 10 to 12"`, `"January 31 to
+ * February 6"`, `"August 23 to today"`, or one day alone. The last day says
+ * its year outside the current one, and the first only when it is a year or
+ * more before it, since the nearer one needs no telling.
+ */
+export function formatDaySpan(
+  first: unknown,
+  last: unknown,
+  now: Date = new Date(),
+): string | null {
+  const from = toDate(first);
+  const to = toDate(last);
+  if (!from || !to) return null;
+  const today = dayDelta(now, to) === 0;
+  const days = dayDelta(from, to);
+  if (days === 0) return today ? "Today" : monthDay(to, now);
+  const start = monthDay(from, days < 365 ? from : to);
+  if (today) return `${start} to today`;
+  const oneMonth = sameYear(from, to) && from.getMonth() === to.getMonth();
+  const end = oneMonth
+    ? `${to.getDate()}${sameYear(to, now) ? "" : `, ${to.getFullYear()}`}`
+    : monthDay(to, now);
+  return `${start} to ${end}`;
+}
+
 /** `"Friday, November 6"`, with the year outside the current one. */
 export function formatWeekdayDay(
   value: unknown,

@@ -5,8 +5,11 @@ import {
   useAlbumSourceChannels,
   useAlbumUploadTickets,
   useChannelPhotos,
+  usePhotoAlbum,
+  type AlbumSourceChannel,
   type ChannelPhoto,
 } from "@repo/hooks";
+import { albumAudience } from "@repo/hooks/album-audience";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   addPickedPhotosLabel,
@@ -37,14 +40,18 @@ import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { AudienceLine } from "./audience-line";
 import { gridRows, LocalSquare, PhotoSquare } from "./photo-square";
 
 const COLUMNS = 3;
 
+/** A channel photo picked, with the channel it was picked from. */
+type ChannelPick = { photo: ChannelPhoto; channel: AlbumSourceChannel };
+
 /** One cell of the pick grid: a photo the member added, or a channel's. */
 type Cell =
   | { kind: "upload"; image: PickedImage; at: number }
-  | { kind: "channel"; photo: ChannelPhoto };
+  | ({ kind: "channel" } & ChannelPick);
 
 function cellKey(cell: Cell): string {
   return cell.kind === "upload"
@@ -56,11 +63,12 @@ function cellKey(cell: Cell): string {
  * Add photos (#7694; `spec/behavior/photos.md` § Screens), a tall sheet
  * over the album with its three sources: **Upload** (the library, several at
  * once), **Take photo** (the camera, one at a time) and **Channel**
- * (one of the channels the whole chapter reads, then its photos newest
- * first, a page at a time), as Google Photos' "Add to album" and Apple
- * Photos' add take a multi-select. What is picked from each stays picked,
- * so a member can take a few from the library, shoot one, and add a few
- * from #general in one add, up to `ALBUM_ADD_MAX`.
+ * (one of the channels the member reads, a locked one with its lock, then
+ * its photos newest first, a page at a time), as Google Photos' "Add to
+ * album" and Apple Photos' add take a multi-select. What is picked from each
+ * stays picked, so a member can take a few from the library, shoot one, and
+ * add a few from #general in one add, up to `ALBUM_ADD_MAX`. With photos from
+ * a locked channel, one line says who will see them (`albumAudience`).
  *
  * The one commit names how many ("Add 5 photos"), greyed with nothing
  * picked and offline (it says why). While the add is on its way the picks
@@ -79,7 +87,7 @@ export function AddPhotosSheet({
 }) {
   const { writeBlockedReason } = useConnection();
   const [picked, setPicked] = useState<PickedImage[]>([]);
-  const [chatPicks, setChatPicks] = useState<ChannelPhoto[]>([]);
+  const [chatPicks, setChatPicks] = useState<ChannelPick[]>([]);
   const [channelId, setChannelId] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(false);
   const [failure, setFailure] = useState<ActionFailure | string | null>(null);
@@ -95,12 +103,17 @@ export function AddPhotosSheet({
 
   const count = picked.length + chatPicks.length;
   const room = addRoom(count);
-  const chosen = new Set(chatPicks.map((photo) => photo.attachment_id));
+  const chosen = new Set(chatPicks.map(({ photo }) => photo.attachment_id));
   const channelList = [...(channels.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
-  const channelName =
-    channelList.find((channel) => channel.id === channelId)?.name ?? null;
+  const channel = channelList.find((each) => each.id === channelId) ?? null;
+  const audience = albumAudience({
+    album: usePhotoAlbum(open ? albumId : null).data,
+    picks: chatPicks.map((pick) => pick.channel),
+    uploads: picked.length,
+    showing: channel,
+  });
   const fromChannel = channelId
     ? (channelPhotos.data?.pages.flatMap((page) => page.photos) ?? [])
     : [];
@@ -135,7 +148,7 @@ export function AddPhotosSheet({
     }
   }
 
-  function toggle(photo: ChannelPhoto) {
+  function toggle({ photo, channel: from }: ChannelPick) {
     if (sending) return;
     setFailure(null);
     if (!chosen.has(photo.attachment_id) && room === 0) {
@@ -144,9 +157,9 @@ export function AddPhotosSheet({
     }
     selectionHaptic();
     setChatPicks((held) =>
-      held.some((one) => one.attachment_id === photo.attachment_id)
-        ? held.filter((one) => one.attachment_id !== photo.attachment_id)
-        : [...held, photo],
+      held.some((one) => one.photo.attachment_id === photo.attachment_id)
+        ? held.filter((one) => one.photo.attachment_id !== photo.attachment_id)
+        : [...held, { photo, channel: from }],
     );
   }
 
@@ -160,7 +173,8 @@ export function AddPhotosSheet({
         {
           albumId,
           images: picked,
-          chatAttachmentIds: chatPicks.map((photo) => photo.attachment_id),
+          chatAttachmentIds: chatPicks.map(({ photo }) => photo.attachment_id),
+          limitToChannelId: audience?.limitToChannelId ?? null,
         },
         { requestTickets: tickets.mutateAsync, add: add.mutateAsync },
       );
@@ -203,18 +217,30 @@ export function AddPhotosSheet({
   // Channel photos picked in another channel than the one showing: still
   // counted, drawn after the uploads so they can be taken off.
   const elsewhere = chatPicks.filter(
-    (photo) =>
+    ({ photo }) =>
       !fromChannel.some((one) => one.attachment_id === photo.attachment_id),
   );
   const cells: Cell[] = [
     ...picked.map((image, at) => ({ kind: "upload" as const, image, at })),
-    ...elsewhere.map((photo) => ({ kind: "channel" as const, photo })),
-    ...fromChannel.map((photo) => ({ kind: "channel" as const, photo })),
+    ...elsewhere.map((pick) => ({ kind: "channel" as const, ...pick })),
+    ...(channel
+      ? fromChannel.map((photo) => ({
+          kind: "channel" as const,
+          photo,
+          channel,
+        }))
+      : []),
   ];
 
-  const channelOptions: PickerOption<string>[] = channelList.map((channel) => ({
-    value: channel.id,
-    label: `#${channel.name}`,
+  const channelOptions: PickerOption<string>[] = channelList.map((each) => ({
+    value: each.id,
+    label: each.name,
+    lead: (
+      <Symbol
+        name={each.locked ? "lock" : "channel"}
+        tint={color.textMuted}
+      />
+    ),
   }));
 
   const sources = (
@@ -234,16 +260,15 @@ export function AddPhotosSheet({
         />
         <Row
           size="base"
-          lead={<Symbol name="channel" tint={color.textMuted} />}
+          lead={
+            <Symbol
+              name={channel?.locked ? "lock" : "channel"}
+              tint={color.textMuted}
+            />
+          }
           title={PHOTOS_COPY.fromChannel}
           wrap={noChannels}
-          meta={
-            noChannels
-              ? PHOTOS_COPY.noChannels
-              : channelName
-                ? `#${channelName}`
-                : undefined
-          }
+          meta={noChannels ? PHOTOS_COPY.noChannels : channel?.name}
           trailing={
             noChannels ? undefined : (
               <Symbol name="open" size="small" tint={color.textFaint} />
@@ -252,6 +277,11 @@ export function AddPhotosSheet({
           onOpen={noChannels || sending ? undefined : () => setChoosing(true)}
         />
       </Group>
+      {audience ? (
+        <View style={styles.audience}>
+          <AudienceLine>{audience.line}</AudienceLine>
+        </View>
+      ) : null}
       {/* At the limit the unpicked photos dim; this line says why. */}
       {room === 0 ? (
         <Text accessibilityLiveRegion="polite" style={styles.limit}>
@@ -365,7 +395,7 @@ export function AddPhotosSheet({
                       (room === 0 && !chosen.has(cell.photo.attachment_id))
                     }
                     label="Photo from the channel"
-                    onPress={() => toggle(cell.photo)}
+                    onPress={() => toggle(cell)}
                   >
                     <PhotoSquare
                       image={cell.photo}
@@ -441,6 +471,7 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     paddingHorizontal: size.screenInset,
   },
+  audience: { paddingHorizontal: size.screenInset },
   list: { flex: 1 },
   body: { gap: space[1], paddingBottom: space[6] },
   sending: { opacity: opacity.inFlight },

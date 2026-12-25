@@ -975,15 +975,18 @@ export function createTenantHarness(
         const canned = options.rpc?.[fn];
         // A set-returning function can be ordered and paged like a table read
         // (PostgREST applies both outside the call), so a canned array honours
-        // `.order()`, `.range()`, `maxRows` and a `count` asked for; any other
-        // canned value passes through.
+        // `.eq()`, `.order()`, `.range()`, `maxRows` and a `count` asked for;
+        // any other canned value passes through.
+        const filters: Filter[] = [];
         const orderBy: { column: string; ascending: boolean }[] = [];
         let range: [number, number] | null = null;
         const settle = () => {
           let data = clone(canned?.data ?? null);
           let count: number | null = null;
           if (Array.isArray(data)) {
-            let rows = data as Row[];
+            let rows = (data as Row[]).filter((row) =>
+              filters.every((filter) => applyFilter(row, filter)),
+            );
             for (const { column, ascending } of [...orderBy].reverse()) {
               rows = [...rows].sort((left, right) => {
                 const order = compare(
@@ -1005,6 +1008,10 @@ export function createTenantHarness(
           // A column list on a set-returning function narrows the row; the
           // canned rows already are whatever the spec says comes back.
           select: jest.fn(() => call),
+          eq: jest.fn((column: string, value: unknown) => {
+            filters.push({ op: 'eq', column, value });
+            return call;
+          }),
           order: jest.fn((column: string, opts?: { ascending?: boolean }) => {
             orderBy.push({ column, ascending: opts?.ascending !== false });
             return call;

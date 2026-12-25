@@ -16,8 +16,10 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //     API on the previous revision passing nothing) the album is absent from
 //     `photo_album_summaries` and `visible_photo_album_photos` returns none of
 //     its photos, uploads included; with it, all of them;
-//   - a private channel's photo shows only in that channel's own album, never
-//     in another album, even for a reader of the channel;
+//   - a private channel's photo pulled into another album shows there to the
+//     channel's readers and to nobody else, who learn nothing of it from the
+//     album's count, cover or contributors either (since 20261225205807; it
+//     used to show in the channel's own album alone);
 //   - an album linked to an open channel still shows with nothing passed, and
 //     narrows to the channel's readers the moment the channel goes private;
 //   - deleting a private channel, or one limited to a role, hides its album
@@ -25,7 +27,8 @@ import { ANON_KEY, probeAs, signedIn } from "../probe.mjs";
 //     held turns chapter-wide when the link clears; an open one's album
 //     stays listed;
 //   - directly, a member's own token (in the channel or not) and the anon key
-//     read no album or album photo row, and may not call the read functions.
+//     read no album or album photo row (who may call the functions is in
+//     photo-albums-who-can-call.mjs).
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -71,7 +74,8 @@ console.log(
   const summaries = async (readable) =>
     (
       await db.query(
-        `select id, photo_count from photo_album_summaries($1, '{}', $2::uuid[])`,
+        `select id, photo_count, cover_storage_path, contributor_ids, contributor_count
+           from photo_album_summaries($1, '{}', $2::uuid[])`,
         [CH, readable],
       )
     ).rows;
@@ -175,20 +179,61 @@ console.log(
       everyAlbum,
     );
 
-    // A private photo slipped into another album shows nowhere but its own.
+    // A private photo pulled into another album, first and as its cover: its
+    // channel's readers see it there, and nobody else learns of it.
     await db.exec(`
       insert into photo_albums (id, chapter_id, title, created_by) values
         ('${PLAIN}', '${CH}', 'Formal', '${U_IN}');
+      insert into photo_album_photos (album_id, chapter_id, added_by, chat_attachment_id, created_at)
+      select '${PLAIN}', '${CH}', '${U_IN}', a.id, now() - interval '1 hour'
+        from chat_message_attachments a where a.storage_path = 'priv-before.jpg';
       insert into photo_album_photos (album_id, chapter_id, added_by, chat_attachment_id)
-      select '${PLAIN}', '${CH}', '${U_IN}', a.id
-        from chat_message_attachments a
-       where a.storage_path in ('priv-before.jpg', 'open.jpg');
+      select '${PLAIN}', '${CH}', '${U_OUT}', a.id
+        from chat_message_attachments a where a.storage_path = 'open.jpg';
+      update photo_albums set cover_photo_id = (
+        select id from photo_album_photos
+         where album_id = '${PLAIN}' and added_by = '${U_IN}')
+       where id = '${PLAIN}';
     `);
-    const plain = await visible(PLAIN, [PRIV]);
+    const plainTo = async (readable) => {
+      const row = (await summaries(readable)).find((r) => r.id === PLAIN);
+      return {
+        photos: await visible(PLAIN, readable),
+        count: row?.photo_count,
+        cover: row?.cover_storage_path,
+        contributors: row?.contributor_ids,
+        contributorCount: row?.contributor_count,
+      };
+    };
+    const plainIn = await plainTo([PRIV]);
     check(
-      "a private channel's photo shows only in its own album, never another, even to its readers",
-      JSON.stringify(plain) === JSON.stringify(["open.jpg"]),
-      plain,
+      "a private channel's photo shows in another album to the channel's readers",
+      JSON.stringify(plainIn) ===
+        JSON.stringify({
+          photos: ["open.jpg", "priv-before.jpg"],
+          count: 2,
+          cover: "priv-before.jpg",
+          contributors: [U_IN, U_OUT],
+          contributorCount: 2,
+        }),
+      plainIn,
+    );
+    // Nothing passed, then only a different locked channel's reader.
+    const plainOut = [await plainTo([]), await plainTo([DOOMED])];
+    check(
+      "to anyone else it is in neither the photos, the count, the cover nor the contributors",
+      plainOut.every(
+        (seen) =>
+          JSON.stringify(seen) ===
+          JSON.stringify({
+            photos: ["open.jpg"],
+            count: 1,
+            cover: "open.jpg",
+            contributors: [U_OUT],
+            contributorCount: 1,
+          }),
+      ),
+      plainOut,
     );
 
     // An open channel's album: shows with nothing passed, narrows on close.
@@ -294,41 +339,6 @@ console.log(
         rows: rows?.length,
         failure,
       })),
-    );
-    const callable = [];
-    for (const role of ["anon", "authenticated"]) {
-      for (const fn of [
-        "public.visible_photo_album_photos(uuid, uuid, uuid[], uuid[])",
-        "public.photo_album_summaries(uuid, uuid[], uuid[])",
-        "public.set_channel_photo_album(uuid, uuid, boolean, text, uuid)",
-        "public.hide_closed_channel_photo_album()",
-      ]) {
-        const ok = (
-          await db.query(
-            `select has_function_privilege($1, $2, 'execute') as ok`,
-            [role, fn],
-          )
-        ).rows[0].ok;
-        if (ok) callable.push(`${role} ${fn}`);
-      }
-    }
-    check(
-      "no client role may call the album reads, the switch or the delete trigger's function",
-      callable.length === 0,
-      callable,
-    );
-    const stale = (
-      await db.query(
-        `select count(*)::int as n from pg_proc p
-           join pg_namespace n on n.oid = p.pronamespace
-          where n.nspname = 'public'
-            and p.proname in ('visible_photo_album_photos', 'photo_album_summaries')`,
-      )
-    ).rows[0].n;
-    check(
-      "the old three- and two-argument reads are gone, so no caller reaches a version without the rule",
-      stale === 2,
-      stale,
     );
   } catch (e) {
     check(

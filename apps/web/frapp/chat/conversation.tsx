@@ -78,6 +78,7 @@ import {
   useGoToConversation,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
+import { albumAddress } from "../shell/pages";
 import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
@@ -1068,15 +1069,11 @@ export function Conversation({
       {headerMenu.dialogs}
       <MakeAlbumDialog
         channelId={channelId}
+        channelName={channel.name}
         burst={album.making}
         onClose={album.closeDialog}
         onMade={album.onMade}
       />
     </MentionChipTargetsContext.Provider>
   );
-}
-
-/** An album's address on Photos (`spec/ui/web-dashboard/README.md` § Addresses). */
-function albumAddress(albumId: string): string {
-  return `/photos?album=${encodeURIComponent(albumId)}`;
 }

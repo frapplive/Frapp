@@ -20,7 +20,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
-  parseChannelPhotosCursor,
+  parsePhotosCursor,
   PhotoAlbumService,
 } from '../../application/services/photo-album.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -39,6 +39,7 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   AddAlbumPhotosDto,
+  AlbumPageQueryDto,
   AlbumSourceChannelDto,
   AlbumUploadTicketsDto,
   ChannelAlbumDto,
@@ -56,7 +57,7 @@ import {
  * Photos (#6263, `spec/behavior/photos.md`): the chapter's photo albums.
  *
  * Every route needs `members:view`, which every tier holds: any member sees
- * every album, makes one and adds photos. Renaming, changing the cover,
+ * every album but a locked channel's, makes one and adds photos. Renaming, changing the cover,
  * removing photos and deleting take the album's creator or `albums:manage`,
  * which the service decides because the creator is a row, not a permission.
  * `@FreeTier()`: albums belong to no paid module, like groups and the
@@ -115,17 +116,20 @@ export class PhotoAlbumController {
   @Get('channels')
   @ApiOperation({
     summary:
-      'The channels photos can be pulled from: those the whole chapter can read',
+      'The channels photos can be pulled from: every one the caller reads but direct conversations and the audit log',
   })
   @ApiOkResponse({ type: AlbumSourceChannelDto, isArray: true })
-  channels(@CurrentChapterId() chapterId: string) {
-    return this.albums.listSourceChannels(chapterId);
+  channels(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.albums.listSourceChannels(chapterId, userId);
   }
 
   @Get('channels/:channelId/photos')
   @ApiOperation({
     summary:
-      "A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter",
+      "A page of a channel's photos, newest first. 404 for a channel the caller can't read; refused for a direct conversation and the audit log",
   })
   @ApiOkResponse({ type: ChannelPhotosPageDto })
   channelPhotos(
@@ -138,7 +142,7 @@ export class PhotoAlbumController {
       chapterId,
       userId,
       channelId,
-      query.before ? parseChannelPhotosCursor(query.before) : null,
+      query.before ? parsePhotosCursor(query.before) : null,
     );
   }
 
@@ -184,14 +188,21 @@ export class PhotoAlbumController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'One album with its photos' })
+  @ApiOperation({
+    summary:
+      "One album with a page of its photos. 404 for one tied to a channel the caller can't read",
+  })
   @ApiOkResponse({ type: PhotoAlbumDto })
   get(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: AlbumPageQueryDto,
   ) {
-    return this.albums.get(id, chapterId, userId);
+    return this.albums.get(id, chapterId, userId, {
+      after: query.after ? parsePhotosCursor(query.after) : null,
+      limit: query.limit,
+    });
   }
 
   @Patch(':id')
@@ -230,11 +241,12 @@ export class PhotoAlbumController {
     ({ body }: FeatureEventInput<AddAlbumPhotosDto>) => ({
       upload_count: body?.uploads?.length ?? 0,
       chat_count: body?.chat_attachment_ids?.length ?? 0,
+      limited: Boolean(body?.limit_to_channel_id),
     }),
   )
   @ApiOperation({
     summary:
-      'Add uploaded photos and photos from an open channel to the end of an album; any member can',
+      'Add uploaded photos, and photos from channels the caller reads, to the end of an album; any member can',
   })
   @ApiOkResponse({ type: PhotoAlbumDto })
   addPhotos(

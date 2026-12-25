@@ -1,4 +1,5 @@
 import type {
+  AddPhotosOutcome,
   AlbumSourceChannel,
   ChannelPhotoAttachment,
   PhotoAlbum,
@@ -12,7 +13,10 @@ export const PHOTO_ALBUM_REPOSITORY = 'PHOTO_ALBUM_REPOSITORY';
 
 /** What an album edit may change. */
 export type PhotoAlbumChanges = Partial<
-  Pick<PhotoAlbum, 'title' | 'cover_photo_id'>
+  Pick<
+    PhotoAlbum,
+    'title' | 'cover_photo_id' | 'cover_focus_x' | 'cover_focus_y'
+  >
 >;
 
 /** A photo row to add: an upload or a pulled chat photo. */
@@ -35,13 +39,15 @@ export interface AlbumUploadObject {
 /** `photo_albums` and `photo_album_photos` (#6263). */
 export interface IPhotoAlbumRepository {
   /**
-   * Every album of the chapter, newest first, with the photos the reader
-   * sees: those whose author is not in `hiddenUserIds`.
+   * Every album the reader sees, newest first, or just `albumId`, with what
+   * they see of it: photos whose author is not in `hiddenUserIds`, from the
+   * channels open to the chapter and those in `readableChannelIds`.
    */
   listSummaries(
     chapterId: string,
     hiddenUserIds: readonly string[],
     readableChannelIds: readonly string[],
+    albumId?: string,
   ): Promise<PhotoAlbumSummary[]>;
   findById(id: string, chapterId: string): Promise<PhotoAlbum | null>;
   create(data: {
@@ -60,20 +66,34 @@ export interface IPhotoAlbumRepository {
    * held, for the caller to delete; a pulled photo's object is chat's.
    */
   delete(id: string, chapterId: string): Promise<AlbumUploadObject[]>;
-  /** The album's photos the reader sees, in the order they were added. */
-  findVisiblePhotos(
+  /**
+   * A page of the album's photos the reader sees, after the `after` row (its
+   * time and id) when given: newest first in an album a channel keeps, else
+   * in the order they were added.
+   */
+  findPhotoPage(
     chapterId: string,
     albumId: string,
     hiddenUserIds: readonly string[],
     readableChannelIds: readonly string[],
+    after: { created_at: string; id: string } | null,
+    limit: number,
   ): Promise<VisibleAlbumPhoto[]>;
+  /** Whether the reader sees this photo in the album. */
+  showsPhoto(
+    chapterId: string,
+    albumId: string,
+    photoId: string,
+    hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
+  ): Promise<boolean>;
   /**
-   * The channels the chapter's albums keep (#6438), for deciding which of
-   * them the reader may read: an album linked to a channel shows only to its
-   * readers (#6439 A).
+   * The channels that decide what a reader sees of the chapter's albums, or
+   * of `albumId`: those an album keeps or is limited to, and those its photos
+   * were posted in. The caller checks which of them the reader may read.
    */
-  findLinkedChannelIds(chapterId: string): Promise<string[]>;
-  /** Every photo row the album holds, shown or not, for the size cap. */
+  findAlbumChannelIds(chapterId: string, albumId?: string): Promise<string[]>;
+  /** Every photo row the album holds, shown or not. */
   countPhotos(chapterId: string, albumId: string): Promise<number>;
   /** Which of these chat attachments the album already holds. */
   findPulledAttachmentIds(
@@ -82,16 +102,20 @@ export interface IPhotoAlbumRepository {
     attachmentIds: readonly string[],
   ): Promise<string[]>;
   /**
-   * Adds photos in the order given. Refused with `'duplicate'` when one is
-   * already there (an object in another album, or a chat photo added by a
-   * racing write).
+   * Adds photos in the order given, and with `limitToChannelId` limits the
+   * album to that channel's readers in the same write. Nothing is written
+   * unless it answers `'added'`: `'gone'` (no such album), `'changed'` (it
+   * can't be limited any more), `'full'` (past `max`, for an album no channel
+   * keeps), or `'duplicate'` (one is already filed: an object in another
+   * album, or a chat photo added by a racing write).
    */
-  insertPhotos(
+  addPhotos(
     chapterId: string,
     albumId: string,
     addedBy: string,
     photos: readonly NewAlbumPhoto[],
-  ): Promise<PhotoAlbumPhoto[] | 'duplicate'>;
+    options: { max: number; limitToChannelId: string | null },
+  ): Promise<AddPhotosOutcome | 'duplicate'>;
   /** Removes one photo; resolves to the row removed, or `null`. */
   deletePhoto(
     chapterId: string,
@@ -106,16 +130,14 @@ export interface IPhotoAlbumRepository {
     chapterId: string,
     ids: readonly string[],
   ): Promise<PullableChatAttachment[]>;
-  /** The chapter's channels open to the whole chapter, by name. */
-  findOpenChannels(chapterId: string): Promise<{ id: string; name: string }[]>;
-  /**
-   * One channel's own fields, for the open-to-the-chapter check; `null` when
-   * the chapter has no such channel.
-   */
-  findChannel(
+  /** The chapter's channels but its direct conversations, by name. */
+  findSourceChannels(
     chapterId: string,
-    channelId: string,
-  ): Promise<AlbumSourceChannel | null>;
+  ): Promise<(AlbumSourceChannel & { id: string })[]>;
+  /** The album each channel keeps, on or off, for the channel list. */
+  findChannelAlbumIds(
+    chapterId: string,
+  ): Promise<{ id: string; channel_id: string }[]>;
   /** The album made for this channel (#6438), on or off; `null` when none. */
   findChannelAlbum(
     chapterId: string,
@@ -124,7 +146,7 @@ export interface IPhotoAlbumRepository {
   /**
    * Turns the channel's album on (reusing it or making one titled `title`,
    * then adding the channel's photos once) or off. Resolves `'closed'` when
-   * the channel isn't open to the whole chapter.
+   * the channel can't keep one.
    */
   setChannelAlbum(
     chapterId: string,

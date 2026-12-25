@@ -15,6 +15,7 @@ import {
 import { isViewableImage } from "@repo/chat-core/attachments";
 import {
   ALBUM_ADD_MAX,
+  ALBUM_AUDIENCE_LINES,
   ALBUM_OFFER_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
@@ -41,9 +42,9 @@ import {
  * - only the newest one, and never one that was dismissed or acted on. That
  *   is remembered for as long as the app stays open, so leaving the
  *   conversation and coming back doesn't offer it again;
- * - only in a channel the whole chapter can read that can keep an album and
- *   doesn't keep one. The channel's album is read only once a burst exists,
- *   so opening a channel costs no request.
+ * - only in a channel that can keep an album and doesn't keep one. The
+ *   channel's album is read only once a burst exists, so opening a channel
+ *   costs no request.
  */
 
 /** When this tab (or the phone's app) loaded this module. */
@@ -138,8 +139,7 @@ function usePhotoBurstOffer({
   }, [enabled, messages, viewerId, seen]);
   const album = useChannelAlbum(channelId, { enabled: burst !== null });
   const offered =
-    album.data?.open === true &&
-    album.data.can_keep &&
+    album.data?.can_keep === true &&
     !album.data.following &&
     // The row kept from another channel while this one's is read.
     album.data.channel_id === channelId;
@@ -290,20 +290,27 @@ export type AlbumTiles = {
  * the album (here and in `albumMadeForBurst`, so a closed and reopened
  * dialog finds it), and the next press only adds. A ref holds a second press
  * in the same frame.
+ *
+ * In a locked channel the new album takes the channel's access, and `line`
+ * says so before the press.
  */
 export function useMakeAlbumForm({
   channelId,
+  channelName,
   burst,
   tilesShown,
   onMade,
 }: {
   channelId: string;
+  channelName: string;
   burst: PhotoBurst;
   /** The most squares the app's dialog draws, the counted one included. */
   tilesShown: number;
   onMade: (album: { id: string; title: string }) => void;
 }) {
   const files = useMessagesAttachments(channelId, burst.messageIds, true);
+  // Read already: the offer that opened this is drawn from it.
+  const locked = useChannelAlbum(channelId).data?.open === false;
   const photos = files.data?.filter((file) =>
     isViewableImage(file.content_type),
   );
@@ -346,6 +353,8 @@ export function useMakeAlbumForm({
         await addPhotos({
           albumId: album.id,
           chat_attachment_ids: sent.map((photo) => photo.id),
+          // So the album is the channel's people's, or nothing is added.
+          ...(locked ? { limit_to_channel_id: channelId } : {}),
         });
       } catch (error) {
         setFailure(
@@ -370,6 +379,8 @@ export function useMakeAlbumForm({
   const tiles: AlbumTiles = { photos, drawn, more: total - drawn, total };
   return {
     tiles,
+    /** Who will see the album, when that isn't the whole chapter. */
+    line: locked ? ALBUM_AUDIENCE_LINES.album(channelName) : null,
     /** The photos couldn't be read: the dialog says so in their place. */
     filesFailed,
     /** More photos than one add takes: the dialog says the first go in. */

@@ -68,6 +68,13 @@ export function matchCategoryLabel(categoryName: string): string {
   return `Match ${categoryName}`;
 }
 
+/** A channel's menu, on its photo album (#6438): to open it, or to make it. */
+export const CHANNEL_ALBUM_WORDS = {
+  open: "Photo album",
+  make: "Make a photo album",
+  makeFailed: "Couldn't make the photo album.",
+} as const;
+
 /**
  * The muted line under "Keep a photo album" (#6438): which album the photos
  * go to while it's on, and, for a channel not everyone can see, that the

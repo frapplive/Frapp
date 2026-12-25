@@ -5437,7 +5437,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The channels photos can be pulled from: those the whole chapter can read */
+        /** The channels photos can be pulled from: every one the caller reads but direct conversations and the audit log */
         get: operations["PhotoAlbumController_channels_v1"];
         put?: never;
         post?: never;
@@ -5454,7 +5454,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A page of a channel's photos, newest first. Refused for a channel not open to the whole chapter */
+        /** A page of a channel's photos, newest first. 404 for a channel the caller can't read; refused for a direct conversation and the audit log */
         get: operations["PhotoAlbumController_channelPhotos_v1"];
         put?: never;
         post?: never;
@@ -5489,7 +5489,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One album with its photos */
+        /** One album with a page of its photos. 404 for one tied to a channel the caller can't read */
         get: operations["PhotoAlbumController_get_v1"];
         put?: never;
         post?: never;
@@ -5510,7 +5510,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add uploaded photos and photos from an open channel to the end of an album; any member can */
+        /** Add uploaded photos, and photos from channels the caller reads, to the end of an album; any member can */
         post: operations["PhotoAlbumController_addPhotos_v1"];
         delete?: never;
         options?: never;
@@ -16902,11 +16902,20 @@ export interface components {
             /** @description A ThumbHash (base64) to draw while the photo loads. */
             thumbhash: string | null;
         };
+        CoverFocusDto: {
+            x: number;
+            y: number;
+        };
+        AlbumLimitDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         PhotoAlbumSummaryDto: {
             /** Format: uuid */
             id: string;
             title: string;
-            /** @description Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted. */
+            /** @description Photos the caller sees in it, on every page of it. One from a channel they can't read, or by someone they blocked, is not counted. */
             photo_count: number;
             /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
             cover: components["schemas"]["AlbumPhotoImageDto"] | null;
@@ -16915,6 +16924,10 @@ export interface components {
              * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
              */
             cover_photo_id: string | null;
+            /** @description The point of the cover to hold in view when it is cropped. Null is the middle. */
+            cover_focus: components["schemas"]["CoverFocusDto"] | null;
+            /** @description The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it. */
+            limited_to: components["schemas"]["AlbumLimitDto"] | null;
             /** Format: uuid */
             created_by: string | null;
             /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
@@ -16926,6 +16939,12 @@ export interface components {
         };
         CreatePhotoAlbumDto: {
             title: string;
+        };
+        AlbumContributorsDto: {
+            /** @description Up to six who added the most, most first. */
+            user_ids: string[];
+            /** @description How many people added photos in all. */
+            count: number;
         };
         AlbumPhotoDto: {
             /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
@@ -16968,23 +16987,46 @@ export interface components {
             /** Format: uuid */
             id: string;
             title: string;
+            /** @description Photos the caller sees in it, on every page of it. One from a channel they can't read, or by someone they blocked, is not counted. */
+            photo_count: number;
+            /** @description The cover: the photo chosen as cover while it shows, else the first one added. Null for an album with nothing to show. */
+            cover: components["schemas"]["AlbumPhotoImageDto"] | null;
             /**
              * Format: uuid
-             * @description The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos.
+             * @description The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.
              */
             cover_photo_id: string | null;
-            /** @description Whether a photo was chosen as cover, rather than the first. */
-            cover_chosen: boolean;
+            /** @description The point of the cover to hold in view when it is cropped. Null is the middle. */
+            cover_focus: components["schemas"]["CoverFocusDto"] | null;
+            /** @description The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it. */
+            limited_to: components["schemas"]["AlbumLimitDto"] | null;
             /** Format: uuid */
             created_by: string | null;
-            /** @description Whether the caller may rename it, change its cover, remove its photos and delete it. */
+            /** @description Whether the caller may rename it, change its cover, remove its photos and delete it: its creator, or a holder of `albums:manage`. */
             can_edit: boolean;
-            /** @description Its photos in the order they were added. */
-            photos: components["schemas"]["AlbumPhotoDto"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Whether a photo was chosen as cover, rather than the first. */
+            cover_chosen: boolean;
+            /** @description Whether the caller's next photos decide who sees the album: it is theirs and empty. If any of those photos is from a locked channel, only that channel's readers will see the album from then on. */
+            can_limit: boolean;
+            /**
+             * Format: date-time
+             * @description When its earliest photo was posted in chat, or uploaded. Null for an album with nothing to show.
+             */
+            first_posted_at: string | null;
+            /**
+             * Format: date-time
+             * @description When its latest photo was posted in chat, or uploaded.
+             */
+            last_posted_at: string | null;
+            contributors: components["schemas"]["AlbumContributorsDto"];
+            /** @description A page of its photos: newest first in an album a channel keeps, else in the order they were added. */
+            photos: components["schemas"]["AlbumPhotoDto"][];
+            /** @description A cursor: pass it as `after` for the next page; null when this is the last. */
+            next_after: string | null;
         };
         AlbumUploadFileDto: {
             /** @description Original filename */
@@ -17017,6 +17059,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** @description Whether only part of the chapter reads it. Its photos show only to those people, whatever album they are in. */
+            locked: boolean;
         };
         ChannelPhotoDto: {
             /** @description Short-lived signed URL for the full photo. It forces a download when opened directly; draw it in an image element. */
@@ -17070,9 +17114,11 @@ export interface components {
             title?: string;
             /**
              * Format: uuid
-             * @description A photo in the album to show as its cover, or null to go back to the first photo.
+             * @description A photo in the album to show as its cover, or null to go back to the first photo. Either way `cover_focus` starts over.
              */
             cover_photo_id?: string | null;
+            /** @description Sent with its `cover_photo_id`: the point of the photo to hold in view. Null, or left out, is the middle. */
+            cover_focus?: components["schemas"]["CoverFocusDto"] | null;
         };
         AlbumUploadedPhotoDto: {
             /** @description The `storage_path` its ticket gave. */
@@ -17087,8 +17133,13 @@ export interface components {
         AddAlbumPhotosDto: {
             /** @description Photos uploaded through `POST /v1/albums/upload-urls`. */
             uploads?: components["schemas"]["AlbumUploadedPhotoDto"][];
-            /** @description Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
+            /** @description Photos posted in a channel the caller can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped. */
             chat_attachment_ids?: string[];
+            /**
+             * Format: uuid
+             * @description The locked channel whose readers the caller was told will be the album's (`can_limit`). If that isn't what adding these photos would do, nothing is added and the answer is 409.
+             */
+            limit_to_channel_id?: string | null;
         };
         MyChatModerationDto: {
             /**
@@ -34375,7 +34426,12 @@ export interface operations {
     };
     PhotoAlbumController_get_v1: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The previous page’s `next_after`, for the page after it. */
+                after?: string;
+                /** @description How many photos. */
+                limit?: number;
+            };
             header?: never;
             path: {
                 id: string;

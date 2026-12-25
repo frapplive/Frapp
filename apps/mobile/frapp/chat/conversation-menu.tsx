@@ -132,7 +132,8 @@ export function useConversationActions({
  * header):
  *
  * - a channel: Channel details (Edit channel for who may manage channels),
- *   Notifications, Pinned messages, Mark as read while it's unread, Pin to
+ *   Notifications, Pinned messages, its photo album (Make a photo album
+ *   for who may manage channels), Mark as read while it's unread, Pin to
  *   the top, Copy link, then Delete channel last behind a line for an
  *   officer. New channel in its category is the list's, not a
  *   conversation's, so it isn't here.
@@ -155,6 +156,7 @@ export function useConversationMenu(
     /** The stored name: a group's own, or `group-dm-…` when it has none. */
     name?: string;
     category_id?: string | null;
+    photo_album_id?: string | null;
     /** As Messages names it: the other person, or the group. */
     title: string;
     /** A direct conversation: a one-to-one or a group. */
@@ -196,6 +198,7 @@ export function useConversationMenu(
     name: conversation.name ?? "",
     type: conversation.type,
     category_id: conversation.category_id ?? null,
+    photo_album_id: conversation.photo_album_id,
     hidden: conversation.hidden,
   };
   const entries = menus.entriesFor(channel, { omit: ["new-channel"] });

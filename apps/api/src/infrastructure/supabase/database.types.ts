@@ -12,6 +12,7 @@ import type {
   ActivityLayout,
   ActivityRecapPush,
   ActivityTaskReads,
+  AddPhotosOutcome,
   ActivityUnreadStart,
   AiReport,
   AiRun,
@@ -605,6 +606,23 @@ export interface Database {
           p_limit: number;
         };
         Returns: ActivityTaskReads;
+      };
+      /**
+       * `20261225205807`. Adds photos to an album in order, limiting it to a
+       * locked channel's readers in the same write when asked. Writes nothing
+       * unless it returns 'added'; raises 23505 for a photo already filed.
+       * Service role only.
+       */
+      add_photo_album_photos: {
+        Args: {
+          p_chapter_id: string;
+          p_album_id: string;
+          p_user_id: string;
+          p_photos: Json;
+          p_max: number;
+          p_limit_to_channel_id: string | null;
+        };
+        Returns: AddPhotosOutcome;
       };
       /**
        * `20260928170000` (#1302). Atomically appends `p_user_id` to a PRIVATE
@@ -1873,16 +1891,42 @@ export interface Database {
         Returns: PredictionMarket;
       };
       /**
-       * `20261129223009` (#6263). Every album of the chapter with the photo
-       * count and cover the reader sees; service role only. `20261201193846`
-       * (#6438): an album linked to a channel shows only for a channel open
-       * to the whole chapter or one in `p_readable_channel_ids`.
+       * `20261225205807`. The channels that decide what a reader sees of the
+       * chapter's albums, or of one. Service role only.
+       */
+      photo_album_channel_ids: {
+        Args: { p_chapter_id: string; p_album_id: string | null };
+        Returns: string[];
+      };
+      /**
+       * `20261225205807`. A page of `visible_photo_album_photos` for one
+       * album: newest first when a channel keeps it, else in the order added.
+       * Service role only.
+       */
+      photo_album_page: {
+        Args: {
+          p_chapter_id: string;
+          p_album_id: string;
+          p_hidden_user_ids: string[];
+          p_readable_channel_ids: string[];
+          p_after: string | null;
+          p_after_id: string | null;
+          p_limit: number;
+        };
+        Returns: VisibleAlbumPhoto[];
+      };
+      /**
+       * `20261129223009` (#6263), since `20261225205807` for one album too.
+       * Every album the reader sees, with its photo count, cover, days and
+       * people. An album tied to a locked channel shows only when that channel
+       * is in `p_readable_channel_ids`. Service role only.
        */
       photo_album_summaries: {
         Args: {
           p_chapter_id: string;
           p_hidden_user_ids: string[];
-          p_readable_channel_ids?: string[];
+          p_readable_channel_ids: string[];
+          p_album_id: string | null;
         };
         Returns: PhotoAlbumSummary[];
       };
@@ -2565,7 +2609,7 @@ export interface Database {
        * `20261201193755` (#6438). Turns a channel's "Keep a photo album" on
        * (reusing or making its album, then adding the channel's photos once)
        * or off; returns the album's id, or null turning off a channel with
-       * none. Raises 42501 for a channel not open to the whole chapter.
+       * none. Raises 42501 for a DM, a group DM or the audit log.
        * Service role only.
        */
       set_channel_photo_album: {
@@ -3057,21 +3101,19 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261129223009` (#6263). An album's photos as a member sees them
-       * (every album's with `p_album_id` null): uploads, and pulled photos
-       * whose message stands in a channel still open to the whole chapter;
-       * none by an author in `p_hidden_user_ids`. Service role only.
-       * `20261201193846` (#6438): an album linked to a channel shows only for
-       * a channel open to the whole chapter or one in
-       * `p_readable_channel_ids`, and a photo from a channel that isn't open
-       * only in that channel's own album.
+       * `20261129223009` (#6263), last changed in `20261225205807`. An
+       * album's photos as a member sees them (every album's with `p_album_id`
+       * null): uploads, and pulled photos whose message stands in a channel
+       * open to the whole chapter or in `p_readable_channel_ids`; none by an
+       * author in `p_hidden_user_ids`, and none of an album the reader doesn't
+       * see. Service role only.
        */
       visible_photo_album_photos: {
         Args: {
           p_chapter_id: string;
           p_album_id: string | null;
           p_hidden_user_ids: string[];
-          p_readable_channel_ids?: string[];
+          p_readable_channel_ids: string[];
         };
         Returns: VisibleAlbumPhoto[];
       };

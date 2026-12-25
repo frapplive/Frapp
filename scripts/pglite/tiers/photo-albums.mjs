@@ -5,15 +5,18 @@ import { db, miss } from "../harness.mjs";
 // 20261129223009 (#6263) adds chapter photo albums. Replay only proves the
 // SQL compiles; this tier drives what the API leans on:
 //
-//   - `visible_photo_album_photos` shows an upload and a photo pulled from an
-//     open channel, and leaves out one whose channel is private, one whose
-//     channel has a who-can-see list, and one by an author the reader hid;
+//   - `visible_photo_album_photos`, to a reader of no locked channel, shows an
+//     upload and a photo pulled from an open channel, and leaves out one whose
+//     channel is private, one whose channel has a who-can-see list, and one by
+//     an author the reader hid (what a locked channel's own readers see is in
+//     photo-albums-private-channel.mjs);
 //   - a channel that closes after its photo was pulled stops showing it, with
 //     no write to the album;
 //   - `photo_album_summaries` counts what shows and covers with the chosen
 //     photo while it shows, else the first added;
 //   - `channel_photo_attachments` pages by (time, id), so photos sharing a
-//     time are all reached, and lists nothing for a closed channel;
+//     time are all reached, and still lists a channel that closed, since
+//     20261225205807 (the API checks that the member reads it);
 //   - soft-deleting a message takes its photos out of every album, an edit
 //     takes nothing, and a hard delete cascades.
 //
@@ -73,11 +76,11 @@ console.log(
         ('${A2}', '${M2}', '${OPEN}', 'chat', 'p/2.jpg', '2.jpg', 'image/jpeg'),
         ('${A3}', '${M3}', '${PRIV}', 'chat', 'p/3.jpg', '3.jpg', 'image/jpeg'),
         ('${A4}', '${M4}', '${GATED}', 'chat', 'p/4.jpg', '4.jpg', 'image/jpeg');
-      -- One message, three photos written in one statement: one created_at.
-      insert into chat_message_attachments (id, message_id, channel_id, bucket, storage_path, filename, content_type) values
-        ('${A5}', '${M5}', '${OPEN}', 'chat', 'p/5.jpg', '5.jpg', 'image/jpeg'),
-        ('${A6}', '${M5}', '${OPEN}', 'chat', 'p/6.jpg', '6.jpg', 'image/jpeg'),
-        ('${id(27)}', '${M5}', '${OPEN}', 'chat', 'p/7.jpg', '7.jpg', 'image/jpeg');
+      -- One message, three photos sharing one created_at.
+      insert into chat_message_attachments (id, message_id, channel_id, bucket, storage_path, filename, content_type, created_at) values
+        ('${A5}', '${M5}', '${OPEN}', 'chat', 'p/5.jpg', '5.jpg', 'image/jpeg', now()),
+        ('${A6}', '${M5}', '${OPEN}', 'chat', 'p/6.jpg', '6.jpg', 'image/jpeg', now()),
+        ('${id(27)}', '${M5}', '${OPEN}', 'chat', 'p/7.jpg', '7.jpg', 'image/jpeg', now());
       insert into photo_albums (id, chapter_id, title, created_by) values
         ('${ALBUM}', '${CH}', 'Formal', '${U1}');
       insert into photo_album_photos (id, album_id, chapter_id, storage_path, added_by) values
@@ -140,8 +143,8 @@ console.log(
       [CH, OPEN],
     );
     check(
-      "a closed channel lists no photos to pull",
-      closedChannel.rows.length === 0,
+      "a channel limited to a role still lists its photos to pull, for a member the API found reads it",
+      closedChannel.rows.length === 5,
       closedChannel.rows,
     );
     await db.exec(

@@ -21,6 +21,10 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { CHAT_MESSAGE_REPORT_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
 import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-scheduled-message.repository.interface';
+import {
+  PHOTO_ALBUM_REPOSITORY,
+  type IPhotoAlbumRepository,
+} from '#domain/repositories/photo-album.repository.interface';
 import type { ChatChannel, ChatMessage } from '#domain/entities/chat.entity';
 import { memberFixture } from './entity-fixtures';
 import { ChatChannelListService } from '../../src/application/services/chat-channel-list.service';
@@ -190,6 +194,11 @@ export async function createChatServiceFixture() {
     unhideChannel: jest.fn().mockResolvedValue(undefined),
     findHiddenChannelIds: jest.fn().mockResolvedValue(new Set()),
   };
+
+  // The album each channel keeps, for the channel list. None by default.
+  const mockPhotoAlbumRepo: jest.Mocked<
+    Pick<IPhotoAlbumRepository, 'findChannelAlbumIds'>
+  > = { findChannelAlbumIds: jest.fn().mockResolvedValue([]) };
 
   const mockStorageProvider: jest.Mocked<IStorageProvider> = {
     getSignedUploadUrl: jest.fn(),
@@ -375,6 +384,7 @@ export async function createChatServiceFixture() {
         provide: CHANNEL_READ_RECEIPT_REPOSITORY,
         useValue: mockReadReceiptRepo,
       },
+      { provide: PHOTO_ALBUM_REPOSITORY, useValue: mockPhotoAlbumRepo },
       { provide: STORAGE_PROVIDER, useValue: mockStorageProvider },
       { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
       { provide: NotificationService, useValue: mockNotificationService },
@@ -436,6 +446,7 @@ export async function createChatServiceFixture() {
     mockAttachmentRepo,
     mockReactionNotify,
     mockReadReceiptRepo,
+    mockPhotoAlbumRepo,
     mockStorageProvider,
     mockNotificationService,
     mockMemberRepo,

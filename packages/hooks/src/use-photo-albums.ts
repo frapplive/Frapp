@@ -1,14 +1,18 @@
 "use client";
 
 import {
+  infiniteQueryOptions,
   keepPreviousData,
   queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
+  type InfiniteData,
 } from "@tanstack/react-query";
-import type { components } from "@repo/api-sdk";
+import { statusOf, type components } from "@repo/api-sdk";
+import { ALBUM_FIRST_PAGE, ALBUM_NEXT_PAGE } from "@repo/validation";
+import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { onFirstTry } from "./first-try";
 import {
@@ -19,8 +23,17 @@ import {
 
 /** An album on the Photos page (`GET /v1/albums`). */
 export type PhotoAlbumSummary = components["schemas"]["PhotoAlbumSummaryDto"];
-/** One album with its photos (`GET /v1/albums/{id}`). */
+/**
+ * One album with its photos (`GET /v1/albums/{id}`): a page of them from the
+ * API, every page read so far from `usePhotoAlbum`. `photo_count` says how
+ * many there are.
+ */
 export type PhotoAlbum = components["schemas"]["PhotoAlbumDto"];
+/** A channel photos can be pulled from, and whether it is a locked one. */
+export type AlbumSourceChannel =
+  components["schemas"]["AlbumSourceChannelDto"];
+/** The point of a cover to hold in view when it is cropped, in percent. */
+export type CoverFocus = components["schemas"]["CoverFocusDto"];
 /** One photo in an album. */
 export type AlbumPhoto = components["schemas"]["AlbumPhotoDto"];
 /** One photo's image: its URLs, size and ThumbHash. */
@@ -71,24 +84,74 @@ export function photoAlbumsQuery(
   });
 }
 
-/** The read usePhotoAlbum makes, for a tile that loads it ahead (#7607). */
+/** An album in the cache: its pages, the first of which holds its facts. */
+type AlbumPages = InfiniteData<PhotoAlbum, string | null>;
+
+/**
+ * The read usePhotoAlbum makes, for a tile that loads it ahead (#7607). The
+ * first page is a screen or two; the ones after it are long, because an
+ * album read again reads every page it holds again, and one a channel keeps
+ * can hold thousands.
+ */
 export function photoAlbumQuery(
   client: FrappClient,
   chapterId: string | null,
   albumId: string,
 ) {
-  return queryOptions({
+  return infiniteQueryOptions({
     queryKey: photoAlbumKeys.detail(chapterId ?? "", albumId),
-    queryFn: async ({ signal }) => {
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await client.GET("/v1/albums/{id}", {
-        params: { path: { id: albumId } },
+        params: {
+          path: { id: albumId },
+          query: pageParam
+            ? { after: pageParam, limit: ALBUM_NEXT_PAGE }
+            : { limit: ALBUM_FIRST_PAGE },
+        },
         signal,
       });
       if (error) throw error;
       return data;
     },
+    getNextPageParam: (last) => last.next_after ?? null,
     staleTime: 60_000,
   });
+}
+
+/** The album its pages make: the first one's facts, with every page's photos. */
+export function wholeAlbum(data: AlbumPages): PhotoAlbum {
+  const [first] = data.pages;
+  // A cached album always has its first page.
+  if (data.pages.length < 2) return first!;
+  return {
+    ...first!,
+    photos: data.pages.flatMap((page) => page.photos),
+    next_after: data.pages[data.pages.length - 1]!.next_after,
+  };
+}
+
+/**
+ * The pages after a write that kept every photo where it was (a rename, a
+ * cover) or took one out: the new facts, over the photos already read, so a
+ * member far down a long album stays where they are.
+ */
+export function albumAfterEdit(
+  held: AlbumPages | undefined,
+  answered: PhotoAlbum,
+  removedPhotoId?: string,
+): AlbumPages {
+  if (!held) return { pages: [answered], pageParams: [null] };
+  return {
+    ...held,
+    pages: held.pages.map((page, at) => ({
+      ...(at === 0 ? answered : page),
+      photos: removedPhotoId
+        ? page.photos.filter((photo) => photo.id !== removedPhotoId)
+        : page.photos,
+      next_after: page.next_after,
+    })),
+  };
 }
 
 /** The chapter's albums, newest first. Any member reads them. */
@@ -101,20 +164,24 @@ export function usePhotoAlbums(options?: { enabled?: boolean }) {
   });
 }
 
-/** One album with its photos, in the order they were added. */
+/**
+ * One album, with the photos read so far: in the order they were added, or
+ * newest first in one a channel keeps. `fetchNextPage` reads more.
+ */
 export function usePhotoAlbum(
   albumId: string | null | undefined,
   options?: { enabled?: boolean },
 ) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  return useQuery({
+  return useInfiniteQuery({
     ...photoAlbumQuery(client, chapterId, albumId ?? ""),
+    select: wholeAlbum,
     enabled: (options?.enabled ?? true) && !!chapterId && !!albumId,
   });
 }
 
-/** The channels photos can be pulled from: those the whole chapter reads. */
+/** The channels photos can be pulled from: every one the member reads. */
 export function useAlbumSourceChannels(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
@@ -203,6 +270,7 @@ export function useSetChannelAlbum() {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const refresh = useRefreshAlbums();
+  const refreshChannels = useRefreshChannelAlbumIds();
   return useMutation({
     mutationKey: ["photo-albums", "channel-album"],
     mutationFn: async (input: { channelId: string; following: boolean }) => {
@@ -223,6 +291,7 @@ export function useSetChannelAlbum() {
         },
         data,
       );
+      refreshChannels();
       await refresh(data.album?.id);
     },
   });
@@ -289,6 +358,19 @@ export function useChannelAlbumRow(
   };
 }
 
+/**
+ * Re-read the channel list, which says which album each channel keeps: after
+ * one is made or deleted. Nothing waits for it.
+ */
+function useRefreshChannelAlbumIds() {
+  const queryClient = useQueryClient();
+  return () =>
+    void queryClient.invalidateQueries({
+      queryKey: CHANNEL_LIST_KEY,
+      exact: true,
+    });
+}
+
 /** Re-read the album list and, when given, one album. */
 function useRefreshAlbums() {
   const queryClient = useQueryClient();
@@ -343,6 +425,8 @@ export function useUpdatePhotoAlbum() {
       id: string;
       title?: string;
       cover_photo_id?: string | null;
+      /** Where to hold the cover; it goes with `cover_photo_id`. */
+      cover_focus?: CoverFocus;
     }) => {
       const { data, error } = await client.PATCH("/v1/albums/{id}", {
         params: { path: { id } },
@@ -352,9 +436,9 @@ export function useUpdatePhotoAlbum() {
       return data;
     },
     onSuccess: (album) => {
-      queryClient.setQueryData(
+      queryClient.setQueryData<AlbumPages>(
         photoAlbumKeys.detail(chapterId ?? "", album.id),
-        album,
+        (held) => albumAfterEdit(held, album),
       );
       return refresh();
     },
@@ -365,6 +449,7 @@ export function useUpdatePhotoAlbum() {
 export function useDeletePhotoAlbum() {
   const client = useFrappClient();
   const refresh = useRefreshAlbums();
+  const refreshChannels = useRefreshChannelAlbumIds();
   return useMutation({
     mutationKey: ["photo-albums", "delete"],
     mutationFn: async (id: string) => {
@@ -377,7 +462,10 @@ export function useDeletePhotoAlbum() {
     // The album's own read is left to expire, not removed: the screen that
     // deleted it is still mounted until the caller closes it, and a removed
     // query under a live observer is fetched again, a 404 for nothing.
-    onSuccess: () => refresh(),
+    onSuccess: () => {
+      refreshChannels();
+      return refresh();
+    },
   });
 }
 
@@ -416,12 +504,16 @@ export function useAddAlbumPhotos() {
       return data;
     },
     onSuccess: (album) => {
-      queryClient.setQueryData(
+      // From the start again: the answer has the new photos in their place.
+      queryClient.setQueryData<AlbumPages>(
         photoAlbumKeys.detail(chapterId ?? "", album.id),
-        album,
+        { pages: [album], pageParams: [null] },
       );
       return refresh();
     },
+    // It changed while the member was picking: who sees it is on the album.
+    onError: (error, { albumId }) =>
+      statusOf(error) === 409 ? refresh(albumId) : undefined,
   });
 }
 
@@ -447,10 +539,10 @@ export function useRemoveAlbumPhoto() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (album) => {
-      queryClient.setQueryData(
+    onSuccess: (album, { photoId }) => {
+      queryClient.setQueryData<AlbumPages>(
         photoAlbumKeys.detail(chapterId ?? "", album.id),
-        album,
+        (held) => albumAfterEdit(held, album, photoId),
       );
       return refresh();
     },

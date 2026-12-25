@@ -38,6 +38,7 @@ import { ActivationService } from '../src/application/services/activation.servic
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
 import { RbacService } from '../src/application/services/rbac.service';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '../src/domain/repositories/chat-notification-preference.repository.interface';
+import { PHOTO_ALBUM_REPOSITORY } from '../src/domain/repositories/photo-album.repository.interface';
 import { ChannelCacheService } from '../src/application/services/channel-cache.service';
 import type {
   ChatChannel,
@@ -244,6 +245,7 @@ describe('Chat hot path (e2e)', () => {
     findPreferencesForUser: jest.fn(),
     upsertChannelLevel: jest.fn(),
   };
+  const photoAlbumRepoMock = { findChannelAlbumIds: jest.fn() };
   const channelCacheMock = {
     get: jest.fn(),
     set: jest.fn(),
@@ -292,6 +294,8 @@ describe('Chat hot path (e2e)', () => {
       .useValue(activationServiceMock)
       .overrideProvider(CHAT_NOTIFICATION_PREFERENCE_REPOSITORY)
       .useValue(chatNotificationPrefsMock)
+      .overrideProvider(PHOTO_ALBUM_REPOSITORY)
+      .useValue(photoAlbumRepoMock)
       .overrideProvider(ChannelCacheService)
       .useValue(channelCacheMock)
       .overrideGuard(SupabaseAuthGuard)
@@ -340,6 +344,7 @@ describe('Chat hot path (e2e)', () => {
     readReceiptRepoMock.getUnreadCounts.mockResolvedValue([]);
     readReceiptRepoMock.findHiddenChannelIds.mockResolvedValue(new Set());
     chatNotificationPrefsMock.findPreferencesForUser.mockResolvedValue([]);
+    photoAlbumRepoMock.findChannelAlbumIds.mockResolvedValue([]);
     activationServiceMock.record.mockResolvedValue(true);
     notificationServiceMock.notifyUser.mockResolvedValue(undefined);
     notificationServiceMock.notifyChapter.mockResolvedValue(undefined);
@@ -546,6 +551,24 @@ describe('Chat hot path (e2e)', () => {
       ).toEqual([
         [generalChannel.id, false],
         [dm.id, true],
+      ]);
+    });
+
+    it('GET /channels names the album a channel keeps, and null for one that keeps none', async () => {
+      channelRepoMock.findByChapter.mockResolvedValue([generalChannel, dm]);
+      photoAlbumRepoMock.findChannelAlbumIds.mockResolvedValue([
+        { id: 'album-1', channel_id: generalChannel.id },
+      ]);
+
+      const response = await request(app.getHttpServer())
+        .get(`${V1}/channels`)
+        .set('authorization', 'Bearer token')
+        .set('x-chapter-id', 'chapter-1')
+        .expect(200);
+
+      expect(response.body).toMatchObject([
+        { id: generalChannel.id, photo_album_id: 'album-1' },
+        { id: dm.id, photo_album_id: null },
       ]);
     });
 

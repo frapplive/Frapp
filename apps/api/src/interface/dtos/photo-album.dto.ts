@@ -3,6 +3,7 @@ import {
   ArrayUnique,
   IsArray,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -18,7 +19,11 @@ import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { MAX_PHOTO_EDGE } from '../../application/services/photo-metadata';
-import { ALBUM_ADD_MAX, ALBUM_TITLE_MAX_LENGTH } from '@repo/validation';
+import {
+  ALBUM_ADD_MAX,
+  ALBUM_PAGE_MAX,
+  ALBUM_TITLE_MAX_LENGTH,
+} from '@repo/validation';
 
 // ── Reads ────────────────────────────────────────────────────────────────
 
@@ -52,6 +57,33 @@ export class AlbumPhotoImageDto {
   thumbhash: string | null;
 }
 
+/** The locked channel whose readers are an album's readers. */
+export class AlbumLimitDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+}
+
+/**
+ * The point of a cover to hold in view when it is cropped, in percent from
+ * its left and top, as CSS `object-position` takes it.
+ */
+export class CoverFocusDto {
+  @ApiProperty({ minimum: 0, maximum: 100 })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  x: number;
+
+  @ApiProperty({ minimum: 0, maximum: 100 })
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  y: number;
+}
+
 /** An album on the Photos page (`GET /v1/albums`). */
 export class PhotoAlbumSummaryDto {
   @ApiProperty({ format: 'uuid' })
@@ -62,7 +94,7 @@ export class PhotoAlbumSummaryDto {
 
   @ApiProperty({
     description:
-      'Photos the caller sees in it. A photo pulled from a channel that has since closed to part of the chapter, or by someone the caller blocked, is not counted.',
+      "Photos the caller sees in it, on every page of it. One from a channel they can't read, or by someone they blocked, is not counted.",
   })
   photo_count: number;
 
@@ -82,6 +114,22 @@ export class PhotoAlbumSummaryDto {
       'The photo `cover` shows, so a client can key its cached image by it: the cover changes when this does.',
   })
   cover_photo_id: string | null;
+
+  @ApiProperty({
+    type: CoverFocusDto,
+    nullable: true,
+    description:
+      'The point of the cover to hold in view when it is cropped. Null is the middle.',
+  })
+  cover_focus: CoverFocusDto | null;
+
+  @ApiProperty({
+    type: AlbumLimitDto,
+    nullable: true,
+    description:
+      'The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it.',
+  })
+  limited_to: AlbumLimitDto | null;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   created_by: string | null;
@@ -139,58 +187,106 @@ export class AlbumPhotoDto extends AlbumPhotoImageDto {
   created_at: string;
 }
 
-/** One album with its photos (`GET /v1/albums/:id`). */
-export class PhotoAlbumDto {
-  @ApiProperty({ format: 'uuid' })
-  id: string;
-
-  @ApiProperty()
-  title: string;
-
+/** Who added the photos the caller sees in an album. */
+export class AlbumContributorsDto {
   @ApiProperty({
-    type: String,
+    type: [String],
     format: 'uuid',
-    nullable: true,
-    description:
-      'The photo the album shows as its cover: the chosen one while it shows, else the first. Null when it has no photos.',
+    description: 'Up to six who added the most, most first.',
   })
-  cover_photo_id: string | null;
+  user_ids: string[];
 
+  @ApiProperty({ description: 'How many people added photos in all.' })
+  count: number;
+}
+
+/** One album with a page of its photos (`GET /v1/albums/:id`). */
+export class PhotoAlbumDto extends PhotoAlbumSummaryDto {
   @ApiProperty({
     description: 'Whether a photo was chosen as cover, rather than the first.',
   })
   cover_chosen: boolean;
 
-  @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  created_by: string | null;
-
   @ApiProperty({
     description:
-      'Whether the caller may rename it, change its cover, remove its photos and delete it.',
+      "Whether the caller's next photos decide who sees the album: it is theirs and empty. If any of those photos is from a locked channel, only that channel's readers will see the album from then on.",
   })
-  can_edit: boolean;
+  can_limit: boolean;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When its earliest photo was posted in chat, or uploaded. Null for an album with nothing to show.',
+  })
+  first_posted_at: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When its latest photo was posted in chat, or uploaded.',
+  })
+  last_posted_at: string | null;
+
+  @ApiProperty({ type: AlbumContributorsDto })
+  contributors: AlbumContributorsDto;
 
   @ApiProperty({
     type: AlbumPhotoDto,
     isArray: true,
-    description: 'Its photos in the order they were added.',
+    description:
+      'A page of its photos: newest first in an album a channel keeps, else in the order they were added.',
   })
   photos: AlbumPhotoDto[];
 
-  @ApiProperty({ format: 'date-time' })
-  created_at: string;
-
-  @ApiProperty({ format: 'date-time' })
-  updated_at: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A cursor: pass it as `after` for the next page; null when this is the last.',
+  })
+  next_after: string | null;
 }
 
-/** A channel the whole chapter can read, for "Add from a channel". */
+/** Which page of an album's photos to read. */
+export class AlbumPageQueryDto {
+  @ApiPropertyOptional({
+    description: 'The previous page’s `next_after`, for the page after it.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  after?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: ALBUM_PAGE_MAX,
+    default: ALBUM_PAGE_MAX,
+    description: 'How many photos.',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(ALBUM_PAGE_MAX)
+  limit?: number;
+}
+
+/** A channel the caller reads, for "Add from a channel". */
 export class AlbumSourceChannelDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
   @ApiProperty()
   name: string;
+
+  @ApiProperty({
+    description:
+      'Whether only part of the chapter reads it. Its photos show only to those people, whatever album they are in.',
+  })
+  locked: boolean;
 }
 
 /** The album a channel keeps, named for its settings row. */
@@ -302,13 +398,24 @@ export class UpdatePhotoAlbumDto {
     format: 'uuid',
     nullable: true,
     description:
-      'A photo in the album to show as its cover, or null to go back to the first photo.',
+      'A photo in the album to show as its cover, or null to go back to the first photo. Either way `cover_focus` starts over.',
   })
   // `null` is a value here (back to the first photo); only an absent key is
   // "no change".
   @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsUUID()
   cover_photo_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: CoverFocusDto,
+    nullable: true,
+    description:
+      'Sent with its `cover_photo_id`: the point of the photo to hold in view. Null, or left out, is the middle.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CoverFocusDto)
+  cover_focus?: CoverFocusDto | null;
 }
 
 export class SetChannelAlbumDto {
@@ -451,7 +558,7 @@ export class AddAlbumPhotosDto {
   @ApiPropertyOptional({
     type: [String],
     description:
-      'Photos posted in a channel the whole chapter can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.',
+      'Photos posted in a channel the caller can read (`GET /v1/albums/channels/:channelId/photos`). One already in the album is skipped.',
   })
   @IsOptional()
   @IsArray()
@@ -459,4 +566,15 @@ export class AddAlbumPhotosDto {
   @ArrayUnique()
   @IsUUID('all', { each: true })
   chat_attachment_ids?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The locked channel whose readers the caller was told will be the album's (`can_limit`). If that isn't what adding these photos would do, nothing is added and the answer is 409.",
+  })
+  @IsOptional()
+  @IsUUID()
+  limit_to_channel_id?: string | null;
 }

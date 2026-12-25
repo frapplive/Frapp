@@ -127,10 +127,13 @@ async function sendAlbumPhotosUntracked(
     albumId,
     images,
     chatAttachmentIds,
+    limitToChannelId,
   }: {
     albumId: string;
     images: readonly PickedImage[];
     chatAttachmentIds: readonly string[];
+    /** The locked channel the member was told the album becomes, if any. */
+    limitToChannelId: string | null;
   },
   deps: AddPhotosDeps,
 ): Promise<AddPhotosResult> {
@@ -187,6 +190,7 @@ async function sendAlbumPhotosUntracked(
       ...(chatAttachmentIds.length > 0
         ? { chat_attachment_ids: [...chatAttachmentIds] }
         : {}),
+      ...(limitToChannelId ? { limit_to_channel_id: limitToChannelId } : {}),
     });
   }
   return failed.length === 0

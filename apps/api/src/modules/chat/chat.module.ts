@@ -89,6 +89,8 @@ import { RbacModule } from '../rbac/rbac.module';
 import { ActivationModule } from '../activation/activation.module';
 import { ChapterModule } from '../chapter/chapter.module';
 import { SupabaseChatNotificationPreferenceRepository } from '../../infrastructure/supabase/repositories/supabase-chat-notification-preference.repository';
+import { PHOTO_ALBUM_REPOSITORY } from '#domain/repositories/photo-album.repository.interface';
+import { SupabasePhotoAlbumRepository } from '../../infrastructure/supabase/repositories/supabase-photo-album.repository';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
 import { ChatMentionService } from '../../application/services/chat-mention.service';
 import { ChapterPresenceReader } from '../../application/services/chapter-presence-reader.service';
@@ -295,6 +297,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
       provide: CHANNEL_READ_RECEIPT_REPOSITORY,
       useClass: SupabaseReadReceiptRepository,
     },
+    // The album each channel keeps, for the channel list.
+    { provide: PHOTO_ALBUM_REPOSITORY, useClass: SupabasePhotoAlbumRepository },
     {
       provide: CHAT_MESSAGE_REPORT_REPOSITORY,
       useClass: SupabaseChatMessageReportRepository,
