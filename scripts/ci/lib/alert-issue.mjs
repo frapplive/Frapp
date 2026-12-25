@@ -89,7 +89,7 @@ function assertDefinedAlert(alert, caller) {
 
 /**
  * The config named `name` in `table`, for a script that serves several alerts
- * and is told which one at runtime (deploy-alert.mjs's `ALERT_CONFIG`).
+ * and is told which one at runtime (mobile-release-alert.mjs's `ALERT_CONFIG`).
  *
  * Throws on a missing OR unknown name, and there is no default. An absent name
  * is the likelier mistake: a workflow copying another's reporting step and
@@ -436,7 +436,7 @@ export async function raiseAlert({
  *   clean read closes them. "unread" is kept apart from "failed" because the
  *   callers' policies differ. Every daily watchdog goes red on it (the
  *   conformance pair, check-migration-drift, production-guardrails,
- *   production-backup-env, the four backup-freshness watchdogs,
+ *   production-backup-env, both backup-freshness watchdogs,
  *   production-release-pin, routine-heartbeat, supabase-quota and
  *   npm-audit-watch): one failed
  *   read is usually transient, but a

@@ -13,7 +13,7 @@ import { ACT_TOOL_CLASSES } from './application/services/act/act-tools';
 import { ASK_READ_TOOLS } from './application/services/ask/agent/ask-read-tools';
 
 const RECHECK =
-  'Run `npm run infisical -- run --env=staging --path=/ -- npm run check:ai-schemas -w apps/api` ' +
+  'Run `npm run infisical -- run --env=dev --path=/ -- npm run check:ai-schemas -w apps/api` ' +
   'and commit the updated ai-structured-schemas.checked.json.';
 
 /** Every non-spec source file under src/. */

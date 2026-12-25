@@ -64,9 +64,3 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 - Draw no status and no button until that read lands, because the snapshot's status is always its first one. Someone who can't read the record sees the snapshot alone, never a made-up status.
 - A card button isn't optimistic and `actOnCard` doesn't drop a second tap, so a new card guards against one itself (#1499).
 - An announcement card draws the message's text, not its payload, because the text is what the push showed.
-
-## The team's Dev log channel
-- It is a tool for the people who build Frapp, not a feature. It lived on staging only (Paul, 2026-11-16: "move, not copy"), and nothing posts to it since staging stopped being deployed (#7643). The route goes next.
-- The route takes facts, and the server writes the sentence and every link. A request can't name a channel, a sender or an address.
-- Titles lose their brackets and links before they are posted, because anyone can title an issue in a public repository.
-- Its posts are ordinary text, not system notices, because a notice draws no links.

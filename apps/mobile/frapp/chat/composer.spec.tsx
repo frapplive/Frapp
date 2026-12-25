@@ -3136,3 +3136,143 @@ describe("the card waiting in the phone's box", () => {
     expect(onSend).toHaveBeenCalledOnce();
   });
 });
+
+/**
+ * An iPhone makes the correction it was holding as Send is tapped, so the
+ * change comes just behind the press (#9105): the message went out without it
+ * and the box filled again with it.
+ */
+describe("a correction made as Send is tapped", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+    vi.useRealTimers();
+  });
+
+  type Props = Partial<ComponentProps<typeof Composer>>;
+  /** The composer as a channel holds it: its hook empties the draft. */
+  function Channel({ start, onSend, ...props }: Props & { start: string }) {
+    const [draft, setDraft] = useState(start);
+    return (
+      <Composer
+        placeholder="Message # Brothers"
+        draft={draft}
+        onDraft={setDraft}
+        canSend
+        error={null}
+        mentions={null}
+        {...props}
+        onSend={(message) => {
+          onSend?.(message);
+          setDraft("");
+        }}
+      />
+    );
+  }
+  const draw = (start: string, props: Props) =>
+    act(async () => {
+      tree = create(
+        <FrappUi>
+          <Channel start={start} {...props} />
+        </FrappUi>,
+        { createNodeMock: () => ({ focus: vi.fn(), clear: vi.fn() }) },
+      );
+    });
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "composer-field",
+    );
+  const change = (words: string) =>
+    act(async () => field().props.onChangeText(words));
+  const wait = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  /** The tap, the keyboard's correction right behind it, and the send. */
+  const tapSend = async (corrected: string) => {
+    await act(async () => {
+      tree!.root
+        .find(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.testID === "send-button",
+        )
+        .props.onPress();
+      field().props.onChangeText(corrected);
+    });
+    await wait(100);
+  };
+
+  const TYPED = "Race to the nearest mcdonalds";
+  const CORRECTED = "Race to the nearest McDonald’s";
+
+  it("sends the message with it, once, and leaves the box empty", async () => {
+    const onSend = vi.fn();
+    await draw(TYPED, { onSend });
+    await tapSend(CORRECTED);
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: CORRECTED }),
+    );
+    expect(field().props.value).toBe("");
+  });
+
+  it("saves an edit with it", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    await draw("", {
+      target: { kind: "edit", messageId: "m1", text: "Race" },
+      onSaveEdit,
+      onCancelTarget,
+    });
+    await change(TYPED);
+    await tapSend(CORRECTED);
+    expect(onSaveEdit).toHaveBeenCalledExactlyOnceWith("m1", CORRECTED, [], []);
+    // Nothing was typed while it saved, so it closes (#8849).
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("forwards a message with it in the note", async () => {
+    const onForward = vi.fn(async () => undefined);
+    await draw(TYPED, {
+      target: {
+        kind: "forward",
+        messageId: "m1",
+        name: "Maya Kim",
+        text: "Food?",
+      },
+      onForward,
+      onCancelTarget: vi.fn(),
+    });
+    await tapSend(CORRECTED);
+    expect(onForward).toHaveBeenCalledExactlyOnceWith("m1", CORRECTED, []);
+    expect(field().props.value).toBe("");
+  });
+
+  it("asks Frapp with it", async () => {
+    const send = vi.fn();
+    await draw("@Frapp who drives to mcdonalds", {
+      ask: { access: "yes", busy: false, send },
+    });
+    await tapSend("@Frapp who drives to McDonald’s");
+    expect(send).toHaveBeenCalledExactlyOnceWith("who drives to McDonald’s");
+    expect(field().props.value).toBe("");
+  });
+
+  it("turns away one that comes later still, then takes the next message", async () => {
+    await draw(TYPED, { onSend: vi.fn() });
+    await tapSend(TYPED);
+    await wait(400);
+    await change(CORRECTED);
+    expect(field().props.value).toBe("");
+    await change("O");
+    expect(field().props.value).toBe("O");
+  });
+});

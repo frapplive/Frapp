@@ -10,7 +10,7 @@ Where to look for the rest:
 | What a workflow does and when it runs | The comment at the top of its file in `.github/workflows/` |
 | Required checks | [`required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) |
 | Applying branch protection (a person's job) | `frapp-internal/releases/branch-protection.mdx` |
-| The order a deploy runs in | `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated |
+| The order a deploy runs in | `frapp-internal/releases/production-deploy.mdx` |
 | What an open `incident` alert means and when it clears | `frapp-internal/alerts/watchdogs.mdx` |
 | Infisical syncs | [`SECRETS_MANAGEMENT.md` § 5](../internal/environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs) |
 | Provider credentials a session may carry | [`AGENT_CREDENTIALS.md`](../internal/environment/AGENT_CREDENTIALS.md) |
@@ -64,7 +64,7 @@ It says nothing about the repository's settings or a token's scopes, so don't as
 
 ## GitHub environments and bootstrap secrets
 
-Every GitHub secret sits in one of these four environments. They and `promote`, which holds no secret, admit `main` only.
+Every GitHub secret sits in one of these three environments. They and `promote`, which holds no secret, admit `main` only.
 
 | Environment | Reviewers | Secrets | Read by |
 | --- | --- | --- | --- |
@@ -75,7 +75,6 @@ Every GitHub secret sits in one of these four environments. They and `promote`, 
 | | | `EXPO_TOKEN` | `_mobile-build.yml`, `_mobile-update.yml`, `mobile-retry-upload.yml`, `_move-ring.yml` |
 | | | `SENTRY_AUTH_TOKEN` (optional) | `_mobile-build.yml`, `_mobile-update.yml`. Without it the build still ships, and its Sentry stack traces are unreadable |
 | | | The twelve desktop signing secrets, listed in `frapp-internal/releases/desktop-setup.mdx` § 2. Signing secrets | `desktop-release.yml` |
-| `staging` | None | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | Nothing. It goes with the rest of staging ([#7643](https://github.com/frapplive/Frapp/issues/7643)) |
 | `production` | **None, on purpose** ([#7341](https://github.com/frapplive/Frapp/issues/7341)) | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `_deploy.yml`, `deploy-production.yml`, `app-review-seed.yml` |
 | | | `VERCEL_API_KEY` | `_deploy.yml` |
 | `production-backup` | **None, on purpose** | `INFISICAL_MACHINE_IDENTITY_ID`, `INFISICAL_CLIENT_SECRET` | `db-backup.yml` |
@@ -110,7 +109,7 @@ An environment that admits only `main` is what stops that.
 
 [`workflow-secrets-scope.test.mjs`](../../scripts/ci/__tests__/workflow-secrets-scope.test.mjs) checks those three.
 It can't see GitHub's settings, and nothing watches them yet ([#2585](https://github.com/frapplive/Frapp/issues/2585)).
-Someone with admin access can check them on a laptop. The first must print `0`, and each of the four environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
+Someone with admin access can check them on a laptop. The first must print `0`, and each of the three environments above, and `promote`, must show `true` for custom policies, with `main` as the only branch in Settings → Environments:
 
 ```bash
 gh api repos/frapplive/Frapp/actions/secrets --jq .total_count
@@ -189,13 +188,13 @@ Look in [`scripts/ci/lib/`](../../scripts/ci/lib/) before you write a helper for
 
 ## Deploy visibility (`scripts/ci/deploy-alert.mjs`)
 
-A failed deploy after a merge shows on no commit and no pull request, so each deploy workflow ends in a `deploy-outcome` job that opens or closes one alert issue.
-What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you change the script or its workflows:
+A failed deploy after a merge shows on no commit and no pull request, so Deploy production ends in a `deploy-outcome` job that opens or closes one alert issue.
+What each alert means is in `frapp-internal/alerts/watchdogs.mdx`. Before you change the script or its workflow:
 
-- `ALERT_CONFIG` in the workflow picks the entry in `ALERT_CONFIGS`. There is no default, and a wrong name fails the job on purpose, because guessing would report one workflow's result in another's alert.
-- An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed. For a deploy alert, put the old title in `retiredAlerts`.
+- An alert is found by its exact title, here and in every other script that uses `defineAlert`. Two may not share one, and after a rename the open issue is never closed.
 - The production `deploy` job is still called *Migrate, then ship Render + Vercel*. The deploy alert and other scripts look it up by that name, so renaming it breaks them.
 - The script exits 0 even when the deploy failed. The deploy job is already red.
+- The alert stays open while one step has failed twice in the last 7 days, even after a deploy that worked.
 - A deploy job GitHub never started is reported and raises nothing.
 
 ## Schema drift detection (`scripts/ci/check-migration-drift.mjs`)
@@ -247,5 +246,5 @@ When a check needs something the sandbox can't reach, such as a push arriving on
 2. Link an issue for the gap, or file one per [`file-follow-up`](../../.claude/skills/file-follow-up/SKILL.md).
 3. In the pull request, list each blocked check with its issue and what is still unproven.
 
-What a session can reach: [`CLOUD_SANDBOX.md` § Live staging egress](../internal/environment/CLOUD_SANDBOX.md#live-staging-egress).
+What a session can reach: [`CLOUD_SANDBOX.md` § Never allow production](../internal/environment/CLOUD_SANDBOX.md#never-allow-production).
 Add a newly found limit to [its list](../internal/environment/CLOUD_SANDBOX.md#blocked-tooling--known-list) in the pull request that finds it.

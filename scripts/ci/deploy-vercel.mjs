@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
-// Build one named commit and ship it to Vercel — for web and landing, to
-// either the production or the staging (preview) channel — then watch the
-// deployments it created.
+// Build one named commit and ship it to Vercel production, for web and landing,
+// then watch the deployments it created.
 //
 // Replaces `deploy-vercel-production.mjs` (#1578). That file created a
 // deployment by POSTing `gitSource: {repoId, ref, sha}`, which asks Vercel to
@@ -13,36 +12,13 @@
 // header of `lib/vercel-cli.mjs` for the CLI mechanics and why the token
 // travels in the environment rather than in argv.
 //
-// This file is target-parameterised where the old one was production-only,
-// because without the Git integration *both* channels are CI's job. Staging
-// used to be a side effect of the Git integration (a push to `main` produced a
-// preview); nothing produces one now, so the same build-and-upload path serves
-// both. The only differences are which environment's variables the build
-// compiles against and whether the deployment takes production traffic — both
-// carried by `target`, so the two channels cannot drift apart into two
-// implementations.
-//
-// Where those variables come from is the same for both targets. Each calling
-// job records its env var names, then injects Infisical (`staging` or `prod`),
-// and `buildEnvsFor` hands each build exactly the keys its app reads
+// The calling job records its env var names, then injects Infisical `prod`, and
+// `buildEnvsFor` hands each build exactly the keys its app reads
 // (`lib/vercel-build-env.mjs`). No Vercel CLI process sees the rest of the
-// store, and no Vercel env row can supply an app key. The owner chose this for
-// staging on 2026-09-24 (#834) and for production on 2026-09-28 (#2673), in
-// place of the Infisical→Vercel syncs.
+// store, and no Vercel env row can supply an app key (the owner's choice on
+// 2026-09-28, #2673, in place of the Infisical→Vercel syncs).
 //
-// ── Why a fresh build and not `promote` ────────────────────────────────────
-// Vercel's `POST /v10/projects/{id}/promote/{deploymentId}` re-points production
-// traffic at an existing deployment WITHOUT rebuilding it, and `NEXT_PUBLIC_*`
-// values are inlined at build time, and a staging build compiles against
-// Infisical `staging` (see above), so it carries the staging API URL and the
-// staging Supabase keys. Promoting one would put the production
-// dashboard on staging infrastructure while every status page said "deployed".
-// `apps/web/lib/sentry/options.ts` derives its environment tag from `VERCEL_ENV`
-// at build time too, so a promoted preview would also tag production errors
-// `preview` forever.
-//
-// `vercel pull --environment=production` + `vercel build --prod` is the
-// equivalent of the old `target: "production"` create call: it builds the
+// `vercel pull --environment=production` + `vercel build --prod` builds the
 // commit as a production deployment (`VERCEL_ENV=production` comes from the
 // pulled file), against the app keys Infisical `prod` supplied. The guard on the
 // returned deployment's `target` below is what proves it actually did.
@@ -52,7 +28,7 @@
 // (`verify-vercel-deploy.mjs`, deleted in #1778 with no runner left) called
 // `CANCELED` neutral when a LATER deployment on the same branch overtook it —
 // the signature of Vercel auto-cancelling a build that a newer push
-// superseded. That test cannot hold here, in either channel:
+// superseded. That test cannot hold here:
 //
 //   * Production deploys run from `main`, which has many deployments, so a
 //     "was it overtaken" test is always true and every cancelled production
@@ -91,7 +67,6 @@
 //                               `meta.githubCommitSha` on upload, and injected
 //                               as `VERCEL_GIT_COMMIT_SHA` during `vercel build`
 //                               so web/landing Sentry `release` matches that SHA.
-//   DEPLOY_TARGET             — optional, `production` (default) or `preview`
 //   DEPLOY_PHASE              — required, `build` or `upload`
 //   VERCEL_BUILD_STASH_DIR    — required: the directory the `build` phase
 //                               stashes each project's `.vercel` under and the
@@ -126,12 +101,7 @@ import {
   VERCEL_TERMINAL_SUCCESS_STATES,
   vercelDeploymentState,
 } from "./lib/providers.mjs";
-import {
-  VERCEL_TARGET_PREVIEW,
-  VERCEL_TARGET_PRODUCTION,
-  buildVercelProject,
-  deployPrebuiltVercelProject,
-} from "./lib/vercel-cli.mjs";
+import { buildVercelProject, deployPrebuiltVercelProject } from "./lib/vercel-cli.mjs";
 import { infisicalBuildEnv, parseEnvBaseline } from "./lib/vercel-build-env.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { resilientFetch } from "./lib/http.mjs";
@@ -158,18 +128,6 @@ export function classifyVercelState(state) {
   if (VERCEL_TERMINAL_FAILURE_STATES.has(state)) return "failure";
   if (VERCEL_NEUTRAL_TERMINAL_STATES.has(state)) return "failure";
   return "pending";
-}
-
-/**
- * What Vercel should report as a deployment's `target` for a given deploy.
- *
- * Vercel reports `null`, not `"preview"`, for a preview deployment — the field
- * names the production channel or nothing. Writing that out here rather than
- * inline keeps the assertion below honest about it; comparing against the
- * string `"preview"` would fail every staging deploy.
- */
-export function expectedDeploymentTarget(target) {
-  return target === VERCEL_TARGET_PRODUCTION ? "production" : null;
 }
 
 /**
@@ -230,7 +188,6 @@ export async function createVercelDeployment({
   label,
   sha,
   ref = "main",
-  target,
   teamId,
   cwd,
   stashDir = null,
@@ -256,7 +213,6 @@ export async function createVercelDeployment({
     );
   }
   const cliOptions = {
-    target,
     sha,
     ref,
     token: apiKey,
@@ -279,7 +235,6 @@ export async function createVercelDeployment({
       teamId,
       label,
       sha,
-      target,
       fetchImpl,
     });
   } catch (error) {
@@ -305,17 +260,15 @@ async function identifyVercelDeployment({
   teamId,
   label,
   sha,
-  target,
   fetchImpl = resilientFetch,
 }) {
   const resolved = await resolveDeploymentByHost({ apiKey, host, teamId, label, fetchImpl });
 
-  const expected = expectedDeploymentTarget(target);
-  if (resolved.target !== expected) {
+  if (resolved.target !== "production") {
     throw new Error(
       `Vercel created deployment ${resolved.deploymentId} for ${label} with target ` +
-        `'${resolved.target ?? "null"}', not '${expected ?? "null"}'. Refusing to treat it ` +
-        `as a ${target} deploy.`,
+        `'${resolved.target ?? "null"}', not 'production'. Refusing to treat it ` +
+        `as a production deploy.`,
     );
   }
 
@@ -338,7 +291,7 @@ async function identifyVercelDeployment({
       `Vercel deployment ${resolved.deploymentId} for ${label} reports ` +
         `githubCommitSha '${resolved.sha ?? "null"}', not the commit just built ('${sha}'). ` +
         `Either the deployment metadata did not land or ${host} resolved to a different ` +
-        `deployment; refusing to report either as a successful ${target} deploy.`,
+        `deployment; refusing to report either as a successful production deploy.`,
     );
   }
 
@@ -457,7 +410,6 @@ export async function buildVercelProjects({
   apiKey,
   projects,
   sha,
-  target = VERCEL_TARGET_PRODUCTION,
   teamId,
   cwd,
   stashRoot,
@@ -478,7 +430,6 @@ export async function buildVercelProjects({
     const stashDir = stashDirFor(stashRoot, project.label);
     try {
       await buildVercelProject({
-        target,
         sha,
         token: apiKey,
         orgId: teamId,
@@ -533,7 +484,6 @@ export async function deployVercel({
   projects,
   sha,
   ref = "main",
-  target = VERCEL_TARGET_PRODUCTION,
   teamId,
   cwd,
   stashRoot,
@@ -589,7 +539,6 @@ export async function deployVercel({
         label: project.label,
         sha,
         ref,
-        target,
         teamId,
         cwd,
         stashDir: stashDirFor(stashRoot, project.label),
@@ -601,7 +550,7 @@ export async function deployVercel({
         logger,
       });
       logger.log?.(
-        `[${project.label}] Created Vercel ${target} deployment ${result.deploymentId} for ${sha}.`,
+        `[${project.label}] Created Vercel deployment ${result.deploymentId} for ${sha}.`,
       );
       created.push({ project, ...result });
     } catch (error) {
@@ -641,25 +590,6 @@ export async function deployVercel({
   return { ok: failures.length === 0, results, failures };
 }
 
-/**
- * Read and validate `DEPLOY_TARGET`.
- *
- * An unrecognised value is a hard error rather than a default. Defaulting an
- * unknown target to preview would silently turn a production release into a
- * staging one; defaulting it to production would do something far worse. The
- * empty case is the only one that means "unset", and it means production —
- * matching the file this replaced, which had no target input at all.
- */
-export function parseDeployTarget(raw) {
-  if (!raw) return VERCEL_TARGET_PRODUCTION;
-  if (raw === VERCEL_TARGET_PRODUCTION) return VERCEL_TARGET_PRODUCTION;
-  if (raw === VERCEL_TARGET_PREVIEW) return VERCEL_TARGET_PREVIEW;
-  throw new Error(
-    `DEPLOY_TARGET must be '${VERCEL_TARGET_PRODUCTION}' or '${VERCEL_TARGET_PREVIEW}', ` +
-      `got '${raw}'. Refusing to guess which channel to ship to.`,
-  );
-}
-
 export const DEPLOY_PHASE_BUILD = "build";
 export const DEPLOY_PHASE_UPLOAD = "upload";
 
@@ -669,8 +599,6 @@ export const DEPLOY_PHASE_UPLOAD = "upload";
  * Anything else, unset included, is a hard error. Defaulting a typo to
  * `upload` would skip the build and upload whatever `.vercel` holds;
  * defaulting it to `build` would make a release build twice and ship nothing.
- * Unset used to mean a single phase that built and uploaded at once, which
- * staging used until #2803; nothing needs it now.
  */
 export function parseDeployPhase(raw) {
   if (raw === DEPLOY_PHASE_BUILD) return DEPLOY_PHASE_BUILD;
@@ -704,8 +632,8 @@ export const REQUIRED_ENV_ALWAYS = Object.freeze([
   "VERCEL_LANDING_PROJECT_ID",
   "VERCEL_API_KEY",
   "VERCEL_TEAM_ID",
-  // Every CLI process's environment is built from these names, so no phase or
-  // target may fall back to the ambient job environment, which holds the whole
+  // Every CLI process's environment is built from these names, so no phase
+  // may fall back to the ambient job environment, which holds the whole
   // injected store (#2673).
   "VERCEL_BUILD_ENV_BASELINE",
   // The build phase needs this as genuinely as the upload does, which is the
@@ -729,8 +657,8 @@ const REQUIRED_ENV_BY_PHASE = Object.freeze({
   [DEPLOY_PHASE_UPLOAD]: Object.freeze(["VERCEL_BUILD_STASH_DIR"]),
 });
 
-/** Every environment variable this script requires when run in `phase` for `target`. */
-export function requiredEnvFor({ phase, target }) {
+/** Every environment variable this script requires when run in `phase`. */
+export function requiredEnvFor({ phase }) {
   const extra = REQUIRED_ENV_BY_PHASE[phase];
   if (!extra) {
     throw new Error(
@@ -738,9 +666,6 @@ export function requiredEnvFor({ phase, target }) {
         `REQUIRED_ENV_BY_PHASE rather than letting the phase run unguarded.`,
     );
   }
-  // Validated even though no requirement differs by target any more: a call
-  // site with a typo in DEPLOY_TARGET must fail this contract, not pass it.
-  parseDeployTarget(target);
   return [...REQUIRED_ENV_ALWAYS, ...extra];
 }
 
@@ -761,8 +686,7 @@ export const DRY_RUN_WITHHELD_KEYS = Object.freeze(["SENTRY_AUTH_TOKEN"]);
  *
  * With `dryRun`, `DRY_RUN_WITHHELD_KEYS` are dropped from each `appEnv` and
  * listed in `withheld`. The pulled env file keeps only Vercel's system
- * variables, so it loses them too: neither channel can hand the build a Sentry
- * token. `withheld` is
+ * variables, so it loses them too: neither can hand the build a Sentry token. `withheld` is
  * what keeps the lost-key warning from calling a key Infisical did supply
  * missing.
  */
@@ -791,7 +715,6 @@ export function buildEnvsFor({ projects, env, readBaseline, dryRun = false, vers
 // ── CLI entry ───────────────────────────────────────────────────────────────
 
 async function main() {
-  const target = parseDeployTarget(process.env.DEPLOY_TARGET);
   const phase = parseDeployPhase(process.env.DEPLOY_PHASE);
 
   // Read through the same table the workflow guard asserts against, so the
@@ -799,7 +722,7 @@ async function main() {
   // calls used to be in, which keeps "which variable is missing" stable for
   // anyone reading a failed run.
   const env = {};
-  for (const name of requiredEnvFor({ phase, target })) env[name] = requireEnv(name);
+  for (const name of requiredEnvFor({ phase })) env[name] = requireEnv(name);
 
   const dryRun = process.env.DRY_RUN === "true";
   if (dryRun) {
@@ -830,10 +753,10 @@ async function main() {
   const stashRoot = env.VERCEL_BUILD_STASH_DIR;
 
   if (phase === DEPLOY_PHASE_BUILD) {
-    const built = await buildVercelProjects({ apiKey, projects, sha, target, teamId, stashRoot });
+    const built = await buildVercelProjects({ apiKey, projects, sha, teamId, stashRoot });
     for (const result of built.results) {
       if (result.status === "success") {
-        console.log(`✅ [${result.label}] Built for ${target}; output stashed at ${result.stashDir}.`);
+        console.log(`✅ [${result.label}] Built; output stashed at ${result.stashDir}.`);
       } else {
         console.error(`::error::${String(result.message).replaceAll("\n", "%0A")}`);
       }
@@ -847,7 +770,6 @@ async function main() {
     projects,
     sha,
     ref: process.env.DEPLOY_REF || "main",
-    target,
     teamId,
     stashRoot,
   });

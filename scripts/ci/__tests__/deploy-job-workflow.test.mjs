@@ -6,10 +6,6 @@
 // frontend going live before the migration or the API it calls, or a step that
 // carries on past a failure.
 //
-// The job still holds its staging steps, which nothing calls since staging
-// stopped being deployed (#7643). They are pinned here until they are deleted,
-// so that nothing in them can run for production.
-//
 // Parsed by hand (`helpers/workflow-yaml.mjs`), not with a YAML library:
 // `yaml` is present here only as a transitive override, not a declared
 // dependency.
@@ -99,17 +95,16 @@ describe("_deploy.yml: the shared job's interface", () => {
     assert.deepEqual(workflowCall().triggers, ["workflow_call"], "no trigger but a caller in this repo");
   });
 
-  it("names the caller's environment, so it gets that environment's secrets and rules", () => {
-    // workflow-secrets-scope.test.mjs holds every caller to a literal
-    // main-only environment (rule B), since this name is an expression.
-    assert.equal(sharedJob().keys.get("environment"), "${{ inputs.environment }}");
+  it("names production itself, so it gets that environment's secrets and rules", () => {
+    // Google's sign-in is pinned to this name too (scripts/gcp/lib.sh).
+    assert.equal(sharedJob().keys.get("environment"), "production");
+    assert.deepEqual([...workflowCall().inputs.keys()], ["sha", "dry_run", "scope", "version"]);
   });
 
-  it("refuses an unknown environment, and staging anything but its defaults, before it checks anything out", () => {
+  it("checks its inputs before it checks anything out", () => {
     // What it refuses is run below; here, that it runs first, on every run.
     const guard = deploySteps()[0];
     assert.equal(guard.if, null);
-    assert.equal(guard.env.get("TARGET_ENVIRONMENT"), "${{ inputs.environment }}");
     assert.equal(guard.env.get("DRY_RUN"), "${{ inputs.dry_run }}");
     assert.equal(guard.env.get("SCOPE"), "${{ inputs.scope }}");
     assert.ok(deploySteps().findIndex((s) => /uses: actions\/checkout@/.test(s.body)) > 0);
@@ -127,7 +122,6 @@ describe("_deploy.yml: the shared job's interface", () => {
       .join("\n");
     assert.match(script, /^set -euo pipefail/, "the whole run block, from its first line");
     const ok = {
-      TARGET_ENVIRONMENT: "staging",
       DEPLOY_SHA: "0123456789abcdef0123456789abcdef01234567",
       DRY_RUN: "false",
       SCOPE: "full",
@@ -144,10 +138,9 @@ describe("_deploy.yml: the shared job's interface", () => {
     const PROOF = /secrets reached this called job \(its environment: key, and the caller's secrets: inherit\)/;
 
     for (const [label, overrides] of [
-      ["staging", {}],
-      ["production", { TARGET_ENVIRONMENT: "production" }],
-      ["a production dry run", { TARGET_ENVIRONMENT: "production", DRY_RUN: "true" }],
-      ["production, migrations only", { TARGET_ENVIRONMENT: "production", SCOPE: "migrations-only" }],
+      ["a full run", {}],
+      ["a dry run", { DRY_RUN: "true" }],
+      ["migrations only", { SCOPE: "migrations-only" }],
     ]) {
       const green = run(overrides);
       assert.equal(green.status, 0, `${label}: ${green.stdout}${green.stderr}`);
@@ -155,20 +148,17 @@ describe("_deploy.yml: the shared job's interface", () => {
     }
 
     for (const [label, overrides] of [
-      ["an unknown environment", { TARGET_ENVIRONMENT: "preview" }],
-      ["no environment", { TARGET_ENVIRONMENT: "" }],
       ["empty sha", { DEPLOY_SHA: "" }],
       ["short sha", { DEPLOY_SHA: "0123456" }],
       ["uppercase sha", { DEPLOY_SHA: "0123456789ABCDEF0123456789ABCDEF01234567" }],
       ["sha with a trailing space", { DEPLOY_SHA: "0123456789abcdef0123456789abcdef01234567 " }],
-      ["a staging dry run", { DRY_RUN: "true" }],
-      ["a staging partial scope", { SCOPE: "migrations-only" }],
-      ["a production scope it doesn't know", { TARGET_ENVIRONMENT: "production", SCOPE: "api-only" }],
-      ["an empty production scope", { TARGET_ENVIRONMENT: "production", SCOPE: "" }],
-      ["a production dry_run that isn't a boolean", { TARGET_ENVIRONMENT: "production", DRY_RUN: "yes" }],
+      ["a scope it doesn't know", { SCOPE: "api-only" }],
+      ["an empty scope", { SCOPE: "" }],
+      ["a dry_run that isn't a boolean", { DRY_RUN: "yes" }],
+      ["a re-run", { GITHUB_RUN_ATTEMPT: "2" }],
       ["no Vercel key", { HAS_VERCEL_API_KEY: "false" }],
       ["no Infisical id", { HAS_INFISICAL_MACHINE_IDENTITY_ID: "false" }],
-      ["production without its Vercel key", { TARGET_ENVIRONMENT: "production", HAS_VERCEL_API_KEY: "false" }],
+      ["no Infisical secret", { HAS_INFISICAL_CLIENT_SECRET: "false" }],
     ]) {
       const refused = run(overrides);
       assert.equal(refused.status, 1, `${label}: ${refused.stdout}`);
@@ -190,15 +180,13 @@ describe("_deploy.yml: the shared job's interface", () => {
 });
 
 describe("_deploy.yml: the deploy job", () => {
-  it("queues rather than cancels, under the environment's migration lock", () => {
+  it("queues rather than cancels, under the migration lock", () => {
     // Cancelling mid-`db push` half-migrates the database; cancelling between
-    // the API and the upload splits the hosts across commits. Production's
-    // group is `db-migrate-production`, the name
-    // frapp-internal/database/how-migrations-ship.mdx documents.
+    // the API and the upload splits the hosts across commits. The group's name
+    // is the one frapp-internal/database/how-migrations-ship.mdx documents.
     const concurrency = sharedJob().keys.get("concurrency");
-    assert.equal(concurrency.get("group"), "db-migrate-${{ inputs.environment }}");
+    assert.equal(concurrency.get("group"), "db-migrate-production");
     assert.equal(concurrency.get("cancel-in-progress"), "false");
-    assert.equal(jobIn(CALLER, "deploy").keys.get("with").get("environment"), "production", "so the lock is db-migrate-production");
   });
 
   it("checks out full history at the caller's commit, for the trusted ref", () => {
@@ -216,26 +204,9 @@ describe("_deploy.yml: the deploy job", () => {
     // commit from its input only; the event is the caller's business.
     assert.doesNotMatch(sharedUncommented, /^\s*GITHUB_SHA:/m, "use DEPLOY_SHA");
     assert.doesNotMatch(sharedUncommented, /github\.event\./, "the shared job reads its inputs, not the caller's event");
-    for (const name of ["Build the Vercel preview bundles (web + landing)", "Plan the deploy", "Build the API image", "Deploy the API to Cloud Run", "Upload web + landing to staging"]) {
+    for (const name of ["Build the API image", "Build the Vercel production bundles (web + landing)", "Deploy the API to Cloud Run", "Upload the commit to Vercel production (web + landing)"]) {
       assert.equal(step(name).env.get("DEPLOY_SHA"), INPUT_SHA, `${name} must name the caller's commit`);
     }
-  });
-
-  // Staging's Vercel steps run on the plan, which runs only for staging; the
-  // production ones only for production. A production target reachable on a
-  // staging run would ship staging's build to app.frapp.live.
-  it("ships staging to the preview channel, and the production channel only for production", () => {
-    const vercel = deploySteps().filter((s) => s.body.includes("scripts/ci/deploy-vercel.mjs"));
-    assert.equal(vercel.length, 4);
-    for (const s of vercel) {
-      if (s.env.get("DEPLOY_TARGET") === "preview") {
-        assert.equal(s.if, "steps.plan.outputs.upload == 'true'", s.name);
-      } else {
-        assert.equal(s.env.get("DEPLOY_TARGET"), "production", s.name);
-        assert.match(s.if ?? "", /^\$\{\{ inputs\.environment == 'production' && /, s.name);
-      }
-    }
-    assert.equal(step("Plan the deploy").if, "inputs.environment == 'staging'");
   });
 
   it("pins the Vercel CLI to an exact version", () => {
@@ -246,52 +217,20 @@ describe("_deploy.yml: the deploy job", () => {
 });
 
 // ── The order (#2803) ────────────────────────────────────────────────────────
-describe("_deploy.yml: the order", () => {
-  const order = () => ({
-    npmCi: indexOf((s) => /\bnpm ci\b/.test(s.body), "runs npm ci"),
-    cli: indexOf((s) => /npm install --global vercel@/.test(s.body), "installs the Vercel CLI"),
-    supabase: indexOf((s) => /uses:\s*\.\/\.github\/actions\/supabase-cli/.test(s.body), "sets up the Supabase CLI"),
-    baseline: indexOf((s) => s.body.includes("scripts/ci/record-env-baseline.mjs"), "records the env baseline"),
-    inject: indexOf((s) => USES_INFISICAL.test(s.body), "injects Infisical"),
-    build: indexOf((s) => runsVercel("build")(s) && s.env.get("DEPLOY_TARGET") === "preview", "builds web + landing (DEPLOY_PHASE build)"),
-    trusted: indexOf((s) => s.name === "Move the workspace to the trusted ref", "moves to the trusted ref"),
-    detach: indexOf((s) => s.name === "Check out the commit being deployed", "checks the deployed commit back out"),
-    migrateDry: indexOf((s) => /run-migration\.mjs --env "\$TARGET_ENVIRONMENT" --dry-run/.test(s.body), "dry-runs the migrations"),
-    migrate: indexOf((s) => /run-migration\.mjs --env "\$TARGET_ENVIRONMENT"\s*$/m.test(s.body), "applies the migrations"),
-    plan: indexOf((s) => s.body.includes("scripts/ci/plan-staging-deploy.mjs"), "plans the deploy"),
-    api: indexOf((s) => s.name === "Deploy the API to Cloud Run", "deploys staging's API to Cloud Run"),
-    verify: indexOf((s) => s.name === "Verify staging serves the commit", "verifies the served commit"),
-    clients: indexOf((s) => s.name === "Check the API answers its clients (staging)", "checks the API's clients"),
-    upload: indexOf((s) => runsVercel("upload")(s) && s.env.get("DEPLOY_TARGET") === "preview", "uploads web + landing (DEPLOY_PHASE upload)"),
-    alias: indexOf((s) => s.body.includes("scripts/ci/assign-vercel-alias.mjs"), "aliases the staging hosts"),
-  });
-
-  it("runs install → trusted ref → baseline → inject → deployed commit → plan → build → migrate → API → verify → client checks → upload → alias", () => {
-    // The plan is read-only and comes first so a run with nothing to upload
-    // builds nothing; every step that changes anything keeps #2803's order.
-    // The migration dry run lists what is pending ahead of the build, as
-    // production's does (#2805): it writes nothing. The client checks (#3113)
-    // sit between the verify and the upload, so a dashboard ships only behind
-    // an API that admits it.
-    const o = order();
-    const sequence = ["npmCi", "cli", "trusted", "supabase", "baseline", "inject", "detach", "plan", "migrateDry", "build", "migrate", "api", "verify", "clients", "upload", "alias"];
-    for (let i = 1; i < sequence.length; i += 1) {
-      assert.ok(
-        o[sequence[i - 1]] < o[sequence[i]],
-        `${sequence[i - 1]} must come before ${sequence[i]}: ${JSON.stringify(deploySteps().map((s) => s.name))}`,
-      );
-    }
-  });
-
-  it("injects Infisical staging after every install, and records the baseline immediately before", () => {
+// `deploy-production-fence.test.mjs` pins the order of everything that ships.
+describe("_deploy.yml: the secrets' place in the order", () => {
+  it("injects Infisical after every install, and records the baseline immediately before", () => {
     // No package install script, and no third-party action, may run with the
-    // staging store in its environment. A baseline recorded after the
-    // injection holds the whole store; `infisicalBuildEnv` refuses one at
-    // runtime, and this catches it in review.
-    const o = order();
-    assert.ok(o.npmCi < o.inject && o.cli < o.inject && o.supabase < o.inject);
-    assert.equal(o.baseline, o.inject - 1);
-    assert.match(deploySteps()[o.inject].body, /env-slug:\s*"staging"/);
+    // store in its environment. A baseline recorded after the injection holds
+    // the whole store; `infisicalBuildEnv` refuses one at runtime, and this
+    // catches it in review.
+    const inject = indexOf((s) => USES_INFISICAL.test(s.body), "injects Infisical");
+    assert.equal(deploySteps().filter((s) => USES_INFISICAL.test(s.body)).length, 1);
+    assert.ok(indexOf((s) => /\bnpm ci\b/.test(s.body), "runs npm ci") < inject);
+    assert.ok(indexOf((s) => /npm install --global vercel@/.test(s.body), "installs the Vercel CLI") < inject);
+    assert.ok(indexOf((s) => /uses:\s*\.\/\.github\/actions\/supabase-cli/.test(s.body), "sets up the Supabase CLI") < inject);
+    assert.equal(indexOf((s) => s.body.includes("scripts/ci/record-env-baseline.mjs"), "records the env baseline"), inject - 1);
+    assert.match(deploySteps()[inject].body, /env-slug:\s*"prod"/);
   });
 
   it("reads the baseline, and the stash, from the same place in both Vercel phases", () => {
@@ -306,91 +245,19 @@ describe("_deploy.yml: the order", () => {
     assert.equal(upload.env.get("VERCEL_BUILD_STASH_DIR"), build.env.get("VERCEL_BUILD_STASH_DIR"));
   });
 
-  it("ships no frontend after a failed build, migration or API verification", () => {
-    // Every step up to the upload runs unconditionally or on the plan, so a
-    // failure in any of them fails the job before the upload. `always()`,
-    // `failure()`, `!cancelled()` or `continue-on-error` on any of them would
-    // let the job carry on past it.
-    const o = order();
-    for (const [i, s] of deploySteps().entries()) {
+  it("carries on past no failure: only the API watch runs after one", () => {
+    // `always()`, `failure()`, `!cancelled()` or `continue-on-error` on any
+    // step would let the job ship past a failed build, migration or check.
+    for (const s of deploySteps()) {
       assert.doesNotMatch(s.body, /continue-on-error/, `${s.name} must not swallow a failure`);
-      if (i <= o.alias) {
-        assert.doesNotMatch(s.if ?? "", /always\(\)|failure\(\)|cancelled\(\)/, `${s.name} must not run past a failure`);
-      }
+      if (/api-watch\.mjs/.test(s.body)) continue;
+      assert.doesNotMatch(s.if ?? "", /always\(\)|failure\(\)|cancelled\(\)/, `${s.name} must not run past a failure`);
     }
-    // Every staging run migrates: the dry run unconditionally, the apply on
-    // everything but a dry run, which the guard refuses for staging.
-    assert.equal(step("Run migrations (dry-run)").if, null, "the dry run runs on every eligible push");
+    assert.equal(step("Run migrations (dry-run)").if, null, "the dry run runs on every run");
     assert.equal(step("Run migrations (apply)").if, "${{ !inputs.dry_run }}");
     for (const name of ["Run migrations (dry-run)", "Run migrations (apply)"]) {
-      assert.equal(step(name).env.get("TARGET_ENVIRONMENT"), "${{ inputs.environment }}", name);
+      assert.equal(step(name).env.get("TARGET_ENVIRONMENT"), "production", name);
     }
-    // Staging's plan runs on every staging run; the input names it a staging layer (#2804).
-    assert.equal(step("Plan the deploy").if, "inputs.environment == 'staging'");
-    // The build runs on the plan alone: a skipped build must mean nothing
-    // uploads, never an upload with nothing built.
-    assert.equal(step("Build the Vercel preview bundles (web + landing)").if, "steps.plan.outputs.upload == 'true'");
-  });
-
-  it("plans, deploys on the plan's say-so, and verifies what the plan named", () => {
-    // The API ships to Cloud Run (#5228): staging on the plan's say-so.
-    const cloudRun = step("Deploy the API to Cloud Run");
-    assert.equal(
-      cloudRun.if,
-      "(inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only')",
-    );
-    assert.equal(cloudRun.env.get("DEPLOY_SHA"), "${{ inputs.sha }}");
-    assert.equal(step("Build the API image").if, "(inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && inputs.scope != 'migrations-only')");
-    const verify = step("Verify staging serves the commit");
-    // `verify_sha` is set whenever anything ships (a current plan, or a stale
-    // one that uploads), and empty only when nothing does.
-    assert.equal(verify.if, "steps.plan.outputs.verify_sha != ''");
-    assert.equal(verify.env.get("DEPLOY_SHA"), "${{ steps.plan.outputs.verify_sha }}");
-  });
-
-  it("builds, uploads and aliases on the plan's upload verdict, never the API's", () => {
-    // The API verdict reads only the paths its image is built from, so gating
-    // the frontends on it skipped a non-tip web-only commit even when nothing
-    // newer was live (#2803 review). `plan-staging-deploy.mjs` decides `upload`
-    // against what the staging hostnames serve.
-    for (const name of ["Build the Vercel preview bundles (web + landing)", "Upload web + landing to staging"]) {
-      assert.equal(step(name).if, "steps.plan.outputs.upload == 'true'", name);
-    }
-    // The staging hostnames are a staging layer, named by the input (#2804).
-    assert.equal(
-      step("Point the staging hostnames at the new deployments").if,
-      "inputs.environment == 'staging' && steps.plan.outputs.upload == 'true'",
-    );
-  });
-
-  it("gives the plan what it needs to read the staging hostnames", () => {
-    const plan = step("Plan the deploy");
-    assert.equal(plan.env.get("VERCEL_API_KEY"), "${{ secrets.VERCEL_API_KEY }}");
-    assert.ok(plan.env.get("VERCEL_TEAM_ID"), "the plan names the Vercel team");
-    // The same two hostnames the alias step points, so the plan reads what the
-    // upload would replace.
-    assert.deepEqual(plan.env.get("VERCEL_STAGING_HOSTS").split(/\s+/).sort(), ["app.staging.frapp.live", "staging.frapp.live"]);
-  });
-});
-
-describe("_deploy.yml: the staging hosts", () => {
-  it("aliases both staging hostnames", () => {
-    assert.match(sharedUncommented, /VERCEL_ALIAS=app\.staging\.frapp\.live/);
-    assert.match(sharedUncommented, /VERCEL_ALIAS=staging\.frapp\.live/);
-  });
-
-  it("aliases by DEPLOYMENT ID from the upload", () => {
-    const alias = step("Point the staging hostnames at the new deployments");
-    assert.equal(alias.env.get("WEB_DEPLOYMENT_ID"), "${{ steps.upload.outputs.web_id }}");
-    assert.equal(alias.env.get("LANDING_DEPLOYMENT_ID"), "${{ steps.upload.outputs.landing_id }}");
-    assert.match(alias.body, /VERCEL_DEPLOYMENT_ID="\$WEB_DEPLOYMENT_ID"/);
-    assert.match(alias.body, /VERCEL_DEPLOYMENT_ID="\$LANDING_DEPLOYMENT_ID"/);
-    assert.match(step("Upload web + landing to staging").body, /id: upload/);
-  });
-
-  it("refuses to alias when the upload reported no deployment id", () => {
-    const alias = step("Point the staging hostnames at the new deployments").body;
-    assert.match(alias, /if \[ -z "\$\{WEB_DEPLOYMENT_ID:-\}" \] \|\| \[ -z "\$\{LANDING_DEPLOYMENT_ID:-\}" \]/);
   });
 });
 
@@ -424,28 +291,6 @@ describe("_deploy.yml: what it may write", () => {
 });
 
 describe("_deploy.yml: the source-map check (#2489)", () => {
-  const STAGING_CHECK = "Check Sentry has this commit's source maps (staging)";
-
-  it("checks what this run built, from the trusted copy, after the hosts moved", () => {
-    const check = step(STAGING_CHECK);
-    assert.equal(
-      check.if,
-      "inputs.environment == 'staging' && (steps.plan.outputs.deploy == 'true' || steps.plan.outputs.upload == 'true')",
-    );
-    assert.equal(check.env.get("DEPLOY_SHA"), INPUT_SHA);
-    // The API when the plan deployed it; web and landing when it uploaded them.
-    assert.equal(check.env.get("API_BUILT"), "${{ steps.plan.outputs.deploy }}");
-    assert.equal(check.env.get("FRONTENDS_BUILT"), "${{ steps.plan.outputs.upload }}");
-    // Only a web or landing bundle uploaded since this run's builds began counts.
-    assert.equal(check.env.get("SOURCEMAPS_SINCE"), "${{ steps.builds-start.outputs.at }}");
-    // The script never names the environment: nothing to mask in its output.
-    assert.equal(check.env.has("TARGET_ENVIRONMENT"), false);
-    assert.match(check.body, /run: node "\$TRUSTED_CI\/verify-sentry-sourcemaps\.mjs"/);
-    assert.match(check.body, /^\s*id: sourcemaps-staging$/m);
-    const names = deploySteps().map((s) => s.name);
-    assert.ok(names.indexOf(STAGING_CHECK) > names.indexOf("Point the staging hostnames at the new deployments"));
-  });
-
   it("notes when the builds begin, before every build that uploads maps", () => {
     const names = deploySteps().map((s) => s.name);
     const start = names.indexOf("Note when this run's builds begin");
@@ -455,7 +300,6 @@ describe("_deploy.yml: the source-map check (#2489)", () => {
     assert.equal(noted.if, null, "every run notes it");
     assert.match(noted.body, /echo "at=\$\(date -u \+%Y-%m-%dT%H:%M:%SZ\)" >> "\$GITHUB_OUTPUT"/);
     for (const later of [
-      "Build the Vercel preview bundles (web + landing)",
       "Build the Vercel production bundles (web + landing)",
       "Build the API image",
     ]) {
@@ -466,14 +310,9 @@ describe("_deploy.yml: the source-map check (#2489)", () => {
   it("hands its verdicts to the caller as the `sourcemaps` output, with a sign that a check ran", () => {
     assert.equal(workflowCall().outputs.get("sourcemaps").get("value"), "${{ jobs.deploy.outputs.sourcemaps }}");
     assert.equal(workflowCall().outputs.get("sourcemaps-checked").get("value"), "${{ jobs.deploy.outputs.sourcemaps-checked }}");
-    // Each environment's check has its own step; at most one runs, so the
-    // concatenation is that one's words, or empty.
     const outputs = sharedJob().keys.get("outputs");
-    assert.equal(
-      outputs.get("sourcemaps"),
-      "${{ steps.sourcemaps-staging.outputs.verdicts }}${{ steps.sourcemaps-production.outputs.verdicts }}",
-    );
-    assert.equal(outputs.get("sourcemaps-checked"), "${{ steps.sourcemaps-staging.outcome }}${{ steps.sourcemaps-production.outcome }}");
+    assert.equal(outputs.get("sourcemaps"), "${{ steps.sourcemaps.outputs.verdicts }}");
+    assert.equal(outputs.get("sourcemaps-checked"), "${{ steps.sourcemaps.outcome }}");
   });
 });
 
@@ -486,9 +325,9 @@ describe("_deploy.yml: its callers", () => {
       for (const j of workflowJobs(join(WORKFLOW_DIR, file))) {
         const uses = String(j.keys.get("uses") ?? "").replace(/^["']|["']$/g, "");
         if (!/\.github\/workflows\/_deploy\.yml(@|$)/.test(uses)) continue;
-        callers.push(`${file}/${j.jobId}:${j.keys.get("with")?.get("environment")}`);
+        callers.push(`${file}/${j.jobId}`);
       }
     }
-    assert.deepEqual(callers, ["deploy-production.yml/deploy:production"]);
+    assert.deepEqual(callers, ["deploy-production.yml/deploy"]);
   });
 });

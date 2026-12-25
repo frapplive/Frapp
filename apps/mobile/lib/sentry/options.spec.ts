@@ -213,7 +213,6 @@ describe("shipped options", () => {
     expect(options.tracePropagationTargets).toEqual(
       expect.arrayContaining([
         "http://localhost:3001",
-        "https://api-staging.frapp.live",
         "https://api.frapp.live",
       ]),
     );

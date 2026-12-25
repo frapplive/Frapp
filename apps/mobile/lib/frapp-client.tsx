@@ -18,7 +18,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { AskThreadsHost } from "./ask/ask-threads";
 import { KeptShellProvider } from "./launch/kept-shell-provider";
 import { readAuthToken } from "./auth-token";
-import { readClientApp, readClientVersion } from "./client-version";
+import { readClientVersion } from "./client-version";
 import { readClientDevice } from "./client-device";
 import { useAuthSession } from "./auth-session";
 import { queryClient } from "./query-client";
@@ -139,7 +139,6 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       getChapterId: () => chapterIdRef.current,
       // Read once: a running process never changes its native build.
       clientVersion: readClientVersion(),
-      clientApp: readClientApp(),
       // Which phone this is, for Signed-in devices (#6564).
       clientDevice: readClientDevice(),
       // The same on the API's row of a call as on this launch's own.

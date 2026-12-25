@@ -3,6 +3,7 @@ import tasksNarrow from "./pictures/tasks-computer-narrow.webp";
 import tasks from "./pictures/tasks-computer.webp";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
+import { ScreenPicture } from "../building/screen-picture";
 import { PipeLayer } from "./task-pipes";
 import styles from "./tasks-room.module.css";
 import { WallCalendar } from "./wall-calendar";
@@ -25,21 +26,12 @@ export function TasksRoom() {
         </div>
         <div className={styles.monitor} data-pipe="monitor">
           <div className={styles.picture}>
-            <picture>
-              <source
-                media="(max-width: 599px), (min-width: 900px) and (max-width: 1239px)"
-                srcSet={tasksNarrow.src}
-                width={tasksNarrow.width}
-                height={tasksNarrow.height}
-              />
-              <img
-                src={tasks.src}
-                width={tasks.width}
-                height={tasks.height}
-                loading="lazy"
-                alt="The whole chapter's tasks in Frapp on a computer. Nora has the 5K route, due February 1, and Sam has the buses, due February 12."
-              />
-            </picture>
+            <ScreenPicture
+              wide={tasks}
+              narrow={tasksNarrow}
+              narrowAt="(max-width: 599px), (min-width: 900px) and (max-width: 1239px)"
+              alt="The whole chapter's tasks in Frapp on a computer. Nora has the 5K route, due February 1, and Sam has the buses, due February 12."
+            />
             <span className={styles.route} data-pipe="route-task" />
             <span className={styles.buses} data-pipe="buses-task" />
           </div>

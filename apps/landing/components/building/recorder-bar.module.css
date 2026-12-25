@@ -1,0 +1,82 @@
+/*
+ * --bar-pt is one of the recorder's own points and --bar-width is how many of
+ * them it is across. --bar-shadow and --bar-fade, how far in its oldest sound
+ * fades, are for where it lies.
+ */
+
+.bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--bar-pt));
+  width: calc(var(--bar-width) * var(--bar-pt));
+  height: calc(62 * var(--bar-pt));
+  padding: calc(6 * var(--bar-pt));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 99px;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.08), transparent 46%), #1a191f;
+  box-shadow: var(--bar-shadow);
+}
+.dot {
+  flex: none;
+  width: calc(12 * var(--bar-pt));
+  height: calc(12 * var(--bar-pt));
+  margin: 0 calc(5 * var(--bar-pt)) 0 calc(14 * var(--bar-pt));
+  border-radius: 50%;
+  background: #ff6b6b;
+}
+.bar b {
+  font-weight: 600;
+  font-size: calc(17 * var(--bar-pt));
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.levels {
+  --faded: linear-gradient(90deg, transparent, #000 var(--bar-fade, 22%));
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(4 * var(--bar-pt));
+  min-width: 0;
+  height: calc(36 * var(--bar-pt));
+  margin: 0 calc(6 * var(--bar-pt)) 0 calc(10 * var(--bar-pt));
+  overflow: hidden;
+  -webkit-mask-image: var(--faded);
+  mask-image: var(--faded);
+}
+.levels i {
+  flex: none;
+  width: calc(5 * var(--bar-pt));
+  height: 100%;
+  background: var(--color-text);
+  clip-path: inset(calc((1 - var(--level)) * 39%) 0 round 99px);
+  transition: clip-path 0.16s linear;
+}
+.control {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(48 * var(--bar-pt));
+  height: calc(48 * var(--bar-pt));
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+}
+.control svg {
+  width: calc(21 * var(--bar-pt));
+  height: calc(21 * var(--bar-pt));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar[data-live] .dot {
+    animation: recording 1.8s ease-in-out infinite;
+  }
+}
+@keyframes recording {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+}

@@ -36,4 +36,4 @@ npm run check-types -w apps/landing
 ## Deployment
 
 - Vercel project: `frapp-landing`
-- Only a CI workflow deploys staging or production, because the Vercel project isn't linked to Git ([`spec/environments/README.md`](../../spec/environments/README.md)); there is no `production` branch
+- Only a CI workflow deploys it, because the Vercel project isn't linked to Git ([`spec/environments/README.md`](../../spec/environments/README.md)); there is no `production` branch

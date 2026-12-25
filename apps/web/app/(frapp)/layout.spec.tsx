@@ -5,9 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/frapp/house/house", () => ({
   HouseProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@/frapp/root/app-moved", () => ({
-  AppMoved: ({ children }: { children: ReactNode }) => children,
-}));
 
 import NewFrappLayout from "./layout";
 

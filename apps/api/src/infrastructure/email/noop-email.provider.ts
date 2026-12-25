@@ -22,7 +22,7 @@ import type {
 /**
  * Fallback email provider used when no `RESEND_API_KEY` is configured.
  *
- * Local/CI/staging-without-a-key: reports success so an unconfigured
+ * Local and CI: reports success so an unconfigured
  * environment never fails an invite write or misreports a partial-failure
  * count for addresses nobody expects to actually receive mail.
  *

@@ -175,10 +175,6 @@ describe("Infisical call sites", () => {
       // the API deploy and the web and landing builds all read it. The job
       // hands each build only its app's keys; the rest of the store stays out
       // of the Vercel CLI (`lib/vercel-build-env.mjs`, #834 option b, #2672).
-      // In `_deploy.yml` since #2804: one
-      // step per environment, each with a literal slug and named by
-      // `inputs.environment` (#2805). Production's slug is `prod`.
-      ["_deploy.yml", "deploy", "staging"],
       ["_deploy.yml", "deploy", "prod"],
       // The migration gates on pull_request read the published snapshot and
       // inject nothing (#2518). This is the read that publishes it, in the
@@ -218,7 +214,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 11);
+    assert.equal(actual.length, 10);
   });
 
   it("passes a quoted literal slug at every site, so the env-slug gate can read it", () => {
@@ -497,8 +493,8 @@ describe("local actions resolve at every call site", () => {
     const verdicts = (text) => localActionCalls(text).map((c) => c.state);
 
     it("passes the file as it is", () => {
-      // supabase-cli and the two injections.
-      assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted"]);
+      // supabase-cli and the injection.
+      assert.deepEqual(verdicts(deploy), ["trusted", "trusted"]);
     });
 
     it("fails without the move to the trusted ref", () => {
@@ -522,7 +518,7 @@ describe("local actions resolve at every call site", () => {
     it("fails when the move runs only on some runs", () => {
       const mutated = deploy.replace(
         /(- name: Move the workspace to the trusted ref\n)/,
-        "$1        if: inputs.environment == 'production'\n",
+        "$1        if: ${{ !inputs.dry_run }}\n",
       );
       assert.notEqual(mutated, deploy);
       assert.ok(verdicts(mutated).every((v) => v === "untrusted"));
@@ -540,7 +536,7 @@ describe("local actions resolve at every call site", () => {
 
     it("fails on a local action after the detach to the deployed commit", () => {
       const mutated = deploy.replace(
-        /(\n {6}- name: Plan the deploy\n)/,
+        /(\n {6}- name: Start disposable Supabase stack\n)/,
         "\n      - name: Late\n        uses: ./.github/actions/supabase-cli\n$1",
       );
       assert.notEqual(mutated, deploy);

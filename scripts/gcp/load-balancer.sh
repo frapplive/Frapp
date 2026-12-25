@@ -8,7 +8,6 @@
 # after scripts/gcp/bootstrap.sh and after the first deploy has created the
 # service:
 #
-#   bash scripts/gcp/load-balancer.sh staging <nonprod-project-id>
 #   bash scripts/gcp/load-balancer.sh production <prod-project-id>
 #
 # It is safe to run again: every step looks for what it would create first, and
@@ -17,7 +16,7 @@
 # Why a load balancer: Cloud Run's own domain mapping is a preview that Google
 # calls not production-ready and doesn't offer in us-east5, and a balancer is
 # where Cloud Armor, a second region or a CDN would attach later. It costs about
-# $18 a month per environment (one forwarding-rule hour rate covers both ports).
+# $18 a month (one forwarding-rule hour rate covers both ports).
 #
 # The certificate is a Google-managed one proved by a DNS record
 # (_acme-challenge), not by traffic, so it is issued while the address still
@@ -69,7 +68,7 @@ HTTPS_RULE="frapp-api-https"
 HTTP_RULE="frapp-api-http"
 
 usage() {
-  echo "usage: bash scripts/gcp/load-balancer.sh <staging|production> <project-id>" >&2
+  echo "usage: bash scripts/gcp/load-balancer.sh production <project-id>" >&2
   exit 2
 }
 
@@ -77,7 +76,6 @@ usage() {
 ENVIRONMENT="$1"
 PROJECT_ID="$2"
 case "$ENVIRONMENT" in
-  staging) REGION="$GCP_STAGING_REGION"; HOST="$GCP_STAGING_HOST" ;;
   production) REGION="$GCP_PRODUCTION_REGION"; HOST="$GCP_PRODUCTION_HOST" ;;
   *) usage ;;
 esac

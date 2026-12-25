@@ -23,37 +23,16 @@ describe("readClientPolicy", () => {
     ).toEqual({
       updateRequired: true,
       updateUrl: "https://apps.apple.com/app/id6812025642",
-      moved: false,
     });
-  });
-
-  it("reads moved only as a literal true, alongside a block", () => {
-    expect(
-      readClientPolicy({
-        update_required: true,
-        update_url: "https://apps.apple.com/app/id6812025642",
-        moved: true,
-      }),
-    ).toEqual({
-      updateRequired: true,
-      updateUrl: "https://apps.apple.com/app/id6812025642",
-      moved: true,
-    });
-    for (const moved of ["true", 1, null, undefined]) {
-      expect(
-        readClientPolicy({ update_required: true, update_url: null, moved }),
-      ).toEqual({ updateRequired: true, updateUrl: null, moved: false });
-    }
-    // Moved with no block is the web's answer; a phone keeps working.
-    expect(
-      readClientPolicy({ update_required: false, update_url: null, moved: true }),
-    ).toEqual({ updateRequired: false, updateUrl: null, moved: false });
   });
 
   it("reads false as supported", () => {
     expect(
-      readClientPolicy({ update_required: false, update_url: "https://example.com" }),
-    ).toEqual({ updateRequired: false, updateUrl: null, moved: false });
+      readClientPolicy({
+        update_required: false,
+        update_url: "https://example.com",
+      }),
+    ).toEqual({ updateRequired: false, updateUrl: null });
   });
 
   // Not answers: the caller treats them as failures, which keeps whatever
@@ -74,7 +53,7 @@ describe("readClientPolicy", () => {
     for (const url of ["http://example.com", "javascript:alert(1)", 42, null]) {
       expect(
         readClientPolicy({ update_required: true, update_url: url }),
-      ).toEqual({ updateRequired: true, updateUrl: null, moved: false });
+      ).toEqual({ updateRequired: true, updateUrl: null });
     }
   });
 });
@@ -130,7 +109,9 @@ describe("useClientPolicy", () => {
     return { ...view, GET, policyClient, refetch, settle };
   }
 
-  const BLOCK = { data: { update_required: true, update_url: "https://a.test" } };
+  const BLOCK = {
+    data: { update_required: true, update_url: "https://a.test" },
+  };
 
   it("asks the policy route and blocks on its answer", async () => {
     const { result, GET } = setup([BLOCK]);
@@ -148,13 +129,16 @@ describe("useClientPolicy", () => {
     const { result, GET, settle } = setup([reply as Reply]);
     await waitFor(() => expect(GET).toHaveBeenCalled());
     await settle();
-    expect(result.current).toEqual({ updateRequired: false, updateUrl: null, moved: false });
+    expect(result.current).toEqual({ updateRequired: false, updateUrl: null });
   });
 
   // What a Sentry report groups by and joins on (`lib/sentry/query-errors.ts`).
   it("throws a non-2xx with its status, and the body's request id and code", async () => {
     const { GET, policyClient, settle } = setup([
-      { status: 503, data: { requestId: "req_abc", code: "DEGRADED", message: "x" } },
+      {
+        status: 503,
+        data: { requestId: "req_abc", code: "DEGRADED", message: "x" },
+      },
     ]);
     await waitFor(() => expect(GET).toHaveBeenCalled());
     await settle();
@@ -182,10 +166,13 @@ describe("useClientPolicy", () => {
     ["a 200 in the wrong shape", { data: { hello: "portal" } }],
     // An error page that happens to carry the right keys is still not an
     // answer: only a 2xx is.
-    ["a 503 whose body looks like an answer", {
-      status: 503,
-      data: { update_required: false, update_url: null },
-    }],
+    [
+      "a 503 whose body looks like an answer",
+      {
+        status: 503,
+        data: { update_required: false, update_url: null },
+      },
+    ],
   ])("keeps a block through %s on recheck", async (_label, reply) => {
     const { result, refetch } = setup([BLOCK, reply as Reply]);
     await waitFor(() => expect(result.current.updateRequired).toBe(true));
@@ -257,14 +244,14 @@ describe("clientPolicyQueryClient", () => {
     clientPolicyQueryClient.setQueryData(CLIENT_POLICY_QUERY_KEY, {
       updateRequired: true,
       updateUrl: "https://a.test",
-      moved: false,
     });
     clearProductQueryCache();
     queryClient.clear();
-    expect(clientPolicyQueryClient.getQueryData(CLIENT_POLICY_QUERY_KEY)).toEqual({
+    expect(
+      clientPolicyQueryClient.getQueryData(CLIENT_POLICY_QUERY_KEY),
+    ).toEqual({
       updateRequired: true,
       updateUrl: "https://a.test",
-      moved: false,
     });
     clientPolicyQueryClient.clear();
   });

@@ -555,3 +555,19 @@ cs_retry() {
     attempt=$((attempt + 1))
   done
 }
+
+# The production hosts that answer from here, space separated; empty when none does. Any HTTP
+# answer, an error page included, means the connection was allowed. A host that can't be
+# checked (no curl, a timeout) is left out: this names what is open, it proves nothing closed.
+CS_PRODUCTION_URLS="https://api.frapp.live/health https://app.frapp.live https://unttyvyfezddlyafcydh.supabase.co"
+cs_production_hosts_open() {
+  local url host
+  # shellcheck disable=SC2086 # the list must word-split
+  for url in $CS_PRODUCTION_URLS; do
+    (
+      curl -s -o /dev/null --max-time "${CS_PRODUCTION_CHECK_TIMEOUT:-8}" "$url" 2>/dev/null || exit 0
+      host="${url#https://}"
+      printf '%s\n' "${host%%/*}"
+    ) &
+  done | sort | paste -sd ' ' -
+}

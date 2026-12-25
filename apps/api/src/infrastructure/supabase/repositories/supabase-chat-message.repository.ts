@@ -18,6 +18,7 @@ import {
   ChannelLatestMessage,
   ChatMessage,
 } from '#domain/entities/chat.entity';
+import type { ImportantMessageRow } from '#domain/entities/chat-important.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
 import { sharedReadKeys } from '../shared-read-keys';
@@ -84,6 +85,10 @@ function isDedupeHit(
  */
 export const CHAT_MESSAGE_COLUMNS =
   'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, metadata, mentions, thread_root_id, thread_reply_count, thread_last_reply_at, thread_recent_sender_ids, thread_last_reply, forwarded_from, link_preview, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at' as const;
+
+/** `ImportantMessageRow`'s. `read_channel_open` answers the same (#8804). */
+const IMPORTANT_MESSAGE_COLUMNS =
+  'id, sender_id, author_name, content, flagged_by, flagged_at, created_at' as const;
 
 @Injectable()
 export class SupabaseChatMessageRepository implements IChatMessageRepository {
@@ -267,15 +272,34 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
    * overlap), for the Important strip (#4186). Thread replies and deleted
    * messages never count, which is also the partial index's predicate
    * (`idx_chat_messages_channel_important`).
+   *
+   * The first page is shared inside a read-only scope (`readOnceShared`), where
+   * `readChannelOpenEarly` may have read it a moment before `flaggedSince` was
+   * worked out, so what has left the window since is dropped here.
    */
   async findImportantInChannel(
     channelId: string,
     flaggedSince: string,
     page: { offset: number; limit: number },
-  ): Promise<ChatMessage[]> {
+  ): Promise<ImportantMessageRow[]> {
+    const read = () => this.findImportantQuery(channelId, flaggedSince, page);
+    if (page.offset > 0) return read();
+    const rows = await readOnceShared(
+      sharedReadKeys.importantMessages(channelId, page.limit),
+      read,
+    );
+    const since = Date.parse(flaggedSince);
+    return rows.filter((row) => Date.parse(row.flagged_at ?? '') >= since);
+  }
+
+  private async findImportantQuery(
+    channelId: string,
+    flaggedSince: string,
+    page: { offset: number; limit: number },
+  ): Promise<ImportantMessageRow[]> {
     const { data, error } = await this.supabase
       .from('chat_messages')
-      .select(CHAT_MESSAGE_COLUMNS)
+      .select(IMPORTANT_MESSAGE_COLUMNS)
       .eq('channel_id', channelId)
       .eq('flag', 'important')
       .eq('is_deleted', false)

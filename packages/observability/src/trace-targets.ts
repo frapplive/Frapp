@@ -10,7 +10,6 @@
 
 export const FIRST_PARTY_API_ORIGINS = [
   "http://localhost:3001",
-  "https://api-staging.frapp.live",
   "https://api.frapp.live",
 ] as const;
 

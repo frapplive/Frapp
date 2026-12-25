@@ -14,11 +14,7 @@ import {
 } from '#domain/repositories/discord-oauth-state.repository.interface';
 import type { DiscordOAuthState } from '#domain/entities/discord-author-link.entity';
 import { apiBaseUrl, normaliseOrigin } from '#domain/utils/api-base-url';
-import {
-  devAppsAllowed,
-  isAppReturnUrl,
-  withQueryParams,
-} from '#domain/utils/app-return-url';
+import { isAppReturnUrl, withQueryParams } from '#domain/utils/app-return-url';
 import { isUuid } from '#domain/utils/is-uuid';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
@@ -63,8 +59,7 @@ export const AUTHOR_LINK_RETURN_PATH = '/preferences?section=apps';
  * a link on the preview's address. So an Android return, which the system
  * hands the app as a link, reopens the page that started it. The phone names its own address
  * (`frapp://preferences`), and the server accepts it only as one of these
- * screens in the app's own scheme, or the staging app's outside production
- * (`isAppReturnUrl`), never an address the request makes up. Never Expo Go:
+ * screens in the app's own scheme (`isAppReturnUrl`), never an address the request makes up. Never Expo Go:
  * a member can send their authorize link to someone else to approve, and an
  * `exp://` address on a shared network would hand the token to whichever
  * server answers there, run by the member who started it.
@@ -126,8 +121,6 @@ export class DiscordOAuthService {
   private readonly logger = new Logger(DiscordOAuthService.name);
   private readonly apiUrl: string | null;
   private readonly appUrl: string | null;
-  /** Whether the staging app may receive a link handshake's return. */
-  private readonly allowDevApps: boolean;
 
   constructor(
     @Inject(DISCORD_OAUTH_STATE_REPOSITORY)
@@ -139,11 +132,10 @@ export class DiscordOAuthService {
     const rawApiUrl = config.get<string>('API_URL');
     this.apiUrl = apiBaseUrl(rawApiUrl);
     this.appUrl = normaliseOrigin(config.get<string>('APP_URL'));
-    this.allowDevApps = devAppsAllowed(config.get<string>('SUPABASE_URL'));
     if (this.apiUrl !== null && this.apiUrl !== normaliseOrigin(rawApiUrl)) {
       // Harmless now, and said once per boot so the drift stays visible: the
       // documented value is the bare origin (ENV_REFERENCE.md), and a stray
-      // `/v1` here is what built staging's `/v1/v1/...` redirect URI.
+      // `/v1` here is what once built a `/v1/v1/...` redirect URI.
       this.logger.warn(
         `API_URL ends in /v1; the documented value is the bare origin. The Discord redirect URI is built from ${this.apiUrl}.`,
       );
@@ -436,7 +428,6 @@ export class DiscordOAuthService {
   /** A member's link handshake returning to the phone's Settings (#5414). */
   private isAuthorLinkAppReturn(url: string): boolean {
     return isAppReturnUrl(url, {
-      allowDevApps: this.allowDevApps,
       allowExpoGo: false,
       routes: AUTHOR_LINK_APP_ROUTES,
     });

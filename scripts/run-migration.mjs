@@ -6,9 +6,8 @@
  * Applies `supabase/migrations/` to one named environment.
  *
  * Usage:
- *   node scripts/run-migration.mjs --env staging
  *   node scripts/run-migration.mjs --env production
- *   node scripts/run-migration.mjs --env staging --dry-run
+ *   node scripts/run-migration.mjs --env production --dry-run
  *   node scripts/run-migration.mjs --env production --include-all   # recovery only
  *
  * Required environment variables:
@@ -21,15 +20,14 @@
  *
  * ── `--env` is load-bearing, and did not used to be ─────────────────────────
  * Until #1373's follow-up this argument was validated, printed at the top of
- * the log, and then DROPPED: `main()` read only `SUPABASE_PROJECT_REF`, so
- * `--env staging` and `--env production` were byte-for-byte the same program.
+ * the log, and then DROPPED: `main()` read only `SUPABASE_PROJECT_REF`.
  * Nothing anywhere asserted that the ref a job injected matched the environment
- * that job claimed to be. A staging workflow pointed at the production ref —
- * one wrong `env-slug:` line, one mis-scoped Infisical folder — would have
- * applied migrations to PRODUCTION while every log line said "staging", and the
- * only trace would have been the run's own output saying it was fine.
+ * that job claimed to be. One wrong `env-slug:` line or one mis-scoped Infisical
+ * folder would have applied migrations to another project while every log line
+ * said "production", and the only trace would have been the run's own output
+ * saying it was fine.
  *
- * So the ref each environment must have now lives in `.github/environments.json`,
+ * So the ref production must have now lives in `.github/environments.json`,
  * and this script compares the injected ref against it and FAILS CLOSED before
  * `link` or `push` is invoked. That the file is not secret is the point: a
  * project ref grants nothing without `SUPABASE_ACCESS_TOKEN`, and naming it in
@@ -47,7 +45,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
-import { getEnvironment, SUPABASE_PROJECT_REF_PATTERN } from "./ci/lib/environments.mjs";
+import { ENVIRONMENTS, getEnvironment, SUPABASE_PROJECT_REF_PATTERN } from "./ci/lib/environments.mjs";
 import { resolveSupabaseCli } from "./ci/lib/supabase-cli-pin.mjs";
 import { isInvokedDirectly } from "./ci/lib/invoked-directly.mjs";
 import { FOREIGN_MIGRATION_ROW, INCLUDE_ALL, ROLLBACK_PLAYBOOK } from "./ci/lib/ops-docs.mjs";
@@ -79,8 +77,8 @@ export function parseArgs(argv) {
  *
  * Returns `{ ok: true, target }` or `{ ok: false, code, message }`. Pure by
  * construction — no `process.exit`, no I/O beyond the injected environment
- * lookup — because the assertion that matters most here ("a staging label
- * cannot write to production") is exactly the one that must be provable in a
+ * lookup — because the assertion that matters most here ("this label
+ * writes only to its own project") is exactly the one that must be provable in a
  * test rather than by reading the code and hoping.
  */
 export function validateInvocation({
@@ -90,8 +88,8 @@ export function validateInvocation({
 }) {
   const fail = (message) => ({ ok: false, code: EXIT_BAD_INVOCATION, message });
 
-  if (!args.env || !["staging", "production"].includes(args.env)) {
-    return fail("--env must be 'staging' or 'production'");
+  if (!ENVIRONMENTS.includes(args.env)) {
+    return fail(`--env must be ${ENVIRONMENTS.map((name) => `'${name}'`).join(" or ")}`);
   }
 
   if (!env.SUPABASE_ACCESS_TOKEN) {

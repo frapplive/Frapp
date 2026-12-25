@@ -13,9 +13,9 @@
 # newest dump under the environment's prefix, where the restore playbook looks.
 #
 # Usage:
-#   db-offsite-backup.sh preflight <staging|production>
-#   db-offsite-backup.sh ref <staging|production>
-#   db-offsite-backup.sh dump <staging|production> <label>
+#   db-offsite-backup.sh preflight production
+#   db-offsite-backup.sh ref production
+#   db-offsite-backup.sh dump production <label>
 #
 # `preflight` runs before `supabase link`: an unconfigured destination fails in
 # seconds rather than after the dump, and a project ref that isn't this
@@ -42,8 +42,8 @@ MODE="${1:-}"
 ENVIRONMENT="${2:-}"
 
 case "$ENVIRONMENT" in
-  staging|production) ;;
-  *) echo "::error::db-offsite-backup.sh needs staging or production; got '$ENVIRONMENT'." >&2; exit 2 ;;
+  production) ;;
+  *) echo "::error::db-offsite-backup.sh needs the environment 'production'; got '$ENVIRONMENT'." >&2; exit 2 ;;
 esac
 
 check_destination() {

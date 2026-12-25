@@ -4,6 +4,7 @@ import {
   CHANNEL_OPEN_HEADER,
   CHANNEL_OPEN_HOLD_MS,
   CHANNEL_OPEN_PAGE_LIMIT,
+  CHANNEL_OPEN_REREAD,
   channelOpenPartFor,
   takeChannelOpenActions,
 } from "./channel-open-batch";
@@ -29,6 +30,7 @@ const OPEN = {
   members: [{ user_id: "u-1" }],
   mention_roles: [{ role_id: "r-1" }],
   background: { background: "plain" },
+  important: { messages: [{ id: "m-1" }], total: 1 },
 };
 
 /** Answers the open from `open` and any other route by echoing its path. */
@@ -141,29 +143,52 @@ describe("channel open batching (#7465)", () => {
     const fetchMock = stubFetch();
     const api = client();
 
-    const [channel, members, roles, background, messages] = await Promise.all([
-      api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
-      api.GET("/v1/channels/{id}/members", {
-        params: { path: { id: "c-1" } },
-      }),
-      api.GET("/v1/channels/mention-roles", {
-        params: { query: { channel_id: "c-1" } },
-      }),
-      api.GET("/v1/chat-backgrounds/channels/{id}", {
-        params: { path: { id: "c-1" } },
-      }),
-      page(api),
-    ]);
+    const [channel, members, roles, background, important, messages] =
+      await Promise.all([
+        api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
+        api.GET("/v1/channels/{id}/members", {
+          params: { path: { id: "c-1" } },
+        }),
+        api.GET("/v1/channels/mention-roles", {
+          params: { query: { channel_id: "c-1" } },
+        }),
+        api.GET("/v1/chat-backgrounds/channels/{id}", {
+          params: { path: { id: "c-1" } },
+        }),
+        api.GET("/v1/channels/{id}/important", {
+          params: { path: { id: "c-1" } },
+        }),
+        page(api),
+      ]);
 
     expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/open"]);
     expect(channel.data).toEqual(OPEN.channel);
     expect(members.data).toEqual(OPEN.members);
     expect(roles.data).toEqual(OPEN.mention_roles);
     expect(background.data).toEqual(OPEN.background);
+    expect(important.data).toEqual(OPEN.important);
     expect(messages.data).toEqual(OPEN.messages);
     expect(takeChannelOpenActions("c-1", ["m-1", "m-2"])).toEqual(OPEN.actions);
     // Once only.
     expect(takeChannelOpenActions("c-1", ["m-1", "m-2"])).toBeNull();
+  });
+
+  it("sends a part to its own route when the API's open doesn't bring it", async () => {
+    const older: Partial<typeof OPEN> = { ...OPEN };
+    delete older.important;
+    const fetchMock = stubFetch(() => json(older));
+    const api = client();
+    const [strip] = await Promise.all([
+      api.GET("/v1/channels/{id}/important", {
+        params: { path: { id: "c-1" } },
+      }),
+      page(api),
+    ]);
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/channels/c-1/open",
+      "/v1/channels/c-1/important",
+    ]);
+    expect(strip.data).toEqual({ route: "/v1/channels/c-1/important" });
   });
 
   it("answers the page's files and link images afterwards, only where the open had some", async () => {
@@ -416,6 +441,42 @@ describe("channel open batching (#7465)", () => {
         });
         expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
         expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/open", url]);
+      },
+    );
+
+    it.each(["on its way", "held"])(
+      "never answers a read that follows someone else's change from an open %s (#8804)",
+      async (when) => {
+        let land!: (response: Response) => void;
+        const fetchMock = stubFetch(
+          () => new Promise<Response>((resolve) => (land = resolve)),
+        );
+        const api = client();
+        const opening = named(api);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        const reread = () =>
+          api.GET("/v1/channels/{id}/important", {
+            params: { path: { id: "c-1" } },
+            headers: { [CHANNEL_OPEN_HEADER]: CHANNEL_OPEN_REREAD },
+          });
+        const early = when === "on its way" ? await reread() : null;
+        land(json(OPEN));
+        await opening;
+        const answer = early ?? (await reread());
+
+        expect(answer.data).toEqual({ route: "/v1/channels/c-1/important" });
+        const sent = fetchMock.mock.calls[1]!;
+        const request =
+          sent[0] instanceof Request
+            ? sent[0]
+            : new Request(String(sent[0]), sent[1]);
+        expect(request.headers.has(CHANNEL_OPEN_HEADER)).toBe(false);
+        // The open still answers the rest.
+        expect((await members(api)).data).toEqual(OPEN.members);
+        expect(urlsOf(fetchMock)).toEqual([
+          "/v1/channels/c-1/open",
+          "/v1/channels/c-1/important",
+        ]);
       },
     );
 

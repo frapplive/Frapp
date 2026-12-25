@@ -6,8 +6,8 @@ export const API_WAKE_REPOSITORY = 'API_WAKE_REPOSITORY';
  */
 export interface IApiWakeRepository {
   /**
-   * Record the API's public origin, or null for none (a moved staging), which
-   * `wake_api()` reads as nothing to wake. Throws on a failed write.
+   * Record the API's public origin, the address `wake_api()` pokes. Throws
+   * on a failed write.
    */
-  setUrl(url: string | null): Promise<void>;
+  setUrl(url: string): Promise<void>;
 }

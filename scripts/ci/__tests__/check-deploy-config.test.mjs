@@ -188,7 +188,7 @@ describe("check-deploy-config: the boot check, in a child", () => {
 
 describe("check-deploy-config: what counts as injected, and redaction", () => {
   it("hands validateEnv the names the injection added, less this step's own inputs", () => {
-    const env = { PATH: "/usr/bin", HOME: "/home/runner", ...STORE, CHECK_API_BOOT: "true", TRUSTED_CI: "/t", TARGET_ENVIRONMENT: "staging" };
+    const env = { PATH: "/usr/bin", HOME: "/home/runner", ...STORE, CHECK_API_BOOT: "true", TRUSTED_CI: "/t" };
     const { injected, before } = splitByBaseline(env, new Set(["PATH", "HOME"]));
     assert.deepEqual(Object.keys(injected).sort(), Object.keys(STORE).sort());
     assert.deepEqual(before, { PATH: "/usr/bin", HOME: "/home/runner" });
@@ -233,7 +233,6 @@ describe("check-deploy-config: what counts as injected, and redaction", () => {
 
 describe("check-deploy-config: the secrets later steps read", () => {
   const flags = (apiBoot, verify, backsUp = false) => ({
-    TARGET_ENVIRONMENT: "staging",
     CHECK_API_BOOT: String(apiBoot),
     VERIFIES_API: String(verify),
     BACKS_UP: String(backsUp),
@@ -325,13 +324,11 @@ describe("check-deploy-config: the minimum app version, before the API deploys (
     ["ios", "0.9.0", "14"],
     ["android", "0.9.0", "7"],
   ];
-  const check = (environment, minimums, files = trustedFiles({ builds: BUILDS })) =>
-    checkMinimumVersions({ env: { TARGET_ENVIRONMENT: environment, ...minimums }, readTrustedFile: files });
+  const check = (minimums, files = trustedFiles({ builds: BUILDS })) => checkMinimumVersions({ env: minimums, readTrustedFile: files });
 
-  it("refuses on production a minimum above the newest recorded build, naming the variable and the probe", () => {
-    const { problems, warnings, passed } = check("production", { [MIN.ios]: "0.9.1" });
+  it("refuses a minimum above the newest recorded build, naming the variable and the probe", () => {
+    const { problems, passed } = check({ [MIN.ios]: "0.9.1" });
     assert.equal(problems.length, 1);
-    assert.deepEqual(warnings, []);
     assert.match(
       problems[0],
       /^MOBILE_MIN_VERSION_IOS is above ios\/0\.9\.0\+14, the newest ios build recorded in apps\/mobile\/store\/shipped-builds\.json, so once this API deploys every ios install opens on the blocking "Update Frapp" screen\./,
@@ -341,54 +338,45 @@ describe("check-deploy-config: the minimum app version, before the API deploys (
   });
 
   it("refuses a build-number minimum above every build of the version, and lets one that retires earlier builds through", () => {
-    assert.equal(check("production", { [MIN.ios]: "0.9.0+15" }).problems.length, 1);
-    assert.equal(check("production", { [MIN.android]: "0.9.0+999" }).problems.length, 1);
+    assert.equal(check({ [MIN.ios]: "0.9.0+15" }).problems.length, 1);
+    assert.equal(check({ [MIN.android]: "0.9.0+999" }).problems.length, 1);
     for (const minimum of ["0.9.0+14", "0.9.0+13", "0.9.0", "0.8", " 0.9.0+14 "]) {
-      assert.deepEqual(check("production", { [MIN.ios]: minimum }).problems, [], minimum);
+      assert.deepEqual(check({ [MIN.ios]: minimum }).problems, [], minimum);
     }
-  });
-
-  it("only warns on staging, where a minimum above the current version tests the update gate", () => {
-    const { problems, warnings } = check("staging", { [MIN.ios]: "1.0.0", [MIN.android]: "0.9.1" });
-    assert.deepEqual(problems, []);
-    assert.equal(warnings.length, 2);
-    for (const line of warnings) assert.match(line, /A warning on staging only: .*ENV_REFERENCE\.md § API-Only Settings/);
   });
 
   it("probes expo.version with no build while nothing is recorded for a platform, as the client check does", () => {
     const files = trustedFiles({ builds: [["ios", "0.9.0", "14"]], version: "0.9.0" });
-    const above = check("production", { [MIN.android]: "0.9.1" }, files);
+    const above = check({ [MIN.android]: "0.9.1" }, files);
     assert.equal(above.problems.length, 1);
     assert.match(
       above.problems[0],
       /^MOBILE_MIN_VERSION_ANDROID is above android\/0\.9\.0, expo\.version in apps\/mobile\/app\.json \(no android build is recorded/,
     );
     // No build is known, so the API lets an equal version through, as the client check's known limit says.
-    assert.deepEqual(check("production", { [MIN.android]: "0.9.0+999" }, files).problems, []);
+    assert.deepEqual(check({ [MIN.android]: "0.9.0+999" }, files).problems, []);
   });
 
   it("passes an unset or blank minimum, and leaves a malformed one to the boot check", () => {
     for (const minimum of [undefined, "", "  ", "v0.9.1", "0.09.1", "0.9.1-beta.1"]) {
-      const { problems, warnings, passed } = check("production", { [MIN.ios]: minimum, [MIN.android]: minimum });
-      assert.deepEqual([problems, warnings], [[], []], String(minimum));
+      const { problems, passed } = check({ [MIN.ios]: minimum, [MIN.android]: minimum });
+      assert.deepEqual(problems, [], String(minimum));
       assert.equal(passed.length, 2);
     }
   });
 
-  it("fails, in both environments, when the builds to probe can't be read", () => {
-    for (const environment of ["staging", "production"]) {
-      const registry = check(environment, {}, trustedFiles({ builds: new Error("fatal: path not in tree") }));
-      assert.equal(registry.problems.length, 1);
-      assert.match(registry.problems[0], /^Could not read which mobile builds to check the minimum app versions against: fatal: path not in tree/);
-      // Only the platform that needed app.json fails.
-      const app = check(environment, {}, trustedFiles({ builds: [["ios", "0.9.0", "14"]], version: new Error("no app.json") }));
-      assert.deepEqual(app.problems, ["Could not read which android build to check MOBILE_MIN_VERSION_ANDROID against: no app.json"]);
-      assert.equal(app.passed.length, 1);
-    }
+  it("fails when the builds to probe can't be read", () => {
+    const registry = check({}, trustedFiles({ builds: new Error("fatal: path not in tree") }));
+    assert.equal(registry.problems.length, 1);
+    assert.match(registry.problems[0], /^Could not read which mobile builds to check the minimum app versions against: fatal: path not in tree/);
+    // Only the platform that needed app.json fails.
+    const app = check({}, trustedFiles({ builds: [["ios", "0.9.0", "14"]], version: new Error("no app.json") }));
+    assert.deepEqual(app.problems, ["Could not read which android build to check MOBILE_MIN_VERSION_ANDROID against: no app.json"]);
+    assert.equal(app.passed.length, 1);
   });
 
   it("runs only when this run deploys the API, and reads the probes from TRUSTED_SHA", () => {
-    const env = { ...STORE, TARGET_ENVIRONMENT: "production", [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", VERIFIES_API: "false", BACKS_UP: "false" };
+    const env = { ...STORE, [MIN.ios]: "9.9.9", CHECK_API_BOOT: "false", VERIFIES_API: "false", BACKS_UP: "false" };
     const base = { root: tree({ source: false }), baselineNames: new Set(["PATH"]), functions: [] };
     const skipped = checkDeployConfig({ ...base, env, readTrustedFile: () => assert.fail("read the probes without deploying the API") });
     assert.deepEqual(skipped.problems, []);
@@ -422,7 +410,6 @@ describe("check-deploy-config: as the job runs it", () => {
         TRUSTED_SHA: HEAD,
         ENV_BASELINE: baseline,
         GITHUB_STEP_SUMMARY: summary,
-        TARGET_ENVIRONMENT: "staging",
         ...env,
       },
       encoding: "utf8",
@@ -468,16 +455,16 @@ describe("check-deploy-config: as the job runs it", () => {
     // HEAD's own mobile files name the probe; a minimum far above any build trips it.
     const { status, output, summary } = run(tree({ boot: BOOT.accepts }), {
       ...STORE,
-      NODE_ENV: "staging",
+      NODE_ENV: "production",
       MOBILE_MIN_VERSION_IOS: "999.0.0",
       MOBILE_MIN_VERSION_ANDROID: "0.0",
       CHECK_API_BOOT: "true",
       VERIFIES_API: "false", BACKS_UP: "false",
     });
-    assert.equal(status, 0, output);
-    assert.match(output, /^::warning::MOBILE_MIN_VERSION_IOS is above ios\/\d+\.\d+\.\d+(\+\d+)?, .*A warning on staging only: a staging minimum/m);
+    assert.equal(status, 1, output);
+    assert.match(output, /^::error::MOBILE_MIN_VERSION_IOS is above ios\/\d+\.\d+\.\d+(\+\d+)?, /m);
     assert.match(output, /✓ MOBILE_MIN_VERSION_ANDROID still serves android\/\d/);
-    assert.match(summary, /^- ⚠️ MOBILE_MIN_VERSION_IOS is above ios\//m);
+    assert.match(summary, /^- ❌ MOBILE_MIN_VERSION_IOS is above ios\//m);
     assert.doesNotMatch(output, /\*\*\*/, output);
     assert.doesNotMatch(output, new RegExp(CANARY), output);
   });
@@ -502,7 +489,7 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
   };
   const step = (name) => steps()[at(name)];
   const BUILD = "Build the API, for its boot check";
-  const CHECKS = ["Check the config before anything is written (staging)", "Check the config before anything is written (production)"];
+  const CHECK = "Check the config before anything is written";
 
   it("builds the API on the deployed commit before any secret, skipping only a migrations-only run", () => {
     const build = step(BUILD);
@@ -515,7 +502,7 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     for (const s of steps().slice(0, at(BUILD))) assert.doesNotMatch(s.body, /infisical-secrets/, `${s.name} injects before the build`);
   });
 
-  it("checks from the trusted copy, after the injection and the plan, before anything is written", () => {
+  it("checks from the trusted copy, after the injection, before anything is written", () => {
     const copy = step("Keep a trusted copy of the served-commit check");
     const record = step("Record the job's environment names before Infisical adds to them");
     const firstWrite = Math.min(
@@ -525,22 +512,18 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
       at("Build the API image"),
       at("Deploy the API to Cloud Run"),
     );
-    for (const name of CHECKS) {
-      const check = step(name);
-      assert.match(check.body, /run: node "\$TRUSTED_CI\/check-deploy-config\.mjs"$/m, name);
-      assert.equal(check.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `${name} reads another copy`);
-      assert.equal(check.env.get("ENV_BASELINE"), record.env.get("VERCEL_BUILD_ENV_BASELINE"), `${name} reads another baseline`);
-      assert.ok(at(name) > at("Inject production secrets from Infisical"), `${name} runs before the injection`);
-      assert.ok(at(name) > at("Check out the commit being deployed"), `${name} checks the trusted tree`);
-      assert.ok(at(name) > at("Plan the deploy"), `${name} runs before the plan it reads`);
-      assert.ok(at(name) < firstWrite, `${name} runs after a step that writes`);
-      assert.doesNotMatch(check.body, /continue-on-error/);
-    }
+    const check = step(CHECK);
+    assert.match(check.body, /run: node "\$TRUSTED_CI\/check-deploy-config\.mjs"$/m);
+    assert.equal(check.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `${CHECK} reads another copy`);
+    assert.equal(check.env.get("ENV_BASELINE"), record.env.get("VERCEL_BUILD_ENV_BASELINE"), `${CHECK} reads another baseline`);
+    assert.ok(at(CHECK) > at("Inject production secrets from Infisical"), `${CHECK} runs before the injection`);
+    assert.ok(at(CHECK) > at("Check out the commit being deployed"), `${CHECK} checks the trusted tree`);
+    assert.ok(at(CHECK) < firstWrite, `${CHECK} runs after a step that writes`);
+    assert.doesNotMatch(check.body, /continue-on-error/);
   });
 
   it("reads the minimum version's probes from the trusted ref, as the client check after the deploy does (#3123)", () => {
-    for (const name of CHECKS) assert.equal(step(name).env.get("TRUSTED_SHA"), "${{ github.sha }}", name);
-    for (const name of ["Check the API answers its clients (staging)", "Check the API answers its clients (production)"]) {
+    for (const name of [CHECK, "Check the API answers its clients"]) {
       assert.equal(step(name).env.get("TRUSTED_SHA"), "${{ github.sha }}", name);
     }
   });
@@ -551,27 +534,18 @@ describe("_deploy.yml: the config check's place and wiring (#3112)", () => {
     assert.doesNotMatch(stop.body, /accepts its values/);
   });
 
-  it("runs on every production run, dry runs included, and asks only for what the real run needs", () => {
-    const production = step(CHECKS[1]);
-    assert.equal(production.if, "inputs.environment == 'production'");
+  it("runs on every run, dry runs included, and asks only for what the real run needs", () => {
+    const production = step(CHECK);
+    assert.equal(production.if ?? null, null);
     assert.equal(production.env.get("CHECK_API_BOOT"), "${{ inputs.scope != 'migrations-only' }}");
     assert.equal(production.env.get("VERIFIES_API"), "true");
     // The steps those flags stand in for: the same scope gate, and a verify on every real run.
-    assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'production' && !inputs\.dry_run && inputs\.scope != 'migrations-only'/);
-    assert.equal(step("Verify production serves the commit").if, "${{ inputs.environment == 'production' && !inputs.dry_run }}");
+    assert.match(step("Deploy the API to Cloud Run").if, /!inputs\.dry_run && inputs\.scope != 'migrations-only'/);
+    assert.equal(step("Verify production serves the commit").if, "${{ !inputs.dry_run }}");
   });
 
-  it("follows staging's plan, restating the conditions of the steps it stands in for", () => {
-    const staging = step(CHECKS[0]);
-    assert.equal(staging.if, "inputs.environment == 'staging'");
-    assert.equal(staging.env.get("CHECK_API_BOOT"), "${{ steps.plan.outputs.deploy }}");
-    assert.match(step("Deploy the API to Cloud Run").if, /inputs\.environment == 'staging' && steps\.plan\.outputs\.deploy == 'true'/);
-    assert.equal(staging.env.get("VERIFIES_API"), "${{ steps.plan.outputs.verify_sha != '' }}");
-    assert.equal(step("Verify staging serves the commit").if, "steps.plan.outputs.verify_sha != ''");
-  });
-
-  it("asks for the backup destination in both environments exactly when the backup runs", () => {
-    for (const name of CHECKS) assert.equal(step(name).env.get("BACKS_UP"), "${{ steps.pending.outputs.count != '0' }}", name);
+  it("asks for the backup destination exactly when the backup runs", () => {
+    assert.equal(step(CHECK).env.get("BACKS_UP"), "${{ steps.pending.outputs.count != '0' }}");
     assert.equal(step("Back up before the migration").if, "${{ !inputs.dry_run && steps.pending.outputs.count != '0' }}");
   });
 

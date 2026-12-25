@@ -1,3 +1,5 @@
+import type { ChatMessage } from './chat.entity';
+
 /**
  * One Important message a member has seen (#4186): a row of
  * `chat_message_important_seen`. The "1 important message" strip counts a
@@ -10,6 +12,18 @@ export interface ChatMessageImportantSeen {
   chapter_id: string;
   seen_at: string;
 }
+
+/** What the strip reads of a message flagged Important. */
+export type ImportantMessageRow = Pick<
+  ChatMessage,
+  | 'id'
+  | 'sender_id'
+  | 'author_name'
+  | 'content'
+  | 'flagged_by'
+  | 'flagged_at'
+  | 'created_at'
+>;
 
 /**
  * What the strip needs to know about one unseen Important message: enough to

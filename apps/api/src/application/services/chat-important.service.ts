@@ -3,18 +3,15 @@ import { CHAT_MESSAGE_REPOSITORY } from '#domain/repositories/chat.repository.in
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import { CHAT_IMPORTANT_SEEN_REPOSITORY } from '#domain/repositories/chat-important.repository.interface';
 import type { IChatImportantSeenRepository } from '#domain/repositories/chat-important.repository.interface';
+import { IMPORTANT_PAGE_SIZE, importantSince } from '#domain/constants/chat';
 import type {
-  ChatMessage,
   ImportantMessageRef,
+  ImportantMessageRow,
   ImportantMessages,
 } from '#domain/entities';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 
-/** Only Important messages flagged this recently count (Shawn, 2026-11-11). */
-export const IMPORTANT_WINDOW_DAYS = 14;
-/** One page of the candidate read. A channel rarely flags this many in two weeks. */
-export const IMPORTANT_PAGE_SIZE = 200;
 /**
  * The most candidates one request reads, in pages of
  * {@link IMPORTANT_PAGE_SIZE}: a ceiling on a pathological channel, not a
@@ -28,14 +25,12 @@ export const IMPORTANT_SEEN_BATCH_MAX = 100;
 /** An excerpt's length in characters, before the client cuts it to one line. */
 export const IMPORTANT_EXCERPT_LENGTH = 140;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 /**
  * The "1 important message" strip (#4186, slice 4 of #3921):
  * spec/behavior/chat/README.md § Message flags.
  *
- * A channel's strip counts the timeline messages flagged Important in the last
- * {@link IMPORTANT_WINDOW_DAYS} days that the member hasn't seen. Never counted:
+ * A channel's strip counts the timeline messages flagged Important since
+ * {@link importantSince} that the member hasn't seen. Never counted:
  * thread replies, deleted messages (both in the repository read), the member's
  * own messages, messages they flagged themselves, and messages from a member
  * they blocked. A message is seen once the member jumps to it, scrolls it onto
@@ -123,7 +118,7 @@ export class ChatImportantService {
     chapterId: string,
     userId: string,
     now: Date,
-  ): Promise<ChatMessage[]> {
+  ): Promise<ImportantMessageRow[]> {
     const eligible = await this.eligibleFor(channelId, chapterId, userId, now);
     return this.withoutSeen(eligible, chapterId, userId);
   }
@@ -134,12 +129,9 @@ export class ChatImportantService {
     chapterId: string,
     userId: string,
     now: Date,
-  ): Promise<ChatMessage[]> {
-    const since = new Date(
-      now.getTime() - IMPORTANT_WINDOW_DAYS * DAY_MS,
-    ).toISOString();
+  ): Promise<ImportantMessageRow[]> {
     const [candidates, blocked] = await Promise.all([
-      this.readCandidates(channelId, since),
+      this.readCandidates(channelId, importantSince(now)),
       this.chatBlocks.listBlockedUserIds(chapterId, userId),
     ]);
     const blockedIds = new Set(blocked);
@@ -159,8 +151,8 @@ export class ChatImportantService {
   private async readCandidates(
     channelId: string,
     since: string,
-  ): Promise<ChatMessage[]> {
-    const all: ChatMessage[] = [];
+  ): Promise<ImportantMessageRow[]> {
+    const all: ImportantMessageRow[] = [];
     for (
       let offset = 0;
       offset < IMPORTANT_READ_CEILING;
@@ -178,10 +170,10 @@ export class ChatImportantService {
   }
 
   private async withoutSeen(
-    messages: ChatMessage[],
+    messages: ImportantMessageRow[],
     chapterId: string,
     userId: string,
-  ): Promise<ChatMessage[]> {
+  ): Promise<ImportantMessageRow[]> {
     const seen = await this.seenRepo.findSeenMessageIds(
       chapterId,
       userId,
@@ -192,7 +184,7 @@ export class ChatImportantService {
 }
 
 /** Oldest first, the order the strip jumps in; ties broken by id. */
-function toAnswer(unseen: ChatMessage[]): ImportantMessages {
+function toAnswer(unseen: ImportantMessageRow[]): ImportantMessages {
   const ordered = [...unseen].sort(
     (a, b) =>
       a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
@@ -203,7 +195,7 @@ function toAnswer(unseen: ChatMessage[]): ImportantMessages {
   };
 }
 
-function toRef(message: ChatMessage): ImportantMessageRef {
+function toRef(message: ImportantMessageRow): ImportantMessageRef {
   // By code point, not UTF-16 unit, so the cut never splits an emoji.
   const chars = Array.from((message.content ?? '').replace(/\s+/g, ' ').trim());
   return {

@@ -11,7 +11,7 @@ export class SupabaseApiWakeRepository implements IApiWakeRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async setUrl(url: string | null): Promise<void> {
+  async setUrl(url: string): Promise<void> {
     // An upsert, so a database whose seed row is missing still gets one.
     const { error } = await this.supabase
       .from('api_wake')

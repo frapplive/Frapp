@@ -23,9 +23,8 @@ export function webPostHogHost(): string {
 }
 
 /**
- * `production`, `staging` or `development`, derived at build from Vercel's
- * own `VERCEL_ENV` (never configured). Staging and production share one
- * PostHog project (Paul, 2026-12-02), so every event carries it as the
+ * `production` or `development`, derived at build from Vercel's own
+ * `VERCEL_ENV` (never configured). Every event carries it as the
  * `environment` super property.
  */
 export function webPostHogEnvironment(): string {
@@ -54,20 +53,15 @@ export type WebPostHogInitOptions = Pick<
   | "property_denylist"
   | "cross_subdomain_cookie"
   | "before_send"
-> &
-  Partial<Pick<PostHogConfig, "persistence_name">>;
+>;
 
 /**
  * Deletes the cookie earlier builds set on `.frapp.live`, which would otherwise
  * go on reaching every subdomain for up to a year. Off frapp.live the browser
  * ignores it. Call it before `posthog.init`.
  */
-export function dropSharedPostHogCookie(
-  key: string,
-  persistenceName?: string,
-): void {
-  const name = persistenceName ? `ph_${persistenceName}` : `ph_${key}_posthog`;
-  document.cookie = `${name}=; domain=.frapp.live; path=/; max-age=0; secure`;
+export function dropSharedPostHogCookie(key: string): void {
+  document.cookie = `ph_${key}_posthog=; domain=.frapp.live; path=/; max-age=0; secure`;
 }
 
 /**
@@ -89,9 +83,6 @@ export function dropSharedPostHogCookie(
  * `before_send` never looks there, so it can hold a `/join?token=`. On
  * `.frapp.live` it would also go to `www.frapp.live/help`, which Mintlify
  * answers (#8559).
- *
- * `persistence_name` keeps staging's identity apart from production's, since
- * both send to one project with one token (Paul, 2026-12-02).
  */
 export function buildWebPostHogInitOptions(opts?: {
   environment?: string;
@@ -108,8 +99,5 @@ export function buildWebPostHogInitOptions(opts?: {
     property_denylist: [...POSTHOG_PROPERTY_DENYLIST],
     cross_subdomain_cookie: false,
     before_send: sanitizeIdentifiedPostHogCapture,
-    ...(environment === "production"
-      ? {}
-      : { persistence_name: `frapp_${environment}` }),
   };
 }

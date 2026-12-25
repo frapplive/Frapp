@@ -30,7 +30,7 @@ const sized = (role: { size: number; lineHeight: number }) =>
 export function offlinePageHtml(appUrl: string, appName: string): string {
   // The URL goes into a script as a JSON string, so a quote can't break out.
   const target = JSON.stringify(appUrl).replace(/</g, "\\u003c");
-  // The name is one of two constants (`variant.ts`), escaped all the same.
+  // The name is a constant (`identity.ts`), escaped all the same.
   const name = appName.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   return `<!doctype html>
 <html lang="en">

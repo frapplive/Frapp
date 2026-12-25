@@ -30,14 +30,14 @@ The first line that fits decides:
 - The app changes ring at most once a launch. A ring that changes again waits for the next one.
 - If beta has no update for the installed version, the app stays on stable and tries again the next time it is opened. Going back to stable always works: with no update there, the app runs the build from the store, as every stable phone does.
 - The move back works from any build on either ring, because the code that follows the ring is in both. The one exception is a phone sent back to a store build older than that code: it stays on beta's channel until beta's next update. Stable's channel gets its updates when a release is promoted ([§ Releasing](#releasing)).
-- Frapp Staging, development builds and Expo Go have no ring.
+- Development builds and Expo Go have no ring.
 - Errors in Sentry carry the running channel as `expo.updates.channel`, and usage events in PostHog as `app_update_channel`.
 
 ## What a member sees
 
 - The foot of Settings says which version the app is, such as **Frapp 0.52.0**, on web and phone. It is the release's own number, so a bug report can name it.
 - A member on beta has a **Beta** tag beside it. Nobody else sees the word.
-- Staging and local builds have no number to show, so they have no line unless the member is on beta.
+- Local builds have no number to show, so they have no line unless the member is on beta.
 
 ## Releasing
 

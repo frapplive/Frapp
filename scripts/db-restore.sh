@@ -24,7 +24,7 @@
 # between a rehearsal and an outage is one mistyped host. --force is not enough
 # for production: a URL that names the production project in
 # .github/environments.json is refused unless DB_RESTORE_ALLOW_PRODUCTION=true.
-# Staging still uses --force alone. Storage restore of prefix storage-production
+# Any other hosted project needs --force alone. Storage restore of prefix storage-production
 # has the same second hop (STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE).
 #
 # ── `--data-only`: schema from the repo, data from the dump ──────────────────
@@ -118,8 +118,8 @@ if [ "$LOCAL_TARGET" -eq 0 ] && [ "$FORCE" -eq 0 ]; then
   cat >&2 <<'GUARD'
 Error: refusing to restore into a non-local database without --force.
 
-This command REPLACES the contents of the target database. Restoring staging
-is a real incident-response action: announce it, freeze writes, and follow
+This command REPLACES the contents of the target database. Restoring a hosted
+one is a real incident-response action: announce it, freeze writes, and follow
 frapp-internal/database/restore-whole-database.mdx. Re-run with --force once that is
 true. Restoring production additionally requires DB_RESTORE_ALLOW_PRODUCTION=true;
 --force alone is not enough.
@@ -127,7 +127,7 @@ GUARD
   exit 2
 fi
 
-# Second hop: --force is true of staging and of production. A URL that names
+# Second hop: --force is true of any hosted project. A URL that names
 # the production project (direct host or pooler username, including an SSH
 # tunnel whose host looks local) is refused unless the operator also set
 # DB_RESTORE_ALLOW_PRODUCTION=true. Runs before `psql` so a mistyped hosted
