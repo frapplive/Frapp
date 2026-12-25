@@ -346,8 +346,7 @@ export class MemberService {
    */
   async nicknamesOn(chapterId: string): Promise<boolean> {
     try {
-      const chapter = await this.chapterRepo.findById(chapterId);
-      return chapter?.nicknames_enabled !== false;
+      return await this.readNicknamesOn(chapterId);
     } catch (error) {
       logThrowable(
         this.logger,
@@ -357,6 +356,16 @@ export class MemberService {
       );
       return false;
     }
+  }
+
+  /**
+   * {@link nicknamesOn} for the member's own nickname. A failed read fails the
+   * request here: read as "off", it would tell them their officers turned
+   * nicknames off (#8968).
+   */
+  private async readNicknamesOn(chapterId: string): Promise<boolean> {
+    const chapter = await this.chapterRepo.findById(chapterId);
+    return chapter?.nicknames_enabled !== false;
   }
 
   /**
@@ -379,34 +388,32 @@ export class MemberService {
    * card always shows the real name under it, and officers can turn
    * nicknames off.
    */
-  async ownNickname(member: {
-    id: string;
-    chapter_id: string;
-  }): Promise<OwnNickname> {
+  async ownNickname(chapterId: string, memberId: string): Promise<OwnNickname> {
     // Read fresh: the guard's membership may come from the request-context
     // read, which is held for a moment and doesn't carry the nickname.
     const [row, enabled] = await Promise.all([
-      this.memberRepo.findById(member.id),
-      this.nicknamesOn(member.chapter_id),
+      this.memberRepo.findById(memberId),
+      this.readNicknamesOn(chapterId),
     ]);
     return { nickname: row?.nickname ?? null, enabled };
   }
 
   async setOwnNickname(
-    member: { id: string; chapter_id: string },
+    chapterId: string,
+    memberId: string,
     nickname: string | null,
   ): Promise<OwnNickname> {
     if (nicknameProblem(nickname) !== null) {
       throw new InvalidInputError(NICKNAME_COPY.refusal);
     }
-    if (!(await this.nicknamesOn(member.chapter_id))) {
+    if (!(await this.readNicknamesOn(chapterId))) {
       throw new NotAllowedError(NICKNAME_COPY.off);
     }
     const tidy = tidyNickname(nickname) || null;
-    if (tidy && (await this.isAnotherMembersName(member, tidy))) {
+    if (tidy && (await this.isAnotherMembersName(chapterId, memberId, tidy))) {
       throw new InvalidInputError(NICKNAME_COPY.taken);
     }
-    await this.memberRepo.update(member.id, { nickname: tidy });
+    await this.memberRepo.update(memberId, { nickname: tidy });
     return { nickname: tidy, enabled: true };
   }
 
@@ -416,12 +423,13 @@ export class MemberService {
    * Sam would read as Chris, the impersonation #8209 closed for real names.
    */
   private async isAnotherMembersName(
-    member: { id: string; chapter_id: string },
+    chapterId: string,
+    memberId: string,
     nickname: string,
   ): Promise<boolean> {
-    const members = await this.memberRepo.findByChapter(member.chapter_id);
+    const members = await this.memberRepo.findByChapter(chapterId);
     const others = members
-      .filter((row) => row.id !== member.id)
+      .filter((row) => row.id !== memberId)
       .map((row) => row.user_id);
     if (others.length === 0) return false;
     const identities = await this.userRepo.findDisplayIdentitiesByIds([

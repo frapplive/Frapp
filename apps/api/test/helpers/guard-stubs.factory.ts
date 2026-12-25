@@ -19,8 +19,7 @@ import type {
  *
  * `appUser` and `member` are the canonical `RequestContext` types rather than a
  * local restatement, so a field added to or renamed on either reaches this file
- * by reference instead of by someone remembering. Three caveats, all deliberate,
- * and each one a place where that reference does *not* do the work:
+ * by reference instead of by someone remembering. Two caveats, both deliberate:
  *
  * - **`supabaseUser` is not the real type.** Supabase's `User` has five required
  *   members — `id`, `app_metadata`, `user_metadata`, `aud`, `created_at` — none
@@ -29,13 +28,10 @@ import type {
  *   below is not a strict narrowing: `email` is *optional* on the real `User`
  *   and required here, because every current caller supplies one. A spec that
  *   needs `user_metadata` (`AuthSyncInterceptor` reads it) has to widen this.
- * - **`ChapterGuardStub` writes a subset of `member`.** The real `ChapterGuard`
- *   selects `id, role_ids, chapter_id` and assigns the whole row; this writes
- *   `{ id, role_ids }`.
  * - **These annotations are a gate, within the limits above.** `npm run
  *   check-types` type-checks `apps/api/test` and every spec (#2821), so a stub
  *   that stops matching these types fails CI. What no type check can catch is a
- *   stub that writes less than the real guard does, as the bullets above say.
+ *   stub that writes less than the real guard does, as `supabaseUser` does here.
  */
 interface GuardPopulatedRequest {
   /** Set by `SupabaseAuthGuard` from the verified JWT (narrowed — see above). */
