@@ -177,20 +177,12 @@ export function AppGate({ children }: { children: ReactNode }) {
     ? kept.chapter.kind
     : undefined;
   const copy = useKeptCopy();
-  const failedReads = [chapters, legal, permissions].filter(
-    (read) => read.isError,
-  );
-  const retry = () => {
-    for (const read of failedReads) void read.refetch();
-  };
-  // The browser says it has no connection: what the gate waits on isn't sent
-  // however often it is asked, and goes by itself once there is one.
-  const offline =
-    verdict === "hold" &&
-    [chapters, legal, permissions, me].some(
-      (read) => read.fetchStatus === "paused",
-    );
-  const { drawn: drawKept, failure } = useKeptGate({
+  const {
+    drawn: drawKept,
+    failure,
+    tryAgain,
+    trying,
+  } = useKeptGate({
     verdict,
     mayDraw:
       kept?.open === true && !followingLink && !outsideFor(kind ?? keptKind),
@@ -202,8 +194,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       permissionsError: permissions.error,
     }),
     copy,
-    error: failedReads[0]?.error,
-    retry,
+    reads: [chapters, legal, permissions, me],
     toasts: { errorToast, dismissToast },
   });
 
@@ -267,13 +258,13 @@ export function AppGate({ children }: { children: ReactNode }) {
   return (
     <AppFrame
       card={
-        failure || offline ? (
+        failure ? (
           <ErrorCard
             title={APP_GATE_WORDS.failedTitle}
-            body={offline ? OFFLINE_COPY : undefined}
-            error={failure?.error}
-            retrying={verdict === "hold"}
-            onRetry={offline ? undefined : retry}
+            body={failure.offline ? OFFLINE_COPY : undefined}
+            error={failure.error}
+            retrying={trying}
+            onRetry={tryAgain}
           />
         ) : undefined
       }

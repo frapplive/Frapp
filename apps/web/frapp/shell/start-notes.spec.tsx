@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  SLOW_START_MS,
-  START_ATTRIBUTE,
-  START_RETRY_ATTRIBUTE,
-} from "../root/watch-start";
+import { timing } from "@repo/theme/tokens";
+import { START_ATTRIBUTE, START_RETRY_ATTRIBUTE } from "../root/watch-start";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/chat",
@@ -13,6 +12,12 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { AppFrame } from "./app-frame";
+import { START_NOTES_CSS } from "./start-notes";
+
+const THEME = readFileSync(
+  fileURLToPath(import.meta.resolve("@repo/theme/frapp.css")),
+  "utf8",
+);
 
 const frame = () => document.querySelector(`[${START_ATTRIBUTE}]`)!;
 const say = (note: string) => frame().setAttribute(START_ATTRIBUTE, note);
@@ -65,10 +70,18 @@ describe("the frame's notes", () => {
     },
   );
 
+  // Hand-written, so a name the theme doesn't have is no error: the words
+  // only come out in their usual white.
+  it("greys what is held in the theme's own colours", () => {
+    const used = Array.from(START_NOTES_CSS.matchAll(/var\(--fr-([\w-]+)\)/g));
+    expect(used).toHaveLength(START_NOTES_CSS.split("var(").length - 1);
+    for (const [, name] of used) expect(THEME).toContain(`--${name}:`);
+  });
+
   it("says it is slow when the app itself keeps the frame up for long", () => {
     vi.useFakeTimers();
     render(<AppFrame />);
-    act(() => void vi.advanceTimersByTime(SLOW_START_MS));
+    act(() => void vi.advanceTimersByTime(timing.startSlow));
     expect(shows("Still loading")).toBe(true);
   });
 
@@ -76,5 +89,15 @@ describe("the frame's notes", () => {
     render(<AppFrame card={<p>the gate says</p>} />);
     expect(screen.getByText("the gate says")).toBeTruthy();
     expect(document.querySelector(`[${START_RETRY_ATTRIBUTE}]`)).toBeNull();
+  });
+
+  // Pressed with no connection, a row trades Frapp for the browser's own
+  // error page.
+  it("holds the sidebar's rows only while the gate's card is up", () => {
+    const sidebar = () => document.querySelector("nav")!;
+    const { rerender } = render(<AppFrame card={<p>the gate says</p>} />);
+    expect(sidebar().hasAttribute("inert")).toBe(true);
+    rerender(<AppFrame />);
+    expect(sidebar().hasAttribute("inert")).toBe(false);
   });
 });

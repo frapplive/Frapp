@@ -12,7 +12,12 @@ import {
   useKeptGate,
 } from "@repo/hooks/kept-gate";
 import { useKeptShell } from "@repo/hooks/kept-shell";
-import { APP_GATE_WORDS, NO_ACCESS_WORDS, SHELL_WORDS } from "@repo/validation";
+import {
+  APP_GATE_WORDS,
+  NO_ACCESS_WORDS,
+  OFFLINE_COPY,
+  SHELL_WORDS,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
 import { HOME_PATH } from "../shell/places";
@@ -76,6 +81,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     chapters,
     legal,
     permissions,
+    me,
     chapterId,
     memberships,
     previewingRole,
@@ -85,13 +91,12 @@ export function AppGate({ children }: { children: ReactNode }) {
 
   const kept = useKeptShell();
   const copy = useKeptCopy();
-  const failedReads = [chapters, legal, permissions].filter(
-    (read) => read.isError,
-  );
-  const retry = () => {
-    for (const read of failedReads) void read.refetch();
-  };
-  const { drawn: drawKept, failure } = useKeptGate({
+  const {
+    drawn: drawKept,
+    failure,
+    tryAgain,
+    trying,
+  } = useKeptGate({
     verdict,
     mayDraw:
       kept?.open === true &&
@@ -104,8 +109,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       permissionsError: permissions.error,
     }),
     copy,
-    error: failedReads[0]?.error,
-    retry,
+    reads: [chapters, legal, permissions, me],
     toasts: { errorToast, dismissToast },
   });
 
@@ -133,9 +137,10 @@ export function AppGate({ children }: { children: ReactNode }) {
       <GateFrame>
         <ErrorCard
           title={APP_GATE_WORDS.failedTitle}
+          body={failure.offline ? OFFLINE_COPY : undefined}
           error={failure.error}
-          retrying={verdict === "hold"}
-          onRetry={retry}
+          retrying={trying}
+          onRetry={tryAgain}
         />
       </GateFrame>
     );

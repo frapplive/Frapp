@@ -38,6 +38,7 @@ export {
   isProductFlagEnabled,
   captureSentryErrorCorrelated,
   captureUiEvent,
+  whenCaptureOpens,
   createRouteViewRecorder,
   record,
   recordCall,

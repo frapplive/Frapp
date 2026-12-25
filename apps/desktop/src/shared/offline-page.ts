@@ -3,7 +3,8 @@
  * captive portal, Vercel down), in place of Chromium's own error page. It
  * reloads by itself when the computer comes back online, and once the app's
  * address answers, because on a bad network the computer never says it was
- * offline. The button is for someone who won't wait.
+ * offline. The button is for someone who won't wait. It says what the web app
+ * says for the same trouble (`APP_GATE_WORDS`, `OFFLINE_COPY`).
  */
 
 import { color, radius, size, space, type } from "@repo/theme/tokens";
@@ -15,8 +16,12 @@ import { color, radius, size, space, type } from "@repo/theme/tokens";
  */
 export const WINDOW_BACKGROUND = color.ground;
 
-/** How often the page asks whether the app answers. */
+/** How long after an ask with no answer the page asks again. */
 export const RETRY_MS = 10_000;
+/** How long an ask waits for its answer. */
+const ANSWER_MS = 20_000;
+/** How long the app may take to come once its address has answered. */
+export const ARRIVE_MS = 60_000;
 
 /** A type role as a CSS `font` size and line height. */
 const sized = (role: { size: number; lineHeight: number }) =>
@@ -55,8 +60,8 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
 </head>
 <body>
 <main>
-  <h1>Can't reach ${name}</h1>
-  <p>Check your connection. ${name} reloads when you're back online.</p>
+  <h1>${name} didn't load</h1>
+  <p>No connection.</p>
   <button type="button" id="retry">Try again</button>
 </main>
 <script>
@@ -65,11 +70,13 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
   document.getElementById("retry").addEventListener("click", retry);
   window.addEventListener("online", retry);
   // It asks before it goes: going to an address that doesn't answer lands
-  // back here, one step of history longer each time.
-  setInterval(() => {
-    fetch(target, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(${3 * RETRY_MS}) })
-      .then(retry, () => {});
-  }, ${RETRY_MS});
+  // back here, one step of history longer each time. Once it goes, nothing
+  // asks again for a while, because a second going cancels the first.
+  const ask = () => {
+    fetch(target, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(${ANSWER_MS}) })
+      .then(() => { retry(); setTimeout(ask, ${ARRIVE_MS}); }, () => setTimeout(ask, ${RETRY_MS}));
+  };
+  setTimeout(ask, ${RETRY_MS});
 </script>
 </body>
 </html>`;

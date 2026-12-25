@@ -76,9 +76,13 @@ vi.mock("@/lib/auth-session", () => ({
   }),
 }));
 
-import { APP_GATE_WORDS, NO_ACCESS_WORDS } from "@repo/validation";
+import {
+  APP_GATE_WORDS,
+  NO_ACCESS_WORDS,
+  OFFLINE_COPY,
+} from "@repo/validation";
 import { accessHold, endAccessHold } from "@repo/hooks/access-hold";
-import { useGateOpen } from "@repo/hooks/kept-gate";
+import { GATE_RETRY_MS, useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { screenText } from "@/test/screen-text";
@@ -251,6 +255,22 @@ describe("the new Frapp's gate on the phone", () => {
     state.legal = read({ required: false });
     act(() => tree!.update(<AppGate>{null}</AppGate>));
     expect(screenText(tree!)).not.toContain(APP_GATE_WORDS.failedTitle);
+  });
+
+  it("asks a failed read again by itself", () => {
+    vi.useFakeTimers();
+    state.legal = read(undefined, true);
+    draw();
+    act(() => void vi.advanceTimersByTime(GATE_RETRY_MS));
+    expect((state.legal as Read<unknown>).refetch).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("says there is no connection when a read can't be sent", () => {
+    state.permissions = { ...read(undefined), fetchStatus: "paused" };
+    draw();
+    expect(screenText(tree!)).toContain(OFFLINE_COPY);
+    expect(screenText(tree!)).toContain(APP_GATE_WORDS.failedTitle);
   });
 
   it("draws its own page for a member whose roles grant nothing", () => {

@@ -125,7 +125,7 @@ import {
   accessHoldFor,
   endAccessHold,
 } from "@repo/hooks/access-hold";
-import { useGateOpen } from "@repo/hooks/kept-gate";
+import { GATE_RETRY_MS, useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
@@ -444,11 +444,20 @@ describe("AppGate", () => {
     expect(pageShows()).toBe(true);
   });
 
-  it("says there is no connection when a read can't even be sent, with nothing to press", () => {
+  it("asks a failed read again by itself", () => {
+    vi.useFakeTimers();
+    state.legal = read(undefined, true);
+    drawGate();
+    vi.advanceTimersByTime(GATE_RETRY_MS);
+    expect((state.legal as Read<unknown>).refetch).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("says there is no connection when a read can't even be sent", () => {
     state.permissions = { ...read(undefined), fetchStatus: "paused" };
     drawGate();
     expect(screen.getByText("No connection.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("keeps the page up through a refetch that fails", () => {

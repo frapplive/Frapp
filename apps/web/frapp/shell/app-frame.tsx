@@ -10,12 +10,13 @@ import {
   type RefObject,
 } from "react";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
+import { timing } from "@repo/theme/tokens";
 import { SHELL_WORDS } from "@repo/validation";
 import {
   FRAME_ATTRIBUTE,
   FRAME_ROW_ATTRIBUTE,
 } from "@/lib/shell-cache/frame-copy";
-import { SLOW_START_MS, START_ATTRIBUTE } from "../root/watch-start";
+import { START_ATTRIBUTE } from "../root/watch-start";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -78,7 +79,7 @@ export function AppFrame({ card }: { card?: ReactNode }) {
     >
       <style>{FRAME_DEFAULT_CSS + START_NOTES_CSS}</style>
       <Window>
-        <SidebarFrame />
+        <SidebarFrame held={!!card} />
         <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
           <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
             {card ? (
@@ -105,7 +106,7 @@ function useSaySlow(frame: RefObject<HTMLDivElement | null>) {
       // Not over a truer word: a file of the page may still be missing.
       if (frame.current?.getAttribute(START_ATTRIBUTE) === "")
         frame.current.setAttribute(START_ATTRIBUTE, "slow");
-    }, SLOW_START_MS);
+    }, timing.startSlow);
     return () => clearTimeout(timer);
   }, [frame]);
 }
@@ -136,7 +137,11 @@ function useHandOnFocus(frame: RefObject<HTMLDivElement | null>) {
 const MARK_BAR_CLASS =
   "fr:block fr:size-mark fr:shrink-0 fr:rounded-tile fr:bg-fill-active";
 
-function SidebarFrame() {
+/**
+ * `held` while there is a card beside it: its rows can't be pressed, because
+ * with no connection one would trade Frapp for the browser's own error page.
+ */
+function SidebarFrame({ held }: { held: boolean }) {
   const currentRow = shellPageFor(usePathname())?.row ?? null;
   const [messages, ...places] = PLACE_ROWS;
   const rows = [messages!, ...COUNCIL_ROWS, ...places].map((row) => ({
@@ -153,6 +158,7 @@ function SidebarFrame() {
     <Glass
       as="nav"
       aria-label="Frapp"
+      inert={held}
       className="fr:flex fr:w-sidebar fr:shrink-0 fr:flex-col fr:rounded-pane fr:p-2.5 fr:max-rail:w-sidebar-rail fr:max-rail:items-center fr:max-rail:gap-1"
     >
       {/* The full sidebar. */}

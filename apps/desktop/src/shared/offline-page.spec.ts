@@ -1,6 +1,6 @@
 import { color } from "@repo/theme/tokens";
 import { describe, expect, it, vi } from "vitest";
-import { offlinePageHtml, RETRY_MS, WINDOW_BACKGROUND } from "./offline-page";
+import { ARRIVE_MS, offlinePageHtml, RETRY_MS, WINDOW_BACKGROUND } from "./offline-page";
 
 describe("offlinePageHtml", () => {
   it("retries the address it is given", () => {
@@ -29,6 +29,12 @@ describe("offlinePageHtml", () => {
     fetch.mockResolvedValue({} as never);
     await vi.advanceTimersByTimeAsync(RETRY_MS);
     expect(location.href).toBe("https://app.frapp.live/chat");
+    // On its way, however slowly: going again would cancel it.
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(ARRIVE_MS - 1);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(5);
     vi.useRealTimers();
   });
 
@@ -46,7 +52,7 @@ describe("offlinePageHtml", () => {
   it("names the app it is", () => {
     const html = offlinePageHtml("https://app.staging.frapp.live", "Frapp Staging");
     expect(html).toContain("<title>Frapp Staging</title>");
-    expect(html).toContain("Can't reach Frapp Staging");
+    expect(html).toContain("Frapp Staging didn't load");
     expect(offlinePageHtml("https://app.frapp.live", "<b>x")).not.toContain("<b>x");
   });
 

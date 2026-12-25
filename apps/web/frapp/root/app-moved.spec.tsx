@@ -92,6 +92,7 @@ describe("AppMoved", () => {
   it("stands in place of the page once the API says the chapter moved", async () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue(WINDOWS_UA);
     fetchMock.mockResolvedValue(answer({ moved: true }));
+    window.__frappStarted = vi.fn();
     render(
       <AppMoved>
         <p>the page</p>
@@ -99,6 +100,9 @@ describe("AppMoved", () => {
     );
     expect(await screen.findByText(APP_MOVED_WORDS.title)).toBeTruthy();
     expect(screen.queryByText("the page")).toBeNull();
+    // Or it is reloaded as a page whose app never came (`useStarted`).
+    expect(window.__frappStarted).toHaveBeenCalledTimes(1);
+    delete window.__frappStarted;
     expect(
       screen.getByRole("link", { name: APP_MOVED_WORDS.openWeb }),
     ).toHaveProperty("href", "https://app.frapp.live/");

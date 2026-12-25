@@ -214,9 +214,8 @@ export const UI_EVENTS = {
    */
   "app-link-opened": ["page", "opened", "cold"],
   /**
-   * The web app opened after a start that got stuck on its empty frame. It is
-   * told by the start that worked, because a stuck page runs nothing that
-   * could. `cause` is `unreachable` (a file of the app's didn't arrive),
+   * The web app opened after its start got stuck on the empty frame. It is
+   * told once the app runs, because a stuck page runs nothing that could. `cause` is `unreachable` (a file of the app's didn't arrive),
    * `missing` (the server had no such file) or `silent` (all of them were
    * there); `itself` is whether the page got going with nobody's help, and
    * `ms` how long that took, or until the member opened Frapp again.

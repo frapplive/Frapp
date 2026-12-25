@@ -5,6 +5,7 @@ import {
   OFFLINE_COPY,
   TRY_AGAIN,
 } from "@repo/validation";
+import { FRAME_ROW_ATTRIBUTE } from "@/lib/shell-cache/frame-copy";
 import {
   START_ATTRIBUTE,
   START_NOTE_ATTRIBUTE,
@@ -41,7 +42,9 @@ export const START_NOTES_CSS = [
     ({ note }) =>
       `[${START_ATTRIBUTE}="${note}"] [${START_NOTE_ATTRIBUTE}="${note}"]{display:contents}`,
   ),
-  `[${START_TRYING_ATTRIBUTE}] [${START_RETRY_ATTRIBUTE}]{color:var(--color-text-faint)}`,
+  // The sidebar beside a card (`SidebarFrame`, `watchStart`).
+  `nav[inert] :is([${FRAME_ROW_ATTRIBUTE}],button){color:var(--fr-color-text-off)}`,
+  `[${START_TRYING_ATTRIBUTE}] [${START_RETRY_ATTRIBUTE}]{color:var(--fr-color-text-faint)}`,
 ].join("");
 
 /**

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accessHold, accessHoldFor, endAccessHold } from "./access-hold";
 import type { AppGateVerdict } from "./app-gate";
-import { GATE_RETRY_MS, useKeptGate } from "./kept-gate";
+import { GATE_PRESS_MS, GATE_RETRY_MS, useKeptGate } from "./kept-gate";
 
 const copy = { keepOpen: vi.fn(), forget: vi.fn() };
 const toasts = { errorToast: vi.fn(() => 7), dismissToast: vi.fn() };
@@ -15,6 +15,7 @@ type Ask = {
   previewingRole?: boolean;
   lost?: boolean;
   error?: unknown;
+  fetchStatus?: "fetching" | "paused" | "idle";
 };
 /** A request that got no answer: asking again may help. */
 const DOWN = { statusCode: 503, message: "down" };
@@ -26,6 +27,7 @@ const gate = (first: Ask) =>
       previewingRole = false,
       lost = false,
       error = DOWN,
+      fetchStatus = verdict === "hold" ? "fetching" : "idle",
     }: Ask) =>
       useKeptGate({
         verdict,
@@ -33,8 +35,15 @@ const gate = (first: Ask) =>
         previewingRole,
         lost,
         copy,
-        error: verdict === "failed" ? error : undefined,
-        retry,
+        reads: [
+          {
+            isError: verdict === "failed",
+            isFetching: fetchStatus === "fetching",
+            fetchStatus,
+            error: verdict === "failed" ? error : null,
+            refetch: retry,
+          },
+        ],
         toasts,
       }),
     { initialProps: first },
@@ -79,24 +88,58 @@ describe("useKeptGate", () => {
     const { result, rerender } = gate({ verdict: "hold", mayDraw: false });
     expect(result.current.failure).toBeNull();
     rerender({ verdict: "failed", mayDraw: false });
-    expect(result.current.failure).toEqual({ error: DOWN });
+    expect(result.current.failure).toEqual({ offline: false, error: DOWN });
+    expect(result.current.trying).toBe(false);
     expect(toasts.errorToast).not.toHaveBeenCalled();
     vi.advanceTimersByTime(GATE_RETRY_MS);
     expect(retry).toHaveBeenCalledTimes(1);
 
     // Asked again: the card stays until there is an answer.
     rerender({ verdict: "hold", mayDraw: false });
-    expect(result.current.failure).toEqual({ error: DOWN });
+    expect(result.current.failure).toEqual({ offline: false, error: DOWN });
+    expect(result.current.trying).toBe(true);
+    // Failed again with the same words: the same card, not another one seen.
+    rerender({
+      verdict: "failed",
+      mayDraw: false,
+      error: { ...DOWN, requestId: "another" },
+    });
+    expect(result.current.failure?.error).toBe(DOWN);
     rerender({ verdict: "open", mayDraw: false });
     expect(result.current.failure).toBeNull();
     vi.advanceTimersByTime(GATE_RETRY_MS * 3);
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  it("says there is no connection while a check can't be sent", () => {
+    const { result, rerender } = gate({ verdict: "hold", mayDraw: false });
+    expect(result.current.failure).toBeNull();
+    rerender({ verdict: "hold", mayDraw: false, fetchStatus: "paused" });
+    expect(result.current.failure).toEqual({ offline: true, error: undefined });
+    // Not being tried, so its button is there to press, and shows the press.
+    expect(result.current.trying).toBe(false);
+    act(() => result.current.tryAgain());
+    expect(result.current.trying).toBe(true);
+    act(() => void vi.advanceTimersByTime(GATE_PRESS_MS));
+    expect(result.current.trying).toBe(false);
+    rerender({ verdict: "hold", mayDraw: false });
+    expect(result.current.failure).toBeNull();
+  });
+
+  // A list kept from before: its failed read stays failed while it is asked.
+  it("shows a check being tried that still counts as failed", () => {
+    const { result } = gate({
+      verdict: "failed",
+      mayDraw: false,
+      fetchStatus: "fetching",
+    });
+    expect(result.current.trying).toBe(true);
+  });
+
   it("doesn't ask again by itself what was refused", () => {
     const error = { statusCode: 403, message: "no" };
     const { result } = gate({ verdict: "failed", mayDraw: false, error });
-    expect(result.current.failure).toEqual({ error });
+    expect(result.current.failure).toEqual({ offline: false, error });
     vi.advanceTimersByTime(GATE_RETRY_MS * 3);
     expect(retry).not.toHaveBeenCalled();
   });

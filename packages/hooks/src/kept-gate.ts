@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { APP_GATE_WORDS } from "@repo/validation";
-import { canTryAgain } from "./error-copy";
+import { canTryAgain, errorCopy } from "./error-copy";
 import {
   accessHold,
   endAccessHold,
@@ -40,6 +40,18 @@ export function lostTheChapter({
 /** How long after a check that failed the gate asks again by itself. */
 export const GATE_RETRY_MS = 15_000;
 
+/** Try again shows it was pressed for at least this long. */
+export const GATE_PRESS_MS = 600;
+
+/** One of the reads the gate waits on, as its query gives it. */
+export interface GateRead {
+  isError: boolean;
+  isFetching: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
+  error: unknown;
+  refetch: () => unknown;
+}
+
 /** The gate's two hands on what a device keeps, from each app's `useKeptCopy`. */
 export interface KeptCopy {
   /** Records whether the next visit may draw from the copy. */
@@ -70,11 +82,20 @@ export interface Waiting {
   /** The app, from its saved copy. */
   drawn: boolean;
   /**
-   * The check that failed, with nothing drawn to toast over. It stays while
-   * the check is asked again, so its card doesn't come and go with each try.
+   * What keeps the app from opening, with nothing drawn to toast over: a
+   * check that failed, or no connection to send it on. It stays while the
+   * check is asked again, so its card doesn't come and go with each try.
    */
-  failure: { error: unknown } | null;
+  failure: { offline: boolean; error: unknown } | null;
+  /** Try again, on that card. */
+  tryAgain: () => void;
+  /** It is being tried: the button dims. */
+  trying: boolean;
 }
+
+/** Whether two failures read the same on the card. */
+const sameCard = (a: unknown, b: unknown) =>
+  errorCopy(a) === errorCopy(b) && canTryAgain(a) === canTryAgain(b);
 
 /**
  * Drawing the app from its saved copy while the gate's reads are out, for
@@ -102,8 +123,7 @@ export function useKeptGate({
   previewingRole,
   lost,
   copy,
-  error,
-  retry,
+  reads,
   toasts,
 }: {
   verdict: AppGateVerdict;
@@ -114,13 +134,16 @@ export function useKeptGate({
   /** `lostTheChapter`'s answer. */
   lost: boolean;
   copy: KeptCopy;
-  /** What the first failed read failed with. */
-  error: unknown;
-  /** Asks the gate's failed reads again. */
-  retry: () => void;
+  /** Every read the verdict is made from. */
+  reads: readonly GateRead[];
   toasts: GateToasts;
 }): Waiting {
   const out = verdict === "hold" || verdict === "failed";
+  const failedReads = reads.filter((read) => read.isError);
+  const error = failedReads[0]?.error;
+  const retry = () => {
+    for (const read of failedReads) void read.refetch();
+  };
   const may = mayDraw && !previewingRole && !lost;
   const [drawing, setDrawing] = useState(false);
   const answered = useRef(false);
@@ -178,12 +201,39 @@ export function useKeptGate({
     return () => clearInterval(timer);
   }, [asking]);
 
-  const [failure, setFailure] = useState<Waiting["failure"]>(null);
+  // One card for one failure, however often it is asked again: a new one of
+  // the same words would be counted as another card seen.
+  const [last, setLast] = useState<{ error: unknown } | null>(null);
   if (failed) {
-    if (!failure || failure.error !== error) setFailure({ error });
-  } else if (failure && !out) setFailure(null);
+    if (!last || !sameCard(last.error, error)) setLast({ error });
+  } else if (last && !out) setLast(null);
 
-  return { drawn, failure: drawn ? null : failure };
+  // The device says it has no connection: what the gate waits on isn't sent
+  // however often it is asked, and goes by itself once there is one.
+  const offline =
+    verdict === "hold" && reads.some((read) => read.fetchStatus === "paused");
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!pressed) return;
+    const timer = setTimeout(() => setPressed(false), GATE_PRESS_MS);
+    return () => clearTimeout(timer);
+  }, [pressed]);
+
+  const failure = offline
+    ? { offline, error: undefined }
+    : last && { offline, error: last.error };
+  return {
+    drawn,
+    failure: drawn ? null : failure,
+    tryAgain: () => {
+      setPressed(true);
+      retry();
+    },
+    trying:
+      pressed ||
+      (!offline &&
+        (verdict === "hold" || failedReads.some((read) => read.isFetching))),
+  };
 }
 
 const GateOpenContext = createContext(true);
