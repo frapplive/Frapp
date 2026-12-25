@@ -4,7 +4,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -357,6 +357,83 @@ describe("emulator-log-lines", () => {
       "12-24 14:30:40.100 I/ActivityManager: Killing 15061:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
     ]);
     assert.deepEqual(print(killed), ["No warnings or errors."]);
+  });
+});
+
+// The script itself, with stand-ins for the phone, Maestro and what only a deploy has.
+describe("a run in which Android closed the app over Google's own software", () => {
+  const said = {
+    google: "I/ActivityManager(  544): Killing 5565:live.frapp.mobile/u0a192 (adj 0): depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000)",
+    webview: "I/ActivityManager(  544): Killing 5565:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
+    crash: "E/AndroidRuntime( 5565): Process: live.frapp.mobile, PID: 5565",
+    froze: "E/ActivityManager(  544): ANR in live.frapp.mobile (live.frapp.mobile/.MainActivity)",
+    killed: "I/ActivityManager(  544): Killing 5565:live.frapp.mobile/u0a192 (adj 0): excessive cpu 9000 during 300000",
+  };
+  const standIns = {
+    // At rest on Chat home, until the app is gone.
+    adb: String.raw`case "$*" in
+      *"content query"*) echo "walk-photo-1.jpg walk-photo-2.jpg" ;;
+      *pidof*) [ -e "$PHONE/gone" ] || echo 5565 ;;
+      *"/task"*) echo "7 7 (mqt_v_js) S 1 1 0 0 -1 0 0 0 0 0 0 0 0 0 20 0 40 0 1000 0 0" ;;
+      *"dumpsys activity"*) echo "topResumedActivity=live.frapp.mobile/.MainActivity" ;;
+    esac`,
+    // Each try takes the next file of the plan, which is what the phone says as the app goes. It goes
+    // while the flow walks, or in a file named .after once it is done.
+    maestro: String.raw`case "$*" in
+      *channel-hang*)
+        rm -f "$PHONE/gone" "$PHONE"/*.now
+        next="$(find "$PHONE" -name '*.try*' | sort | head -1)"
+        case "$next" in
+          "" | *.after) for n in 1 2 3 4 5 6; do echo "FRAPP_OPEN_MS general 900"; done ;;&
+          *.after) mv "$next" "$PHONE/after.now" ;;
+          *.try) cat "$next" >>"$RESULTS/logcat.txt"; rm "$next"; touch "$PHONE/gone"; exit 1 ;;
+        esac ;;
+      *settle-home*) if [ -s "$PHONE/after.now" ]; then cat "$PHONE/after.now" >>"$RESULTS/logcat.txt"; touch "$PHONE/gone"; fi ;;
+      *hierarchy*) echo "1,0,accessibilityText=Filter channels;,0" ;;
+    esac`,
+    sleep: "",
+  };
+  const ci = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+  /** Walks `repeats` times. Each of `plan` is what one try's log says, and "" is a try that goes well. */
+  const walk = (repeats, plan, { after = "" } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), "walk-"));
+    const put = (path, text, mode) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text, { mode });
+    };
+    for (const [name, script] of Object.entries(standIns)) put(`bin/${name}`, `#!/usr/bin/env bash\n${script}\n`, 0o755);
+    for (const name of ["mobile-emulator-proof.sh", "emulator-open-times.mjs", "emulator-log-lines.mjs", "emulator-screen-text.mjs", "lib/invoked-directly.mjs"]) {
+      put(`repo/scripts/ci/${name}`, readFileSync(join(ci, name), "utf8"));
+    }
+    put("repo/scripts/ci/walk-photo.mjs", "");
+    put("repo/scripts/ci/walk-arrived.mjs", 'import { writeFileSync } from "node:fs";\nwriteFileSync(process.argv[3], `{"missing":[]}`);');
+    put("repo/scripts/demo/seed-demo.mjs", 'export const LOCAL_DEMO_EMAIL = "a@b.c", LOCAL_DEMO_PASSWORD = "p";');
+    put("repo/apps/api/.env.local", "");
+    plan.forEach((words, n) => put(`phone/${n}.try${words ? after : ".after"}`, words.split(" ").filter(Boolean).map((word) => `12-25 01:58:58.870 ${said[word]}\n`).join("")));
+    const results = join(dir, "results");
+    const run = spawnSync("bash", ["scripts/ci/mobile-emulator-proof.sh"], {
+      cwd: join(dir, "repo"),
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${join(dir, "bin")}:${process.env.PATH}`, PHONE: join(dir, "phone"), APK: "walk.apk", RESULTS: results, REPEATS: String(repeats), GITHUB_STEP_SUMMARY: "" },
+    });
+    const kept = readdirSync(results).filter((name) => /^(run|closed)-\d+$/.test(name)).sort();
+    for (const name of kept) assert.ok(existsSync(join(results, name, "exit")), `${name} says how it ended`);
+    return [run.status === 0 ? "pass" : "fail", ...kept];
+  };
+
+  it("starts again once, and what the closed one left is kept", () => {
+    assert.deepEqual(walk(1, []), ["pass", "run-1"]);
+    assert.deepEqual(walk(1, ["google"]), ["pass", "closed-1", "run-1"]);
+    assert.deepEqual(walk(1, ["webview"]), ["pass", "closed-1", "run-1"]);
+    assert.deepEqual(walk(1, ["google", "google"]), ["fail", "closed-1", "run-1"]);
+    assert.deepEqual(walk(1, ["google"], { after: ".after" }), ["pass", "closed-1", "run-1"]);
+  });
+
+  it("fails when the app went by itself, whatever Google's software did after or in the run before", () => {
+    for (const plan of [["crash"], ["froze"], ["killed"], ["froze google"], ["crash google"]]) assert.deepEqual(walk(1, plan), ["fail", "run-1"], plan[0]);
+    assert.deepEqual(walk(2, ["google", "crash"]), ["fail", "closed-1", "run-1", "run-2"]);
+    assert.deepEqual(walk(2, ["google", "", "killed"]), ["fail", "closed-1", "run-1", "run-2"]);
   });
 });
 
