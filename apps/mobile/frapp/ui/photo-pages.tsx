@@ -81,8 +81,13 @@ export type PhotoAction = {
   main?: boolean;
 };
 
-/** How far under the name its blur is gone (`EdgeBlur`). */
-const BLUR_BELOW = space[4];
+/**
+ * How far under the name its blur is gone, and how much of it thins
+ * (`EdgeBlur`): a photo can be white all the way up, so it thins under the
+ * line below the name rather than across both.
+ */
+const BLUR_BELOW = space[12];
+const BLUR_THINS = space[14];
 
 /** How many quiet actions stand in the bar beside the main one. */
 const ROUNDS = 2;
@@ -340,13 +345,15 @@ function Pages({
         style={[styles.top, { paddingTop: top }, glass]}
       >
         {/* A photo as tall as the screen runs under the name. */}
-        <EdgeBlur height={top + size.touch + BLUR_BELOW} />
-        <TopName
-          name={title}
-          of={MESSAGE_WORDS.thisPhoto}
-          line={line ? { words: line } : null}
-          entries={inBar ? [] : entries}
-        />
+        <EdgeBlur height={top + size.touch + BLUR_BELOW} thins={BLUR_THINS} />
+        <View pointerEvents="box-none" style={styles.overBlur}>
+          <TopName
+            name={title}
+            of={MESSAGE_WORDS.thisPhoto}
+            line={line ? { words: line } : null}
+            entries={inBar ? [] : entries}
+          />
+        </View>
       </Animated.View>
       <Animated.View
         testID="photo-viewer-actions"
@@ -405,6 +412,8 @@ const styles = StyleSheet.create({
   viewer: { flex: 1 },
   ground: { backgroundColor: color.ground },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
+  // `EdgeBlur` draws at zIndex 1.
+  overBlur: { zIndex: 1 },
   picture: { flex: 1 },
   failed: {
     ...text("body"),
