@@ -1,6 +1,11 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  channelPreviewLine,
+  type ChannelLatestMessage,
+} from "@repo/chat-core/channel-preview";
+import { formatListTime } from "@repo/formatting";
 import {
   NO_MATCHING_CHANNELS,
   SIDEBAR_SAVE_FAILED_LINE,
@@ -11,6 +16,7 @@ import {
   channelListFilterMenu,
   countsLookUnread,
   groupChannelsByCategory,
+  previewNames,
   quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
@@ -18,14 +24,17 @@ import {
   unreadAnnouncement,
   unreadStylingMutedIds,
   useCategories,
+  useChannelLatestMessages,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
   useChapterChatBackgroundWhile,
+  useMemberDisplayNames,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  useViewerUserId,
   withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
@@ -43,12 +52,14 @@ import {
 import {
   CHANNEL_LIST_WORDS,
   canCreateChannel,
+  isAnnouncementChannel,
   isDirectChannel,
+  showAllLabel,
 } from "@repo/validation";
-import { color, radius, size, space } from "@repo/theme/phone";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import {
   EmptyLine,
   ErrorCard,
@@ -94,24 +105,34 @@ type ListedChannel = {
   hidden?: boolean;
   is_default?: boolean;
   can_post?: boolean;
+  is_read_only?: boolean;
 };
+
+/** What a channel is, before its name: for some, for all to read, or neither. */
+function markOf(channel: ListedChannel): SymbolName {
+  const { name, type, is_read_only = false } = channel;
+  if (isAnnouncementChannel({ name, type, is_read_only }))
+    return "announcement";
+  return channel.type === "PUBLIC" ? "channel" : "lock";
+}
 
 /**
  * The chapter's channels on the Chat tab, in two parts: the `list`, and the
  * `word` beside the tab's title that says what the list shows (#6851, the phone's half of
  * R6Side): Pinned first, then each category in the chapter's order, each
  * under a heading that folds. A folded category keeps showing what is
- * unread in it, and Unread only is one flat list with a way back to all.
+ * unread in it, and Unread only ends with the way back to all.
  *
  * Nothing about the order is decided here: it is `arrangeChannelSidebar`
  * in `@repo/hooks`, the rule web's sidebar reads, and a fold or a filter is
  * saved to the member's account, so it follows them between the phone and
  * the web. The words are web's (`CHANNEL_LIST_WORDS`).
  *
- * A row shows a count only where something addresses the member (a
- * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read. Direct
- * messages are not here; they are in Messages.
+ * A channel is one quiet line until something is new in it. Then it is bold,
+ * with the last thing said and when under it (Paul, 2026-12-25: "just right",
+ * from three ways drawn), and a dot, or a count where something addresses the
+ * member. Where the counts could not be read nothing is marked: unknown is
+ * never drawn as read. Direct messages are not here; they are in Messages.
  *
  * The word is Everything, Unread or Not muted, in the chapter's color while
  * a filter is on (#9142). Its menu is Unread only, Hide muted and Fold all,
@@ -204,6 +225,19 @@ export function useChannelList({
     const stylingMuted = unreadStylingMutedIds(levels.data);
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
+  const latest = useChannelLatestMessages();
+  const lastById = useMemo(
+    () =>
+      new Map(
+        ((latest.data ?? []) as ChannelLatestMessage[]).map((row) => [
+          row.channel_id,
+          row,
+        ]),
+      ),
+    [latest.data],
+  );
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
   const preferences = useSidebarPreferences();
   const filtersComing = filtersWait(preferences.filters, {
     counts: unreadCounts,
@@ -391,15 +425,15 @@ export function useChannelList({
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
         {aboveComing}
         <SkeletonHeading over="section" />
-        <Group>
-          <SkeletonRow lead="none" size="base" />
-          <SkeletonRow lead="none" size="base" width="short" />
-          <SkeletonRow lead="none" size="base" />
+        <Group look="ground">
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" width="short" />
+          <SkeletonRow lead="none" size="compact" />
         </Group>
         <SkeletonHeading over="section" />
-        <Group>
-          <SkeletonRow lead="none" size="base" />
-          <SkeletonRow lead="none" size="base" width="long" />
+        <Group look="ground">
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" width="long" />
         </Group>
       </Skeleton>
     );
@@ -420,7 +454,6 @@ export function useChannelList({
 
   const blocks: ReactNode[] = [];
   const spoken = returnTo ? [returnTo] : undefined;
-  const flat: ReactNode[] = [];
   for (const section of arranged.sections) {
     const rows = section.rows.map((channel) => {
       const counts = unread?.get(channel.id);
@@ -429,28 +462,53 @@ export function useChannelList({
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
       const jumpKey = unreadJumpRowKey(channel.id);
+      const last = looksUnread ? lastById.get(channel.id) : undefined;
+      const line = last
+        ? channelPreviewLine(last, {
+            isOneToOne: false,
+            viewerId,
+            ...previewNames(nameFor),
+          })
+        : undefined;
+      const mark =
+        addressed > 0 ? <UnreadCount count={addressed} /> : <UnreadDot />;
       const row = (
         <Row
-          size="base"
+          size="compact"
           lead={
             <Symbol
-              name="channel"
-              size="small"
+              name={markOf(channel)}
               tint={looksUnread ? color.text : color.textFaint}
             />
           }
           title={channel.name}
+          meta={line}
           emphasis={looksUnread ? "unread" : "read"}
           label={
             counts && looksUnread
-              ? `${channel.name}, ${unreadAnnouncement(counts)}`
+              ? [channel.name, unreadAnnouncement(counts), line]
+                  .filter(Boolean)
+                  .join(", ")
               : channel.name
           }
           trailing={
-            addressed > 0 ? (
-              <UnreadCount count={addressed} />
-            ) : looksUnread ? (
-              <UnreadDot />
+            looksUnread ? (
+              last ? (
+                <View style={styles.end}>
+                  <Text style={styles.when}>
+                    {formatListTime(last.created_at)}
+                  </Text>
+                  <View style={styles.mark}>{mark}</View>
+                </View>
+              ) : (
+                mark
+              )
+            ) : muted?.has(channel.id) ? (
+              <Symbol
+                name="notificationsOff"
+                size="small"
+                tint={color.textFaint}
+              />
             ) : undefined
           }
           onOpen={() => onOpen(channel.id)}
@@ -483,11 +541,8 @@ export function useChannelList({
         </Fragment>
       );
     });
-    // Unread only is one flat list: its headings would be all it kept.
-    if (unreadOnly) {
-      flat.push(...rows);
-      continue;
-    }
+    // Unread only keeps the headings that still have something under them.
+    if (unreadOnly && rows.length === 0) continue;
     blocks.push(
       <View key={`section-${section.key}`} style={styles.section}>
         <CategoryHeading
@@ -498,12 +553,9 @@ export function useChannelList({
           }
           entries={menus.sectionEntriesFor(section.key)}
         />
-        {rows.length > 0 ? <Group>{rows}</Group> : null}
+        {rows.length > 0 ? <Group look="ground">{rows}</Group> : null}
       </View>,
     );
-  }
-  if (unreadOnly && flat.length > 0) {
-    blocks.push(<Group key="unread-rows">{flat}</Group>);
   }
 
   return {
@@ -519,6 +571,15 @@ export function useChannelList({
           {blocks}
           {arranged.emptiedByFilters ? (
             <EmptyLine line={NO_MATCHING_CHANNELS} />
+          ) : null}
+          {unreadOnly ? (
+            <View style={styles.all}>
+              <LinkButton
+                label={showAllLabel(listed.length)}
+                track="Show all channels"
+                onPress={() => setFilter.mutate({ unread_only: false })}
+              />
+            </View>
           ) : null}
         </View>
       </>
@@ -546,8 +607,17 @@ function targetsSay(targets: readonly UnreadJumpTarget[]): string {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space[2] },
+  list: { gap: space[3] },
   section: { gap: space[1] },
+  all: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
+  // The time stands level with the name, and the mark with the last line.
+  end: { alignItems: "flex-end" },
+  when: {
+    ...text("meta"),
+    color: color.textMuted,
+    lineHeight: text("bodyLarge").lineHeight,
+  },
+  mark: { minHeight: text("meta").lineHeight, justifyContent: "center" },
   inset: { paddingHorizontal: size.screenInset },
   lit: { backgroundColor: color.held, borderRadius: radius.control },
 });
@@ -573,6 +643,7 @@ function CategoryHeading({
   return (
     <>
       <SectionHeader
+        quiet
         title={title}
         folded={folded}
         onFoldedChange={onFoldedChange}

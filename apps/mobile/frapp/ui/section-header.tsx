@@ -52,6 +52,8 @@ type SectionHeaderProps = {
    * fold as a button named for the section, open or folded.
    */
   onFoldedChange?: (folded: boolean) => void;
+  /** The name of a shelf of rows, not of what is on the page: small and grey. */
+  quiet?: boolean;
   /** The fold's recorded name (`press-name.ts`); a title can be a member's words. */
   track?: string;
   /**
@@ -84,6 +86,7 @@ export function SectionHeader({
   action,
   folded = false,
   onFoldedChange,
+  quiet = false,
   track = "Section heading",
   menu,
 }: SectionHeaderProps) {
@@ -94,6 +97,8 @@ export function SectionHeader({
       onFoldedChange ? () => onFoldedChange(!folded) : undefined,
     ) ?? undefined;
   const inset = useOwnInset(size.screenInset);
+  const titleStyle = [styles.title, quiet && styles.titleQuiet];
+  const drawn = emojiText(title, quiet ? "label" : "title");
   return (
     <View style={[styles.header, { paddingHorizontal: inset }]}>
       {onFoldedChange ? (
@@ -111,10 +116,10 @@ export function SectionHeader({
           <Text
             accessibilityRole="header"
             accessibilityLabel={title}
-            style={styles.title}
+            style={titleStyle}
             numberOfLines={1}
           >
-            {emojiText(title, "label")}
+            {drawn}
           </Text>
           <Pressable
             {...pressTag(track)}
@@ -142,8 +147,8 @@ export function SectionHeader({
           accessibilityLabel={title}
           style={styles.fold}
         >
-          <Text style={styles.title} numberOfLines={1}>
-            {emojiText(title, "label")}
+          <Text style={titleStyle} numberOfLines={1}>
+            {drawn}
           </Text>
         </View>
       )}
@@ -246,6 +251,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   title: { ...TITLE, color: SECTION_HEADER_INK.title },
+  titleQuiet: { ...text("label", "semibold"), color: SECTION_HEADER_INK.count },
   count: { ...text("label"), color: SECTION_HEADER_INK.count, flexShrink: 1 },
   countWarn: { color: color.warn },
   action: { marginLeft: "auto" },

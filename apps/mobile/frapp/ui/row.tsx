@@ -31,7 +31,8 @@ import { SkeletonWords } from "./states";
 import { Symbol, type SymbolName } from "./symbol";
 
 /** Which group a row sits in: a bare one rounds its own fills. */
-const GroupLook = createContext<"pane" | "bare">("pane");
+type GroupLookName = "pane" | "bare" | "ground";
+const GroupLook = createContext<GroupLookName>("pane");
 
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
@@ -44,6 +45,9 @@ const GroupLook = createContext<"pane" | "bare">("pane");
  * as the boards draw the Chat tab's channels and Messages (R6Phones' `.ch`,
  * #7834). The rows keep the inset a pane gives them, so their words line up
  * with the section headings either way.
+ *
+ * `ground` is `bare` with no inset of its own: each row starts on the screen's
+ * edge, under its heading (Chat's channels, #9142).
  */
 export function Group({
   children,
@@ -51,13 +55,14 @@ export function Group({
   setting,
 }: {
   children: ReactNode;
-  look?: "pane" | "bare";
+  look?: GroupLookName;
   /** The Settings entry the group draws (`settingTestId`, #7900). */
   setting?: string;
 }) {
   const rows = Children.toArray(children);
-  const bare = look === "bare";
-  const inset = useOwnInset(size.screenInset);
+  const bare = look !== "pane";
+  const own = useOwnInset(size.screenInset);
+  const inset = look === "ground" ? 0 : own;
   // With no rows, the surface's two edges would show as a line of their own.
   if (rows.length === 0) return null;
   return (

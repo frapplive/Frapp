@@ -30,6 +30,7 @@ export {
   formatTimeRange,
   formatClockShort,
   formatLastReplyWhen,
+  formatListTime,
   formatMessageTime,
   formatDueLabel,
   formatEndsLabel,

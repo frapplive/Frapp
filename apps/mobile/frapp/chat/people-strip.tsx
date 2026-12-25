@@ -7,6 +7,7 @@ import {
   unreadAnnouncement,
   useChannelUnreadCounts,
   useMemberDisplayNames,
+  useSidebarPreferences,
   useViewerUserId,
 } from "@repo/hooks";
 import { firstNameOf, MESSAGES_PAGE_WORDS } from "@repo/validation";
@@ -32,6 +33,7 @@ const MOST = 12;
  * conversations in Messages' own order, each a face and a first name. The
  * first with something new says it in a bubble, and the others wear a dot. A
  * press opens the conversation, and a hold its own menu. With none, nothing.
+ * While the channels under it show Unread only, so does it.
  */
 export function PeopleStrip({
   onOpen,
@@ -54,8 +56,11 @@ export function PeopleStrip({
     titleOf,
     isUnread: (channelId) => newIn(channelId) !== null,
   });
-  if (query.data === undefined || ordered.length === 0) return null;
-  const shown = ordered.slice(0, MOST);
+  const { unreadOnly } = useSidebarPreferences().filters;
+  const shown = ordered
+    .filter(({ id }) => !unreadOnly || !counts || newIn(id) !== null)
+    .slice(0, MOST);
+  if (query.data === undefined || shown.length === 0) return null;
   const speaks = shown.find((channel) => newIn(channel.id))?.id;
   return (
     <View>

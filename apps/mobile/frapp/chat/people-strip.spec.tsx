@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
     unread_count: number;
     mention_count: number;
   }[],
+  unreadOnly: false,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -34,6 +35,9 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
+    useSidebarPreferences: () => ({
+      filters: { unreadOnly: state.unreadOnly, hideMuted: false },
+    }),
     useMemberDisplayNames: () => ({
       nameFor: () => null,
       avatarFor: () => null,
@@ -71,6 +75,7 @@ describe("the people atop Chat (#9142)", () => {
     onOpen.mockClear();
     state.ordered = [person("a", "Ava Stone"), person("b", "Jordan Ellis")];
     state.unread = [];
+    state.unreadOnly = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -113,6 +118,14 @@ describe("the people atop Chat (#9142)", () => {
     expect(screenText(tree!)).toContain("Last line in a");
     expect(screenText(tree!)).not.toContain("Last line in b");
     expect(people()[1]!.props.accessibilityLabel).toMatch(/1 unread/);
+  });
+
+  it("shows only those with something new while the list does", () => {
+    state.unreadOnly = true;
+    state.unread = [{ channel_id: "b", unread_count: 1, mention_count: 0 }];
+    draw();
+    expect(people()).toHaveLength(1);
+    expect(people()[0]!.props.accessibilityLabel).toMatch(/^Jordan Ellis/);
   });
 
   it("isn't there with nobody to show", () => {

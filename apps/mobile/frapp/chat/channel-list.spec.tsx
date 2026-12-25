@@ -50,7 +50,7 @@ import {
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
-import { CHANNEL_LIST_WORDS } from "@repo/validation";
+import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
 import {
   KeptShellContextProvider,
   keptShellFrom,
@@ -60,6 +60,7 @@ import { HomePlacesProvider } from "@repo/hooks/home-places";
 import { useRouter } from "expo-router";
 import { useChannelList } from "@/frapp/chat/channel-list";
 import { channelPath, threadPath } from "@/frapp/shell/places";
+import { Symbol } from "@/frapp/ui/symbol";
 import { ShownWord } from "@/frapp/ui/view-word";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -332,6 +333,51 @@ describe("the phone's channel list", () => {
     expect(marksOf("rides")).toEqual({ dots: 0, count: "2" });
   });
 
+  const last = (channel_id: string, content: string) => ({
+    channel_id,
+    message_id: `m-${channel_id}`,
+    sender_id: "u1",
+    author_name: null,
+    content,
+    kind: "text",
+    payload: null,
+    attachment_count: 0,
+    created_at: new Date(Date.now() - 86_400_000).toISOString(),
+  });
+
+  it("says the last thing in a channel with something new, and only there", async () => {
+    chatList.unread = [{ channel_id: "a", unread_count: 3, mention_count: 0 }];
+    chatList.latest = [last("a", "who has the tent"), last("b", "van is full")];
+    await draw();
+    const drawn = screenText(tree!);
+    expect(drawn).toContain("Sam: who has the tent");
+    expect(drawn).toContain("Yesterday");
+    expect(drawn).not.toContain("van is full");
+    expect(labels()).toContain(
+      "general, 3 unread messages, Sam: who has the tent",
+    );
+    expect(marksOf("general")).toEqual({ dots: 1, count: null });
+  });
+
+  it("marks what is for some, what is read only, and what is muted", async () => {
+    chatList.channels = [
+      channel("a", "general"),
+      { ...channel("b", "exec"), type: "ROLE_GATED" },
+      { ...channel("c", "announcements"), is_read_only: true },
+    ];
+    chatList.levels = [{ channel_id: "a", level: "off" }];
+    await draw();
+    const symbols = tree!.root
+      .findAllByType(Symbol)
+      .map((node) => node.props.name as string);
+    expect(symbols).toEqual(
+      expect.arrayContaining(["lock", "announcement", "notificationsOff"]),
+    );
+    expect(symbols.filter((name) => name === "notificationsOff")).toHaveLength(
+      1,
+    );
+  });
+
   it("names its unread rows for the unread pills (#7872)", async () => {
     chatList.unread = [
       { channel_id: "a", unread_count: 3, mention_count: 0 },
@@ -465,7 +511,7 @@ describe("the phone's channel list", () => {
     });
   });
 
-  it("is one flat list on Unread only, and says Unread", async () => {
+  it("keeps only the headings with something new on Unread only, and ends with the way back", async () => {
     chatList.channels = chapter(9);
     chatList.filters = { unreadOnly: true, hideMuted: false };
     chatList.unread = [
@@ -475,8 +521,12 @@ describe("the phone's channel list", () => {
     expect(
       labels().filter((label) => label.startsWith("channel-")),
     ).toHaveLength(1);
+    // ch4 is in the second category, so the other two have nothing to head.
+    expect(labels()).toContain("Events");
     expect(labels()).not.toContain("Chapter");
     expect(labels()[0]).toBe(UNREAD_SHOWN);
+    await press(showAllLabel(9));
+    expect(chatList.setFilter).toHaveBeenCalledWith({ unread_only: false });
   });
 
   /** Threads under their channel, as Discord lists them (#5277, #8210). */
