@@ -69,7 +69,7 @@ const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
 /** What waits and what is yours, beside what anyone may take, from here. */
-const BESIDE_WIDTH = size.wall * 2 + space[8];
+const BESIDE_WIDTH = size.listPane * 2 + space[8];
 
 /**
  * What the Tasks page lists (#7004, #9143): for an officer, Waiting on you as

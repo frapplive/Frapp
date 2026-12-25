@@ -138,6 +138,7 @@ const styles = StyleSheet.create({
   current: {
     borderRadius: radius.bar,
     outlineWidth: 2,
+    outlineOffset: 2,
     outlineColor: color.text,
   },
   pressed: { opacity: opacity.pressed },
