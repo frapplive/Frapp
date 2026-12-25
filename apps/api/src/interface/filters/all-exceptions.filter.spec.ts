@@ -345,6 +345,7 @@ describe('AllExceptionsFilter', () => {
         authorization: `Bearer ${TOKEN}`,
       },
     };
+    const dashboard = { headers: { origin: 'https://app.frapp.live' } };
 
     it('records which refusal it was, and the client, never the token', () => {
       const facts = runCountingTrips(() => {
@@ -388,7 +389,7 @@ describe('AllExceptionsFilter', () => {
     it('names a web dashboard tab by its origin', () => {
       new AllExceptionsFilter().catch(
         authRejected('Missing or invalid authorization header', 'no_bearer'),
-        host({ headers: { origin: 'https://app.frapp.live' } }),
+        host(dashboard),
       );
 
       const [event] = securityEvents();
@@ -445,7 +446,7 @@ describe('AllExceptionsFilter', () => {
         new AuthFailureSpikeDetector({ threshold: 2, windowMs: 60_000 }),
       );
       for (let i = 0; i < 2; i++) {
-        filter.catch(authRejected('Missing', 'no_bearer'), host());
+        filter.catch(authRejected('Missing', 'no_bearer'), host(dashboard));
       }
 
       const [, context] = jest.mocked(Sentry.captureMessage).mock.calls[0] as [
@@ -455,10 +456,64 @@ describe('AllExceptionsFilter', () => {
       expect(context.tags).toMatchObject({
         auth_failure_reason: 'no_bearer',
         auth_failure_reasons: 'no_bearer:2',
-        client_app: 'unknown',
+        client_app: 'web',
       });
       expect(context.tags).not.toHaveProperty('token_expired');
       expect(context.tags).not.toHaveProperty('auth_error_code');
+    });
+
+    it('leaves a caller that is not our app and sent no sign-in out of the spike', () => {
+      const filter = new AllExceptionsFilter(
+        new AuthFailureSpikeDetector({ threshold: 2, windowMs: 60_000 }),
+      );
+      for (let i = 0; i < 6; i++) {
+        filter.catch(authRejected('Missing', 'no_bearer'), host());
+      }
+
+      expect(Sentry.captureMessage).not.toHaveBeenCalled();
+      // Each refusal is still on the record, so a sweep can be looked up.
+      expect(securityEvents().map((e) => [e.kind, e.reason])).toEqual(
+        Array.from({ length: 6 }, () => ['auth_failure', 'no_bearer']),
+      );
+      expect(captured.status).toBe(401);
+    });
+
+    it.each([
+      ['the phone app sending no sign-in', 'no_bearer', mobile],
+      ['the dashboard sending no sign-in', 'no_bearer', dashboard],
+      ['anyone sending a refused token', 'token_rejected', {}],
+      ['anyone sending a token that fails our check', 'claims_rejected', {}],
+    ] as const)('still trips on %s', (_who, reason, from) => {
+      const filter = new AllExceptionsFilter(
+        new AuthFailureSpikeDetector({ threshold: 2, windowMs: 60_000 }),
+      );
+      for (let i = 0; i < 2; i++) {
+        filter.catch(authRejected('Refused', reason), host(from));
+      }
+
+      expect(Sentry.captureMessage).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not let a stranger with no sign-in fill the window for the ones that count', () => {
+      const filter = new AllExceptionsFilter(
+        new AuthFailureSpikeDetector({ threshold: 3, windowMs: 60_000 }),
+      );
+      for (let i = 0; i < 5; i++) {
+        filter.catch(authRejected('Missing', 'no_bearer'), host());
+      }
+      filter.catch(authRejected('Refused', 'token_rejected'), host());
+      filter.catch(authRejected('Refused', 'token_rejected'), host());
+      expect(Sentry.captureMessage).not.toHaveBeenCalled();
+
+      filter.catch(authRejected('Refused', 'token_rejected'), host());
+      const [, context] = jest.mocked(Sentry.captureMessage).mock.calls[0] as [
+        string,
+        { tags?: Record<string, string> },
+      ];
+      expect(context.tags).toMatchObject({
+        auth_failure_reasons: 'token_rejected:3',
+        client_app: 'unknown',
+      });
     });
   });
 
