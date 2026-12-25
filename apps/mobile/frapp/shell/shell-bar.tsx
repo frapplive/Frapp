@@ -26,7 +26,8 @@ import { useBarNav } from "./use-shell-nav";
  * The shell's bar (#9140): Chat, Calendar, Messages and Profile, with the
  * line to ask or find anything and the button of the screen in front over
  * them. It is drawn once, over the whole stack (`BarHost`), so it stays where
- * it is from tab to tab; a pushed screen sends it below the edge.
+ * it is from tab to tab. A page opened from there turns it into one row, with
+ * Back first and what that page asks for in it (`BarAsks`).
  *
  * The line reads "Ask Frapp Intelligence" for someone who has it, by the
  * screen's own answer (`useMayAsk`), and Search for everyone else. A press
@@ -44,23 +45,24 @@ import { useBarNav } from "./use-shell-nav";
  */
 export function ShellBar({
   place: current,
-  main,
   toPlace,
   away,
   folded,
   onUnfold,
+  ...asked
 }: DrawnBar) {
-  const open = useBarNav(!away);
+  const { main, leave, screen } = asked;
+  const go = useBarNav(away ? null : screen);
   const warmPlace = useWarmPlace();
   const { screenReader } = useUi();
   // As this phone last saw them until the live answers land (#8691).
   const { places, access } = useShellLook();
   const mayAsk = useMayAsk() === "yes" && access.kind !== "council";
   const warmAsks = useWarmAskSuggestions();
-  // The tab its panel was opened on: it waits there under a page that covers
-  // it (#9064), and leaving for another tab closes it.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  if (openOn !== null && openOn !== current) setOpenOn(null);
+  // The tab its panel was opened on, or over: it waits under a page that
+  // covers it (#9064), and leaving for another tab closes it.
+  const [open, setOpen] = useState<{ on: string | null } | null>(null);
+  if (open !== null && open.on !== current) setOpen(null);
   const { chapterId } = useAuthSession();
   const [left, setLeft] = useState({ chapterId, words: "" });
   // One chapter's half-typed question isn't another's.
@@ -119,11 +121,11 @@ export function ShellBar({
           typed,
           symbol: mayAsk ? undefined : "search",
           label: mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search,
-          onPress: () => setOpenOn(current),
+          onPress: () => setOpen({ on: current }),
           // Its questions start loading as the finger lands (#7607).
           onPressIn: mayAsk ? warmAsks : undefined,
         }}
-        main={main}
+        {...asked}
         places={tabs}
         current={shown}
         onPlace={toPlace}
@@ -136,14 +138,14 @@ export function ShellBar({
         onUnfold={onUnfold}
         away={away}
       />
-      {openOn === current ? (
+      {open ? (
         <ShellPanel
-          from={short ? size.barRow : BAR_TALL}
+          from={short || leave ? size.barRow : BAR_TALL}
           mayAsk={mayAsk}
           main={main?.label ?? null}
           typed={[typed, (words) => setLeft({ chapterId, words })]}
-          onClose={() => setOpenOn(null)}
-          onOpen={open}
+          onClose={() => setOpen(null)}
+          onOpen={go}
         />
       ) : null}
     </>

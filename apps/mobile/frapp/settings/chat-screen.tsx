@@ -66,13 +66,9 @@ export function ChatScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={CHAT_PAGE_WORDS.back}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={CHAT_PAGE_WORDS.back} />}
     >
       <View style={styles.groups}>
         <View>
@@ -200,13 +196,9 @@ export function BlockedMembersScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={CHAT_PAGE_WORDS.back}
-          title={BLOCKED_MEMBERS_TITLE}
-        />
-      }
+      bar={{ backTo: CHAT_PAGE_WORDS.back }}
+
+      header={<Header title={BLOCKED_MEMBERS_TITLE} />}
     >
       <View style={styles.groups}>
         {blocked.status === "loading" &&

@@ -12,7 +12,7 @@ import { Ticket } from "@repo/ui/phone/ticket";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
-import { Button, IconButton, NewButton } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -157,11 +157,6 @@ export function Controls({
             symbol="edit"
             label="Edit"
             onPress={() => say("Edit")}
-          />
-          <NewButton
-            size="small"
-            thing="event"
-            onPress={() => say("New event")}
           />
         </Line>
         <Note>Work in flight: dimmed in place</Note>
@@ -1218,7 +1213,6 @@ export function Layers({ say }: { say: Say }) {
   const [folded, setFolded] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [headerSearch, setHeaderSearch] = useState("");
   const stage = useFloatingBarRoom(true);
   const messageMenu: MenuEntry[] = [
     { label: "Reply", icon: "reply", onSelect: () => say("Reply") },
@@ -1280,14 +1274,6 @@ export function Layers({ say }: { say: Say }) {
         <View style={styles.pane}>
           <Header
             title="Calendar"
-            search={
-              <IconButton
-                surface="glass"
-                symbol="search"
-                label={CONTROL_WORDS.search}
-                onPress={() => say("Search")}
-              />
-            }
             filter={
               <FilterButton count={1}>
                 <Text style={styles.cellMeta}>
@@ -1297,47 +1283,12 @@ export function Layers({ say }: { say: Say }) {
             }
           />
           <View style={styles.rule} />
-          <Header
-            title="Notifications"
-            lead="back"
-            onLead={() => say("Back")}
-          />
-          <View style={styles.rule} />
-          <Header
-            title="Edit profile"
-            lead="close"
-            onLead={() => setAsking(true)}
-            action={
-              <Button variant="main" label="Save" onPress={() => say("Save")} />
-            }
-          />
-          <View style={styles.rule} />
-          <Header
-            thing="this event"
-            lead="back"
-            backTo="Calendar"
-            onLead={() => say("Back to Calendar")}
-            more={messageMenu.slice(0, 3)}
-          />
+          <Header thing="this event" more={messageMenu.slice(0, 3)} />
           <View style={styles.rule} />
           <Header
             title="Northfield"
             onTitle={() => say("The chapter's page")}
             titleLabel="Northfield, the chapter's page"
-          />
-          <View style={styles.rule} />
-          <Header
-            thing="Search"
-            lead="back"
-            onLead={() => say("Back")}
-            field={
-              <SearchField
-                onWash
-                value={headerSearch}
-                onChange={setHeaderSearch}
-                placeholder="Search Northfield"
-              />
-            }
           />
         </View>
       </Section>

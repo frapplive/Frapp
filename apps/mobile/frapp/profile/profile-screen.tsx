@@ -356,18 +356,19 @@ export function ProfileScreen({
 
   return (
     <Screen
-      refreshable
-      headerFloats
-      bleed={typeof photoSrc === "string"}
-      main={
-        mayLog
+      bar={{
+        main: mayLog
           ? {
               label: NEW_ACTION_LABELS.logHours,
               symbol: "hours",
               onPress: () => open(newActionPath("logHours")),
             }
-          : null
-      }
+          : null,
+      }}
+
+      refreshable
+      headerFloats
+      bleed={typeof photoSrc === "string"}
       header={
         <Header thing={WORDS.title} more={settingsMenu} moreIsSettings={gear} />
       }

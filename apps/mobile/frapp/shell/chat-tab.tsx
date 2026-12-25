@@ -108,23 +108,23 @@ export function ChatTab() {
   const arranges = can("channels:manage", usePermissionList());
   return swipe.area(
     <Screen
+      bar={{
+        main: {
+          label: NEW_ACTION_LABELS.message,
+          symbol: "compose",
+          onPress: () => open(SHELL_PATHS.newMessage),
+        },
+      }}
       refreshable
       scrollRef={scrollRef}
       onScroll={unread.onScroll}
       overlay={pills}
-      main={{
-        label: NEW_ACTION_LABELS.message,
-        symbol: "compose",
-        onPress: () => open(SHELL_PATHS.newMessage),
-      }}
       header={
         <Header
           title={name}
           onTitle={() => open(SHELL_PATHS.chapter)}
           titleLabel={chapterPageLabel(chapter?.name)}
-          action={
-            <BellButton onPress={() => open(SHELL_PATHS.notifications)} />
-          }
+          aside={<BellButton onPress={() => open(SHELL_PATHS.notifications)} />}
         />
       }
     >

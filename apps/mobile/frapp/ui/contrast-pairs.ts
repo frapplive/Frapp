@@ -205,8 +205,8 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
     inWell,
     well,
   );
-  add("An action bar's title", "text", color.text, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  add("A fact in the bar", "text", color.text, on, stack);
+  add("The line under it", "textMuted", color.textMuted, on, stack);
   // In a thread's header.
   add(
     "The gold half of Frapp Intelligence's name",
@@ -229,7 +229,13 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   const stack = [color.text, glass.fillSolid, glass.sheen];
   const on = "tinted glass, over light content";
   add("A tab's label", "textMuted", color.textMuted, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  add(
+    "The line under a fact in the bar",
+    "textMuted",
+    color.textMuted,
+    on,
+    stack,
+  );
 }
 
 export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;

@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_PLACES } from "@repo/validation";
+import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { rangeFilterRow } from "@repo/hooks/filter-rows";
 import {
   directoryFixture,
@@ -670,11 +670,11 @@ describe("giving a role to several on the phone", () => {
     expect(text()).not.toContain(WORDS.retryFailed);
   });
 
-  it("leaves by the way back, which clears the choice", async () => {
+  it("leaves by Cancel, which clears the choice", async () => {
     await draw();
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
-    await press(/^Back/);
+    await press(CONTROL_WORDS.cancel);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(text()).toContain(WORDS.title);
     // Back in, nobody is chosen.

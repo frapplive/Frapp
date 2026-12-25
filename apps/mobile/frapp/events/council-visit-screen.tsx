@@ -76,14 +76,10 @@ export function CouncilVisitScreen({ eventId }: { eventId: string }) {
   }
   return (
     <Screen
+      bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_PLACE_NAMES.calendar}
-          thing={visit?.name}
-        />
-      }
+      header={<Header thing={visit?.name} />}
     >
       {body}
     </Screen>

@@ -86,13 +86,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   return (
     <Screen
       refreshable
-      header={
-        <Header
-          lead="back"
-          thing={posted ? posted.title : undefined}
-          more={more}
-        />
-      }
+      header={<Header thing={posted ? posted.title : undefined} more={more} />}
     >
       <View style={styles.body}>
         {posted && panels && head ? (

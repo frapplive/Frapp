@@ -10,7 +10,6 @@ import {
 import {
   EVENT_MENU_WORDS,
   eventMenuGrantsOf,
-  loneMenuRow,
   type EventMenuKey,
 } from "@repo/hooks/event-menu";
 import { eventWebHref } from "@repo/validation";
@@ -113,11 +112,4 @@ export function useEventMenu({
   );
 
   return { entriesFor: menu.entriesFor, dialogs };
-}
-
-/** A ⋯ of one row is that row's own icon button (`loneMenuRow`). */
-export function loneEntry(
-  entries: readonly MenuEntry[] | undefined,
-): Exclude<MenuEntry, "separator"> | null {
-  return loneMenuRow(entries);
 }

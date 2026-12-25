@@ -71,8 +71,10 @@ function ListScreen({
   }
   return (
     <Screen
+      bar={{ backTo: backTo }}
+
       refreshable
-      header={<Header lead="back" backTo={backTo} title={title} />}
+      header={<Header title={title} />}
     >
       {body}
     </Screen>

@@ -49,7 +49,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import type { MainAction } from "./action-bar";
+import type { BarMain } from "./bar-main";
 import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
@@ -63,9 +63,9 @@ const CLOSE_VELOCITY = 900;
 
 /**
  * A sheet's commit: the form's one main action, the same shape as the
- * action bar's on a screen, and red where it destroys (Remove).
+ * bar's on a screen, and red where it destroys (Remove).
  */
-export type SheetCommit = MainAction & { danger?: boolean };
+export type SheetCommit = BarMain & { danger?: boolean };
 
 type SheetProps = {
   open: boolean;
@@ -151,7 +151,7 @@ type SheetProps = {
   onStepBack?: () => void;
   /**
    * The form's commit, at the sheet's foot: one main pill in the middle
-   * with its options beside it, as the action bar draws a screen's
+   * with its options beside it, as the bar draws a screen's
    * (Paul, 2026-12-17). It stays outside the scroll and above
    * the keyboard.
    */

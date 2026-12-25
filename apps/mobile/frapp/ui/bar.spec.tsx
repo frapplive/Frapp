@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AccessibilityInfo,
   BackHandler,
+  Keyboard,
   StyleSheet,
   Text,
   TextInput,
@@ -21,18 +23,24 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { MainActionPlace, useTakeMainAction } from "@repo/hooks/main-action";
-import { CONTROL_WORDS } from "@repo/validation";
-import { accent, color, size } from "@repo/theme/phone";
-import { Bar, type BarMain } from "@/frapp/ui/bar";
+import { backLabel, CONTROL_WORDS } from "@repo/validation";
+import { accent, color, size, space } from "@repo/theme/phone";
+import { useRouter } from "expo-router";
+import { Bar } from "@/frapp/ui/bar";
 import { BAR_TALL } from "@/frapp/ui/bar-foot";
 import {
   BarHost,
   BarPlaceContext,
   BarTeller,
   type DrawnBar,
+  OPENED,
   useBarScroll,
 } from "@/frapp/ui/bar-host";
+import type { BarAsks } from "@/frapp/ui/bar-asks";
+import type { BarMain } from "@/frapp/ui/bar-main";
+import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { BarPanel } from "@/frapp/ui/bar-panel";
+import { Layer } from "@/frapp/ui/layer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { pressNames } from "@/test/press-names";
@@ -89,6 +97,61 @@ afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
 });
+
+/** Android's back button: the handler added last is asked first. */
+const androidBack = () => {
+  const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
+    held.push(handler);
+    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
+  });
+  return {
+    /** Whether something took the press, so the page doesn't go back. */
+    press: () => {
+      let taken = false;
+      act(() => {
+        taken = [...held]
+          .reverse()
+          .some((handler) => handler({} as never) === true);
+      });
+      return taken;
+    },
+  };
+};
+
+/** The phone's keyboard, brought up and put away by hand. */
+const phoneKeyboard = () => {
+  const heard = new Map<string, Set<(event: never) => void>>();
+  vi.mocked(Keyboard.addListener).mockImplementation((name, listener) => {
+    const all = heard.get(name) ?? new Set();
+    heard.set(name, all.add(listener as never));
+    return { remove: () => all.delete(listener as never) } as never;
+  });
+  const say = (name: string, height: number) =>
+    act(async () =>
+      heard
+        .get(name)
+        ?.forEach((listener) =>
+          listener({ endCoordinates: { height } } as never),
+        ),
+    );
+  return {
+    up: (height: number) => say("keyboardWillShow", height),
+    down: () => say("keyboardWillHide", 0),
+  };
+};
+afterEach(() => {
+  const quiet = () => ({ remove: vi.fn() }) as never;
+  vi.mocked(BackHandler.addEventListener).mockImplementation(quiet);
+  vi.mocked(Keyboard.addListener).mockImplementation(quiet);
+});
+
+const input = () => tree!.root.findByType(TextInput);
+/** How far up the bar has moved from its place at the foot. */
+const lifted = () => {
+  const [{ translateY }] = box("bar").transform as [{ translateY: number }];
+  return -translateY;
+};
 
 /** Draws under Reduce Motion, and says how many things moved meanwhile. */
 const movesWithLessMotion = async (draws: () => Promise<void>) => {
@@ -181,7 +244,10 @@ describe("the bar", () => {
   it("says why the button can't be used yet, and does nothing", async () => {
     await bar({ main: { ...MAIN, unmet: "You're offline." } });
     const button = pressable("New event");
-    expect(button.props.accessibilityState).toEqual({ disabled: true });
+    expect(button.props.accessibilityState).toEqual({
+      disabled: true,
+      busy: false,
+    });
     expect(button.props.accessibilityHint).toBe("You're offline.");
     act(() => button.props.onPress());
     expect(newEvent).not.toHaveBeenCalled();
@@ -367,7 +433,7 @@ describe("the bar over the screens", () => {
   }
   const tab = (place: string, main: BarMain | null = null) => (
     <BarPlaceContext key={place} value={place}>
-      <BarTeller main={main} />
+      <BarTeller bar={{ main }} />
       <List />
     </BarPlaceContext>
   );
@@ -395,7 +461,7 @@ describe("the bar over the screens", () => {
     // The same words with a new function is nothing new to the bar.
     await host(tab("calendar", main("New event", after)));
     expect(drawn!.main).toBe(told);
-    drawn!.main!.onPress();
+    drawn!.main!.onPress({} as never);
     expect(before).not.toHaveBeenCalled();
     expect(after).toHaveBeenCalledTimes(1);
     await host(tab("calendar", main("New task")));
@@ -404,7 +470,7 @@ describe("the bar over the screens", () => {
 
   it("goes away as it was under a screen without one, and comes back", async () => {
     await host(tab("calendar", main("New event")));
-    await host(<BarTeller main={null} />);
+    await host(<BarTeller bar={{}} />);
     expect(drawn).toMatchObject({ place: "calendar", away: true });
     expect(drawn!.main!.label).toBe("New event");
     await host(tab("calendar", main("New event")));
@@ -419,7 +485,7 @@ describe("the bar over the screens", () => {
     const page = (empty: boolean) => (
       <BarPlaceContext value="calendar">
         <MainActionPlace>
-          <BarTeller main={main("New event")} />
+          <BarTeller bar={{ main: main("New event") }} />
           <Empty on={empty} />
         </MainActionPlace>
       </BarPlaceContext>
@@ -473,9 +539,477 @@ describe("the bar over the screens", () => {
 
   it("leaves a screen drawn outside the shell its own button", async () => {
     const onPress = vi.fn();
-    await draw(<BarTeller main={main("New event", onPress)} />);
+    await draw(<BarTeller bar={{ main: main("New event", onPress) }} />);
     act(() => pressable("New event").props.onPress());
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the bar on an opened page", () => {
+  const onLine = vi.fn();
+  const leaving = vi.fn();
+  const LEAVE = {
+    kind: "back",
+    label: backLabel("Calendar"),
+    track: "Back",
+    onPress: leaving,
+  } as const;
+  const CANCEL = {
+    kind: "cancel",
+    label: CONTROL_WORDS.cancel,
+    track: "Cancel",
+    onPress: leaving,
+  } as const;
+  const save = vi.fn();
+  const SAVE: BarMain = { label: "Save", onPress: save };
+  const sendBack = vi.fn();
+  const SEND_BACK = {
+    label: "Send back",
+    symbol: "undo",
+    onPress: sendBack,
+  } as const;
+  const search = (value = "", onChange = vi.fn()): BarSearch => ({
+    value,
+    onChange,
+    placeholder: "Search 26 members",
+  });
+  const page = (props: Partial<React.ComponentProps<typeof Bar>> = {}) =>
+    draw(
+      <Bar
+        line={{ words: ["Search"], label: "Ask or search", onPress: onLine }}
+        main={null}
+        places={PLACES}
+        current="calendar"
+        onPlace={vi.fn()}
+        folded={false}
+        onUnfold={vi.fn()}
+        leave={LEAVE}
+        screen="members"
+        {...props}
+      />,
+    );
+  const worded = (label: string) =>
+    pressable(label)
+      .findAllByType(Text)
+      .some((each) => each.props.children === label);
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is one row with Back to its place, the line, and no places", async () => {
+    await page();
+    expect(box("bar").height).toBe(size.barRow);
+    expect(hidden("Chat")).toBe(true);
+    expect(pressables(PHONE_WORDS.showPlaces("Calendar"))).toEqual([]);
+    const back = pressable("Back to Calendar");
+    expect(hidden("Back to Calendar")).toBe(false);
+    expect(drawnSymbol(back).name).toBe("back");
+    act(() => back.props.onPress());
+    expect(leaving).toHaveBeenCalledTimes(1);
+    act(() => pressable("Ask or search").props.onPress());
+    expect(onLine).toHaveBeenCalledTimes(1);
+  });
+
+  it("words Cancel where the line was, with Save beside it", async () => {
+    await page({ leave: CANCEL, main: SAVE });
+    expect(pressables("Ask or search")).toEqual([]);
+    expect(pressables("Cancel")).toHaveLength(1);
+    expect(worded("Cancel")).toBe(true);
+    expect(hidden("Cancel")).toBe(false);
+    act(() => pressable("Cancel").props.onPress());
+    expect(leaving).toHaveBeenCalledTimes(1);
+    act(() => pressable("Save").props.onPress());
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["a fact", { fact: { title: "38 of 50 here" } }],
+    ["a search", { search: search() }],
+    ["choices", { options: [SEND_BACK] }],
+  ])("makes Cancel an X beside %s", async (_, beside) => {
+    await page({ leave: CANCEL, main: SAVE, ...beside });
+    expect(pressables("Cancel")).toHaveLength(1);
+    expect(worded("Cancel")).toBe(false);
+    expect(drawnSymbol(pressable("Cancel")).name).toBe("close");
+    expect(hidden("Cancel")).toBe(false);
+    act(() => pressable("Cancel").props.onPress());
+    expect(leaving).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives its middle to the recorder, then a search, a fact, choices, Cancel and the line", async () => {
+    const asked = {
+      leave: CANCEL,
+      holds: <Text>0:42</Text>,
+      search: search(),
+      fact: { title: "38 of 50 here", meta: "Closes 8 PM" },
+      options: [SEND_BACK],
+    };
+    const drawn = () => {
+      const texts = tree!.root
+        .findAllByType(Text)
+        .map((each) => each.props.children);
+      return [
+        texts.includes("0:42") && "holds",
+        tree!.root.findAllByType(TextInput).length > 0 && "search",
+        texts.includes("38 of 50 here") && "fact",
+        pressables("Send back").length > 0 && "options",
+        worded("Cancel") && "cancel",
+        pressables("Ask or search").length > 0 && "line",
+      ].filter(Boolean);
+    };
+    await page(asked);
+    expect(drawn()).toEqual(["holds"]);
+    await page({ ...asked, holds: null });
+    expect(drawn()).toEqual(["search"]);
+    await page({ ...asked, holds: null, search: null });
+    // The choices are still offered beside a fact.
+    expect(drawn()).toEqual(["fact", "options"]);
+    await page({ leave: CANCEL, options: [SEND_BACK] });
+    expect(drawn()).toEqual(["options"]);
+    await page({ leave: CANCEL });
+    expect(drawn()).toEqual(["cancel"]);
+    await page();
+    expect(pressables("Ask or search")).toHaveLength(1);
+  });
+
+  it("words a choice, and leaves only its symbol beside a fact", async () => {
+    await page({ options: [SEND_BACK] });
+    expect(worded("Send back")).toBe(true);
+    await page({ options: [SEND_BACK], fact: { title: "Until 7:48 PM" } });
+    expect(worded("Send back")).toBe(false);
+    expect(drawnSymbol(pressable("Send back")).name).toBe("undo");
+    act(() => pressable("Send back").props.onPress());
+    expect(sendBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why a choice can't be made yet, and does nothing", async () => {
+    await page({ options: [{ ...SEND_BACK, unmet: "You're offline." }] });
+    const choice = pressable("Send back");
+    expect(choice.props.accessibilityState).toEqual({
+      disabled: true,
+      busy: false,
+    });
+    expect(choice.props.accessibilityHint).toBe("You're offline.");
+    act(() => choice.props.onPress());
+    expect(sendBack).not.toHaveBeenCalled();
+    expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+      "You're offline.",
+    );
+    // Said over it as well, for someone who sees it.
+    expect(
+      tree!.root
+        .findAllByType(Text)
+        .some((each) => each.props.children === "You're offline."),
+    ).toBe(true);
+  });
+
+  it("does nothing more while a choice or the button is on its way", async () => {
+    await page({
+      options: [{ ...SEND_BACK, pending: true }],
+      main: { ...SAVE, pending: true },
+    });
+    for (const label of ["Send back", "Save"]) {
+      expect(pressable(label).props.accessibilityState).toEqual({
+        disabled: true,
+        busy: true,
+      });
+      act(() => pressable(label).props.onPress());
+    }
+    expect(sendBack).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  describe("its search", () => {
+    const type = (words: string) =>
+      act(() => input().props.onChangeText(words));
+
+    it("keeps every letter typed while the screen's answer comes back late", async () => {
+      const onChange = vi.fn();
+      await page({ search: search("", onChange) });
+      type("b");
+      type("ba");
+      type("ban");
+      expect(onChange.mock.calls).toEqual([["b"], ["ba"], ["ban"]]);
+      for (const late of ["b", "ba"]) {
+        await page({ search: search(late, onChange) });
+        expect(input().props.value).toBe("ban");
+      }
+      type("banq");
+      await page({ search: search("ban", onChange) });
+      expect(input().props.value).toBe("banq");
+      await page({ search: search("banq", onChange) });
+      expect(input().props.value).toBe("banq");
+    });
+
+    it("shows what the screen puts in it itself", async () => {
+      await page({ search: search("") });
+      type("ban");
+      await page({ search: search("ban") });
+      await page({ search: search("") });
+      expect(input().props.value).toBe("");
+      await page({ search: search("banquet") });
+      expect(input().props.value).toBe("banquet");
+    });
+
+    it("is emptied and left by its X, and the button is back after", async () => {
+      const onChange = vi.fn();
+      await page({ search: search("", onChange), main: SAVE });
+      expect(pressables("Save")).toHaveLength(1);
+      expect(pressables(CONTROL_WORDS.clearSearch)).toEqual([]);
+      act(() => input().props.onFocus());
+      expect(pressables("Save")).toEqual([]);
+      type("ban");
+      await page({ search: search("ban", onChange), main: SAVE });
+      expect(pressables("Save")).toEqual([]);
+      onChange.mockClear();
+      act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
+      expect(onChange.mock.calls).toEqual([[""]]);
+      expect(input().props.value).toBe("");
+      expect(Keyboard.dismiss).toHaveBeenCalled();
+      act(() => input().props.onBlur());
+      expect(pressables("Save")).toHaveLength(1);
+      expect(pressables(CONTROL_WORDS.clearSearch)).toEqual([]);
+    });
+
+    it("keeps the button away while it holds words, the keyboard down", async () => {
+      await page({ search: search("ban"), main: SAVE });
+      expect(pressables("Save")).toEqual([]);
+      expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(1);
+    });
+
+    it("is emptied by Android's back first, which then leaves the page", async () => {
+      const back = androidBack();
+      const onChange = vi.fn();
+      await page({ search: search("", onChange) });
+      expect(back.press()).toBe(false);
+      act(() => input().props.onFocus());
+      type("ban");
+      onChange.mockClear();
+      expect(back.press()).toBe(true);
+      expect(onChange.mock.calls).toEqual([[""]]);
+      act(() => input().props.onBlur());
+      expect(back.press()).toBe(false);
+    });
+
+    it("starts another screen's with that screen's own words", async () => {
+      await page({ search: search("") });
+      type("ban");
+      await page({ search: search(""), screen: "photos" });
+      expect(input().props.value).toBe("");
+    });
+  });
+
+  it("rides on the keyboard, a step over it, and comes back down", async () => {
+    const keyboard = phoneKeyboard();
+    await page({ leave: CANCEL, main: SAVE });
+    expect(lifted()).toBeCloseTo(0);
+    await keyboard.up(300);
+    expect(lifted()).toBe(300 + space[2] - size.floatingBarFoot);
+    await keyboard.down();
+    expect(lifted()).toBeCloseTo(0);
+  });
+
+  it("stays where it is for the keyboard on a tab", async () => {
+    const keyboard = phoneKeyboard();
+    await page({ leave: null });
+    await keyboard.up(300);
+    expect(lifted()).toBeCloseTo(0);
+  });
+
+  it("stays where it is for a sheet's keyboard", async () => {
+    const keyboard = phoneKeyboard();
+    const withSheet = (open: boolean) =>
+      draw(
+        <>
+          <Bar
+            line={{ words: ["Search"], label: "Search", onPress: onLine }}
+            main={null}
+            places={PLACES}
+            current="calendar"
+            onPlace={vi.fn()}
+            folded={false}
+            onUnfold={vi.fn()}
+            leave={LEAVE}
+          />
+          {open ? (
+            <Layer onBack={vi.fn()}>
+              <Text>A sheet</Text>
+            </Layer>
+          ) : null}
+        </>,
+      );
+    await withSheet(true);
+    await keyboard.up(300);
+    expect(lifted()).toBeCloseTo(0);
+    await keyboard.down();
+    await withSheet(false);
+    await keyboard.up(300);
+    expect(lifted()).toBeGreaterThan(0);
+  });
+
+  it("only changes for someone who asked for less motion", async () => {
+    let opened = false;
+    const moves = await movesWithLessMotion(async () => {
+      opened = !opened;
+      await page(
+        opened ? { leave: CANCEL, main: SAVE } : { leave: null, main: null },
+      );
+    });
+    expect(moves).toBe(0);
+    await page({ leave: CANCEL, main: SAVE });
+    expect(box("bar").height).toBe(size.barRow);
+    expect(
+      tree!.root.findAll((node) => node.props.entering !== undefined),
+    ).toEqual([]);
+  });
+
+  it("names Back, Cancel, each choice and the button for the record", async () => {
+    const names = () =>
+      pressNames(tree!.root).filter((name) => !name.endsWith(" tab"));
+    await page({
+      options: [{ ...SEND_BACK, track: "event: send back" }],
+      main: { ...SAVE, label: "Approve 3", track: "event: approve" },
+    });
+    expect(names()).toEqual(["Back", "event: send back", "event: approve"]);
+    await page({ leave: CANCEL });
+    expect(names()).toEqual(["Cancel"]);
+    await page({ leave: CANCEL, fact: { title: "38 of 50 here" } });
+    expect(names()).toEqual(["Cancel"]);
+  });
+});
+
+describe("what a page asks of the bar", () => {
+  let draws = 0;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    draws = 0;
+  });
+  const host = (children: React.ReactNode) =>
+    draw(
+      <BarHost
+        draw={(bar) => {
+          draws += 1;
+          return (
+            <Bar
+              {...bar}
+              line={{ words: ["Search"], label: "Search", onPress: vi.fn() }}
+              places={PLACES}
+              current={bar.place}
+              onPlace={bar.toPlace}
+            />
+          );
+        }}
+      >
+        {children}
+      </BarHost>,
+    );
+  const opened = (bar: BarAsks = {}, key = "page") => (
+    <BarPlaceContext key={key} value={OPENED}>
+      <BarTeller bar={bar} />
+    </BarPlaceContext>
+  );
+  const SEARCH: BarSearch = {
+    value: "",
+    onChange: vi.fn(),
+    placeholder: "Search messages",
+  };
+
+  it("has Back without asking, which goes back", async () => {
+    await host(opened());
+    act(() => pressable(CONTROL_WORDS.back).props.onPress());
+    expect(vi.mocked(useRouter)().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("says where Back goes when the page knows", async () => {
+    await host(opened({ backTo: "Calendar" }));
+    expect(pressables("Back to Calendar")).toHaveLength(1);
+  });
+
+  it.each([
+    ["Back", "onBack", CONTROL_WORDS.back],
+    ["Cancel", "onCancel", CONTROL_WORDS.cancel],
+  ] as const)("runs the page's newest %s", async (_, does, label) => {
+    const before = vi.fn();
+    const after = vi.fn();
+    await host(opened({ [does]: before }));
+    const drawn = draws;
+    await host(opened({ [does]: after }));
+    // Nothing new was told: only the test's own second draw.
+    expect(draws).toBe(drawn + 1);
+    act(() => pressable(label).props.onPress());
+    expect(before).not.toHaveBeenCalled();
+    expect(after).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(useRouter)().back).not.toHaveBeenCalled();
+  });
+
+  it("runs the newest of its choices and its search", async () => {
+    const before = vi.fn();
+    const pick = vi.fn();
+    const find = vi.fn();
+    const more = (onPress: () => void) =>
+      ({ label: "More time", symbol: "undo", onPress }) as const;
+    await host(opened({ options: [more(before)] }));
+    await host(opened({ options: [more(pick)] }));
+    act(() => pressable("More time").props.onPress());
+    await host(opened({ search: { ...SEARCH, onChange: before } }));
+    await host(opened({ search: { ...SEARCH, onChange: find } }));
+    act(() => input().props.onChangeText("b"));
+    expect(before).not.toHaveBeenCalled();
+    expect(pick).toHaveBeenCalledTimes(1);
+    expect(find.mock.calls).toEqual([["b"]]);
+  });
+
+  it("draws what it holds again without the bar drawing again", async () => {
+    let level: (words: string) => void = () => {};
+    function Recording() {
+      const [words, setWords] = useState("0:01");
+      level = setWords;
+      return <BarTeller bar={{ holds: <Text>{words}</Text> }} />;
+    }
+    const recording = (
+      <BarPlaceContext value={OPENED}>
+        <Recording />
+      </BarPlaceContext>
+    );
+    await host(recording);
+    const drawn = draws;
+    await act(async () => level("0:02"));
+    expect(
+      tree!.root.findAllByType(Text).map((each) => each.props.children),
+    ).toContain("0:02");
+    expect(draws).toBe(drawn);
+  });
+
+  it("starts the next page's search with that page's own words", async () => {
+    await host(opened({ search: SEARCH }, "members"));
+    act(() => input().props.onChangeText("ban"));
+    await host(opened({ search: SEARCH }, "photos"));
+    expect(input().props.value).toBe("");
+  });
+
+  // A message found by a search opens its conversation, which has no bar.
+  it("lets Android's back leave a screen with no bar opened from a search", async () => {
+    const back = androidBack();
+    await host(opened({ search: SEARCH }));
+    act(() => input().props.onFocus());
+    act(() => input().props.onChangeText("ban"));
+    await host(null);
+    expect(back.press()).toBe(false);
+  });
+
+  it("puts the keyboard away as a screen with no bar opens from a search", async () => {
+    await host(opened({ search: SEARCH }));
+    act(() => input().props.onFocus());
+    await host(null);
+    const left = tree!.root.findAllByType(TextInput).length === 0;
+    expect(left || vi.mocked(Keyboard.dismiss).mock.calls.length > 0).toBe(
+      true,
+    );
+  });
+
+  it("is drawn in place where no bar is over the page", async () => {
+    const cancel = vi.fn();
+    await draw(<BarTeller bar={{ onCancel: cancel }} />);
+    act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 });
 

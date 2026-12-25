@@ -61,13 +61,9 @@ export function AccountScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={settingsPageById("account").title}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={settingsPageById("account").title} />}
     >
       <View style={styles.groups}>
         <SignInGroup />

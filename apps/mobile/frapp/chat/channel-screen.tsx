@@ -102,7 +102,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Header, TitleMark } from "../ui/header";
+import { FloatingHeader, TitleMark } from "../ui/floating-header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
@@ -281,9 +281,7 @@ export function ChannelScreen({
   return (
     <ConversationFrame
       header={
-        <Header
-          floating
-          lead="back"
+        <FloatingHeader
           backTo={backTo}
           title={name}
           thing={name || undefined}

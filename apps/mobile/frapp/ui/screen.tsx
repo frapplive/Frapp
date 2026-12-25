@@ -23,9 +23,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
-import type { BarMain } from "./bar";
-import { useFloatingBarBottom, useFloatingBarRoom } from "./bar-foot";
-import { BarPlaceContext, BarTeller, useBarScroll } from "./bar-host";
+import { useFloatingBarRoom } from "./bar-foot";
+import { BarTeller, useBarScroll, useBarTab } from "./bar-host";
+import type { BarAsks } from "./bar-asks";
+import { useClearOfBar } from "./clear-of-bar";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Wash } from "./wash";
 
@@ -157,13 +158,14 @@ function useKeptPlace(
 type ScreenProps = {
   /** The screen's `Header`. */
   header?: ReactNode;
-  /** The screen's `ActionBar`, floating at its foot. */
-  bar?: ReactNode;
-  /** On a tab's own screen: the button the bar holds for it (`BarHost`). */
-  main?: BarMain | null;
   /**
-   * The header's buttons float over the content, which scrolls under them:
-   * a record's page, whose title is its first line of content (R3Phones).
+   * What the phone's one bar holds for it (`BarAsks`): its main button, its
+   * search, Cancel. An opened page has its way back without asking.
+   */
+  bar?: BarAsks;
+  /**
+   * The header floats over the content, which scrolls under it: a record's
+   * page, whose title is its first line of content (R3Phones).
    * Otherwise the content starts under the header.
    */
   headerFloats?: boolean;
@@ -188,9 +190,9 @@ type ScreenProps = {
    */
   keep?: string;
   /**
-   * Short content still reaches the screen's foot, down to where a floating
-   * bar would stand: a thread whose composer waits there, as a conversation's
-   * does (a prospect's, R14Phones). For a screen that floats no `bar`.
+   * Short content still reaches the screen's foot, down to the bar: a
+   * thread whose composer waits there, as a conversation's does (a
+   * prospect's, R14Phones).
    */
   fills?: boolean;
   /** Drawn over the content, outside its scroll view: it never moves a row. */
@@ -206,11 +208,14 @@ type ScreenProps = {
   children: ReactNode;
 };
 
+/** A page with nothing to do but read and go back. */
+const NOTHING: BarAsks = {};
+
 /**
  * One phone screen in the new Frapp: the ground, Frapp's wash at the top,
  * the header inside the safe area, the content scrolling, and room at the
- * foot for whichever bar floats there (the phone's one bar on a tab's own
- * screen, or the screen's own action bar).
+ * foot for the phone's one bar, at two rows on a tab's own screen and one on
+ * a page opened from there.
  *
  * It is also where Android's glass gets something to blur: with
  * `ANDROID_GLASS_BLURS` on, the content is the blur's target, and the
@@ -219,8 +224,7 @@ type ScreenProps = {
  */
 export function Screen({
   header,
-  bar,
-  main = null,
+  bar = NOTHING,
   headerFloats = false,
   bleed = false,
   scrollRef,
@@ -233,10 +237,9 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const notice = useContext(ScreenNoticeContext);
-  const isPlace = useContext(BarPlaceContext) !== null;
+  const isPlace = useBarTab() !== null;
   const barRoom = useFloatingBarRoom(isPlace);
   const barScroll = useBarScroll();
-  const foot = useFloatingBarBottom();
   const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
@@ -259,7 +262,10 @@ export function Screen({
     }
   };
   const followed =
-    onScroll !== undefined || keep !== undefined || barScroll !== null;
+    onScroll !== undefined ||
+    keep !== undefined ||
+    barScroll !== null ||
+    !isPlace;
   const report = followed
     ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const { contentOffset, layoutMeasurement, contentSize } =
@@ -274,6 +280,7 @@ export function Screen({
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
+  const onFieldFocus = useClearOfBar(scroller, inner, at, !isPlace);
   const scrollToView = useCallback((node: View | null) => {
     const list = scroller.current;
     if (!node || !list || !inner.current) return;
@@ -297,14 +304,14 @@ export function Screen({
       onContentSizeChange={
         followed ? (_width, height) => tell({ content: height }) : undefined
       }
+      onFocus={onFieldFocus}
       onScrollBeginDrag={keep === undefined ? undefined : kept.letGo}
       scrollEventThrottle={followed ? 16 : undefined}
       style={styles.fill}
       contentContainerStyle={[
         styles.content,
-        fills
-          ? [styles.fills, { paddingBottom: foot }]
-          : { paddingBottom: barRoom },
+        fills && styles.fills,
+        { paddingBottom: barRoom },
         headerFloats &&
           (bleed
             ? styles.bleed
@@ -376,8 +383,7 @@ export function Screen({
             {overlay}
           </BlurTarget>
           {headerFloats ? head : null}
-          {bar}
-          <BarTeller main={main} />
+          <BarTeller bar={bar} />
         </View>
       </GlassBackdrop>
     </MainActionPlace>

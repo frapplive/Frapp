@@ -189,16 +189,11 @@ export function CouncilFormScreen() {
 
   return (
     <Screen
+      bar={{ backTo: COUNCIL_RECRUITMENT_WORDS.title }}
+
       refreshable
       keep="council-recruitment:form"
-      header={
-        <Header
-          lead="back"
-          title={WORDS.title}
-          backTo={COUNCIL_RECRUITMENT_WORDS.title}
-          more={more}
-        />
-      }
+      header={<Header title={WORDS.title} more={more} />}
     >
       <CouncilNotice />
       <View style={styles.strips}>

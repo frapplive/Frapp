@@ -89,14 +89,10 @@ export function ChapterPage() {
 
   return (
     <Screen
+      bar={{ backTo: SHELL_WORDS.chat }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_WORDS.chat}
-          thing={chapter?.name ?? undefined}
-        />
-      }
+      header={<Header thing={chapter?.name ?? undefined} />}
     >
       <View style={styles.head}>
         <ChapterMark

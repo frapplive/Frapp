@@ -11,18 +11,15 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
  * The new Frapp on its way (3H, #7693; board P3HPhoneLoading): while the
  * preview switch or the gate's reads have not answered, the screen is the
  * still shape of rows, never a blank ground or a spinner. A screen
- * that knows its name passes it, so its header is drawn at once,
- * and one that was pushed keeps its way back.
+ * that knows its name passes it, so its header is drawn at once.
  */
 export function LoadingScreen({
   title,
-  back = false,
   views,
   headerFloats = false,
   children,
 }: {
   title?: string;
-  back?: boolean;
   /** The header's own row of lists or tabs, on its way. */
   views?: ReactNode;
   /** The screen it becomes floats its header, so its content starts under it. */
@@ -36,9 +33,7 @@ export function LoadingScreen({
       headerFloats={headerFloats}
       // With no name yet its place is kept, so the rows start where the
       // screen's own will, and not behind the clock.
-      header={
-        <Header title={title} lead={back ? "back" : "none"} views={views} />
-      }
+      header={<Header title={title} views={views} />}
     >
       {children ?? <RowsBars title={title} />}
     </Screen>

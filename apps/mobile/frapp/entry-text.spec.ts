@@ -218,6 +218,7 @@ describe("every field in the new tree", () => {
       "chat/composer-field.tsx",
       "minutes/minutes-editor.tsx",
       "tasks/task-form-screen.tsx",
+      "ui/bar-middle.tsx",
       "ui/bar-panel.tsx",
       "ui/bullet-box.tsx",
       "ui/field.tsx",

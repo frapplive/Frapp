@@ -251,9 +251,8 @@ export function CalendarScreen({
 
   return (
     <Screen
-      refreshable
-      main={
-        make
+      bar={{
+        main: make
           ? {
               label: newThingLabel(make.thing),
               track: make.track,
@@ -261,8 +260,10 @@ export function CalendarScreen({
               unmet: hold.hold,
               onPress: () => make.open(),
             }
-          : null
-      }
+          : null,
+      }}
+
+      refreshable
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}

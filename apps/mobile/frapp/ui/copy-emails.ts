@@ -6,22 +6,20 @@ import {
 } from "@repo/hooks/copy-emails";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import { useCopying } from "./copy";
-import { IconButton } from "./button";
+import type { BarMain } from "./bar-main";
 import { errorToast, toast } from "./toast";
 
 /**
  * Copy emails: the address of everyone the page shows, filters and search
- * included. Alumni's one header action (#8922), and a council's Officers'
- * (#8921). The copy symbol, since the words would cut the title on a small phone and an
+ * included, or `null` when nobody has one. Alumni's one action in the bar
+ * (#8922), and a council's Officers' (#8921). The copy symbol, since an
  * envelope would promise writing one. It turns into a check, and the toast
  * says how many and who was left out. Web's twin: `apps/web/frapp/ui/copy-emails-button.tsx`.
  */
-export function CopyEmailsButton({
-  emails,
-}: {
+export function useCopyEmails(
   /** `coming` while who the page shows is still being read. */
-  emails: EmailsToCopy & { coming: boolean };
-}) {
+  emails: EmailsToCopy & { coming: boolean },
+): BarMain | null {
   const copying = useCopying();
   const copied = copying.shownFor(emails.text) === "copied";
   const copy = async () => {
@@ -41,14 +39,12 @@ export function CopyEmailsButton({
       });
     }
   };
-  return (
-    <IconButton
-      surface="glass"
-      symbol={copied ? "check" : "copy"}
-      label={copied ? COPY_STATE_WORDS.copied : WORDS.copy}
-      track={WORDS.copy}
-      disabled={emails.coming || emails.count === 0}
-      onPress={() => void copy()}
-    />
-  );
+  if (!emails.coming && emails.count === 0) return null;
+  return {
+    symbol: copied ? "check" : "copy",
+    label: copied ? COPY_STATE_WORDS.copied : WORDS.copy,
+    track: WORDS.copy,
+    pending: emails.coming,
+    onPress: () => void copy(),
+  };
 }

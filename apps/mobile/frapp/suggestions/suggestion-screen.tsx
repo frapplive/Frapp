@@ -28,7 +28,7 @@ import {
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { Header } from "../ui/header";
+import { FloatingHeader } from "../ui/floating-header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "../ui/progress";
 import { PullToRefresh } from "../ui/pull-to-refresh";
@@ -171,9 +171,7 @@ export function SuggestionScreen({
     <>
       <ConversationFrame
         header={
-          <Header
-            floating
-            lead="back"
+          <FloatingHeader
             backTo={WORDS.title}
             title={WORDS.one}
             more={card ? menus.cardMenu(card) : undefined}

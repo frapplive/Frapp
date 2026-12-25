@@ -63,7 +63,7 @@ import {
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
-import { Header } from "../ui/header";
+import { FloatingHeader } from "../ui/floating-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
@@ -120,9 +120,7 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
     return (
       <ConversationFrame
         header={
-          <Header
-            floating
-            lead="back"
+          <FloatingHeader
             title={ASK_COPY.name}
             titleMark={<FrappIntelligenceMark size="body" />}
           />
@@ -311,9 +309,7 @@ function AskThread({ threadKey }: { threadKey: string }) {
         <View style={[styles.screen, form ? styles.hidden : null]}>
           <ConversationFrame
             header={
-              <Header
-                floating
-                lead="back"
+              <FloatingHeader
                 title={ASK_COPY.name}
                 titleMark={<FrappIntelligenceMark size="body" />}
                 titleLine={title ?? undefined}

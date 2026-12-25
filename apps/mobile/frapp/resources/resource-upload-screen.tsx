@@ -65,9 +65,8 @@ export function ResourceUploadScreen({
   if (!data.folderRows) {
     return (
       <Screen
-        header={
-          <Header lead="close" title={UPLOAD_WORDS.title} onLead={onClose} />
-        }
+        bar={{ onCancel: onClose }}
+        header={<Header title={UPLOAD_WORDS.title} />}
       >
         <Skeleton label={RESOURCES_WORDS.loading}>
           <SkeletonRow lead="thing" size="large" />
@@ -167,25 +166,23 @@ function UploadForm({
 
   return (
     <Screen
+      bar={{
+        onCancel: onClose,
+        main: {
+          track: "resource-upload-screen: done",
+          label: queue.summary.button,
+          unmet: queue.summary.unmet,
+          pending: queue.sending,
+          onPress: () => {
+            if (queue.summary.finished) onClose();
+            else void send();
+          },
+        },
+      }}
       header={
         <Header
-          lead="close"
           title={
             folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title
-          }
-          onLead={onClose}
-          action={
-            <Button
-              track="resource-upload-screen: done"
-              variant="main"
-              label={queue.summary.button}
-              unmet={queue.summary.unmet}
-              pending={queue.sending}
-              onPress={() => {
-                if (queue.summary.finished) onClose();
-                else void send();
-              }}
-            />
           }
         />
       }

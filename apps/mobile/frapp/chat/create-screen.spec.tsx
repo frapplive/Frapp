@@ -227,6 +227,7 @@ import {
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import {
   COMPOSER_CARD_WORDS,
+  CONTROL_WORDS,
   CREATE_CARD_WORDS,
   UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
@@ -381,7 +382,7 @@ describe("New poll on the phone", () => {
     expect(state.post).not.toHaveBeenCalled();
   });
 
-  it("keeps Edit poll's changes when it is left, and drops them with its X", async () => {
+  it("keeps Edit poll's changes when it is left, and drops them on Cancel", async () => {
     await draw();
     await fill();
     await press(COMPOSER_CARD_WORDS.addToMessage);
@@ -397,7 +398,7 @@ describe("New poll on the phone", () => {
     ).toBeUndefined();
     // The new form's own draft is untouched by them.
     expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
-    await press(`Close ${COMPOSER_CARD_WORDS.editTitle.poll}`);
+    await press(CONTROL_WORDS.cancel);
     await press(UNSAVED_CHANGES_WORDS.discard);
     act(() => tree?.unmount());
     await draw();
@@ -457,9 +458,9 @@ describe("New poll on the phone", () => {
     expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
   });
 
-  it("asks before the X throws work away, and leaves at once with none", async () => {
+  it("asks before Cancel throws work away, and leaves at once with none", async () => {
     await draw();
-    await press(`Close ${CREATE_CARD_WORDS.pollTitle}`);
+    await press(CONTROL_WORDS.cancel);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
 
     vi.clearAllMocks();
@@ -467,7 +468,7 @@ describe("New poll on the phone", () => {
     act(() => tree?.unmount());
     await draw();
     await type(CREATE_CARD_WORDS.question, "wings or pizza");
-    await press(`Close ${CREATE_CARD_WORDS.pollTitle}`);
+    await press(CONTROL_WORDS.cancel);
     expect(useRouter().back).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
     await press(UNSAVED_CHANGES_WORDS.discard);
@@ -478,7 +479,7 @@ describe("New poll on the phone", () => {
   it("keeps the work on Keep editing", async () => {
     await draw();
     await type(CREATE_CARD_WORDS.question, "wings or pizza");
-    await press(`Close ${CREATE_CARD_WORDS.pollTitle}`);
+    await press(CONTROL_WORDS.cancel);
     await press(UNSAVED_CHANGES_WORDS.keep);
     expect(useRouter().back).not.toHaveBeenCalled();
     expect(field(CREATE_CARD_WORDS.question).props.value).toBe(

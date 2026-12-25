@@ -26,6 +26,8 @@ function files(dir: string): string[] {
 const NOT_A_SCREEN: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
   "ui/button.tsx": "a pressed button's pending state",
+  "ui/bar-main.tsx": "the bar's button in flight",
+  "ui/bar-middle.tsx": "the bar's quiet choice in flight",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/away-card.tsx":

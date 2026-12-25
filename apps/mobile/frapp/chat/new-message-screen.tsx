@@ -28,7 +28,7 @@ import { scrollbar, size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { ToField } from "../ui/to-field";
 import { Face } from "../ui/face";
-import { Header, TitleMark } from "../ui/header";
+import { FloatingHeader, TitleMark } from "../ui/floating-header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
@@ -118,9 +118,7 @@ export function NewMessageScreen() {
   return (
     <ConversationFrame
       header={
-        <Header
-          floating
-          lead="back"
+        <FloatingHeader
           title={NEW_MESSAGE_TITLE}
           titleIcon={<TitleMark symbol="compose" />}
         />

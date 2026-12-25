@@ -438,7 +438,13 @@ describe("the phone's shell", () => {
       <ShellBar
         place={place}
         toPlace={toPlace}
+        screen="s1"
+        leave={null}
         main={null}
+        search={null}
+        fact={null}
+        options={[]}
+        holds={null}
         away={away}
         folded={folded}
         onUnfold={vi.fn()}
@@ -700,9 +706,9 @@ describe("the phone's shell", () => {
       state.chapter = { ...state.chapter, kind: "council" };
       await draw(<ChapterPage />);
       expect(labels("button").slice(0, 3)).toEqual([
-        "Back to Chat",
         "Calendar",
         "Chapters",
+        "Directory",
       ]);
       await press("Chapters");
       expect(vi.mocked(router.push).mock.calls).toEqual([
@@ -713,13 +719,14 @@ describe("the phone's shell", () => {
     it("lists the chapter's places this member has, in the boards' order", async () => {
       await draw(<ChapterPage />);
       expect(labels("button")).toEqual([
-        "Back to Chat",
         "Directory",
         "Resources",
         "Recruitment",
         "Photos",
         "Chapter settings",
         "Start a council",
+        // The bar's, at the foot.
+        "Back to Chat",
       ]);
       await press("Recruitment");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/recruitment"]]);
@@ -737,10 +744,11 @@ describe("the phone's shell", () => {
       await draw(<ChapterPage />);
       // Photos has no module: every member has the chapter's albums.
       expect(labels("button")).toEqual([
-        "Back to Chat",
         "Directory",
         "Photos",
         "Start a council",
+        // The bar's, at the foot.
+        "Back to Chat",
       ]);
       await press("Start a council");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/start-council"]]);

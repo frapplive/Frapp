@@ -23,7 +23,7 @@ import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -197,19 +197,20 @@ export function NotificationsScreen() {
 
   return (
     <Screen
+      bar={{
+        backTo: SHELL_WORDS.chat,
+        main: list.readAllOff
+          ? null
+          : {
+              label: NOTIFICATIONS_WORDS.markAllRead,
+              symbol: "readAll",
+              onPress: list.readAll,
+            },
+      }}
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={SHELL_WORDS.chat}
           title={NOTIFICATIONS_WORDS.title}
-          action={
-            <LinkButton
-              label={NOTIFICATIONS_WORDS.markAllRead}
-              disabled={list.readAllOff}
-              onPress={list.readAll}
-            />
-          }
           views={
             <ViewSwitch
               label={NOTIFICATIONS_WORDS.title}

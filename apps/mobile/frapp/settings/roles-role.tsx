@@ -100,16 +100,7 @@ export function RoleScreen({ roleId }: { roleId: string | undefined }) {
   const role = data.roles.find((candidate) => candidate.id === roleId) ?? null;
   const state = rolesViewState(data, "roles", role !== null);
   if (state !== "ready" || !role) {
-    return (
-      <ScreenFallback
-        state={state}
-        data={data}
-        header={
-          <Header lead="back" backTo={ROLES_PAGE_WORDS.title} thing="role" />
-        }
-        what="role"
-      />
-    );
+    return <ScreenFallback state={state} data={data} what="role" />;
   }
   return <RoleBody key={role.id} data={data} role={role} />;
 }
@@ -127,14 +118,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={ROLES_PAGE_WORDS.title}
-          title={role.name}
-          more={menuEntries(view.menu)}
-        />
-      }
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+      header={<Header title={role.name} more={menuEntries(view.menu)} />}
     >
       <View style={rolesStyles.groups}>
         {everyone ? (

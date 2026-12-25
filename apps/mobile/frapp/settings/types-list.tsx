@@ -172,7 +172,7 @@ export function TypesListScreen<T extends ListedType>({
   }
 
   return (
-    <Screen header={<Header lead="back" backTo={backTo} title={words.title} />}>
+    <Screen bar={{ backTo: backTo }} header={<Header title={words.title} />}>
       {body}
       {editing !== null ? (
         <TypeForm

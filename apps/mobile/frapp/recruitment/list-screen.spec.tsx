@@ -254,11 +254,8 @@ describe("Recruitment's list on the phone", () => {
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();
-    // The name has a line of its own, after the buttons (#8866).
-    expect(text().indexOf(RUSH_ADD_PROSPECT.title)).toBeGreaterThan(-1);
-    expect(text().indexOf("Rush")).toBeGreaterThan(
-      text().indexOf(RUSH_ADD_PROSPECT.title),
-    );
+    expect(text()).toContain("Rush");
+    expect(text()).toContain(RUSH_ADD_PROSPECT.title);
     expect(find(`${WORDS.yours}, 2`)).toHaveLength(1);
     expect(find(`${WORDS.everyone}, 4`)).toHaveLength(1);
     // Board is the chair's.
@@ -347,10 +344,9 @@ describe("Recruitment's list on the phone", () => {
     );
   });
 
-  it('opens Sign-ups from the "..." for anyone who can see the list', async () => {
+  it("opens Sign-ups from its button in the header for anyone who can see the list", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
-    await press(/^More for/);
     await press(RUSH_BOARD_WORDS.signups);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
       "/recruitment-signups",
@@ -581,8 +577,9 @@ describe("the chapter's vote on bids (#7674)", () => {
       data: rushPipelineFixture(BID_READY),
     };
   };
-  const menu = async () => {
-    await press(/^More for/);
+  /** What the header offers about a vote, its "..." opened if it has one. */
+  const offered = async () => {
+    if (find(/^More for/).length > 0) await press(/^More for/);
     return find(/vote/i).map((node) => node.props.accessibilityLabel as string);
   };
 
@@ -612,12 +609,12 @@ describe("the chapter's vote on bids (#7674)", () => {
     chair();
     state.entry = entry(CHAIR);
     await draw();
-    expect(await menu()).toHaveLength(0);
+    expect(await offered()).toHaveLength(0);
     act(() => tree!.unmount());
 
     chair();
     await draw();
-    expect(await menu()).toContain(START.title);
+    expect(await offered()).toContain(START.title);
     act(() => tree!.unmount());
 
     await draw();

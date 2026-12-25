@@ -14,7 +14,6 @@ const palette = vi.hoisted(() => ({
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { color } from "@repo/theme/phone";
-import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
 import {
   LongPress,
@@ -75,14 +74,6 @@ describe("what a press feels like", () => {
     expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
       [Haptics.ImpactFeedbackStyle.Light],
     ]);
-  });
-
-  it("the action bar's commit is felt too", async () => {
-    const onPress = vi.fn();
-    await draw(<ActionBar main={{ label: "Take attendance", onPress }} />);
-    act(() => pressable("Take attendance").props.onPress());
-    expect(onPress).toHaveBeenCalledTimes(1);
-    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
   });
 
   it("a quiet button is not a commit, and is not felt", async () => {

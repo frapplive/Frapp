@@ -1,17 +1,13 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
-  Easing,
-  ReduceMotion,
-  type SharedValue,
+  FadeIn,
   useAnimatedStyle,
   useDerivedValue,
-  useSharedValue,
-  withTiming,
 } from "react-native-reanimated";
+import { useKeyboardRoom } from "@/lib/keyboard";
 import {
   color,
-  curve,
   motion,
   opacity,
   radius,
@@ -19,18 +15,28 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { commitHaptic } from "@/lib/haptics";
 import { BAR_TALL, useFloatingBarBottom } from "./bar-foot";
+import { type BarMain, MainButton } from "./bar-main";
+import {
+  type BarFact,
+  type BarLine,
+  type BarOption,
+  type BarSearch,
+  Fact,
+  Line,
+  Option,
+  Round,
+  Search,
+} from "./bar-middle";
+import { BAR_EDGE, useMove } from "./bar-move";
+import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { Glass } from "./glass";
-import { useHoverWord } from "./hover-word";
-import { pressState, pressTag } from "./press-name";
-import { useAccent, useUi } from "./provider";
+import { useScreenTaken } from "./layer";
+import { pressTag } from "./press-name";
+import { useUi } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
-
-/** How far the bar's words grow with the phone's text size: it is one height. */
-export const BAR_WORD_MAX_SCALE = 1.3;
 
 /** How far below the edge the bar waits, so none of its shadow shows. */
 const BAR_SHADOW = space[10];
@@ -52,34 +58,19 @@ export type BarPlace<Key extends string = string> = {
   count?: { value: number; spoken: string };
 };
 
-/** The one thing most visits to a screen come to do. */
-export type BarMain = {
+/** The way out of an opened page, or of changing something. */
+export type BarLeave = {
+  kind: "back" | "cancel";
+  /** What a screen reader hears: "Back to Calendar", "Cancel". */
   label: string;
-  symbol: SymbolName;
+  /** Its recorded name (`press-name.ts`). */
+  track: string;
   onPress: () => void;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
-  track?: string;
-  /** Why it can't be done yet; the button is greyed and a press says so. */
-  unmet?: string | null;
 };
 
 type BarProps<Key extends string> = {
   /** The line that opens the bar. */
-  line: {
-    /**
-     * Its words, the longest first: the first that fit are drawn, and the
-     * last whatever the room. End in `null` where the symbol says it alone.
-     */
-    words: readonly ReactNode[];
-    /** What someone typed and left there, drawn in the words' place. */
-    typed?: string;
-    symbol?: SymbolName;
-    /** What a screen reader hears. */
-    label: string;
-    onPress: () => void;
-    /** A finger has landed on it (`Row`'s `onPressIn`). */
-    onPressIn?: () => void;
-  };
+  line: BarLine;
   main: BarMain | null;
   places: readonly BarPlace<Key>[];
   /** The place the screen in front is. */
@@ -93,15 +84,36 @@ type BarProps<Key extends string> = {
    */
   folded: boolean;
   onUnfold: () => void;
+  /** An opened page is in front: one row, with this first and no places. */
+  leave?: BarLeave | null;
+  /** In the line's place, the first of these a page has. */
+  holds?: ReactNode;
+  search?: BarSearch | null;
+  fact?: BarFact | null;
+  options?: readonly BarOption[];
+  /** The screen in front: another one starts its own search. */
+  screen?: string;
   /** A screen without it is in front: it waits below the screen's edge. */
   away?: boolean;
 };
 
 /**
- * The one bar at the bottom of the phone (#9140): one piece of glass that
- * holds the line to ask or find anything, the screen's own button, and the
- * places. The button takes the chapter's colour, the only thing in the bar
- * that does, so where someone is is marked by the grey lens and white words.
+ * The one bar at the bottom of the phone (#9140), one piece of glass that
+ * takes the shape of where someone is:
+ *
+ * - On a tab: the line to ask or find anything, the screen's own button, and
+ *   the places under them.
+ * - On a page opened from there: Back, the line or the page's own search, and
+ *   its button.
+ * - Answering something: Back, the quiet choices, and the main one. A fact
+ *   about the answer ("38 of 50 here") has the choices' words' room.
+ * - Changing something: Cancel and Save. Beside a fact Cancel is an X.
+ *
+ * The button takes the chapter's colour, the only thing in the bar that
+ * does, so where someone is is marked by the grey lens and white words.
+ *
+ * On an opened page it rides on the keyboard, so Save and Back are never
+ * under it; on a tab the keyboard is only ever the panel's.
  *
  * It is one height at any text size: its words stop growing at 1.3x, as
  * iOS's own tab bar keeps its words one size.
@@ -115,31 +127,62 @@ export function Bar<Key extends string>({
   onPlacePressIn,
   folded,
   onUnfold,
+  leave = null,
+  holds,
+  search = null,
+  fact = null,
+  options = [],
+  screen,
   away = false,
 }: BarProps<Key>) {
+  const { reduceMotion } = useUi();
   const bottom = useFloatingBarBottom();
-  const fold = useMove(folded ? 1 : 0);
+  const page = leave !== null;
+  const one = folded || page;
+  const middle = holds
+    ? "holds"
+    : search
+      ? "search"
+      : fact
+        ? "fact"
+        : options.length > 0
+          ? "options"
+          : leave?.kind === "cancel"
+            ? "cancel"
+            : "line";
+  // The worded Cancel stands where the line does, so nothing leads it.
+  const led = one && middle !== "cancel";
+  const row = useMove(one ? 1 : 0);
+  const leads = useMove(led ? 1 : 0);
+  const short = useMove(folded && !page ? 1 : 0);
   const gone = useMove(away ? 1 : 0);
+  const lift = useKeyboardLift(page && !away);
   const [width, setWidth] = useState(0);
+  const [searching, setSearching] = useState(false);
   const here = places.find((place) => place.key === current);
 
-  const height = useAnimatedStyle(() => ({
-    height: BAR_TALL - size.barPlaces * fold.get(),
-    transform: [{ translateY: (BAR_TALL + bottom + BAR_SHADOW) * gone.get() }],
+  const dock = useAnimatedStyle(() => ({
+    height: BAR_TALL - size.barPlaces * row.get(),
+    transform: [
+      {
+        translateY: (BAR_TALL + bottom + BAR_SHADOW) * gone.get() - lift.get(),
+      },
+    ],
   }));
-  const unfold = useDerivedValue(() => 1 - fold.get());
+  const placed = useDerivedValue(() => 1 - row.get());
+  const unled = useDerivedValue(() => 1 - leads.get());
   const top = useAnimatedStyle(() => ({
-    bottom: size.barPlaces * unfold.get(),
+    bottom: size.barPlaces * placed.get(),
   }));
   const lead = useAnimatedStyle(() => ({
-    width: size.barControl * fold.get(),
+    width: size.barControl * leads.get(),
     // Gone, it takes its gap with it, so the line starts at the bar's edge.
-    marginRight: -BAR_EDGE * unfold.get(),
-    opacity: fold.get(),
+    marginRight: -BAR_EDGE * unled.get(),
+    opacity: leads.get(),
   }));
   const under = useAnimatedStyle(() => ({
-    opacity: unfold.get(),
-    transform: [{ translateY: space[6] * fold.get() }],
+    opacity: 1 - row.get(),
+    transform: [{ translateY: space[6] * row.get() }],
   }));
 
   return (
@@ -150,7 +193,7 @@ export function Bar<Key extends string>({
       style={[styles.dock, { bottom }]}
     >
       <Animated.View
-        style={[styles.bar, height]}
+        style={[styles.bar, dock]}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         testID="bar"
       >
@@ -158,11 +201,20 @@ export function Bar<Key extends string>({
         <Animated.View style={[styles.row, top]}>
           <Animated.View
             style={[styles.lead, lead]}
-            accessibilityElementsHidden={!folded}
-            importantForAccessibility={folded ? "auto" : "no-hide-descendants"}
-            pointerEvents={folded ? "auto" : "none"}
+            accessibilityElementsHidden={!led}
+            importantForAccessibility={led ? "auto" : "no-hide-descendants"}
+            pointerEvents={led ? "auto" : "none"}
           >
-            {here ? (
+            {leave ? (
+              led ? (
+                <Round
+                  symbol={leave.kind === "back" ? "back" : "close"}
+                  label={leave.label}
+                  track={leave.track}
+                  onPress={leave.onPress}
+                />
+              ) : null
+            ) : here ? (
               <Pressable
                 {...pressTag("Show places")}
                 accessibilityRole="button"
@@ -177,39 +229,55 @@ export function Bar<Key extends string>({
               </Pressable>
             ) : null}
           </Animated.View>
-          <Pressable
-            {...pressTag("Bar line")}
-            accessibilityRole="button"
-            accessibilityLabel={line.label}
-            accessibilityValue={line.typed ? { text: line.typed } : undefined}
-            onPress={line.onPress}
-            onPressIn={line.onPressIn}
-            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+          <Animated.View
+            // What someone types in one screen's search isn't the next one's.
+            key={middle === "search" ? `search ${screen}` : middle}
+            entering={
+              reduceMotion
+                ? undefined
+                : FadeIn.duration(motion.standard.duration)
+            }
+            style={styles.middle}
           >
-            {line.symbol ? (
-              <Symbol name={line.symbol} tint={color.textMuted} />
-            ) : null}
-            {line.typed ? (
-              <LineWords typed>{line.typed}</LineWords>
+            {middle === "holds" ? (
+              holds
+            ) : search ? (
+              <Search search={search} away={away} onBusy={setSearching} />
+            ) : middle === "line" ? (
+              <Line line={line} />
+            ) : middle === "cancel" && leave ? (
+              <Option
+                option={{
+                  label: leave.label,
+                  track: leave.track,
+                  onPress: leave.onPress,
+                }}
+              />
             ) : (
-              <FitWords words={line.words} />
+              <>
+                {fact ? <Fact fact={fact} /> : null}
+                {options.map((option) => (
+                  <Option
+                    key={option.track ?? option.label}
+                    option={option}
+                    alone={fact !== null}
+                  />
+                ))}
+              </>
             )}
-          </Pressable>
-          {main ? (
-            <MainButton
-              key={main.label}
-              main={main}
-              fold={fold}
-              most={width * MAIN_SHARE}
-            />
-          ) : null}
+          </Animated.View>
+          <MainButton
+            main={searching ? null : main}
+            fold={short}
+            most={width * MAIN_SHARE}
+          />
         </Animated.View>
         <Animated.View
           style={[styles.places, under]}
           accessibilityRole="tablist"
-          accessibilityElementsHidden={folded}
-          importantForAccessibility={folded ? "no-hide-descendants" : "auto"}
-          pointerEvents={folded ? "none" : "auto"}
+          accessibilityElementsHidden={one}
+          importantForAccessibility={one ? "no-hide-descendants" : "auto"}
+          pointerEvents={one ? "none" : "auto"}
         >
           <Lens
             at={places.findIndex((place) => place.key === current)}
@@ -253,22 +321,25 @@ export function Bar<Key extends string>({
   );
 }
 
-/** A value that follows `to` on the overlay kit's curve; Reduce Motion cuts to it. */
-function useMove(to: number): SharedValue<number> {
-  const { reduceMotion } = useUi();
-  const at = useSharedValue(to);
-  useEffect(() => {
-    at.set(
-      reduceMotion
-        ? to
-        : withTiming(to, {
-            duration: motion.context.duration,
-            easing: Easing.bezier(...curve.settle),
-            reduceMotion: ReduceMotion.Never,
-          }),
-    );
-  }, [at, to, reduceMotion]);
-  return at;
+/**
+ * How far the bar has risen for the keyboard, frame by frame: to a step over
+ * it. A sheet, a dialog or the bar's own panel brings its own keyboard, which
+ * the bar under it has nothing to do with.
+ */
+function useKeyboardLift(rides: boolean) {
+  const { up, height } = useKeyboardRoom();
+  const taken = useScreenTaken();
+  const bottom = useFloatingBarBottom();
+  const [own, setOwn] = useState(false);
+  const [wasUp, setWasUp] = useState(false);
+  if (up !== wasUp) {
+    setWasUp(up);
+    if (up) setOwn(!taken());
+  }
+  const on = rides && own;
+  return useDerivedValue(() =>
+    on ? Math.max(0, height.get() + space[2] - bottom) : 0,
+  );
 }
 
 /** The grey lens under the place someone is in. It slides from one to the next. */
@@ -310,165 +381,6 @@ function PlaceGlyph({ place, on }: { place: BarPlace; on: boolean }) {
   );
 }
 
-/** One line of the bar's words, at the size the whole bar stops growing at. */
-function LineWords({
-  typed = false,
-  children,
-}: {
-  typed?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Text
-      style={[styles.lineWords, typed && styles.typed]}
-      numberOfLines={1}
-      maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-    >
-      {children}
-    </Text>
-  );
-}
-
-/**
- * The first of `words` that fit on one line, so a name is never cut. Unseen
- * copies, free to be as wide as they like, say how much room each needs at
- * the member's text size.
- */
-function FitWords({ words }: { words: readonly ReactNode[] }) {
-  const [room, setRoom] = useState<number | null>(null);
-  const [needs, setNeeds] = useState<Readonly<Record<number, number>>>({});
-  const fitting = words.findIndex(
-    (_, at) => room === null || (needs[at] ?? 0) <= room,
-  );
-  const shown = words[fitting < 0 ? words.length - 1 : fitting];
-  return (
-    <View
-      style={styles.fit}
-      onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
-    >
-      {shown ? <LineWords>{shown}</LineWords> : null}
-      <View
-        style={styles.measure}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        pointerEvents="none"
-      >
-        {words.slice(0, -1).map((each, at) => (
-          <View
-            key={at}
-            style={styles.measured}
-            onLayout={({ nativeEvent }) =>
-              setNeeds((before) => ({
-                ...before,
-                [at]: nativeEvent.layout.width,
-              }))
-            }
-          >
-            <LineWords>{each}</LineWords>
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-/**
- * The screen's own button, as wide as its words, down to its symbol alone
- * when the bar folds.
- */
-function MainButton({
-  main,
-  fold,
-  most,
-}: {
-  main: BarMain;
-  fold: SharedValue<number>;
-  /** The widest it gets. */
-  most: number;
-}) {
-  const accent = useAccent();
-  const { anchor, show: say, node: reason } = useHoverWord();
-  const [words, setWords] = useState<number | null>(null);
-  const natural =
-    words === null
-      ? null
-      : Math.min(
-          MAIN_LEAD + size.icon + space[2] + words + space[4],
-          most > 0 ? most : Infinity,
-        );
-  const wide = useAnimatedStyle(() =>
-    natural === null
-      ? {}
-      : { width: natural + (size.barControl - natural) * fold.get() },
-  );
-  const fade = useAnimatedStyle(() => ({ opacity: 1 - fold.get() }));
-  const unmet = main.unmet ?? null;
-  const held = unmet !== null;
-  const ink = held ? color.textFaint : accent.onPrimary;
-  return (
-    <View ref={anchor} collapsable={false}>
-      <Animated.View style={[styles.mainFrame, wide]}>
-        <Pressable
-          {...pressTag(main.track ?? main.label, pressState(held, false))}
-          accessibilityRole="button"
-          accessibilityLabel={main.label}
-          accessibilityHint={unmet ?? undefined}
-          accessibilityState={{ disabled: held }}
-          onPress={() => {
-            if (unmet !== null) {
-              say(unmet);
-              return;
-            }
-            commitHaptic();
-            main.onPress();
-          }}
-          style={({ pressed }) => [
-            styles.main,
-            held
-              ? styles.mainHeld
-              : { backgroundColor: pressed ? accent.hover : accent.primary },
-          ]}
-        >
-          <Symbol name={main.symbol} tint={ink} />
-          <Animated.View style={[styles.mainWords, fade]}>
-            <Text
-              numberOfLines={1}
-              maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-              style={[styles.mainWord, { color: ink }]}
-            >
-              {main.label}
-            </Text>
-          </Animated.View>
-        </Pressable>
-        <View style={styles.measure} pointerEvents="none">
-          <Text
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-            style={[styles.mainWord, styles.measured]}
-            onLayout={(event) =>
-              setWords(Math.ceil(event.nativeEvent.layout.width))
-            }
-          >
-            {main.label}
-          </Text>
-        </View>
-      </Animated.View>
-      {reason}
-    </View>
-  );
-}
-
-/** Before the button's symbol: what centres it alone in a round button. */
-const MAIN_LEAD = (size.barControl - size.icon) / 2;
-
-/** Wider than any of the bar's words get, so they are measured unwrapped. */
-const MEASURE_ROOM = 1000;
-
-/** The bar's own margin round a control in its first row. */
-const BAR_EDGE = (size.barRow - size.barControl) / 2;
-
 const styles = StyleSheet.create({
   dock: {
     position: "absolute",
@@ -487,7 +399,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: BAR_EDGE,
     gap: BAR_EDGE,
   },
-  lead: { height: size.barControl },
+  lead: { height: size.barControl, overflow: "hidden" },
+  middle: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: BAR_EDGE,
+  },
   here: {
     width: size.barControl,
     height: size.barControl,
@@ -496,40 +414,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     backgroundColor: color.fillControl,
   },
-  line: {
-    flex: 1,
-    height: size.barControl,
-    borderRadius: radius.full,
-    backgroundColor: color.barWell,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingHorizontal: size.controlInset,
-  },
-  lineWords: { ...text("label"), color: color.textMuted },
-  typed: { flex: 1, color: color.text },
   pressed: { opacity: opacity.pressed },
-  fit: { flex: 1, overflow: "hidden" },
-  measure: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    width: MEASURE_ROOM,
-    opacity: opacity.hidden,
-  },
-  measured: { alignSelf: "flex-start" },
-  mainFrame: { height: size.barControl, overflow: "hidden" },
-  main: {
-    height: size.barControl,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingLeft: MAIN_LEAD,
-    borderRadius: radius.full,
-  },
-  mainHeld: { backgroundColor: color.fillControl },
-  mainWords: { flex: 1 },
-  mainWord: { ...text("body", "semibold") },
   places: {
     position: "absolute",
     left: 0,

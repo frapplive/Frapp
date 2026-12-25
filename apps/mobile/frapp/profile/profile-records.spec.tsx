@@ -488,8 +488,11 @@ describe("who may log and withdraw", () => {
     expect(text()).not.toContain("Log it again");
     act(() => tree!.unmount());
     await draw(<ServiceEntryScreen entryId="wait" />);
-    await press("More for Service entry");
-    expect(menuLabels()).toEqual(["View proof"]);
+    // View proof is all there is, so it is a button and there is no menu.
+    expect(() => find("More for Service entry")).toThrow();
+    expect(find("View proof")).toBeTruthy();
+    expect(text()).not.toContain("Withdraw");
+    expect(() => find("Withdraw")).toThrow();
   });
 
   it("an approver without service:log may still withdraw a waiting entry", async () => {

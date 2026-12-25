@@ -6,7 +6,6 @@ import {
   View,
 } from "react-native";
 import type { BrandMarkName } from "@repo/hooks";
-import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "@repo/theme/phone";
@@ -236,29 +235,6 @@ export function Button({
       </Pressable>
       {reason}
     </View>
-  );
-}
-
-/**
- * The one create control: the white main button, worded "New
- * <thing>", the same on every page and on both apps. A page whose main
- * action isn't "New" uses a main `Button` that names the thing.
- */
-export function NewButton({
-  thing,
-  ...props
-}: Omit<ButtonProps, "variant" | "label"> & {
-  /** What it makes, in lower case: "event", "task", "folder". */
-  thing: string;
-}) {
-  // Its name is fixed wording whenever `thing` is (the coverage spec checks).
-  return (
-    <Button
-      variant="main"
-      label={newThingLabel(thing)}
-      {...props}
-      track={props.track ?? newThingLabel(thing)}
-    />
   );
 }
 

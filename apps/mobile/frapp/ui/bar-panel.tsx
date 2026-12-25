@@ -33,7 +33,7 @@ import {
   space,
 } from "@repo/theme/phone";
 import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
-import { BAR_WORD_MAX_SCALE } from "./bar";
+import { BAR_WORD_MAX_SCALE } from "./bar-words";
 import { useFloatingBarBottom } from "./bar-foot";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
