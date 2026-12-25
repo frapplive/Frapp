@@ -544,7 +544,7 @@ A page, a list or a section with nothing in it yet: a picture of its own, one li
 - Someone who can't add gets the picture and the line, with no button and no +.
 - Pictures, lines and buttons are one table for both apps, `EMPTY_PLACES` ([`empty-places.ts`](../../../packages/validation/src/empty-places.ts)); the drawings are `EMPTY_ART` in `@repo/theme/empty-art`. A new place is a new entry, never a one-off in a screen. How its line reads: [`writing.md` § Empty state pattern](writing.md#4-empty-state-pattern).
 - An entry marked `row` is one row of a settings list or a section, inside a `Group`. Every other entry fills its page.
-- The header's white button steps aside while the page shows its own, and comes back with the first item. A phone header's round + stays.
+- The header's white button steps aside while the page shows its own, and comes back with the first item. On web it leaves its room behind, so the views beside it don't slide as the page loads, except in a tight header, where the title takes it. A phone header's round + stays.
 - A search or a filter on a page that matched nothing is `NothingFound`: the flashlight, what was typed, and the way back.
 - The missing piece drops in the first time a picture is seen, then holds still, and never moves with reduced motion.
 

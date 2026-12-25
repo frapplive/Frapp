@@ -72,6 +72,8 @@ describe("the page's one main button", () => {
       page(<EmptyPlace place="photos" onAdd={vi.fn()} />),
     );
     expect(buttons()).toHaveLength(1);
+    // The header's keeps its room unseen, so nothing beside it slides.
+    expect(screen.getAllByText(photos.add)).toHaveLength(2);
     rerender(page(<p>Formal</p>));
     expect(buttons()).toHaveLength(1);
   });

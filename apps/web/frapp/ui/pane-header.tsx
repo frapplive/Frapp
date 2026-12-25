@@ -346,8 +346,11 @@ export function PaneHeader({
 }) {
   const { ref, fold, narrow, width, side, foldsSlots } = useFold<HTMLElement>();
   const tight = fold === "tight";
-  // An empty page's own button is the one main action while it shows.
-  const action = useMainActionTaken() ? undefined : pageAction;
+  // An empty page's own button is the one main action while it shows. The
+  // header's keeps its room, so the views beside it don't slide as the page
+  // finds out it is empty. Tight, the title needs that room more.
+  const taken = useMainActionTaken();
+  const action = taken && tight ? undefined : pageAction;
   const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // What crowds the title, or its meta line's links, goes behind one "...".
   const {
@@ -662,7 +665,12 @@ export function PaneHeader({
             <PaneHeaderFoldContext
               value={trayFolded.has("action") ? "tight" : fold}
             >
-              {action}
+              <div
+                aria-hidden={taken || undefined}
+                className={cn("fr:contents", taken && "fr:invisible")}
+              >
+                {action}
+              </div>
             </PaneHeaderFoldContext>
             {trayed ? (
               <MoreTray label={moreControlsLabel(title)}>
