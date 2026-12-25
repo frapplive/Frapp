@@ -84,7 +84,7 @@ Before the PR opens:
 
 ### Shared components, by job
 
-Reach for the kit before writing markup: web `apps/web/frapp/ui/`, phone `apps/mobile/frapp/ui/`. A
+Reach for the kit before writing markup: `packages/ui/` for a component with one home for both apps ([its README](../../../packages/ui/README.md) says how a folder is laid out), then web `apps/web/frapp/ui/` and phone `apps/mobile/frapp/ui/`. A
 screen never hand-builds one of these jobs. Each component's job and rules are in
 [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
 value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page routes to them since the
@@ -144,6 +144,7 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 
 | Layer                | Location                                                                 | Notes                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/ui`           | `packages/ui/src/<component>/`                                           | Components both apps draw, each with one look and a drawing per platform ([README](../../../packages/ui/README.md)) |
 | `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
 | Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
 | Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |

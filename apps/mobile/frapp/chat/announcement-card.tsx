@@ -2,7 +2,8 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { CardShell, CardType } from "../ui/message-card";
+import { ChatCard } from "@repo/ui/phone/chat-card";
+import { CardType } from "../ui/message-card";
 import { MessageBody, parseMessageBody, type ChipPress } from "./message-body";
 
 /**
@@ -28,9 +29,9 @@ export function AnnouncementCard({
   const chips = useMentionChips(message);
   const parsed = useMemo(() => parseMessageBody(body, chips), [body, chips]);
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.announcement}</CardType>
       {parsed.empty ? null : <MessageBody parsed={parsed} onChip={onChip} />}
-    </CardShell>
+    </ChatCard>
   );
 }

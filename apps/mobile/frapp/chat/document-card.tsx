@@ -2,14 +2,9 @@ import { StyleSheet, Text, View } from "react-native";
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "../theme";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { openBodyLink } from "./open-link";
 
@@ -29,7 +24,7 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const shown = sharedRecordShown("document", read.data);
   const ok = shown.state === "ok";
   return (
-    <CardShell>
+    <ChatCard>
       <View testID={`document-card-${shown.state}`} style={styles.face}>
         {/* The mark the waiting card wore, a lock for a reader who can't
             open it. */}
@@ -62,7 +57,7 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
           />
         ) : null}
       </View>
-    </CardShell>
+    </ChatCard>
   );
 }
 

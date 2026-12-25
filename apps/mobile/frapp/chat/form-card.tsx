@@ -14,11 +14,12 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { formPath } from "../shell/places";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { rememberFormRow } from "./form-rows";
 import type { RowKit } from "./row-kit";
@@ -67,7 +68,7 @@ export function FormCard({
   };
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>
         {closed
           ? CHAT_CARD_WORDS.typed(MORE_CARD_WORDS.form, CHAT_CARD_WORDS.closed)
@@ -75,7 +76,9 @@ export function FormCard({
       </CardType>
       <CardTitle text={payload.title} />
       {payload.description ? (
-        <CardLine>{emojiText(payload.description, "meta")}</CardLine>
+        <CardLine numberOfLines={3}>
+          {emojiText(payload.description, "meta")}
+        </CardLine>
       ) : null}
       <CardLine style={styles.facts}>
         {cardFacts(
@@ -108,7 +111,7 @@ export function FormCard({
           />
         ) : null}
       </View>
-    </CardShell>
+    </ChatCard>
   );
 }
 

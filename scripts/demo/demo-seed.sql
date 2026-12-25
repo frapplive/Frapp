@@ -549,6 +549,29 @@ FROM (VALUES
  ('c0ffee00-0000-4000-8000-4000000000b5', 2, 'Added the line items for house improvements. Numbers are conservative.', false, 11)
 ) AS m(chan, who, body, pinned, hrs);
 
+-- An event and a sign-up sheet posted in #philanthropy, over its newest
+-- message, so the emulator walk's picture of that channel shows a card with a
+-- stripe and one without (`apps/mobile/.maestro/proof/channel-hang.yaml`).
+INSERT INTO chat_messages (id, channel_id, sender_id, content, type, kind, payload, created_at)
+SELECT 'c0ffee00-0000-4000-8000-6000000000b1'::uuid, 'c0ffee00-0000-4000-8000-4000000000b3'::uuid,
+       (SELECT id FROM u WHERE n = 15), '', 'TEXT', 'event',
+       jsonb_build_object(
+         'event_id', e.id, 'name', e.name, 'start_time', e.start_time, 'end_time', e.end_time,
+         'location', e.location, 'point_value', e.point_value, 'is_mandatory', e.is_mandatory),
+       now() - interval '7 hours'
+  FROM events e
+ WHERE e.id = 'c0ffee00-0000-4000-8000-3000000000e3'
+UNION ALL
+SELECT 'c0ffee00-0000-4000-8000-6000000000b2'::uuid, 'c0ffee00-0000-4000-8000-4000000000b3'::uuid,
+       (SELECT id FROM u WHERE n = 5), '', 'TEXT', 'signup',
+       jsonb_build_object(
+         'title', '5K stations',
+         'slots', jsonb_build_array(
+           jsonb_build_object('id', 'registration', 'label', 'Registration table', 'capacity', 4),
+           jsonb_build_object('id', 'water', 'label', 'Water stop', 'capacity', 6),
+           jsonb_build_object('id', 'course', 'label', 'Course marshal', 'capacity', NULL))),
+       now() - interval '6 hours';
+
 -- Reactions on two #general messages, so the thread the store screenshots
 -- show reads like a chapter that uses it.
 -- Reactions live on `chat_message_actions` as `reaction:<emoji>` (the chat

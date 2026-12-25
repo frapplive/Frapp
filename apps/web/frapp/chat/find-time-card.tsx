@@ -34,15 +34,10 @@ import {
   eventWebHref,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
 import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
@@ -109,7 +104,7 @@ export function FindTimeCard({
   };
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{findTimeEyebrow(payload, now)}</CardType>
       <CardTitle text={payload.title} />
       {payload.note ? (
@@ -205,6 +200,6 @@ export function FindTimeCard({
           </CardLink>
         ) : null}
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }

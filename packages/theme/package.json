@@ -10,6 +10,7 @@
     "./tailwind": "./src/tailwind.config.ts",
     "./tokens": "./src/tokens.ts",
     "./frapp.css": "./src/frapp.css",
+    "./frapp-css": "./src/frapp-css.ts",
     "./signet.css": "./src/signet.css",
     "./signet": "./src/signet.ts",
     "./member-avatar-tint": "./src/member-avatar-tint.ts",

@@ -15,15 +15,10 @@ import {
   MORE_CARD_WORDS,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { EmojiText } from "../ui/emoji";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
 
 /**
@@ -50,7 +45,7 @@ export function RushCard({ payload }: { payload: RushPayload }) {
     modules.status === "ready" && !modules.isEnabled("rush");
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>
         {live ? CHAT_CARD_WORDS.typed(label, rushCardBadgeLabel(live)) : label}
       </CardType>
@@ -67,6 +62,6 @@ export function RushCard({ payload }: { payload: RushPayload }) {
           </CardLink>
         ) : null}
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }

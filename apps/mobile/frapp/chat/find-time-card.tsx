@@ -33,15 +33,10 @@ import {
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
 import { Choice, type SegmentOption } from "../ui/segments";
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
@@ -121,7 +116,7 @@ export function FindTimeCard({
   };
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{findTimeEyebrow(payload, now)}</CardType>
       <CardTitle text={payload.title} />
       {payload.note ? (
@@ -200,7 +195,7 @@ export function FindTimeCard({
           />
         </View>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 
