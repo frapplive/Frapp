@@ -12,6 +12,7 @@ import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useFocusWhenPicked } from "@/lib/photo-pick";
 import { composerAnatomy as anatomy, space } from "@repo/theme/phone";
+import { useSettle } from "../ui/one-press";
 import { Round } from "../ui/bar-middle";
 import {
   DictationHeard,
@@ -110,7 +111,9 @@ export function AskField({
   // A pick's photos landing on the field bring the keyboard up for the
   // question that goes with them, as in the chat composer (#8354).
   useFocusWhenPicked(photoPick.landed, field, !dictating);
+  const afterSend = useSettle();
   const send = () => {
+    afterSend.start();
     voice.sent();
     onSend();
   };
@@ -187,15 +190,20 @@ export function AskField({
         }
         tail={
           !dictating && !written && canDictate ? (
-            <DictationMic testID="ask-mic" onPress={dictate} />
+            <DictationMic
+              testID="ask-mic"
+              onPress={() => {
+                if (afterSend.settled()) dictate();
+              }}
+            />
           ) : null
         }
         after={
-          <>
-            {phase === "listening" ? (
-              <DictationStop onPress={voice.dictation.finish} />
-            ) : null}
-            {!written && !dictating ? null : (
+          !written && !dictating ? null : (
+            <>
+              {phase === "listening" ? (
+                <DictationStop onPress={voice.dictation.finish} />
+              ) : null}
               <View ref={anchor} collapsable={false}>
                 <SendButton
                   label={ASK_COPY.send}
@@ -210,8 +218,8 @@ export function AskField({
                 />
                 {reason}
               </View>
-            )}
-          </>
+            </>
+          )
         }
       >
         {dictating ? (

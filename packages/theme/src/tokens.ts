@@ -1118,8 +1118,12 @@ export const composerAnatomy = {
    * a thread's pane, or a conversation squeezed beside one.
    */
   stackBelow: 480,
-  /** The phone's, while it listens: the square on Stop. */
+  /**
+   * The phone's, while it listens: the square on Stop, and the space that
+   * keeps Stop apart from Send (Paul, 2026-12-14: "they look like they touch").
+   */
   stopMark: 12,
+  stopApart: space[2],
   /** Between the lines over the box. */
   lines: space[2],
   /**

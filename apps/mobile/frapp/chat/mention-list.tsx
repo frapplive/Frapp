@@ -179,8 +179,8 @@ function RowBody({
 
 /**
  * A task the `+` list offers: the plus's Task symbol, the title (muted once
- * done), then who has it and its due or "Done" (`taskMentionFacts`), the due
- * in the bad colour once overdue, as web's row and the task pill say it.
+ * done), then who has it and its due or "Done" (`taskMentionFacts`), with a
+ * red mark before them once it is overdue.
  */
 function TaskRowBody({ task, now }: { task: TaskMentionOption; now: Date }) {
   const facts = taskMentionFacts(task, now);
@@ -188,19 +188,11 @@ function TaskRowBody({ task, now }: { task: TaskMentionOption; now: Date }) {
     <>
       <Glyph name="task" />
       <Name words={task.title} muted={task.done} />
-      {facts.length > 0 ? (
-        <Text style={styles.trailing} numberOfLines={1}>
-          {facts.map((fact, index) => (
-            <Text
-              key={fact.text}
-              style={fact.overdue ? styles.overdue : undefined}
-            >
-              {index > 0 ? " · " : ""}
-              {fact.text}
-            </Text>
-          ))}
-        </Text>
+      {/* The mark is what is red: small red words don't read on glass. */}
+      {facts.some((fact) => fact.overdue) ? (
+        <Symbol name="problem" size="small" tint={color.bad} />
       ) : null}
+      <Trailing words={facts.map((fact) => fact.text).join(" · ")} />
     </>
   );
 }
@@ -270,5 +262,4 @@ const styles = StyleSheet.create({
     ...text("small"),
     color: color.textMuted,
   },
-  overdue: { color: color.bad },
 });

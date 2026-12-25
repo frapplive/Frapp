@@ -97,7 +97,11 @@ vi.mock("./forward-picker", () => ({
 }));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
+  Scheduled: ({
+    children,
+  }: {
+    children: (line: React.ReactNode) => React.ReactNode;
+  }) => children(null),
 }));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
@@ -981,6 +985,25 @@ describe("a thread on the phone", () => {
     await draw();
     await act(async () => more()[0].onSelect());
     expect(state.toasts).toContain(SIDE_PANE_WORDS.followFailed);
+  });
+
+  it("names a direct conversation's people, never the key it is stored under", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "group-dm-1796000000000",
+        type: "GROUP_DM",
+        can_post: true,
+        member_ids: ["u1", "u2"],
+      },
+    ];
+    await draw();
+    const place = tree!.root.findByType(TopPlace).props.place as string;
+    expect(place).toMatch(/^Thread with /);
+    expect(place).not.toContain("group-dm");
+    expect(
+      labelled(`Back to ${place.replace("Thread with ", "")}`),
+    ).not.toHaveLength(0);
   });
 
   // #8299: timed out here, the composer gives way to the box, which says

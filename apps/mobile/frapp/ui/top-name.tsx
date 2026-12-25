@@ -63,6 +63,7 @@ export function TopName({
           {...pressTag("Page name: menu")}
           accessible={false}
           disabled={!opens}
+          hitSlop={NAME_REACH}
           onPress={open}
           style={({ pressed }) => [
             styles.door,
@@ -115,7 +116,8 @@ function Line({ line }: { line: TopLine }) {
       accessibilityRole="button"
       accessibilityLabel={line.label ?? line.words}
       onPress={line.onPress}
-      hitSlop={SMALL_SYMBOL_REACH}
+      // Not up: the name over it is a door of its own.
+      hitSlop={{ ...SMALL_SYMBOL_REACH, top: 0 }}
       style={({ pressed }) => pressed && styles.pressed}
     >
       {words}
@@ -132,8 +134,11 @@ export function TopPlace({
   place,
   entries,
 }: {
-  /** What the page is, for a screen reader: a thread's first words. */
-  title: string;
+  /**
+   * What the page is, for a screen reader: a thread's first words. A page
+   * that draws its own title (a suggestion) has none.
+   */
+  title?: string;
   /** "Thread in #general". */
   place: string;
   entries: readonly MenuEntry[];
@@ -142,18 +147,21 @@ export function TopPlace({
   return (
     <View pointerEvents="box-none" style={styles.row}>
       <Text
-        accessibilityRole="header"
-        accessibilityLabel={`${title}. ${place}`}
+        accessibilityRole={title ? "header" : undefined}
+        accessibilityLabel={title ? `${title}. ${place}` : place}
         numberOfLines={1}
         style={[styles.line, styles.place]}
       >
         {place}
       </Text>
       {marks}
-      <MoreMenu label={moreLabel(title)} entries={entries} />
+      <MoreMenu label={moreLabel(title ?? place)} entries={entries} />
     </View>
   );
 }
+
+/** The name answers a touch across 44, up from the line under it. */
+const NAME_REACH = { top: size.touch - size.controlSmall };
 
 const styles = StyleSheet.create({
   row: {

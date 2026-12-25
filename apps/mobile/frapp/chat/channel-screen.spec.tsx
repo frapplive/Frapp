@@ -282,7 +282,11 @@ vi.mock("@/frapp/ask/ask-access", () => ({
 }));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
+  Scheduled: ({
+    children,
+  }: {
+    children: (line: React.ReactNode) => React.ReactNode;
+  }) => children(null),
 }));
 // What signing in left to settle reads the account's devices (its own spec).
 vi.mock("./signed-in-card", () => ({ SignedInCard: "SignedInCard" }));

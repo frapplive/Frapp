@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 /** About how long one page takes to give way to the next (ms). */
 const PAGE_MOVES = 400;
 
@@ -14,4 +16,22 @@ export function oneAtATime() {
       last = now;
       press(...args);
     };
+}
+
+/**
+ * For a button that takes another's place under the thumb: the mic where Send
+ * was, Back where dictation's X was. `start` as the first is pressed; until
+ * it has `settled`, a press on the second is the rest of a double tap on it.
+ */
+export function useSettle() {
+  const [settle] = useState(() => {
+    let started = -Infinity;
+    return {
+      start: () => {
+        started = Date.now();
+      },
+      settled: () => Date.now() - started >= PAGE_MOVES,
+    };
+  });
+  return settle;
 }

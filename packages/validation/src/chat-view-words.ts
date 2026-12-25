@@ -809,6 +809,8 @@ export const SIDE_PANE_WORDS = {
   thread: "Thread",
   /** Over a thread on the phone, where it is a page of its own. */
   threadIn: (channel: string) => `Thread in #${channel}`,
+  /** In a direct conversation, which has people and no #. */
+  threadWith: (who: string) => `Thread with ${who}`,
   threadPlaceholder: "Reply in the thread",
   threadLoading: "Loading the thread",
   threadFailed: "The thread didn't load",

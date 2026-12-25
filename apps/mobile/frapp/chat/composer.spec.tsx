@@ -2360,17 +2360,50 @@ describe("the phone composer's mic, camera and two rows", () => {
   });
 
   it("gives the mic's place to Send with the first word (#9140)", async () => {
-    await draw();
+    const attach = attachOf({ pickPhotos: vi.fn() });
+    await draw({ attach });
     expect(byId("composer-mic")).toHaveLength(1);
     expect(byId("send-button")).toHaveLength(0);
     const field = byId("composer-field")[0]!;
     await act(async () => {
-      tree!.update(ui({ draft: "h" }));
+      tree!.update(ui({ attach, draft: "h" }));
     });
     expect(byId("composer-mic")).toHaveLength(0);
     expect(byId("send-button")).toHaveLength(1);
     // The same field, still mounted: it keeps its focus on the phone.
     expect(byId("composer-field")[0]).toBe(field);
+  });
+
+  it("doesn't start listening on the second tap of Send", async () => {
+    vi.useFakeTimers();
+    try {
+      await draw({ draft: "On my way" });
+      await act(async () => byId("send-button")[0]!.props.onPress());
+      await act(async () => tree!.update(ui({ draft: "" })));
+      await act(async () => byId("composer-mic")[0]!.props.onPress());
+      expect(state.dictation.start).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      await act(async () => byId("composer-mic")[0]!.props.onPress());
+      expect(state.dictation.start).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stands Stop apart from Send (Paul, 2026-12-14)", async () => {
+    state.dictation.phase = "listening";
+    await draw();
+    const style = byId("composer-stop")[0]!.props.style;
+    const drawn = Object.assign(
+      {},
+      ...[typeof style === "function" ? style({ pressed: false }) : style].flat(
+        3,
+      ),
+    );
+    expect(drawn.marginRight).toBe(composerAnatomy.stopApart);
+    expect(composerAnatomy.stopApart).toBeGreaterThan(0);
   });
 
   it("tells an iPhone's empty field it is one line tall, and leaves its height to the words once there are some (#8533)", async () => {

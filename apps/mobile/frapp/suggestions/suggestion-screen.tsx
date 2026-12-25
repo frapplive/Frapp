@@ -13,7 +13,6 @@ import {
   useSuggestionUpvote,
 } from "@repo/hooks/use-suggestions";
 import {
-  moreLabel,
   SUGGESTION_WORDS as WORDS,
   type Suggestion,
   type SuggestionCard,
@@ -30,8 +29,9 @@ import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { BackInBar } from "../ui/drop-foot";
-import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
+import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "../ui/progress";
+import { TopPlace } from "../ui/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
 import { LinkButton } from "../ui/section-header";
 import {
@@ -150,11 +150,7 @@ export function SuggestionScreen({
               list.current?.scrollToEnd({ animated: true });
             }}
           >
-            <Ask
-              card={card}
-              suggestion={suggestion}
-              entries={menus.cardMenu(card)}
-            />
+            <Ask card={card} suggestion={suggestion} />
             {suggestion?.chapters ? (
               <ChapterUpvotes suggestion={suggestion} />
             ) : team ? null : (
@@ -175,7 +171,15 @@ export function SuggestionScreen({
 
   return (
     <>
-      <ConversationFrame backTo={WORDS.title}>
+      <ConversationFrame
+        backTo={WORDS.title}
+        header={
+          <TopPlace
+            place={WORDS.one}
+            entries={card ? menus.cardMenu(card) : []}
+          />
+        }
+      >
         <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
           <ConversationStage
             foot={
@@ -212,24 +216,19 @@ export function SuggestionScreen({
 function Ask({
   card,
   suggestion,
-  entries,
 }: {
   card: SuggestionCard;
   suggestion: Suggestion | null;
-  entries: readonly MenuEntry[];
 }) {
   return (
     <View style={styles.ask}>
-      <View style={styles.head}>
-        <Text
-          accessibilityRole="header"
-          accessibilityLabel={card.title}
-          style={styles.title}
-        >
-          {emojiText(card.title, "displaySmall")}
-        </Text>
-        <MoreMenu label={moreLabel(WORDS.one)} entries={entries} />
-      </View>
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={card.title}
+        style={styles.title}
+      >
+        {emojiText(card.title, "displaySmall")}
+      </Text>
       <View style={styles.by}>
         <WhoFace author={card.author} />
         <Text style={styles.byline}>
@@ -371,8 +370,7 @@ const styles = StyleSheet.create({
   waiting: { paddingHorizontal: size.screenInset },
   content: { paddingHorizontal: size.screenInset, gap: space[4] },
   ask: { gap: space[3] },
-  head: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
-  title: { flex: 1, ...text("displaySmall"), color: color.text },
+  title: { ...text("displaySmall"), color: color.text },
   by: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
   byline: { flex: 1, ...text("meta"), color: color.textMuted },
   who: { ...text("meta", "semibold"), color: color.text },

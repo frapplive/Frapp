@@ -135,7 +135,9 @@ function fileActions(
 ): Pick<BarAsks, "main" | "options"> {
   const drive = driveLink(doc);
   if (!drive || viewerDraws(doc, { drawsPdf: canDrawPdf() })) {
-    return { main: { label: PHONE_DOWNLOAD_LABEL, onPress: onShare } };
+    return {
+      main: { label: PHONE_DOWNLOAD_LABEL, symbol: "share", onPress: onShare },
+    };
   }
   return {
     main: {

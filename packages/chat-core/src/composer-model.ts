@@ -307,8 +307,9 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
   // The mic gives way to Send once there are words, as in Messages and
-  // WhatsApp, and never adds to the note carried with a forward or an answer
-  // being posted.
+  // WhatsApp, where the plus has a row for it; with no such plus (New message,
+  // an edit) it stays. It never adds to the note carried with a forward or an
+  // answer being posted.
   const mic =
     input.offers.mic &&
     input.canSend &&
@@ -316,7 +317,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     !fieldLocked &&
     input.sending === null &&
     input.roomLeft > 0 &&
-    input.text.trim().length === 0;
+    (input.text.trim().length === 0 || plus !== "menu");
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
   const tools: ComposerBoxPart[] = [
     ...(mic ? (["mic"] as const) : []),

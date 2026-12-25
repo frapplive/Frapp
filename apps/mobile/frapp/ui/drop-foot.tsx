@@ -2,6 +2,7 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -14,7 +15,7 @@ import { Round } from "./bar-middle";
 import { BAR_EDGE } from "./bar-move";
 import { BarTeller } from "./bar-host";
 import { Glass } from "./glass";
-import { oneAtATime } from "./one-press";
+import { oneAtATime, useSettle } from "./one-press";
 
 /** The way out of a page whose foot is a box to write in. */
 type DropBack = {
@@ -101,6 +102,11 @@ export function DropFoot({
   const [once] = useState(oneAtATime);
   const [tall, setTall] = useState(false);
   const leads = Boolean(start ?? back);
+  const afterStart = useSettle();
+  const started = Boolean(start);
+  useEffect(() => {
+    if (started) return afterStart.start;
+  }, [started, afterStart]);
   return (
     <ScreenBottomEdge
       gap={space[2]}
@@ -112,7 +118,7 @@ export function DropFoot({
       <View style={styles.drop} testID="drop">
         <Glass style={styles.glass} />
         <View style={styles.over}>{over}</View>
-        <View style={styles.row}>
+        <View style={styles.row} testID="drop-row">
           {/* Over the well, which runs under it once the words are tall. */}
           {leads ? (
             <View style={tall && styles.onWell}>
@@ -122,7 +128,11 @@ export function DropFoot({
                     symbol="back"
                     label={back.to ? backLabel(back.to) : CONTROL_WORDS.back}
                     track="Back"
-                    onPress={once(back.onPress ?? (() => router.back()))}
+                    onPress={once(() => {
+                      if (!afterStart.settled()) return;
+                      if (back.onPress) back.onPress();
+                      else router.back();
+                    })}
                   />
                 ) : null)}
             </View>
@@ -149,7 +159,19 @@ export function DropFoot({
               </View>
             ) : null}
             <DropRoomContext value={setTall}>{children}</DropRoomContext>
-            {tail}
+            {tail ? (
+              <View
+                testID="drop-tail"
+                style={
+                  tall && [
+                    styles.tailUnder,
+                    after ? styles.tailBesideEnd : null,
+                  ]
+                }
+              >
+                {tail}
+              </View>
+            ) : null}
           </View>
           {after}
         </View>
@@ -170,19 +192,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: composerAnatomy.above,
   },
-  drop: { padding: BAR_EDGE },
+  drop: { paddingHorizontal: BAR_EDGE, paddingBottom: BAR_EDGE },
   glass: { ...StyleSheet.absoluteFill, borderRadius: radius.drop },
   // Out to the glass's own edge, so a strip of photos scrolls under its
   // corners and never past them.
   over: {
-    marginTop: -BAR_EDGE,
     marginHorizontal: -BAR_EDGE,
     borderTopLeftRadius: radius.drop,
     borderTopRightRadius: radius.drop,
     overflow: "hidden",
   },
   // The words grow up from the foot, where Back and Send stay.
-  row: { flexDirection: "row", alignItems: "flex-end", gap: BAR_EDGE },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: BAR_EDGE,
+    // Here, not on the glass, whose top edge is `over`'s where there is any.
+    paddingTop: BAR_EDGE,
+  },
   well: {
     flex: 1,
     minHeight: size.barControl,
@@ -205,6 +232,8 @@ const styles = StyleSheet.create({
   onWell: { zIndex: 1 },
   leadUnder: { position: "absolute", left: WELL_PAD, bottom: WELL_PAD },
   leadBesideStart: { left: BESIDE },
+  tailUnder: { position: "absolute", right: WELL_PAD, bottom: WELL_PAD },
+  tailBesideEnd: { right: BESIDE },
   wellFrapp: { borderWidth: 1, borderColor: color.houseGoldLine },
 });
 

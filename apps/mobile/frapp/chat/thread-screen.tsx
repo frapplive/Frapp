@@ -17,8 +17,10 @@ import { reactionToggle } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
+  conversationTitle,
   useComposerHold,
   useComposerSendLater,
+  useMemberDisplayNames,
   useMyPermissions,
   useRosterCatchUp,
   useViewerUserId,
@@ -69,7 +71,7 @@ import {
 } from "./screen-channel";
 import { Composer, type ComposerSend } from "./composer";
 import { ComposerHeld, ComposerRefusal } from "./composer-box";
-import { ScheduledLine } from "./scheduled";
+import { Scheduled } from "./scheduled";
 import { useThreadAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
@@ -160,6 +162,7 @@ function Thread({
   const focused = useIsFocused();
   const channelId = channel.id;
   const viewerId = useViewerUserId();
+  const names = useMemberDisplayNames();
   const thread = useMessageThread(channelId, rootId, viewerId);
   // The first message as the channel under this screen holds it, live
   // through the channel's realtime; the thread's own read while it doesn't.
@@ -661,19 +664,24 @@ function Thread({
     );
   }
 
-  const scheduled = (
-    <ScheduledLine channelId={channelId} threadRootId={rootId} />
-  );
+  const direct = isDirectChannel(channel);
+  const where = direct
+    ? conversationTitle(channel, viewerId, names.byId)
+    : channel.name;
   return (
     <ConversationFrame
-      backTo={`# ${channel.name}`}
+      backTo={direct ? where : `# ${where}`}
       header={
         <TopPlace
           // The first message's first line (`threadTitle`), "Thread" without.
           title={
             threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
           }
-          place={SIDE_PANE_WORDS.threadIn(channel.name)}
+          place={
+            direct
+              ? SIDE_PANE_WORDS.threadWith(where)
+              : SIDE_PANE_WORDS.threadIn(where)
+          }
           entries={more}
         />
       }
@@ -681,41 +689,45 @@ function Thread({
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
         <ConversationStage
           foot={
-            canReply ? (
-              <Composer
-                over={scheduled}
-                placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-                draft={draft}
-                onDraft={setDraft}
-                onSend={sendDraft}
-                canSend={!!viewerId}
-                mentions={composerMentions}
-                error={null}
-                hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-                onTyping={thread.emitTyping}
-                attach={threadAttach}
-                target={editing}
-                onCancelTarget={cancelEdit}
-                onSaveEdit={saveEdit}
-                // A thread's words are its own: they never land in the
-                // channel's, and a direct conversation's are never tidied.
-                dictation={{
-                  key: `${channelId}|${rootId}`,
-                  tidy: !isDirectChannel(channel),
-                }}
-                // A reply naming `@Frapp` has nowhere to draw the answer, so
-                // it is held with where to ask instead (#7370).
-                ask={askHere}
-                sendLater={sendLater}
-              />
-            ) : held ? (
-              <ComposerHeld hold={held} over={scheduled} />
-            ) : (
-              <ComposerRefusal
-                line={COMPOSER_WORDS.readOnly(channel.name)}
-                over={scheduled}
-              />
-            )
+            <Scheduled channelId={channelId} threadRootId={rootId}>
+              {(scheduled) =>
+                canReply ? (
+                  <Composer
+                    over={scheduled}
+                    placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+                    draft={draft}
+                    onDraft={setDraft}
+                    onSend={sendDraft}
+                    canSend={!!viewerId}
+                    mentions={composerMentions}
+                    error={null}
+                    hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+                    onTyping={thread.emitTyping}
+                    attach={threadAttach}
+                    target={editing}
+                    onCancelTarget={cancelEdit}
+                    onSaveEdit={saveEdit}
+                    // A thread's words are its own: they never land in the
+                    // channel's, and a direct conversation's are never tidied.
+                    dictation={{
+                      key: `${channelId}|${rootId}`,
+                      tidy: !direct,
+                    }}
+                    // A reply naming `@Frapp` has nowhere to draw the answer, so
+                    // it is held with where to ask instead (#7370).
+                    ask={askHere}
+                    sendLater={sendLater}
+                  />
+                ) : held ? (
+                  <ComposerHeld hold={held} over={scheduled} />
+                ) : (
+                  <ComposerRefusal
+                    line={COMPOSER_WORDS.readOnly(where)}
+                    over={scheduled}
+                  />
+                )
+              }
+            </Scheduled>
           }
         >
           {body}

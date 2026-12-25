@@ -215,6 +215,9 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
     on,
     stack,
   );
+  // Rows over the words: what is scheduled, the @ and + lists.
+  add("A row over the words", "text", color.text, on, stack);
+  add("Its trailing words", "textMuted", color.textMuted, on, stack);
   // The composer's box is the same glass (#7834, #8087).
   add(
     "The composer's placeholder",

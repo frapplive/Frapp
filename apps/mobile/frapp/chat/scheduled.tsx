@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
   Keyboard,
   Pressable,
@@ -48,7 +48,7 @@ type Step =
 
 /**
  * What the member has scheduled here (R15Messages, #4956), web's
- * `ScheduledLine`: a line over the words while there is any, "2 scheduled
+ * `ScheduledLine`: hands the page's foot (`children`) a line over the words while there is any, "2 scheduled
  * messages · next tomorrow at 9:00 AM" with how many didn't send, which
  * opens the list in a sheet. Each row is its time and its words on one
  * line, or, for one that didn't send, why, in the bad colour; a press opens
@@ -58,14 +58,17 @@ type Step =
  * With `threadRootId`, over a thread's reply box, only that thread's
  * (#5005). The line shows wherever the member reads the conversation, even
  * where they can't post now, so what they scheduled before can still be
- * changed or deleted.
+ * changed or deleted. The sheets stand beside the foot, so one being
+ * written in outlives the box under it giving way to a timeout.
  */
-export function ScheduledLine({
+export function Scheduled({
   channelId,
   threadRootId = null,
+  children,
 }: {
   channelId: string;
   threadRootId?: string | null;
+  children: (line: ReactNode) => ReactNode;
 }) {
   const { rows, now, line, sendNow, sending, remove, removing } =
     useScheduledLine(channelId, threadRootId, TOASTS);
@@ -105,30 +108,34 @@ export function ScheduledLine({
 
   return (
     <>
-      {line ? (
-        <Pressable
-          testID="scheduled-line"
-          accessibilityRole="button"
-          accessibilityLabel={
-            line.failed > 0
-              ? `${line.label}, ${SCHEDULE_COPY.notSent(line.failed)}`
-              : line.label
-          }
-          onPress={() => setStep({ kind: "list" })}
-          style={({ pressed }) => [styles.line, pressed && styles.pressed]}
-        >
-          <Symbol name="remind" size="small" tint={color.textMuted} />
-          <Text style={styles.lineWords} numberOfLines={1}>
-            {line.label}
+      {children(
+        line ? (
+          <Pressable
+            testID="scheduled-line"
+            accessibilityRole="button"
+            accessibilityLabel={
+              line.failed > 0
+                ? `${line.label}, ${SCHEDULE_COPY.notSent(line.failed)}`
+                : line.label
+            }
+            onPress={() => setStep({ kind: "list" })}
+            style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+          >
+            {/* The symbol is what is red: small red words don't read on glass. */}
             {line.failed > 0 ? (
-              <Text style={styles.bad}>
-                {` · ${SCHEDULE_COPY.notSent(line.failed)}`}
-              </Text>
-            ) : null}
-          </Text>
-          <Symbol name="open" size="small" tint={color.textMuted} />
-        </Pressable>
-      ) : null}
+              <Symbol name="problem" size="small" tint={color.bad} />
+            ) : (
+              <Symbol name="remind" size="small" tint={color.textMuted} />
+            )}
+            <Text style={styles.lineWords} numberOfLines={1}>
+              {line.failed > 0
+                ? `${line.label} · ${SCHEDULE_COPY.notSent(line.failed)}`
+                : line.label}
+            </Text>
+            <Symbol name="open" size="small" tint={color.textMuted} />
+          </Pressable>
+        ) : null,
+      )}
       <Sheet
         scrolls={false}
         open={step?.kind === "list"}
@@ -348,7 +355,6 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: color.fillActive },
   lineWords: { ...text("meta"), flex: 1, color: color.text },
-  bad: { color: color.bad },
   list: { gap: space[3], paddingBottom: space[2] },
   note: { ...text("meta"), color: color.textMuted },
 });

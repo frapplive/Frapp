@@ -79,7 +79,10 @@ describe("the name at the top of a conversation (#9141)", () => {
         }}
       />,
     );
-    act(() => byLabel("Open Chapter meeting")[0]!.props.onPress());
+    const line = byLabel("Open Chapter meeting")[0]!;
+    // A touch low on the name is the name's, not its line's.
+    expect(line.props.hitSlop.top).toBe(0);
+    act(() => line.props.onPress());
     expect(open).toHaveBeenCalledTimes(1);
     expect(byLabel("Search")).toHaveLength(0);
   });
@@ -100,5 +103,11 @@ describe("the top of a page that is part of another", () => {
         .accessibilityRole,
     ).toBe("header");
     expect(byLabel("More for Who has the keys?")).toHaveLength(1);
+  });
+
+  it("is no second heading on a page that draws its own title", () => {
+    draw(<TopPlace place="Suggestion" entries={entries} />);
+    expect(byLabel("Suggestion")[0]!.props.accessibilityRole).toBeUndefined();
+    expect(byLabel("More for Suggestion")).toHaveLength(1);
   });
 });

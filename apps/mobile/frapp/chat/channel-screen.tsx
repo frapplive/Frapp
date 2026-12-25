@@ -1,5 +1,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -117,7 +118,7 @@ import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
-import { ScheduledLine } from "./scheduled";
+import { Scheduled } from "./scheduled";
 import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
@@ -927,88 +928,98 @@ function Conversation({
       </MentionChipTargetsContext.Provider>
     );
 
-  // What stands over the words whether or not the member can post now: what
-  // they scheduled here can still be changed (R15Messages).
-  const over = (
-    <>
-      {direct ? null : <SignedInCard />}
-      {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
-    </>
-  );
+  const signedIn = direct ? null : <SignedInCard />;
   // The composer floats over the messages' foot (#7834): the list scrolls
-  // under its glass.
-  const foot = refusal ? (
-    <ComposerRefusal line={refusal} over={over} />
-  ) : held ? (
-    <ComposerHeld hold={held} over={over} />
-  ) : (
-    <Composer
-      over={over}
-      placeholder={
-        direct
-          ? COMPOSER_WORDS.personPlaceholder(title)
-          : COMPOSER_WORDS.channelPlaceholder(title)
-      }
-      draft={chat.draft}
-      onDraft={chat.setDraft}
-      onSend={sendDraft}
-      canSend={chat.canSend}
-      error={chat.sendError}
-      mentions={composerMentions}
-      draftPicks={chat.draftPicks}
-      onDraftPicksChange={chat.setDraftPicks}
-      attach={attach}
-      target={composerTarget}
-      onCancelTarget={waits.cancel}
-      card={{
-        // Pressing a made poll, task or event opens its form again,
-        // filled, as "Edit poll" with Update (#8187).
-        // A sent task, event, document or minutes opens its own screen.
-        warn: waiting.warn,
-        onEdit: () => {
-          if (!waitingCard) return;
-          const { kind, recordId } = waitingCard;
-          if (!waitingCard.made) {
-            if (!recordId) return;
-            if (kind === "task") router.push(asRoute(taskPath(recordId)));
-            else if (kind === "event") {
-              router.push(asRoute(eventPath(recordId)));
-            } else if (kind === "document") {
-              router.push(asRoute(resourceFilePath(recordId)));
-            } else if (kind === "minutes") {
-              router.push(asRoute(minutesArrivalRoute(recordId)));
+  // under its glass. `over` stands over the words whether or not the member
+  // can post now.
+  const footWith = (over: ReactNode) =>
+    refusal ? (
+      <ComposerRefusal line={refusal} over={over} />
+    ) : held ? (
+      <ComposerHeld hold={held} over={over} />
+    ) : (
+      <Composer
+        over={over}
+        placeholder={
+          direct
+            ? COMPOSER_WORDS.personPlaceholder(title)
+            : COMPOSER_WORDS.channelPlaceholder(title)
+        }
+        draft={chat.draft}
+        onDraft={chat.setDraft}
+        onSend={sendDraft}
+        canSend={chat.canSend}
+        error={chat.sendError}
+        mentions={composerMentions}
+        draftPicks={chat.draftPicks}
+        onDraftPicksChange={chat.setDraftPicks}
+        attach={attach}
+        target={composerTarget}
+        onCancelTarget={waits.cancel}
+        card={{
+          // Pressing a made poll, task or event opens its form again,
+          // filled, as "Edit poll" with Update (#8187).
+          // A sent task, event, document or minutes opens its own screen.
+          warn: waiting.warn,
+          onEdit: () => {
+            if (!waitingCard) return;
+            const { kind, recordId } = waitingCard;
+            if (!waitingCard.made) {
+              if (!recordId) return;
+              if (kind === "task") router.push(asRoute(taskPath(recordId)));
+              else if (kind === "event") {
+                router.push(asRoute(eventPath(recordId)));
+              } else if (kind === "document") {
+                router.push(asRoute(resourceFilePath(recordId)));
+              } else if (kind === "minutes") {
+                router.push(asRoute(minutesArrivalRoute(recordId)));
+              }
+              return;
             }
-            return;
-          }
-          if (kind === "poll" || kind === "event" || kind === "task") {
-            openCreate(kind);
-          }
-        },
-        onRemove: () => setWaitingCard(null),
-        onSend: waiting.send,
-      }}
-      onForward={sendForward}
-      onSaveEdit={saveEdit}
-      // A forward, like a task or a shared card, has no outbox to wait in.
-      hold={
-        isOffline && target?.kind === "forward"
-          ? COMPOSER_WORDS.forwardOffline
-          : waiting.hold
-      }
-      // Tidied only where Frapp Intelligence may read the words: never
-      // a direct conversation's (#5826).
-      dictation={{ key: channel.id, tidy: !direct }}
-      ask={composerAsk}
-      askPost={waits.askPost}
-      sendLater={sendLater}
-    />
-  );
+            if (kind === "poll" || kind === "event" || kind === "task") {
+              openCreate(kind);
+            }
+          },
+          onRemove: () => setWaitingCard(null),
+          onSend: waiting.send,
+        }}
+        onForward={sendForward}
+        onSaveEdit={saveEdit}
+        // A forward, like a task or a shared card, has no outbox to wait in.
+        hold={
+          isOffline && target?.kind === "forward"
+            ? COMPOSER_WORDS.forwardOffline
+            : waiting.hold
+        }
+        // Tidied only where Frapp Intelligence may read the words: never
+        // a direct conversation's (#5826).
+        dictation={{ key: channel.id, tidy: !direct }}
+        ask={composerAsk}
+        askPost={waits.askPost}
+        sendLater={sendLater}
+      />
+    );
 
   return (
     <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
       <ConversationStage
         backdrop={<ChatBackground background={background} />}
-        foot={foot}
+        foot={
+          capability.isAuditLog ? (
+            footWith(signedIn)
+          ) : (
+            <Scheduled channelId={channel.id}>
+              {(line) =>
+                footWith(
+                  <>
+                    {signedIn}
+                    {line}
+                  </>,
+                )
+              }
+            </Scheduled>
+          )
+        }
       >
         <OverBackgroundContext.Provider value={background !== null}>
           <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>

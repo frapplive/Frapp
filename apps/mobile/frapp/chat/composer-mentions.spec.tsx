@@ -97,7 +97,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@repo/theme/phone";
+import { accent, color } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
 
 /**
@@ -590,6 +590,28 @@ describe("the phone composer's + list (R6Composer)", () => {
       "Ride list for formalCole Hartman",
       "Risk policy sign-offDone",
     ]);
+  });
+
+  // Small red words don't read on the bar's glass, so the red is a mark.
+  it("marks an overdue task with a red symbol, not red words", async () => {
+    const [first] = state.tasks;
+    state.tasks = [{ ...first!, due_date: "2020-01-01" }];
+    await draw();
+    await focus();
+    await type("+");
+    const red = (type: string) =>
+      list()!.findAll(
+        (node) =>
+          (type === "mark"
+            ? node.props.name === "problem"
+            : (node.type as unknown) === "Text") &&
+          JSON.stringify([
+            node.props.tint ?? null,
+            node.props.style ?? null,
+          ]).includes(color.bad),
+      );
+    expect(red("mark")).not.toHaveLength(0);
+    expect(red("words")).toHaveLength(0);
   });
 
   it("opens on a + that starts a word only, and never beside an open @ list", async () => {

@@ -44,10 +44,12 @@ export function ComposerBox({
       lead={has("plus") ? parts.plus : null}
       tail={has("mic") ? parts.mic : null}
       after={
-        <>
-          {has("stop") ? parts.stop : null}
-          {has("send") ? parts.send : null}
-        </>
+        has("stop") || has("send") ? (
+          <>
+            {has("stop") ? parts.stop : null}
+            {has("send") ? parts.send : null}
+          </>
+        ) : null
       }
     >
       {listening ? parts.level : parts.field}

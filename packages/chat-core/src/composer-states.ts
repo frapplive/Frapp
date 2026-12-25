@@ -345,7 +345,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
     {
       parts: ["box"],
       quote: true,
-      box: { web: ["field", "send"], phone: ["field", "send"] },
+      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
       shape: "row",
       send: "ready",
       press: "send",
@@ -435,7 +435,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed, hold: W.hold },
     {
       parts: ["status", "box"],
-      box: { web: ["field", "send"], phone: ["field", "send"] },
+      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
       shape: "row",
       send: "off",
       press: "wait",

@@ -240,6 +240,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: color.fillControl,
+    marginRight: anatomy.stopApart,
   },
   stopMark: {
     width: anatomy.stopMark,

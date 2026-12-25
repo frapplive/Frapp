@@ -153,15 +153,62 @@ describe("the bar where a page is for writing (#9140)", () => {
     expect(well().marginLeft).toBeUndefined();
   });
 
+  // Two lines left empty by return are still tall, with nothing to send.
+  it("keeps tall words inside the glass where nothing stands after them", () => {
+    draw(
+      <DropBackPlace to="Channels">
+        <DropFoot tail={<Text>Mic</Text>} after={null}>
+          <DropWords value={"\n"} empty={false} placeholder="Message #general" />
+        </DropFoot>
+      </DropBackPlace>,
+    );
+    act(() =>
+      tree!.root
+        .findAll((node) => (node.type as unknown) === "TextInput")[0]!
+        .props.onLayout({ nativeEvent: { layout: { height: 200 } } }),
+    );
+    const well = flatStyle(byId("drop-well")[0]!.props.style);
+    expect(well.marginLeft).toBeLessThan(0);
+    expect(well.marginRight).toBeUndefined();
+    // The mic is in the row under the words, not beside them.
+    expect(flatStyle(byId("drop-tail")[0]!.props.style).position).toBe(
+      "absolute",
+    );
+  });
+
+  it("doesn't leave the page on the second tap of the X that was in Back's place", () => {
+    const at = (start: React.ReactNode) => (
+      <DropBackPlace to="Channels">
+        <DropFoot start={start}>
+          <Words />
+        </DropFoot>
+      </DropBackPlace>
+    );
+    draw(at(<Text>X</Text>));
+    draw(at(null));
+    act(() => button("Back to Channels")!.props.onPress());
+    expect(router.back).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    act(() => button("Back to Channels")!.props.onPress());
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+
   it("is the bar's height with one line in it", () => {
     draw(
       <DropFoot>
         <Words />
       </DropFoot>,
     );
-    const pad = Number(flatStyle(byId("drop")[0]!.props.style).padding);
-    const well = Number(flatStyle(byId("drop-well")[0]!.props.style).minHeight);
-    expect(well + 2 * pad).toBe(size.barRow);
+    const drop = flatStyle(byId("drop")[0]!.props.style);
+    const row = flatStyle(byId("drop-row")[0]!.props.style);
+    const well = flatStyle(byId("drop-well")[0]!.props.style);
+    expect(
+      Number(row.paddingTop) +
+        Number(well.minHeight) +
+        Number(drop.paddingBottom),
+    ).toBe(size.barRow);
   });
 
   it("gives a page with nothing to write in its way back, and only a page that has one", () => {

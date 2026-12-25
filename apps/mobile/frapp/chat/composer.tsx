@@ -24,6 +24,7 @@ import {
   type MentionRolePick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
+import { useSettle } from "../ui/one-press";
 import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
@@ -492,6 +493,7 @@ export function Composer({
     target: dictationTarget,
     send: () => send(),
   });
+  const afterSend = useSettle();
   const { send, laterShown, scheduleAt } = useComposerSend(composer, {
     model,
     picks: list,
@@ -520,6 +522,7 @@ export function Composer({
     holdsLongEdit: true,
     onHeldPress: dictating ? heardSend.hold : null,
     onGo: () => {
+      afterSend.start();
       voice.sent();
       markSent();
     },
@@ -563,7 +566,13 @@ export function Composer({
         }}
       />
     ),
-    mic: <MicTool onPress={dictate} />,
+    mic: (
+      <MicTool
+        onPress={() => {
+          if (afterSend.settled()) dictate();
+        }}
+      />
+    ),
     cancel: <CancelTool onPress={heardSend.cancel} />,
     heard: (
       <DictationHeard

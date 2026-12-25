@@ -1,4 +1,4 @@
-import { createRef, useState } from "react";
+import { createRef, useEffect, useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   phase: "idle" as "idle" | "listening" | "cleaning",
   notice: null as string | null,
   words: "",
+  empty: null as null | (() => void),
   options: null as null | { onText: (text: string) => void },
   start: vi.fn(),
   finish: vi.fn(),
@@ -94,6 +95,9 @@ afterEach(() => {
 
 function Field({ start = "" }: { start?: string }) {
   const [value, setValue] = useState(start);
+  useEffect(() => {
+    state.empty = () => setValue("");
+  }, []);
   return (
     <FrappUi>
       <AskField
@@ -161,6 +165,27 @@ describe("dictation in Ask's field on the phone", () => {
     expect(byLabel(DICTATION_COPY.stop)).toHaveLength(1);
     const [send] = byLabel(ASK_COPY.send);
     expect(send!.props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it("doesn't start listening on the second tap of Send", async () => {
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        tree = create(<Field start="Who has the keys?" />);
+      });
+      // The page empties the field as it sends.
+      onSend.mockImplementationOnce(() => state.empty?.());
+      await press(ASK_COPY.send);
+      await press(DICTATION_COPY.dictate);
+      expect(state.start).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      await press(DICTATION_COPY.dictate);
+      expect(state.start).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sends what was heard once Send stops it", async () => {

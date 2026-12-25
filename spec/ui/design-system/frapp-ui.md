@@ -140,12 +140,12 @@ Its narrow width is the page beside chat.
 ### Glass
 
 Chrome only: the sidebar, headers, and the phone's bar in each of its shapes, the box to write in included.
-Never under something that is read, and never inside content: what is read over the composer (a status line) sits on a solid card above its glass.
+Never under something that is read, and never inside content: on web, what is read over the composer (a status line) sits on a solid card above its glass; on the phone it stands inside the bar's, in the text colour, with any red kept to its mark.
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
-On the phone, nothing at the top of a page is glass.
+On the phone a page's name is on no glass; the round buttons and the status mark at the top are.
 
 ### Wash
 
@@ -191,7 +191,7 @@ A copy from a menu keeps its toast, since the menu closes on the press. `CopyBut
 A button that is only a symbol, for the symbols people already know.
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
 It is bare, with a fill only under the pointer or a press, except where it stands alone as Copy, Share or Close, or pairs with a worded quiet button: there it takes `surface="filled"`, a circle on the grey fill (#8315). On the phone `surface="glass"` is a header's round glass ([§ Three looks](#three-looks)).
-On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is an `IconButton`.
+On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is the bar's main button (§ Viewer).
 
 ### NewButton
 
@@ -699,7 +699,7 @@ The bar's shape on a page for writing (`ui/drop-foot.tsx`, `DropWords` in `ui/dr
 It rides on the keyboard frame by frame and grows upward over the messages, six lines at most, and Back and Send stay at its foot.
 Words that don't fit on a line between Back and Send take the whole width, with Back, the plus and Send in a row under them, until they are sent or emptied (Paul, 2026-12-10, [#7627](https://github.com/frapplive/Frapp/issues/7627): two rows while writing; ChatGPT and Claude do the same).
 
-- The well holds the plus, the words and the mic. While there is nothing to send the mic is there and Send isn't; once there is, Send takes its place, and dictation is the plus's Dictate row. Dictated words land where the cursor was.
+- The well holds the plus, the words and the mic. While there is nothing to send the mic is there and Send isn't; once there is, Send takes its place, and dictation is the plus's Dictate row. Where there is no plus to hold that row (changing a message, a new one, a thread offline) the mic stays beside Send. Dictated words land where the cursor was.
 - While it listens, Back's place holds an X that throws the words away, and the well shows what is heard, the level and Stop.
 - What the words go with stands over them, inside the glass: what is being replied to or changed, photos on their way, a card, the `@` list, what is scheduled. A refusal stands there too.
 - A place nobody can write in just now says why in the well ("Only officers can post here"), with no plus, mic or Send.

@@ -98,6 +98,19 @@ describe("the composer's shape and its tools (#7627)", () => {
     expect(narrow({}).box).toEqual(["plus", "field", "send"]);
   });
 
+  it("keeps the mic beside the words where no plus can dictate", () => {
+    // An edit, a new message with nobody to add for, a thread offline.
+    expect(phone({ target: "edit", text: "hi" }).box).toEqual([
+      "field",
+      "mic",
+      "send",
+    ]);
+    expect(
+      phone({ adds: { photos: false, gif: false, forms: 0 }, text: "hi" }).box,
+    ).toEqual(["field", "mic", "send"]);
+    expect(phone({ hold: "h", text: "hi" }).box).toContain("mic");
+  });
+
   it("offers no mic to a forward, an answer to post, or a full or waiting field", () => {
     expect(phone({ target: "forward" }).box).not.toContain("mic");
     expect(phone({ target: "ask" }).box).not.toContain("mic");
