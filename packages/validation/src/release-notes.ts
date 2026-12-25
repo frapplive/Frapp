@@ -73,6 +73,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A chat message's More list now stays on the screen.",
       "Tick a task off from the note in your sidebar.",
       "Settings, Resources, Recruitment, notifications and forms fit a phone-sized browser window.",
+      "Your calendar has the month beside your days, and tasks have a page of their own.",
     ],
     phone: [
       "In a chat sign-up, you can cancel a note you started writing on your answer.",
@@ -80,6 +81,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Write a message, a question or a note from the bar at the bottom, and press a chat's name for its menu.",
       "Press the word under a page's name to change what it shows, or to filter it.",
       "Everything in your chapter is on the new Chapter tab, and your messages are in Chat.",
+      "Pull your calendar down to see the whole month, and tick your tasks off a pad.",
     ],
   },
   {
