@@ -429,7 +429,7 @@ describe("the days", () => {
     ).toBeTruthy();
     // Not invited: hidden under Mine.
     expect(screen.queryByText("Open game night")).toBeNull();
-    // Required of the viewer is stamped on its ticket.
+    // Required of the viewer is said on its ticket.
     const cleanup = screen.getByRole("link", { name: /^House cleanup/ });
     expect(within(cleanup).getByText("Required")).toBeTruthy();
     expect(cleanup).toHaveAccessibleName(/, Required$/);
@@ -1069,7 +1069,7 @@ describe("Tasks (#7004)", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("puts tabs to claim it on a flyer only for who may", async () => {
+  it("puts Claim on one up for grabs only for who may", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.open = [
       posting("o-1", "Set up chairs"),
@@ -1078,12 +1078,10 @@ describe("Tasks (#7004)", () => {
     await openTasks();
     await pickWhose(TASK_VIEW_WORDS.chapter);
     expect(screen.getAllByRole("button", { name: /^Claim: / })).toHaveLength(1);
-    const flyer = (name: RegExp) =>
+    const note = (name: RegExp) =>
       screen.getByRole("link", { name }).parentElement!;
-    expect(flyer(/^Set up chairs/).textContent).toContain(
-      TASK_VIEW_WORDS.claim,
-    );
-    expect(flyer(/^Not for you/).textContent).not.toContain(
+    expect(note(/^Set up chairs/).textContent).toContain(TASK_VIEW_WORDS.claim);
+    expect(note(/^Not for you/).textContent).not.toContain(
       TASK_VIEW_WORDS.claim,
     );
   });

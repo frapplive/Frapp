@@ -17,7 +17,7 @@ export type PaperAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
 };
 
 /**
- * Something cut from paper under a finger (a note, a line of a pad, a flyer):
+ * Something cut from paper under a finger (a note, a line of a pad):
  * a press opens it and a hold is its menu. What else there is to press on it
  * is `over`: a press of its own beside the paper's and not inside it, so a
  * screen reader finds both.
@@ -130,7 +130,7 @@ const BOX_REACH = size.touch + space[2];
 const styles = StyleSheet.create({
   sheet: { flexGrow: 1 },
   current: {
-    borderRadius: radius.bar,
+    borderRadius: radius.group,
     outlineWidth: 2,
     outlineOffset: 2,
     outlineColor: color.text,

@@ -6,8 +6,8 @@ import {
 
 export type EventRow = Extract<ScheduleRow, { kind: "event" }>;
 
-/** What stamps an event's ticket: how it went, or that it is required. */
-function stampOf(row: { mark: RequiredMark | null; required: boolean }) {
+/** The label on an event's ticket: how it went, or that it is required. */
+function labelOf(row: { mark: RequiredMark | null; required: boolean }) {
   if (row.mark) {
     const { status, word } = row.mark;
     const ink =
@@ -40,7 +40,7 @@ export function eventTicket(row: EventRow) {
     picture: row.picture,
     next: row.next,
     over: row.over,
-    stamp: stampOf(row),
+    label: labelOf(row),
   } as const;
 }
 
@@ -50,7 +50,7 @@ export function eventTicketLabel(row: EventRow): string {
     row.event.name,
     row.on && CALENDAR_WORDS.onNow,
     row.meta,
-    stampOf(row)?.word,
+    labelOf(row)?.word,
   ]
     .filter(Boolean)
     .join(", ");

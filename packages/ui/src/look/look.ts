@@ -4,7 +4,6 @@ import type {
   PAPERS,
   ticket,
   TicketColour,
-  turn,
 } from "@repo/theme/paper";
 import type {
   color,
@@ -66,8 +65,6 @@ export type Style = {
   justifyContent?: "center" | "flex-start";
   gap?: Space;
   marginTop?: Space;
-  /** Stands over the top edge by this much, never beside `marginTop`. */
-  raise?: Space;
   paddingVertical?: Space;
   paddingBottom?: Space;
   paddingLeft?: Space;
@@ -83,8 +80,8 @@ export type Style = {
   fill?: Colour;
   stroke?: Colour;
   borderColor?: Colour;
-  /** `hair` is the thinnest line a screen draws; `ink` is one drawn by hand. */
-  borderWidth?: "hair" | "ink";
+  /** The thinnest line a screen draws. */
+  borderWidth?: "hair";
   /** One side's line alone: a rule under a row, or between two tabs. */
   borderLeftWidth?: "hair";
   borderRightWidth?: "hair";
@@ -95,8 +92,6 @@ export type Style = {
   borderBottomLeftRadius?: Radius;
   borderTopRightRadius?: Radius;
   borderBottomRightRadius?: Radius;
-  /** Laid by hand, a little off square. */
-  rotate?: keyof typeof turn;
   shadow?: keyof typeof shadow;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";

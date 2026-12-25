@@ -9,7 +9,7 @@ const ui = phoneLook(ticketLook);
 
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
-  const { title, place, until, picture, next, stamp } = props;
+  const { title, place, until, picture, next, label } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
   return (
     <View {...ui("frame", { size })}>
@@ -70,9 +70,9 @@ export function Ticket(props: TicketProps) {
           </Text>
         ) : null}
         {next && until ? <Text {...ui("until")}>{until}</Text> : null}
-        {stamp ? (
-          <View {...ui("stamp", { ink })}>
-            <Text {...ui("stampWord", { ink })}>{stamp.word}</Text>
+        {label ? (
+          <View {...ui("label", { ink })}>
+            <Text {...ui("labelWord", { ink })}>{label.word}</Text>
           </View>
         ) : null}
       </View>

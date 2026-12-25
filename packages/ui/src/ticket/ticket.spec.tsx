@@ -49,7 +49,7 @@ describe.each(Object.entries(ticketStates))("%s, read", (_, { props }) => {
     expect(at("stub")[0]!.backgroundColor).toBe(stub[0]);
     const on = {
       ...{ hour: stub, under: stub },
-      ...{ title: body, place: body, until: body, stampWord: body },
+      ...{ title: body, place: body, until: body, labelWord: body },
     };
     for (const [part, sides] of Object.entries(on))
       for (const { color } of at(part))
@@ -66,7 +66,7 @@ describe("what a ticket looks like", () => {
   /** How the phone draws a part, all its styles as one. */
   const seen = (props: Partial<TicketProps>, part: string) =>
     styleOnPhone(ticketLook, draw(PhoneTicket, { ...LATER, ...props }), part);
-  const stamp = { word: "Required", ink: "bad" } as const;
+  const label = { word: "Required", ink: "bad" } as const;
 
   it("has a bright stub and a dark body in its color", () => {
     expect(seen({}, "stub").backgroundColor).toBe(cuts.amber.stub);
@@ -88,11 +88,9 @@ describe("what a ticket looks like", () => {
     expect(seen({ over: true }, "picture").opacity).toBeLessThan(1);
   });
 
-  it("stamps in an ink that shows on the paper it is on", () => {
-    expect(seen({ stamp }, "stampWord").color).toBe(paper.stampRustLight);
-    expect(seen({ stamp, next: true }, "stampWord").color).toBe(
-      paper.stampRust,
-    );
+  it("labels it in an ink that shows on the paper it is on", () => {
+    expect(seen({ label }, "labelWord").color).toBe(paper.inkRustLight);
+    expect(seen({ label, next: true }, "labelWord").color).toBe(paper.inkRust);
   });
 
   it("grows for a long name, so its second line clears the picture", () => {

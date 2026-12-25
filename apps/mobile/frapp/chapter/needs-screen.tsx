@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { CHANNELS_HOME_WORDS, LOADING_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { layOf, type NoteLay } from "@repo/ui/phone/note";
+import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
@@ -27,7 +27,7 @@ export function NeedsScreen() {
   const { ahead, state } = notes;
   const waiting = [
     ...(steps.draw ? [steps.draw] : []),
-    ...notes.due.map((note) => (lay: NoteLay) => notes.drawDue(note, lay)),
+    ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
   ];
   return (
     <Screen
@@ -57,7 +57,7 @@ export function NeedsScreen() {
           ) : null}
           {waiting.length > 0 ? (
             <PaperGrid>
-              {waiting.map((draw, at) => draw(layOf(at, waiting.length)))}
+              {waiting.map((draw) => draw(noteSize(waiting.length)))}
             </PaperGrid>
           ) : null}
           {ahead.length > 0 ? (
@@ -66,8 +66,8 @@ export function NeedsScreen() {
                 title={CHANNELS_HOME_WORDS.remindersSet(ahead.length)}
               />
               <PaperGrid>
-                {ahead.map((row, at) =>
-                  notes.drawAhead(row, layOf(at, ahead.length)),
+                {ahead.map((row) =>
+                  notes.drawAhead(row, noteSize(ahead.length)),
                 )}
               </PaperGrid>
             </View>

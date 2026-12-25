@@ -25,8 +25,7 @@ import {
   type TaskBlock,
 } from "@repo/hooks/use-tasks-view";
 import type { PaperBox } from "@repo/hooks/paper-box";
-import { Flyer } from "@repo/ui/phone/flyer";
-import { layOf, type NoteLay } from "@repo/ui/phone/note";
+import { Note, noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Pad, PadHeading, PadLine, PadMore } from "@repo/ui/phone/pad";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -65,7 +64,7 @@ function openTask(taskId: string) {
  * What the Tasks page lists on the phone (#7004, #9143), web's
  * `calendar/tasks-view.tsx` in one column: for an officer, Waiting on you as
  * clipped notes, then one's own on a pad with a box to tick, or other people's
- * as rows, then what anyone may take, as flyers. What each scope lists is
+ * as rows, then what anyone may take, as offers. What each scope lists is
  * `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a section is
  * drawn as is `taskBlocks`. Everything opens its own screen and keeps at most
  * one other press: the tick on one's own task, or Claim. A Suggested row opens
@@ -74,7 +73,7 @@ function openTask(taskId: string) {
  * (`last-year.tsx`).
  *
  * `posting` (`?posting=<id>`, #7713) is one up for grabs to hold, as web's:
- * its flyer has a ring round it and is selected, its section opens whole, and
+ * its note has a ring round it and is selected, its section opens whole, and
  * the screen scrolls to it once.
  *
  * The tick saves at once with Undo, and the line stays, ticked, for a moment
@@ -162,7 +161,7 @@ function Block({ block, ...shared }: Shared & { block: TaskBlock }) {
   }
   const on = block.sections[0]!;
   if (block.look === "notes") return <Waiting {...shared} {...on} />;
-  if (block.look === "flyers") return <Flyers {...shared} {...on} />;
+  if (block.look === "offers") return <Offers {...shared} {...on} />;
   return <Rows {...shared} {...on} />;
 }
 
@@ -226,7 +225,7 @@ function Waiting({ section, scope }: InBlock) {
   return (
     <Section section={section} more={more}>
       <PaperGrid>
-        {rows.flatMap((row, at) =>
+        {rows.flatMap((row) =>
           row.kind === "task" ? (
             <WaitingNote
               key={row.key}
@@ -236,7 +235,7 @@ function Waiting({ section, scope }: InBlock) {
                 line: row.meta,
                 from: row.face,
               }}
-              lay={layOf(at, rows.length)}
+              size={noteSize(rows.length)}
             />
           ) : (
             []
@@ -324,22 +323,22 @@ function TaskLine({
   );
 }
 
-/** What anyone may take, as flyers. */
-function Flyers({ section, scope, claims, posting }: InBlock) {
+/** What anyone may take, as offers. */
+function Offers({ section, scope, claims, posting }: InBlock) {
   const { rows, more } = useTasksViewSection(section, scope, posting);
   return (
     <Section section={section} more={more}>
       <PaperGrid>
-        {rows.flatMap((row, at) => {
+        {rows.flatMap((row) => {
           if (row.kind !== "open") return [];
           const held = isHeldPosting(row, posting);
           return (
             <ScrolledTo key={row.key} when={held} style={styles.one}>
-              <PostingFlyer
+              <Offer
                 row={row}
                 claims={claims}
                 held={held}
-                lay={layOf(at, rows.length)}
+                size={noteSize(rows.length)}
               />
             </ScrolledTo>
           );
@@ -353,24 +352,23 @@ type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
 
 /**
  * One up for grabs. It opens its own screen (#7840), where a manager hands it
- * to someone, changes who may claim it, edits it or takes it down; its tabs
- * claim it, for whoever may.
+ * to someone, changes who may claim it, edits it or takes it down; its
+ * button claims it, for whoever may.
  */
-function PostingFlyer({
+function Offer({
   row,
   claims,
   held,
-  lay,
+  size,
 }: {
   row: OpenTaskRow;
   claims: Shared["claims"];
   /** The one a link named. */
   held: boolean;
-  lay: NoteLay;
+  size: NoteSize;
 }) {
   const { hold } = usePaidWriteHold();
   const pending = claims.claimingId === row.openTaskId;
-  const square = lay.size === "square";
   return (
     <PressedPaper
       track="Tasks up for grabs"
@@ -385,46 +383,38 @@ function PostingFlyer({
             title={row.title}
             unmet={hold}
             pending={pending}
-            square={square}
             onClaim={() => claims.claim(row.openTaskId)}
           />
         ) : null
       }
     >
-      <Flyer
-        title={emojiText(row.title, square ? "title" : "heading")}
+      <Note
+        title={emojiText(row.title, "title")}
         line={row.meta}
-        tab={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
+        take={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
         held={hold !== null || pending}
-        size={square ? "square" : undefined}
-        lean={held ? undefined : lay.lean}
+        size={size}
       />
     </PressedPaper>
   );
 }
 
-/** Claim, over a flyer's tabs. */
+/** Claim, over an offer's button. */
 function ClaimPress({
   title,
   unmet,
   pending,
-  square,
   onClaim,
 }: {
   title: string;
   /** Why it can't be claimed now: greyed, and a press says it. */
   unmet: string | null;
   pending: boolean;
-  square: boolean;
   onClaim: () => void;
 }) {
   const { anchor, show: say, node: reason } = useHoverWord();
   return (
-    <View
-      ref={anchor}
-      collapsable={false}
-      style={[styles.claim, square && styles.claimSquare]}
-    >
+    <View ref={anchor} collapsable={false} style={styles.claim}>
       <Pressable
         {...pressTag("Claim", pressState(unmet !== null, pending))}
         accessibilityRole="button"
@@ -598,5 +588,4 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: space[16],
   },
-  claimSquare: { height: space[14] },
 });

@@ -4,7 +4,6 @@ import {
   paper,
   PAPERS,
   ticket,
-  turn,
   type TicketColour,
 } from "@repo/theme/paper";
 import {
@@ -67,7 +66,7 @@ const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "textWeight" | "paper" | "rotate" | "raise" | "shadow";
+type Spread = "text" | "textWeight" | "paper" | "shadow";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -99,7 +98,7 @@ const RESOLVE: {
   fill: colour,
   stroke: colour,
   borderColor: colour,
-  borderWidth: (key) => (key === "ink" ? 2 : StyleSheet.hairlineWidth),
+  borderWidth: () => StyleSheet.hairlineWidth,
   borderLeftWidth: () => StyleSheet.hairlineWidth,
   borderRightWidth: () => StyleSheet.hairlineWidth,
   borderBottomWidth: () => StyleSheet.hairlineWidth,
@@ -119,8 +118,6 @@ const resolve = ({
   text: role,
   textWeight,
   paper: cut,
-  rotate,
-  raise,
   shadow,
   ...style
 }: Style): PartStyle => ({
@@ -128,9 +125,7 @@ const resolve = ({
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
-  ...(raise && { marginTop: -space[raise] }),
   ...(shadow && elevation(shadow)),
-  ...(rotate && { transform: [{ rotate: `${turn[rotate]}deg` }] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,

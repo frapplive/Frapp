@@ -9,7 +9,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { paper, ticket as ticketPaper, turn } from "@repo/theme/paper";
+import { paper, ticket as ticketPaper } from "@repo/theme/paper";
 import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import { look, type Style } from "./look";
@@ -22,15 +22,7 @@ const KEYS: {
   [
     K in Exclude<
       keyof Style,
-      | "text"
-      | "textWeight"
-      | "color"
-      | "paper"
-      | "rotate"
-      | "raise"
-      | "shadow"
-      | "fill"
-      | "stroke"
+      "text" | "textWeight" | "color" | "paper" | "shadow" | "fill" | "stroke"
     >
   ]-?: [value: NonNullable<Style[K]>, css: string, phone: unknown];
 } = {
@@ -130,9 +122,9 @@ describe("a part cut from paper", () => {
     name: "slip",
     variants: {},
     parts: {
-      sheet: { base: { paper: "sheet", rotate: "stamp" } },
-      colored: { base: { paper: "ticket.sky", borderWidth: "ink" } },
-      clip: { base: { raise: 2, shadow: "paper" } },
+      sheet: { base: { paper: "sheet" } },
+      colored: { base: { paper: "ticket.sky" } },
+      lying: { base: { shadow: "paper" } },
       edge: { base: { fill: "ticketStub.sky" } },
       line: { base: { stroke: "paper.ink" } },
     },
@@ -155,24 +147,12 @@ describe("a part cut from paper", () => {
     expect(phone("colored").style[0]).toMatchObject({
       backgroundColor: near,
       experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
-      borderWidth: 2,
     });
   });
 
-  it("is laid at the same turn on both sides", () => {
-    expect(css).toContain(`transform: rotate(${turn.stamp}deg)`);
-    expect(phone("sheet").style[0]).toMatchObject({
-      transform: [{ rotate: `${turn.stamp}deg` }],
-    });
-  });
-
-  it("casts a shadow, and what is clipped on stands over its edge", () => {
+  it("casts a shadow", () => {
     expect(css).toContain("box-shadow: var(--fr-shadow-paper)");
-    expect(css).toContain("margin-top: calc(-1 * var(--fr-spacing-2))");
-    expect(phone("clip").style[0]).toEqual({
-      ...elevation("paper"),
-      marginTop: -space[2],
-    });
+    expect(phone("lying").style[0]).toEqual(elevation("paper"));
   });
 
   it("paints a drawing's shapes, which lay out nothing", () => {

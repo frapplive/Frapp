@@ -63,7 +63,7 @@ export const padLook = look({
         height: "full",
       },
     },
-    thread: { base: { stroke: "paper.sheetFold" } },
+    thread: { base: { stroke: "paper.thread" } },
     page: { base: { width: "full", paddingBottom: 3 } },
     margin: {
       base: {
@@ -90,7 +90,7 @@ export const padLook = look({
     },
     headingWord: {
       base: { text: "heading", color: "paper.ink" },
-      when: { line: { late: { color: "paper.stampRust" } } },
+      when: { line: { late: { color: "paper.inkRust" } } },
     },
     headingCount: { base: { text: "label", color: "paper.inkMuted" } },
     row: {
@@ -102,7 +102,7 @@ export const padLook = look({
         borderBottomWidth: "hair",
         borderColor: "paper.ruled",
       },
-      when: { at: { current: { backgroundColor: "paper.yellowFold" } } },
+      when: { at: { current: { backgroundColor: "paper.yellowPicked" } } },
     },
     box: { base: { width: 12, alignItems: "center" } },
     words: {
@@ -122,7 +122,7 @@ export const padLook = look({
     when: {
       base: { text: "label", color: "paper.inkMuted", marginTop: 0.5 },
       when: {
-        line: { late: { color: "paper.stampRust", textWeight: "bold" } },
+        line: { late: { color: "paper.inkRust", textWeight: "bold" } },
         at: { current: { color: "paper.ink" } },
       },
     },
@@ -130,7 +130,7 @@ export const padLook = look({
       base: {
         text: "label",
         textWeight: "bold",
-        color: "paper.stampRust",
+        color: "paper.inkRust",
         paddingLeft: 16,
         paddingVertical: 3,
       },

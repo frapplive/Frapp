@@ -1280,7 +1280,7 @@ export type Shadow = {
 
 export const shadow = {
   /** A slip of paper lying on the page: a note. */
-  paper: { y: 5, blur: 10, color: "rgba(0, 0, 0, 0.42)" },
+  paper: { y: 4, blur: 10, color: "rgba(0, 0, 0, 0.3)" },
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */

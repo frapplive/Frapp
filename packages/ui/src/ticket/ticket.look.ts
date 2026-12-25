@@ -206,7 +206,6 @@ export const ticketLook = look({
         bottom: 0,
         width: "ticketPicture",
         height: "ticketPicture",
-        rotate: "picture",
       },
       when: {
         size: {
@@ -261,36 +260,32 @@ export const ticketLook = look({
         paddingRight: "ticketPictureNext",
       },
     },
-    stamp: {
+    label: {
       base: {
         alignSelf: "flex-start",
         marginTop: 2,
         paddingLeft: 1.5,
         paddingRight: 1.5,
-        borderWidth: "ink",
         borderRadius: "mark",
-        rotate: "stamp",
+        backgroundColor: "paper.labelNight",
       },
       when: {
         ink: {
-          good: { borderColor: "paper.stampGreenLight" },
-          bad: { borderColor: "paper.stampRustLight" },
-          plain: { borderColor: "paper.inkLight" },
-          goodSheet: { borderColor: "paper.stampGreen" },
-          badSheet: { borderColor: "paper.stampRust" },
-          plainSheet: { borderColor: "paper.inkMuted" },
+          goodSheet: { backgroundColor: "paper.label" },
+          badSheet: { backgroundColor: "paper.label" },
+          plainSheet: { backgroundColor: "paper.label" },
         },
       },
     },
-    stampWord: {
+    labelWord: {
       base: { text: "meta", textWeight: "bold", color: "paper.inkLight" },
       when: {
         ink: {
-          good: { color: "paper.stampGreenLight" },
-          bad: { color: "paper.stampRustLight" },
+          good: { color: "paper.inkGreenLight" },
+          bad: { color: "paper.inkRustLight" },
           plain: { color: "paper.inkLight" },
-          goodSheet: { color: "paper.stampGreen" },
-          badSheet: { color: "paper.stampRust" },
+          goodSheet: { color: "paper.inkGreen" },
+          badSheet: { color: "paper.inkRust" },
           plainSheet: { color: "paper.inkMuted" },
         },
       },

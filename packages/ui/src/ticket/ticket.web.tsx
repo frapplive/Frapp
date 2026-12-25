@@ -7,7 +7,7 @@ const uiClass = webLook<TicketLook>("ticket");
 
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
-  const { title, place, until, picture, next, stamp } = props;
+  const { title, place, until, picture, next, label } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
@@ -87,9 +87,9 @@ export function Ticket(props: TicketProps) {
         {next && until ? (
           <span className={uiClass("until")}>{until}</span>
         ) : null}
-        {stamp ? (
-          <span className={uiClass("stamp", { ink })}>
-            <span className={uiClass("stampWord", { ink })}>{stamp.word}</span>
+        {label ? (
+          <span className={uiClass("label", { ink })}>
+            <span className={uiClass("labelWord", { ink })}>{label.word}</span>
           </span>
         ) : null}
       </span>

@@ -344,17 +344,18 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
-- What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
-- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the label (`eventTicketLabel`).
 - `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### Note
 
-What waits on someone, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)).
+What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)). It lies straight, with nothing clipped, taped or folded on it: the look keeps the paper and leaves out the craft supplies (Paul, 2026-12-25: "Keep it feeling like Frapp, but also not so so scrapbookey").
 
-- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip with a paper clip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
-- `strip` stands alone, `square` beside another, and `small` in web's sidebar, with no clip. Two or more lean a little, each its own way.
+- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
+- `strip` stands alone, `square` beside another, and `small` in web's sidebar.
+- A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`).
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 
 ### Wall
@@ -370,11 +371,7 @@ The calendar on the wall: `Wall` in [`packages/ui/src/wall`](../../../packages/u
 
 One's own tasks, on a yellow pad: `Pad`, `PadHeading` and `PadLine` in [`packages/ui/src/pad`](../../../packages/ui/src/pad). A line is one task, with a box to tick and when it is wanted. One that is late is in rust, and one just ticked is struck through and stays a moment, with Undo. What waits on an officer is a [`Note`](#note), and other people's tasks are rows.
 
-### Flyer
-
-A task up for grabs: `Flyer` in [`packages/ui/src/flyer`](../../../packages/ui/src/flyer), a sheet with tabs along its foot that each say Claim. The tabs are one press. Someone who may see it but not claim it gets the sheet with no tabs. `square` stands beside another, and one alone has the whole width.
-
-`Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box all three have, and `PaperBox` in `@repo/hooks` is what its press says and does.
+`Box` ([`packages/ui/src/box`](../../../packages/ui/src/box)) is the box a note and a pad have, and `PaperBox` in `@repo/hooks` is what its press says and does.
 
 ### MessageCard
 

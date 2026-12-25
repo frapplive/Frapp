@@ -41,7 +41,7 @@ describe("what a note looks like", () => {
 
   it("is peach once it is late, and says so in rust", () => {
     expect(seen({ late: true }, "frame").backgroundColor).toBe(paper.peach);
-    expect(seen({ late: true }, "line").color).toBe(paper.stampRust);
+    expect(seen({ late: true }, "line").color).toBe(paper.inkRust);
   });
 
   it("stands square beside another, and is a strip on its own", () => {
@@ -54,5 +54,14 @@ describe("what a note looks like", () => {
 
   it("fades its words once it is ticked", () => {
     expect(seen({ box: "done" }, "words").opacity).toBeLessThan(1);
+  });
+
+  it("fades its button while it can't be taken", () => {
+    const { props } =
+      noteStates["one beside another, that can't be taken right now"]!;
+    const button = (held: boolean) =>
+      seen({ ...props, box: undefined, held }, "take");
+    expect(button(true).opacity).toBeLessThan(1);
+    expect(button(false).opacity).toBeUndefined();
   });
 });

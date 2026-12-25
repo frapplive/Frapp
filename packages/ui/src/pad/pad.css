@@ -94,7 +94,7 @@
     height: 100%;
   }
   .ui-pad-thread {
-    stroke: var(--fr-color-paper-sheet-fold);
+    stroke: var(--fr-color-paper-thread);
   }
   .ui-pad-page {
     position: relative;
@@ -154,7 +154,7 @@
     color: var(--fr-color-paper-ink);
   }
   .ui-pad-heading-word:where(.ui-pad-heading-word--line-late) {
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
   }
   .ui-pad-heading-count {
     position: relative;
@@ -185,7 +185,7 @@
     border-color: var(--fr-color-paper-ruled);
   }
   .ui-pad-row:where(.ui-pad-row--at-current) {
-    background-color: var(--fr-color-paper-yellow-fold);
+    background-color: var(--fr-color-paper-yellow-picked);
   }
   .ui-pad-box {
     position: relative;
@@ -244,7 +244,7 @@
     margin-top: var(--fr-spacing-0_5);
   }
   .ui-pad-when:where(.ui-pad-when--line-late) {
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
     font-weight: var(--fr-font-weight-bold);
   }
   .ui-pad-when:where(.ui-pad-when--at-current) {
@@ -262,7 +262,7 @@
     letter-spacing: var(--fr-text-label--letter-spacing);
     font-weight: var(--fr-text-label--font-weight);
     font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
     padding-left: var(--fr-spacing-16);
     padding-block: var(--fr-spacing-3);
   }

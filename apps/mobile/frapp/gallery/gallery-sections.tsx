@@ -8,12 +8,10 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Flyer } from "@repo/ui/phone/flyer";
 import { Note as PaperNote } from "@repo/ui/phone/note";
 import { Pad, PadHeading, PadLine } from "@repo/ui/phone/pad";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/phone/wall";
-import { flyerStates } from "@repo/ui/states/flyer";
 import { noteStates } from "@repo/ui/states/note";
 import { padLineStates } from "@repo/ui/states/pad";
 import { ticketStates } from "@repo/ui/states/ticket";
@@ -514,16 +512,6 @@ export function Lists({ say }: { say: Say }) {
               <PadLine key={state} {...props} />
             ))}
           </Pad>
-        </Stack>
-      </Section>
-      <Section title="Flyer">
-        <Stack>
-          {Object.entries(flyerStates).map(([state, { props }]) => (
-            <View key={state} style={styles.ticket}>
-              <Flyer {...props} />
-              <Note>{state}</Note>
-            </View>
-          ))}
         </Stack>
       </Section>
       <Section title="Wall">

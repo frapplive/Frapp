@@ -1,30 +1,24 @@
 import { TickBox } from "../box/box.web";
 import { webLook } from "../look/web";
 import type { NoteLook } from "./note.look";
-import { DRAWN, notePicks, type NoteProps } from "./note.model";
+import { notePicks, type NoteProps } from "./note.model";
 
 const uiClass = webLook<NoteLook>("note");
 
-export { layOf, type NoteLay } from "./note.model";
+export { noteSize, type NoteSize } from "./note.model";
 
 /** What waits on somebody, as a note. What a press does is the caller's. */
 export function Note(props: NoteProps) {
-  const { title, line, box, lead } = props;
-  const { clipped, state, line: late, ...paper } = notePicks(props);
-  const { size } = paper;
+  const { title, line, box, lead, take } = props;
+  const { size, paper, state, line: late, foot } = notePicks(props);
   return (
-    <span className={uiClass("frame", paper)}>
-      <span aria-hidden="true" className={uiClass("fold", { size })}>
-        <svg viewBox={DRAWN.fold.view}>
-          <path d={DRAWN.fold.face} className={uiClass("foldFace", paper)} />
-        </svg>
-      </span>
+    <span className={uiClass("frame", { size, paper, foot })}>
       {box ? (
         <TickBox state={box} size={size === "small" ? size : undefined} />
       ) : lead ? (
         <span className={uiClass("lead", { size })}>{lead}</span>
       ) : null}
-      <span className={uiClass("words", { size, state })}>
+      <span className={uiClass("words", { size, state, foot })}>
         <span
           className={uiClass(
             "title",
@@ -42,16 +36,9 @@ export function Note(props: NoteProps) {
           </span>
         ) : null}
       </span>
-      {clipped ? (
-        <span aria-hidden="true" className={uiClass("clip")}>
-          <svg viewBox={DRAWN.clip.view} fill="none">
-            <path
-              d={DRAWN.clip.wire}
-              strokeWidth={DRAWN.clip.width}
-              strokeLinecap="round"
-              className={uiClass("clipWire")}
-            />
-          </svg>
+      {take ? (
+        <span aria-hidden="true" className={uiClass("take", { foot })}>
+          <span className={uiClass("takeWord")}>{take}</span>
         </span>
       ) : null}
     </span>
