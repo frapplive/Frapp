@@ -67,6 +67,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Frapp opens by itself when your connection comes back.",
       "Events on your Calendar are tickets now, with the next one up front.",
+      "Calendar and attendance filters have shorter names, such as All, Absent and Unmarked.",
     ],
     web: [
       "A chat message's More list now stays on the screen.",
