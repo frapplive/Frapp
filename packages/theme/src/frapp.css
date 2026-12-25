@@ -282,6 +282,7 @@
   --spacing-time-column: 72px;
   --spacing-ticket: 88px;
   --spacing-ticket-next: 148px;
+  --spacing-ticket-next-tall: 176px;
   --spacing-ticket-stub: 4.75rem;
   --spacing-ticket-stub-next: 6rem;
   --spacing-ticket-tear: 16px;
@@ -348,6 +349,7 @@
   --container-two-up: 760px;
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
+  --container-ticket-wide: 560px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;

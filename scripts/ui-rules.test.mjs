@@ -1266,6 +1266,8 @@ const NEW_TREE_DIRS = [
 ];
 const IN_NEW_TREE =
   /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)|^apps\/mobile\/app\/\((app|auth)\)\//;
+/** Where the components both apps draw live: their few `fr:` classes count too. */
+const SHARED_COMPONENTS = "packages/ui/src/";
 const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
 
 // `@repo/theme/frapp.css` is the stylesheet generated from the new tree's
@@ -1340,7 +1342,7 @@ function sheetStatementProblem({ prelude, block }) {
       const target = /^@source\s+["']([^"']*)["']$/.exec(prelude)?.[1];
       if (target === undefined) return `"${prelude}", which is not a path`;
       const scanned = `${path.posix.join(path.posix.dirname(NEW_TREE_SHEET), target)}/`;
-      return IN_NEW_TREE.test(scanned)
+      return IN_NEW_TREE.test(scanned) || scanned === SHARED_COMPONENTS
         ? null
         : `an @source that leaves the new tree ("${target}")`;
     }
@@ -1405,7 +1407,8 @@ const SHEET_SETUP =
   "@layer theme, base, components, utilities;\n" +
   '@import "tailwindcss/theme.css" layer(theme) prefix(fr);\n' +
   '@import "tailwindcss/utilities.css" layer(utilities) source(none);\n' +
-  '@source "./";\n@source "../app/(frapp)";\n';
+  '@source "./";\n@source "../app/(frapp)";\n' +
+  '@source "../../../packages/ui/src";\n';
 
 test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () => {
   const sheet = (extra) => ({ [NEW_TREE_SHEET]: `${SHEET_SETUP}${extra}` });
@@ -1486,6 +1489,11 @@ test("new tree CSS: the real tree passes", () => {
   const sheets = newTreeSheets();
   assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
   assert.deepEqual(cssFenceProblems(sheets), []);
+  // Without this line a class only a shared component uses is never built.
+  assert.match(
+    sheets[NEW_TREE_SHEET],
+    /@source "\.\.\/\.\.\/\.\.\/packages\/ui\/src";/,
+  );
 });
 
 test("what a phone's AbortSignal lacks is refused wherever the phone app loads it", async () => {

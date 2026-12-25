@@ -14,7 +14,8 @@
  *   class can name are the tokens. `eslint-plugin-better-tailwindcss` reads
  *   this file, and lint fails any class it doesn't know and any arbitrary
  *   value (`eslint.config.js`).
- * - It scans only the new tree, so the legacy app's classes never land here.
+ * - It scans only the new tree and the components it shares with the phone
+ *   (`packages/ui`), so the legacy app's classes never land here.
  * - It brings its own reset (Tailwind's preflight, in the `base` layer). The
  *   new tree has its own root since #6447, so the current app's stylesheet,
  *   which used to reset the page for it, no longer loads here.
@@ -34,3 +35,4 @@
 @import "@repo/ui/ui.css";
 @source "./";
 @source "../app/(frapp)";
+@source "../../../packages/ui/src";

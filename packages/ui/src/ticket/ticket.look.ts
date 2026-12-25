@@ -25,6 +25,7 @@ export const ticketLook = look({
     cut: [...COLOURS, "sheet"],
     size: ["next"],
     state: ["over"],
+    name: ["long"],
     ink: ["good", "bad", "plain", "goodSheet", "badSheet", "plainSheet"],
   },
   parts: {
@@ -170,7 +171,10 @@ export const ticketLook = look({
           green: { paper: "ticket.green" },
           sheet: { paper: "sheet" },
         },
-        size: { next: { paddingVertical: 4 } },
+        // The title stands over the picture's top, and a long one, which takes
+        // two lines there, has its ticket grow so it still does.
+        size: { next: { justifyContent: "flex-start", paddingVertical: 6 } },
+        name: { long: { minHeight: "ticketNextTall" } },
       },
     },
     picture: {
@@ -189,6 +193,7 @@ export const ticketLook = look({
         state: { over: { opacity: "over" } },
       },
     },
+    art: { base: { width: "full", height: "full" } },
     title: {
       base: {
         text: "title",

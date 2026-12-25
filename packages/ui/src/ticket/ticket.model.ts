@@ -26,9 +26,13 @@ function stubWords(time: string): { hour?: string; under?: string } {
   return hour ? { hour, under } : { under: time };
 }
 
+/** About what fits on one line of the big ticket on a phone. */
+const ONE_LINE = 16;
+
 /** What decides how the ticket is drawn, worked out once for both drawings. */
 export function ticketPicks({
   time,
+  title,
   color,
   next = false,
   over = false,
@@ -41,6 +45,7 @@ export function ticketPicks({
     stub: over ? { worn: color } : { color },
     cut: next ? "sheet" : color,
     state: over ? "over" : undefined,
+    name: next && title.length > ONE_LINE ? "long" : undefined,
     ink: stamp ? (`${stamp.ink}${next ? "Sheet" : ""}` as const) : undefined,
   } as const;
 }

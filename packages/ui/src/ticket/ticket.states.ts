@@ -37,7 +37,7 @@ export const ticketStates: Record<
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
-      ...(["body", "picture", "title", "place"] as const),
+      ...(["body", "picture", "art", "title", "place"] as const),
     ],
   },
   "one that lasts all day, with no type and no place": {
@@ -50,7 +50,7 @@ export const ticketStates: Record<
     draws: [
       ...(["frame", "stub", "under"] as const),
       ...TEAR,
-      ...(["body", "picture", "title"] as const),
+      ...(["body", "picture", "art", "title"] as const),
     ],
   },
   "an hour with no AM or PM": {
@@ -58,7 +58,7 @@ export const ticketStates: Record<
     draws: [
       ...(["frame", "stub", "hour"] as const),
       ...TEAR,
-      ...(["body", "picture", "title"] as const),
+      ...(["body", "picture", "art", "title"] as const),
     ],
   },
   "one that is required": {
@@ -73,7 +73,7 @@ export const ticketStates: Record<
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
-      ...(["body", "picture", "title", "place"] as const),
+      ...(["body", "picture", "art", "title", "place"] as const),
       ...(["stamp", "stampWord"] as const),
     ],
   },
@@ -91,7 +91,7 @@ export const ticketStates: Record<
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
-      ...(["body", "picture", "title", "place", "until"] as const),
+      ...(["body", "picture", "art", "title", "place", "until"] as const),
       ...(["stamp", "stampWord"] as const),
     ],
   },
@@ -102,13 +102,94 @@ export const ticketStates: Record<
       color: "amber",
       picture: "gavel",
       over: true,
-      stamp: { word: "Present", ink: "good" },
+      stamp: { word: "Attended", ink: "good" },
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
-      ...(["body", "picture", "title"] as const),
+      ...(["body", "picture", "art", "title"] as const),
       ...(["stamp", "stampWord"] as const),
+    ],
+  },
+  "the one coming up, with a long name": {
+    props: {
+      time: "7:00 PM",
+      title: "Alumni and parents networking night",
+      place: "Library",
+      until: "Now, until 9:00 PM",
+      color: "pink",
+      picture: "mugs",
+      next: true,
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "picture", "art", "title", "place", "until"] as const),
+    ],
+  },
+  "one that is on, and they are here": {
+    props: {
+      time: "7:00 PM",
+      title: "Chapter meeting",
+      until: "Now, until 9:00 PM",
+      color: "amber",
+      picture: "gavel",
+      next: true,
+      stamp: { word: "Attended", ink: "good" },
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "picture", "art", "title", "until"] as const),
+      ...(["stamp", "stampWord"] as const),
+    ],
+  },
+  "one coming up they are excused from": {
+    props: {
+      time: "7:00 PM",
+      title: "Chapter meeting",
+      until: "Until 9:00 PM",
+      color: "amber",
+      picture: "gavel",
+      next: true,
+      stamp: { word: "Excused", ink: "plain" },
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "picture", "art", "title", "until"] as const),
+      ...(["stamp", "stampWord"] as const),
+    ],
+  },
+  "one they were excused from": {
+    props: {
+      time: "7:00 PM",
+      title: "Chapter meeting",
+      color: "amber",
+      picture: "gavel",
+      over: true,
+      stamp: { word: "Excused", ink: "plain" },
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "picture", "art", "title"] as const),
+      ...(["stamp", "stampWord"] as const),
+    ],
+  },
+  "one that is over": {
+    props: {
+      time: "7:00 PM",
+      title: "Study hall",
+      place: "Library",
+      color: "teal",
+      picture: "lamp",
+      over: true,
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "picture", "art", "title", "place"] as const),
     ],
   },
 };

@@ -722,10 +722,11 @@ export const size = {
    * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
    * stub, the strip it tears along, whose half is the bite out of each edge,
    * and the thing drawn in its corner. `Next` is the one coming up, which is
-   * bigger.
+   * bigger, and `Tall` holds a title of two lines over its picture.
    */
   ticket: 88,
   ticketNext: 148,
+  ticketNextTall: 176,
   ticketStub: 76,
   ticketStubNext: 96,
   ticketTear: 16,
@@ -870,6 +871,8 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /** A ticket: a long name fits on one line from here. */
+  ticketWide: 560,
 } as const;
 
 /**

@@ -52,7 +52,7 @@ export type Style = {
   flex?: 1;
   alignItems?: "center";
   alignSelf?: "flex-start";
-  justifyContent?: "center";
+  justifyContent?: "center" | "flex-start";
   gap?: Space;
   marginTop?: Space;
   paddingVertical?: Space;

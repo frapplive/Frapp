@@ -11,14 +11,14 @@ const uiClass = webLook<TicketLook>("ticket");
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, stamp } = props;
-  const { hour, under, stub, cut, size, state, ink } = ticketPicks(props);
+  const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
   const id = useId();
   const art = useMemo(
     () => drawArt(PICTURES[picture], id, false),
     [picture, id],
   );
   return (
-    <span className={uiClass("frame", { size })}>
+    <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
       <span className={uiClass("stub", { ...stub, size })}>
         {hour ? (
           <span className={uiClass("hour", { size, state })}>{hour}</span>
@@ -60,15 +60,23 @@ export function Ticket(props: TicketProps) {
           <path d={TEAR.bodyBottom} className={uiClass("tearBody", { cut })} />
         </svg>
       </span>
-      <span className={uiClass("body", { cut, size })}>
-        <svg
-          viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
-          fill="none"
-          aria-hidden="true"
-          className={uiClass("picture", { size, state })}
-        >
-          <Drawing art={art} />
-        </svg>
+      <span
+        className={uiClass(
+          "body",
+          { cut, size, name },
+          "fr:@ticket-wide/ticket:min-h-0",
+        )}
+      >
+        <span className={uiClass("picture", { size, state })}>
+          <svg
+            viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
+            fill="none"
+            aria-hidden="true"
+            className={uiClass("art")}
+          >
+            <Drawing art={art} />
+          </svg>
+        </span>
         <span className={uiClass("title", { size }, "fr:line-clamp-2")}>
           {title}
         </span>

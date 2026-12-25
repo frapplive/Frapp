@@ -1,4 +1,6 @@
+import { paper, ticket as cuts } from "@repo/theme/paper";
 import type { ComponentType } from "react";
+import { StyleSheet } from "react-native";
 import {
   act,
   create,
@@ -66,6 +68,61 @@ describe.each(Object.entries(ticketStates))("%s", (_, { props, draws }) => {
   it("says the same words on both", () => {
     expect(words(draw(PhoneTicket, props))).toEqual(
       words(draw(WebTicket, props)),
+    );
+  });
+});
+
+describe("what a ticket looks like", () => {
+  const LATER = ticketStates["an event later on"]!.props;
+  /** How the phone draws a part, all its styles as one. */
+  const seen = (props: Partial<TicketProps>, part: string) =>
+    StyleSheet.flatten(
+      draw(PhoneTicket, { ...LATER, ...props }).findAll(
+        ({ props: { testID } }) => testID === `ticket.${part}`,
+      )[0]!.props.style,
+    );
+  const stamp = { word: "Required", ink: "bad" } as const;
+
+  it("has a bright stub and a dark body in its color", () => {
+    expect(seen({}, "stub").backgroundColor).toBe(cuts.amber.stub);
+    expect(seen({}, "body").backgroundColor).toBe(cuts.amber.near);
+    expect(seen({}, "hour").color).toBe(paper.ink);
+  });
+
+  it("is white and bigger when it is the one coming up", () => {
+    expect(seen({ next: true }, "body").backgroundColor).toBe(paper.sheet);
+    expect(seen({ next: true }, "title").color).toBe(paper.ink);
+    expect(seen({ next: true }, "frame").minHeight).toBeGreaterThan(
+      seen({}, "frame").minHeight as number,
+    );
+  });
+
+  it("is dark all through once it is over, its picture faded", () => {
+    expect(seen({ over: true }, "stub").backgroundColor).toBe(cuts.amber.near);
+    expect(seen({ over: true }, "hour").color).toBe(paper.inkLight);
+    expect(seen({ over: true }, "picture").opacity).toBeLessThan(1);
+  });
+
+  it("stamps in an ink that shows on the paper it is on", () => {
+    expect(seen({ stamp }, "stampWord").color).toBe(paper.stampRustLight);
+    expect(seen({ stamp, next: true }, "stampWord").color).toBe(
+      paper.stampRust,
+    );
+  });
+
+  it("grows for a long name, so its second line clears the picture", () => {
+    const tall = (title: string) =>
+      seen({ next: true, title }, "body").minHeight;
+    expect(tall("Exec Board Sync")).toBeUndefined();
+    const { height } = seen({ next: true }, "picture");
+    const { lineHeight } = seen({ next: true }, "title");
+    const { paddingVertical } = seen({ next: true }, "body");
+    expect(
+      (tall("Alumni and parents networking night") as number) -
+        (height as number),
+    ).toBeGreaterThanOrEqual(
+      // The picture's own top edge is clear paper.
+      (paddingVertical as number) + 2 * (lineHeight as number) - 4,
     );
   });
 });

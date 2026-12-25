@@ -341,10 +341,11 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outline around what is on now.
 
 - The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
-- One ticket on Schedule is white and bigger: what is on now, or else the first timed event still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". Month's day list draws none bigger.
+- One ticket on Schedule, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one that isn't over. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it, and Month's day list draws none bigger.
+- The other tickets leave out when they end. One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
-- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`), and is decoration: a screen reader hears one line, the name, whether it is on now or starting soon, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### MonthGrid

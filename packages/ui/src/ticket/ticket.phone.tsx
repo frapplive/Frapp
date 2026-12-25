@@ -13,7 +13,7 @@ const ui = phoneLook(ticketLook);
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, stamp } = props;
-  const { hour, under, stub, cut, size, state, ink } = ticketPicks(props);
+  const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
   const id = useId();
   const art = useMemo(
     () => drawArt(PICTURES[picture], id, false),
@@ -63,14 +63,16 @@ export function Ticket(props: TicketProps) {
           <Path d={TEAR.bodyBottom} {...ui("tearBody", { cut })} />
         </Svg>
       </View>
-      <View {...ui("body", { cut, size })}>
-        <Svg
-          viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
-          fill="none"
-          {...ui("picture", { size, state })}
-        >
-          <Drawing art={art} />
-        </Svg>
+      <View {...ui("body", { cut, size, name })}>
+        <View {...ui("picture", { size, state })}>
+          <Svg
+            viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
+            fill="none"
+            {...ui("art")}
+          >
+            <Drawing art={art} />
+          </Svg>
+        </View>
         <Text {...ui("title", { size })} numberOfLines={2}>
           {title}
         </Text>

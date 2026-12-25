@@ -38,7 +38,7 @@ export function eventTicket(row: EventRow) {
 export function eventTicketLabel(row: EventRow): string {
   return [
     row.event.name,
-    row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined,
+    row.on && CALENDAR_WORDS.onNow,
     row.meta,
     stampOf(row)?.word,
   ]

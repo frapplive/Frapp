@@ -326,7 +326,11 @@
     background-image: var(--fr-background-image-paper-sheet);
   }
   .ui-ticket-body:where(.ui-ticket-body--size-next) {
-    padding-block: var(--fr-spacing-4);
+    justify-content: flex-start;
+    padding-block: var(--fr-spacing-6);
+  }
+  .ui-ticket-body:where(.ui-ticket-body--name-long) {
+    min-height: var(--fr-spacing-ticket-next-tall);
   }
   .ui-ticket-picture {
     position: relative;
@@ -349,6 +353,17 @@
   }
   .ui-ticket-picture:where(.ui-ticket-picture--state-over) {
     opacity: var(--fr-opacity-over);
+  }
+  .ui-ticket-art {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-ticket-art {
+    width: 100%;
+    height: 100%;
   }
   .ui-ticket-title {
     position: relative;
