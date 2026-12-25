@@ -67,6 +67,9 @@ console.log("\n=== demo seed load (#2308) ===");
       events: await n(
         `select count(*)::int as n from events where chapter_id = '${chapterId}'`,
       ),
+      prospects: await n(
+        `select count(*)::int as n from rush_candidates where chapter_id = '${chapterId}'`,
+      ),
       documents: await n(
         `select count(*)::int as n from chapter_documents where chapter_id = '${chapterId}' and meeting_id is null`,
       ),
@@ -362,6 +365,10 @@ console.log("\n=== demo seed load (#2308) ===");
           marketing.documents === 7 &&
           marketing.backwork === 11,
         `the chapter's events, documents and backwork land (${marketing.events}/${marketing.documents}/${marketing.backwork})`,
+      ],
+      [
+        marketing.prospects === 4 && reviewer.prospects === 0,
+        `the marketing chapter has prospects and the reviewer's has none (${marketing.prospects}/${reviewer.prospects})`,
       ],
       [
         marketing.minutesRows === 2 && reviewer.minutesRows === 2,

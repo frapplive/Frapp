@@ -28,12 +28,12 @@ import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
-import { ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { tellAs } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
+import { ViewWord } from "../ui/view-word";
 import { StudyList } from "./study-list";
 
 const tell = tellAs("hours-tab: study line");
@@ -95,7 +95,7 @@ export function HoursTab({
 
       <View style={[styles.inset, styles.switchRow]}>
         <View style={styles.switch}>
-          <ViewSwitch
+          <ViewWord
             label={WORDS.hoursViews}
             value={view}
             onChange={onView}

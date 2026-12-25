@@ -13,13 +13,14 @@ import {
 } from "./calendar-task-view";
 import { failureLine } from "./error-copy";
 import { useKeptView } from "./kept-view";
+import { taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useClaimPosting } from "./use-claim-posting";
 import type { SaysToasts } from "./use-failure-line";
 import { useNudgeTasks } from "./use-task-nudges";
 
 /**
- * What Calendar's Tasks view decides and does, on web
+ * What the Tasks page decides and does, on web
  * (`apps/web/frapp/calendar/tasks-view.tsx`) and the phone
  * (`apps/mobile/frapp/calendar/tasks-view.tsx`), which only draw it. What
  * each scope lists is `calendarTaskView`; the tick is `useTaskTicks`.
@@ -27,7 +28,7 @@ import { useNudgeTasks } from "./use-task-nudges";
 
 /**
  * Which empty place a scope with nothing in it shows. Someone who can't manage
- * tasks sees only what is up for grabs under Whole chapter, so nothing there
+ * tasks sees only what is up for grabs under All, so nothing there
  * doesn't mean the chapter's board is clear.
  */
 export function tasksEmptyPlace(
@@ -37,6 +38,52 @@ export function tasksEmptyPlace(
   if (scope === "mine") return "myTasks";
   if (scope === "given") return "givenTasks";
   return canManage ? "chapterTasks" : "openTasks";
+}
+
+/**
+ * What a section of the Tasks page is drawn as: clipped notes, a page of the
+ * yellow pad, flyers to tear a tab off, or rows.
+ */
+export type TaskBlock = {
+  key: string;
+  look: "notes" | "pad" | "flyers" | "rows";
+  /** Each with its place in the view, for a tick to hold (`TickPlace`). */
+  sections: { section: TaskViewSection; at: number }[];
+};
+
+/** Read from the key, which a section a tick emptied still has. */
+function lookOf(key: string): TaskBlock["look"] {
+  if (key === "waiting") return "notes";
+  if (key === "up-for-grabs") return "flyers";
+  const mine = key.startsWith("mine:") || key === "handed-in" || key === "done";
+  return mine ? "pad" : "rows";
+}
+
+/** What nobody has to do yet: beside the rest on a wide page, else after it. */
+const ASIDE = new Set(["up-for-grabs", "suggested", "last-year"]);
+
+/**
+ * The Tasks page as it is drawn (#9143): what waits on you as notes, your own
+ * on one pad with a heading for each day, what anyone may take as flyers, and
+ * other people's as rows. `main` is never empty while there is anything.
+ */
+export function taskBlocks(sections: readonly TaskViewSection[]): {
+  main: TaskBlock[];
+  aside: TaskBlock[];
+} {
+  const main: TaskBlock[] = [];
+  const aside: TaskBlock[] = [];
+  sections.forEach((section, at) => {
+    const look = lookOf(section.key);
+    const into = ASIDE.has(section.key) ? aside : main;
+    const last = into.at(-1);
+    if (look === "pad" && last?.look === "pad") {
+      last.sections.push({ section, at });
+    } else {
+      into.push({ key: section.key, look, sections: [{ section, at }] });
+    }
+  });
+  return main.length === 0 ? { main: aside, aside: [] } : { main, aside };
 }
 
 /**
@@ -93,8 +140,20 @@ export function taskRowLead(
   return { kind: "circle", done: false, overdue: row.overdue };
 }
 
+/** What a tick reads as and is recorded under, wherever it is drawn. */
+export function taskBox(
+  { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
+  press: (task: TaskRowModel) => void,
+) {
+  return taskTickBox(task.title, {
+    done,
+    track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
+    onPress: () => press(task),
+  });
+}
+
 /**
- * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
+ * Nudge all on the Overdue heading under All (#8003; Paul's pick,
  * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
  * a person. Tasks nudged today are left out; once every one was, it reads
  * All nudged and waits. `held` is whether the chapter's writes are on hold.

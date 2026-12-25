@@ -60,21 +60,21 @@ function view(
     scope,
     viewerId: "me",
     canManage,
-    nameOf: (id) => id,
+    nameFor: (id) => id,
     now: NOW,
   });
 }
 
 describe("Calendar's Tasks view (#7004)", () => {
-  it("offers Given by you to an officer only", () => {
-    expect(taskViewScopes(false).map((s) => s.value)).toEqual([
-      "mine",
-      "chapter",
+  it("offers Given to an officer only, and names a member's last list for what is in it", () => {
+    expect(taskViewScopes(false)).toEqual([
+      { value: "mine", label: "Mine" },
+      { value: "chapter", label: "Up for grabs" },
     ]);
-    expect(taskViewScopes(true).map((s) => s.value)).toEqual([
-      "mine",
-      "given",
-      "chapter",
+    expect(taskViewScopes(true).map((s) => s.label)).toEqual([
+      "Mine",
+      "Given",
+      "All",
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(handed.rows[0]).toMatchObject({ done: true, untick: null });
   });
 
-  it("shows a member nothing but Up for grabs under Whole chapter (Paul, #7004)", () => {
+  it("shows a member nothing of everyone's but Up for grabs (Paul, #7004)", () => {
     const sections = view(
       "chapter",
       [read("mine")],
@@ -296,6 +296,27 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(sections[0]!.rows[0]).toMatchObject({ taskId: "asks" });
   });
 
+  it("says Someone while whose it is has no name", () => {
+    const [waiting] = calendarTaskView({
+      tasks: readTaskRows([
+        read("done", {
+          assignee_id: "sam",
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: new Date(2026, 11, 2).toISOString(),
+          proof_kind: "photo",
+        }),
+      ]),
+      open: [],
+      scope: "mine",
+      viewerId: "me",
+      canManage: true,
+      nameFor: () => null,
+      now: NOW,
+    });
+    expect(waiting!.rows[0]).toMatchObject({ meta: "Someone finished it" });
+  });
+
   it("orders a timed task by its local day, not its UTC instant", () => {
     // Due the evening of December 5 in California, already December 6 in
     // UTC, and a task due by December 6: the evening one comes first.
@@ -365,18 +386,15 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
 
-    it("leads an officer's view on every scope, above Waiting on you, one row per minutes, newest meeting first", () => {
+    it("ends an officer's view on every scope, Waiting on you leading it, one row per minutes, newest meeting first", () => {
       for (const scope of ["mine", "given", "chapter"] as const) {
         const sections = officer(scope);
-        expect(sections.slice(0, 2).map((s) => s.key)).toEqual([
-          "suggested",
-          "waiting",
-        ]);
-        const [first] = sections;
+        expect(sections.map((s) => s.key)).toEqual(["waiting", "suggested"]);
+        const first = sections.at(-1);
         expect(first?.title).toBe("Suggested");
         expect(first?.count).toBe("3");
         expect(first?.rows).toEqual([
@@ -410,7 +428,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(sections).toEqual([]);
@@ -425,7 +443,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(first?.rows[0]).toMatchObject({
@@ -445,7 +463,7 @@ describe("Calendar's Tasks view (#7004)", () => {
           scope,
           viewerId: "me",
           canManage: false,
-          nameOf: (id) => id,
+          nameFor: (id) => id,
           now: NOW,
         });
         expect(sections.some((s) => s.key === "suggested")).toBe(false);
@@ -461,7 +479,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(none).toEqual([]);
@@ -512,7 +530,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
 
@@ -562,7 +580,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(sections.some((s) => s.key === "last-year")).toBe(false);
@@ -577,7 +595,7 @@ describe("Calendar's Tasks view (#7004)", () => {
   });
 });
 
-describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
+describe("Nudge all on the Overdue heading under All (#8003)", () => {
   it("names every open overdue task of someone else's not nudged today, and its people once each", () => {
     const sections = view(
       "chapter",
@@ -654,7 +672,7 @@ describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
   });
 });
 
-/** The Calendar tab's and row's count (#8300): Mine's Overdue and Today. */
+/** The Calendar row's count (#8300): their own Overdue and Today. */
 describe("dueTasks", () => {
   const count = (
     rows: Record<string, unknown>[],

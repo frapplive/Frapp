@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import { Person } from "../building/bust";
-import { NARROW, useMeasured } from "../building/measured";
+import { isNarrow, useMeasured } from "../building/measured";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { COUNCIL_CLOTH } from "./chapters";
@@ -13,7 +13,7 @@ import styles from "./school-room.module.css";
 import { SchoolScreen, type Space } from "./school-screen";
 
 function measure(screen: HTMLElement): Space {
-  if (window.matchMedia(NARROW).matches) return "phone";
+  if (isNarrow()) return "phone";
   const width = screen.clientWidth;
   if (width > 640) return "wide";
   return width < 504 ? "tight" : "snug";

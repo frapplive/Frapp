@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -74,8 +75,9 @@ import { handSuggestionChange } from "./suggestion-change";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
-/** Scrolls the page up to its tabs, wherever they are down it. */
+/** Scrolls the page up to its sections, to just under the clock. */
 function useTabsScroll() {
+  const { top } = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView | null>(null);
   const bodyY = useRef(0);
   const tabsY = useRef(0);
@@ -89,7 +91,7 @@ function useTabsScroll() {
     },
     toTabs: () =>
       scrollRef.current?.scrollTo({
-        y: Math.max(0, bodyY.current + tabsY.current - space[3]),
+        y: Math.max(0, bodyY.current + tabsY.current - top - space[3]),
         animated: true,
       }),
   };
@@ -417,7 +419,7 @@ export function EventScreen({
       }}
       header={
         <Header
-          thing={page.status === "ready" ? page.event.name : undefined}
+          title={page.status === "ready" ? page.event.name : undefined}
           more={more}
         />
       }
@@ -715,9 +717,6 @@ function EventHead({
           ) : null}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={styles.name}>
-        {page.event.name}
-      </Text>
       {page.when ? (
         <Text style={styles.when}>
           {page.phase === "live" ? (
@@ -816,7 +815,6 @@ const styles = StyleSheet.create({
   },
   type: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   description: { ...text("body"), color: color.text, marginTop: space[2] },

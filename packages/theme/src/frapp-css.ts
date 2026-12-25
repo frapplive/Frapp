@@ -28,7 +28,7 @@ import {
   type,
   wash,
 } from "./tokens";
-import { paper, ticket } from "./paper";
+import { CARDS, dot, paper, PAPERS, ticket } from "./paper";
 
 /**
  * `frapp.css`, written from `tokens.ts` (UI cutover Stage 1, #6444).
@@ -88,8 +88,10 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceLarge",
   "faceCard",
   "ticketStub",
+  "ticketStubSmall",
   "ticketStubNext",
   "faceStage",
+  "faceStrip",
   "stageFoot",
   "facePortrait",
   "mark",
@@ -157,10 +159,16 @@ export function frappThemeVars(): readonly (readonly [
         ...Object.entries(paper).map(
           ([key, value]) => [`--color-paper-${tokenName(key)}`, value] as const,
         ),
-        [
-          "--background-image-paper-sheet",
-          `linear-gradient(90deg, ${paper.sheet}, ${paper.sheetEnd})`,
-        ] as const,
+        ...[...PAPERS, ...CARDS].map(
+          (key) =>
+            [
+              `--background-image-paper-${key}`,
+              `linear-gradient(90deg, ${paper[key]}, ${paper[`${key}End`]})`,
+            ] as const,
+        ),
+        ...Object.entries(dot).map(
+          ([key, value]) => [`--color-dot-${key}`, value] as const,
+        ),
         ...Object.entries(ticket).flatMap(([key, { stub, near, far }]) => [
           [`--color-ticket-stub-${key}`, stub] as const,
           [`--color-ticket-${key}`, near] as const,
@@ -251,6 +259,11 @@ export function frappThemeVars(): readonly (readonly [
           "--spacing-float-room-across",
           "var(--radix-popper-available-width)",
         ] as const,
+        // Across the window, for a dialog: the shell's own inset each side.
+        [
+          "--spacing-window-room-across",
+          `calc(100vw - ${px(size.windowInset * 2)})`,
+        ] as const,
       ],
     ],
     [
@@ -332,7 +345,7 @@ export function frappThemeVars(): readonly (readonly [
       ],
     ],
     [
-      "Shadows: only a layer above the page casts one",
+      "Shadows: what a layer over the page casts, and a slip of paper on it",
       Object.entries(shadow)
         .map(
           ([key, value]) =>

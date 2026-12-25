@@ -148,11 +148,12 @@ export const EVENT_PAGE_WORDS = {
   nobodyYet: "Nobody is on this event's list yet.",
   peopleViews: "Who to show",
   all: EVENT_PAGE_COPY.filterAll,
-  /** The switch's Here and Not here; after the event, Came and Didn't come. */
-  hereFilter: (phase: EventPagePhase) =>
-    phase === "past" ? EVENT_PAGE_COPY.filterHere(phase) : "Here",
-  notHereFilter: EVENT_PAGE_COPY.filterNotHere,
+  /** The switch's Here and Absent; after the event, Here is Came. */
+  hereFilter: EVENT_PAGE_COPY.filterHere,
+  absentFilter: EVENT_PAGE_COPY.filterAbsent,
   nobodyHere: "Nobody here.",
+  /** Under Absent, where "Nobody here." would say the opposite. */
+  nobodyAbsent: "Nobody absent.",
   showAll: EVENT_PAGE_COPY.showAll,
   showFewer: EVENT_PAGE_COPY.showFewer,
   peopleCount: EVENT_PAGE_COPY.people,
@@ -317,7 +318,7 @@ export interface EventPagePerson {
 
 /**
  * The organizer's People list by its switch (R3Event): All, Here (came, late
- * included), and Not here (everyone else but the excused, who are neither).
+ * included), and Absent (everyone else but the excused, who are neither).
  */
 export function filterEventPeople(
   people: readonly EventPagePerson[],

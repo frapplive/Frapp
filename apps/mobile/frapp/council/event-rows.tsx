@@ -9,23 +9,18 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { ProgressBar } from "../ui/progress";
 import { StatusSymbol } from "../ui/status-symbol";
 
-/** A council event's name, when and where, at the top of its screen. */
+/** When and where a council event is, under its name. */
 export function EventHead({
-  name,
   when,
   facts,
   children,
 }: {
-  name: string;
   when: string;
   facts: string | null;
   children?: ReactNode;
 }) {
   return (
     <View style={styles.head}>
-      <Text accessibilityRole="header" style={styles.name}>
-        {name}
-      </Text>
       <Text style={styles.when}>{when}</Text>
       {facts ? <Text style={styles.facts}>{facts}</Text> : null}
       {children}
@@ -77,7 +72,6 @@ export function CouncilCount({
 
 const styles = StyleSheet.create({
   head: { gap: space[1], paddingHorizontal: size.screenInset },
-  name: { ...text("displaySmall"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   facts: { ...text("label"), color: color.textMuted },
   headline: { gap: space[2], paddingHorizontal: size.screenInset },

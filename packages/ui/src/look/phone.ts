@@ -1,10 +1,19 @@
-import { paper, ticket, turn, type TicketColour } from "@repo/theme/paper";
+import {
+  CARDS,
+  dot,
+  paper,
+  PAPERS,
+  ticket,
+  turn,
+  type TicketColour,
+} from "@repo/theme/paper";
 import {
   color,
   eventTypeColor,
   font,
   opacity,
   radius,
+  elevation,
   size,
   space,
   text,
@@ -30,6 +39,7 @@ const length = (key: Length) =>
 const FAMILY: Record<string, (name: string) => string> = {
   event: (name) => eventTypeColor[name as keyof typeof eventTypeColor],
   paper: (name) => paper[name as keyof typeof paper],
+  dot: (name) => dot[name as TicketColour],
   ticket: (name) => ticket[name as TicketColour].near,
   ticketStub: (name) => ticket[name as TicketColour].stub,
 };
@@ -39,10 +49,10 @@ const colour = (key: Colour) => {
 };
 /** The flat color under the light on it, which is what shows without it. */
 const cutFrom = (key: Paper): PartStyle => {
-  const { near, far } =
-    key === "sheet"
-      ? { near: paper.sheet, far: paper.sheetEnd }
-      : ticket[key.slice("ticket.".length) as TicketColour];
+  const plain = [...PAPERS, ...CARDS].find((name) => name === key);
+  const { near, far } = plain
+    ? { near: paper[plain], far: paper[`${plain}End`] }
+    : ticket[key.slice("ticket.".length) as TicketColour];
   return {
     backgroundColor: near,
     experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
@@ -57,7 +67,7 @@ const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "textWeight" | "paper" | "rotate";
+type Spread = "text" | "textWeight" | "paper" | "rotate" | "raise" | "shadow";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -71,12 +81,14 @@ const RESOLVE: {
   right: step,
   flexDirection: asIs,
   flex: asIs,
+  flexGrow: asIs,
   alignItems: asIs,
   alignSelf: asIs,
   justifyContent: asIs,
   gap: step,
   marginTop: step,
   paddingVertical: step,
+  paddingBottom: step,
   paddingLeft: step,
   paddingRight: length,
   width: length,
@@ -88,6 +100,9 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: (key) => (key === "ink" ? 2 : StyleSheet.hairlineWidth),
+  borderLeftWidth: () => StyleSheet.hairlineWidth,
+  borderRightWidth: () => StyleSheet.hairlineWidth,
+  borderBottomWidth: () => StyleSheet.hairlineWidth,
   borderRadius: corner,
   borderTopLeftRadius: corner,
   borderBottomLeftRadius: corner,
@@ -95,6 +110,8 @@ const RESOLVE: {
   borderBottomRightRadius: corner,
   opacity: (key) => opacity[key],
   overflow: asIs,
+  textAlign: asIs,
+  textDecorationLine: asIs,
   color: colour,
 };
 
@@ -103,12 +120,16 @@ const resolve = ({
   textWeight,
   paper: cut,
   rotate,
+  raise,
+  shadow,
   ...style
 }: Style): PartStyle => ({
   ...(role && text(role)),
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
+  ...(raise && { marginTop: -space[raise] }),
+  ...(shadow && elevation(shadow)),
   ...(rotate && { transform: [{ rotate: `${turn[rotate]}deg` }] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [

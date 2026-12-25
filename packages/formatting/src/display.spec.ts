@@ -14,6 +14,7 @@ import {
   formatPoints,
   formatChangedDay,
   formatLastReplyWhen,
+  formatListTime,
   formatMessageTime,
   formatRelativeDayTime,
   formatSentLabel,
@@ -432,9 +433,7 @@ describe("formatChangedDay", () => {
     expect(formatChangedDay("2025-10-25T10:00:00-07:00", NOW)).toBe(
       "October 2025",
     );
-    expect(formatChangedDay("2013-05-20T10:00:00-07:00", NOW)).toBe(
-      "May 2013",
-    );
+    expect(formatChangedDay("2013-05-20T10:00:00-07:00", NOW)).toBe("May 2013");
   });
 
   it("reads a time ahead of the clock as today, and nothing as nothing", () => {
@@ -480,5 +479,13 @@ describe("formatMessageTime (#8536)", () => {
     expect(formatLastReplyWhen(at(25, 14), now)).toBe("Friday");
     expect(formatLastReplyWhen(at(21, 14), now)).toBe("September 21");
     expect(formatLastReplyWhen("nope", now)).toBe("");
+  });
+
+  it("says a list's row by the clock today, and by the day before that", () => {
+    expect(formatListTime(at(28, 14), now)).toMatch(/^2:00\sPM$/);
+    expect(formatListTime(at(27, 14), now)).toBe("Yesterday");
+    expect(formatListTime(at(25, 14), now)).toBe("Friday");
+    expect(formatListTime(at(21, 14), now)).toBe("September 21");
+    expect(formatListTime("nope", now)).toBe("");
   });
 });

@@ -1,10 +1,18 @@
-import type { paper, ticket, TicketColour, turn } from "@repo/theme/paper";
+import type {
+  CARDS,
+  paper,
+  PAPERS,
+  ticket,
+  TicketColour,
+  turn,
+} from "@repo/theme/paper";
 import type {
   color,
   eventTypeColor,
   FontWeightToken,
   opacity,
   radius,
+  shadow,
   size,
   space,
   TypeRoleName,
@@ -32,10 +40,12 @@ export type Colour =
   | keyof typeof color
   | `event.${keyof typeof eventTypeColor}`
   | `paper.${keyof typeof paper}`
+  | `dot.${TicketColour}`
   | `ticket.${TicketColour}`
   | `ticketStub.${TicketColour}`;
 /** What a part is cut from: a color that falls away from its lit side. */
-export type Paper = "sheet" | `ticket.${keyof typeof ticket}`;
+export type Paper =
+  (typeof PAPERS | typeof CARDS)[number] | `ticket.${keyof typeof ticket}`;
 export type Space = keyof typeof space;
 /** A size by name, a step of the spacing scale, or the whole width there is. */
 export type Length = keyof typeof size | Space | "full";
@@ -47,15 +57,19 @@ export type Style = {
   bottom?: Space;
   left?: Space;
   right?: Space;
-  flexDirection?: "row";
+  flexDirection?: "row" | "column";
   /** Takes what room is left. */
   flex?: 1;
-  alignItems?: "center";
-  alignSelf?: "flex-start";
+  flexGrow?: 1;
+  alignItems?: "center" | "flex-start";
+  alignSelf?: "flex-start" | "center";
   justifyContent?: "center" | "flex-start";
   gap?: Space;
   marginTop?: Space;
+  /** Stands over the top edge by this much, never beside `marginTop`. */
+  raise?: Space;
   paddingVertical?: Space;
+  paddingBottom?: Space;
   paddingLeft?: Space;
   /** A size by name keeps words clear of what is drawn beside them. */
   paddingRight?: Length;
@@ -71,6 +85,10 @@ export type Style = {
   borderColor?: Colour;
   /** `hair` is the thinnest line a screen draws; `ink` is one drawn by hand. */
   borderWidth?: "hair" | "ink";
+  /** One side's line alone: a rule under a row, or between two tabs. */
+  borderLeftWidth?: "hair";
+  borderRightWidth?: "hair";
+  borderBottomWidth?: "hair";
   borderRadius?: Radius;
   /** The corners of one side, for a part that meets another. */
   borderTopLeftRadius?: Radius;
@@ -79,12 +97,15 @@ export type Style = {
   borderBottomRightRadius?: Radius;
   /** Laid by hand, a little off square. */
   rotate?: keyof typeof turn;
+  shadow?: keyof typeof shadow;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */
   text?: TypeRoleName;
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
+  textAlign?: "center";
+  textDecorationLine?: "line-through";
   /** Words take no colour from what holds them, so a part of words names one. */
   color?: Colour;
 };

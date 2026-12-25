@@ -6,10 +6,8 @@ import {
   BackHandler,
   Keyboard,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
-  type ViewStyle,
 } from "react-native";
 import { useReducedMotion, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
@@ -49,13 +47,7 @@ import { PHONE_WORDS } from "@/frapp/ui/words";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbol } from "@/test/symbols";
-
-const flat = (style: unknown) =>
-  StyleSheet.flatten(
-    (typeof style === "function"
-      ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
-      : style) as ViewStyle,
-  ) as Record<string, unknown>;
+import { flatStyle } from "@/test/flat-style";
 
 let tree: ReactTestRenderer | undefined;
 const draw = async (ui: React.ReactElement) => {
@@ -87,7 +79,7 @@ const hidden = (label: string) => {
   return false;
 };
 const box = (testID: string) =>
-  flat(
+  flatStyle(
     tree!.root.find(
       (node) => typeof node.type === "string" && node.props.testID === testID,
     ).props.style,
@@ -216,6 +208,18 @@ describe("the bar", () => {
     );
   beforeEach(() => vi.clearAllMocks());
 
+  it("gives a longer name more of the row, so it is whole on a small phone", async () => {
+    await bar();
+    const share = (label: string) => {
+      const { style } = pressable(label).props;
+      return flatStyle(
+        typeof style === "function" ? style({ pressed: false }) : style,
+      ).flexGrow as number;
+    };
+    expect(share("Calendar")).toBeGreaterThan(share("Chat"));
+    expect(share("Messages")).toBe(share("Calendar"));
+  });
+
   it("marks the place someone is in by white words on the grey lens, and only that one", async () => {
     await bar();
     // The lens needs the bar's width before it knows a place's.
@@ -232,8 +236,8 @@ describe("the bar", () => {
       pressable(label)
         .findAllByType(Text)
         .find((each) => each.props.children === label)!;
-    expect(flat(word("Calendar").props.style).color).toBe(color.text);
-    expect(flat(word("Chat").props.style).color).toBe(color.textMuted);
+    expect(flatStyle(word("Calendar").props.style).color).toBe(color.text);
+    expect(flatStyle(word("Chat").props.style).color).toBe(color.textMuted);
     expect(drawnSymbol(pressable("Calendar")).color).toBe(color.text);
     expect(drawnSymbol(pressable("Chat")).color).toBe(color.textMuted);
     expect(pressable("Calendar").props.accessibilityState.selected).toBe(true);
@@ -244,7 +248,7 @@ describe("the bar", () => {
 
   it("draws the screen's button in the chapter's colour, felt as it is pressed", async () => {
     await bar();
-    expect(flat(pressable("New event").props.style).backgroundColor).toBe(
+    expect(flatStyle(pressable("New event").props.style).backgroundColor).toBe(
       accent.primary,
     );
     act(() => pressable("New event").props.onPress());
@@ -293,16 +297,16 @@ describe("the bar", () => {
     let corner = pressable("Calendar, 3 due").find(
       (node) => node.props.testID === "unread-count",
     );
-    while (flat(corner.props.style)?.position !== "absolute") {
+    while (flatStyle(corner.props.style)?.position !== "absolute") {
       corner = corner.parent!;
     }
     let holder = corner.parent!;
-    while (!flat(holder.props.style)?.width) holder = holder.parent!;
-    expect(flat(holder.props.style)).toMatchObject({
+    while (!flatStyle(holder.props.style)?.width) holder = holder.parent!;
+    expect(flatStyle(holder.props.style)).toMatchObject({
       width: size.iconLarge,
       height: size.iconLarge,
     });
-    const { left } = flat(corner.props.style) as { left: number };
+    const { left } = flatStyle(corner.props.style) as { left: number };
     expect(left).toBeGreaterThan(0);
     expect(left).toBeLessThan(size.iconLarge);
   });
@@ -390,7 +394,7 @@ describe("the bar", () => {
     const line = pressable("Search");
     const [word] = line.findAllByType(Text);
     expect(word!.props.children).toBe("banquet");
-    expect(flat(word!.props.style).color).toBe(color.text);
+    expect(flatStyle(word!.props.style).color).toBe(color.text);
     expect(line.props.accessibilityValue).toEqual({ text: "banquet" });
   });
 
@@ -640,9 +644,9 @@ describe("the bar on an opened page", () => {
       measured.props.onLayout({ nativeEvent: { layout: { width: 120 } } }),
     );
     let node = pressable(label).parent;
-    while (node && !(flat(node.props.style ?? {}).overflow === "hidden"))
+    while (node && !(flatStyle(node.props.style ?? {}).overflow === "hidden"))
       node = node.parent;
-    return flat(node!.props.style).width;
+    return flatStyle(node!.props.style).width;
   };
   const worded = (label: string) =>
     pressable(label)

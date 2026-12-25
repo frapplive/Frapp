@@ -14,7 +14,7 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 /**
  * The event page's People list above its drawing, for web's and the
  * phone's `frapp/events/event-people.tsx`: the organizer's roster once
- * check-in opens, by All, Here and Not here (Here counts Late; the excused
+ * check-in opens, by All, Here and Absent (Here counts Late; the excused
  * are neither), or Who's coming for everyone else; the first eight, then
  * "Show all N". `null` while the list loads (or failed: `page.peopleFailed`).
  */
@@ -64,7 +64,7 @@ export function useEventPeopleList(page: Ready): {
       },
       {
         value: "not_here",
-        label: EVENT_PAGE_WORDS.notHereFilter(page.phase),
+        label: EVENT_PAGE_WORDS.absentFilter,
         count: filterEventPeople(people.rows, "not_here").length,
       },
     ],
@@ -75,9 +75,11 @@ export function useEventPeopleList(page: Ready): {
     },
     shown,
     visible: list.visible,
-    emptyLine: roster
-      ? EVENT_PAGE_WORDS.nobodyHere
-      : EVENT_PAGE_WORDS.nobodyYet,
+    emptyLine: !roster
+      ? EVENT_PAGE_WORDS.nobodyYet
+      : filter === "not_here"
+        ? EVENT_PAGE_WORDS.nobodyAbsent
+        : EVENT_PAGE_WORDS.nobodyHere,
     moreLabel: list.cuts ? list.label : null,
     toggleMore: list.toggle,
   };

@@ -97,8 +97,9 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@repo/theme/phone";
+import { accent, color } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The phone composer's `@` and `+` lists, step 4h of #6851 (#6996), the
@@ -266,7 +267,7 @@ const chips = () =>
     .map((node) => ({
       words: drawnText(node),
       color: (
-        Object.assign({}, ...[node.props.style].flat(3)) as {
+        flatStyle(node.props.style) as {
           color?: string;
         }
       ).color,
@@ -345,7 +346,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(field().props.value).toBe("ride with @Ben Castil");
   });
 
-  it("stands the list on the box, out of the box, inside the foot so it scrolls on Android", async () => {
+  it("stands the list over the words, inside the bar so it scrolls on Android", async () => {
     await draw();
     await focus();
     await type("ride with @be");
@@ -354,18 +355,16 @@ describe("the phone composer's @ list (R6Composer)", () => {
     )[0]!;
     // In flow, not drawn outside the foot's bounds, where Android's own
     // touch handling never reaches a scroll view.
-    expect(
-      Object.assign({}, ...[over.props.style].flat(3).filter(Boolean)),
-    ).not.toHaveProperty("position");
+    expect(flatStyle(over.props.style)).not.toHaveProperty("position");
     expect(
       over.findAll((node) => node.props.testID === "mention-list"),
     ).not.toHaveLength(0);
-    const box = tree!.root.findAll(
-      (node) => node.props.testID === "composer-box",
-    )[0]!;
-    expect(
-      box.findAll((node) => node.props.testID === "mention-list"),
-    ).toHaveLength(0);
+    const inside = (id: string) =>
+      tree!.root
+        .findAll((node) => node.props.testID === id)[0]!
+        .findAll((node) => node.props.testID === "mention-list");
+    expect(inside("drop")).not.toHaveLength(0);
+    expect(inside("drop-well")).toHaveLength(0);
   });
 
   it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {
@@ -590,6 +589,28 @@ describe("the phone composer's + list (R6Composer)", () => {
       "Ride list for formalCole Hartman",
       "Risk policy sign-offDone",
     ]);
+  });
+
+  // Small red words don't read on the bar's glass, so the red is a mark.
+  it("marks an overdue task with a red symbol, not red words", async () => {
+    const [first] = state.tasks;
+    state.tasks = [{ ...first!, due_date: "2020-01-01" }];
+    await draw();
+    await focus();
+    await type("+");
+    const red = (type: string) =>
+      list()!.findAll(
+        (node) =>
+          (type === "mark"
+            ? node.props.name === "problem"
+            : (node.type as unknown) === "Text") &&
+          JSON.stringify([
+            node.props.tint ?? null,
+            node.props.style ?? null,
+          ]).includes(color.bad),
+      );
+    expect(red("mark")).not.toHaveLength(0);
+    expect(red("words")).toHaveLength(0);
   });
 
   it("opens on a + that starts a word only, and never beside an open @ list", async () => {

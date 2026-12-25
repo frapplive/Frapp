@@ -1,0 +1,294 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  failureLine,
+  needsYouBox,
+  shownNeedsYou,
+  SIDEBAR_SAVE_FAILED_LINE,
+  useCouncilAnswer,
+  useNeedsYou,
+  useNeedsYouState,
+  useNeedsYouTicks,
+  useNeedsYouWrites,
+  useSetSidebarSectionCollapsed,
+  useSidebarPreferences,
+  type DrawnNeedsYou,
+  type NeedsYouRow,
+} from "@repo/hooks";
+import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
+import { useShellLook } from "@repo/hooks/shell-look";
+import {
+  CHANNELS_HOME_WORDS,
+  channelsHomeReads,
+  councilVisitWebHref,
+} from "@repo/validation";
+import { chatDeepLink } from "@/lib/chat/chat-links";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { RemindDialog } from "../chat/remind-dialog";
+import { remindEntry } from "../chat/remind-entry";
+import { CouncilAnswerDialog } from "../council/council-answer-dialog";
+import { taskPagePath } from "../tasks/task-paths";
+import type { MenuEntry } from "../ui/menu";
+import { PressedNote } from "../ui/notes";
+import { pressAttributes } from "../ui/press-name";
+import { S, type SymbolIcon } from "../ui/symbol";
+import { errorToast, tellNoticeAs } from "../ui/toast";
+import { HomePlace } from "./home-place";
+import { QuietLine } from "./home-row";
+import { ListHeading } from "./list-heading";
+import { useGoToConversation } from "./open-channel";
+import { bidVoteAddress } from "./pages";
+import { warmsAddress } from "./warms-address";
+
+/** Each kind of row's symbol, and the name its press is recorded under. */
+const KIND: Record<NeedsYouRow["kind"], { icon: SymbolIcon; track: string }> = {
+  task: { icon: S.task, track: "Needs you task" },
+  poll: { icon: S.poll, track: "Needs you poll" },
+  signup: { icon: S.signup, track: "Needs you sign-up" },
+  headcount: { icon: S.signup, track: "Needs you headcount" },
+  form: { icon: S.signup, track: "Needs you form" },
+  council: { icon: S.council, track: "Needs you council invite" },
+  "council-request": { icon: S.council, track: "Needs you council request" },
+  "council-event": { icon: S.event, track: "Needs you council event" },
+  "council-jobs": { icon: S.council, track: "Needs you council roles" },
+  "bid-vote": { icon: S.vote, track: "Needs you bid vote" },
+  billing: { icon: S.billing, track: "Needs you plan" },
+  reminder: { icon: S.remind, track: "Needs you reminder" },
+};
+
+const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
+/** Settings › Chapter profile, on the roles its council can email. */
+const COUNCIL_JOBS_PATH = `${settingsPagePath(settingsPageById("chapter-profile"))}?view=council-officers`;
+
+const SAVE_FAILED = {
+  onError: (error: unknown) =>
+    errorToast({
+      line: failureLine(error, SIDEBAR_SAVE_FAILED_LINE),
+      track: "needs-you: sidebar save failed line",
+    }),
+};
+
+/** What a note's own actions say, or why one failed. */
+const sayWrite = tellNoticeAs("needs-you: line");
+const sayTicked = tellNoticeAs("needs-you: ticked");
+
+const NONE: readonly never[] = [];
+
+const NOTES_CLASS = "fr:flex fr:flex-col fr:gap-1.5 fr:py-1";
+
+/**
+ * The member's tasks that are due, the cards in chat they haven't answered,
+ * a council's invite or a chapter's request to answer, the vote on bids
+ * waiting on them, what the chapter's plan needs from an officer and their
+ * reminders, soonest first (`useNeedsYou`), three until Show more, each a
+ * note. A task and a reminder have a box to tick, and a right click hides a
+ * card or moves a reminder.
+ */
+export function NeedsYou() {
+  const router = useRouter();
+  const go = useGoToConversation();
+  const { chapter, access } = useShellLook();
+  const { tasks, events } = channelsHomeReads(access);
+  const list = useNeedsYou({ tasks, events });
+  const reads = useNeedsYouState({ tasks });
+  const state = chapter ? reads : "coming";
+  const folded = useSidebarPreferences().collapsed.has("needs-you");
+  const fold = useSetSidebarSectionCollapsed(SAVE_FAILED);
+  const ticks = useNeedsYouTicks(list?.rows ?? NONE, sayTicked);
+  const held = usePaidWriteHold().hold !== null;
+  const writes = useNeedsYouWrites(sayWrite);
+  const council = useCouncilAnswer(sayWrite);
+  const [all, setAll] = useState(false);
+  const [ahead, setAhead] = useState(false);
+  /** The reminder a day and time is being picked for. */
+  const [picking, setPicking] = useState<string | null>(null);
+  const dialog = (
+    <>
+      <RemindDialog
+        open={picking !== null}
+        onClose={() => setPicking(null)}
+        onPick={(at) => {
+          if (picking) writes.remind(picking, at);
+          setPicking(null);
+        }}
+      />
+      <CouncilAnswerDialog answer={council} />
+    </>
+  );
+  const reminders = list?.reminders ?? NONE;
+  // One just ticked stays a moment, though nothing else waits.
+  if (ticks.rows.length + reminders.length === 0) {
+    return (
+      <>
+        <HomePlace part="needs-you" state={state}>
+          {null}
+        </HomePlace>
+        {dialog}
+      </>
+    );
+  }
+
+  /** Where a row goes; `null` for an invite or a request, answered here. */
+  const addressOf = (row: NeedsYouRow) => {
+    if (row.kind === "council" || row.kind === "council-request") return null;
+    if (row.kind === "task") return taskPagePath(row.taskId);
+    if (row.kind === "council-event") return councilVisitWebHref(row.eventId);
+    if (row.kind === "billing") return BILLING_PATH;
+    if (row.kind === "council-jobs") return COUNCIL_JOBS_PATH;
+    return row.kind === "bid-vote"
+      ? bidVoteAddress(row.voteId)
+      : chatDeepLink(row);
+  };
+  const open = (row: NeedsYouRow) => {
+    if (row.kind === "council" || row.kind === "council-request") {
+      return council.open(row);
+    }
+    const address = addressOf(row);
+    if (!address) return;
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "billing" ||
+      row.kind === "council-event" ||
+      row.kind === "council-jobs"
+    )
+      router.push(address);
+    else go(address);
+  };
+
+  const menuOf = (row: NeedsYouRow, due: boolean): MenuEntry[] => {
+    // None can be put away: each leaves once it is done.
+    if (
+      row.kind === "task" ||
+      row.kind === "bid-vote" ||
+      row.kind === "billing" ||
+      row.kind === "council" ||
+      row.kind === "council-request" ||
+      row.kind === "council-event" ||
+      row.kind === "council-jobs"
+    )
+      return [];
+    if (row.kind !== "reminder") {
+      return [
+        {
+          label: CHANNELS_HOME_WORDS.open,
+          icon: <S.goTo />,
+          onSelect: () => open(row),
+        },
+        {
+          label: CHANNELS_HOME_WORDS.hide,
+          icon: <S.hide />,
+          onSelect: () => writes.hide(row),
+        },
+      ];
+    }
+    return [
+      ...(row.opens
+        ? [
+            {
+              label: CHANNELS_HOME_WORDS.openMessage,
+              icon: <S.goTo />,
+              onSelect: () => open(row),
+            },
+          ]
+        : []),
+      remindEntry({
+        label: CHANNELS_HOME_WORDS.remindLater,
+        onRemind: (at) => writes.remind(row.messageId, at),
+        onPick: () => setPicking(row.messageId),
+      }),
+      {
+        label: due
+          ? CHANNELS_HOME_WORDS.done
+          : CHANNELS_HOME_WORDS.clearReminder,
+        track: "Clear reminder",
+        icon: due ? <S.check /> : <S.close />,
+        onSelect: () => writes.clear(row.messageId),
+      },
+    ];
+  };
+
+  const draw = (drawn: DrawnNeedsYou, due: boolean) => {
+    const { row } = drawn;
+    const address = addressOf(row);
+    return (
+      <PressedNote
+        key={row.key}
+        track={KIND[row.kind].track}
+        icon={KIND[row.kind].icon}
+        title={row.title}
+        line={row.detail}
+        late={row.kind === "task" && row.late && !drawn.done}
+        box={needsYouBox(drawn, {
+          due,
+          held,
+          tick: ticks.tick,
+          clear: writes.clear,
+        })}
+        menu={menuOf(row, due)}
+        warm={address ? warmsAddress(address) : undefined}
+        onOpen={
+          row.kind === "reminder" && !row.opens ? undefined : () => open(row)
+        }
+      />
+    );
+  };
+
+  const { rows, more } = shownNeedsYou(ticks.rows, all);
+  return (
+    <>
+      <HomePlace part="needs-you" state={state} asLoaded={!all && !ahead}>
+        <section aria-label={CHANNELS_HOME_WORDS.needsYou}>
+          <ListHeading
+            {...pressAttributes("Needs you heading")}
+            title={CHANNELS_HOME_WORDS.needsYou}
+            count={list?.rows.length ?? 0}
+            collapsed={folded}
+            onClick={() =>
+              fold.mutate({ sectionKey: "needs-you", collapsed: !folded })
+            }
+          />
+          {folded ? null : (
+            <>
+              <div className={NOTES_CLASS}>
+                {rows.map((drawn) => draw(drawn, true))}
+              </div>
+              {more > 0 ? (
+                <QuietLine
+                  track={all ? "Needs you show less" : "Needs you show more"}
+                  icon={all ? S.collapse : S.expand}
+                  expanded={all}
+                  onClick={() => setAll(!all)}
+                  className="fr:px-3"
+                >
+                  {all
+                    ? CHANNELS_HOME_WORDS.showLess
+                    : CHANNELS_HOME_WORDS.showMore(more)}
+                </QuietLine>
+              ) : null}
+              {reminders.length > 0 ? (
+                <QuietLine
+                  track="Needs you reminders set"
+                  icon={S.remind}
+                  expanded={ahead}
+                  onClick={() => setAhead(!ahead)}
+                  className="fr:px-3"
+                >
+                  {CHANNELS_HOME_WORDS.remindersSet(reminders.length)}
+                </QuietLine>
+              ) : null}
+              {ahead ? (
+                <div className={NOTES_CLASS}>
+                  {reminders.map((row) => draw({ row, done: false }, false))}
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
+      </HomePlace>
+      {dialog}
+    </>
+  );
+}

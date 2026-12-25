@@ -16,6 +16,9 @@ vi.mock("./use-events-now", async (original) => ({
   useEventsNow: () => state.onNow,
 }));
 
+vi.mock("./use-event-types", () => ({
+  useEventTypes: () => ({ data: undefined }),
+}));
 vi.mock("./use-council-visits", () => ({
   useCouncilVisits: () => ({ data: undefined }),
   useManagesCouncilVisits: () => false,

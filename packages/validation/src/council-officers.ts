@@ -85,7 +85,6 @@ export const COUNCIL_OFFICERS_WORDS = {
   // Needs you.
   match: (left: number) =>
     left === 1 ? "Match 1 role" : `Match ${left} roles`,
-  matchTag: "Council",
 
   // An officer's own Settings.
   share: (councils: string) => `Share your email with ${councils}`,

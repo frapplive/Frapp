@@ -30,6 +30,7 @@ export {
   formatTimeRange,
   formatClockShort,
   formatLastReplyWhen,
+  formatListTime,
   formatMessageTime,
   formatDueLabel,
   formatEndsLabel,
@@ -41,6 +42,7 @@ export {
   formatTimestampFull,
   formatWeekdayDay,
   isDueOverdue,
+  weekdayColumns,
 } from "./display";
 export {
   eventRunsIntoToday,
@@ -51,6 +53,7 @@ export {
   formatEventWhen,
   formatEventWhenOr,
   formatEventDayOwner,
+  formatEventStart,
   formatEventStartsAt,
 } from "./event-when";
 export {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TOAST_UNDO_WORD } from "@repo/validation";
 import {
   TASK_VIEW_WORDS,
@@ -47,8 +47,6 @@ export interface LingeringRow {
   sectionTitle: string;
   sectionAt: number;
   index: number;
-  /** Its tick's one Undo, once the write has landed: what its circle runs. */
-  undo?: () => void;
 }
 
 /** Where a tick was pressed: the row, its section, and their places. */
@@ -101,14 +99,22 @@ export function lingerInView(
   return out.filter((section) => section.rows.length > 0);
 }
 
+/** A tick still held: what the view draws in its place, and its one Undo. */
+interface Held<At> {
+  task: TaskRowModel;
+  at: At;
+  /** Once the write has landed: what its circle runs. */
+  undo?: () => void;
+}
+
 /**
- * The circle's two presses and the rows they hold. `notify` is the app's
- * `toast`. Mount it once per Tasks view, above the sections, so a row that
- * leaves doesn't take its timer or its Undo with it.
+ * The tick on one's own task, wherever it is drawn: the Tasks view's circle
+ * and the box on a note that needs you. `At` is what the view keeps to draw
+ * the ticked one where it was. `notify` is the app's `toast`.
  */
-export function useTaskTicks(notify: (notice: Notice) => void) {
+export function useHeldTicks<At>(notify: (notice: Notice) => void) {
   const moves = useTaskStatusMoves();
-  const [lingering, setLingering] = useState<Record<string, LingeringRow>>({});
+  const [held, setHeld] = useState<Record<string, Held<At>>>({});
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   // Each tick's Undo runs once, whichever of its toast, Ctrl+Z or the held
   // row's circle gets there first: a second would ask the server to reopen
@@ -129,7 +135,7 @@ export function useTaskTicks(notify: (notice: Notice) => void) {
     const timer = timers.current.get(key);
     if (timer !== undefined) clearTimeout(timer);
     timers.current.delete(key);
-    setLingering((prev) => {
+    setHeld((prev) => {
       if (!(key in prev)) return prev;
       const next = { ...prev };
       delete next[key];
@@ -178,30 +184,14 @@ export function useTaskTicks(notify: (notice: Notice) => void) {
   );
 
   const tick = useCallback(
-    async (task: TaskRowModel, place: TickPlace) => {
-      const key = place.row.key;
+    async (task: TaskRowModel, key: string, at: At) => {
       const id = nextTick.current++;
       const undoOnce = () => {
         if (takenBack.current.has(id)) return;
         takenBack.current.add(id);
         void untick(task, key);
       };
-      const held: LingeringRow = {
-        // Ticked at once; its circle takes it back only once the write
-        // has landed, so Undo never races the Mark done it undoes.
-        row: {
-          ...place.row,
-          done: true,
-          overdue: false,
-          tick: null,
-          untick: null,
-        },
-        sectionKey: place.section.key,
-        sectionTitle: place.section.title,
-        sectionAt: place.sectionAt,
-        index: place.index,
-      };
-      setLingering((prev) => ({ ...prev, [key]: held }));
+      setHeld((prev) => ({ ...prev, [key]: { task, at } }));
       const old = timers.current.get(key);
       if (old !== undefined) clearTimeout(old);
       timers.current.set(
@@ -218,17 +208,10 @@ export function useTaskTicks(notify: (notice: Notice) => void) {
         });
         return;
       }
-      setLingering((prev) =>
-        prev[key]
-          ? {
-              ...prev,
-              [key]: {
-                ...prev[key],
-                row: { ...prev[key].row, untick: task },
-                undo: undoOnce,
-              },
-            }
-          : prev,
+      // Its circle takes it back only now, so Undo never races the Mark done
+      // it undoes.
+      setHeld((prev) =>
+        prev[key] ? { ...prev, [key]: { ...prev[key], undo: undoOnce } } : prev,
       );
       notify({
         line: TASK_VIEW_WORDS.markedDone,
@@ -239,17 +222,54 @@ export function useTaskTicks(notify: (notice: Notice) => void) {
   );
 
   /**
-   * A done row's circle: on a row just ticked, that tick's one Undo; on any
-   * other done row, Mark not done.
+   * A done row's circle: on a row just ticked, that tick's one Undo, or
+   * nothing while it is still being saved; on any other done row, Mark not
+   * done.
    */
   const untickRow = useCallback(
     (key: string, task: TaskRowModel) => {
-      const held = lingering[key]?.undo;
-      if (held) held();
+      const ticked = held[key];
+      if (ticked) ticked.undo?.();
       else void untick(task, key);
     },
-    [lingering, untick],
+    [held, untick],
   );
 
+  return { held, tick, untickRow };
+}
+
+/**
+ * The Tasks view's ticks, each held in the section it was in. Mount it once
+ * per Tasks view, above the sections, so a row that leaves doesn't take its
+ * timer or its Undo with it.
+ */
+export function useTaskTicks(notify: (notice: Notice) => void) {
+  const { held, tick: hold, untickRow } = useHeldTicks<TickPlace>(notify);
+  const lingering = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(held).map(([key, { task, at, undo }]) => [
+          key,
+          {
+            row: {
+              ...at.row,
+              done: true,
+              overdue: false,
+              tick: null,
+              untick: undo ? task : null,
+            },
+            sectionKey: at.section.key,
+            sectionTitle: at.section.title,
+            sectionAt: at.sectionAt,
+            index: at.index,
+          } satisfies LingeringRow,
+        ]),
+      ),
+    [held],
+  );
+  const tick = useCallback(
+    (task: TaskRowModel, place: TickPlace) => hold(task, place.row.key, place),
+    [hold],
+  );
   return { lingering, tick, untickRow };
 }

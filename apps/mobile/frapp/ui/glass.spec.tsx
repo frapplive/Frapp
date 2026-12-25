@@ -16,9 +16,7 @@ import {
   resolveGlassMode,
 } from "@/frapp/ui/glass";
 import { FrappUi } from "@/frapp/ui/provider";
-
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The Glass primitive (#6446): which recipe each phone gets, and that a
@@ -92,7 +90,7 @@ describe("Glass", () => {
     return tree!;
   };
   const frame = () =>
-    flat(tree!.root.findByProps({ testID: "glass" }).props.style);
+    flatStyle(tree!.root.findByProps({ testID: "glass" }).props.style);
   const blurs = () => tree!.root.findAllByType("BlurView" as never).length;
   const systems = () => tree!.root.findAllByType("GlassView" as never).length;
 
@@ -184,8 +182,8 @@ describe("Glass", () => {
 });
 
 /**
- * The blur under a floating header (#7834, Paul's device test 2026-12-14):
- * messages never read sharp under the clock or through the header's glass.
+ * The blur under a page's name (#7834, Paul's device test 2026-12-14):
+ * messages never read sharp under the clock or behind the name.
  */
 describe("EdgeBlur", () => {
   let tree: ReactTestRenderer | undefined;
@@ -219,7 +217,7 @@ describe("EdgeBlur", () => {
   };
   const layers = () =>
     tree!.root.findAllByType("BlurView" as never).map((node) => ({
-      ...(flat(node.props.style) as { height: number }),
+      ...(flatStyle(node.props.style) as { height: number }),
       strength: node.props.intensity as number,
     }));
   const stops = () =>
@@ -231,7 +229,7 @@ describe("EdgeBlur", () => {
   it("thins out all the way down, with no line where it stops (Paul, 2026-12-22)", async () => {
     await draw();
     const edge = tree!.root.findByProps({ testID: "edge-blur" });
-    expect(flat(edge.props.style).height).toBe(134);
+    expect(flatStyle(edge.props.style).height).toBe(134);
     expect(edge.props.pointerEvents).toBe("none");
     // Every layer hangs off the top, so none starts at a line of its own.
     const drawn = layers();
@@ -315,8 +313,11 @@ describe("EdgeBlur", () => {
   it("hangs off the foot under the composer, the same blur mirrored (#8185)", async () => {
     await draw(null, "bottom");
     const edge = tree!.root.findByProps({ testID: "edge-blur-bottom" });
-    expect(flat(edge.props.style)).toMatchObject({ bottom: 0, height: 134 });
-    expect(flat(edge.props.style).top).toBeUndefined();
+    expect(flatStyle(edge.props.style)).toMatchObject({
+      bottom: 0,
+      height: 134,
+    });
+    expect(flatStyle(edge.props.style).top).toBeUndefined();
     const drawn = layers();
     expect(drawn[0]!.height).toBe(134);
     for (const layer of drawn) expect(layer).toMatchObject({ bottom: 0 });

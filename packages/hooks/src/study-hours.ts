@@ -76,7 +76,7 @@ export const STUDY_HOURS_WORDS = {
   // Whoever manages study hours.
   add: "Add people",
   views: "Who to show",
-  owe: "Owe hours",
+  owe: "Assigned",
   everyone: "Everyone",
   short: "Short",
   done: "Done",

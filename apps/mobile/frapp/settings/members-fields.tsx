@@ -216,7 +216,6 @@ function FieldScreen({ id }: { id: string }) {
   const deleteButton =
     field && !chatOnly ? (
       <IconButton
-        surface="glass"
         symbol="delete"
         label={MEMBER_FIELDS_COPY.deleteField}
         onPress={() => remove.ask(field)}

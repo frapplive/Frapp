@@ -41,7 +41,7 @@ export const WASH_FADE_STOPS = [
  * `contrast-pairs.ts` measures these.
  */
 export const SECTION_HEADER_INK = {
-  title: color.textMuted,
+  title: color.text,
   count: color.textMuted,
 } as const;
 
@@ -90,21 +90,21 @@ export const CONVERSATION_ON_WASH_FILES = [
 ] as const;
 
 /**
- * The composer's quiet words (#8087): its placeholder ("Message #general"),
- * and dictation's "Listening" and the words it is still tidying. The composer floats on
- * glass over the conversation (#7834), where `textFaint` measured 3.48:1 on
+ * The quiet words in the bar where a page is for writing (#8087): its
+ * placeholder ("Message #general"), and dictation's "Listening" and the words
+ * it is still tidying. The bar floats on glass over the conversation (#7834), where `textFaint` measured 3.48:1 on
  * blurred glass over mid-grey content, so they are muted, not faint (WCAG
  * 1.4.3 exempts no placeholder). `contrast-pairs.ts` measures this, and its
  * spec fails a file listed in `ON_GLASS_FILES` that names `color.textFaint`.
  */
-export const COMPOSER_QUIET_INK = color.textMuted;
+export const DROP_QUIET_INK = color.textMuted;
 
 /**
- * A quiet mark on the composer's glass that is not words: dictation's
+ * A quiet mark on the bar's glass that is not words: dictation's
  * silence bars. WCAG 1.4.11 asks 3:1 of a mark, and faint measures 3.48:1 on
  * blurred glass over mid-grey content, so it stays faint.
  */
-export const COMPOSER_QUIET_MARK = color.textFaint;
+export const DROP_QUIET_MARK = color.textFaint;
 
 /**
  * The files whose words are drawn on a floating bar's glass over content,
@@ -112,7 +112,11 @@ export const COMPOSER_QUIET_MARK = color.textFaint;
  */
 export const ON_GLASS_FILES = [
   "chat/composer-box.tsx",
-  "chat/composer-field.tsx",
   "chat/composer-strips.tsx",
+  "chat/mention-list.tsx",
+  "chat/scheduled.tsx",
   "ui/dictation.tsx",
+  "ui/drop-foot.tsx",
+  "ui/drop-words.tsx",
+  "ui/top-name.tsx",
 ] as const;

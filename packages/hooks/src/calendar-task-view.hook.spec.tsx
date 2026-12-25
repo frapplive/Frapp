@@ -128,12 +128,6 @@ describe("useCalendarTaskView's Suggested (#7460)", () => {
     expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
   });
 
-  it("reads nothing while the Tasks view is hidden", () => {
-    renderHook(() => useCalendarTaskView("mine", { enabled: false }));
-    expect(state.suggestionsCalls.at(-1)).toEqual({ enabled: false });
-    expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
-  });
-
   it("holds the view on loading until Suggested and its minutes are read", () => {
     state.suggestionsLoading = true;
     state.suggestions = undefined;
@@ -174,6 +168,23 @@ describe("useCalendarTaskView's This time last year (#7811)", () => {
     // No minutes are read for them: Suggested is a task manager's.
     expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
     expect(result.current.sections.map((s) => s.key)).toEqual(["last-year"]);
+  });
+});
+
+describe("a list left on by someone who has since lost it", () => {
+  it("shows their own in its place, and says so", () => {
+    state.permissions = [];
+    const { result } = renderHook(() => useCalendarTaskView("given"));
+    expect(result.current.scope).toBe("mine");
+    expect(result.current.scopes.map(({ value }) => value)).not.toContain(
+      "given",
+    );
+  });
+
+  it("is kept while it is offered", () => {
+    state.permissions = ["tasks:manage"];
+    const { result } = renderHook(() => useCalendarTaskView("given"));
+    expect(result.current.scope).toBe("given");
   });
 });
 

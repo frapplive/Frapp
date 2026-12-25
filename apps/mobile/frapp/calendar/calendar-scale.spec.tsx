@@ -5,8 +5,8 @@ import type { CalendarData, CalendarTask } from "@repo/hooks";
 
 /**
  * The 50-member check on the phone (3A10, #7009; #6451's acceptance), as
- * web's `calendar/calendar-scale.spec.tsx`: a busy week in Schedule, a full
- * month in Month and 60 open tasks in Tasks, for a chapter of 50. The
+ * web's `calendar/calendar-scale.spec.tsx`: a busy week, a full month pulled
+ * down and 60 open tasks on Tasks, for a chapter of 50. The
  * budget is several times what a laptop takes, so it catches a view that
  * went quadratic, not a slow CI runner.
  */
@@ -50,6 +50,7 @@ vi.mock("@/frapp/chat/open-link", () => ({ openBodyLink: () => {} }));
 vi.mock("expo-router", () => ({
   router: { push: () => {} },
   useRouter: () => ({ push: () => {} }),
+  useFocusEffect: () => undefined,
 }));
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
   const real =
@@ -64,10 +65,11 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id: string) => id,
+        nameFor: (id: string) => id,
         now: NOW,
       }),
       canManage: true,
+      scope,
       scopes: real.taskViewScopes(true),
       loading: false,
       failed: false,
@@ -135,8 +137,15 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
-import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
+import {
+  CALENDAR_WORDS,
+  DEFAULT_CALENDAR_PICKS,
+  readCalendarEvents,
+} from "@repo/hooks";
+import { viewWord } from "@/test/view-word";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
+import { TasksScreen } from "@/frapp/calendar/tasks-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -190,6 +199,7 @@ function calendar(raw: ReturnType<typeof events>, tasks: CalendarTask[]) {
       color: ["amber", "sky", "green", "rose"][i],
     })),
     tasks,
+    taskRows: [],
     birthdays: MEMBERS.map((userId, i) => ({
       kind: "birthdays",
       key: `b-${userId}`,
@@ -238,13 +248,6 @@ async function timedDraw(node: React.ReactElement): Promise<number> {
 
 const pressables = () =>
   tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
-const press = async (start: string) => {
-  const node = pressables().find((each) =>
-    (each.props.accessibilityLabel as string | undefined)?.startsWith(start),
-  );
-  if (!node) throw new Error(`Nothing to press named "${start}"`);
-  await act(async () => node.props.onPress());
-};
 
 afterEach(() => {
   act(() => tree?.unmount());
@@ -253,25 +256,35 @@ afterEach(() => {
 });
 
 describe("the phone's Calendar for a 50-member chapter (3A10)", () => {
-  it("draws a busy week in Schedule within budget", async () => {
+  it("draws a busy week within budget", async () => {
     state.data = calendar(events(0, 7, 8), calendarTasks(0, 7));
     const took = await timedDraw(<CalendarScreen />);
     expect(screenText(tree!)).toContain("Event 6.7");
     expect(took).toBeLessThan(BUDGET_MS);
   });
 
-  it("draws a full month in Month within budget", async () => {
+  it("draws a full month pulled down within budget", async () => {
     state.data = calendar(events(-2, 31, 5), calendarTasks(-2, 31));
-    const took = await timedDraw(<CalendarScreen initialView="month" />);
+    const took = await timedDraw(<CalendarScreen />);
+    const started = performance.now();
+    await act(async () =>
+      pressables()
+        .find(
+          (node) => node.props.accessibilityLabel === CALENDAR_WORDS.openMonth,
+        )!
+        .props.onPress(),
+    );
+    const opened = performance.now() - started;
     expect(screenText(tree!)).toContain("December");
     expect(took).toBeLessThan(BUDGET_MS);
+    expect(opened).toBeLessThan(BUDGET_MS);
   });
 
   it("draws 60 open tasks in Tasks, all of them shown, within budget", async () => {
     state.data = calendar([], []);
     state.tasks = sixtyOpenTasks();
-    const first = await timedDraw(<CalendarScreen initialView="tasks" />);
-    await press("Whole chapter");
+    const first = await timedDraw(<TasksScreen />);
+    await viewWord(() => tree!).pick(TASK_VIEW_WORDS.chapter);
     const started = performance.now();
     for (;;) {
       const more = pressables().find((node) =>
@@ -293,10 +306,9 @@ describe("the phone's Calendar for a 50-member chapter (3A10)", () => {
 });
 
 describe("an old day's link (3A10)", () => {
-  it("opens Month with that day picked", async () => {
+  it("opens with that day picked", async () => {
     state.data = calendar(events(9, 1, 2), []);
-    await timedDraw(<CalendarScreen initialView="month" initialDay={day(9)} />);
-    // The picked day lists its events under the grid.
+    await timedDraw(<CalendarScreen initialDay={day(9)} />);
     expect(screenText(tree!)).toContain("Event 9.1");
   });
 });

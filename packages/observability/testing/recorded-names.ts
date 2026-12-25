@@ -62,12 +62,12 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   event-edit event-new events extension field focus folder form found from
   full gallery glass-test group groups hours id index intelligence item join
   kind linked-apps list logs meeting meetings member members message messages
-  minutes minutes-new minutes-part missing module new new-message notes
+  minutes minutes-new minutes-part missing module needs-you new new-message notes
   notifications open page pane panel part photo-album photos points
   points-and-hours posting profile reports resource-access resource-file
   resource-upload resources review role roles search season section semester
   service-entry setting settings settings-page setup sign-in sort
-  start-council suggestion suggestions tab task task-edit task-new terms
+  start-council suggestion suggestions tab task task-edit task-new tasks terms
   thread tier tool transcript type upload view vote welcome whats-new who
   whose`.split(/\s+/),
 );

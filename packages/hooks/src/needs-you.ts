@@ -6,7 +6,6 @@ import type { components } from "@repo/api-sdk";
 import {
   formatClockShort,
   formatDay,
-  formatDayHeading,
   parseInstant,
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
@@ -23,12 +22,12 @@ import {
 } from "@repo/validation";
 import {
   dueTasks,
+  tickOf,
   useOwnOpenTaskRows,
   type DueTask,
 } from "./calendar-task-view";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import {
-  COUNCIL_VISIT_WORDS,
   visitsToFill,
   visitToFillLine,
   type CouncilVisit,
@@ -41,6 +40,10 @@ import {
   useManagesCouncilVisits,
 } from "./use-council-visits";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { type PaperBox, taskTickBox } from "./paper-box";
+import type { TaskRowModel } from "./task-page";
+import { useHeldTicks } from "./task-ticks";
+import type { Notice } from "./use-failure-line";
 import { useOwnOpenTasks } from "./use-tasks";
 import { useNowDate } from "./use-now";
 import { useViewerUserId } from "./use-user";
@@ -53,8 +56,8 @@ import { useViewerUserId } from "./use-user";
  * roles its council looks for that nobody has matched (#8921), a council's
  * event with a role left to fill, the running vote on bids while names in it
  * wait on them (#7674), what the chapter's plan needs from an officer
- * (#8877), and their reminders. Worked out here once; the phone draws a
- * row's `detail`, web's narrower one its `day`.
+ * (#8877), and their reminders. Worked out here once; each app draws them as
+ * notes (`@repo/ui`'s `Note`).
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
@@ -82,10 +85,8 @@ interface RowWords {
   /** Unique in the section, and stable while the row stands for one thing. */
   key: string;
   title: string;
-  /** The phone's second line: "Poll in social · closes tomorrow". */
+  /** Under it: "Poll in social · closes tomorrow". */
   detail: string;
-  /** Web's word at the end of the line: "Tomorrow", or nothing. */
-  day: string | null;
 }
 
 interface MessagePlace {
@@ -100,6 +101,8 @@ export type NeedsYouTaskRow = RowWords & {
   taskId: string;
   /** Past its day or time: its line is in the warning colour. */
   late: boolean;
+  /** What a tick marks done, when the task asks for nothing more. */
+  tick: TaskRowModel | null;
 };
 export type NeedsYouAskRow = RowWords &
   MessagePlace & { kind: NeedsYouAskKind };
@@ -190,8 +193,8 @@ function taskRow({ row, overdue }: DueTask, now: Date): Dated<NeedsYouRow> {
       taskId: row.id,
       title: row.title,
       detail: `Due ${day}${clock}`,
-      day: due ? formatDayHeading(due, now) : null,
       late: overdue,
+      tick: tickOf(row),
     },
   };
 }
@@ -211,7 +214,6 @@ function askRow(ask: Ask, now: Date): Dated<NeedsYouRow> {
       detail: closes
         ? `${what} · ${CHANNELS_HOME_WORDS.closes(dayInLine(closes, now))}`
         : what,
-      day: closes ? formatDayHeading(closes, now) : null,
     },
   };
 }
@@ -233,7 +235,6 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
       recruits: invite.recruits,
       title: invite.council_name,
       detail: COUNCIL_INVITE_WORDS.row,
-      day: null,
     },
   };
 }
@@ -250,7 +251,6 @@ function councilJobsRow({
       key: "council-jobs",
       title: COUNCIL_OFFICERS_WORDS.match(left),
       detail: council_name,
-      day: COUNCIL_OFFICERS_WORDS.matchTag,
     },
   };
 }
@@ -268,7 +268,6 @@ function requestRow(request: CouncilRequest): Dated<NeedsYouRow> {
       chapterName: request.chapter_name,
       title: request.chapter_name,
       detail: COUNCIL_REQUEST_WORDS.row,
-      day: null,
     },
   };
 }
@@ -283,7 +282,6 @@ function councilEventRow(visit: CouncilVisit, now: Date): Dated<NeedsYouRow> {
       eventId: visit.id,
       title: visit.name,
       detail: visitToFillLine(visit, now),
-      day: COUNCIL_VISIT_WORDS.choose,
     },
   };
 }
@@ -304,12 +302,10 @@ function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
       voteId: vote.vote_id,
       title: closes ? `${title} · ${left(vote.left)}` : title,
       detail: closes ? bidVoteClosesWords(closes, now) : votingNow,
-      day: closes ? formatDayHeading(closes, now) : CHANNELS_HOME_WORDS.now,
     },
   };
 }
 
-/** Short enough to stand beside its day in web's sidebar. */
 const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
   free_ending: "Free period ends",
   free_ended: "No card yet",
@@ -317,7 +313,7 @@ const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
   plan_ending: "Frapp ends",
 };
 
-/** The phone's line for each, which names no price: it says the date. */
+/** The line under each, which names no price: it says the date. */
 const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   free_ending: (day) => `${day} · no card added`,
   free_ended: (day) => `Frapp ends ${day}`,
@@ -325,22 +321,9 @@ const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   plan_ending: (day) => day,
 };
 
-/** "2 days left", counted by the calendar, or "Last day". */
-function daysLeft(until: Date, now: Date): string {
-  const day = (date: Date) =>
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const left = Math.round((day(until) - day(now)) / 86_400_000);
-  if (left <= 0) return "Last day";
-  return left === 1 ? "1 day left" : `${left} days left`;
-}
-
-/** "Free period ends", with the day after it on web, or "2 days left". */
 function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
   const at = parseInstantOrBareLocalNoon(on);
   const day = formatDay(on, now) ?? on;
-  // The other two happened already, so a day beside the title would read as
-  // the day they did: they count what is left instead.
-  const ending = kind === "free_ending" || kind === "plan_ending";
   return {
     at: at?.getTime() ?? 0,
     row: {
@@ -348,7 +331,6 @@ function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
       key: `billing:${kind}`,
       title: BILLING_TITLE[kind],
       detail: BILLING_DETAIL[kind](day),
-      day: ending || !at ? day : daysLeft(at, now),
     },
   };
 }
@@ -380,7 +362,6 @@ function reminderRow(
       threadRootId: reminder.thread_root_id,
       title: reminder.preview,
       detail: [CHANNELS_HOME_WORDS.reminder, facts].filter(Boolean).join(" · "),
-      day: at ? formatDayHeading(at, now) : null,
       opens: reminder.message_available,
     },
   };
@@ -437,14 +418,92 @@ export function needsYouList({
 }
 
 /** The rows drawn, and how many "Show 3 more" would add. */
-export function shownNeedsYou(
-  rows: readonly NeedsYouRow[],
+export function shownNeedsYou<Row>(
+  rows: readonly Row[],
   all: boolean,
-): { rows: readonly NeedsYouRow[]; more: number } {
+): { rows: readonly Row[]; more: number } {
   return {
     rows: all ? rows : rows.slice(0, NEEDS_YOU_ROWS),
     more: Math.max(0, rows.length - NEEDS_YOU_ROWS),
   };
+}
+
+/** A row as it is drawn: one just ticked stays a moment, done. */
+export type DrawnNeedsYou = { row: NeedsYouRow; done: boolean };
+
+/**
+ * The rows with their tasks' ticks: a tick saves at once and says so with
+ * Undo, and its row stays where it was, ticked, before it leaves
+ * (`useHeldTicks`). `notify` is the app's `toast`.
+ */
+export function useNeedsYouTicks(
+  rows: readonly NeedsYouRow[],
+  notify: (notice: Notice) => void,
+) {
+  const {
+    held,
+    tick: hold,
+    untickRow,
+  } = useHeldTicks<{ row: NeedsYouTaskRow; index: number }>(notify);
+  const drawn = useMemo(() => {
+    const out: DrawnNeedsYou[] = rows
+      .filter(({ key }) => !held[key])
+      .map((row) => ({ row, done: false }));
+    for (const { at } of Object.values(held).sort(
+      (a, b) => a.at.index - b.at.index,
+    ))
+      out.splice(at.index, 0, { row: at.row, done: true });
+    return out;
+  }, [rows, held]);
+  return {
+    rows: drawn,
+    /** Its box: ticks it, or takes the tick back while it stays. */
+    tick: ({ row, done }: DrawnNeedsYou) => {
+      if (row.kind !== "task" || !row.tick) return;
+      if (!done) {
+        const index = drawn.findIndex((each) => each.row === row);
+        void hold(row.tick, row.key, { row, index });
+      } else untickRow(row.key, row.tick);
+    },
+  };
+}
+
+/**
+ * What a row's box does, for one that has a box: it ticks a task that asks
+ * for nothing more, unless changes are `held`, and is done with a reminder,
+ * or takes back one still to come (`due: false`).
+ */
+export function needsYouBox(
+  drawn: DrawnNeedsYou,
+  {
+    due,
+    held,
+    tick,
+    clear,
+  }: {
+    due: boolean;
+    held: boolean;
+    tick: (drawn: DrawnNeedsYou) => void;
+    clear: (messageId: string) => void;
+  },
+): PaperBox | null {
+  const { row, done } = drawn;
+  if (row.kind === "task" && row.tick && !held)
+    return taskTickBox(row.title, {
+      done,
+      track: "Tick",
+      onPress: () => tick(drawn),
+    });
+  if (row.kind === "reminder")
+    return {
+      done: false,
+      label: due
+        ? CHANNELS_HOME_WORDS.doneWith(row.title)
+        : CHANNELS_HOME_WORDS.clearReminderOf(row.title),
+      track: due ? "Reminder done" : "Clear reminder",
+      onPress: () => clear(row.messageId),
+    };
+  return null;
 }
 
 /** `GET /v1/activity/needs-you`. One copy for every place that draws it. */
@@ -515,6 +574,22 @@ export function useNeedsYouState({
   const read = useNeedsYouRead();
   const own = useOwnOpenTasks({ enabled: hasTasks });
   return readsState(hasTasks ? [read, own] : [read]);
+}
+
+/** Reads again what `useNeedsYou` is missing, once a read has failed. */
+export function useNeedsYouRetry({
+  tasks: hasTasks = true,
+}: { tasks?: boolean } = {}) {
+  const read = useNeedsYouRead();
+  const own = useOwnOpenTasks({ enabled: hasTasks });
+  const missing = (hasTasks ? [read, own] : [read]).filter(
+    ({ data }) => data === undefined,
+  );
+  return {
+    error: missing.find(({ error }) => error)?.error ?? undefined,
+    retrying: missing.some(({ isFetching }) => isFetching),
+    retry: () => missing.forEach(({ refetch }) => void refetch()),
+  };
 }
 
 /**

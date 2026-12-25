@@ -1,10 +1,4 @@
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { performance } from "node:perf_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
@@ -14,19 +8,23 @@ import {
   type CalendarData,
   type CalendarTask,
 } from "@repo/hooks";
-import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
+import {
+  TASK_VIEW_WORDS,
+  type TaskViewScope,
+} from "@repo/hooks/calendar-task-view";
 import { CalendarPage } from "./calendar-page";
+import { TasksPage } from "./tasks-page";
 
 /**
  * The 50-member check (3A10, #7009; #6451's acceptance): Calendar for a
- * chapter of 50 with a busy week in Schedule, a full month in Month, and 60
- * open tasks in Tasks. Each must draw well inside a budget several times
- * what a laptop takes, so it catches a view that went quadratic, not a slow
- * CI runner (`packages/hooks/src/resources-scale.spec.ts` sets its limits
- * the same way).
+ * chapter of 50 with every day of a month full, and 60 open tasks on Tasks.
+ * Each must draw well inside a budget several times what a laptop takes, so it
+ * catches a view that went quadratic, not a slow CI runner
+ * (`packages/hooks/src/resources-scale.spec.ts` sets its limits the same way).
+ * Calendar draws its month and its days on one page.
  */
 
-const BUDGET_MS = 1_500;
+const BUDGET_MS = 3_000;
 const MEMBERS = Array.from({ length: 50 }, (_, i) => `member-${i}`);
 
 // Thursday, December 3, at noon, built from local parts so the days hold
@@ -83,10 +81,11 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id: string) => id,
+        nameFor: (id: string) => id,
         now: NOW,
       }),
       canManage: true,
+      scope,
       scopes: real.taskViewScopes(true),
       loading: false,
       failed: false,
@@ -198,7 +197,7 @@ function calendar(raw: ReturnType<typeof events>, tasks: CalendarTask[]) {
       color: ["amber", "sky", "green", "rose"][i],
     })),
     tasks,
-    // Every member's birthday this month, the worst case for Month.
+    // Every member's birthday this month, the worst case for the wall.
     birthdays: MEMBERS.map((userId, i) => ({
       kind: "birthdays",
       key: `b-${userId}`,
@@ -255,26 +254,14 @@ afterEach(() => {
 });
 
 describe("Calendar for a 50-member chapter (3A10)", () => {
-  it("draws a busy week in Schedule within budget", () => {
-    // Eight events a day all week, two of the viewer's tasks a day.
-    state.data = calendar(events(0, 7, 8), calendarTasks(0, 7));
-    const took = timed(() => render(<CalendarPage />));
-    expect(
-      screen.getByRole("tab", { name: "Schedule", selected: true }),
-    ).toBeTruthy();
-    expect(screen.getByRole("link", { name: /^Event 6\.7,/ })).toBeTruthy();
-    expect(took).toBeLessThan(BUDGET_MS);
-  });
-
-  it("draws a full month in Month within budget", () => {
+  it("draws a full month, on the wall and day by day, within budget", () => {
     // Every day of December (from the 1st, two days back), five a day.
     state.data = calendar(events(-2, 31, 5), calendarTasks(-2, 31));
-    render(<CalendarPage />);
-    const took = timed(() =>
-      fireEvent.click(screen.getByRole("tab", { name: "Month" })),
-    );
-    const grid = screen.getByRole("grid", { name: "December" });
-    expect(within(grid).getAllByRole("gridcell").length).toBeGreaterThan(27);
+    const took = timed(() => render(<CalendarPage />));
+    expect(screen.getByRole("link", { name: /^Event 28\.4,/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /^Thursday, December 31: / }),
+    ).toBeTruthy();
     expect(took).toBeLessThan(BUDGET_MS);
   });
 
@@ -282,8 +269,13 @@ describe("Calendar for a 50-member chapter (3A10)", () => {
     state.data = calendar([], []);
     state.tasks = sixtyOpenTasks();
     state.params = new URLSearchParams({ view: "tasks" });
-    const first = timed(() => render(<CalendarPage />));
-    fireEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    const first = timed(() => render(<TasksPage />));
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(TASK_VIEW_WORDS.scope) }),
+    );
+    fireEvent.click(
+      screen.getByRole("option", { name: TASK_VIEW_WORDS.chapter }),
+    );
     const showAll = screen.queryAllByRole("button", { name: /^Show all/ });
     const all = timed(() =>
       showAll.forEach((button) => fireEvent.click(button)),

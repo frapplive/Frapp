@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Conversation } from "../building/conversation";
-import { useSeen, useSequence } from "../scenes/motion";
+import { useSeen, useSequence } from "../building/motion";
 import messages from "./pictures/chat-messages.webp";
 import top from "./pictures/chat-top.webp";
 

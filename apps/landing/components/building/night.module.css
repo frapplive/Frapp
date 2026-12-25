@@ -2,7 +2,9 @@
   --grass: #1f3a37;
   --grass-edge: #35564f;
   --ground: #122024;
-  --sign-rise: -64px;
+  --building: clamp(521px, 42.15vw, 599px);
+  /* The sign stops between two rows of windows. */
+  --sign-rise: calc(var(--building) * -0.0785);
   --sign-light: radial-gradient(
     80% 90% at 50% 110%,
     rgba(255, 206, 120, 0.35),
@@ -13,6 +15,10 @@
   isolation: isolate;
   overflow: clip;
   border-top: 14px solid #15121b;
+}
+/* In front of the far building, its sides stop between two windows too. Its border is 4px. */
+.far {
+  --sign-width: calc(var(--building) * 0.8137 - 8px);
 }
 .start {
   position: relative;
@@ -34,27 +40,36 @@
   line-height: 1.5;
   text-wrap: balance;
 }
-.building {
+/* The sky between the words and the lawn, with the building at its foot. */
+.sky {
   position: relative;
   z-index: 1;
-  display: block;
-  width: min(760px, 100%);
-  height: auto;
+  height: clamp(330px, 26vw, 366px);
+}
+.sky svg {
+  position: absolute;
   /* Its foot is a little behind the top of the lawn. */
-  margin: 61px auto -3px;
+  bottom: -3px;
+  left: 50%;
+  width: var(--building);
+  max-width: none;
+  height: auto;
+  translate: -50%;
 }
 
 @media (max-width: 899px) {
   .outside {
-    --sign-rise: -46px;
+    --building: min(488px, 111vw + 27px);
     border-top-width: 10px;
+  }
+  .far {
+    --sign-width: calc(var(--building) * 0.6975 - 8px);
   }
   .start {
     padding-top: 72px;
   }
-  .building {
-    width: min(480px, calc(100% - 8px));
-    margin-top: 57px;
+  .sky {
+    height: min(286px, 76vw);
   }
 }
 @media (max-width: 599px) {

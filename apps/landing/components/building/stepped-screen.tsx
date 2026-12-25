@@ -1,57 +1,49 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import { useEffect, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import type { LandingCta } from "../../lib/posthog/events";
-import { prefersStill, useSequence } from "../scenes/motion";
+import { HotSpot, type Size, type Spot } from "./hot-spot";
+import { bringIntoView, useFirstPress } from "./motion";
 import { PhoneFrame } from "./phone-frame";
 import styles from "./stepped-screen.module.css";
-
-/** Something on a screen that can be pressed, in that screen's own points. */
-export type Spot = readonly [
-  left: number,
-  top: number,
-  width: number,
-  height: number,
-];
-type Size = readonly [width: number, height: number];
 
 const PHONE: Size = [402, 874];
 const WINDOW: Size = [864, 766];
 
 /**
- * Which step a screen is at. It gets through the first ones by itself, at
- * `plays` after it's `seen`, until somebody has the button: the rest is at
- * their pace. After the last one it starts over.
+ * Which step a screen is at. It gets through the first ones by itself, after
+ * each has been looked at for as long as `waits` says (`useFirstPress`), until
+ * somebody has the button: the rest is at their pace. After the last one it
+ * starts over.
  */
 export function useSteps(
   count: number,
   {
-    seen,
-    plays,
+    share = 0.95,
+    waits,
     cta,
-  }: { seen: boolean; plays: readonly number[]; cta: LandingCta },
+  }: { share?: number; waits: readonly number[]; cta: LandingCta },
 ) {
   const [step, setStep] = useState(0);
-  const [taken, setTaken] = useState(false);
-  useSequence(
-    seen && !taken,
-    plays.map((ms, i) => [ms, () => setStep(i + 1)]),
+  const { ref, goingIn, stop } = useFirstPress({ share, wait: waits }, () =>
+    setStep((now) => now + 1),
   );
   return {
+    ref,
     step,
-    onFocus: () => setTaken(true),
+    goingIn,
+    onFocus: stop,
     onPress: () => {
       captureLandingCta(cta, "scene");
-      setTaken(true);
+      stop();
       setStep((step + 1) % count);
     },
   };
 }
 
-type Stepped = ReturnType<typeof useSteps> & {
+type Stepped = Omit<ReturnType<typeof useSteps>, "ref"> & {
   className?: string;
   /** What the screen shows now, for somebody who can't see it. */
   label: string;
@@ -60,9 +52,10 @@ type Stepped = ReturnType<typeof useSteps> & {
   /** What to press next. Without it, the screen is at its end and starts over. */
   press?: string;
   spot: Spot;
-  /** What to press is a row in a list, not a round button. */
   row?: boolean;
-  button: React.RefObject<HTMLButtonElement | null>;
+  button?: React.Ref<HTMLButtonElement>;
+  /** What a press brings into view, when it isn't the button. Starting over brings the button back. */
+  shows?: React.RefObject<Element | null>;
 };
 
 /** Each picture covers the one before it, so all of them are there by the time they're needed. */
@@ -79,55 +72,40 @@ function Pictures({ pictures, step }: Pick<Stepped, "pictures" | "step">) {
 }
 
 /**
- * A gold ring around what to press next. It's one button all the way through,
- * so the keyboard stays on it. For somebody who is pressing, the page follows
- * it and a screen reader says what their press did.
+ * What to press next. It's one button all the way through, so the keyboard
+ * stays on it. For somebody who is pressing, the page follows it and a screen
+ * reader says what their press did.
  */
 function PressHere({
   label,
   step,
   press,
-  spot: [left, top, width, height],
-  row,
-  on: [across, down],
+  spot,
   button,
-  onFocus,
+  shows,
   onPress,
+  ...rest
 }: Omit<Stepped, "className" | "pictures"> & { on: Size }) {
-  const [pressed, setPressed] = useState(false);
+  const [pressed, setPressed] = useState<HTMLButtonElement>();
   useEffect(() => {
-    if (pressed)
-      button.current?.scrollIntoView({
-        block: "nearest",
-        behavior: prefersStill() ? "auto" : "smooth",
-      });
-  }, [button, pressed, step]);
-  const share = (points: number, of: number) => `${(points / of) * 100}%`;
+    if (pressed) bringIntoView((step > 0 && shows?.current) || pressed);
+  }, [pressed, shows, step]);
   return (
     <>
       <span className="sr-only" role="status">
         {pressed ? label : null}
       </span>
-      <button
+      <HotSpot
+        {...rest}
         ref={button}
-        type="button"
-        className={press ? styles.press : styles.again}
-        style={{
-          left: share(left, across),
-          top: share(top, down),
-          width: share(width, across),
-          height: share(height, down),
-        }}
-        data-row={row}
-        aria-label={press ?? "Start over"}
-        onFocus={onFocus}
-        onClick={() => {
-          setPressed(true);
+        at={spot}
+        label={press}
+        next
+        onClick={(e) => {
+          setPressed(e.currentTarget);
           onPress();
         }}
-      >
-        {press ? null : <RotateCcw />}
-      </button>
+      />
     </>
   );
 }

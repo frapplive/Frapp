@@ -55,7 +55,7 @@ export { rollCallComparator } from "./fraternal-order";
  * with no numbers.
  *
  * Rows stay put: a mark changes its row in place (#6529). Above the list,
- * Everyone or Not marked; under Not marked, a row marked during this visit
+ * Everyone or Unmarked; under Unmarked, a row marked during this visit
  * stays where it is until the filter is picked again, so a row never jumps
  * from under the thumb mid-tap.
  *
@@ -82,7 +82,7 @@ export const TAKE_ATTENDANCE_WORDS = {
   /** The filter above the list, and what it is for a screen reader. */
   filter: "Who to show",
   everyone: "Everyone",
-  notMarked: "Not marked",
+  notMarked: "Unmarked",
   markAll: (count: number) => `Mark all ${count} here`,
   /** A row's place in the fraternal order, read aloud after the name. */
   place: (place: number) => `number ${place}`,
@@ -256,7 +256,7 @@ export interface TakeAttendancePerson {
 }
 
 /**
- * The filter above the list: Everyone, or Not marked; at an event that counts
+ * The filter above the list: Everyone, or Unmarked; at an event that counts
  * study hours, Everyone or Here.
  */
 export type TakeAttendanceFilter = "everyone" | "not_marked" | "here";
@@ -269,7 +269,7 @@ export interface TakeAttendanceList {
    * order's reads came back. Rows with no place then keep the column empty.
    */
   numbered: boolean;
-  /** Not marked's count: no mark, or counted absent. */
+  /** Unmarked's count: no mark, or counted absent. */
   notMarked: number;
   /** Here's count at a study event: who a host has as here. */
   here: number;
@@ -356,7 +356,7 @@ export function takeAttendanceList(
 }
 
 /**
- * The rows the filter shows, in the list's order. Under Not marked, `kept`
+ * The rows the filter shows, in the list's order. Under Unmarked, `kept`
  * holds who was marked during this visit while it was picked: they stay in
  * place, marked, until the filter is picked again, so a row never leaves
  * from under the thumb. Under Here, the same for who was taken off.
@@ -420,9 +420,9 @@ export type TakeAttendancePage =
       title: string;
       when: string | null;
       list: TakeAttendanceList;
-      /** Everyone or Not marked. */
+      /** Everyone or Unmarked. */
       filter: TakeAttendanceFilter;
-      /** Picks the filter; picking it again lets marked rows leave Not marked. */
+      /** Picks the filter; picking it again lets marked rows leave Unmarked. */
       setFilter: (filter: TakeAttendanceFilter) => void;
       /** The rows the filter shows ({@link takeAttendanceShown}). */
       shown: TakeAttendancePerson[];
@@ -555,7 +555,7 @@ export function useTakeAttendancePage(
   const marks = usePendingMarks(eventId);
   const [markingAll, setMarkingAll] = useState(false);
   const [filter, pickFilter] = useState<TakeAttendanceFilter>("everyone");
-  // Who was marked under Not marked during this visit, kept in place until
+  // Who was marked under Unmarked during this visit, kept in place until
   // the filter is picked again.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
 
@@ -689,7 +689,7 @@ export function useTakeAttendancePage(
   };
 
   const markAllHere = () => {
-    // Unlike a tap, Mark all here empties Not marked: nobody is left to mark.
+    // Unlike a tap, Mark all here empties Unmarked: nobody is left to mark.
     const userIds = list.markAllIds;
     if (userIds.length === 0 || markingAll) return;
     const change: Partial<AttendanceRosterRow> = {

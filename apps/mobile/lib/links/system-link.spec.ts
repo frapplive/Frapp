@@ -70,7 +70,7 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
       "/resources?view=backwork",
       "nearest",
     ],
-    ["/events?view=tasks&full=1", "/calendar?view=tasks", "nearest"],
+    ["/events?view=tasks&full=1", "/tasks", "nearest"],
     // These share a path with a phone route from before the flip, which would
     // open the bare page.
     ["/events?event=e1&tab=notes", "/event?id=e1", "nearest"],

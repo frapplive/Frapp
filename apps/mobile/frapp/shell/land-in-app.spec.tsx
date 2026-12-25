@@ -7,7 +7,7 @@ import {
   resetChatLaunchForTests,
 } from "@/lib/chat/last-channel";
 import { landInApp, landingThenPath, useLandingThen } from "./land-in-app";
-import { CALENDAR_TASKS_PATH, channelPath, HOME_PATH, TABS } from "./places";
+import { calendarDayPath, channelPath, HOME_PATH, TABS } from "./places";
 
 function fakeRouter() {
   return { replace: vi.fn() };
@@ -27,10 +27,10 @@ describe("landInApp", () => {
 
   it("goes to a tab straight", () => {
     const router = fakeRouter();
-    landInApp(router, TABS.messages.path);
-    expect(router.replace).toHaveBeenLastCalledWith(TABS.messages.path);
-    landInApp(router, CALENDAR_TASKS_PATH);
-    expect(router.replace).toHaveBeenLastCalledWith(CALENDAR_TASKS_PATH);
+    landInApp(router, TABS.notifications.path);
+    expect(router.replace).toHaveBeenLastCalledWith(TABS.notifications.path);
+    landInApp(router, calendarDayPath("2026-12-12"));
+    expect(router.replace).toHaveBeenLastCalledWith("/calendar?day=2026-12-12");
   });
 
   it("is Chat home with no page", () => {

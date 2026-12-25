@@ -47,7 +47,6 @@ import { useCalendarMoves } from "../calendar/calendar-moves";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
-import { useCalendarHome } from "../shell/place-address";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
@@ -80,11 +79,7 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
-import {
-  PANEL_MARK,
-  usePanelBack,
-  usePanelDayBack,
-} from "../calendar/calendar-panel";
+import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -133,14 +128,10 @@ export function TaskPage({
   const [open, setOpen] = useState<TaskPageOpen>(null);
   const docked = side && !narrow;
   // Beside the list, leaving closes the panel over the list as it was;
-  // the task's own page goes back to Calendar as it was left, or its Tasks.
+  // the task's own page goes back to the list it was opened over, or Tasks.
   // Opened from another page, either goes back there.
-  const calendarHome = useCalendarHome();
-  const panelBack = usePanelBack(
-    side ? undefined : () => calendarHome(CALENDAR_TASKS_PATH),
-  );
+  const panelBack = usePanelBack(side ? undefined : CALENDAR_TASKS_PATH);
   const back = panelBack.onBack;
-  const dayBack = usePanelDayBack();
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
@@ -193,7 +184,7 @@ export function TaskPage({
               ? TASK_PAGE_WORDS.eyebrow
               : calendar.title
         }
-        back={docked ? dayBack : (dayBack ?? panelBack)}
+        back={docked ? undefined : panelBack}
         action={
           lone || ready?.controls.edit || docked ? (
             <>

@@ -12,6 +12,7 @@ import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
 import { accent as houseAccent } from "@repo/theme/phone";
 import { LayerHost } from "./layer";
+import { oneAtATime, OnePressContext } from "./one-press";
 
 /**
  * What the new Frapp's components read at runtime, beside the fixed tokens
@@ -109,6 +110,7 @@ export function FrappUi({
   const reduceTransparency = useAccessibilitySetting("reduceTransparency");
   const screenReader = useAccessibilitySetting("screenReader");
   const reduceMotion = useReduceMotion();
+  const [once] = useState(oneAtATime);
   const ui = useMemo<Ui>(
     () => ({
       accent: stored ?? houseAccent,
@@ -120,11 +122,13 @@ export function FrappUi({
   );
   return (
     <UiContext value={ui}>
-      <FacePaint>
-        <LayerHost over={over} plainDim={reduceTransparency}>
-          {children}
-        </LayerHost>
-      </FacePaint>
+      <OnePressContext value={once}>
+        <FacePaint>
+          <LayerHost over={over} plainDim={reduceTransparency}>
+            {children}
+          </LayerHost>
+        </FacePaint>
+      </OnePressContext>
     </UiContext>
   );
 }

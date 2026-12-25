@@ -25,7 +25,7 @@ import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 /**
- * A row of This time last year (#7811) in Calendar's Tasks view, web's
+ * A row of This time last year (#7811) on the Tasks page, web's
  * `LastYearRowView` (`apps/web/frapp/calendar/last-year.tsx`): last year's
  * event or task with the line saying when it was. A tap opens the form
  * filled in from it (Add to calendar, Create task); its "..." and a long

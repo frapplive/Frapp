@@ -155,7 +155,7 @@ export function BidVoteList({
                       className={cn(
                         "fr:flex fr:justify-end",
                         answering
-                          ? "fr:min-w-day-column"
+                          ? "fr:min-w-answer-column"
                           : "fr:min-w-progress-figure",
                       )}
                     >

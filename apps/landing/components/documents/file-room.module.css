@@ -1,0 +1,138 @@
+.fileRoom {
+  --phone-height: clamp(560px, 46.5vw, 670px);
+  --paint: #2b2350;
+  --lamp: none;
+  --floor: none;
+  --floor-height: 0px;
+  --room-edge: 0px;
+  --room-head: clamp(108px, 8.3vw, 120px);
+  height: calc(var(--phone-height) + 170px);
+}
+.scene {
+  height: 100%;
+  max-width: calc(1440px - 2 * var(--site-gutter));
+  margin: 0 auto;
+}
+.words {
+  position: relative;
+  z-index: 4;
+  /* What the phone leaves for them. */
+  max-width: min(640px, 100% - var(--phone-height) * 0.46 - 70px);
+}
+.words h1 {
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.buttons {
+  width: max-content;
+  margin-top: 28px;
+}
+
+.wall {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 2600px;
+  max-width: none;
+  height: 520px;
+  translate: -50%;
+}
+.filing {
+  position: absolute;
+  bottom: 14px;
+  left: -26px;
+  z-index: 3;
+  width: calc(100% - var(--phone-height) * 0.46 - 24px);
+  height: auto;
+  overflow: visible;
+}
+.stage .phone {
+  position: absolute;
+  right: 0;
+  bottom: 30px;
+  z-index: 4;
+}
+.middle,
+.narrow {
+  display: none;
+}
+
+@media (min-width: 900px) and (max-width: 1279px) {
+  .wall {
+    scale: 0.8;
+    transform-origin: 50% 100%;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .wide {
+    display: none;
+  }
+  .middle {
+    display: block;
+  }
+}
+/* You and one cabinet stand over the phone, which is on the floor in front of them. */
+@media (max-width: 899px) {
+  .fileRoom {
+    --phone-height: clamp(620px, 82vw, 700px);
+    --room-head: 104px;
+    height: auto;
+  }
+  .words {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .stage {
+    --filing: min(420px, 100vw - 24px);
+    /* Down to where the wall meets the floor. */
+    --wall: calc(0.875 * var(--filing));
+    position: relative;
+    margin: 44px calc(50% - 50vw) 0;
+    padding-bottom: 44px;
+  }
+  .stage::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--wall) + 20px);
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: -1;
+    background: linear-gradient(#4a2c33, #2f1a22);
+  }
+  .wall {
+    top: calc(var(--wall) - 290px);
+    bottom: auto;
+    width: 1560px;
+    height: 312px;
+  }
+  .wide {
+    display: none;
+  }
+  .narrow {
+    display: block;
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: var(--filing);
+    margin: 0 auto;
+  }
+  .stage .phone {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: 22px auto 0;
+  }
+}
+@media (max-width: 480px) {
+  .buttons {
+    width: 100%;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 33px;
+  }
+}

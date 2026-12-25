@@ -5,7 +5,6 @@ import {
   FlatList,
   Keyboard,
   Platform,
-  StyleSheet,
   Switch as NativeSwitch,
   Text,
 } from "react-native";
@@ -18,10 +17,18 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 // The picker's list draws its rows here, as a phone does.
+const phone = vi.hoisted(() => ({ width: 402, fontScale: 1 }));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
     await import("@/test/react-native-stub");
-  return { ...reactNativeStub, FlatList: RenderingFlatList };
+  return {
+    ...reactNativeStub,
+    FlatList: RenderingFlatList,
+    useWindowDimensions: () => ({
+      ...reactNativeStub.useWindowDimensions(),
+      ...phone,
+    }),
+  };
 });
 
 import {
@@ -55,6 +62,8 @@ import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
+import { Glass } from "@/frapp/ui/glass";
+import { Picture } from "@repo/ui/phone/drawing";
 import { Header } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
@@ -68,7 +77,9 @@ import { ProgressBar } from "@/frapp/ui/progress";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
-import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
+import { screenText } from "@/test/screen-text";
+import { Choice } from "@/frapp/ui/segments";
+import { ViewSections, ViewWord } from "@/frapp/ui/view-word";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
 import { Stars } from "@/frapp/ui/stars";
@@ -77,16 +88,15 @@ import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The rest of the phone's component list (#6446): the same names, states
  * and words as web's contract (#6445), in their phone forms.
  */
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 const drawnStyle = (node: { props: { style?: unknown } }, pressed = false) => {
   const style = node.props.style;
-  return flat(
+  return flatStyle(
     typeof style === "function"
       ? (style as (state: { pressed: boolean }) => unknown)({ pressed })
       : style,
@@ -118,7 +128,7 @@ const texts = () =>
     .findAllByType(Text)
     .map((node) => [node.props.children].flat().join(""));
 const inkOf = (words: string) =>
-  flat(
+  flatStyle(
     tree!.root
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === words)!.props
@@ -240,7 +250,7 @@ describe("a face", () => {
     expect(texts()).toEqual(["EB"]);
     expect(inkOf("EB")).toBe(faceTint[2].text);
     const face = tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
-    expect(flat(face.props.style)).toMatchObject({
+    expect(flatStyle(face.props.style)).toMatchObject({
       backgroundColor: faceTint[2].fill,
     });
   });
@@ -267,7 +277,7 @@ describe("a face", () => {
       uri: "https://example.test/maya.jpg",
     });
     const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
-    expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
+    expect(flatStyle(thing.props.style).backgroundColor).toBe(color.fillActive);
     expect(drawnSymbol(thing).name).toBe("channel");
   });
 
@@ -278,7 +288,7 @@ describe("a face", () => {
     const face = tree!.root.findByProps({
       accessibilityLabel: "Another chapter",
     });
-    expect(flat(face.props.style).backgroundColor).toBe(faceTint[1].fill);
+    expect(flatStyle(face.props.style).backgroundColor).toBe(faceTint[1].fill);
     expect(drawnSymbol(face)).toMatchObject({
       name: "person",
       color: faceTint[1].text,
@@ -290,10 +300,10 @@ describe("a face", () => {
     const face = tree!.root.findByProps({
       accessibilityLabel: "Elias Brandt, Idle",
     });
-    expect(flat(face.props.style).opacity).toBeUndefined();
-    expect(flat(face.props.style).backgroundColor).toBeUndefined();
+    expect(flatStyle(face.props.style).opacity).toBeUndefined();
+    expect(flatStyle(face.props.style).backgroundColor).toBeUndefined();
     const fill = tree!.root.findByProps({ testID: "face-fill" });
-    expect(flat(fill.props.style)).toMatchObject({
+    expect(flatStyle(fill.props.style)).toMatchObject({
       backgroundColor: faceTint[2].fill,
       opacity: opacity.away,
     });
@@ -354,14 +364,14 @@ describe("a row", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "list",
     );
-    const surface = flat(list!.props.style);
+    const surface = flatStyle(list!.props.style);
     expect(surface.backgroundColor).toBeUndefined();
     expect(surface.borderWidth).toBeUndefined();
     expect(surface.marginHorizontal).toBe(size.screenInset);
     // Two rows and nothing ruled between them.
     expect(list!.children).toHaveLength(2);
     const row = pressable("general").parent!;
-    expect(flat(row.props.style).borderRadius).toBe(radius.control);
+    expect(flatStyle(row.props.style).borderRadius).toBe(radius.control);
   });
 
   it("keeps a long name to one line", async () => {
@@ -439,7 +449,7 @@ describe("a row", () => {
           (node.type as unknown) === "Pressable" ||
           ((node.type as unknown) === "View" &&
             node.props.style !== undefined &&
-            flat(node.props.style).height !== undefined &&
+            flatStyle(node.props.style).height !== undefined &&
             node.children.length === 0),
       )
       .map((node) =>
@@ -616,7 +626,7 @@ describe("a row", () => {
       list.findAll(
         (node) =>
           typeof node.type === "string" &&
-          flat(node.props.style).backgroundColor === color.line,
+          flatStyle(node.props.style).backgroundColor === color.line,
       ),
     ).toHaveLength(2);
   });
@@ -702,44 +712,92 @@ describe("the segment", () => {
     { value: "tasks", label: "Tasks", count: 3 },
   ] as const;
 
-  it("holds the current view on the held grey, never the chapter's colour", async () => {
+  const word = () => pressable("Calendar views, Schedule");
+
+  it("says the view you are in as a word, and opens the rest beside it", async () => {
     const onChange = vi.fn();
     await draw(
-      <ViewSwitch
+      <ViewWord
+        label="Calendar views"
+        views={views}
+        value="schedule"
+        onChange={onChange}
+      />,
+    );
+    // The word is ink, never the chapter's color: a view is not a selection.
+    expect(texts()).toEqual(["Schedule"]);
+    expect(inkOf("Schedule")).toBe(color.text);
+    expect(word().props.accessibilityState).toEqual({ expanded: false });
+    act(() => word().props.onPress());
+    expect(word().props.accessibilityState).toEqual({ expanded: true });
+    expect(texts()).toEqual(expect.arrayContaining(["Month", "Tasks", "3"]));
+    act(() => pressable("Tasks. 3").props.onPress());
+    expect(onChange).toHaveBeenCalledExactlyOnceWith("tasks");
+    // Picked, so the list is gone.
+    expect(texts()).toEqual(["Schedule"]);
+  });
+
+  it("picking the view you are on only closes the list", async () => {
+    const onChange = vi.fn();
+    await draw(
+      <ViewWord
         label="Calendar views"
         views={views}
         value="month"
         onChange={onChange}
       />,
     );
-    expect(drawnStyle(pressable("Month")).backgroundColor).toBe(
-      color.fillThumb,
-    );
-    expect(inkOf("Month")).toBe(color.text);
-    expect(inkOf("Schedule")).toBe(color.textMuted);
-    expect(pressable("Month").props.accessibilityState).toMatchObject({
-      selected: true,
-    });
-    act(() => pressable("Tasks, 3").props.onPress());
-    expect(onChange).toHaveBeenCalledWith("tasks");
-    // A choice made is felt, once.
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    // Pressing the view you are on changes nothing.
+    act(() => pressable("Calendar views, Month").props.onPress());
     act(() => pressable("Month").props.onPress());
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(texts()).toEqual(["Month"]);
   });
 
-  it("draws no switch for a page with one view", async () => {
+  it("holds the page's filters in the same list, and says how many are on", async () => {
     await draw(
-      <ViewSwitch
+      <ViewWord
+        label="Calendar views"
+        views={views}
+        value="schedule"
+        onChange={vi.fn()}
+        filter={{ count: 2, rows: <Text>The filters</Text> }}
+      />,
+    );
+    const says = "Schedule · 2 filters";
+    expect(texts()).toEqual([says]);
+    // The one time the word takes the chapter's color.
+    expect(inkOf(says)).toBe(accent.text);
+    act(() => pressable("Calendar views, Schedule, 2 filters").props.onPress());
+    act(() => pressable("Filter, 2 on").props.onPress());
+    expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
+    expect(texts()).not.toContain("Month");
+  });
+
+  it("with one view it is the filter's own door, and a page's own sheet is asked for", async () => {
+    const onOpen = vi.fn();
+    await draw(
+      <ViewWord
+        label="Directory lists"
+        views={views.slice(0, 1)}
+        value="schedule"
+        filter={{ count: 0, onOpen }}
+      />,
+    );
+    expect(texts()).toEqual([CONTROL_WORDS.filter]);
+    act(() => pressable(CONTROL_WORDS.filter).props.onPress());
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws nothing for a page with one view and no filter", async () => {
+    await draw(
+      <ViewWord
         label="Calendar views"
         views={views.slice(0, 1)}
         value="schedule"
         onChange={vi.fn()}
       />,
     );
-    expect(tree!.root.findAllByProps({ accessibilityRole: "tab" })).toEqual([]);
+    expect(texts()).toEqual([]);
   });
 
   it("a choice tints what holding an answer means, and starts with none held", async () => {
@@ -773,20 +831,19 @@ describe("the segment", () => {
     expect(inkOf("Late")).toBe(color.warn);
   });
 
-  it("tabs mount only the section that is shown", async () => {
+  it("a page's sections mount only the one that is shown, under its word", async () => {
     await draw(
-      <Tabs
+      <ViewSections
         label="Maya Kim"
         value="points"
         onChange={vi.fn()}
-        tabs={[
+        sections={[
           { value: "about", label: "About", content: <Text>Her major</Text> },
           { value: "points", label: "Points", content: <Text>47 points</Text> },
         ]}
       />,
     );
-    expect(texts()).toContain("47 points");
-    expect(texts()).not.toContain("Her major");
+    expect(texts()).toEqual(["Points", "47 points"]);
   });
 });
 
@@ -1054,7 +1111,7 @@ describe("an answer in pills (#7674)", () => {
 
 describe("a bar", () => {
   const drawnFill = () =>
-    flat(
+    flatStyle(
       tree!.root.find(
         (node) => typeof node.type === "string" && node.props.testID === "bar",
       ).props.style,
@@ -1081,7 +1138,7 @@ describe("a bar", () => {
     );
     expect(texts()).toContain("24 needed");
     const [tick] = tree!.root.findAllByProps({ testID: "progress-mark" });
-    expect(flat(tick!.props.style).left).toBe("50%");
+    expect(flatStyle(tick!.props.style).left).toBe("50%");
   });
 });
 
@@ -1114,13 +1171,13 @@ describe("a field", () => {
     expect(input.props.accessibilityLabel).toContain("Major");
     expect(input.props.accessibilityLabelledBy).toBeTruthy();
     // The softer edge, as on web; the red line under it carries the alarm.
-    expect(flat(input.props.style).borderColor).toBe(color.badEdge);
+    expect(flatStyle(input.props.style).borderColor).toBe(color.badEdge);
     expect(inkOf("Add your major")).toBe(color.bad);
     // The label is `meta`, as on web and the boards' `.pfl` (#6681).
     const label = tree!.root
       .findAllByType(Text)
       .find((node) => node.props.children === "Major")!;
-    expect(flat(label.props.style).fontSize).toBe(text("meta").fontSize);
+    expect(flatStyle(label.props.style).fontSize).toBe(text("meta").fontSize);
   });
 
   it("announces an error once as it appears or changes, on both phone systems (#6682)", async () => {
@@ -1233,12 +1290,14 @@ describe("a field", () => {
     );
     const input = () => tree!.root.findByType("TextInput" as never);
     // Filled with no edge at rest (#8315): focus draws the edge.
-    expect(flat(input().props.style).borderColor).toBe(color.clear);
-    expect(flat(input().props.style).backgroundColor).toBe(color.fillControl);
+    expect(flatStyle(input().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(input().props.style).backgroundColor).toBe(
+      color.fillControl,
+    );
     act(() => input().props.onFocus({}));
-    expect(flat(input().props.style).borderColor).toBe(accent.text);
+    expect(flatStyle(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(input().props.style).borderColor).toBe(color.clear);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
@@ -1272,17 +1331,17 @@ describe("a field", () => {
     // The box the search input sits in.
     const box = () => {
       let node = tree!.root.findByType("TextInput" as never).parent;
-      while (node && flat(node.props.style).borderWidth === undefined) {
+      while (node && flatStyle(node.props.style).borderWidth === undefined) {
         node = node.parent;
       }
       return node!;
     };
     // Filled with no edge (#8315), holding text or not: the X says it holds some.
-    expect(flat(box().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(box().props.style).borderColor).toBe(color.clear);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
-    expect(flat(box().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(box().props.style).borderColor).toBe(color.clear);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });
@@ -1570,7 +1629,7 @@ describe("a switch", () => {
         />,
       );
       const { style } = tree!.root.findByType(NativeSwitch).props;
-      expect(StyleSheet.flatten(style)?.opacity).toBe(dim);
+      expect(flatStyle(style)?.opacity).toBe(dim);
     } finally {
       Platform.OS = was;
     }
@@ -1580,7 +1639,7 @@ describe("a switch", () => {
 describe("the Filter button", () => {
   it("says how many filters are on and wears the chapter's colour", async () => {
     await draw(
-      <FilterButton count={2} form="worded">
+      <FilterButton count={2}>
         <Text>The filters</Text>
       </FilterButton>,
     );
@@ -1593,7 +1652,7 @@ describe("the Filter button", () => {
     expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
   });
 
-  it("with none on it is quiet, and in a header it is a round button", async () => {
+  it("with none on it is quiet", async () => {
     await draw(
       <FilterButton>
         <Text>The filters</Text>
@@ -2068,7 +2127,7 @@ describe("where a toast lives", () => {
       toast({ line: "Note saved" });
     });
     const shown = tree!.root.findByProps({ testID: "toast" });
-    const style = StyleSheet.flatten(shown.props.style);
+    const style = flatStyle(shown.props.style);
     expect(style.top).toEqual(expect.any(Number));
     expect(style.bottom).toBeUndefined();
     expect(shown.props.entering.animation).toBe("FadeInUp");
@@ -2140,7 +2199,7 @@ describe("a dialog's title", () => {
           [node.props.children].flat().join("") ===
           "Remove Sam Example from Test Chapter?",
       )!;
-    expect(flat(title.props.style)).toMatchObject(text("heading"));
+    expect(flatStyle(title.props.style)).toMatchObject(text("heading"));
   });
 });
 
@@ -2281,7 +2340,7 @@ describe("the header", () => {
   const link = { label: "Copy link", icon: "link", onSelect: vi.fn() } as const;
   const hide = { label: "Hide", icon: "hide", onSelect: vi.fn() } as const;
 
-  it("draws its controls in web's order: filter, the page's own symbol, More", async () => {
+  it("draws the page's own symbol, then More, on no glass", async () => {
     await draw(
       <Header
         title="Calendar"
@@ -2290,18 +2349,18 @@ describe("the header", () => {
         aside={
           <IconButton symbol="notifications" label="Alerts" onPress={vi.fn()} />
         }
-        filter={<FilterButton>{null}</FilterButton>}
       />,
     );
-    expect(order()).toEqual(["Filter", "Alerts", "More for Calendar"]);
+    expect(order()).toEqual(["Alerts", "More for Calendar"]);
+    expect(tree!.root.findAllByType(Glass)).toEqual([]);
   });
 
   it("on a person's own page, puts their face before the name and a line under it", async () => {
     await draw(
       <Header
         title="Oscar Lindgren"
-        titleIcon={<Face size="medium" name="Oscar Lindgren" />}
-        titleLine="Bid given yesterday"
+        lead={<Face size="medium" name="Oscar Lindgren" />}
+        line="Bid given yesterday"
         more={[link, hide]}
       />,
     );
@@ -2312,7 +2371,9 @@ describe("the header", () => {
       (node) => node.props.accessibilityRole === "header",
     )!;
     expect(heading.props.accessibilityLabel).toBe("Oscar Lindgren");
-    expect(flat(heading.props.style).fontSize).toBe(text("title").fontSize);
+    expect(flatStyle(heading.props.style).fontSize).toBe(
+      text("pageName").fontSize,
+    );
     expect(texts()).toContain("Bid given yesterday");
   });
 
@@ -2350,6 +2411,42 @@ describe("the header", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["beside the name", 402, 1, 1],
+    ["not on the narrowest phones", 320, 1, 0],
+    ["not where words are set very large", 402, 1.6, 0],
+  ])("draws a place's picture %s", async (_, width, fontScale, pictures) => {
+    Object.assign(phone, { width, fontScale });
+    try {
+      await draw(<Header title="Messages" picture="mailbox" />);
+      expect(tree!.root.findAllByType(Picture)).toHaveLength(pictures);
+      expect(screenText(tree!)).toBe("Messages");
+    } finally {
+      Object.assign(phone, { width: 402, fontScale: 1 });
+    }
+  });
+
+  it("keeps the name of a pictured page where it is when its word goes", async () => {
+    const top = () =>
+      flatStyle(
+        tree!.root
+          .findByType(Header)
+          .findAll((node) => (node.type as unknown) === "View")[0]!.props.style,
+      ).justifyContent;
+    const word = (
+      <ViewWord label="Lists" filter={{ count: 0, onOpen: vi.fn() }} />
+    );
+    await draw(<Header title="Directory" picture="lanyard" view={word} />);
+    expect(top()).toBeUndefined();
+    await draw(<Header title="Directory" picture="lanyard" />);
+    expect(top()).toBeUndefined();
+    act(() => tree!.unmount());
+    tree = undefined;
+    // One that never has a word sits level with its picture.
+    await draw(<Header title="Settings" picture="keys" />);
+    expect(top()).toBe("center");
+  });
+
   it("makes its title a door when it opens something, named for where it leads", async () => {
     const onTitle = vi.fn();
     await draw(
@@ -2368,11 +2465,14 @@ describe("the header", () => {
     expect(order()).toEqual([]);
   });
 
-  it("marks a door with a down chevron", async () => {
-    await draw(<Header title="Northfield" onTitle={vi.fn()} />);
-    expect(drawnSymbols(tree!.root).map((symbol) => symbol.name)).toEqual([
-      "expand",
-    ]);
+  it("points a door's chevron to its page, or down to a pick", async () => {
+    const marks = () => drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    await draw(<Header title="Messages" onTitle={vi.fn()} />);
+    expect(marks()).toEqual(["open"]);
+    await draw(
+      <Header title="Northfield" onTitle={vi.fn()} titleOpens="pick" />,
+    );
+    expect(marks()).toEqual(["expand"]);
   });
 
   it("draws no More for an empty menu, and nothing trailing on a bare header", async () => {
@@ -2381,19 +2481,18 @@ describe("the header", () => {
     expect(texts()).toEqual(["Notifications"]);
   });
 
-  it("draws no row with nothing to show, and only its views when it has them", async () => {
+  it("draws nothing with nothing to show, and only its view when it has one", async () => {
     const drawn = () =>
       tree!.root
         .findByType(Header)
         .findAll((node) => typeof node.type === "string");
     await draw(<Header thing="this event" more={[]} />);
-    // The header's own empty box, and no row in it.
-    expect(drawn()).toHaveLength(1);
-    await draw(<Header views={<Text>Yours</Text>} />);
-    expect(texts()).toEqual(["Yours"]);
+    expect(drawn()).toEqual([]);
+    await draw(<Header view={<Text>Mine</Text>} />);
+    expect(texts()).toEqual(["Mine"]);
     expect(
       drawn().filter(
-        (node) => flat(node.props.style).minHeight === size.paneHeaderCompact,
+        (node) => flatStyle(node.props.style).minHeight === size.touch,
       ),
     ).toEqual([]);
   });
@@ -2421,7 +2520,7 @@ describe("a menu's size and place", () => {
           typeof node.type === "string" &&
           node.props.accessibilityRole === "menu",
       );
-    const style = flat(menu().props.style);
+    const style = flatStyle(menu().props.style);
     expect(style.minWidth).toBe(236);
     expect(style.width).toBeUndefined();
     expect(style.maxWidth).toBe(402 - 14 - 14);
@@ -2430,7 +2529,7 @@ describe("a menu's size and place", () => {
         nativeEvent: { layout: { width: 300, height: 60 } },
       }),
     );
-    expect(flat(menu().props.style)).toMatchObject({
+    expect(flatStyle(menu().props.style)).toMatchObject({
       left: 402 - 14 - 300,
       top: 200,
     });
@@ -2486,12 +2585,12 @@ describe("a sheet over the keyboard", () => {
           typeof node.type === "string" &&
           node.props.accessibilityViewIsModal === true,
       );
-    const resting = flat(sheet().props.style).paddingBottom as number;
+    const resting = flatStyle(sheet().props.style).paddingBottom as number;
     act(() => listeners.get("keyboardDidShow")!());
-    const typing = flat(sheet().props.style).paddingBottom as number;
+    const typing = flatStyle(sheet().props.style).paddingBottom as number;
     expect(typing).toBeLessThan(resting);
     act(() => listeners.get("keyboardDidHide")!());
-    expect(flat(sheet().props.style).paddingBottom).toBe(resting);
+    expect(flatStyle(sheet().props.style).paddingBottom).toBe(resting);
   });
 });
 

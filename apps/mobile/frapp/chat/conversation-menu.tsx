@@ -21,7 +21,7 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { errorToast } from "../ui/toast";
-import { channelPath, membersPath, TABS } from "../shell/places";
+import { channelPath, membersPath, PLACE_PATHS, TABS } from "../shell/places";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { useFailureToast } from "../ui/failure-toast";
 
@@ -172,7 +172,7 @@ export function useConversationMenu(
   const actions = useConversationActions({
     titleOf: () => conversation?.title ?? "",
     // It has left the member's list: Messages shows the list again.
-    onLeft: () => router.dismissTo(TABS.messages.path),
+    onLeft: () => router.dismissTo(PLACE_PATHS.messages),
   });
   const menus = useChannelRowMenus({
     // New channel is the list's, so nothing is made from here.

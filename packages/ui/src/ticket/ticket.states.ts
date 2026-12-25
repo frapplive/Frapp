@@ -61,6 +61,21 @@ export const ticketStates: Record<
       ...(["body", "picture", "art", "title"] as const),
     ],
   },
+  "one in a sidebar": {
+    props: {
+      time: "7:00 PM",
+      title: "Chapter meeting",
+      place: "Tomorrow · Library",
+      color: "amber",
+      picture: "gavel",
+      small: true,
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "title", "place"] as const),
+    ],
+  },
   "one that is required": {
     props: {
       time: "7:00 PM",

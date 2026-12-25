@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { minutesOpeningWebHref, useMemberDisplayNames } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
@@ -11,65 +11,89 @@ import {
   type TaskViewScope,
   type TaskViewSection,
 } from "@repo/hooks/calendar-task-view";
-import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
+import type { TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
+  taskBlocks,
+  taskBox,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
+  type TaskBlock,
 } from "@repo/hooks/use-tasks-view";
+import type { PaperBox } from "@repo/hooks/paper-box";
+import { size, space } from "@repo/theme/tokens";
+import { Flyer } from "@repo/ui/web/flyer";
+import { layOf, type NoteLay } from "@repo/ui/web/note";
+import { Pad, PadHeading, PadLine, PadMore } from "@repo/ui/web/pad";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
 import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
+import { WaitingNote } from "./waiting-note";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
+import { useTaskRowMenu } from "../tasks/task-menu";
 import {
   usePostingPanelHref,
   useTaskPanel,
   useTaskPanelHref,
 } from "./calendar-panel";
 import { taskPagePath } from "../tasks/task-paths";
-import { Button } from "../ui/button";
-import { CircleButton, TaskCircle } from "../ui/day-list";
+import { cn } from "../ui/cn";
+import { CircleButton, DayHeading, TaskCircle } from "../ui/day-list";
+import { useElementWidth } from "../ui/element-width";
+import { EmojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
+import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
+import { HoverWord } from "../ui/hover-word";
+import {
+  BoxPress,
+  OVER_PAPER_CLASS,
+  PAPER_CLASS,
+  PaperGrid,
+  PressedPaper,
+} from "../ui/paper";
+import { pressAttributes } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { LinkButton } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { Choice } from "../ui/segments";
 import { ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
+import { useGreyedReason } from "../ui/use-greyed-reason";
 
 const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
+/** What waits and what is yours, beside what anyone may take, from here. */
+const BESIDE_WIDTH = size.listPane * 2 + space[8];
+
 /**
- * Calendar's Tasks view (3A5, #7004; R2Tasks, R2Given): whose tasks in
- * the chip row, then, for an officer, Suggested (#7460) and Waiting on you,
- * the sections, and Up for grabs last. What each scope lists is `calendarTaskView`
- * (`@repo/hooks/calendar-task-view`), which the phone's view reads too. A
- * row opens the task's page; it keeps at most one action, the tick on one's
- * own task or Claim. A Suggested row opens its minutes' event page, where
- * the suggestion card decides each one; This time last year's rows open
- * the form filled in from each, their ⋯ dismissing it (#7811).
+ * What the Tasks page lists (#7004, #9143): for an officer, Waiting on you as
+ * clipped notes, then one's own on a pad with a box to tick, or other people's
+ * as rows, and beside them what anyone may take, as flyers. What each scope
+ * lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a
+ * section is drawn as is `taskBlocks`, both the phone's too. Everything opens
+ * its own page and keeps at most one other press: the tick on one's own task,
+ * or Claim. A Suggested row opens its minutes' event page, where the
+ * suggestion card decides each one; This time last year's rows open the form
+ * filled in from each, their "..." dismissing it (#7811).
  *
- * The tick saves at once with Undo, and the row stays, ticked, for a
- * moment before it leaves (`useTaskTicks`, Paul 2026-12-15); a done row's
- * ticked circle takes it back.
+ * The tick saves at once with Undo, and the line stays, ticked, for a moment
+ * before it leaves (`useTaskTicks`, Paul 2026-12-15); a done one's box takes
+ * it back.
  *
- * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold: its
- * row is drawn on the held grey and named current, its section opens whole,
- * and the list scrolls it into view once. `openPosting` is the posting open
- * beside the list now (#7840), its row held grey too.
+ * `posting` (`?posting=<id>`, #7713) is one up for grabs to hold: its flyer
+ * has a ring round it and is named current, its section opens whole, and the
+ * page scrolls to it once. `openPosting` is the one open beside the list now
+ * (#7840), ringed too.
  */
 export function TasksView({
   view,
   scope,
-  onScope,
   onNew,
   unmet,
   posting,
@@ -77,7 +101,6 @@ export function TasksView({
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
-  onScope: (scope: TaskViewScope) => void;
   /** New task, for someone who may give one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;
@@ -91,99 +114,123 @@ export function TasksView({
     openTask: (id) => open(taskPagePath(id)),
   });
   const sections = lingerInView(view.sections, ticks.lingering);
-  let body;
   if (view.failed) {
-    body = (
+    return (
       <ErrorCard
         title={TASK_VIEW_WORDS.cantLoad}
         retrying={view.retrying}
         onRetry={view.retry}
       />
     );
-  } else if (view.loading) {
-    body = <TasksBars />;
-  } else if (sections.length === 0) {
-    body = (
+  }
+  if (view.loading) return <TasksBars />;
+  if (sections.length === 0) {
+    return (
       <EmptyPlace
         place={tasksEmptyPlace(scope, view)}
         onAdd={onNew}
         unmet={unmet}
       />
     );
-  } else {
-    body = sections.map((section, sectionAt) => (
-      <TasksSection
-        key={section.key}
-        section={section}
-        scope={scope}
-        sectionAt={sectionAt}
-        posting={posting}
-        openPosting={openPosting}
-        ticks={ticks}
-        claims={claims}
-      />
-    ));
   }
   return (
-    <TaskMenuHost>
-      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5">
-        <Choice
-          label={TASK_VIEW_WORDS.scope}
-          options={view.scopes}
-          value={scope}
-          onChange={onScope}
-        />
-      </div>
-      {body}
-    </TaskMenuHost>
+    <Blocks
+      sections={sections}
+      scope={scope}
+      ticks={ticks}
+      claims={claims}
+      posting={posting}
+      openPosting={openPosting}
+    />
   );
 }
 
-/**
- * One section: its title and count, a few rows, and Show all past them. A
- * held posting past the first few opens the section whole, and the list
- * scrolls to it once it is drawn (`scrollWithin`, so only the pane's list
- * moves).
- */
-type Ticks = ReturnType<typeof useTaskTicks>;
-type Claims = ReturnType<typeof useTaskRowClaim>;
+const COLUMN_CLASS = "fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-8";
 
-function TasksSection({
-  section,
-  scope,
-  sectionAt,
-  posting,
-  openPosting,
-  ticks,
-  claims,
-}: {
-  section: TaskViewSection;
+type Shared = {
   scope: TaskViewScope;
-  sectionAt: number;
+  ticks: ReturnType<typeof useTaskTicks>;
+  claims: ReturnType<typeof useTaskRowClaim>;
   posting?: string;
   openPosting?: string;
-  ticks: Ticks;
-  claims: Claims;
-}) {
-  const { rows, holds, more } = useTasksViewSection(section, scope, posting);
-  const box = useRef<HTMLElement>(null);
-  const scrolled = useRef(false);
-  useEffect(() => {
-    if (!holds || scrolled.current) return;
-    const row = box.current?.querySelector('[aria-current="true"]');
-    // Not drawn yet: try again on the next render that holds it.
-    if (!row) return;
-    scrolled.current = true;
-    scrollWithin(row, { block: "center" });
-  });
+};
+type InBlock = Shared & TaskBlock["sections"][number];
+
+/** In two columns where there is room, else what is aside after the rest. */
+function Blocks({
+  sections,
+  ...shared
+}: Shared & { sections: readonly TaskViewSection[] }) {
+  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const { main, aside } = taskBlocks(sections);
+  const beside = aside.length > 0 && (width === null || width >= BESIDE_WIDTH);
+  const draw = (blocks: TaskBlock[], stacked: boolean) =>
+    blocks.map((block) => (
+      <Block key={block.key} block={block} stacked={stacked} {...shared} />
+    ));
   return (
-    <section ref={box} className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader
-        title={section.title}
-        count={section.count}
+    <div
+      ref={ref}
+      className={cn(
+        "fr:flex fr:gap-8",
+        beside ? "fr:items-start" : "fr:flex-col",
+      )}
+    >
+      <div className={beside ? COLUMN_CLASS : "fr:contents"}>
+        {draw(main, false)}
+      </div>
+      <div className={beside ? COLUMN_CLASS : "fr:contents"}>
+        {draw(aside, beside)}
+      </div>
+    </div>
+  );
+}
+
+function Block({
+  block,
+  stacked,
+  ...shared
+}: Shared & {
+  block: TaskBlock;
+  /** In a column of its own: a flyer has the whole width. */
+  stacked: boolean;
+}) {
+  if (block.look === "pad") {
+    return (
+      <Pad>
+        {block.sections.map((on) => (
+          <PadSection key={on.section.key} {...shared} {...on} />
+        ))}
+      </Pad>
+    );
+  }
+  const on = block.sections[0]!;
+  if (block.look === "notes") return <Waiting {...shared} {...on} />;
+  if (block.look === "flyers")
+    return <Flyers {...shared} {...on} stacked={stacked} />;
+  return <Rows {...shared} {...on} />;
+}
+
+type More = ReturnType<typeof useTasksViewSection>["more"];
+
+/** A section's name and count over what is in it, and Show all past a few. */
+function Section({
+  section,
+  more,
+  children,
+}: {
+  section: TaskViewSection;
+  more: More;
+  children: ReactNode;
+}) {
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-3">
+      <DayHeading
+        heading={section.title}
+        after={section.count}
         action={
           section.nudgeAll || more ? (
-            <>
+            <span className="fr:flex fr:gap-4">
               {section.nudgeAll ? <NudgeAll nudge={section.nudgeAll} /> : null}
               {more ? (
                 <LinkButton
@@ -193,35 +240,316 @@ function TasksSection({
                   {more.label}
                 </LinkButton>
               ) : null}
-            </>
+            </span>
           ) : undefined
         }
       />
-      <Group>
-        {rows.map((row, index) => (
-          <TaskViewRowView
-            key={row.key}
-            row={row}
-            held={
-              isHeldPosting(row, posting) ||
-              (openPosting !== undefined && isHeldPosting(row, openPosting))
-            }
-            onTick={
-              row.kind === "task"
-                ? (task) =>
-                    void ticks.tick(task, { row, section, sectionAt, index })
-                : undefined
-            }
-            onUntick={(task) => ticks.untickRow(row.key, task)}
-            claims={claims}
-          />
-        ))}
-      </Group>
+      {children}
     </section>
   );
 }
 
-/** Nudge all on Whole chapter's Overdue heading (`useNudgeAll`). */
+/** What waits on an officer, whose it is on each. */
+function Waiting({ section, scope }: InBlock) {
+  const { rows, more } = useTasksViewSection(section, scope, undefined);
+  return (
+    <Section section={section} more={more}>
+      <PaperGrid>
+        {rows.flatMap((row, at) =>
+          row.kind === "task" ? (
+            <WaitingNote
+              key={row.key}
+              waiting={{
+                taskId: row.taskId,
+                title: row.title,
+                line: row.meta,
+                from: row.face,
+              }}
+              lay={layOf(at, rows.length)}
+            />
+          ) : (
+            []
+          ),
+        )}
+      </PaperGrid>
+    </Section>
+  );
+}
+
+/** A heading on the pad, and the lines under it. */
+function PadSection({ section, at, scope, ticks }: InBlock) {
+  const { rows, more } = useTasksViewSection(section, scope, undefined);
+  return (
+    <section>
+      <PadHeading count={section.count} late={section.key === "mine:overdue"}>
+        {section.title}
+      </PadHeading>
+      <div role="list">
+        {rows.map((row, index) =>
+          row.kind === "task" ? (
+            <div key={row.key} role="listitem">
+              <TaskLine
+                row={row}
+                onTick={(task) =>
+                  void ticks.tick(task, { row, section, sectionAt: at, index })
+                }
+                onUntick={(task) => ticks.untickRow(row.key, task)}
+              />
+            </div>
+          ) : null,
+        )}
+      </div>
+      {more ? (
+        <button
+          type="button"
+          {...pressAttributes("tasks-view: show fewer")}
+          onClick={more.toggle}
+          className={cn(PAPER_CLASS, "fr:min-h-touch", FOCUS_INSIDE_CLASS)}
+        >
+          <PadMore>{more.label}</PadMore>
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+type TaskRow = Extract<TaskViewRow, { kind: "task" }>;
+
+/**
+ * One's own task on the pad: a right click is its menu (#8003), and its box
+ * marks it done, or a done one not done. One that asks for proof has a box
+ * with no press of its own: the line opens it.
+ */
+function TaskLine({
+  row,
+  onTick,
+  onUntick,
+}: {
+  row: TaskRow;
+  onTick: (task: TaskRowModel) => void;
+  onUntick: (task: TaskRowModel) => void;
+}) {
+  const current = row.taskId === useTaskPanel();
+  const href = useTaskPanelHref()(row.taskId);
+  const held = usePaidWriteHold().hold !== null;
+  const menu = useTaskRowMenu({
+    taskId: row.taskId,
+    title: row.title,
+    onMarkDone: row.tick ? onTick : undefined,
+  });
+  const lead = taskRowLead(row, true);
+  return (
+    <PressedPaper
+      part
+      track="Tasks own task"
+      label={[row.title, row.meta].filter(Boolean).join(", ")}
+      href={href}
+      current={current}
+      {...menu}
+      over={
+        lead.kind === "tick" && !held ? (
+          <BoxPress
+            box={taskBox(lead, lead.done ? onUntick : onTick)}
+            className="fr:inset-y-0 fr:w-touch"
+          />
+        ) : null
+      }
+    >
+      <PadLine
+        title={<EmojiText text={row.title} />}
+        when={row.meta || undefined}
+        late={row.overdue}
+        box={row.done ? "done" : "open"}
+        current={current}
+      />
+    </PressedPaper>
+  );
+}
+
+/** What anyone may take, as flyers: side by side, or one over another. */
+function Flyers({
+  section,
+  scope,
+  claims,
+  posting,
+  openPosting,
+  stacked,
+}: InBlock & { stacked: boolean }) {
+  const { rows, holds, more } = useTasksViewSection(section, scope, posting);
+  const box = useRef<HTMLDivElement>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!holds || scrolled.current) return;
+    const flyer = box.current?.querySelector('[aria-current="true"]');
+    // Not drawn yet: try again on the next render that holds it.
+    if (!flyer) return;
+    scrolled.current = true;
+    scrollWithin(flyer, { block: "center" });
+  });
+  const single = stacked || rows.length === 1;
+  return (
+    <div ref={box}>
+      <Section section={section} more={more}>
+        <PaperGrid stacked={stacked}>
+          {rows.flatMap((row, at) =>
+            row.kind === "open" ? (
+              <PostingFlyer
+                key={row.key}
+                row={row}
+                claims={claims}
+                current={
+                  isHeldPosting(row, posting) || isHeldPosting(row, openPosting)
+                }
+                square={!single}
+                lean={layOf(at, rows.length).lean}
+              />
+            ) : (
+              []
+            ),
+          )}
+        </PaperGrid>
+      </Section>
+    </div>
+  );
+}
+
+type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
+
+/**
+ * One up for grabs. It opens beside the list (#7840), where a manager hands
+ * it to someone, changes who may claim it, edits it or takes it down; its
+ * tabs claim it, for whoever may.
+ */
+function PostingFlyer({
+  row,
+  claims,
+  current,
+  square,
+  lean,
+}: {
+  row: OpenTaskRow;
+  claims: Shared["claims"];
+  /** Open beside the list, or the one a link named (#7713). */
+  current: boolean;
+  square: boolean;
+  lean?: NoteLay["lean"];
+}) {
+  const { hold } = usePaidWriteHold();
+  const pending = claims.claimingId === row.openTaskId;
+  return (
+    <PressedPaper
+      track="Tasks up for grabs"
+      label={[row.title, row.meta].filter(Boolean).join(", ")}
+      href={usePostingPanelHref()(row.openTaskId)}
+      current={current}
+      over={
+        row.canClaim ? (
+          <ClaimPress
+            title={row.title}
+            unmet={hold}
+            pending={pending}
+            square={square}
+            onClaim={() => claims.claim(row.openTaskId)}
+          />
+        ) : null
+      }
+    >
+      <Flyer
+        title={<EmojiText text={row.title} />}
+        line={row.meta}
+        tab={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
+        held={hold !== null || pending}
+        size={square ? "square" : undefined}
+        lean={current ? undefined : lean}
+      />
+    </PressedPaper>
+  );
+}
+
+/** Claim, over a flyer's tabs. */
+function ClaimPress({
+  title,
+  unmet,
+  pending,
+  square,
+  onClaim,
+}: {
+  title: string;
+  /** Why it can't be claimed now: greyed, and a press says it. */
+  unmet: string | null;
+  pending: boolean;
+  square: boolean;
+  onClaim: () => void;
+}) {
+  const reasonId = useId();
+  const saying = useGreyedReason(unmet);
+  return (
+    <>
+      <HoverWord
+        word={unmet}
+        open={saying.open}
+        onOpenChange={saying.onOpenChange}
+        steady
+      >
+        <button
+          type="button"
+          {...pressAttributes("Claim", unmet ? "greyed" : undefined)}
+          aria-label={TASK_VIEW_WORDS.claimIt(title)}
+          aria-disabled={unmet || pending ? true : undefined}
+          aria-busy={pending || undefined}
+          aria-describedby={unmet && !saying.open ? reasonId : undefined}
+          onPointerDown={saying.pressed}
+          onClick={() => {
+            if (unmet) saying.say();
+            else if (!pending) onClaim();
+          }}
+          className={cn(
+            OVER_PAPER_CLASS,
+            "fr:inset-x-0 fr:bottom-0 fr:aria-disabled:cursor-default",
+            square ? "fr:h-14" : "fr:h-16",
+            FOCUS_CLASS,
+          )}
+        />
+      </HoverWord>
+      {unmet ? (
+        <span id={reasonId} className="fr:sr-only">
+          {unmet}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** Other people's tasks, and what nobody has asked for yet, as rows. */
+function Rows({ section, at, scope, ticks }: InBlock) {
+  const { rows, more } = useTasksViewSection(section, scope, undefined);
+  return (
+    <Section section={section} more={more}>
+      <Group>
+        {rows.map((row, index) => {
+          if (row.kind === "suggested")
+            return <SuggestedRow key={row.key} row={row} />;
+          if (row.kind === "last-year")
+            return <LastYearRowView key={row.key} row={row} />;
+          if (row.kind === "group") return <GroupRow key={row.key} row={row} />;
+          if (row.kind === "open") return null;
+          return (
+            <PersonRow
+              key={row.key}
+              row={row}
+              onTick={(task) =>
+                void ticks.tick(task, { row, section, sectionAt: at, index })
+              }
+              onUntick={(task) => ticks.untickRow(row.key, task)}
+            />
+          );
+        })}
+      </Group>
+    </Section>
+  );
+}
+
+/** Nudge all on the Overdue heading under All (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });
@@ -246,75 +574,78 @@ function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   );
 }
 
-function TaskViewRowView({
-  row,
-  held = false,
-  onTick,
-  onUntick,
-  claims,
-}: {
-  row: TaskViewRow;
-  held?: boolean;
-  onTick?: (task: TaskRowModel) => void;
-  onUntick: (task: TaskRowModel) => void;
-  claims: Claims;
-}) {
+/** A task given to many people: a right click acts on every copy (#8003). */
+function GroupRow({ row }: { row: Extract<TaskViewRow, { kind: "group" }> }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  // The task open beside the list is held grey (#8003).
   const openTaskId = useTaskPanel();
   const hrefOf = useTaskPanelHref();
   const menu = useTaskRowMenu({
-    taskId:
-      row.kind === "task" || row.kind === "group" ? row.taskId : undefined,
-    title: row.kind === "task" || row.kind === "group" ? row.title : "",
-    group: row.kind === "group",
-    onMarkDone: row.kind === "task" && row.tick ? onTick : undefined,
+    taskId: row.taskId,
+    title: row.title,
+    group: true,
   });
-  if (row.kind === "open")
-    return <OpenRow row={row} claims={claims} held={held} />;
-  if (row.kind === "suggested") return <SuggestedRow row={row} />;
-  if (row.kind === "last-year") return <LastYearRowView row={row} />;
-  const face = (userId: string, size: "base" | "small" = "base") => (
-    <Face
-      key={userId}
-      size={size}
-      name={nameFor(userId) ?? null}
-      src={avatarFor(userId)}
-      tint={avatarTintFor(userId)}
+  return (
+    <Row
+      lead={<TaskCircle overdue={row.overdue} />}
+      title={row.title}
+      meta={row.meta}
+      href={hrefOf(row.taskId)}
+      current={row.taskId === openTaskId}
+      trailing={
+        <FaceStack>
+          {row.faces.map((userId) => (
+            <Face
+              key={userId}
+              size="small"
+              name={nameFor(userId) ?? null}
+              src={avatarFor(userId)}
+              tint={avatarTintFor(userId)}
+            />
+          ))}
+        </FaceStack>
+      }
+      {...menu}
     />
   );
-  // Right click is the task's menu (#8003); a group's acts on every copy.
-  if (row.kind === "group") {
-    return (
-      <Row
-        lead={<TaskCircle overdue={row.overdue} />}
-        title={row.title}
-        meta={row.meta}
-        href={hrefOf(row.taskId)}
-        current={row.taskId === openTaskId}
-        trailing={
-          <FaceStack>
-            {row.faces.map((userId) => face(userId, "small"))}
-          </FaceStack>
-        }
-        {...menu}
-      />
-    );
-  }
-  const lead = taskRowLead(row, onTick !== undefined);
+}
+
+/** Somebody's task, or one's own among everyone's, with its circle to tick. */
+function PersonRow({
+  row,
+  onTick,
+  onUntick,
+}: {
+  row: TaskRow;
+  onTick: (task: TaskRowModel) => void;
+  onUntick: (task: TaskRowModel) => void;
+}) {
+  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  const openTaskId = useTaskPanel();
+  const hrefOf = useTaskPanelHref();
+  const menu = useTaskRowMenu({
+    taskId: row.taskId,
+    title: row.title,
+    onMarkDone: row.tick ? onTick : undefined,
+  });
+  const lead = taskRowLead(row, true);
   return (
     <Row
       lead={
         lead.kind === "tick" ? (
           <Tick
-            task={lead.task}
-            done={lead.done}
-            onPress={lead.done ? onUntick : onTick!}
+            box={taskBox(lead, lead.done ? onUntick : onTick)}
+            overdue={row.overdue}
           />
         ) : lead.kind === "face" ? (
-          face(lead.userId)
+          <Face
+            name={nameFor(lead.userId) ?? null}
+            src={avatarFor(lead.userId)}
+            tint={avatarTintFor(lead.userId)}
+          />
         ) : (
-          <TaskCircle done={lead.done} overdue={lead.overdue} />
+          <span className={CIRCLE_CLASS}>
+            <TaskCircle done={lead.done} overdue={lead.overdue} />
+          </span>
         )
       }
       title={row.title}
@@ -352,73 +683,23 @@ function SuggestedRow({
 }
 
 /**
- * The circle on one's own task as a press (R2Schedule's circle): Mark done
- * on an open one, Mark not done on a done one that can still be taken back.
- * Its hover word says which.
+ * The circle on one's own task among everyone's as a press (R2Schedule's
+ * circle): Mark done on an open one, Mark not done on a done one that can
+ * still be taken back. Its hover word says which.
  */
-function Tick({
-  task,
-  done = false,
-  onPress,
-}: {
-  task: TaskRowModel;
-  done?: boolean;
-  onPress: (task: TaskRowModel) => void;
-}) {
-  const hold = usePaidWriteHold();
-  return (
-    <CircleButton
-      word={done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
-      label={
-        done
-          ? TASK_VIEW_WORDS.untick(task.title)
-          : TASK_VIEW_WORDS.tick(task.title)
-      }
-      track={done ? "tasks: mark not done" : "tasks: mark done"}
-      overdue={!done && rowIsOverdue(task)}
-      done={done}
-      disabled={hold.hold !== null}
-      onPress={() => onPress(task)}
-    />
-  );
-}
+/** As wide as a face, so the titles under each other start together. */
+const CIRCLE_CLASS = "fr:grid fr:w-face fr:place-items-center";
 
-/**
- * Up for grabs: what it is, and Claim for whoever may take it. The row
- * opens the posting beside the list (#7840), where a manager hands it to
- * someone, changes who may claim it, edits it or takes it down. `held` is
- * the posting open there, or the one a link named (#7713), on the held grey
- * and named current.
- */
-function OpenRow({
-  row,
-  claims,
-  held,
-}: {
-  row: Extract<TaskViewRow, { kind: "open" }>;
-  claims: Claims;
-  held: boolean;
-}) {
+function Tick({ box, overdue }: { box: PaperBox; overdue: boolean }) {
   const hold = usePaidWriteHold();
-  const hrefOf = usePostingPanelHref();
   return (
-    <Row
-      title={row.title}
-      meta={row.meta}
-      href={hrefOf(row.openTaskId)}
-      current={held}
-      trailing={
-        row.canClaim ? (
-          <Button
-            size="small"
-            unmet={hold.hold}
-            pending={claims.claimingId === row.openTaskId}
-            onClick={() => claims.claim(row.openTaskId)}
-          >
-            {TASK_VIEW_WORDS.claim}
-          </Button>
-        ) : undefined
-      }
-    />
+    <span className={CIRCLE_CLASS}>
+      <CircleButton
+        word={box.done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
+        {...box}
+        overdue={overdue}
+        disabled={hold.hold !== null}
+      />
+    </span>
   );
 }

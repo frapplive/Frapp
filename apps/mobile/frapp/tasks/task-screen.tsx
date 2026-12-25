@@ -63,7 +63,7 @@ import {
 import { asRoute } from "@/lib/href";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
+import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { TaskHeadView } from "./task-head";
@@ -135,7 +135,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   const close = () => setOpen(null);
   const leave = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(asRoute(CALENDAR_TASKS_PATH));
+    else router.replace(asRoute(SHELL_PATHS.tasks));
   };
   const takeOff = useTakeOffTask({
     taskId,
@@ -191,9 +191,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   return (
     <Screen
       refreshable
-      header={
-        <Header thing={ready ? ready.task.title : undefined} more={rows} />
-      }
+      header={<Header title={ready?.task.title} more={rows} />}
       bar={{
         backTo: TASK_PAGE_WORDS.back,
         ...(choice ?? {
@@ -348,7 +346,6 @@ function TaskHead({ page }: { page: Ready }) {
     <TaskHeadView
       eyebrow={TASK_PAGE_WORDS.eyebrow}
       facts={page.facts}
-      title={page.task.title}
       due={page.due}
       dueUrgent={page.dueUrgent}
       meta={page.meta}

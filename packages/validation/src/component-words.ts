@@ -132,6 +132,11 @@ export function filterButtonLabel(count: number): string {
     : CONTROL_WORDS.filter;
 }
 
+/** How many filters are on, after the view they narrow: "Schedule · 2 filters". */
+export function filtersOn(count: number): string {
+  return count === 1 ? "1 filter" : `${count} filters`;
+}
+
 /**
  * The filters that are on, as removable chips under a page's header:
  * each says its row and its value, and

@@ -23,7 +23,7 @@ import {
  * The new Settings' pages (cutover 3F, #6456; R12Map, R12You, R12Phones):
  * 33 stops become 20, in one list with two groups, User and Chapter. Web
  * draws them in one window and the phone in two lists (Profile › Settings,
- * the chapter's page › Chapter settings), the same pages in the same order
+ * the Chapter tab › Chapter settings), the same pages in the same order
  * under the same words.
  *
  * Every setting in the search index (`settings-search.ts`) names its page

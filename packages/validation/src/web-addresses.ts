@@ -70,13 +70,12 @@ export const WEB_ADDRESS_PARAMS = {
     // Posted minutes with no event, read on their own page
     // (`?meeting=<id>`), #7809.
     meeting: MEETING_MINUTES_PARAM,
-    // The new Calendar (3A5 #7004, 3A8 #7007): a task's page, and the
-    // Tasks view. Today's app opens a task on Activity (`activity.task`).
+    // A task's page (#7007), and the Tasks page (`view=tasks`, #9143).
     task: "task",
     view: "view",
     whose: "whose",
-    // An open task up for grabs, its row picked out in the Tasks view on
-    // Whole chapter (#7713), where today's Activity opened it (`posting`).
+    // A task up for grabs, picked out on the Tasks page under All
+    // (#7713).
     posting: "posting",
     // An event's Duplicate (#7897): New event filled in from it,
     // `?new=1&duplicate=<id>`.
@@ -547,10 +546,10 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/task",
         params: { [P.events.task]: "id" },
       },
-      // A posting up for grabs, held in Calendar's Tasks (#7713).
+      // A posting up for grabs, held on Tasks (#7713).
       {
         when: [P.events.posting],
-        pathname: "/calendar",
+        pathname: "/tasks",
         params: { [P.events.posting]: "posting" },
         implied: [P.events.view, P.events.whose],
       },
@@ -581,7 +580,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/calendar-day",
         params: { [P.events.day]: "day" },
       },
-      // The Tasks view is today's phone's Activity (which hands a link on
+      // The Tasks page is today's phone's Activity (which hands a link on
       // to the new Calendar's Tasks with the switch on); whose tasks it
       // shows has no screen of its own there.
       {
@@ -609,12 +608,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         "The new-look phone has no screen that opens a task group or an Activity item by id: the link stays a web page there.",
       ]),
     ),
-    // A posting held in Calendar's Tasks (#7713), first as on web; then a
+    // A posting held on Tasks (#7713), first as on web; then a
     // task's own screen (#7007), whichever of Activity's ways named it.
     frapp: [
       {
         when: [P.activity.posting],
-        pathname: "/calendar",
+        pathname: "/tasks",
         params: { [P.activity.posting]: "posting" },
       },
       ...[P.activity.task, P.activity.review, P.activity.extension].map(

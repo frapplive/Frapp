@@ -829,6 +829,35 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
 });
 
 describe("Recruitment's filters (3G1b, #7472)", () => {
+  // Search and Filter arriving with the prospects moved the header (#8867).
+  it("draws Search and Filter while the prospects load, and not for a chapter with none", () => {
+    state.pipeline = undefined;
+    const { unmount } = render(<RecruitmentPage />);
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+    unmount();
+    state.pipeline = { ...bigPipeline(), candidates: [] };
+    render(<RecruitmentPage />);
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+  });
+
+  it("drops words typed while it loaded when nobody is on the page", async () => {
+    state.pipeline = undefined;
+    const { rerender } = render(<RecruitmentPage />);
+    await userEvent.type(screen.getByRole("searchbox"), "cas");
+    state.pipeline = { ...bigPipeline(), candidates: [] };
+    rerender(<RecruitmentPage />);
+    expect(screen.queryByText("No prospects match.")).toBeNull();
+  });
+
+  it("leads the page with Search and Filter in a phone's window, once each", () => {
+    state.windowForm = "rail";
+    render(<RecruitmentPage />);
+    const header = screen.getByRole("heading", { level: 1 }).closest("header");
+    const filter = screen.getByRole("button", { name: "Filter" });
+    expect(header).not.toContainElement(filter);
+    expect(header).not.toContainElement(screen.getByRole("searchbox"));
+  });
+
   it("draws one Filter button and no chips at rest", () => {
     render(<RecruitmentPage />);
     expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();

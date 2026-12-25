@@ -116,7 +116,7 @@ describe("words on a floating bar's glass are never faint", () => {
     const source = readFileSync(path.join(__dirname, "..", file), "utf8");
     expect(
       source.match(/\bcolor\.textFaint\b/g) ?? [],
-      `${file} draws on glass: use COMPOSER_QUIET_INK (on-wash.ts) or a solid surface.`,
+      `${file} draws on glass: use DROP_QUIET_INK (on-wash.ts) or a solid surface.`,
     ).toEqual([]);
   });
 });

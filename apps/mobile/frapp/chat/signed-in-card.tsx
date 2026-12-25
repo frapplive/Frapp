@@ -4,7 +4,8 @@ import { useSignedInCard } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { usePushReminder } from "@/lib/notifications/use-push-primer";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
+import { BAR_EDGE } from "../ui/bar-move";
 import { IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { pressState, pressTag } from "../ui/press-name";
@@ -13,7 +14,7 @@ import { toast } from "../ui/toast";
 import { useSettledAccounts } from "./signed-in-memory";
 
 /**
- * Over a channel's composer once a member has signed in on this phone: their
+ * Over the words in a channel's composer once a member has signed in on this phone: their
  * other phone is still signed in, and this one's notifications are off, each
  * with its one press. Web's twin is `apps/web/frapp/chat/signed-in-card.tsx`.
  *
@@ -136,16 +137,12 @@ function Row({
 }
 
 const styles = StyleSheet.create({
-  // Solid, as the scheduled line over the same box is: messages pass under it.
+  // The whole width of the bar it stands in, as the scheduled line under it.
   card: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: space[3],
-    marginBottom: space[2],
-    paddingLeft: space[3.5],
-    paddingRight: space[1.5],
-    borderRadius: radius.group,
-    backgroundColor: color.raised,
+    paddingLeft: BAR_EDGE + size.controlInset,
+    paddingRight: space[2.5],
   },
   rows: { flex: 1 },
   hairline: { borderTopWidth: 1, borderTopColor: color.line },
@@ -155,7 +152,7 @@ const styles = StyleSheet.create({
     gap: space[2.5],
     minHeight: size.touch,
   },
-  says: { ...text("meta"), flex: 1, color: color.textMuted },
+  says: { ...text("meta"), flex: 1, color: color.text },
   action: {
     minHeight: size.touch,
     justifyContent: "center",

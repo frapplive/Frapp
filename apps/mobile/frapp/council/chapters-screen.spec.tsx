@@ -149,6 +149,8 @@ import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
+import { flatStyle } from "@/test/flat-style";
 
 const listing = {
   org_archetype: "ifc",
@@ -340,9 +342,7 @@ describe("a council's Chapters on the phone", () => {
         typeof node.type === "string" && node.props.children === "Suspended",
     );
     expect(more).toHaveLength(0);
-    expect(Object.assign({}, ...word!.props.style.flat()).color).toBe(
-      color.warn,
-    );
+    expect(flatStyle(word!.props.style).color).toBe(color.warn);
     expect(find("Theta Xi, Suspended", "onLongPress")).not.toHaveLength(0);
     expect(find("Northfield", "onLongPress")).not.toHaveLength(0);
   });
@@ -566,13 +566,7 @@ describe("a council's Chapters on the phone", () => {
         node.props.accessibilityElementsHidden === true &&
         node.findAll((each) => each.props.children === "ΣΧ").length > 0,
     );
-    const fill = [tile.props.style]
-      .flat(Infinity)
-      .reduce(
-        (out: Record<string, unknown>, each) => ({ ...out, ...(each ?? {}) }),
-        {},
-      );
-    expect(fill.backgroundColor).toBe(color.fillActive);
+    expect(flatStyle(tile.props.style).backgroundColor).toBe(color.fillActive);
   });
 
   it("opens Invite delegates over the screen, from its header's menu", async () => {
@@ -637,8 +631,8 @@ describe("a council's Officers on the phone (#8921)", () => {
     h.council = { ...h.council, review: { status: "approved" } };
     await draw();
     expect(officers.enabled).not.toContain(true);
-    await press("Officers");
-    await press("President");
+    await viewWord(() => tree!).pick("Officers");
+    await viewWord(() => tree!).pick("President");
     for (const words of [
       "Northfield · Archon",
       "jordan@example.com",
@@ -657,7 +651,7 @@ describe("a council's Officers on the phone (#8921)", () => {
   it("gives way to Chapters when a notice opens the screen where it is", async () => {
     h.council = { ...h.council, review: { status: "approved" } };
     await draw();
-    await press("Officers");
+    await viewWord(() => tree!).pick("Officers");
     expect(text()).not.toContain("Member chapters");
     await act(async () => tellOpenedAgain());
     expect(text()).toContain("Member chapters");

@@ -84,6 +84,7 @@ import {
   setChapterPresence,
 } from "@/lib/presence/presence-store";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 function member(id: string, officer: boolean): Member {
   return officer
@@ -156,8 +157,7 @@ describe("a channel's members on the phone", () => {
         (node.type as unknown) === "Text" &&
         node.props.children === "President",
     );
-    const style = [title.props.style].flat(Infinity).filter(Boolean);
-    expect(Object.assign({}, ...style).color).toBe("#E5484D");
+    expect(flatStyle(title.props.style).color).toBe("#E5484D");
   });
 
   it("opens a reader's page from their row where no profile sheet is hosted (3D3)", async () => {

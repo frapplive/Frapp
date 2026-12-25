@@ -1,6 +1,6 @@
 import { YOU } from "../building/people";
 import { LitOnceSeen } from "../building/room";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 import { Standing } from "../building/standing";
 import { DayView } from "./day-view";
 import { WINDOWS, type Day } from "./november-days";
@@ -44,19 +44,19 @@ function GroundFloor() {
 }
 
 const WALKING_UP = [
-  { who: "NL", x: 44, y: 128, scale: 0.5, trousers: "#3d3556" },
-  { who: "OB", x: 104, y: 128, scale: 0.53, trousers: "#2c3a55" },
-  { who: YOU, x: 226, y: 133, scale: 0.53, trousers: "#3d2b4d" },
+  { who: "NL", x: 44, y: 128, scale: 0.5 },
+  { who: "OB", x: 104, y: 128, scale: 0.53 },
+  { who: YOU, x: 226, y: 133, scale: 0.53 },
 ];
 
 function WalkingUp() {
   return (
     <svg className={styles.people} viewBox="0 0 280 140" aria-hidden="true">
-      {WALKING_UP.map(({ who, x, y, scale, trousers }) => (
+      {WALKING_UP.map(({ who, x, y, scale }) => (
         <g key={who} transform={`translate(${x} ${y})`}>
           <ellipse cy="1" rx="24" ry="4.5" opacity=".3" />
           <g transform={`scale(${scale})`}>
-            <Standing who={who} shirt={SHIRTS[who]} trousers={trousers} />
+            <Standing who={who} shirt={SHIRTS[who]} />
           </g>
         </g>
       ))}

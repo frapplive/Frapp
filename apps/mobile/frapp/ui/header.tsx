@@ -1,56 +1,55 @@
-import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { loneMenuRow } from "@repo/hooks/event-menu";
+import { type ReactNode, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { CONTROL_WORDS, moreLabel } from "@repo/validation";
+import { type as typeRole } from "@repo/theme/tokens";
+import type { PictureName } from "@repo/theme/pictures";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "./button";
+import { Picture } from "@repo/ui/phone/drawing";
 import { emojiText } from "./emoji";
 import { useHeaderMarks } from "./header-marks";
-import { type MenuEntry, MoreMenu } from "./menu";
+import { HeaderMenu } from "./header-menu";
+import type { MenuEntry } from "./menu";
 import { Symbol } from "./symbol";
-import { SMALL_SYMBOL_REACH } from "./touch";
+import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
 
 type HeaderProps = {
-  /**
-   * The screen's title. A record's page (an event, a task) passes none: its
-   * title is the first thing in its content.
-   */
+  /** The page's name: a place's, or a record's own (an event, a task). */
   title?: string;
   /**
-   * What the page is, which names its menu in the title's place, on a page
-   * that draws no title: "this event" reads "More for this event".
+   * What the page is, which names its menu in the title's place: "this
+   * event" reads "More for this event".
    */
   thing?: string;
   /**
-   * The title is a door: a press opens what it names, and a chevron after
-   * it says so (the chapter's name atop Chat opens the chapter's page,
-   * R10Phones). `titleLabel` is what a screen reader hears in the title's
-   * place.
+   * The name is a door: a press opens what it names, and a chevron after it
+   * says so: to the right for a page of its own, as Messages atop Chat, or
+   * down for a pick over this one, as the chapter's name for someone in
+   * several. `titleLabel` is what a screen reader hears in the door's place.
    */
   onTitle?: () => void;
+  titleOpens?: "page" | "pick";
   titleLabel?: string;
+  /** Before the name: the face of the person the page is about. */
+  lead?: ReactNode;
   /**
-   * One quiet line under a title that is a door, and what a press on it
-   * opens. Under a title with a face (`titleIcon`) it is only words.
+   * The place's own picture at the end of its name: a mailbox for Messages.
+   * A place has one, and a record or a form doesn't.
    */
-  titleLine?: string;
-  onTitleLine?: () => void;
-  titleLineLabel?: string;
+  picture?: PictureName;
+  /** One quiet line under the name: what a file is and where it lives. */
+  line?: string;
+  /** The view the person is in, the name's own second line (`ViewWord`). */
+  view?: ReactNode;
   /**
-   * The face of the person the page is about (a prospect, R14Phones), before
-   * their name, which is then set in the text face with `titleLine` under it.
-   */
-  titleIcon?: ReactNode;
-  /** The page's views: one `ViewSwitch`, on its own line under the title. */
-  views?: ReactNode;
-  /** The trailing controls, always in this order: filter, aside, then More. */
-  filter?: ReactNode;
-  /**
-   * A symbol of its own beside them, about the whole page: Resources' Google
-   * Drive status (3C11, #7303), the bell atop Chat. The app's own status mark
-   * (the connection, a recording, an update) leads the buttons by itself
-   * (`useHeaderMarks`).
+   * A symbol of its own beside the menu, about the whole page: Resources'
+   * Google Drive status. It is on no glass and no fill.
    */
   aside?: ReactNode;
   /**
@@ -58,210 +57,211 @@ type HeaderProps = {
    * of one is that one's own button, never a ··· of one (`loneMenuRow`).
    */
   more?: readonly MenuEntry[];
-  /**
-   * The menu is the page's settings: its button is the gear, named
-   * `moreLabel` (your Profile's, Paul 2026-12-14), not "...".
-   */
-  moreIsSettings?: { label: string };
 };
 
 /**
- * The top of a phone screen: what it is, and the few things that are about
- * the whole page. The way back, the page's main button and its search are in
- * the bar at the bottom, where a thumb is (`Screen`'s `bar`, #9140).
+ * The top of a phone screen (#9141): its name, large, on the ground, and
+ * under it the view the person is in. It is the first thing in the content,
+ * so it goes away under the clock as the page is read (`Screen`). Nothing
+ * stands on glass here: the way back, the page's main button and its search
+ * are in the bar at the bottom, where a thumb is (`Screen`'s `bar`, #9140).
  */
 export function Header({
   title,
   thing,
   onTitle,
+  titleOpens = "page",
   titleLabel,
-  titleLine,
-  onTitleLine,
-  titleLineLabel,
-  titleIcon,
-  views,
-  filter,
+  lead,
+  picture,
+  line,
+  view,
   aside,
   more,
-  moreIsSettings,
 }: HeaderProps) {
-  // The app's one status mark, drawn with the buttons on the header in
-  // front (`../shell/status-marks.tsx`).
+  // The app's one status mark, with the page's buttons while the top is in
+  // sight; the shell floats it once this has scrolled away.
   const marks = useHeaderMarks();
-  // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
-  // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
-  const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
-  const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
   const name = thing ?? title;
-  // A greyed row stays in its menu, which has the room to say why.
-  const only = loneMenuRow(more);
-  const lone = only?.disabled ? null : only;
-  const trails = filter || aside || marks || (more && more.length > 0);
+  const trails = aside || marks || (more && more.length > 0);
+  const pictured = usePictured() && picture !== undefined;
+  // Under a word the name is at the top, where it is on a page with no
+  // picture. It stays there when the word goes (a search looks everywhere),
+  // so neither the name nor the "..." moves under a finger.
+  const [worded, setWorded] = useState(Boolean(view));
+  if (view && !worded) setWorded(true);
   // A page with no title and nothing to press has no row to leave empty.
-  const row =
-    title || trails ? (
-      <View style={styles.row}>
-        {title && onTitle ? (
-          <View style={styles.fill}>
-            {/* The whole title is the door to a finger. To a screen reader
-                it is two things, so the screen keeps its heading: the title,
-                still a heading, then the door as a button named for where
-                it leads. */}
-            <Pressable
-              accessible={false}
-              onPress={titlePress}
-              style={({ pressed }) => [
-                styles.door,
-                pressed && styles.doorPressed,
-              ]}
-            >
-              <Text
-                accessibilityRole="header"
-                accessibilityLabel={title}
-                numberOfLines={1}
-                style={[styles.doorTitle, styles.titleText]}
-              >
-                {emojiText(title, TITLE)}
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={titleLabel ?? title}
-                onPress={titlePress}
-                hitSlop={SMALL_SYMBOL_REACH}
-              >
-                <Symbol name="expand" size="small" tint={color.textMuted} />
-              </Pressable>
-            </Pressable>
-            {titleLine ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={titleLineLabel ?? titleLine}
-                onPress={titleLinePress}
-                hitSlop={SMALL_SYMBOL_REACH}
-                style={({ pressed }) => [
-                  styles.titleLine,
-                  pressed && styles.doorPressed,
-                ]}
-              >
-                <Text numberOfLines={1} style={styles.titleLineText}>
-                  {titleLine}
-                </Text>
-              </Pressable>
+  if (!title && !trails && !view) return null;
+  return (
+    <View
+      style={[
+        styles.top,
+        pictured && styles.topPictured,
+        pictured && !worded && styles.topNameOnly,
+      ]}
+    >
+      {pictured ? (
+        <View
+          pointerEvents="none"
+          style={[styles.picture, trails ? styles.pictureBeside : null]}
+        >
+          <Picture name={picture} style={styles.drawn} />
+        </View>
+      ) : null}
+      {title || trails ? (
+        <View style={styles.row}>
+          {lead}
+          <View style={styles.names}>
+            {title ? (
+              <Name
+                title={title}
+                label={titleLabel}
+                opens={titleOpens}
+                onPress={onTitle}
+              />
             ) : null}
+            {line ? <Text style={styles.line}>{line}</Text> : null}
           </View>
-        ) : title && titleIcon ? (
-          <View style={styles.person}>
-            {titleIcon}
-            <View style={styles.fill}>
-              <Text
-                accessibilityRole="header"
-                accessibilityLabel={title}
-                // The name gives way last: a long one takes a second line.
-                numberOfLines={2}
-                style={styles.personName}
-              >
-                {emojiText(title, "title")}
-              </Text>
-              {titleLine ? (
-                <Text numberOfLines={1} style={styles.titleLineText}>
-                  {titleLine}
-                </Text>
+          {trails ? (
+            <View style={[styles.actions, pictured && styles.actionsOver]}>
+              {/* The mark leads, so the buttons a member reaches for never
+                  move when it comes or goes; only the name gives up room. */}
+              {marks}
+              {aside}
+              {more ? (
+                <HeaderMenu
+                  label={name ? moreLabel(name) : CONTROL_WORDS.more}
+                  entries={more}
+                />
               ) : null}
             </View>
-          </View>
-        ) : title ? (
-          <Text
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            // The name gives way last: a long one takes a second line.
-            numberOfLines={2}
-            style={[styles.fill, styles.titleText]}
-          >
-            {emojiText(title, TITLE)}
-          </Text>
-        ) : (
-          <View style={styles.fill} />
-        )}
-        {trails ? (
-          <View style={styles.actions}>
-            {/* The status mark leads the header's buttons, so the ones a
-                member reaches for never move when it comes or goes; only
-                the title gives up its room. */}
-            {marks}
-            {filter}
-            {aside}
-            {lone ? (
-              <IconButton
-                track="Header: its one row"
-                surface="glass"
-                symbol={lone.icon}
-                label={lone.label}
-                onPress={lone.onSelect}
-              />
-            ) : more ? (
-              <MoreMenu
-                surface="glass"
-                label={
-                  moreIsSettings?.label ??
-                  (name ? moreLabel(name) : CONTROL_WORDS.more)
-                }
-                symbol={moreIsSettings ? "settings" : "more"}
-                entries={more}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-    ) : null;
-  return (
-    <View>
-      {row}
-      {views ? <View style={styles.views}>{views}</View> : null}
+          ) : null}
+        </View>
+      ) : null}
+      {view}
     </View>
   );
 }
 
-/** The role every title is set in, and an emoji in it (a channel's name). */
-const TITLE = "displayLarge";
+/**
+ * Whether there is room for a picture beside a name. On the narrowest phones,
+ * and with words set very large, the name has the whole line.
+ */
+function usePictured(): boolean {
+  const { width, fontScale } = useWindowDimensions();
+  return width >= PICTURED_FROM && fontScale <= PICTURED_WORDS;
+}
+const PICTURED_FROM = 360;
+const PICTURED_WORDS = 1.2;
+
+/** The role every page's name is set in, and an emoji in it. */
+const NAME = "pageName";
+
+function Name({
+  title,
+  label,
+  opens,
+  onPress,
+}: {
+  title: string;
+  label?: string;
+  opens: "page" | "pick";
+  onPress?: () => void;
+}) {
+  // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
+  // name is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  const press = useGuardedBySwipe(onPress) ?? undefined;
+  const words = (
+    <Text
+      accessibilityRole="header"
+      accessibilityLabel={title}
+      style={styles.name}
+    >
+      {emojiText(title, NAME)}
+    </Text>
+  );
+  if (!onPress) return words;
+  return (
+    // The whole name is the door to a finger. To a screen reader it is two
+    // things, so the screen keeps its heading: the name, still a heading,
+    // then the door as a button named for where it leads.
+    <Pressable
+      accessible={false}
+      onPress={press}
+      hitSlop={NAME_REACH}
+      style={({ pressed }) => [styles.door, pressed && styles.pressed]}
+    >
+      {words}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label ?? title}
+        onPress={press}
+        hitSlop={SMALL_SYMBOL_REACH}
+      >
+        <Symbol
+          name={opens === "page" ? "open" : "expand"}
+          size="small"
+          tint={color.textMuted}
+        />
+      </Pressable>
+    </Pressable>
+  );
+}
+
+/** The name is a line tall, and a touch on it answers across 44. */
+const NAME_REACH = touchReach(typeRole[NAME].lineHeight);
+
+/** From the row's top to the first line's, so one line sits by the buttons. */
+const NAME_TOP = space[1];
 
 const styles = StyleSheet.create({
+  // The name starts at the screen's one edge (#6706).
+  top: { paddingHorizontal: size.screenInset, paddingTop: space[1] },
+  topPictured: {
+    minHeight: size.pagePicture + space[2],
+    paddingRight: size.screenInset + size.pagePicture,
+  },
+  topNameOnly: { justifyContent: "center" },
+  picture: {
+    position: "absolute",
+    top: space[1],
+    right: size.screenInset,
+    width: size.pagePicture,
+    height: size.pagePicture,
+    transform: [{ rotate: "3deg" }],
+  },
+  // Clear of the page's buttons, which are over its corner.
+  pictureBeside: { right: size.screenInset + space[5], top: space[2] },
+  drawn: { width: "100%", height: "100%" },
+  // By the first line, so a name of two lines never moves the buttons.
   row: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: space[2.5],
-    minHeight: size.paneHeaderCompact,
-    // The title starts at the screen's one edge, and the last button ends at
-    // it (#6706).
-    paddingHorizontal: size.screenInset,
+    minHeight: size.touch,
   },
-  titleText: { ...text(TITLE), color: color.text },
-  fill: { flex: 1 },
-  person: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2.5],
-  },
-  personName: { ...text("title"), color: color.text },
-  // A title that opens something is as wide as its words, so the press
-  // lands on the name and its chevron, not on the empty row beside them.
+  names: { flex: 1, paddingTop: NAME_TOP },
+  name: { ...text(NAME), color: color.text, flexShrink: 1 },
+  // As wide as its words, so the press lands on the name and its chevron,
+  // not on the empty row beside them.
   door: {
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
     maxWidth: "100%",
     gap: space[1.5],
-    minHeight: size.touch,
   },
-  doorPressed: { opacity: opacity.pressed },
-  // Tucked under the title, so the header grows by one small line only.
-  titleLine: {
-    alignSelf: "flex-start",
-    maxWidth: "100%",
-    marginTop: -space[1],
+  pressed: { opacity: opacity.pressed },
+  line: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
+  // A bare symbol's own edge is the screen's, not its touch area's.
+  actions: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginRight: -space[2.5],
   },
-  titleLineText: { ...text("meta"), color: color.textMuted },
-  doorTitle: { flexShrink: 1, color: color.text },
-  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  views: { paddingHorizontal: size.screenInset, paddingTop: space[3] },
+  actionsOver: {
+    position: "absolute",
+    top: 0,
+    right: -size.pagePicture,
+  },
 });

@@ -13,22 +13,22 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { color } from "@repo/theme/phone";
+import { color, size } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import {
   LongPress,
   type MenuEntry,
+  Menu,
   menuPosition,
   MoreMenu,
 } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
+import { flatStyle } from "@/test/flat-style";
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 const drawnStyle = (node: { props: { style?: unknown } }) => {
   const style = node.props.style;
-  return flat(
+  return flatStyle(
     typeof style === "function"
       ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
       : style,
@@ -114,7 +114,7 @@ describe("what a press feels like", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(menu.props.style)).toMatchObject({ left: 120, top: 300 });
+    expect(flatStyle(menu.props.style)).toMatchObject({ left: 120, top: 300 });
   });
 
   it("opens the same menu somewhere else for a press somewhere else", async () => {
@@ -136,7 +136,7 @@ describe("what a press feels like", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(menu.props.style)).toMatchObject({ left: 40, top: 500 });
+    expect(flatStyle(menu.props.style)).toMatchObject({ left: 40, top: 500 });
   });
 });
 
@@ -193,7 +193,7 @@ describe("a quiet button held back", () => {
     const ink = tree!.root
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === "Resend")!;
-    expect(flat(ink.props.style).color).toBe(color.textFaint);
+    expect(flatStyle(ink.props.style).color).toBe(color.textFaint);
     // It keeps the quiet fill (#8315): only its faint words set it apart.
     expect(drawnStyle(pressable("Resend")).backgroundColor).toBe(
       color.fillControl,
@@ -299,6 +299,28 @@ describe("the menu", () => {
     });
   });
 
+  // It hung from the finger, so under a name in the middle of the top it ran
+  // to the screen's edge.
+  it("stands under the middle of a page's name, wherever it was pressed", async () => {
+    await draw(
+      <Menu
+        centered
+        at={{ x: 250, y: 40, thing: { x: 150, y: 20, width: 102, height: 32 } }}
+        entries={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
+        onClose={vi.fn()}
+      />,
+    );
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flatStyle(menu.props.style)).toMatchObject({
+      left: 201 - size.menu / 2,
+      top: 20 + 32 + 8,
+    });
+  });
+
   it("opens beside the thing held, never over it", async () => {
     const menu = { width: 236, height: 200 };
     const frame = { width: 402, height: 874 };
@@ -351,7 +373,7 @@ describe("the menu", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
+    expect(flatStyle(drawn.props.style)).toMatchObject({ left: 120, top: 362 });
   });
 
   // The dots' menu covered the dots and the page's title (#6563).
@@ -381,7 +403,7 @@ describe("the menu", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(drawn.props.style)).toMatchObject({ top: 112 });
+    expect(flatStyle(drawn.props.style)).toMatchObject({ top: 112 });
   });
 
   it("stands on the point when it opens above, still inside the window", () => {
@@ -466,7 +488,7 @@ describe("closing a form with changes not saved", () => {
     // Discard is the destructive answer: outlined like Keep editing, its
     // words in the destructive tone (R9bPhones).
     const ink = (label: string) =>
-      flat(pressable(label).findByType(Text).props.style).color;
+      flatStyle(pressable(label).findByType(Text).props.style).color;
     expect(ink(copy.discard)).toBe(color.bad);
     expect(ink(copy.keep)).toBe(color.text);
 

@@ -26,7 +26,6 @@ import {
   joinFlowPath,
 } from "./start/paths";
 import {
-  CALENDAR_TASKS_PATH,
   CARD_CHANNEL_PATH,
   HOME_PATH,
   PLACE_PATHS,
@@ -36,7 +35,7 @@ import {
   TABS,
   albumPath,
   calendarDayPath,
-  calendarPostingPath,
+  tasksPostingPath,
   channelDetailsPath,
   channelPath,
   directoryPath,
@@ -117,22 +116,22 @@ function asItCame(path: string, params: Params): string {
 
 /**
  * Activity's arrivals (`activity` and `tasks`), as web's `/activity` goes
- * to Calendar, first match wins: a posting up for grabs opens Calendar's
- * Tasks on Whole chapter with it held (#7713); a task, its review or its
+ * to Calendar, first match wins: a posting up for grabs opens Tasks with it
+ * held (#7713); a task, its review or its
  * request for more time the task's screen, where they are reviewed and
- * decided; New task Calendar's New task; hours a member logged Settings'
+ * decided; New task its form; hours a member logged Settings'
  * Waiting for review, where the list opens them (`notificationPath`);
- * anything else, a feed item among them, the bare Tasks view.
+ * anything else, a feed item among them, Tasks.
  */
 function activityArrival(params: Params): string {
   const posting = one(params, "posting");
-  if (posting) return calendarPostingPath(posting);
+  if (posting) return tasksPostingPath(posting);
   const task =
     one(params, "task") ?? one(params, "review") ?? one(params, "extension");
   if (task) return taskPath(task);
   if (one(params, "new")) return SHELL_PATHS.taskNew;
   if (one(params, "view") === "hours") return serviceReviewPath();
-  return CALENDAR_TASKS_PATH;
+  return SHELL_PATHS.tasks;
 }
 
 /**
@@ -227,12 +226,12 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   "/": () => TABS.chat.path,
   "/activity": activityArrival,
   "/tasks": activityArrival,
-  "/messages": () => TABS.messages.path,
+  "/messages": () => PLACE_PATHS.messages,
   "/you": () => TABS.profile.path,
   "/arrange-channels": (params) =>
     asItCame(SHELL_PATHS.arrangeChannels, params),
   "/ask": (params) => asItCame(SHELL_PATHS.ask, params),
-  // No day view (Schedule, Month, Tasks): Calendar on that day.
+  // Calendar from that day on.
   "/calendar-day": (params) => {
     const day = one(params, "day");
     return day && /^\d{4}-\d{2}-\d{2}$/.test(day)
@@ -309,11 +308,9 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     if (!event) return TABS.calendar.path;
     return eventPath(event, { excuse: one(params, "excuse") === "1" });
   },
-  // An events push naming no event, and web's `/events` and its Tasks view.
+  // An events push naming no event, and web's `/events` and its Tasks page.
   "/events": (params) =>
-    one(params, "view") === "tasks"
-      ? CALENDAR_TASKS_PATH
-      : PLACE_PATHS.calendar,
+    one(params, "view") === "tasks" ? SHELL_PATHS.tasks : PLACE_PATHS.calendar,
   // The welcome, which asks for a name where one was never given.
   "/finish-profile": () => WELCOME_FLOW_PATH,
   "/invite": () => directoryPath("invited"),
@@ -350,7 +347,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
       case RUSH_SETTINGS_NOTIFICATION_SCREEN:
         return CARD_CHANNEL_PATH;
       default:
-        return SHELL_PATHS.notifications;
+        return TABS.notifications.path;
     }
   },
   // Photos and one album (3H, #7694); today's album takes the same `id`.
@@ -383,19 +380,19 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   "/service-hours": () => profilePath("service"),
   "/study": () => profilePath("study"),
   // The suggestions push names the minutes its tasks came from (#7811):
-  // those minutes, where they open once read; else Calendar's Tasks, whose
+  // those minutes, where they open once read; else Tasks, whose
   // Suggested and This time last year list them (#7460).
   "/suggested-tasks": (params, minutes) => {
     const id = one(params, "meetingId");
     const read = id && minutes ? minutesArrival(id, "minutes", minutes) : null;
-    return read ?? CALENDAR_TASKS_PATH;
+    return read ?? SHELL_PATHS.tasks;
   },
   // A posting up for grabs (#7713), else the task's own screen.
   "/task-details": (params) => {
     const posting = one(params, "posting");
-    if (posting) return calendarPostingPath(posting);
+    if (posting) return tasksPostingPath(posting);
     const task = one(params, "id");
-    return task ? taskPath(task) : CALENDAR_TASKS_PATH;
+    return task ? taskPath(task) : SHELL_PATHS.tasks;
   },
   "/whats-new": () => SHELL_PATHS.whatsNew,
 };

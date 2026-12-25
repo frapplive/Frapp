@@ -82,6 +82,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 const NOW = new Date("2026-12-03T15:00:00");
 const today = (hour: number) => new Date(2026, 11, 3, hour, 0, 0).toISOString();
@@ -166,9 +167,8 @@ describe("the phone's notifications", () => {
       )
       .map((node) => screenText({ root: node } as ReactTestRenderer));
 
-  it("draws the shape of the list while it loads, with a way back", async () => {
+  it("draws the shape of the list while it loads", async () => {
     await draw(undefined);
-    expect(named("Back to Chat")).toBeDefined();
     expect(screenText(tree!)).not.toContain(EMPTY_PLACES.notifications.line);
     expect(
       tree!.root.findAll(
@@ -215,7 +215,8 @@ describe("the phone's notifications", () => {
       /^Unread, /,
     );
     // All and Unread are the page's views, and Unread says how many.
-    expect(named("Unread, 1")).toBeDefined();
+    await press("Notifications, All");
+    expect(named("Unread. 1")).toBeDefined();
     expect(named(NOTIFICATIONS_WORDS.markAllRead)).toBeDefined();
     // Once, whichever of the two is first, and never as the bar's button.
     expect(
@@ -419,9 +420,7 @@ describe("the phone's notifications", () => {
     const card = tree!.root.findAllByProps({ name: "billing" })[0]!;
     let tile = card.parent;
     while (tile && tile.props.accessibilityRole !== "image") tile = tile.parent;
-    const flat = [tile!.props.style].flat(Infinity).filter(Boolean);
-    const radius = Object.assign({}, ...flat).borderRadius;
-    expect(radius).toBeGreaterThan(100);
+    expect(flatStyle(tile!.props.style).borderRadius).toBeGreaterThan(100);
   });
 
   it("draws each badge glyph and the announcement tile the shared rule names (#6672)", async () => {
@@ -560,8 +559,8 @@ describe("the phone's notifications", () => {
           title: "New task up for grabs",
           data: { target: { screen: "tasks", openTaskId: "p1" } },
         }),
-        expected: "/calendar?view=tasks&posting=p1",
-        method: "dismissTo",
+        expected: "/tasks?posting=p1",
+        method: "push",
       },
     ];
 
@@ -600,6 +599,7 @@ describe("the phone's notifications", () => {
 
   it("leads back to everything when nothing is unread", async () => {
     await draw([row("a", { read_at: today(10) })]);
+    await press("Notifications, All");
     await press(NOTIFICATIONS_WORDS.unread);
     expect(screenText(tree!)).toContain(NOTIFICATIONS_WORDS.nothingUnread);
     await press(NOTIFICATIONS_WORDS.showAll);
@@ -619,7 +619,7 @@ describe("the phone's notifications", () => {
     ]);
   });
 
-  it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", async () => {
+  it("opens suggested tasks on their minutes, and last year's on Tasks (#7811)", async () => {
     const suggestions = (target: Record<string, unknown>) => ({
       target: { screen: "ai_suggestions", ...target },
     });
@@ -639,9 +639,7 @@ describe("the phone's notifications", () => {
     ]);
     comeBack();
     await open("Tasks from last year");
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
-      ["/calendar?view=tasks"],
-    ]);
+    expect(vi.mocked(router.push).mock.calls.at(-1)).toEqual(["/tasks"]);
   });
 
   // Web opens both; the phone doesn't yet (#8153).

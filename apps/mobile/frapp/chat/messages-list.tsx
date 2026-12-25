@@ -1,5 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import { Fragment, useCallback, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   channelPreviewLine,
@@ -29,27 +29,26 @@ import {
   useViewerUserId,
   useSidebarThreads,
 } from "@repo/hooks";
+import { useChatTabCounts } from "@repo/hooks/tab-counts";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
   CONVERSATION_MENU_WORDS,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
+  SHELL_WORDS,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
-import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
-import { useUi } from "../ui/provider";
-import { Group, type SpokenAction } from "../ui/row";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -57,8 +56,8 @@ import { useChannelRowMenus } from "./channel-row-menu";
 import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { ThreadRows } from "./thread-rows";
-import { useSwipeToLast } from "./swipe-to-last";
 import { UnreadDot } from "../ui/unread-marks";
+import { ViewWord } from "../ui/view-word";
 
 /** A direct conversation, as far as Messages reads it. */
 export type ListedConversation = {
@@ -70,65 +69,77 @@ export type ListedConversation = {
 };
 
 /**
- * Messages, the phone's tab of direct conversations (#6981, step 4e of
- * #6851; the phone's half of R6DMs): its title, then the list. A
- * conversation opens pushed over the tab, in the same screen a channel
- * does, with the way back to Messages.
+ * Messages: the member's direct conversations (#6981), a page Chat's own
+ * title opens (#9142). A conversation opens pushed over it, in the same
+ * screen a channel does.
  *
- * The bar's button starts a new message (#6989, step 4e2), pushed over the
- * tab as its own screen (`NewMessageScreen`). While a message started
- * earlier is still kept, the button says so instead.
- *
- * A swipe left anywhere on the tab brings back the conversation the member
- * last had open, at their place, as the Chat tab's does (#7161,
- * `chat/swipe-to-last.tsx`): the same one, channel or direct, since it is
- * one gesture with one memory. It pauses while the search field has focus,
- * so a drag there moves the caret. A screen reader gets it as each row's
- * "Return to" action.
+ * The bar's button starts a new message (#6989), pushed over the page as its
+ * own screen (`NewMessageScreen`). While a message started earlier is still
+ * kept, the button says so instead.
  */
-export function MessagesTab() {
+export function MessagesScreen() {
   const open = useShellNav();
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
   const draftKept = useNewMessageDraftKept(viewerId, chapterId);
   const startNew = () => open(SHELL_PATHS.newMessage);
-  const { reduceMotion } = useUi();
-  const [searchFocused, setSearchFocused] = useState(false);
-  const swipe = useSwipeToLast(
-    useCallback(
-      (channelId: string) =>
-        open(
-          channelPath(channelId, undefined, {
-            resume: true,
-            landing: reduceMotion,
-          }),
-        ),
-      [open, reduceMotion],
-    ),
-    { paused: searchFocused },
-  );
-  return swipe.area(
+  const [search, setSearch] = useState("");
+  const [view, setView] = useState<MessagesView>("everyone");
+  const unread = useChatTabCounts().conversations;
+  return (
     <Screen
       bar={{
+        backTo: SHELL_WORDS.chat,
         main: {
           label: draftKept ? NEW_MESSAGE_WORDS.keepWriting : NEW_MESSAGE_TITLE,
           track: NEW_MESSAGE_TITLE,
           symbol: "compose",
           onPress: startNew,
         },
+        search: {
+          value: search,
+          onChange: setSearch,
+          placeholder: MESSAGES_PAGE_WORDS.search,
+        },
       }}
       refreshable
-      header={<Header title={MESSAGES_PAGE_WORDS.title} />}
+      header={
+        <Header
+          title={MESSAGES_PAGE_WORDS.title}
+          picture="mailbox"
+          view={
+            // A search looks through everyone.
+            search.trim() ? undefined : (
+              <ViewWord
+                label={MESSAGES_PAGE_WORDS.title}
+                value={view}
+                onChange={setView}
+                views={[
+                  { value: "everyone", label: MESSAGES_PAGE_WORDS.everyone },
+                  {
+                    value: "unread",
+                    label: MESSAGES_PAGE_WORDS.unread,
+                    count: unread > 0 ? unread : undefined,
+                  },
+                ]}
+              />
+            )
+          }
+        />
+      }
     >
       <MessagesList
+        search={search}
+        onClearSearch={() => setSearch("")}
+        view={view}
         onOpen={(channelId) => open(channelPath(channelId))}
         onNew={startNew}
-        returnTo={swipe.returnTo}
-        onSearchFocus={setSearchFocused}
       />
-    </Screen>,
+    </Screen>
   );
 }
+
+type MessagesView = "everyone" | "unread";
 
 /**
  * The member's direct conversations as Messages lists them: the ones shown,
@@ -193,8 +204,8 @@ export function useListedConversations() {
  * first, then newest first (`orderConversations`, one rule for both apps),
  * each with its face, its name (`conversationTitle`), its last line
  * (`channelPreviewLine`) and, on your own last message, whether it was read
- * (`ReadCheck`). Something new in one is a dot. A search line narrows the
- * list by name.
+ * (`ReadCheck`). Something new in one is a dot. The bar's search narrows the
+ * list by name, and Unread to what has something new.
  *
  * Conversations the member hid wait folded at the end, under Hidden
  * conversations; opening one reopens it, which brings it back to the list
@@ -213,56 +224,48 @@ export function useListedConversations() {
  * With no conversation yet, the empty line offers New message (`onNew`).
  */
 export function MessagesList({
+  search,
+  onClearSearch,
+  view,
   onOpen,
   onNew,
-  returnTo = null,
-  onSearchFocus,
 }: {
+  search: string;
+  onClearSearch: () => void;
+  view: MessagesView;
   onOpen: (channelId: string) => void;
   /** Starts a new message: the empty list's one action. */
   onNew?: () => void;
-  /** The tab's swipe, as each row's spoken action (`useSwipeToLast`). */
-  returnTo?: SpokenAction | null;
-  /** Told when the search field takes or loses focus. */
-  onSearchFocus?: (focused: boolean) => void;
 }) {
   const { query, ordered, hidden, latestById, titleOf, previewOf } =
     useListedConversations();
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
   const unread = useChannelUnreadCounts();
-  const [search, setSearch] = useState("");
   const threadsByChannel = useSidebarThreads();
   const [hiddenFolded, setHiddenFolded] = useState(true);
   const searching = search.trim().length > 0;
-  const matching = searching
-    ? ordered.filter((channel) =>
-        optionMatchesSearch({ label: titleOf(channel) }, search),
-      )
-    : ordered;
   const counts = sidebarUnreadCounts({
     data: unread.data,
     isError: unread.isError,
   });
+  const isUnread = (channelId: string) => {
+    const each = counts?.get(channelId);
+    return each ? countsLookUnread(true, each, false) : false;
+  };
+  const onlyUnread = !searching && view === "unread";
+  // What is unread isn't known yet, or couldn't be read.
+  const missing =
+    query.data === undefined ? query : onlyUnread && !counts ? unread : null;
+  const matching = searching
+    ? ordered.filter((channel) =>
+        optionMatchesSearch({ label: titleOf(channel) }, search),
+      )
+    : onlyUnread
+      ? ordered.filter((channel) => isUnread(channel.id))
+      : ordered;
 
-  const router = useRouter();
-  const actions = useConversationActions({ titleOf });
-  const menus = useChannelRowMenus({
-    onOpen,
-    // A direct conversation has no category, and no row of a channel's.
-    categories: NO_CATEGORIES,
-    isUnread: (channelId) => {
-      const each = counts?.get(channelId);
-      return each ? countsLookUnread(true, each, false) : false;
-    },
-    // Opens the conversation, with its pinned messages over it.
-    pinnedMessages: (channel) => {
-      router.push(channelPath(channel.id));
-      router.push(channelPinnedPath(channel.id));
-    },
-    name: actions.name,
-    leave: actions.leave,
-  });
+  const menus = useConversationMenus({ onOpen, titleOf, isUnread });
 
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
@@ -299,7 +302,6 @@ export function MessagesList({
           }
           onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
           menu={kept ? undefined : menus.entriesFor(channel)}
-          spoken={returnTo}
         />
         {/* A group's active threads sit under it, as a channel's do on chat
           home (#5300); a search lists conversations only. */}
@@ -314,62 +316,47 @@ export function MessagesList({
     );
   };
 
-  const field = (
-    <View style={styles.search}>
-      <SearchField
-        value={search}
-        onChange={setSearch}
-        placeholder={MESSAGES_PAGE_WORDS.search}
-        onFocusChange={onSearchFocus}
-      />
-    </View>
-  );
-
-  if (query.data === undefined) {
-    return query.isError ? (
+  if (missing) {
+    return missing.isError ? (
       <View style={styles.inset}>
         <ErrorCard
           title={MESSAGES_PAGE_WORDS.failed}
-          error={query.error}
-          retrying={query.isFetching}
-          onRetry={() => void query.refetch()}
+          error={missing.error}
+          retrying={missing.isFetching}
+          onRetry={() => void missing.refetch()}
         />
       </View>
     ) : (
       <Skeleton label={MESSAGES_PAGE_WORDS.loading}>
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="person" />
-        <SkeletonRow lead="person" />
+        <Group>
+          <SkeletonRow lead="person" />
+          <SkeletonRow lead="person" />
+          <SkeletonRow lead="person" />
+        </Group>
       </Skeleton>
     );
   }
 
-  if (matching.length === 0 && (searching || hidden.length === 0)) {
+  if (searching && matching.length === 0) {
     return (
-      <View style={styles.list}>
-        {ordered.length > 0 || hidden.length > 0 ? field : null}
-        {searching ? (
-          <NothingFound
-            query={search}
-            line={MESSAGES_PAGE_WORDS.noMatch}
-            onClear={() => setSearch("")}
-          />
-        ) : (
-          <EmptyPlace place="messages" onAdd={onNew} />
-        )}
-      </View>
+      <NothingFound
+        query={search}
+        line={MESSAGES_PAGE_WORDS.noMatch}
+        onClear={onClearSearch}
+      />
     );
   }
+  if (ordered.length === 0 && hidden.length === 0)
+    return <EmptyPlace place="messages" onAdd={onNew} />;
 
   return (
     <View style={styles.list}>
-      {field}
       {matching.length > 0 ? (
-        <Group look="bare">
-          {matching.map((channel) => row(channel, false))}
-        </Group>
+        <Group>{matching.map((channel) => row(channel, false))}</Group>
+      ) : onlyUnread ? (
+        <EmptyLine line={MESSAGES_PAGE_WORDS.noneUnread} />
       ) : null}
-      {hidden.length > 0 && !searching ? (
+      {hidden.length > 0 && !searching && !onlyUnread ? (
         <View style={styles.section}>
           <SectionHeader
             title={HIDDEN_CONVERSATIONS_LABEL}
@@ -378,17 +365,52 @@ export function MessagesList({
             onFoldedChange={setHiddenFolded}
           />
           {hiddenFolded ? null : (
-            <Group look="bare">
-              {hidden.map((channel) => row(channel, true))}
-            </Group>
+            <Group>{hidden.map((channel) => row(channel, true))}</Group>
           )}
         </View>
       ) : null}
-      {/* After the list, so the field keeps its place between answers. */}
       {menus.node}
-      {actions.node}
     </View>
   );
+}
+
+/**
+ * A conversation's own menu, for Messages and for the faces atop Chat:
+ * `entriesFor` a conversation, and the `node` its sheets are drawn in.
+ */
+export function useConversationMenus({
+  onOpen,
+  titleOf,
+  isUnread,
+}: {
+  onOpen: (channelId: string) => void;
+  titleOf: (channel: ListedConversation) => string;
+  isUnread: (channelId: string) => boolean;
+}) {
+  const router = useRouter();
+  const actions = useConversationActions({ titleOf });
+  const menus = useChannelRowMenus({
+    onOpen,
+    // A direct conversation has no category, and no row of a channel's.
+    categories: NO_CATEGORIES,
+    isUnread,
+    // Opens the conversation, with its pinned messages over it.
+    pinnedMessages: (channel) => {
+      router.push(channelPath(channel.id));
+      router.push(channelPinnedPath(channel.id));
+    },
+    name: actions.name,
+    leave: actions.leave,
+  });
+  return {
+    entriesFor: menus.entriesFor,
+    node: (
+      <>
+        {menus.node}
+        {actions.node}
+      </>
+    ),
+  };
 }
 
 /**
@@ -396,10 +418,6 @@ export function MessagesList({
  * and its last line. Not `Row`, whose meta line is words only: the check
  * sits before the line, as web's row draws it. Unread is the name in bold
  * and a dot at the trailing edge, as a channel's row is.
- *
- * Inside the tab's swipe a slide that started on the row is the swipe's,
- * never a tap (`lib/swipe-claim.ts`), and a screen reader is offered the
- * swipe as the row's `spoken` action, as `Row`'s `spokenActions` do.
  */
 function ConversationRow({
   title,
@@ -409,7 +427,6 @@ function ConversationRow({
   unread,
   onOpen,
   menu,
-  spoken,
 }: {
   title: string;
   face: { src: string | null; tint: { fill: string; text: string } | null };
@@ -421,16 +438,9 @@ function ConversationRow({
   onOpen: () => void;
   /** Its own menu, on a long press (#7899). */
   menu?: readonly MenuEntry[];
-  spoken: SpokenAction | null;
 }) {
-  const open = useGuardedBySwipe(onOpen) ?? undefined;
   const box = useRef<View>(null);
   const thing = useThingMenu(menu, { label: title, box });
-  // The menu's actions, then the swipe's, as `Row` offers them.
-  const spokenActions = [
-    ...thing.actions.accessibilityActions,
-    ...(spoken ? [{ name: RETURN_TO_ACTION, label: spoken.label }] : []),
-  ];
   const label = [
     title,
     unread,
@@ -445,17 +455,8 @@ function ConversationRow({
         ref={box}
         accessibilityRole="button"
         accessibilityLabel={label}
-        accessibilityActions={
-          spokenActions.length > 0 ? spokenActions : undefined
-        }
-        onAccessibilityAction={(event) => {
-          if (event.nativeEvent.actionName === RETURN_TO_ACTION) {
-            spoken?.onSelect();
-          } else {
-            thing.actions.onAccessibilityAction(event);
-          }
-        }}
-        onPress={open}
+        {...thing.actions}
+        onPress={onOpen}
         onLongPress={thing.onLongPress}
         style={({ pressed }) => [
           styles.row,
@@ -491,14 +492,10 @@ function ConversationRow({
 
 const NO_CATEGORIES: readonly never[] = [];
 
-/** The row's spoken action that does what the tab's swipe does. */
-const RETURN_TO_ACTION = "return-to";
-
 const styles = StyleSheet.create({
   list: { gap: space[2] },
   section: { gap: space[1] },
   inset: { paddingHorizontal: size.screenInset },
-  search: { paddingHorizontal: size.screenInset },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -507,9 +504,6 @@ const styles = StyleSheet.create({
     paddingLeft: size.controlInset,
     paddingRight: size.controlInset,
     paddingVertical: space[1.5],
-    // On the background (a bare `Group`, #7834), the press fills a rounded
-    // patch, as a channel's row does.
-    borderRadius: radius.control,
   },
   pressed: { backgroundColor: color.fillHover },
   words: { flex: 1, gap: space[0.5] },

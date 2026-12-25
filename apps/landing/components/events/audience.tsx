@@ -1,6 +1,6 @@
 import { Bust } from "../building/bust";
 import { YOU } from "../building/people";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 import styles from "./theater.module.css";
 
 /** How far apart the seats are, and how low the front of the picture cuts them off. */

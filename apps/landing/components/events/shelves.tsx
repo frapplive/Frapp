@@ -229,7 +229,7 @@ function You({ x }: { x: number }) {
     <g transform={`translate(${x})`}>
       <ellipse cy="703" rx="66" ry="8" opacity=".3" />
       <g transform="translate(0 702) scale(1.16)">
-        <Standing who={YOU} trousers="#3d2b4d" />
+        <Standing who={YOU} />
       </g>
       <path
         d="M-38 548Q-96 556-92 606M38 548Q96 556 92 606"

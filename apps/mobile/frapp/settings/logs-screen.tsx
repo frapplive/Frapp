@@ -7,13 +7,13 @@ import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
-import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { ViewWord } from "../ui/view-word";
 import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
@@ -91,11 +91,15 @@ export function LogsScreen({
       header={
         <Header
           title={WORDS.title}
-          filter={
+          view={
             logs.access.reads ? (
-              <FilterButton count={logs.filtersOn}>
-                <FilterRowsBody filters={logs.filterRows} />
-              </FilterButton>
+              <ViewWord
+                label={WORDS.title}
+                filter={{
+                  count: logs.filtersOn,
+                  rows: <FilterRowsBody filters={logs.filterRows} />,
+                }}
+              />
             ) : undefined
           }
         />

@@ -78,6 +78,7 @@ import { SearchScreen } from "@/frapp/chat/search-screen";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 function hit(id: string, channelId: string, sender: string, content: string) {
   return {
@@ -275,10 +276,10 @@ describe("a search inside a conversation on the phone", () => {
         (node) =>
           (node.type as unknown) === "Text" &&
           (() => {
-            const style = Object.assign(
-              {},
-              ...[node.props.style].flat(Infinity).filter(Boolean),
-            ) as Record<string, unknown>;
+            const style = flatStyle(node.props.style) as Record<
+              string,
+              unknown
+            >;
             return "backgroundColor" in style && "borderRadius" in style;
           })(),
       )

@@ -14,6 +14,8 @@ export type TicketProps = {
   picture: PictureName;
   /** The one coming up, or on now: a white ticket, and a bigger one. */
   next?: boolean;
+  /** One in a sidebar: too narrow for the picture. */
+  small?: boolean;
   /** Its time has passed. */
   over?: boolean;
   /** A stamp: "Required", "Present". Its color never says it alone. */
@@ -35,12 +37,13 @@ export function ticketPicks({
   title,
   color,
   next = false,
+  small = false,
   over = false,
   stamp,
 }: TicketProps) {
   return {
     ...stubWords(time),
-    size: next ? "next" : undefined,
+    size: next ? "next" : small ? "small" : undefined,
     // A ticket that is over is dark all through; the rest have a bright stub.
     stub: over ? { worn: color } : { color },
     cut: next ? "sheet" : color,

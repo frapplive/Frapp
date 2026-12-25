@@ -30,21 +30,28 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskPage: () => ({ status: "loading" }),
 }));
+// Each list draws its links, in order, inside the marked list, as the real
+// ones do: Up and Down read them as drawn.
+const list = vi.hoisted(
+  () => (name: string) =>
+    function List({ hidden = false }: { hidden?: boolean }) {
+      return (
+        <div data-panel-list="">
+          <p>{hidden ? `${name} (under)` : name}</p>
+          {["t0", "t1", "t2"].map((id) => (
+            <a key={id} href={`/events?task=${id}`}>
+              {id}
+            </a>
+          ))}
+          <a href="/events?event=e9">e9</a>
+        </div>
+      );
+    },
+);
 vi.mock("../calendar/calendar-page", () => ({
-  // The list draws its task links, in order, inside the marked list, as
-  // the real views do: Up and Down read them as drawn.
-  CalendarPage: ({ hidden = false }: { hidden?: boolean }) => (
-    <div data-panel-list="">
-      <p>{hidden ? "Calendar (under)" : "Calendar"}</p>
-      {["t0", "t1", "t2"].map((id) => (
-        <a key={id} href={`/events?view=tasks&task=${id}`}>
-          {id}
-        </a>
-      ))}
-      <a href="/events?event=e9">e9</a>
-    </div>
-  ),
+  CalendarPage: list("Calendar"),
 }));
+vi.mock("../calendar/tasks-page", () => ({ TasksPage: list("Tasks") }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
   useWholeWindowForm: () => state.form,
@@ -57,11 +64,6 @@ vi.mock("./event-page", () => ({
 vi.mock("../tasks/task-page", () => ({
   TaskPage: ({ side = false }: { side?: boolean }) => (
     <p>{side ? "Task beside" : "Task page"}</p>
-  ),
-}));
-vi.mock("../calendar/day-pane", () => ({
-  DayPane: ({ day, narrow = false }: { day: string; narrow?: boolean }) => (
-    <p>{narrow ? `Day narrow ${day}` : `Day beside ${day}`}</p>
   ),
 }));
 vi.mock("./event-form", () => ({
@@ -230,7 +232,7 @@ describe("a posting beside Calendar's list", () => {
     state.params = new URLSearchParams("view=tasks&whose=chapter&posting=p1");
     state.form = "wide";
     render(<EventsPlace />);
-    expect(screen.getByText("Calendar")).toBeTruthy();
+    expect(screen.getByText("Tasks")).toBeTruthy();
     expect(screen.getByText("Posting beside")).toBeTruthy();
   });
 
@@ -324,17 +326,16 @@ describe("an event beside Calendar's list", () => {
   });
 });
 
-// Paul, 2026-12-20: clicking a day opens just that day in the side pane (#8480).
-describe("a day beside Calendar's Month", () => {
-  it("docks the day beside Calendar and closes with Escape", () => {
-    state.params = new URLSearchParams("day=2026-12-08");
-    state.form = "wide";
-    state.push.mockClear();
-    render(<EventsPlace />);
-    expect(screen.getByText("Calendar")).toBeTruthy();
-    expect(screen.getByText("Day beside 2026-12-08")).toBeTruthy();
-    fireEvent.keyDown(window, { key: "Escape" });
-    expect(state.replace).toHaveBeenLastCalledWith("/events");
+describe("a form over a day, or over Tasks", () => {
+  it("keeps the list it was opened over under it", () => {
+    state.permissions = OFFICER;
+    state.params = new URLSearchParams("view=tasks");
+    const { rerender } = render(<EventsPlace />);
+    expect(screen.getByText("Tasks")).toBeTruthy();
+    state.params = new URLSearchParams("new=task");
+    rerender(<EventsPlace />);
+    expect(screen.getByText("Tasks (under)")).toBeTruthy();
+    expect(screen.queryByText(/^Calendar/)).toBeNull();
   });
 
   it("opens New task with Due set to day and returns to /events?day=D on Cancel", () => {

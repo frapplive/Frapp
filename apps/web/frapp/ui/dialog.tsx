@@ -202,7 +202,7 @@ function DialogFrame({
             opener.current?.focus();
           }}
           className={cn(
-            "fr:fixed fr:top-1/2 fr:left-1/2 fr:z-dialog fr:max-h-full fr:max-w-full fr:-translate-x-1/2 fr:-translate-y-1/2 fr:overflow-y-auto fr:rounded-pane fr:border fr:border-lift-on-dim-edge fr:bg-lift-on-dim fr:px-6 fr:pt-5 fr:pb-4.5 fr:font-sans fr:text-body fr:text-text fr:shadow-lift-on-dim fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none",
+            "fr:fixed fr:top-1/2 fr:left-1/2 fr:z-dialog fr:max-h-full fr:max-w-window-room-across fr:-translate-x-1/2 fr:-translate-y-1/2 fr:overflow-y-auto fr:rounded-pane fr:border fr:border-lift-on-dim-edge fr:bg-lift-on-dim fr:px-6 fr:pt-5 fr:pb-4.5 fr:font-sans fr:text-body fr:text-text fr:shadow-lift-on-dim fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none",
             DIALOG_SIZE_CLASSES[size],
             className,
           )}

@@ -16,11 +16,7 @@ import { asRoute } from "@/lib/href";
 import { PickRow } from "../calendar/form-rows";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import {
-  CALENDAR_TASKS_PATH,
-  postingEditPath,
-  taskPath,
-} from "../shell/places";
+import { SHELL_PATHS, postingEditPath, taskPath } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
@@ -51,7 +47,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
   const hold = usePaidWriteHold();
   const leave = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(asRoute(CALENDAR_TASKS_PATH));
+    else router.replace(asRoute(SHELL_PATHS.tasks));
   };
   // A posting that became a task opens that task in the posting's place.
   const moves = usePostingMoves({
@@ -114,7 +110,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
       }}
       header={
         <Header
-          thing={ready ? ready.posting.title : undefined}
+          title={ready?.posting.title}
           more={more.length > 0 ? more : undefined}
         />
       }
@@ -215,7 +211,6 @@ function PostingHead({ page }: { page: Ready }) {
     <TaskHeadView
       eyebrow={POSTING_PAGE_WORDS.eyebrow}
       facts={page.facts}
-      title={page.posting.title}
       due={page.due}
       dueUrgent={page.dueUrgent}
       meta={page.meta}

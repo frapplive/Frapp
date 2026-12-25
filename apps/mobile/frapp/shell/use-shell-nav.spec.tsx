@@ -63,8 +63,8 @@ describe("how the shell opens a path", () => {
     open(SHELL_PATHS.settings);
     expect(pushed()).toHaveLength(1);
     draw(<FromBar screen="settings" />);
-    open(SHELL_PATHS.notifications);
-    expect(pushed()).toEqual([SHELL_PATHS.settings, SHELL_PATHS.notifications]);
+    open(SHELL_PATHS.whatsNew);
+    expect(pushed()).toEqual([SHELL_PATHS.settings, SHELL_PATHS.whatsNew]);
   });
 
   it("opens again once the bar is back from a screen without it", () => {

@@ -11,16 +11,18 @@ import {
   color,
   composerAnatomy as anatomy,
   radius,
-  sendCorner,
+  size,
   space,
   text,
 } from "@repo/theme/phone";
 import { type as typeRole } from "@repo/theme/tokens";
-import { COMPOSER_QUIET_INK, COMPOSER_QUIET_MARK } from "./on-wash";
+import { DROP_QUIET_INK, DROP_QUIET_MARK } from "./on-wash";
+import { dropParts } from "./drop-foot";
+import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
-/** A control in the box answers a touch across 44, as the plus does. */
+/** The mic answers a touch across 44, as the plus does. */
 const CONTROL_REACH = touchReach(anatomy.control, { width: anatomy.control });
 /** A line of small words (Open Settings) answers one too. */
 const LINE_REACH = touchReach(typeRole.small.lineHeight);
@@ -30,17 +32,16 @@ const BAR_SPAN = anatomy.control - space[3];
 
 /**
  * Dictation on the phone: the chat composer's (#7628) and Ask's field's
- * (#5276), one set of controls for both. First built for the composer from today's app's
- * behaviour (`components/dictation/dictation-controls.tsx`, #5772), drawn
- * in the new look from the composer's anatomy. The words are
- * `lib/dictation/dictation-words.ts`, shared with today's controls; the
- * hook behind both is `lib/dictation/use-field-dictation.ts`.
+ * (#5276), one set of controls for both, in the bar (`DropFoot`). The words
+ * are `lib/dictation/dictation-words.ts`; the hook behind both is
+ * `lib/dictation/use-field-dictation.ts`.
  *
- * - {@link DictationHeard}: the box's words row while dictation listens
- *   (what was written, then the words as the recogniser has them, newest
- *   kept in view) or while Frapp tidies them (the new words, faint).
- * - {@link DictationLevel}: the voice as a moving line, and the clock, under
- *   the words, as Claude's phone app draws it (Paul, 2026-12-14).
+ * - {@link DictationMic}: starts it.
+ * - {@link DictationHeard}: over the row while dictation listens (what was
+ *   written, then the words as the recogniser has them, newest kept in view)
+ *   or while Frapp tidies them (the new words, quieter).
+ * - {@link DictationLevel}: the voice as a moving line, and the clock, in the
+ *   words' place, as Claude's phone app draws it (Paul, 2026-12-14).
  * - {@link DictationStop}: stops listening and keeps the words to fix.
  * - {@link DictationOver}: over the box once a try is over: why it ended
  *   short, with Open Settings where the microphone is off.
@@ -53,18 +54,12 @@ export function DictationHeard({
   before,
   after = "",
   tidying,
-  fit = "composer",
 }: {
   live: DictationLive;
   /** What the field holds before and after the cursor: the words go between. */
   before: string;
   after?: string;
   tidying: boolean;
-  /**
-   * Where it sits: the composer's glass, or a `WriteBox` (Ask's field),
-   * which pads its own words and writes them in body type.
-   */
-  fit?: "composer" | "box";
 }) {
   const { words } = useDictationLive(live);
   const heard = words.trim();
@@ -73,7 +68,7 @@ export function DictationHeard({
   return (
     <View
       testID="composer-heard"
-      style={[styles.heard, fit === "box" && styles.heardInBox]}
+      style={[dropParts.line, styles.heard]}
       accessibilityLiveRegion="polite"
       accessibilityLabel={
         tidying ? DICTATION_COPY.tidying : DICTATION_COPY.listening
@@ -83,7 +78,7 @@ export function DictationHeard({
         numberOfLines={anatomy.maxLines}
         // The newest words stay in view as the box fills.
         ellipsizeMode="head"
-        style={[styles.words, fit === "box" && styles.wordsInBox]}
+        style={styles.words}
       >
         {written}
         {written && heard ? " " : ""}
@@ -137,64 +132,40 @@ export function DictationLevel({ live }: { live: DictationLive }) {
 }
 
 /** Stops listening and keeps the words in the field to fix. */
-export function DictationStop({
-  label,
-  onPress,
-}: {
-  label: string;
-  onPress: () => void;
-}) {
+export function DictationStop({ onPress }: { onPress: () => void }) {
   return (
     <Pressable
+      {...pressTag(DICTATION_COPY.stop)}
       testID="composer-stop"
       accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={CONTROL_REACH}
+      accessibilityLabel={DICTATION_COPY.stop}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.control,
-        styles.stop,
-        pressed && styles.controlHeld,
-      ]}
+      style={({ pressed }) => [styles.stop, pressed && styles.held]}
     >
       <View style={styles.stopMark} />
     </Pressable>
   );
 }
 
-/** A round control in the box, a control across, in the muted glyph colour. */
-export function DictationControl({
+/** Starts dictation: at the end of the words' well, while it is empty. */
+export function DictationMic({
   testID,
-  label,
-  glyph,
   onPress,
-  off = null,
 }: {
   testID: string;
-  label: string;
-  glyph: "mic" | "close" | "camera";
   onPress: () => void;
-  /** Why it is greyed, read with it; a press still says it. */
-  off?: string | null;
 }) {
   return (
     <Pressable
+      {...pressTag(DICTATION_COPY.dictate)}
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={off ?? undefined}
-      accessibilityState={{ disabled: off !== null }}
+      accessibilityLabel={DICTATION_COPY.dictate}
       hitSlop={CONTROL_REACH}
       onPress={onPress}
-      style={({ pressed }) => [
-        styles.control,
-        pressed && off === null && styles.controlHeld,
-      ]}
+      style={({ pressed }) => [styles.mic, pressed && styles.held]}
     >
-      <Symbol
-        name={glyph}
-        tint={off === null ? color.textMuted : color.textOff}
-      />
+      <Symbol name={anatomy.glyph.mic} tint={color.textMuted} />
     </Pressable>
   );
 }
@@ -237,17 +208,10 @@ export function DictationOver({
 }
 
 const styles = StyleSheet.create({
-  heard: {
-    flex: 1,
-    justifyContent: "center",
-    minHeight: anatomy.control,
-    paddingHorizontal: anatomy.fieldStart - anatomy.inset,
-  },
-  heardInBox: { flex: 0, paddingHorizontal: 0, paddingVertical: space[1.5] },
+  heard: { marginBottom: space[3] },
   words: { ...text(anatomy.field), color: color.text },
-  wordsInBox: text("body"),
   // On the composer's glass: muted, not faint (#8087).
-  wordsWaiting: { color: COMPOSER_QUIET_INK },
+  wordsWaiting: { color: DROP_QUIET_INK },
   level: {
     flex: 1,
     flexDirection: "row",
@@ -268,8 +232,16 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     backgroundColor: color.text,
   },
-  barQuiet: { height: space[0.5], backgroundColor: COMPOSER_QUIET_MARK },
-  stop: { backgroundColor: color.fillActive, marginRight: anatomy.stopApart },
+  barQuiet: { height: space[0.5], backgroundColor: DROP_QUIET_MARK },
+  stop: {
+    width: size.barControl,
+    height: size.barControl,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: color.fillControl,
+    marginRight: anatomy.stopApart,
+  },
   stopMark: {
     width: anatomy.stopMark,
     height: anatomy.stopMark,
@@ -281,14 +253,14 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  control: {
+  mic: {
     width: anatomy.control,
     height: anatomy.control,
-    borderRadius: sendCorner(anatomy.control),
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
-  controlHeld: { backgroundColor: color.fillActive },
+  held: { backgroundColor: color.fillActive },
   over: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -3,10 +3,12 @@ import {
   type SettingsPageView,
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
+  CHAPTER_TAB_WORDS,
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   CHECK_IN_LINK_TOKEN_PARAM,
@@ -28,15 +30,28 @@ import type { SymbolName } from "../ui/symbol";
  * `PLACE_PATHS` and `SHELL_PAGES` are for web: a tab, a row, a notification
  * and the gate all read a path from here, so none of them types one.
  */
-export const TAB_KEYS = ["chat", "calendar", "messages", "profile"] as const;
+export const TAB_KEYS = [
+  "chapter",
+  "chat",
+  "calendar",
+  "notifications",
+  "profile",
+] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];
 
-/** Each tab's route, its name and its symbol, in the boards' order (R10Phones). */
+/** Each tab's route, its name and its symbol, in the bar's order (#9142). */
 export const TABS: Record<
   TabKey,
   { path: string; label: string; symbol: SymbolName; place: ShellPlace | null }
 > = {
+  // A council's is named Council (`tabLabel`).
+  chapter: {
+    path: "/chapter",
+    label: SHELL_WORDS.chapter,
+    symbol: "home",
+    place: null,
+  },
   chat: {
     path: "/chat",
     label: SHELL_WORDS.chat,
@@ -49,11 +64,11 @@ export const TABS: Record<
     symbol: "calendar",
     place: "calendar",
   },
-  messages: {
-    path: "/messages",
-    label: SHELL_PLACE_NAMES.messages,
-    symbol: "messages",
-    place: "messages",
+  notifications: {
+    path: "/notifications",
+    label: SHELL_WORDS.notifications,
+    symbol: "notifications",
+    place: null,
   },
   profile: {
     path: "/profile",
@@ -63,12 +78,17 @@ export const TABS: Record<
   },
 };
 
-/** Where the new Frapp opens: Chat, as the boards draw ("What opens first"). */
-export const HOME_PATH = TABS.chat.path;
+/** A tab's name: a council's own is Council, not Chapter. */
+export const tabLabel = (tab: TabKey, council: boolean) =>
+  tab === "chapter" && council ? CHAPTER_TAB_WORDS.council : TABS[tab].label;
 
-/** Where each of the shell's places opens. Calendar and Messages are tabs. */
+/** The tab the new Frapp opens on, and goes back to: Chat. */
+export const HOME_TAB = "chat" satisfies TabKey;
+export const HOME_PATH = TABS[HOME_TAB].path;
+
+/** Where each of the shell's places opens. Calendar is a tab. */
 export const PLACE_PATHS: Record<ShellPlace, string> = {
-  messages: TABS.messages.path,
+  messages: "/messages",
   calendar: TABS.calendar.path,
   resources: "/resources",
   directory: "/directory",
@@ -77,7 +97,7 @@ export const PLACE_PATHS: Record<ShellPlace, string> = {
   chapterSettings: "/chapter-settings",
 };
 
-/** Each place's symbol on the chapter's page. */
+/** Each place's symbol, in the bar's Go to. */
 export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   messages: "messages",
   calendar: "calendar",
@@ -90,7 +110,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
-  chapter: "/chapter",
+  /** Everything that needs the member, over the Chapter tab (#9142). */
+  needsYou: "/needs-you",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
   channel: "/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
@@ -125,7 +146,9 @@ export const SHELL_PATHS = {
   eventNew: "/event-new",
   /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
   eventEdit: "/event-edit",
-  /** New task, pushed over Calendar's Tasks (#7008). */
+  /** Tasks, over Calendar (#9143): `tasksPostingPath` holds one of them. */
+  tasks: "/tasks",
+  /** New task, pushed over Tasks (#7008). */
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
@@ -135,13 +158,12 @@ export const SHELL_PATHS = {
   resourceFile: "/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/task-edit",
-  /** A posting up for grabs, pushed over Calendar's Tasks (#7840): `postingPath`. */
+  /** A posting up for grabs, pushed over Tasks (#7840): `postingPath`. */
   posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/channel-create",
   /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
-  notifications: "/notifications",
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
@@ -188,7 +210,7 @@ export const SHELL_PATHS = {
   councilEventNew: "/council-event-new",
   /** The council's own sign-up form (#8802), as web's `?form=1`. */
   councilForm: "/council-form",
-  /** The officer setup checklist (#6563), pushed from its row atop Chat. */
+  /** The officer setup checklist (#6563), opened from its note on the Chapter tab. */
   setup: "/setup",
   whatsNew: "/whats-new",
   /** Suggestions for Frapp (#8869), pushed from your own menu. */
@@ -584,37 +606,12 @@ export function minutesPath(meetingId: string): string {
   return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
-/** The address's name for the view Calendar opens on (`view=tasks`). */
-export const CALENDAR_VIEW_PARAM = "view";
-
 /** The address's name for the day Calendar opens on (`day=YYYY-MM-DD`). */
 export const CALENDAR_DAY_PARAM = "day";
 
-/**
- * Calendar on one day, `/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
- * with that day picked, where an old day's link (today's `calendar-day`,
- * web's `/events?day=`) lands.
- */
+/** Calendar from one day on, `/calendar?day=<YYYY-MM-DD>` (#7009). */
 export function calendarDayPath(day: string): string {
   return `${TABS.calendar.path}?${CALENDAR_DAY_PARAM}=${encodeURIComponent(day)}`;
-}
-
-/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
-export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
-
-/**
- * The address's name for the posting up for grabs Calendar's Tasks view
- * holds (`posting=<id>`, #7713), as web's `?posting=`.
- */
-export const CALENDAR_POSTING_PARAM = "posting";
-
-/**
- * Calendar's Tasks view on Whole chapter with one posting up for grabs
- * scrolled to and held, `/calendar?view=tasks&posting=<id>` (#7713):
- * where today's Activity posting link (`/activity?posting=`) lands.
- */
-export function calendarPostingPath(postingId: string): string {
-  return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /** The address's name for the thread Ask shows: its key on this phone. */
@@ -741,6 +738,19 @@ export function taskEditPath(taskId: string): string {
 /** The address's name for the posting a posting's screen or its Edit shows. */
 export const POSTING_ID_PARAM = "posting";
 
+/** Tasks on one of its scopes, `/tasks?whose=<scope>`, as web's. */
+export function tasksPath(whose: TaskViewScope): string {
+  return `${SHELL_PATHS.tasks}?${WEB_ADDRESS_PARAMS.events.whose}=${whose}`;
+}
+
+/**
+ * Tasks with one up for grabs scrolled to and held, `/tasks?posting=<id>`
+ * (#7713), as web's.
+ */
+export function tasksPostingPath(postingId: string): string {
+  return `${SHELL_PATHS.tasks}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** A posting up for grabs on its own screen, `/posting?posting=<id>` (#7840). */
 export function postingPath(postingId: string): string {
   return `${SHELL_PATHS.posting}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
@@ -800,7 +810,7 @@ export function isOwnPath(path: unknown): path is string {
 
 /**
  * A tab's path is opened by going down to the tabs, never pushed over them,
- * with or without the view it opens on (`CALENDAR_TASKS_PATH`).
+ * with or without the day it opens on (`calendarDayPath`).
  */
 export function isTabPath(path: string): boolean {
   const [page = ""] = path.split("?");
@@ -814,6 +824,7 @@ export function isTabPath(path: string): boolean {
  */
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.calendar,
+  SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,
@@ -923,7 +934,7 @@ export function settingsPageRoute(
   if (options.setting)
     route = `${route}&setting=${encodeURIComponent(options.setting)}`;
   // A chair's one area, opened in the list's place: its back goes to the
-  // chapter's page, not to a list of one.
+  // Chapter tab, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
 }
 

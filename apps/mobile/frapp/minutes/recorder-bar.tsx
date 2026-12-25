@@ -9,16 +9,17 @@ import {
   MEETING_NOTES_MAX_LENGTH,
   MEETING_RECORDER_COPY,
 } from "@repo/validation";
-import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Option, Round } from "../ui/bar-middle";
 import { BAR_WORD_MAX_SCALE } from "../ui/bar-words";
+import { DropBackPlace, DropFoot, dropParts } from "../ui/drop-foot";
+import { DropWords } from "../ui/drop-words";
 import { Layer } from "../ui/layer";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
-import { WriteBox } from "../ui/write-box";
 import { Level, LiveDot, StillLevel } from "./recorder-parts";
 
 type RecorderProps = {
@@ -225,7 +226,7 @@ function Trouble({ title, meta }: { title: string; meta?: string }) {
  * the keyboard already up. It grows with what is typed; Return is a new
  * line and the arrow saves the note, which lands in the list above with its
  * time. It stays open for the next note, as a chat's composer does, and
- * leaves with the keyboard. What was typed and not saved stays in the box
+ * leaves with the keyboard, or by its Back. What was typed and not saved stays in the box
  * for next time (`useRecordingScreen` holds it).
  *
  * While the recording goes on its foot still says so: the dot, the clock
@@ -260,18 +261,10 @@ export function NoteComposer({
         style={styles.fill}
       >
         <View pointerEvents="none" style={styles.fill} />
-        <ScreenBottomEdge gap={space[3]} style={styles.composer}>
-          <WriteBox
-            layout="tall"
-            autoFocus
-            onBlur={onClose}
-            value={screen.draft}
-            onChange={screen.write}
-            placeholder={RECORDING_SCREEN_WORDS.addNote}
-            label={RECORDING_SCREEN_WORDS.addNoteLabel}
-            maxLength={MEETING_NOTES_MAX_LENGTH}
-            mark={<ComposerMark view={view} levels={levels} />}
-            send={
+        <DropBackPlace onPress={onClose}>
+          <DropFoot
+            over={<ComposerMark view={view} levels={levels} />}
+            after={
               <SendButton
                 testID="save-note"
                 label={RECORDING_SCREEN_WORDS.saveNote}
@@ -284,14 +277,25 @@ export function NoteComposer({
                 }}
               />
             }
-          />
-        </ScreenBottomEdge>
+          >
+            <DropWords
+              autoFocus
+              onBlur={onClose}
+              value={screen.draft}
+              empty={screen.draft.length === 0}
+              onChangeText={screen.write}
+              placeholder={RECORDING_SCREEN_WORDS.addNote}
+              accessibilityLabel={RECORDING_SCREEN_WORDS.addNoteLabel}
+              maxLength={MEETING_NOTES_MAX_LENGTH}
+            />
+          </DropFoot>
+        </DropBackPlace>
       </KeyboardAvoidingArea>
     </Layer>
   );
 }
 
-/** The recorder's state at the note box's foot, small. */
+/** The recorder's state over the note being written, small. */
 function ComposerMark({
   view,
   levels,
@@ -299,10 +303,13 @@ function ComposerMark({
   view: RecorderBarView | null;
   levels: readonly number[] | null;
 }): ReactNode {
-  if (!view || view.kind === "mic_off") return <View />;
+  if (!view || view.kind === "mic_off") return null;
   if (view.kind === "taken" || view.kind === "stalled") {
     return (
-      <View style={styles.mark} accessibilityLiveRegion="polite">
+      <View
+        style={[dropParts.line, styles.mark]}
+        accessibilityLiveRegion="polite"
+      >
         <Symbol name="problem" size="small" tint={color.warn} />
         <Text style={styles.markTrouble} numberOfLines={1}>
           {view.kind === "taken"
@@ -314,7 +321,7 @@ function ComposerMark({
   }
   const live = view.kind === "recording";
   return (
-    <View style={styles.mark}>
+    <View style={[dropParts.line, styles.mark]}>
       <LiveDot
         paused={!live}
         label={
@@ -364,19 +371,11 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
-  composer: {
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[2],
-    backgroundColor: color.ground,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: color.line,
-  },
   mark: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    flexShrink: 1,
-    height: size.control,
+    minHeight: size.control,
   },
   markTrouble: { ...text("label", "semibold"), color: color.warn },
 });

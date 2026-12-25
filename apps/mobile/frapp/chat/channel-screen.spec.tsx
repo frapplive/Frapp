@@ -116,6 +116,9 @@ const state = vi.hoisted(() => ({
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ access: { kind: "chapter" } }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "member-a" }),
 }));
@@ -281,9 +284,17 @@ vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
 // Send later's line and hook read the scheduled list (their own spec).
-vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
-}));
+const scheduled = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("./scheduled", async () => {
+  const { Text } = await import("react-native");
+  return {
+    Scheduled: ({
+      children,
+    }: {
+      children: (line: React.ReactNode) => React.ReactNode;
+    }) => children(scheduled.line ? <Text>{scheduled.line}</Text> : null),
+  };
+});
 // What signing in left to settle reads the account's devices (its own spec).
 vi.mock("./signed-in-card", () => ({ SignedInCard: "SignedInCard" }));
 // Asking from the composer (#8076): no Ask unless a test hands one.
@@ -793,6 +804,7 @@ import {
   MUTE_FOR_A_WHILE_LABEL,
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
+  SHELL_WORDS,
   moreLabel,
   PHOTOS_COPY,
   REACTORS_WORDS,
@@ -835,7 +847,7 @@ import {
   NavigationRouteContext,
 } from "expo-router/react-navigation";
 import * as Sentry from "@sentry/react-native";
-import { FlatList, Platform, StyleSheet } from "react-native";
+import { FlatList, Platform } from "react-native";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -908,6 +920,7 @@ import {
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
 import { keyboardDismissFor, Timeline } from "./timeline";
+import { flatStyle } from "@/test/flat-style";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -978,6 +991,7 @@ describe("a channel on the phone", () => {
   beforeEach(() => {
     state.refreshedMentions = [];
     state.hold = null;
+    scheduled.line = null;
     state.important.total = 0;
     state.important.next = null;
     vi.clearAllMocks();
@@ -1086,12 +1100,12 @@ describe("a channel on the phone", () => {
   };
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
-  const press = async (label: string) => {
+  const press = async (label: string, event?: object) => {
     const node = pressables().find(
       (each) => each.props.accessibilityLabel === label,
     );
     if (!node) throw new Error(`No button "${label}"`);
-    await act(async () => node.props.onPress());
+    await act(async () => node.props.onPress(event));
   };
   const count = (words: string) =>
     screenText(tree!)
@@ -1368,7 +1382,7 @@ describe("a channel on the phone", () => {
     });
   });
 
-  it("floats its glass header and composer over the list, which keeps their room at its ends (#7834)", async () => {
+  it("floats its name and composer over the list, which keeps their room at its ends (#7834)", async () => {
     await draw();
     const byTestId = (id: string) =>
       tree!.root.findAll(
@@ -1376,14 +1390,14 @@ describe("a channel on the phone", () => {
       )[0]!;
     const header = byTestId("conversation-header");
     const foot = byTestId("conversation-foot");
-    // The header is its pieces of glass: the way back, the channel's pill,
-    // and the menu, which leads with Search.
-    expect(
-      header.findAll(
-        (node) =>
-          typeof node.type === "string" && node.props.testID === "glass",
-      ),
-    ).toHaveLength(3);
+    // The only glass is the bar's, where the words and the way back are.
+    const glasses = (node: typeof header) =>
+      node.findAll(
+        (each) =>
+          typeof each.type === "string" && each.props.testID === "glass",
+      );
+    expect(glasses(header)).toHaveLength(0);
+    expect(glasses(foot)).toHaveLength(1);
     expect(
       foot.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toHaveLength(1);
@@ -1395,10 +1409,10 @@ describe("a channel on the phone", () => {
       (node) =>
         node.props.inverted === true && node.props.contentContainerStyle,
     )[0]!;
-    const padded = Object.assign(
-      {},
-      ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
-    ) as { paddingTop?: number; paddingBottom?: number };
+    const padded = flatStyle(list.props.contentContainerStyle) as {
+      paddingTop?: number;
+      paddingBottom?: number;
+    };
     // Flipped, as the list is: its top is the foot, the composer's room.
     expect(padded.paddingTop).toBe(90);
     // The head: the header's height and the gap under it.
@@ -1417,26 +1431,20 @@ describe("a channel on the phone", () => {
           node.props.inverted === true && node.props.contentContainerStyle,
       )[0]!;
       return (
-        Object.assign(
-          {},
-          ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
-        ) as { paddingTop?: number }
+        flatStyle(list.props.contentContainerStyle) as { paddingTop?: number }
       ).paddingTop;
     };
     const blur = () =>
       (
-        Object.assign(
-          {},
-          ...[byTestId("edge-blur-bottom").props.style]
-            .flat(Infinity)
-            .filter(Boolean),
-        ) as { height?: number }
+        flatStyle(byTestId("edge-blur-bottom").props.style) as {
+          height?: number;
+        }
       ).height;
-    // The list opens: the foot grows by it and the gap under it, and the
-    // list says how much of that floats.
+    // The list opens: the foot grows by it, and the list says how much of
+    // that is its own.
     await act(async () => {
       byTestId("conversation-foot").props.onLayout({
-        nativeEvent: { layout: { height: 90 + 200 + space[2] } },
+        nativeEvent: { layout: { height: 90 + 200 } },
       });
       byTestId("composer-list-over").props.onLayout({
         nativeEvent: { layout: { height: 200 } },
@@ -1471,7 +1479,7 @@ describe("a channel on the phone", () => {
     });
     const [head, ...others] = byTestId("edge-blur");
     expect(others).toHaveLength(0);
-    const headBlur = StyleSheet.flatten(head!.props.style).height as number;
+    const headBlur = flatStyle(head!.props.style).height as number;
     expect(headBlur).toBeGreaterThan(111);
     expect(headBlur).toBeLessThanOrEqual(111 + space[6]);
     await act(async () => {
@@ -1480,10 +1488,10 @@ describe("a channel on the phone", () => {
       });
     });
     const [foot] = byTestId("edge-blur-bottom");
-    const drawn = Object.assign(
-      {},
-      ...[foot!.props.style].flat(Infinity).filter(Boolean),
-    ) as { bottom?: number; height?: number };
+    const drawn = flatStyle(foot!.props.style) as {
+      bottom?: number;
+      height?: number;
+    };
     // Full under the foot, fading out by its top, where the newest message
     // rests: it never reaches into the message.
     expect(drawn.bottom).toBe(0);
@@ -1500,10 +1508,7 @@ describe("a channel on the phone", () => {
     // Drawn under the foot: the foot sits over the blur's zIndex.
     const zOf = (node: { props: Record<string, unknown> }) =>
       (
-        Object.assign(
-          {},
-          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-        ) as {
+        flatStyle(node.props.style) as {
           zIndex?: number;
         }
       ).zIndex ?? 0;
@@ -1658,10 +1663,7 @@ describe("a channel on the phone", () => {
           node.children[0] === words,
       );
     const flat = (words: string) =>
-      Object.assign(
-        {},
-        ...[drawn(words)[0]!.props.style].flat(Infinity).filter(Boolean),
-      ) as Record<string, unknown>;
+      flatStyle(drawn(words)[0]!.props.style) as Record<string, unknown>;
     expect(flat("Jordan Ellis").color).toBe("role-colour");
     expect(flat("Sam Rivera").color).not.toBe("role-colour");
     // The role's name is known to the conversation, so its `@` word is a chip.
@@ -1709,16 +1711,13 @@ describe("a channel on the phone", () => {
     expect(state.cursorActive.at(-1)).toBe(true);
   });
 
-  it("sends the draft from the composer, and greys Send while it is empty", async () => {
+  it("sends the draft from the composer, and offers no Send while it is empty (#9140)", async () => {
     await draw();
     const send = () =>
       pressables().find(
         (node) => node.props.accessibilityLabel === COMPOSER_WORDS.send,
       )!;
-    // Grey, and a press says why rather than nothing (#7626, as web's).
-    expect(send().props.accessibilityState.disabled).toBe(true);
-    await press(COMPOSER_WORDS.send);
-    expect(state.chat.send).not.toHaveBeenCalled();
+    expect(send()).toBeUndefined();
     act(() => tree?.unmount());
 
     state.chat = { ...state.chat, draft: "On my way" };
@@ -1948,11 +1947,14 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
     ];
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
     expect(screenText(tree!)).toContain("read-only");
+    // What they scheduled before is still theirs to open and delete.
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   // #8299: timed out here, the composer gives way to the box, which says
@@ -1965,13 +1967,15 @@ describe("a channel on the phone", () => {
       label: "Timed out, 42 minutes left",
       endsAt: Date.now() + 42 * 60_000,
     };
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    const box = tree!.root.findByProps({ testID: "composer-held" });
+    const box = tree!.root.findByProps({ testID: "composer-why" });
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   it("adds a reaction on someone else's chip and takes back the member's own", async () => {
@@ -1986,7 +1990,7 @@ describe("a channel on the phone", () => {
     expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
   });
 
-  it("shows who reacted on a chip's long-press, on that emoji's tab (#6627)", async () => {
+  it("shows who reacted on a chip's long-press, on that emoji's people (#6627)", async () => {
     const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
       reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
     } as Partial<ChatMessage>);
@@ -2008,12 +2012,12 @@ describe("a channel on the phone", () => {
     );
     await act(async () => chip!.props.onLongPress());
     expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
-    const lit = pressables().find(
-      (node) =>
-        node.props.accessibilityState?.selected === true &&
-        node.props.accessibilityLabel === REACTORS_WORDS.tab("🎉", 1),
-    );
-    expect(lit).toBeDefined();
+    expect(
+      pressables().some(
+        (node) =>
+          node.props.accessibilityLabel === `${REACTORS_WORDS.title}, 🎉`,
+      ),
+    ).toBe(true);
   });
 
   it("names who reacted from the chapter's names, never a member the viewer blocked", async () => {
@@ -2199,7 +2203,7 @@ describe("a channel on the phone", () => {
       expect(
         row().findAll((node) => node.props.testID === "typing-dot"),
       ).toHaveLength(0);
-      const empty = StyleSheet.flatten(row().props.style);
+      const empty = flatStyle(row().props.style);
       for (const takes of [
         "height",
         "minHeight",
@@ -2218,7 +2222,7 @@ describe("a channel on the phone", () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
       const row = tree!.root.find((node) => node.props.testID === "typing-row");
-      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThan(0);
+      expect(flatStyle(row.props.style).minHeight).toBeGreaterThan(0);
       // It opens inside the list, at its foot, so the list itself keeps the
       // newest message in sight for a member who is there. Native does that
       // from this prop alone; there is no other code to follow the row.
@@ -2340,10 +2344,7 @@ describe("a channel on the phone", () => {
           typeof node.props.onLongPress === "function" &&
           String(node.props.accessibilityLabel).includes("Who's driving"),
       );
-      const flat = Object.assign(
-        {},
-        ...(held!.props.style as unknown[]).flat(Infinity).filter(Boolean),
-      ) as { backgroundColor?: string };
+      const flat = flatStyle(held!.props.style) as { backgroundColor?: string };
       expect(flat.backgroundColor).toBe(color.held);
     });
 
@@ -3695,12 +3696,7 @@ describe("a channel on the phone", () => {
           each.children[0] === words,
       );
       if (!node) throw new Error(`nothing draws "${words}"`);
-      return (
-        Object.assign(
-          {},
-          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-        ) as { color?: string }
-      ).color;
+      return (flatStyle(node.props.style) as { color?: string }).color;
     };
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
 
@@ -3800,10 +3796,7 @@ describe("a channel on the phone", () => {
     // one, and Sam's is its own: a face beside each.
     expect(tree!.root.findAllByType(Face)).toHaveLength(3);
     const corners = byTestID("bubble-theirs").map((node) =>
-      Object.assign(
-        {},
-        ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-      ),
+      flatStyle(node.props.style),
     );
     for (const each of corners) {
       expect(each.borderBottomLeftRadius).toBe(radius.bubble);
@@ -3951,25 +3944,33 @@ describe("a channel on the phone", () => {
     expect(text).toContain(CHANNEL_UNAVAILABLE_TITLE);
     expect(text).toContain(CHANNEL_UNAVAILABLE_BODY);
     expect(text).not.toContain("Count me in");
+    // With no box to hold it, the way back is the shared bar's.
+    expect(
+      pressables().filter((node) =>
+        /^Back/.test(String(node.props.accessibilityLabel)),
+      ),
+    ).toHaveLength(1);
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
   });
 
-  it("opens the channel's details from its title, and a direct conversation's title opens nothing", async () => {
+  it("opens the channel's details from its name's menu, and a direct conversation has none", async () => {
     await draw();
-    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+    await press(moreLabel("general"), { nativeEvent: { pageX: 0, pageY: 0 } });
+    await press(CHANNEL_DETAILS_LABEL);
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
       "/channel-details?channel=ch1",
     );
     act(() => tree!.unmount());
     state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
     await draw();
+    await press(moreLabel("Sam Rivera"), {
+      nativeEvent: { pageX: 0, pageY: 0 },
+    });
     expect(
       pressables().filter(
-        (node) =>
-          node.props.accessibilityLabel ===
-          SIDE_PANE_WORDS.detailsOf("# general"),
+        (node) => node.props.accessibilityLabel === CHANNEL_DETAILS_LABEL,
       ),
     ).toHaveLength(0);
   });
@@ -4061,7 +4062,7 @@ describe("a channel on the phone", () => {
       expect(cards()).toHaveLength(0);
     });
 
-    it("goes by the name Messages shows, with the way back to Messages", async () => {
+    it("goes by the name Messages shows, with the way back to Chat", async () => {
       state.channels = [oneToOne];
       await draw();
       const text = screenText(tree!);
@@ -4069,8 +4070,7 @@ describe("a channel on the phone", () => {
       expect(
         pressables().some(
           (node) =>
-            node.props.accessibilityLabel ===
-            backLabel(MESSAGES_PAGE_WORDS.title),
+            node.props.accessibilityLabel === backLabel(SHELL_WORDS.chat),
         ),
       ).toBe(true);
       const field = tree!.root.find(
@@ -4291,17 +4291,18 @@ describe("a channel on the phone", () => {
       expect(timeline.props.name).toBe("Jordan Ellis");
     });
 
-    it("names the tab really under it, after a link replaced the conversation", async () => {
+    it("names what is really under it, after a link replaced the conversation", async () => {
       state.channels = [oneToOne];
-      const stack = (tab: string) => ({
+      const stack = (page: string | null) => ({
         getState: () => ({
           type: "stack",
           routes: [
             {
               key: "tabs",
               name: "(tabs)",
-              state: { index: 0, routes: [{ name: tab }] },
+              state: { index: 0, routes: [{ name: "chat" }] },
             },
+            ...(page ? [{ key: "page", name: page }] : []),
             { key: "here", name: "channel" },
           ],
         }),
@@ -4309,13 +4310,13 @@ describe("a channel on the phone", () => {
         isFocused: () => true,
         addListener: () => () => {},
       });
-      for (const [tab, to] of [
-        ["chat", CHANNEL_LIST_WORDS.list],
+      for (const [page, to] of [
+        [null, SHELL_WORDS.chat],
         ["messages", MESSAGES_PAGE_WORDS.title],
       ] as const) {
         await act(async () => {
           tree = create(
-            <NavigationContext.Provider value={stack(tab) as never}>
+            <NavigationContext.Provider value={stack(page) as never}>
               <NavigationRouteContext.Provider
                 value={{ key: "here", name: "channel" } as never}
               >
@@ -4486,7 +4487,7 @@ describe("a channel on the phone", () => {
       await draw({ resume: true });
       expect(state.scrolledTo).toEqual(["m1"]);
       // `viewPosition: 1` is the top of the screen on the inverted list.
-      // At the top of what shows: under the glass header, not behind it
+      // At the top of what shows: under the name, not behind it
       // (#7834).
       expect(state.placements).toEqual([
         { viewPosition: 1, animated: false, viewOffset: expect.any(Number) },
@@ -4764,11 +4765,11 @@ describe("a channel on the phone", () => {
       meetingState.meeting = null;
     });
 
-    it("marks the channel's title as a door with a right chevron", async () => {
+    it("marks the channel's name as a door to its menu", async () => {
       await draw();
       const cues = drawnSymbols(tree!.root).map((symbol) => symbol.name);
-      expect(cues.filter((name) => name === "open")).toHaveLength(1);
-      expect(cues.filter((name) => name === "expand")).toHaveLength(0);
+      expect(cues.filter((name) => name === "expand")).toHaveLength(1);
+      expect(cues.filter((name) => name === "open")).toHaveLength(0);
     });
 
     it("goes to a loaded message the route names, lights it, and takes the name off", async () => {

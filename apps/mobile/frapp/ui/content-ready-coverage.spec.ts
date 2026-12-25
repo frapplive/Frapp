@@ -32,13 +32,15 @@ const NOT_A_SCREEN: Record<string, string> = {
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",
-  "chat/composer-field.tsx": "the composer's own send in flight",
+  "ui/drop-words.tsx": "a message's own send in flight",
   "chat/composer-uploads.tsx": "a photo uploading in the composer",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/album-offer.tsx":
     "the album offer's Keep in flight and its dialog's photos, after the conversation is there",
   "chat/signed-in-card.tsx":
     "another phone being signed out, over a conversation that is there",
+  "calendar/tasks-view.tsx":
+    "a flyer's Claim in flight; its bars hold the page",
   "ui/code-boxes.tsx": "a whole code being checked",
 };
 

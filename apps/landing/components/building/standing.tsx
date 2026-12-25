@@ -1,3 +1,4 @@
+import { SHIRTS, trousersOf } from "./clothes";
 import { tintFor, YOU } from "./people";
 
 /** Somebody from the waist up, as high over the origin as when they stand on it. */
@@ -38,20 +39,22 @@ export function UpperBody({ who, shirt }: { who: string; shirt?: string }) {
 }
 
 /** Somebody standing, 236 tall, with their feet at the origin. */
-export function Standing({
-  who,
-  shirt,
-  trousers = "#3d3556",
-}: {
-  who: string;
-  shirt?: string;
-  trousers?: string;
-}) {
+export function Standing({ who, shirt }: { who: string; shirt?: string }) {
   return (
     <>
-      <path d="M-25-68h21v62h-21ZM4-68h21v62H4Z" fill={trousers} />
+      <path d="M-25-68h21v62h-21ZM4-68h21v62H4Z" fill={trousersOf(who)} />
       <path d="M-29-8h26v8h-26ZM3-8h26v8H3Z" fill="#17121f" />
       <UpperBody who={who} shirt={shirt} />
+    </>
+  );
+}
+
+/** Somebody standing over their own shadow, in what they always wear. */
+export function Someone({ who }: { who: string }) {
+  return (
+    <>
+      <ellipse cy="1" rx="46" ry="6.5" opacity=".28" />
+      <Standing who={who} shirt={SHIRTS[who]} />
     </>
   );
 }

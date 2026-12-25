@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  dayPanelAddress,
+  calendarDayAddress,
+  calendarDayPath,
   panelAddress,
   panelStep,
   postingPanelAddress,
@@ -10,7 +11,6 @@ import {
 
 const task = (id: string): PanelItem => ({ kind: "task", id });
 const event = (id: string): PanelItem => ({ kind: "event", id });
-const day = (id: string): PanelItem => ({ kind: "day", id });
 
 describe("panelStep (#8003, #8138)", () => {
   it("steps to the row above or below, task or event, and stops at either end", () => {
@@ -48,22 +48,22 @@ describe("panelAddress (#8003, #8138)", () => {
     ).toBe("/events?task=a");
   });
 
-  it("opens a day and steps back one level on close", () => {
-    expect(panelAddress(new URLSearchParams(), day("2026-12-08"))).toBe(
-      "/events?day=2026-12-08",
+  it("closes a posting to Tasks, the only list it is in", () => {
+    expect(panelAddress(new URLSearchParams("posting=p1"), null)).toBe(
+      "/events?view=tasks",
     );
-    expect(
-      panelAddress(new URLSearchParams("day=2026-12-08&event=e1"), day("2026-12-09")),
-    ).toBe("/events?day=2026-12-09");
-    // Closing an item with day returns to that day.
-    expect(
-      panelAddress(new URLSearchParams("day=2026-12-08&event=e1"), null),
-    ).toBe("/events?day=2026-12-08");
-    // Closing the day itself drops day.
-    expect(panelAddress(new URLSearchParams("day=2026-12-08"), null)).toBe(
-      "/events",
+  });
+});
+
+describe("the day picked on the wall (#9143)", () => {
+  it("changes only the day, so what is open beside the days stays", () => {
+    const params = new URLSearchParams("day=2026-12-08&event=e1&tab=notes");
+    expect(calendarDayAddress(params, "2026-12-09")).toBe(
+      "/events?day=2026-12-09&event=e1&tab=notes",
     );
-    expect(dayPanelAddress("2026-12-08")).toBe("/events?day=2026-12-08");
+    // Today is no day at all.
+    expect(calendarDayAddress(params, null)).toBe("/events?event=e1&tab=notes");
+    expect(calendarDayPath("2026-12-08")).toBe("/events?day=2026-12-08");
   });
 });
 

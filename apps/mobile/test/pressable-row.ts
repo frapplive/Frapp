@@ -1,10 +1,6 @@
-import { StyleSheet } from "react-native";
 import { expect } from "vitest";
 import type { ReactTestInstance } from "react-test-renderer";
-
-/** The suite's stub `StyleSheet.flatten`, the one `PressableRow` splits with. */
-const flatten = (style: unknown): Record<string, unknown> =>
-  StyleSheet.flatten(style as never) as Record<string, unknown>;
+import { flatStyle } from "./flat-style";
 
 /**
  * Asserts a pressable row is drawn through `PressableRow`
@@ -23,10 +19,10 @@ export function expectRoundedRipple(
   expect(pressable.props.android_ripple?.color).toMatch(/^rgba\(/);
   const parent = pressable.parent;
   expect(parent?.type as unknown).toBe("View");
-  const clip = flatten(parent!.props.style);
+  const clip = flatStyle(parent!.props.style);
   expect(clip.overflow).toBe("hidden");
   expect(clip.borderRadius).toBe(radius);
-  const resting = flatten(pressable.props.style({ pressed: false }));
+  const resting = flatStyle(pressable.props.style({ pressed: false }));
   // The row keeps its own radius too, for its border and the iOS lift.
   expect(resting.borderRadius).toBe(radius);
   return { clip, resting };

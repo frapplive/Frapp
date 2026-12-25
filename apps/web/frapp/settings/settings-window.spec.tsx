@@ -532,6 +532,121 @@ describe("the Settings window", () => {
   });
 
   // #7605: a page's reads start before the member gets there.
+  // #8859: the list kept its full width in a 375px window and left the page
+  // 56 pixels, so no setting could be reached.
+  describe("in a phone's window", () => {
+    const at = (address: string) => {
+      window.history.replaceState(null, "", address);
+      return render(<SettingsWindow area="personal" />);
+    };
+    const theList = () =>
+      screen.queryByRole("navigation", { name: "Settings" });
+    const title = () => screen.queryByRole("heading", { level: 1 });
+    const back = () => screen.getByRole("button", { name: "Back to Settings" });
+
+    beforeEach(() => {
+      state.permissions = ["*"];
+      vi.stubGlobal("innerWidth", 375);
+      return () => vi.unstubAllGlobals();
+    });
+
+    it("shows the list alone, with no page opened behind it", () => {
+      at("/settings");
+      expect(theList()).toBeInTheDocument();
+      expect(title()).toBeNull();
+      expect(screen.queryByText("notifications page")).toBeNull();
+      expect(
+        list().getByRole("button", { name: "Close settings" }),
+      ).toBeVisible();
+      expect(
+        list().getByRole("button", { name: "Notifications" }),
+      ).not.toHaveAttribute("aria-current");
+    });
+
+    it("gives the page picked the window, and its arrow goes Back to the list", async () => {
+      const { rerender } = at("/settings");
+      await userEvent.click(list().getByRole("button", { name: "Account" }));
+      expect(window.location.pathname).toBe("/settings/account");
+      rerender(<SettingsWindow area="personal" />);
+      expect(theList()).toBeNull();
+      expect(title()).toHaveTextContent("Account");
+      expect(back()).toHaveFocus();
+
+      const length = window.history.length;
+      await userEvent.click(back());
+      await waitFor(() => expect(window.location.pathname).toBe("/settings"));
+      // Back, not a new entry: Forward opens the page again.
+      expect(window.history.length).toBe(length);
+      rerender(<SettingsWindow area="personal" />);
+      expect(title()).toBeNull();
+      expect(list().getByRole("button", { name: "Account" })).toHaveFocus();
+    });
+
+    it("opens the page a link names, the arrow still leading to the list", async () => {
+      const { rerender } = at("/settings/chapter/billing");
+      expect(theList()).toBeNull();
+      expect(title()).toHaveTextContent("Plan and billing");
+      // The window has the focus, so the arrow opens without its word up.
+      expect(screen.getByRole("dialog")).toHaveFocus();
+      const length = window.history.length;
+      await userEvent.click(back());
+      expect(window.location.pathname).toBe("/settings/chapter");
+      expect(window.history.length).toBe(length);
+      rerender(<SettingsWindow area="personal" />);
+      expect(
+        list().getByRole("button", { name: "Plan and billing" }),
+      ).toHaveFocus();
+    });
+
+    it("starts at the Chapter group from the chapter's door", () => {
+      state.scrollWithin.mockReset();
+      at("/settings/chapter");
+      expect(state.scrollWithin).toHaveBeenCalledWith(
+        list().getByRole("heading", {
+          level: 2,
+          name: "Chapter settings Northfield",
+        }),
+        expect.objectContaining({ block: "start" }),
+      );
+    });
+
+    it("draws a search's matches in the list's place, and opens one", async () => {
+      const { rerender } = at("/settings");
+      const search = screen.getByPlaceholderText("Search settings");
+      await userEvent.type(search, "quiet");
+      expect(search).toHaveFocus();
+      expect(title()).toHaveTextContent("2 results");
+      expect(list().queryByRole("button", { name: "Account" })).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: /Quiet hours/ }),
+      );
+      rerender(<SettingsWindow area="personal" />);
+      expect(theList()).toBeNull();
+      expect(screen.getByText("notifications page")).toBeInTheDocument();
+    });
+
+    it("keeps a way back and out of a page the viewer has nothing on", () => {
+      state.permissions = MEMBER;
+      at("/settings/chapter/billing");
+      expect(title()).toHaveTextContent("Plan and billing");
+      expect(back()).toBeVisible();
+      expect(
+        screen.getByRole("button", { name: "Close settings" }),
+      ).toBeVisible();
+    });
+
+    it("says a failed grants read under the pages it could list", async () => {
+      state.permissions = undefined;
+      state.failed = new TypeError("Failed to fetch");
+      at("/settings");
+      expect(
+        list().getByRole("button", { name: "Notifications" }),
+      ).toBeVisible();
+      await userEvent.click(list().getByRole("button", { name: "Try again" }));
+      expect(state.retry).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("starts the opened page's reads and its group's first few as it opens", () => {
     state.permissions = ["*"];
     render(<SettingsWindow area="chapter" slug="logs" />);

@@ -30,10 +30,10 @@ import {
 } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
-import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { ViewWord } from "../ui/view-word";
 import { errorToast } from "../ui/toast";
 
 type GifTab = "search" | "favorites";
@@ -139,7 +139,7 @@ function GifPanel({
   return (
     <View style={styles.panel}>
       <View style={styles.head}>
-        <ViewSwitch
+        <ViewWord
           views={TABS}
           value={tab}
           onChange={setTab}
