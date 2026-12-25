@@ -58,7 +58,7 @@ export const EMPTY_PLACES = {
   },
   /** Tasks this person gave out, none still open. */
   givenTasks: { art: "notes", line: "No errands out.", add: "New task" },
-  /** Whole chapter for a member: what is up for grabs, never the whole board. */
+  /** Everyone's for a member: what is up for grabs, never the whole board. */
   openTasks: {
     art: "notes",
     line: "Nothing up for grabs.",

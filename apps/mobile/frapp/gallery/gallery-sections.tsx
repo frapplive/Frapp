@@ -1160,12 +1160,12 @@ export function Forms({ say }: { say: Say }) {
         <Line>
           <FilterButton count={filters}>
             <Choice
-              label="Shown on Calendar"
+              label="Whose files"
               value={shown}
               onChange={setShown}
               options={[
-                { value: "mine", label: "Mine" },
-                { value: "all", label: "Whole chapter" },
+                { value: "mine", label: "Yours" },
+                { value: "all", label: "Everyone's" },
               ]}
             />
             <View style={styles.filterChips}>

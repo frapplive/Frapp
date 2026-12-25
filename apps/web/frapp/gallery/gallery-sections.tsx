@@ -836,8 +836,8 @@ function Switches() {
             value={whose}
             onChange={setWhose}
             views={[
-              { value: "mine", label: "Mine", count: 3 },
-              { value: "chapter", label: "Whole chapter", count: 41 },
+              { value: "mine", label: "Yours", count: 3 },
+              { value: "chapter", label: "Everyone's", count: 41 },
             ]}
           />
         </Sample>

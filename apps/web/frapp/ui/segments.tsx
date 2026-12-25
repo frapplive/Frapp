@@ -15,8 +15,8 @@ import { rovingTarget } from "./roving";
  * track, the current segment a step lighter (`fill-thumb`). Never the chapter's colour:
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
- * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine, Whole
- *   chapter). It lives in the page header (on the suggestions board, on the
+ * - `ViewSwitch`: a page's views (Members, Alumni; Open,
+ *   Closed). It lives in the page header (on the suggestions board, on the
  *   header's second line) and nowhere else: a switcher sitting over a list
  *   stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width,
