@@ -64,11 +64,14 @@
 }
 
 /* A window is a frame, and a sill with the date on it. Nobody is in: the frame is dim. */
-.windows li {
+.window {
   --frame: #8fa3ab;
   --sill: #8fa3ab;
   --date: #14242c;
   position: relative;
+}
+.window[data-on] {
+  cursor: pointer;
 }
 .windows svg {
   width: 100%;
@@ -97,35 +100,36 @@
   line-height: 19px;
   text-align: center;
 }
-.windows li[data-on] {
+.window[data-on] {
   --frame: var(--trim);
   --sill: var(--trim);
   --date: #2a2230;
 }
-.windows li[data-on] svg {
+.window[data-on] svg {
   background:
     linear-gradient(rgba(255, 231, 168, 0.5), rgba(255, 231, 168, 0)),
     var(--wall);
 }
-.windows li[data-when="december"] :is(svg, b) {
+.window[data-when="december"] :is(svg, b) {
   opacity: 0.62;
 }
-.windows li[data-when="today"] {
+.window[data-when="today"] {
   --frame: #fdc554;
   --sill: #fdc554;
   --date: #3b2900;
 }
-.windows li[data-when="today"] svg {
+.window[data-when="today"] svg {
   box-shadow:
     0 0 0 var(--frame-width, 3px) var(--frame),
     0 0 30px 8px rgba(255, 208, 100, 0.6);
 }
-.windows li[data-when="today"] b {
+.window[data-when="today"] b {
   font-weight: 700;
 }
 
-/* What is on, over the window you point at. */
+/* What is on, over the window you point at, or the one you picked. */
 .windows span {
+  --from: -50%;
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -140,31 +144,33 @@
   line-height: 1.2;
   white-space: nowrap;
   opacity: 0;
-  translate: -50% 4px;
+  translate: var(--from) 4px;
   transition:
     opacity 0.18s,
     translate 0.18s;
   pointer-events: none;
 }
-.windows li:nth-child(7n + 1) span {
+.window:nth-child(7n + 1) span {
+  --from: 0;
   left: -4px;
-  translate: 0 4px;
 }
-.windows li:nth-child(7n) span {
+.window:nth-child(7n) span {
+  --from: 0;
   right: -4px;
   left: auto;
-  translate: 0 4px;
 }
-.windows li:hover span {
+.window:hover span,
+.windows:not(:has(label:hover)) :checked ~ span {
   opacity: 1;
-  translate: -50% 0;
+  translate: var(--from) 0;
 }
-.windows li:nth-child(7n + 1):hover span,
-.windows li:nth-child(7n):hover span {
-  translate: 0 0;
-}
-.windows li[data-on]:not([data-when="today"]):hover {
+.window[data-on]:not([data-when="today"]):is(:hover, :has(:checked)) {
   --frame: #fff;
+}
+.window:has(:focus-visible) {
+  outline: 2px solid rgba(255, 255, 255, 0.85);
+  outline-offset: 5px;
+  border-radius: 4px;
 }
 
 .doors {
@@ -226,7 +232,7 @@
     row-gap: 7px;
     padding-bottom: 26px;
   }
-  .windows li[data-when="today"] svg {
+  .window[data-when="today"] svg {
     box-shadow:
       0 0 0 2.5px var(--frame),
       0 0 20px 5px rgba(255, 208, 100, 0.6);
@@ -236,7 +242,16 @@
     font-size: 13px;
     line-height: 17px;
   }
-  .windows span,
+  /* Two windows in from an edge there is still no room to be over the middle of one. */
+  .window:nth-child(7n + 2) span {
+    --from: 0;
+    left: -4px;
+  }
+  .window:nth-child(7n + 6) span {
+    --from: 0;
+    right: -4px;
+    left: auto;
+  }
   .doors,
   .people {
     display: none;

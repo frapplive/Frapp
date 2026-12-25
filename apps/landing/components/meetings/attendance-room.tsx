@@ -1,24 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { captureLandingCta } from "../../lib/posthog/client";
+import { CHAPTER } from "../building/chapter";
 import { tintFor } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { SHIRTS } from "../building/shirts";
+import { SteppedPhone, useSteps } from "../building/stepped-screen";
 import words from "../building/words.module.css";
-import { useSeen, useSequence } from "../scenes/motion";
+import { useSeen } from "../scenes/motion";
 import styles from "./attendance-room.module.css";
-import { CHAPTER } from "./chapter";
 import marked from "./pictures/attendance-marked.webp";
 import notMarked from "./pictures/attendance-not-marked.webp";
-import { SteppedPhone, type Spot } from "./stepped-screen";
 
 const PICTURES = [notMarked, marked];
-const MARK_ALL: { label: string; spot: Spot } = {
-  label: "Mark all 24 here",
-  spot: { at: [279, 290, 117, 36] },
-};
 
 /** Somebody's jacket on its hook, with their initials on the back. */
 function Jacket({ who }: { who: string }) {
@@ -56,9 +50,13 @@ function Jacket({ who }: { who: string }) {
 
 /** A coat hook for everybody in the chapter. One press marks them all here, and their jackets go up. */
 export function AttendanceRoom() {
-  const [here, setHere] = useState(false);
   const [button, seen] = useSeen<HTMLButtonElement>();
-  useSequence(seen, [[2_600, () => setHere(true)]]);
+  const steps = useSteps(PICTURES.length, {
+    seen,
+    plays: [2_600],
+    cta: "mark-attendance",
+  });
+  const here = steps.step > 0;
   return (
     <Room className={styles.cloakroom} labelledBy="attendance-title">
       <div className={`${rooms.inside} ${styles.columns}`}>
@@ -80,16 +78,13 @@ export function AttendanceRoom() {
           <div className={styles.bench} aria-hidden="true" />
         </div>
         <SteppedPhone
+          {...steps}
           className={styles.phone}
           label={`The attendance list in Frapp, with 24 people ${here ? "marked here" : "not marked"} and 2 excused`}
           pictures={PICTURES}
-          step={here ? 1 : 0}
-          press={here ? undefined : MARK_ALL}
+          press={here ? undefined : "Mark all 24 here"}
+          spot={here ? [350, 290, 36, 36] : [279, 290, 117, 36]}
           button={button}
-          onPress={() => {
-            captureLandingCta("mark-attendance", "scene");
-            setHere(true);
-          }}
         />
       </div>
     </Room>

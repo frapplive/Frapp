@@ -51,14 +51,14 @@ function toTheSummary(scene: HTMLElement): Pipe[] {
   });
 }
 
-/** From the roles that can see exec's channel, on the screen, to the attic. The shares are of the picture and of the drawing. */
+/** From who can see exec's channel, on the screen, to the attic. The shares are of the picture and of the drawing. */
 function toTheAttic(scene: HTMLElement): Pipe[] {
   const screen = placeIn(scene, "exec");
   const house = placeIn(scene, "house");
   if (!screen || !house) return [];
   const from: Point = [
-    screen.left + screen.width * 0.874,
-    screen.top + screen.height * 0.244,
+    screen.left + screen.width * 0.95,
+    screen.top + screen.height * 0.339,
   ];
   const to: Point = [
     house.left + house.width * 0.184,

@@ -28,8 +28,8 @@ import { expect, test, type Page } from "@playwright/test";
  *  8. The number of people on Pricing moves from the keyboard and by touch, and
  *     so do the ticks on Councils that say what the school sees.
  *  9. On Chat's phone the message box is one row until the reply is typed.
- * 10. The poll, the movie screen, the draft and the attendance list on Chat,
- *     Events and Meetings work from the keyboard.
+ * 10. The poll, the movie screen, November's windows, the draft and the
+ *     attendance list on Chat, Events and Meetings work from the keyboard.
  */
 
 const ROUTES = [
@@ -363,39 +363,53 @@ test.describe("from the keyboard", () => {
       await expect(page.getByRole("button", { pressed: true })).toHaveCount(1);
     });
 
-    test(`a message becomes an event and back at ${width}`, async ({
-      page,
-    }) => {
+    for (const [route, presses] of [
+      ["/events", ["Make it an event", "Create event"]],
+      ["/minutes", ["Add someone", "Cole Hartman", "Post minutes"]],
+      ["/minutes", ["Mark all 24 here"]],
+    ] as const) {
+      test(`${presses[0]} goes to its end and back at ${width}`, async ({
+        page,
+      }) => {
+        await open(page, route, width, 900);
+        // Once the keyboard is on it nothing moves by itself, so a button that did nothing would stay as it is.
+        const first = page.getByRole("button", { name: presses[0] });
+        await first.focus();
+        for (const press of [...presses, "Start over"]) {
+          await expect(page.locator(":focus")).toHaveAccessibleName(press);
+          await page.keyboard.press("Enter");
+        }
+        await expect(first).toBeFocused();
+      });
+    }
+  }
+
+  for (const width of [320, 390, 900, 1440]) {
+    test(`November's windows say what is on at ${width}`, async ({ page }) => {
       await open(page, "/events", width, 900);
-      const make = page.getByRole("button", { name: "Make it an event" });
-      const back = page.getByRole("button", { name: "See the message again" });
-      await make.focus();
-      await page.keyboard.press("Enter");
-      await expect(back).toBeFocused();
-      await page.keyboard.press("Enter");
-      await expect(make).toBeFocused();
-    });
+      const days = page
+        .getByRole("radiogroup", { name: "November" })
+        .locator("label");
+      await expect(days).toHaveCount(24);
+      const cutOff = await days.locator("span").evaluateAll((names) =>
+        names
+          .map((name) => ({
+            is: name.textContent,
+            at: name.getBoundingClientRect(),
+          }))
+          .filter(({ at }) => at.left < 0 || at.right > innerWidth)
+          .map(({ is }) => is),
+      );
+      expect(cutOff).toEqual([]);
 
-    test(`the draft goes from its last task to posted at ${width}`, async ({
-      page,
-    }) => {
-      await open(page, "/minutes", width, 900);
-      const steps = ["Add someone", "Cole Hartman", "Post minutes"];
-      await page.getByRole("button", { name: steps[0] }).focus();
-      for (const step of steps) {
-        const press = page.getByRole("button", { name: step });
-        await expect(press).toBeFocused();
-        await page.keyboard.press("Enter");
-        await expect(press).toHaveCount(0);
-      }
-    });
-
-    test(`one press marks everybody here at ${width}`, async ({ page }) => {
-      await open(page, "/minutes", width, 900);
-      const markAll = page.getByRole("button", { name: "Mark all 24 here" });
-      await markAll.focus();
-      await page.keyboard.press("Enter");
-      await expect(markAll).toHaveCount(0);
+      const picked = days.filter({ has: page.locator(":checked") });
+      await days.nth(5).click();
+      await page.mouse.move(0, 0);
+      await expect(picked.locator("span")).toHaveCSS("opacity", "1");
+      const was = await picked.innerText();
+      await page.keyboard.press("ArrowRight");
+      await expect(picked).not.toHaveText(was);
+      await expect(picked.locator("span")).toHaveCSS("opacity", "1");
     });
   }
 

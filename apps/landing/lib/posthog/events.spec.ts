@@ -32,6 +32,7 @@ describe("landing analytics event names", () => {
       "set-people",
       "pick-shared",
       "pick-list",
+      "look-in-window",
       "make-event",
       "check-draft",
       "vote-poll",

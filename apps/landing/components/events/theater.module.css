@@ -35,74 +35,20 @@
 }
 
 .screen {
-  position: relative;
+  --fade: 0.45s;
   z-index: 2;
   width: clamp(500px, 46vw, 664px);
-  aspect-ratio: 568 / 402;
   margin: clamp(34px, 3.6vw, 50px) auto 0;
-  overflow: hidden;
   border-radius: 6px;
-  background: #141317;
   box-shadow:
     0 0 0 10px #f3ead9,
     0 0 0 13px #b9a98d,
     0 0 130px 24px rgba(255, 214, 190, 0.3);
 }
 .screen img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  border-radius: 6px;
 }
-.event,
-.screen[data-made] .message {
-  opacity: 0;
-}
-.screen[data-made] .event {
-  opacity: 1;
-}
-
-/* "Make it an event", as it is on the picture, and then the message over the event. */
-.screen button {
-  position: absolute;
-  top: 90.6%;
-  left: 64.7%;
-  width: 17%;
-  height: 6.2%;
-  padding: 0;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  cursor: pointer;
-  /* Clear of the nav, which stays over the top of the page. */
-  scroll-margin: 100px 0 24px;
-}
-.screen button::before {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--site-gold);
-}
-.screen button::after {
-  content: "";
-  position: absolute;
-  inset: -9px -8px;
-}
-.screen button:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-.screen[data-made] button {
-  top: 2%;
-  left: 12%;
-  width: 70%;
-  height: 13%;
-  background: none;
-}
-.screen[data-made] button::before {
+.narrow {
   display: none;
 }
 
@@ -129,39 +75,23 @@
   width: max(1060px, 106vw);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .screen img {
-    transition: opacity 0.45s;
-  }
-}
 @media (max-width: 899px) {
   .curtain {
     display: none;
   }
   .screen {
     width: min(460px, 100%);
-    aspect-ratio: 402 / 436;
     margin-top: 40px;
     box-shadow:
       0 0 0 7px #f3ead9,
       0 0 0 9px #b9a98d,
       0 0 70px 10px rgba(255, 214, 190, 0.3);
   }
-  .screen button {
-    top: 80.6%;
-    left: 12.9%;
-    width: 24.1%;
+  .wide {
+    display: none;
   }
-  .screen button::after {
-    inset: -11px -8px;
-  }
-  .screen[data-made] button {
-    top: 1%;
-    left: 11%;
-    width: 85.5%;
-    height: 17%;
-    /* There is no room over it for a ring, and the screen cuts off what is past its edge. */
-    outline-offset: -2px;
+  .narrow {
+    display: block;
   }
   .audience {
     height: 192px;

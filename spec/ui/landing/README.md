@@ -112,7 +112,7 @@ One page for each, on the same campus as Home. Each opens on the headline with *
 | | Kitchen | A poll. A vote makes that line longer |
 | | House | A room for each channel, and the setting that says who's in exec's |
 | | Mailboxes | Officers can't open your DMs, and Frapp Intelligence doesn't read them |
-| Events | Outside at dusk | A building with a window for each day of November |
+| Events | Outside at dusk | A building with a window for each day of November. Pick a lit one and it says what is on |
 | | Theatre | A message in chat turns into an event with everything filled in |
 | | Road | The whole chapter takes the bus and exec takes the car |
 | | Bedroom | The reminder before a required event, on a lock screen |

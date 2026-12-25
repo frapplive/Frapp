@@ -1,6 +1,6 @@
 /*
- * The 26 people on the attendance list, in its order. They are made up, like
- * every name on the site.
+ * The 26 people in the chapter that the pages show, in the attendance list's
+ * order. They are made up, like every name on the site.
  */
 
 type Member = {
@@ -11,7 +11,7 @@ type Member = {
   excused?: boolean;
 };
 
-export const CHAPTER: readonly Member[] = [
+const MEMBERS = [
   { name: "Andre", who: "AB", excused: true },
   { name: "Ava", who: "AC" },
   { name: "Ben", who: "BP" },
@@ -38,7 +38,12 @@ export const CHAPTER: readonly Member[] = [
   { name: "Xavier", who: "XC" },
   { name: "Yara", who: "YD" },
   { name: "Zoe", who: "ZR", excused: true },
-];
+] as const satisfies readonly Member[];
+
+export type Name = (typeof MEMBERS)[number]["name"];
+export type Initials = (typeof MEMBERS)[number]["who"];
+
+export const CHAPTER: readonly Member[] = MEMBERS;
 
 /** Somebody by their initials. You aren't in it. */
 export const memberOf = (who: string) => CHAPTER.find((m) => m.who === who);

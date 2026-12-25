@@ -21,7 +21,7 @@ export function AgendaRoom() {
         <div className={rooms.heading}>
           <h2 id="agenda-title">Anyone can add to the agenda</h2>
           <p className={`${words.say} ${styles.beside}`}>
-            Whatever got tabled comes back up.
+            Bring back whatever got tabled.
           </p>
         </div>
         <AgendaPipes className={styles.wall}>

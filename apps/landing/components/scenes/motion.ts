@@ -31,8 +31,8 @@ export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolea
       return () => window.clearTimeout(t);
     }
     // Starts once 20% of the scene is on screen, or once it fills 20% of the
-    // screen: a scene taller than the screen (the phone Minutes card is about
-    // 960px) never shows much of itself on the first screen, and sat blank.
+    // screen: a scene taller than the screen never shows much of itself on the
+    // first one, and sat blank.
     const seen = (e: IntersectionObserverEntry) => {
       if (!e.isIntersecting) return false;
       const screen = e.rootBounds?.height ?? window.innerHeight;

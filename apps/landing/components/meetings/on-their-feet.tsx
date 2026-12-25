@@ -1,6 +1,6 @@
+import { memberOf } from "../building/chapter";
 import { SHIRTS } from "../building/shirts";
 import { Standing } from "../building/standing";
-import { memberOf } from "./chapter";
 
 /** Somebody from the chapter standing `x` across a floor that is 256 down, over their shadow. */
 export function OnTheirFeet({ who, x }: { who: string; x: number }) {

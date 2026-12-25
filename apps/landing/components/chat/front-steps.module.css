@@ -24,9 +24,6 @@
   letter-spacing: -0.035em;
 }
 .buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
   width: max-content;
   max-width: 100%;
   margin-top: 28px;
@@ -61,7 +58,6 @@
 }
 @media (max-width: 480px) {
   .buttons {
-    display: grid;
     width: 100%;
   }
 }

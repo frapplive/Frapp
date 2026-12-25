@@ -6,6 +6,7 @@ import { ScreenPicture } from "../building/screen-picture";
 import { SHIRTS } from "../building/shirts";
 import { Mug, Papers } from "../building/tabletop";
 import words from "../building/words.module.css";
+import buttons from "../site/button.module.css";
 import { HeroButtons } from "../site/start-link";
 import { WashField } from "../site/wash-field";
 import styles from "./hall.module.css";
@@ -51,7 +52,7 @@ export function Hall({ startUrl }: { startUrl: string }) {
             <p className={words.say}>
               A draft is ready soon after the meeting ends.
             </p>
-            <div className={styles.buttons}>
+            <div className={`${buttons.pair} ${styles.buttons}`}>
               <HeroButtons startUrl={startUrl} />
             </div>
             <p className={styles.recordOn}>Record on an iPhone or a laptop.</p>

@@ -1,6 +1,6 @@
 import Image, { type StaticImageData } from "next/image";
-import { PhoneComposer } from "../building/phone-composer";
-import { PhoneFrame } from "../building/phone-frame";
+import { PhoneComposer } from "./phone-composer";
+import { PhoneFrame } from "./phone-frame";
 import styles from "./conversation.module.css";
 
 /**
@@ -9,6 +9,7 @@ import styles from "./conversation.module.css";
  */
 export function Conversation({
   className,
+  time = "9:41",
   label,
   to,
   top,
@@ -20,6 +21,7 @@ export function Conversation({
   "data-pipe": pipe,
 }: {
   className?: string;
+  time?: string;
   /** What the screen shows, for somebody who can't see it. */
   label: string;
   to: string;
@@ -35,7 +37,7 @@ export function Conversation({
   "data-pipe"?: string;
 }) {
   return (
-    <PhoneFrame time="9:41" label={label} className={className}>
+    <PhoneFrame time={time} label={label} className={className}>
       <Image
         className={styles.top}
         src={top}

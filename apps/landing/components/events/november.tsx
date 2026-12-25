@@ -3,7 +3,8 @@ import { LitOnceSeen } from "../building/room";
 import { SHIRTS } from "../building/shirts";
 import { Standing } from "../building/standing";
 import { DayView } from "./day-view";
-import { WINDOWS } from "./november-days";
+import { WINDOWS, type Day } from "./november-days";
+import { NovemberWindows } from "./november-windows";
 import styles from "./november.module.css";
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -14,7 +15,7 @@ const LIGHT = "#ffcf80";
 /** The front doors, with a big window on each side of them. */
 function GroundFloor() {
   return (
-    <svg className={styles.doors} viewBox="0 0 560 206">
+    <svg className={styles.doors} viewBox="0 0 560 206" aria-hidden="true">
       <path d="M0 0h560v12H0Z" fill={TRIM} />
       <path d="M0 12h560v5H0Z" opacity=".25" />
       {[34, 404].map((x) => (
@@ -50,7 +51,7 @@ const WALKING_UP = [
 
 function WalkingUp() {
   return (
-    <svg className={styles.people} viewBox="0 0 280 140">
+    <svg className={styles.people} viewBox="0 0 280 140" aria-hidden="true">
       {WALKING_UP.map(({ who, x, y, scale, trousers }) => (
         <g key={who} transform={`translate(${x} ${y})`}>
           <ellipse cy="1" rx="24" ry="4.5" opacity=".3" />
@@ -63,39 +64,57 @@ function WalkingUp() {
   );
 }
 
+/** A day with something on, as the calendar would say it. */
+function dayName({ date, event, when }: Day): string {
+  const month = when === "december" ? "December" : "November";
+  return `${when === "today" ? "Today, " : ""}${month} ${date}, ${event}`;
+}
+
 /**
  * November as a building, a window to a day, with whatever is on that day going
  * on inside. The lights come on one day after another once it has been seen,
- * and pointing at a window says what is on.
+ * and looking into a lit window says what is on.
  */
 export function November({ className }: { className?: string }) {
   return (
     <LitOnceSeen className={className}>
-      <div
-        className={styles.building}
-        role="img"
-        aria-label="A building with a window for every day of November. The lit ones have something on: the weekly meeting, soccer, study hours, birthdays, a blood drive. Today, the 20th, is Ben Pruitt's birthday."
-      >
-        <span className={styles.month}>November</span>
-        <ol className={styles.weekdays}>
+      <div className={styles.building}>
+        <span className={styles.month} id="november">
+          November
+        </span>
+        <ol className={styles.weekdays} aria-hidden="true">
           {WEEKDAYS.map((day, i) => (
             <li key={i}>{day}</li>
           ))}
         </ol>
-        <ol className={styles.windows}>
-          {WINDOWS.map(({ view, week, date, event, when }, i) => (
-            <li
-              key={i}
-              data-when={when}
-              data-on={event ? "" : undefined}
-              style={{ "--order": i } as React.CSSProperties}
-            >
-              <DayView view={view} week={week} />
-              <b>{date}</b>
-              {event ? <span>{event}</span> : null}
-            </li>
-          ))}
-        </ol>
+        <NovemberWindows className={styles.windows} aria-labelledby="november">
+          {WINDOWS.map((day, i) => {
+            const { view, week, date, event, when } = day;
+            const Window = event ? "label" : "div";
+            return (
+              <Window
+                key={i}
+                className={styles.window}
+                data-when={when}
+                data-on={event ? "" : undefined}
+                style={{ "--order": i } as React.CSSProperties}
+                aria-hidden={event ? undefined : true}
+              >
+                {event ? (
+                  <input
+                    className="sr-only"
+                    type="radio"
+                    name="november"
+                    aria-label={dayName(day)}
+                  />
+                ) : null}
+                <DayView view={view} week={week} />
+                <b aria-hidden="true">{date}</b>
+                {event ? <span aria-hidden="true">{event}</span> : null}
+              </Window>
+            );
+          })}
+        </NovemberWindows>
         <GroundFloor />
         <WalkingUp />
       </div>

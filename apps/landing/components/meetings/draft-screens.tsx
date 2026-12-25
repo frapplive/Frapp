@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { captureLandingCta } from "../../lib/posthog/client";
-import { useSeen, useSequence } from "../scenes/motion";
+import {
+  SteppedMonitor,
+  SteppedPhone,
+  useSteps,
+  type Spot,
+} from "../building/stepped-screen";
+import { useSeen } from "../scenes/motion";
 import styles from "./draft-room.module.css";
 import appAssigned from "./pictures/draft-app-assigned.webp";
 import appPicking from "./pictures/draft-app-picking.webp";
@@ -12,7 +16,6 @@ import webAssigned from "./pictures/draft-web-assigned.webp";
 import webPicking from "./pictures/draft-web-picking.webp";
 import webPosted from "./pictures/draft-web-posted.webp";
 import webUnassigned from "./pictures/draft-web-unassigned.webp";
-import { SteppedMonitor, SteppedPhone, type Spot } from "./stepped-screen";
 
 const APP = [appUnassigned, appPicking, appAssigned, appPosted];
 const WEB = [webUnassigned, webPicking, webAssigned, webPosted];
@@ -20,74 +23,66 @@ const WEB = [webUnassigned, webPicking, webAssigned, webPosted];
 /** From the draft to the posted minutes, and what to press to get to the next one. */
 const STEPS: readonly {
   shows: string;
-  press?: { label: string; app: Spot; web: Spot };
+  press?: string;
+  app: Spot;
+  web: Spot;
+  row?: boolean;
 }[] = [
   {
     shows:
       "The draft in Frapp, not posted yet, with two tasks assigned and one that needs somebody",
-    press: {
-      label: "Add someone",
-      app: { at: [31, 690, 134, 34] },
-      web: { at: [452, 667, 130, 32] },
-    },
+    press: "Add someone",
+    app: [31, 690, 134, 34],
+    web: [452, 667, 130, 32],
   },
   {
     shows: "Picking Cole Hartman for the Riverhouse deposit",
-    press: {
-      label: "Cole Hartman",
-      app: { at: [28, 620, 344, 50], row: true },
-      web: { at: [259, 505, 298, 48], row: true },
-    },
+    press: "Cole Hartman",
+    app: [28, 620, 344, 50],
+    web: [259, 505, 298, 48],
+    row: true,
   },
   {
     shows: "All three tasks assigned, not posted yet",
-    press: {
-      label: "Post minutes",
-      app: { at: [164, 797, 131, 47] },
-      web: { at: [641, 8, 123, 43] },
-    },
+    press: "Post minutes",
+    app: [164, 797, 131, 47],
+    web: [641, 8, 123, 43],
   },
-  { shows: "The minutes posted, with three open tasks" },
+  {
+    shows: "The minutes posted, with three open tasks",
+    app: [350, 800, 36, 36],
+    web: [812, 714, 36, 36],
+  },
 ];
 
 /**
  * The draft on a monitor, or on a phone where there's only room for that. The
- * first two presses happen by themselves unless somebody gets there first, and
- * posting is always theirs.
+ * first two presses happen by themselves, and posting is always the visitor's.
  */
 export function DraftScreens() {
-  const [step, setStep] = useState(0);
-  const [taken, setTaken] = useState(false);
   const [onMonitor, monitorSeen] = useSeen<HTMLButtonElement>();
   const [onPhone, phoneSeen] = useSeen<HTMLButtonElement>();
-  useSequence((monitorSeen || phoneSeen) && !taken, [
-    [2_600, () => setStep(1)],
-    [4_800, () => setStep(2)],
-  ]);
-  const { shows, press } = STEPS[step]!;
-  const screen = {
-    label: shows,
-    step,
-    onPress: () => {
-      captureLandingCta("check-draft", "scene");
-      setTaken(true);
-      setStep(step + 1);
-    },
-  };
+  const steps = useSteps(STEPS.length, {
+    seen: monitorSeen || phoneSeen,
+    plays: [2_600, 4_800],
+    cta: "check-draft",
+  });
+  const { shows, press, app, web, row } = STEPS[steps.step]!;
+  const screen = { ...steps, label: shows, press, row };
   return (
     <>
       <SteppedMonitor
         {...screen}
         className={styles.monitor}
         pictures={WEB}
-        press={press && { label: press.label, spot: press.web }}
+        spot={web}
         button={onMonitor}
       />
       <SteppedPhone
         {...screen}
         className={styles.phone}
         pictures={APP}
-        press={press && { label: press.label, spot: press.app }}
+        spot={app}
         button={onPhone}
       />
     </>

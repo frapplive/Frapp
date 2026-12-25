@@ -1,7 +1,7 @@
+import { memberOf } from "../building/chapter";
 import { PhonePicture } from "../building/phone-frame";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import { memberOf } from "./chapter";
 import { FrontDoor } from "./front-door";
 import styles from "./leaving-room.module.css";
 import { OnTheirFeet } from "./on-their-feet";

@@ -17,7 +17,8 @@
   margin-top: calc(54 * var(--pt));
 }
 
-.press {
+.press,
+.again {
   position: absolute;
   z-index: 4;
   /* Clear of the nav, and of its own ring. */
@@ -26,17 +27,37 @@
   border: 0;
   border-radius: 99px;
   background: none;
-  box-shadow: 0 0 0 2.5px var(--site-gold);
   cursor: pointer;
+}
+.press {
+  box-shadow: 0 0 0 2.5px var(--site-gold);
 }
 .press[data-row] {
   border-radius: 13px;
 }
+.again {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--color-text-muted);
+}
+.again:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--color-text);
+}
+.again svg {
+  width: 50%;
+  height: auto;
+}
 /* A finger needs more room than the button has in the picture. */
-.press::before {
+.press::before,
+.again::before {
   content: "";
   position: absolute;
   inset: -9px 0;
+}
+.again::before {
+  inset: -9px;
 }
 
 /* A monitor hides the top of its own stand. */
@@ -71,7 +92,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .pictures img {
-    transition: opacity 0.15s;
+    transition: opacity var(--fade, 0.15s);
   }
   .press::after {
     content: "";

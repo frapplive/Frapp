@@ -1,4 +1,5 @@
 import words from "../building/words.module.css";
+import buttons from "../site/button.module.css";
 import { HeroButtons } from "../site/start-link";
 import { WashField } from "../site/wash-field";
 import styles from "./front-steps.module.css";
@@ -16,7 +17,7 @@ export function FrontSteps({ startUrl }: { startUrl: string }) {
         <p className={`${words.say} ${styles.say}`}>
           Channels for the plans, and DMs for everything else.
         </p>
-        <div className={styles.buttons}>
+        <div className={`${buttons.pair} ${styles.buttons}`}>
           <HeroButtons startUrl={startUrl} />
         </div>
       </div>

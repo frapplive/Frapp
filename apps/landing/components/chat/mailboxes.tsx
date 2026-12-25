@@ -1,8 +1,9 @@
+import type { Name } from "../building/chapter";
+import { Conversation } from "../building/conversation";
 import { YOU } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import words from "../building/words.module.css";
-import { Conversation } from "./conversation";
 import styles from "./mailboxes.module.css";
 import messages from "./pictures/dm-messages.webp";
 import top from "./pictures/dm-top.webp";
@@ -11,7 +12,7 @@ import { MailboxPipe } from "./pipes";
 const PAPER = { white: "#fbf5ea", cream: "#efe2cf", tan: "#e4d3b6" };
 type Letter = readonly [x: number, tilt: number, paper: keyof typeof PAPER];
 /** A name, and what's in the box, from the back. */
-type Mailbox = readonly [name: string, ...Letter[]];
+type Mailbox = readonly [name: Name | typeof YOU, ...Letter[]];
 
 const LEFT: readonly Mailbox[] = [
   ["Andre", [14, 1, "cream"], [8, -9, "cream"]],

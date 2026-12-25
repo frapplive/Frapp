@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { Conversation } from "../building/conversation";
 import { NARROW } from "../building/measured";
 import { YOU } from "../building/people";
 import { useSeen, useSequence } from "../scenes/motion";
-import { Conversation } from "./conversation";
 import messages from "./pictures/general-messages.webp";
 import top from "./pictures/general-top.webp";
 import styles from "./porch.module.css";

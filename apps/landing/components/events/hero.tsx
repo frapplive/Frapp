@@ -28,7 +28,9 @@ export function Hero({ startUrl }: { startUrl: string }) {
         <div className={styles.text}>
           <h1 id="events-title">Every event in one calendar</h1>
           <p className={words.say}>Tasks and birthdays are on it too.</p>
-          <div className={`${buttons.pair} ${styles.buttons}`}>
+          <div
+            className={`${buttons.pair} ${buttons.stacked} ${styles.buttons}`}
+          >
             <HeroButtons startUrl={startUrl} />
           </div>
         </div>
