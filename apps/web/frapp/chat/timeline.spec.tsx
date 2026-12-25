@@ -158,6 +158,7 @@ function draw(
       mark={MARK}
       onMarkRead={vi.fn()}
       hasOlder={false}
+      olderFillsIn={false}
       olderMayHoldCursor={false}
       isLoadingOlder={false}
       olderError={false}
@@ -339,6 +340,13 @@ describe("where Timeline's messages rest (#9180)", () => {
     act(() => resized());
     expect(scrolled()).toBe(400);
     size.list = 600;
+  });
+
+  it("rests a long one on the composer while its older messages are still to fill in", () => {
+    size.rows = 180;
+    draw(said(3), { mark: null, hasOlder: true, olderFillsIn: true });
+    expect(list().className).toMatch(/justify-end/);
+    expect(list().className).toMatch(/min-h-full/);
   });
 
   it("opens a long conversation at its newest", () => {
@@ -736,6 +744,7 @@ describe("reply quotes", () => {
         mark={null}
         onMarkRead={vi.fn()}
         hasOlder={false}
+        olderFillsIn={false}
         olderMayHoldCursor={false}
         isLoadingOlder={false}
         olderError={false}

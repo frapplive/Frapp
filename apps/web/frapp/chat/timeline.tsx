@@ -72,6 +72,7 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderFillsIn,
   olderMayHoldCursor,
   isLoadingOlder,
   olderError,
@@ -105,6 +106,11 @@ export function Timeline({
   onMarkRead: () => void;
   /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * A long conversation whose rows may not fill the pane until older ones are
+   * read (`olderFillsIn`): it rests on the composer, never at the top.
+   */
+  olderFillsIn: boolean;
   /**
    * Older history may hold the read cursor, for the "New" line alone: false
    * once the loaded window reaches back past it (`loadedReachesCursor`),
@@ -533,7 +539,10 @@ export function Timeline({
         <div
           role="list"
           aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
-          className="fr:flex fr:flex-col fr:pt-4 fr:pb-1"
+          className={cn(
+            "fr:flex fr:flex-col fr:pt-4 fr:pb-1",
+            olderFillsIn && "fr:min-h-full fr:justify-end",
+          )}
         >
           {olderError ? (
             <div className="fr:flex fr:items-center fr:justify-center fr:gap-3 fr:py-3 fr:text-meta fr:text-text-muted">

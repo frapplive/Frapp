@@ -13,6 +13,8 @@ import {
   FlatList,
   Platform,
   Pressable,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   ScrollView,
   type ScrollViewProps,
   StyleSheet,
@@ -59,6 +61,7 @@ import {
   size,
   space,
   text,
+  timing,
 } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
@@ -99,7 +102,8 @@ const MAINTAIN_POSITION = {
  * space under them changes: the keyboard, a photo, the composer. It is given
  * to the scroll view alone (`renderShortScroll`), since the list counts from
  * its rows. Never left off instead: iOS compares the held view with where it
- * last saw it, so turning it on again would jump.
+ * last saw it, so turning it on again would jump. The composer's room is
+ * inside the foot for the same reason, in a long conversation too.
  */
 const HOLD_FOOT = { minIndexForVisible: 0 } as const;
 
@@ -156,6 +160,7 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderFillsIn,
   olderMayHoldCursor,
   isLoadingOlder,
   olderError,
@@ -168,6 +173,7 @@ export function Timeline({
   movedIn,
   onVisibleMessages,
   dayHidden = false,
+  noticeRoom = 0,
   albumOffer = null,
   typing = null,
   inFront,
@@ -186,6 +192,11 @@ export function Timeline({
   onMarkRead: () => void;
   /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * A long conversation whose rows may not fill the screen until older ones
+   * are read (`olderFillsIn`): it rests over the composer, never at the top.
+   */
+  olderFillsIn: boolean;
   /**
    * Older history may hold the read cursor, for the "New" line alone: false
    * once the loaded window reaches back past it (`loadedReachesCursor`),
@@ -231,6 +242,11 @@ export function Timeline({
    * line, the block list's): the floating day gives way to it.
    */
   dayHidden?: boolean;
+  /**
+   * How tall a notice that stays over the top of the messages is: the first
+   * message starts under it, since a short conversation can't scroll clear.
+   */
+  noticeRoom?: number;
   /**
    * The album offer under a burst of the viewer's own photos (#6892): drawn
    * under the row whose message id is `anchorId`, and no other.
@@ -287,15 +303,37 @@ export function Timeline({
     list: 0,
     foot: 0,
     head: 0,
+    content: 0,
     rows: new Map<string, number>(),
   });
+  // Rows that all fit have one place to be. iOS can leave them scrolled past
+  // it as the keyboard or a message's sheet closes, since it holds a row and
+  // never checks the list's end, so once the sizes rest they are brought back.
+  const offsetRef = useRef(0);
+  const draggingRef = useRef(false);
+  const heldRef = useRef(false);
+  const settling = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bringBack = useRef(() => {});
+  const settle = useCallback(() => {
+    if (settling.current) clearTimeout(settling.current);
+    settling.current = setTimeout(
+      () => bringBack.current(),
+      timing.chatFitsAgain,
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      if (settling.current) clearTimeout(settling.current);
+    },
+    [],
+  );
   // Few enough rows that they may not fill the screen. They are all drawn in
   // the first pass, so a full conversation never rests at the top for a
   // moment while the rest of its rows draw; a longer one takes no part in
   // any of this.
   const { height: windowHeight } = useWindowDimensions();
   const mostShort = Math.ceil(windowHeight / SHORTEST_ROW);
-  const mayBeShort = items.length <= mostShort;
+  const mayBeShort = items.length <= mostShort && !olderFillsIn;
   // Whether the rows are taller than the screen, keyboard or not, once this
   // conversation's have been measured.
   const [measured, setMeasured] = useState({ channelId: "", tall: false });
@@ -303,15 +341,27 @@ export function Timeline({
   const short = mayBeShort && !(isMeasured && measured.tall);
   const onContentSizeChange = useCallback(
     (_width: number, height: number) => {
-      const tall = height > windowHeight;
+      drawn.current.content = height;
+      settle();
+      // A point more: Android measures in 32-bit numbers, and content as
+      // tall as the list reads a hair over the window's own height.
+      const tall = height > windowHeight + 1;
       setMeasured((was) =>
         was.channelId === channelId && was.tall === tall
           ? was
           : { channelId, tall },
       );
     },
-    [windowHeight, channelId],
+    [windowHeight, channelId, settle],
   );
+  // The reader is up the messages, so their place is held as in a long one:
+  // the keyboard can leave a short conversation enough to scroll.
+  const [awayIn, setAwayIn] = useState<string | null>(null);
+  const holdsFoot = short && awayIn !== channelId;
+  const noticeRef = useRef(noticeRoom);
+  useEffect(() => {
+    noticeRef.current = noticeRoom;
+  }, [noticeRoom]);
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
@@ -328,7 +378,8 @@ export function Timeline({
     // Every row in sight: there is nowhere to scroll, and iOS would take the
     // list past its end if asked.
     const { top, bottom } = chromeRef.current;
-    let whole: number | null = bottom + foot + head + space[2] + top;
+    let whole: number | null =
+      bottom + foot + head + space[2] + top + noticeRef.current;
     for (let at = 0; at < drawnItems.length && whole !== null; at += 1) {
       const each = lengthOf(at);
       whole = each == null || whole > list ? null : whole + each;
@@ -516,6 +567,19 @@ export function Timeline({
 
   // The held message, kept above its sheet (#6990).
   const heldId = kit.heldId ?? null;
+  useEffect(() => {
+    heldRef.current = heldId !== null;
+    if (heldId === null) settle();
+  }, [heldId, settle]);
+  useEffect(() => {
+    bringBack.current = () => {
+      const { list, content } = drawn.current;
+      if (draggingRef.current || heldRef.current) return;
+      if (list <= 0 || content <= 0 || content > list + 1) return;
+      if (Math.abs(offsetRef.current) <= 1) return;
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    };
+  }, [listRef]);
   const { wrap, heldRow, room } = useHeldInView(
     heldId,
     jumpToMessage,
@@ -527,10 +591,16 @@ export function Timeline({
   // the time.
   const rowViews = useRef(new Map<string, View>());
   const movedAt = useRef(-Infinity);
-  const onScroll = useCallback(() => {
-    movedAt.current = performance.now();
-    moved();
-  }, [moved]);
+  const onScroll = useCallback(
+    ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      movedAt.current = performance.now();
+      moved();
+      const { y } = nativeEvent.contentOffset;
+      offsetRef.current = y;
+      setAwayIn(y > FOLLOW_ARRIVALS_WITHIN ? channelId : null);
+    },
+    [moved, channelId],
+  );
   const { setList } = checks;
   useImperativeHandle(
     setList,
@@ -686,6 +756,7 @@ export function Timeline({
   const keyboardDrag = useKeyboardDrag();
   const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
+    draggingRef.current = true;
     take();
     checks.letGo();
     keyboardDragBegins();
@@ -702,6 +773,7 @@ export function Timeline({
   ]);
   const { onScrollEndDrag: keyboardDragEnds } = keyboardDrag;
   const onScrollEndDrag = useCallback(() => {
+    draggingRef.current = false;
     letGoOfList();
     keyboardDragEnds();
   }, [letGoOfList, keyboardDragEnds]);
@@ -786,15 +858,13 @@ export function Timeline({
                 ) : null}
               </View>
             }
-            // The composer's room goes with the free space, so a taller
-            // composer doesn't move the foot's start either.
-            ListHeaderComponentStyle={
-              mayBeShort
-                ? [styles.takesFreeSpace, { paddingBottom: chrome.bottom }]
-                : undefined
-            }
+            ListHeaderComponentStyle={[
+              mayBeShort && styles.takesFreeSpace,
+              { paddingBottom: chrome.bottom },
+            ]}
             onLayout={(event) => {
               drawn.current.list = event.nativeEvent.layout.height;
+              settle();
               placeAgain();
             }}
             onEndReached={onEndReached}
@@ -806,9 +876,9 @@ export function Timeline({
             initialNumToRender={mayBeShort ? mostShort : undefined}
             onContentSizeChange={onContentSizeChange}
             maintainVisibleContentPosition={
-              short ? undefined : MAINTAIN_POSITION
+              holdsFoot ? undefined : MAINTAIN_POSITION
             }
-            renderScrollComponent={short ? renderShortScroll : undefined}
+            renderScrollComponent={holdsFoot ? renderShortScroll : undefined}
             viewabilityConfigCallbackPairs={viewabilityPairs}
             keyboardShouldPersistTaps="handled"
             // A drag down the messages takes the keyboard with it, as in
@@ -817,13 +887,12 @@ export function Timeline({
             // however far the member scrolled (#8028).
             keyboardDismissMode={keyboardDismissFor(Platform.OS)}
             indicatorStyle={scrollbar.indicatorOnPhone}
-            // Flipped, as the list is: its top is the foot, the composer's.
+            // Flipped, as the list is: its bottom is the top of the screen.
             contentContainerStyle={[
               styles.content,
               mayBeShort && styles.takesFreeSpace,
               {
-                paddingTop: mayBeShort ? 0 : chrome.bottom,
-                paddingBottom: space[2] + chrome.top,
+                paddingBottom: space[2] + chrome.top + noticeRoom,
               },
             ]}
             scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
@@ -1001,9 +1070,9 @@ function NewPill({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // The inverted list's content is flipped: its top padding is the foot,
-  // which the composer's room fills (`composerAnatomy.above`, #7626, and the
-  // floating foot, #7834); the head adds the header's room to this.
+  // The inverted list's content is flipped: this is its head, which the
+  // header's room is added to. The composer's room (`composerAnatomy.above`,
+  // #7626, and the floating foot, #7834) is under the list's foot.
   content: { paddingBottom: space[2] },
   // The content fills the list, and the list's foot fills the content.
   takesFreeSpace: { flexGrow: 1 },

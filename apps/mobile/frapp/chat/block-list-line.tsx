@@ -29,6 +29,7 @@ export function BlockListLine({
   isRetrying,
   isPaused,
   hidden,
+  onHeight,
 }: {
   status: BlockListStatus;
   heldCount: number;
@@ -37,6 +38,11 @@ export function BlockListLine({
   isPaused: boolean;
   /** Another line holds the top of the messages. */
   hidden: boolean;
+  /**
+   * Told how much of the messages' top it takes, the gap over it included. It
+   * stays until the list loads, so they start under it, as on web.
+   */
+  onHeight: (height: number) => void;
 }) {
   const chrome = useConversationRoom();
   const notice = hidden ? null : blockListNotice(status, heldCount);
@@ -49,6 +55,10 @@ export function BlockListLine({
     <View
       pointerEvents="box-none"
       style={[styles.place, { top: chrome.top + space[2] }]}
+      onLayout={({ nativeEvent }) =>
+        onHeight(space[2] + nativeEvent.layout.height)
+      }
+      testID="block-list-line"
     >
       <View style={styles.line}>
         <Symbol name="problem" size="small" tint={color.warn} />

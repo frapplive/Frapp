@@ -22,6 +22,7 @@ import {
 import { stageForward } from "@repo/chat-core/staged-forward";
 import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { olderFillsIn } from "@repo/chat-core/history";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useAskPostStage,
@@ -914,6 +915,10 @@ export function Conversation({
                   mark={mark}
                   onMarkRead={markRead}
                   hasOlder={chat.hasOlder}
+                  olderFillsIn={olderFillsIn(
+                    chat.hasOlder,
+                    chat.messages.length,
+                  )}
                   // A window whose read messages were all deleted since still holds
                   // the cursor: the "New" line never pages history for it (today's
                   // guard). Scrolling up still pages on.

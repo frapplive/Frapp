@@ -16,6 +16,7 @@ import {
 } from "expo-router/react-navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import { olderFillsIn } from "@repo/chat-core/history";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -682,6 +683,7 @@ function Conversation({
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
+  const [blockLineHeight, setBlockLineHeight] = useState(0);
   const replyTo = allowsReplies ? replyStarts : null;
   const kit = useMemo<RowKit>(
     () => ({
@@ -900,6 +902,7 @@ function Conversation({
               // loaded message: a deleted one isn't drawn, but it still proves the
               // window reaches back that far.
               hasOlder={chat.hasOlder}
+              olderFillsIn={olderFillsIn(chat.hasOlder, chat.messages.length)}
               olderMayHoldCursor={
                 chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
               }
@@ -918,6 +921,7 @@ function Conversation({
                 blockNotice !== null ||
                 (important.total > 0 && important.next !== null)
               }
+              noticeRoom={blockLineShown ? blockLineHeight : 0}
               albumOffer={album.offer}
               typing={typing}
               inFront={focused}
@@ -1034,6 +1038,7 @@ function Conversation({
           isRetrying={blockList.isRetrying}
           isPaused={blockList.isPaused}
           hidden={jumping.notice !== null}
+          onHeight={setBlockLineHeight}
         />
         <ImportantLine
           strip={important}

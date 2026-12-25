@@ -928,6 +928,11 @@ const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
 };
 
 let sequence = 0;
+/** What a list says of where it is, as it scrolls. */
+const scrolledTo = (y: number) => ({
+  nativeEvent: { contentOffset: { x: 0, y } },
+});
+
 function message(
   sender: string,
   content: string,
@@ -1477,7 +1482,7 @@ describe("a channel on the phone", () => {
 
     it("holds the reader's place from the moment it is taller than the screen, and the foot again once it isn't", async () => {
       await draw();
-      await measures(SCREEN + 1);
+      await measures(SCREEN + 2);
       expect(holds()).toEqual(NEWEST);
       expect(timeline().props.renderScrollComponent).toBeUndefined();
       await measures(SCREEN);
@@ -1490,7 +1495,127 @@ describe("a channel on the phone", () => {
       expect(atTop()).toBe(false);
       expect(timeline().props.initialNumToRender).toBeUndefined();
       expect(holds()).toEqual(NEWEST);
-      expect(timeline().props.ListHeaderComponentStyle).toBeUndefined();
+      const room = async () => {
+        const foot = tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.testID === "conversation-foot",
+        )[0]!;
+        await act(async () =>
+          foot.props.onLayout({ nativeEvent: { layout: { height: 90 } } }),
+        );
+        return (
+          flatStyle(timeline().props.ListHeaderComponentStyle) as {
+            paddingBottom?: number;
+          }
+        ).paddingBottom;
+      };
+      // The composer's room is where a short one's is: a page landing over a
+      // few messages never moves the foot that is held.
+      expect(await room()).toBe(90);
+      expect(
+        (
+          flatStyle(timeline().props.contentContainerStyle) as {
+            paddingTop?: number;
+          }
+        ).paddingTop,
+      ).toBeUndefined();
+    });
+
+    it("isn't taken for tall where Android's number is a hair over the window's", async () => {
+      state.chat = { ...state.chat, hasOlder: true };
+      await draw();
+      await measures(SCREEN + 0.00002);
+      expect(holds()).toEqual(FOOT);
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(1);
+    });
+
+    it("rests over the composer while a long one's older messages are still to fill in", async () => {
+      // A whole kept page, most of it deleted, with more to read.
+      state.hideDeleted = true;
+      state.chat = {
+        ...state.chat,
+        hasOlder: true,
+        messages: many(40).map((each, at) =>
+          at < 36 ? { ...each, is_deleted: true } : each,
+        ),
+      };
+      await draw();
+      expect(atTop()).toBe(false);
+      expect(holds()).toEqual(NEWEST);
+    });
+
+    it("holds a reader's place once they are up the messages, with the keyboard open", async () => {
+      await draw();
+      await act(async () =>
+        timeline().props.onScroll(scrolledTo(FOLLOW_ARRIVALS_WITHIN + 1)),
+      );
+      expect(holds()).toEqual(NEWEST);
+      await act(async () => timeline().props.onScroll(scrolledTo(0)));
+      expect(holds()).toEqual(FOOT);
+    });
+
+    it("starts under the block list's notice, which stays", async () => {
+      state.blockList = { ...state.blockList, status: "unavailable" };
+      await draw();
+      const headRoom = () =>
+        (
+          flatStyle(timeline().props.contentContainerStyle) as {
+            paddingBottom: number;
+          }
+        ).paddingBottom;
+      const before = headRoom();
+      const notice = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "block-list-line",
+      )[0]!;
+      await act(async () =>
+        notice.props.onLayout({ nativeEvent: { layout: { height: 70 } } }),
+      );
+      expect(headRoom()).toBe(before + space[2] + 70);
+    });
+
+    it("is brought back when closing the keyboard leaves it scrolled past its end, never from under a finger", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const offsets: number[] = [];
+        await act(async () => {
+          tree = create(
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>,
+            {
+              createNodeMock: () => ({
+                focus: vi.fn(),
+                scrollToIndex: vi.fn(),
+                scrollToOffset: ({ offset }: { offset: number }) =>
+                  offsets.push(offset),
+              }),
+            },
+          );
+        });
+        const closes = (list: number, content: number) =>
+          act(async () => {
+            timeline().props.onLayout({
+              nativeEvent: { layout: { height: list } },
+            });
+            timeline().props.onContentSizeChange(402, content);
+            timeline().props.onScroll(scrolledTo(174));
+            vi.advanceTimersByTime(200);
+          });
+        // It overflows what the keyboard leaves: where they are is theirs.
+        await closes(500, 700);
+        expect(offsets).toEqual([]);
+        await act(async () => timeline().props.onScrollBeginDrag());
+        await closes(SCREEN, SCREEN);
+        expect(offsets).toEqual([]);
+        await act(async () => timeline().props.onScrollEndDrag());
+        await closes(SCREEN, SCREEN);
+        expect(offsets).toEqual([0]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("asks for older messages a page at a time until it fills", async () => {
@@ -4529,7 +4654,7 @@ describe("a channel on the phone", () => {
     const drag = () =>
       act(() => {
         list().onScrollBeginDrag();
-        list().onScroll();
+        list().onScroll(scrolledTo(0));
         list().onScrollEndDrag();
       });
     const floating = () =>
@@ -4547,7 +4672,7 @@ describe("a channel on the phone", () => {
       report([first!], []);
       // At rest it would lie over the message under it (#9021), and a list
       // making room for a new message is no scroll of the member's.
-      act(() => list().onScroll());
+      act(() => list().onScroll(scrolledTo(0)));
       expect(floating()).toHaveLength(0);
       drag();
       expect(floating()).toHaveLength(1);
