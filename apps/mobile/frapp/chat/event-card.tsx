@@ -2,15 +2,10 @@ import { StyleSheet, Text, View } from "react-native";
 import type { EventPayload } from "@repo/chat-core/cards";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, radius, space, text } from "../theme";
 import { Face } from "../ui/face";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
 
@@ -30,7 +25,7 @@ export function EventCard({
 }) {
   const event = useChatEventCard(payload, kit.nameOf);
   return (
-    <CardShell stripe={event.stripe}>
+    <ChatCard stripe={event.stripe}>
       <CardType>{event.type}</CardType>
       <CardTitle text={event.name} />
       {event.facts ? <CardLine>{event.facts}</CardLine> : null}
@@ -70,7 +65,7 @@ export function EventCard({
           />
         </View>
       )}
-    </CardShell>
+    </ChatCard>
   );
 }
 

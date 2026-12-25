@@ -3,14 +3,9 @@
 import { sharedRecordShown, useRecordMention } from "@repo/hooks";
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { COMPOSER_CARD_WORDS, documentWebHref } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { S } from "../ui/symbol";
 
 /**
@@ -28,7 +23,7 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
   const ok = shown.state === "ok";
   const Mark = shown.state === "hidden" ? S.lock : S.document;
   return (
-    <CardShell>
+    <ChatCard>
       <div
         data-document-card={shown.state}
         className="fr:flex fr:items-start fr:gap-2.5"
@@ -67,6 +62,6 @@ export function DocumentCard({ payload }: { payload: SharedRecordPayload }) {
           </div>
         ) : null}
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }

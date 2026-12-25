@@ -29,6 +29,7 @@
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/theme": "^0.0.0",
+    "@repo/ui": "*",
     "@repo/validation": "*",
     "@sentry/react-native": "^8.40.2",
     "@stripe/stripe-react-native": "0.77.0",

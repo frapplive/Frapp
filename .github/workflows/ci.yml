@@ -332,6 +332,7 @@ jobs:
               - '!packages/chat-core/**'
               - '!packages/hooks/**'
               - '!packages/theme/**'
+              - '!packages/ui/**'
             outside_docs:
               - '**'
               - '!docs/**'
@@ -518,6 +519,10 @@ jobs:
       # Compares every token value with spec/ui/design-system/foundations.md (#1144).
       - name: Theme package tests
         run: npm run test -w @repo/theme
+
+      # The components both apps draw: each look on web and the phone, every state, and the generated CSS.
+      - name: Shared component package tests
+        run: npm run test -w @repo/ui
 
       # The house web and the phone sign in at: where you stand, the walk between, and what a slow phone gets.
       - name: House drawing package tests

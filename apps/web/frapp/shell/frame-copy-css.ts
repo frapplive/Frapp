@@ -4,16 +4,19 @@ import {
   FRAME_ROW_ATTRIBUTE,
 } from "@/lib/shell-cache/frame-copy";
 import { shapeCss } from "../shape";
-import { FRAME_ROWS } from "./sidebar-look";
+import { COUNCIL_ROWS, FRAME_ROWS } from "./sidebar-look";
 
 const FRAME = `[${FRAME_ATTRIBUTE}]`;
 const row = (key: string) => `${FRAME} [${FRAME_ROW_ATTRIBUTE}="${key}"]`;
 
 /**
- * The frame everyone gets before this browser has kept a copy: Chapters is
- * a council's alone, so it is drawn only when the copy says so.
+ * The frame everyone gets before this browser has kept a copy, or with one
+ * an older build kept, which doesn't name the rows added since: a council's
+ * own rows are drawn only when the copy says so.
  */
-export const FRAME_DEFAULT_CSS = `[${FRAME_ROW_ATTRIBUTE}="chapters"]{display:none}`;
+export const FRAME_DEFAULT_CSS = `${COUNCIL_ROWS.map(
+  ({ key }) => `[${FRAME_ROW_ATTRIBUTE}="${key}"]`,
+).join(",")}{display:none}`;
 
 /** The frame as this member's shell looks: what `keepFrameCopy` keeps. */
 export function frameCopyCss({

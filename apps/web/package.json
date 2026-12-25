@@ -35,6 +35,7 @@
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/theme": "*",
+    "@repo/ui": "*",
     "@repo/validation": "*",
     "@sentry/nextjs": "^11.28.0",
     "@supabase/ssr": "^0.12.7",

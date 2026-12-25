@@ -347,10 +347,12 @@ export function newCountLabel(count: number): string {
  * shell reads the ones it also says (#6671).
  */
 
-/** The gate in front of every page, when a read it depends on fails. */
+/** The gate in front of every page, when a read it depends on fails or drags. */
 export const APP_GATE_WORDS = {
   failedLabel: "Frapp",
   failedTitle: "Frapp didn't load",
+  slowTitle: "Still loading",
+  slowLine: "Slow connection.",
 } as const;
 
 /**

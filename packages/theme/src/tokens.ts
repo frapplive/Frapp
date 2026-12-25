@@ -1440,6 +1440,8 @@ export const timing = {
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */
   searchSlow: 6000,
+  /** The web: how long Frapp may take to open before its frame says so. */
+  startSlow: 10_000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).

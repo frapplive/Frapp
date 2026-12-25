@@ -8,7 +8,7 @@ The old text is in Git history at `d12b766`.
 ## Where the new tree lives
 
 - Web: `apps/web/frapp/` holds the components and the shell, and pages go in `apps/web/app/(frapp)/(shell)/`. Phone: `apps/mobile/frapp/`, with pages in `apps/mobile/app/(app)/` and signed-out screens in `app/(auth)/`.
-- The kit is `frapp/ui/` in each app. Every colour and size comes from `packages/theme/src/tokens.ts`, and neither app writes its own.
+- The kit is `frapp/ui/` in each app, and `packages/ui` for each component that has moved to one home for both ([`packages/ui/README.md`](../../packages/ui/README.md)). Every colour and size comes from `packages/theme/src/tokens.ts`, and neither app writes its own.
 - A new web page also gets a line in `SHELL_PAGES` (`frapp/shell/pages.ts`). A new phone screen gets one in `frapp/shell/places.ts`.
 - On web, a page that someone with no account or no chapter must open goes in `(standalone)`, `(open)`, `(public)` or `(handoff)`, never in `(shell)`, because the shell's gate sends that person away.
 - An old address that should still work gets a line in its app's flip map (`frapp/flip-map.js` on web, `frapp/flip-map.ts` on the phone), because sent links, old notifications and bookmarks still name it.
@@ -24,7 +24,7 @@ The old text is in Git history at `d12b766`.
 ### The new tree's gate
 
 - No page of the shell draws until `resolveAppGate` (`@repo/hooks`) has every answer it needs (`AppGateVerdict` lists them), such as a chapter, the current Terms, a role that grants something and a finished welcome. Drawing earlier would flash member data at someone who may not have it. The one exception is what this device kept for a member it let in last time ([`caching.md` § Shell cache](resilience/caching.md#shell-cache)).
-- While it waits with nothing kept, web draws the app's empty frame (`AppFrame`): the window, the sidebar's places as working links, and the page's own loading shape. The server sends one frame to everyone with the page, so a slow laptop never opens to a blank window, and it holds nothing about the account. Which places the member has, the chapter's colour and the member's density come from this browser's copy of the last visit (`lib/shell-cache/frame-copy.ts`), dropped on sign-out and on a change of account or chapter.
+- While it waits with nothing kept, web draws the app's empty frame (`AppFrame`): the window, the sidebar's places as working links, and the page's own loading shape. The server sends one frame to everyone with the page, so a slow laptop never opens to a blank window, and it holds nothing about the account. Which places the member has, the chapter's colour and the member's density come from this browser's copy of the last visit (`lib/shell-cache/frame-copy.ts`), dropped on sign-out and on a change of account or chapter. A slow or failed start is said inside that frame ([`connection-state.md` § Starting on a bad network](resilience/connection-state.md#starting-on-a-bad-network)).
 - An invite's page sits outside the gate, because it shows the chapter before sign-in.
 - Starting a chapter also sits outside it, because that makes the account a member halfway through its own steps.
 
@@ -33,14 +33,14 @@ The old text is in Git history at `d12b766`.
 The new tree never imports old UI and draws only from its own tokens, so the sweep can delete the old code whole.
 Two CI checks hold the imports and one holds the tokens and CSS. None of them applies outside the new tree.
 
-- When a new screen needs something from behind the fence, move it into the new tree, or into a shared package if it is data or logic. Don't open the fence for it.
+- When a new screen needs something from behind the fence, move it into the new tree, into `packages/ui` if both apps draw it, or into another shared package if it is data or logic. Don't open the fence for it.
 - Only a spec is exempt, by its filename. A `*.config.ts` or a test helper in the new tree is checked, because a shipped file can import it.
 
 ### Imports
 
 - What is checked, fenced and open is listed in `scripts/ui-fence.cjs`. Web's `lib/` is fenced whole, but for the modules named one by one in `scripts/web-plumbing-modules.cjs`.
 - A module crosses only by being added to those lists by name. Never open a folder or a pattern, because a later file in it would cross unseen.
-- A shared package says who or what a thing is, and each app paints it from its own tokens. A package that reads the old theme fails every new screen that leads to it.
+- `packages/ui` holds the components both apps draw, on the same tokens ([its README](../../packages/ui/README.md)). Any other shared package says who or what a thing is, and each app paints it. A package that reads the old theme fails every new screen that leads to it.
 
 **Not caught:**
 
@@ -60,7 +60,7 @@ Two CI checks hold the imports and one holds the tokens and CSS. None of them ap
 
 ### CSS
 
-- The new tree has one stylesheet, `apps/web/frapp/frapp.css`, and it only sets up Tailwind. The class check reads its list of known classes from that file, so one stray line there could switch the check off.
+- The new tree has one stylesheet, `apps/web/frapp/frapp.css`, and it only sets up Tailwind and brings in the rules generated for `packages/ui`. The class check reads its list of known classes from that file, so one stray line there could switch the check off.
 
 ## How the flip moves routes
 

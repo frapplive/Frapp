@@ -6,17 +6,9 @@ import {
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
+import { ChatCardStripe } from "@repo/ui/phone/chat-card";
 import { COMPOSER_CARD_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
-import {
-  color,
-  elevation,
-  eventTypeColor,
-  opacity,
-  radius,
-  size,
-  space,
-  text,
-} from "../theme";
+import { color, elevation, opacity, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { ChoiceMark } from "../ui/choice-mark";
@@ -76,19 +68,7 @@ export function WaitingCard({
         onPress={onEdit}
         style={[styles.body, stripe ? styles.striped : null]}
       >
-        {stripe ? (
-          <View
-            style={[
-              styles.stripe,
-              {
-                backgroundColor:
-                  stripe === "plain"
-                    ? color.lineStrong
-                    : eventTypeColor[stripe],
-              },
-            ]}
-          />
-        ) : null}
+        {stripe ? <ChatCardStripe stripe={stripe} /> : null}
         <View style={styles.face}>
           {face.mark ? (
             <Symbol name={face.mark} tint={color.textMuted} />
@@ -176,14 +156,6 @@ const styles = StyleSheet.create({
     paddingRight: BUTTONS,
   },
   striped: { paddingLeft: space[6] },
-  stripe: {
-    position: "absolute",
-    top: space[3],
-    bottom: space[3],
-    left: space[2],
-    width: space[1],
-    borderRadius: radius.bar,
-  },
   face: { flexDirection: "row", gap: space[2.5] },
   words: { flex: 1, minWidth: 0 },
   type: { ...text("small", "semibold"), color: color.textMuted },

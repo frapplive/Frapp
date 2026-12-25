@@ -119,6 +119,8 @@ let testAdapter: PostHogAdapter | null = null;
 let liveAdapter: PostHogAdapter | null = null;
 let liveInitialized = false;
 let optedOut = false;
+/** What `whenCaptureOpens` was handed before the chapter's answer. */
+let waiting: (() => void)[] = [];
 
 export function bindPostHogAdapterForTests(
   adapter: PostHogAdapter | null,
@@ -127,6 +129,7 @@ export function bindPostHogAdapterForTests(
   liveInitialized = false;
   liveAdapter = null;
   optedOut = false;
+  waiting = [];
 }
 
 /**
@@ -161,13 +164,26 @@ export function isAnalyticsCaptureOptedOut(): boolean {
 export function applyAnalyticsOptOut(next: boolean): void {
   optedOut = next;
   const adapter = currentAdapter();
-  if (!adapter) return;
   if (next) {
-    adapter.optOutCapturing();
-    adapter.stopSessionRecording();
+    adapter?.optOutCapturing();
+    adapter?.stopSessionRecording();
     return;
   }
-  adapter.optInCapturing();
+  adapter?.optInCapturing();
+  const due = waiting;
+  waiting = [];
+  for (const send of due) send();
+}
+
+/**
+ * Runs `send` once an event can be sent: now, or when the chapter's answer
+ * opts in. An event sent before that answer is dropped, so one that is known
+ * at the app's first moment waits here. It never runs for a chapter that
+ * opted out.
+ */
+export function whenCaptureOpens(send: () => void): void {
+  if (optedOut) waiting.push(send);
+  else send();
 }
 
 /**
