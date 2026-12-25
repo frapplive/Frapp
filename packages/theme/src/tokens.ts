@@ -1398,11 +1398,17 @@ export type CurveToken = keyof typeof curve;
 
 /**
  * How the missing piece of an empty place's picture arrives (`EmptyPlace`,
- * #9088): from `rise` above its place and `from` of its size, `wait` ms after
- * the screen opens, over the signature beat on the `pop` curve. Each picture
- * does it once while the app is open, then it is a still picture.
+ * #9088): over the signature beat on the `pop` curve. Each picture does it
+ * once while the app is open, then it is a still picture.
  */
-export const emptyPiece = { rise: space[6], from: 0.7, wait: 250 } as const;
+export const emptyPiece = {
+  /** How far above its place it starts, in px on web, points on the phone. */
+  rise: space[6],
+  /** How much of its size it starts at. */
+  from: 0.7,
+  /** How long after the screen opens it starts, in ms. */
+  wait: 250,
+} as const;
 
 /**
  * Waits that are not motion: how long something stays, or how long the app
@@ -1704,6 +1710,7 @@ export const tokens = {
   float,
   scrollbar,
   typingDots,
+  emptyPiece,
 } as const;
 
 export type Tokens = typeof tokens;
