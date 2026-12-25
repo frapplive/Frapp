@@ -618,7 +618,7 @@ export function checkDeletionSanity({ manifest, tombstone, listedByBucket = null
       `(${Math.round(ratio * 100)}%). That is more likely a short listing than a real ` +
       `mass deletion. Nothing has been changed offsite. If the deletion is genuine, ` +
       `re-run with STORAGE_BACKUP_ALLOW_MASS_DELETE=true (the Nightly Backup ` +
-      `storage_allow_mass_delete input, set to this environment).`,
+      `storage_allow_mass_delete input).`,
   });
 
   if (live === 0 || deleting === 0) return { ok: true, live, deleting, ratio: 0, turnover };
@@ -677,8 +677,7 @@ export function assertManifestDestination({ manifest, expected, allowNewDestinat
   const remedy = readOnly
     ? "Check BACKUP_S3_BUCKET and --prefix; the nightly backup refuses this destination the same way."
     : "Nothing has been written. If the destination is new or moved on purpose, re-run with " +
-      "STORAGE_BACKUP_NEW_DESTINATION=true (the Nightly Backup storage_new_destination input, set to this " +
-      "environment).";
+      "STORAGE_BACKUP_NEW_DESTINATION=true (the Nightly Backup storage_new_destination input).";
   if (manifest === null || manifest === undefined) {
     throw new Error(
       `No manifest at ${expected.prefix}/manifest.json in the configured bucket. On a mirror that has ` +
