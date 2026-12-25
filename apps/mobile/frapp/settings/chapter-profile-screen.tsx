@@ -74,13 +74,9 @@ export function ChapterProfilePageScreen({
   if (opened) {
     return (
       <Screen
-        header={
-          <Header
-            lead="back"
-            backTo={WORDS.title}
-            title={CHAPTER_PROFILE_VIEW_TITLES[opened]}
-          />
-        }
+        bar={{ backTo: WORDS.title }}
+
+        header={<Header title={CHAPTER_PROFILE_VIEW_TITLES[opened]} />}
       >
         <View style={styles.groups}>
           <ViewBody view={opened} settings={settings} />
@@ -90,13 +86,9 @@ export function ChapterProfilePageScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={WORDS.title} />}
     >
       <Overview settings={settings} />
     </Screen>

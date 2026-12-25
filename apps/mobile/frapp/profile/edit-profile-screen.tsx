@@ -20,7 +20,6 @@ import {
   USER_COMPANY_MAX_LENGTH,
 } from "@repo/validation";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { AboutMark } from "../ui/about-mark";
@@ -47,11 +46,15 @@ const SAVE_FAILED = "edit-profile-screen: not saved";
  * "Draft restored · Discard", rebased over a profile that changed meanwhile.
  */
 export function EditProfileScreen({ focus }: { focus: string | null }) {
+  const router = useRouter();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
   if (!profile) {
     return (
-      <Screen header={<Header lead="close" title={WORDS.editTitle} />}>
+      <Screen
+        bar={{ onCancel: () => router.back() }}
+        header={<Header title={WORDS.editTitle} />}
+      >
         <Skeleton label={WORDS.loading}>
           <SkeletonRow lead="none" />
           <SkeletonRow lead="none" />
@@ -111,21 +114,11 @@ function EditProfileForm({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="close"
-          onLead={close}
-          title={WORDS.editTitle}
-          action={
-            <Button
-              variant="main"
-              label={WORDS.save}
-              pending={form.saving}
-              onPress={submit}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: close,
+        main: { label: WORDS.save, pending: form.saving, onPress: submit },
+      }}
+      header={<Header title={WORDS.editTitle} />}
     >
       <View style={styles.fields}>
         {form.restored ? <DraftRestored onDiscard={form.startOver} /> : null}

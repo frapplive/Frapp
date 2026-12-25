@@ -162,8 +162,11 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
+import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
@@ -324,6 +327,29 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).toContain("2 files · Everyone");
   });
 
+  it("searches Documents and Backwork from the bar, each keeping its own words", async () => {
+    const search = () =>
+      tree!.root.findByType(Screen).props.bar.search as BarSearch;
+    const type = (words: string) => act(async () => search().onChange(words));
+    await draw();
+    expect(search().placeholder).toBe(
+      RESOURCES_WORDS.searchAll(library().documents.length),
+    );
+    await type("bylaws");
+    await press(RESOURCES_WORDS.backwork);
+    expect(search().placeholder).toBe(BACKWORK_WORDS.searchAll(1));
+    expect(search().value).toBe("");
+    await type("midterm");
+    await press("Documents");
+    expect(search().value).toBe("bylaws");
+    await press(RESOURCES_WORDS.backwork);
+    expect(search().value).toBe("midterm");
+    expect(screenText(tree!)).toContain("Midterm 2");
+    // A folder says it searches only itself.
+    await draw("folder-3");
+    expect(search().placeholder).toBe(RESOURCES_WORDS.searchIn("House"));
+  });
+
   // Web's `/documents?view=backwork`, tapped on the phone (#6050).
   it("opens on Backwork for a link to it, over the view it was left on", async () => {
     await draw();
@@ -390,15 +416,6 @@ describe("the phone's Resources", () => {
       expect(drawn).toContain(DRIVE_STATE_MARK.paths[mark]);
     },
   );
-
-  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
-    await draw();
-    const text = screenText(tree!);
-    expect(text).toContain(RESOURCES_WORDS.upload);
-    expect(text.indexOf("Resources")).toBeGreaterThan(
-      text.indexOf(RESOURCES_WORDS.upload),
-    );
-  });
 
   it("offers an officer the ways in on day one", async () => {
     state.data = resources({ folders: [], documents: [] });
@@ -532,7 +549,7 @@ describe("the phone's Resources", () => {
     expect(named("New folder")).toBeUndefined();
   });
 
-  it("offers Upload in the header, over the place it stands in (3C6)", async () => {
+  it("offers Upload in the bar, over the place it stands in (3C6)", async () => {
     await draw("folder-3");
     await press("Upload");
     expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");

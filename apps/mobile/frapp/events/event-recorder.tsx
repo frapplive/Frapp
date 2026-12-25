@@ -8,10 +8,11 @@ import { recorderPlace } from "@/lib/minutes/recorder/place";
 import { color, size, space, text } from "@repo/theme/phone";
 import { useMeetGate } from "../ask/meet-sheet";
 import { RecordingNotes } from "../minutes/notes";
-import { NoteComposer, RecorderBar } from "../minutes/recorder-bar";
+import { NoteComposer, recorderBar } from "../minutes/recorder-bar";
 import { RecordAsk, StatusRow } from "../minutes/recorder-parts";
 import { eventPath, minutesPath } from "../shell/places";
 import { AudioRow } from "../ui/audio-row";
+import type { BarAsks } from "../ui/bar-asks";
 import { Button } from "../ui/button";
 import { LinkButton } from "../ui/section-header";
 import { useUi } from "../ui/provider";
@@ -27,10 +28,10 @@ const toasts = { toast, errorToast, dismissToast };
 export interface EventRecorder {
   /**
    * The page's bar while the recorder holds it: the recorder itself from
-   * the press on Record until the recording stops, or the note box over the
-   * keyboard. Undefined otherwise, and the page's own bar shows.
+   * the press on Record until the recording stops. Undefined otherwise, and
+   * the page's own bar shows.
    */
-  bar: ReactNode | undefined;
+  bar: Pick<BarAsks, "holds" | "main"> | undefined;
   /**
    * This phone is starting, recording, saving or sending this meeting's
    * recording: nothing else starts its minutes meanwhile.
@@ -66,7 +67,7 @@ export interface EventRecorder {
    * way on, or why a start was refused.
    */
   status: ReactNode | undefined;
-  /** The notice and the AI question Record asks, drawn on the page. */
+  /** The notice and the AI question Record asks, and the note box. */
   sheets: ReactNode;
   /**
    * Record this meeting here. The notice opens at the press; `minutes` is
@@ -80,10 +81,10 @@ export interface EventRecorder {
  * Recording a meeting from its own page (Paul, 2026-12-15: recording lives
  * on the event page, not a screen of its own; #8045: and at its foot, not
  * in its header): the phone's drawing of `useRecorderPage`, which holds what
- * the recorder does and when. The recorder is the page's bar (`RecorderBar`)
+ * the recorder does and when. The recorder is the page's bar (`recorderBar`)
  * from the press on Record: grey while the microphone opens, then the clock,
  * the room's level, a note and Pause; paused, Resume and End meeting. Notes
- * are typed in a box that takes the bar's place over the keyboard
+ * are typed in a box over the keyboard
  * (`NoteComposer`) and land in the Notes tab; they stay there after the
  * recording stops while a typed note or one that didn't save is left. Once
  * it has stopped the bar is the page's again, and one status row above the
@@ -138,38 +139,29 @@ export function useEventRecorder({
   });
   const { view, levels, screen, status } = page;
 
-  // The note box, over the keyboard, in the bar's place.
+  // The note box, over the keyboard.
   const [composing, setComposing] = useState(false);
   const compose = page.canAddNote ? () => setComposing(true) : undefined;
 
   return {
-    bar:
-      composing && page.canAddNote ? (
-        <NoteComposer
-          screen={screen}
-          view={view}
-          levels={levels}
-          onAdded={page.noteAdded}
-          onClose={() => setComposing(false)}
-        />
-      ) : view ? (
-        <RecorderBar
-          view={view}
-          levels={levels}
-          onNote={compose}
-          onPause={() => page.run("pause")}
-          onResume={() => page.run("resume")}
+    bar: view
+      ? recorderBar({
+          view,
+          levels,
+          onNote: compose,
+          onPause: () => page.run("pause"),
+          onResume: () => page.run("resume"),
           // Five seconds is too short to reach an Undo by screen reader.
-          onEnd={() => page.endMeeting({ ask: screenReader })}
-          onDismiss={page.dismiss}
-          onSettings={() => {
+          onEnd: () => page.endMeeting({ ask: screenReader }),
+          onDismiss: page.dismiss,
+          onSettings: () => {
             // Back from Settings the bar is Start minutes again, and Record
             // asks the phone once more.
             page.dismiss();
             page.run("open_settings");
-          }}
-        />
-      ) : undefined,
+          },
+        })
+      : undefined,
     holding: page.holding,
     underWay: page.underWay,
     coming: page.coming,
@@ -219,6 +211,15 @@ export function useEventRecorder({
           start={page.notice.start}
         />
         {consentSheet}
+        {composing && page.canAddNote ? (
+          <NoteComposer
+            screen={screen}
+            view={view}
+            levels={levels}
+            onAdded={page.noteAdded}
+            onClose={() => setComposing(false)}
+          />
+        ) : null}
       </>
     ),
     record: page.record,

@@ -200,6 +200,7 @@ vi.mock("../ui/provider", async (importOriginal) => {
 
 import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { screenText } from "@/test/screen-text";
+import { BarInPlace } from "../ui/bar-in-place";
 import { FrappUi } from "../ui/provider";
 import { type EventRecorder, useEventRecorder } from "./event-recorder";
 
@@ -237,7 +238,7 @@ function Page({ draftId }: { draftId: string | null }) {
     <>
       {recorder.status}
       {recorder.notes}
-      {recorder.bar}
+      {recorder.bar ? <BarInPlace asks={recorder.bar} leave={null} /> : null}
       {recorder.sheets}
     </>
   );
@@ -257,13 +258,18 @@ const redraw = async (draftId: string | null = null) => {
     tree!.update(element(draftId));
   });
 };
-const button = (label: string) =>
-  tree!.root.findAll(
+const button = (label: string) => {
+  const found = tree!.root.findAll(
     (node) =>
       node.props.accessibilityLabel === label &&
-      typeof node.props.onPress === "function" &&
-      node.props.accessibilityState !== undefined,
-  )[0];
+      typeof node.props.onPress === "function",
+  );
+  // The one that says whether it is busy, where one does.
+  return (
+    found.find((node) => node.props.accessibilityState !== undefined) ??
+    found[0]
+  );
+};
 const press = async (label: string) => {
   await act(async () => {
     button(label)!.props.onPress({ nativeEvent: {} });
@@ -687,14 +693,25 @@ describe("a note taken while it records", () => {
         node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.addNoteLabel,
     ).length > 0;
 
-  it("opens the note box in the bar's place, from the bar's pencil", async () => {
+  it("opens the note box over the recorder, from the bar's pencil, and the recorder stays under it", async () => {
     state.recorder = recording;
     await draw("m1");
     expect(typing()).toBe(false);
     await openBox();
     expect(typing()).toBe(true);
-    // The bar's own controls are under it.
-    expect(button(RECORDING_SCREEN_WORDS.pause)).toBeUndefined();
+    // In a layer of its own: a screen reader can't reach what it covers.
+    const [screen] = tree!.root.findAll(
+      (node) => node.props.testID === "layer-host-screen",
+    );
+    expect(screen!.props.accessibilityElementsHidden).toBe(true);
+    expect(
+      screen!.findAll(
+        (node) =>
+          node.props.accessibilityLabel === RECORDING_SCREEN_WORDS.addNoteLabel,
+      ),
+    ).toHaveLength(0);
+    expect(recorder.bar?.holds).toBeDefined();
+    expect(button(RECORDING_SCREEN_WORDS.pause)).toBeDefined();
   });
 
   // Paul, 2026-12-15: "If you're going to do a thing like saved, that should

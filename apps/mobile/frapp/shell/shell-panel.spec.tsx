@@ -1,18 +1,19 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useRouter } from "expo-router";
+import { StyleSheet, TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
 
 const state = vi.hoisted(() => ({
-  /** The chapter has Frapp Intelligence off, whatever the role holds. */
-  askOff: false,
   chapter: {
     id: "c1",
     name: "Northfield",
     enabled_modules: { events: true } as Record<string, boolean>,
     kind: "chapter",
-  } as Record<string, unknown>,
+  } as Record<string, unknown> | undefined,
+  /** The chapter as this phone last saw it. */
+  kept: undefined as Record<string, unknown> | undefined,
   permissions: [] as string[],
   channels: [] as { id: string; name: string; category?: string }[],
   recentIds: [] as string[],
@@ -28,11 +29,29 @@ const state = vi.hoisted(() => ({
   asked: [] as string[],
   /** Resources' library, once Find reads it. */
   resources: { index: null, loading: false } as unknown,
-  startThread: vi.fn(() => "t-new"),
+  startThread: vi.fn<(start?: object) => string>(() => "t-new"),
+  suggestions: [] as { text: string; request: boolean }[],
+  /** How many of them are still being read. */
+  coming: 0,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
+  useAskSuggestions: ({ enabled }: { enabled: boolean }) => ({
+    suggestions: enabled ? state.suggestions : [],
+    coming: enabled ? state.coming : 0,
+  }),
+}));
+vi.mock("@repo/hooks/place-reads", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/place-reads")>()),
+  useWarmPlace: () => () => {},
+}));
+vi.mock("@repo/hooks/use-my-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-my-roles")>()),
+  useIncludesMe: () => true,
 }));
 vi.mock("@repo/hooks/ask-threads", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/ask-threads")>()),
@@ -84,6 +103,18 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({ data: state.chapter }),
 }));
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/shell-look")>();
+  return {
+    ...actual,
+    useShellLook: () =>
+      actual.shellLook(
+        (state.kept ?? state.chapter) as never,
+        state.permissions,
+      ),
+  };
+});
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -115,16 +146,6 @@ vi.mock("@repo/hooks/use-channel-jump", async (importOriginal) => ({
     categoryOf: (channel: { category?: string }) => channel.category,
   }),
 }));
-// Who has Frapp Intelligence, as the Ask page reads it (#7427): the member
-// holds `ai:use` and the space is a chapter's.
-vi.mock("@/frapp/ask/ask-access", () => ({
-  useMayAsk: () =>
-    !state.askOff &&
-    state.permissions.includes("ai:use") &&
-    state.chapter.kind !== "council"
-      ? "yes"
-      : "no",
-}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ chapterId: "c1" }),
 }));
@@ -132,12 +153,13 @@ vi.mock("@/lib/chat/last-channel", () => ({
   readRecentChannels: async () => state.recentIds,
 }));
 
-import { SEARCH_WORDS } from "@repo/validation";
-import { SearchScreen } from "@/frapp/shell/search-screen";
+import { BAR_WORDS, SEARCH_WORDS } from "@repo/validation";
+import { size } from "@repo/theme/phone";
+import { ShellPanel } from "@/frapp/shell/shell-panel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
-import { askThreadPath } from "./places";
+import { askThreadPath, askThreadsPath } from "./places";
 
 const CHANNELS: Channel[] = [
   { id: "ch1", name: "general", category: "Chapter" },
@@ -146,22 +168,26 @@ const CHANNELS: Channel[] = [
 ];
 
 /**
- * Search on the phone (#6447; R10Phones, R15Shell): the same rules as web's
- * search (`useChannelJump`, `buildFindResults`), on its own screen.
+ * The bar, open (#9140): the questions, the chapter's places and what can be
+ * started, then what a search finds, by the same rules as web's search
+ * (`useChannelJump`, `buildFindResults`).
  */
-describe("the phone's search", () => {
-  const router = vi.mocked(useRouter)();
+describe("the bar's open panel", () => {
+  const onOpen = vi.fn();
+  const onClose = vi.fn();
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
-    state.askOff = false;
+    state.suggestions = [];
+    state.coming = 0;
     state.chapter = {
       id: "c1",
       name: "Northfield",
       enabled_modules: { events: true },
       kind: "chapter",
     };
-    state.permissions = ["members:view", "ai:use"];
+    state.kept = undefined;
+    state.permissions = ["members:view"];
     state.resources = { index: null, loading: false };
     state.channels = CHANNELS;
     state.recentIds = ["ch3"];
@@ -180,11 +206,30 @@ describe("the phone's search", () => {
     tree = undefined;
   });
 
-  const draw = async () => {
+  /** What the bar that opened it holds. */
+  let left = "";
+  function Held(props: Omit<React.ComponentProps<typeof ShellPanel>, "typed">) {
+    const [typed, setTyped] = useState(left);
+    left = typed;
+    return <ShellPanel {...props} typed={[typed, setTyped]} />;
+  }
+  beforeEach(() => {
+    left = "";
+  });
+  const draw = async ({
+    mayAsk = false,
+    main = null as string | null,
+  } = {}) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <SearchScreen />
+          <Held
+            from={118}
+            mayAsk={mayAsk}
+            main={main}
+            onClose={onClose}
+            onOpen={onOpen}
+          />
         </FrappUi>,
       );
     });
@@ -209,14 +254,140 @@ describe("the phone's search", () => {
     await act(async () => node.props.onPress());
   };
 
-  it("names what it searches, with a way back beside the field", async () => {
+  const tiles = (title: string) =>
+    pressables()
+      .filter((node) =>
+        String(node.props["ph-label"] ?? "").startsWith(`${title}: `),
+      )
+      .map((node) => node.props.accessibilityLabel as string);
+
+  it("asks a question the member could ask now, in a thread of its own", async () => {
+    state.suggestions = [
+      { text: "What's happening this week?", request: false },
+      { text: "Plan the banquet", request: true },
+    ];
+    await draw({ mayAsk: true });
+    await press("What's happening this week?");
+    expect(state.startThread).toHaveBeenLastCalledWith({
+      question: { words: "What's happening this week?", suggested: true },
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpen.mock.calls).toEqual([[askThreadPath("t-new")]]);
+    // The one that asks for something to be done holds nobody's words.
+    await press("Plan the banquet");
+    expect(state.startThread).toHaveBeenLastCalledWith({
+      question: { words: "Plan the banquet", suggested: false },
+    });
+  });
+
+  it("holds the questions' room while they are read, so nothing under them moves", async () => {
+    state.coming = 3;
+    await draw({ mayAsk: true });
+    const room = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          (StyleSheet.flatten(node.props.style) as ViewStyle)?.minHeight ===
+            3 * size.rowCompact,
+      );
+    expect(room()).toHaveLength(1);
+    // One arrived where three might have: the room stays.
+    state.coming = 0;
+    state.suggestions = [{ text: "Is the house open?", request: false }];
+    await type("a");
+    await type("");
+    expect(names()).toContain("Is the house open?");
+    expect(room()).toHaveLength(1);
+  });
+
+  it("keeps what is typed when left, and lets it go at its X or once it is used", async () => {
+    await draw({ mayAsk: false });
+    await type("banquet");
+    // The dim behind it, then its X.
+    const close = (at: number) =>
+      act(async () =>
+        pressables()
+          .filter((node) => node.props.accessibilityLabel === "Close")
+          .at(at)!
+          .props.onPress(),
+      );
+    await close(0);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(left).toBe("banquet");
+    await close(-1);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(left).toBe("");
+    act(() => tree?.unmount());
+    left = "When is dues day?";
+    await draw({ mayAsk: true });
+    await press(BAR_WORDS.ask);
+    expect(state.startThread).toHaveBeenLastCalledWith({
+      question: { words: "When is dues day?", suggested: false },
+    });
+    expect(left).toBe("");
+  });
+
+  it("starts a council's event on the council's form, from what this phone kept", async () => {
+    // The live chapter is still out; the kept one says it is a council.
+    state.kept = {
+      ...state.chapter,
+      kind: "council",
+      enabled_modules: null,
+    };
+    state.permissions = ["council:calendar_manage"];
+    state.chapter = undefined;
     await draw();
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    expect(field.props.placeholder).toBe("Search Northfield");
-    expect(field.props.autoFocus).toBe(true);
-    expect(names()).toContain("Back to Chat");
+    await press("New event");
+    expect(onOpen.mock.calls).toEqual([["/council-event-new"]]);
+  });
+
+  it("opens the list of threads", async () => {
+    await draw({ mayAsk: true });
+    await press(BAR_WORDS.threads);
+    expect(onOpen.mock.calls).toEqual([[askThreadsPath("t-new")]]);
+  });
+
+  it("goes to the chapter's places this member has, and Settings", async () => {
+    await draw();
+    expect(tiles(BAR_WORDS.goTo)).toEqual([
+      "Directory",
+      "Resources",
+      "Photos",
+      "Settings",
+    ]);
+    await press("Directory");
+    expect(onOpen.mock.calls).toEqual([["/directory"]]);
+    act(() => tree?.unmount());
+    state.permissions = ["members:view", "rush:view"];
+    state.chapter = { ...state.chapter, enabled_modules: { rush: true } };
+    await draw();
+    expect(tiles(BAR_WORDS.goTo)).toContain("Recruitment");
+  });
+
+  it("starts what this member may, less what the bar's own button starts", async () => {
+    state.permissions = [
+      "members:view",
+      "events:create",
+      "tasks:manage",
+      "members:invite",
+    ];
+    state.chapter = {
+      ...state.chapter,
+      enabled_modules: { events: true, tasks: true },
+    };
+    await draw({ main: "New event" });
+    expect(tiles(BAR_WORDS.start)).toContain("New task");
+    expect(tiles(BAR_WORDS.start)).toContain("New message");
+    expect(tiles(BAR_WORDS.start)).not.toContain("New event");
+    // Search is the panel itself.
+    expect(tiles(BAR_WORDS.start)).not.toContain("Search");
+    for (const label of ["New task", "Invite", "New message"])
+      await press(label);
+    expect(onOpen.mock.calls).toEqual([
+      ["/task-new"],
+      ["/directory?new=1"],
+      ["/new-message"],
+    ]);
   });
 
   it("is never empty: the channels opened last and the ones with something new", async () => {
@@ -228,7 +399,6 @@ describe("the phone's search", () => {
     expect(said).toContain("3 new");
     // Nothing is searched, and nothing is offered to ask about, until typed.
     expect(state.asked.every((query) => query === "")).toBe(true);
-    expect(said).not.toContain("Ask Frapp Intelligence");
   });
 
   it("narrows the channels on a letter or two, without searching", async () => {
@@ -264,30 +434,21 @@ describe("the phone's search", () => {
     await draw();
     await type("banquet");
     await press("Maya Banquet");
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/profile"]]);
-    expect(router.replace).not.toHaveBeenCalled();
+    expect(onOpen.mock.calls).toEqual([["/profile"]]);
   });
 
-  it("opens recent, unread and 1-2 letter channel jump rows directly with replace", async () => {
+  it("opens recent, unread and 1-2 letter channel jump rows", async () => {
     await draw();
     await press("rides");
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/channel?channel=ch3"],
-    ]);
+    expect(onOpen.mock.calls).toEqual([["/channel?channel=ch3"]]);
     await press("general");
-    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
-      "/channel?channel=ch1",
-    ]);
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch1"]);
     await type("ba");
     await press("banquet-planning");
-    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
-      "/channel?channel=ch2",
-    ]);
-    expect(router.push).not.toHaveBeenCalled();
-    expect(router.dismissTo).not.toHaveBeenCalled();
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch2"]);
   });
 
-  it("opens an event, member, channel or message directly with replace", async () => {
+  it("opens an event, member, channel or message", async () => {
     state.search.data = {
       payload: {
         members: [{ user_id: "u2", display_name: "Jordan Banquet" }],
@@ -305,22 +466,18 @@ describe("the phone's search", () => {
     await draw();
     await type("banquet");
     await press("Spring banquet");
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/event?id=e1"]]);
+    expect(onOpen.mock.calls).toEqual([["/event?id=e1"]]);
     await press("Jordan Banquet");
-    // A member's page takes search's place, so back lands on Chat.
-    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
-      "/directory?member=u2",
-    ]);
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/directory?member=u2"]);
     await press("banquet-planning");
-    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
-      "/channel?channel=ch2",
-    ]);
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch2"]);
     await press("Banquet RSVP deadline");
-    expect(vi.mocked(router.replace).mock.calls.at(-1)).toEqual([
+    expect(onOpen.mock.calls.at(-1)).toEqual([
       "/channel?channel=ch2&message=m1",
     ]);
-    expect(router.push).not.toHaveBeenCalled();
-    expect(router.dismissTo).not.toHaveBeenCalled();
+    // Back from any of them is among the rest of what it found.
+    expect(onClose).not.toHaveBeenCalled();
+    expect(left).toBe("banquet");
   });
 
   it("falls back to tabs when a message or event result is missing its id", async () => {
@@ -345,14 +502,15 @@ describe("the phone's search", () => {
     await draw();
     await type("banquet");
     await press("Mystery banquet");
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/calendar"]]);
+    expect(onOpen.mock.calls).toEqual([["/calendar"]]);
+    // A tab is under the panel, so it closes on the way.
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await type("banquet");
     await press("Banquet orphan message");
-    expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/chat"]);
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/chat"]);
+    await type("banquet");
     await press("Banquet update without id");
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/channel?channel=ch2"],
-    ]);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch2"]);
   });
 
   it("finds a file in Resources' library, and opens it in the viewer (3C4, 3C8)", async () => {
@@ -381,10 +539,7 @@ describe("the phone's search", () => {
     await type("banquet");
     expect(screenText(tree!)).toContain("Banquet seating chart");
     await press("Banquet seating chart");
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      ["/resource-file?id=d1"],
-    ]);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(onOpen.mock.calls).toEqual([["/resource-file?id=d1"]]);
   });
 
   it("narrows to one kind by its chip", async () => {
@@ -408,7 +563,7 @@ describe("the phone's search", () => {
     expect(said).not.toContain("Nothing for");
   });
 
-  it("repeats the word on a miss, says what was looked through, and offers the question", async () => {
+  it("repeats the word on a miss, and says what was looked through", async () => {
     state.search.data = { payload: {} };
     await draw();
     await type("zzzz");
@@ -417,24 +572,43 @@ describe("the phone's search", () => {
     expect(said).toContain(
       "Looked in channels, settings, messages, people, events and documents",
     );
-    await press('Ask Frapp Intelligence about "zzzz"');
-    expect(vi.mocked(router.replace).mock.calls).toEqual([
-      [askThreadPath("t-new")],
-    ]);
-    // The words go with it, into the new thread's field (#7427).
-    expect(state.startThread).toHaveBeenCalledWith({ words: "zzzz" });
-    // PostHog never gets the words.
-    expect(pressNames(tree!.root).join()).not.toContain("zzzz");
   });
 
-  it("offers no question when Frapp Intelligence is off for the member, whatever their role holds (#7427)", async () => {
-    // The role may use it; the chapter has it off.
-    state.permissions = ["members:view", "ai:use"];
-    state.askOff = true;
+  it("asks what is typed as well as searching for it, from its row and from the arrow (#7427)", async () => {
     state.search.data = { payload: {} };
+    await draw({ mayAsk: true });
+    await type("  who owes dues ");
+    // Its row over the results, and the arrow the X became.
+    const ways = pressables().filter(
+      (node) => node.props.accessibilityLabel === BAR_WORDS.ask,
+    );
+    expect(ways).toHaveLength(2);
+    for (const at of [0, 1]) {
+      await type("  who owes dues ");
+      await act(async () =>
+        pressables()
+          .filter((node) => node.props.accessibilityLabel === BAR_WORDS.ask)
+          [at]!.props.onPress(),
+      );
+    }
+    expect(state.startThread.mock.calls).toEqual([
+      [{ question: { words: "who owes dues", suggested: false } }],
+      [{ question: { words: "who owes dues", suggested: false } }],
+    ]);
+    // PostHog never gets the words.
+    expect(pressNames(tree!.root).join()).not.toContain("dues");
+  });
+
+  it("offers no question to someone who can't ask", async () => {
+    state.suggestions = [{ text: "What's next?", request: false }];
     await draw();
+    expect(names()).not.toContain("What's next?");
+    expect(names()).not.toContain(BAR_WORDS.threads);
     await type("zzzz");
-    expect(names()).not.toContain('Ask Frapp Intelligence about "zzzz"');
+    expect(names()).not.toContain(BAR_WORDS.ask);
+    expect(tree!.root.findByType(TextInput).props.placeholder).toBe(
+      BAR_WORDS.search,
+    );
   });
 
   it("says the search didn't finish, and tries again", async () => {
@@ -460,7 +634,7 @@ describe("the phone's search", () => {
     expect(state.search.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("finds only channels and settings for someone who can't read the roster, and offers no question to someone who can't ask", async () => {
+  it("finds only channels and settings for someone who can't read the roster", async () => {
     state.permissions = [];
     await draw();
     await type("zzzz");
@@ -484,9 +658,7 @@ describe("the phone's search", () => {
     await draw();
     await type("quiet hours");
     await press("Quiet hours");
-    expect(router.push).toHaveBeenCalledWith(
-      "/settings-page?page=notifications",
-    );
+    expect(onOpen).toHaveBeenCalledWith("/settings-page?page=notifications");
   });
 
   it("finds no setting for a council, whose few are on the web", async () => {
@@ -496,7 +668,7 @@ describe("the phone's search", () => {
     expect(names()).not.toContain(SEARCH_WORDS.settings);
   });
 
-  it("never sends a council's words to the chapter's search, and offers it no question", async () => {
+  it("never sends a council's words to the chapter's search", async () => {
     // The search endpoint and Frapp Intelligence are a chapter's: a council
     // is refused by both, whatever its grants say.
     state.chapter = { ...state.chapter, kind: "council" };

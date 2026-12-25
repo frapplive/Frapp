@@ -19,7 +19,6 @@ import { albumPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
@@ -152,23 +151,17 @@ export function PhotosScreen() {
 
   return (
     <Screen
+      bar={{
+        backTo: chapter?.name ?? undefined,
+        main: {
+          label: PHOTOS_COPY.newAlbum,
+          symbol: "plus",
+          onPress: () => setAsking({ kind: "create" }),
+        },
+      }}
       refreshable
       keep="photos"
-      header={
-        <Header
-          lead="back"
-          backTo={chapter?.name ?? undefined}
-          title={PHOTOS_COPY.title}
-          action={
-            <IconButton
-              surface="glass"
-              symbol="plus"
-              label={PHOTOS_COPY.newAlbum}
-              onPress={() => setAsking({ kind: "create" })}
-            />
-          }
-        />
-      }
+      header={<Header title={PHOTOS_COPY.title} />}
     >
       {body}
       <AlbumTitleDialog

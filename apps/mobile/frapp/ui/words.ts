@@ -4,6 +4,6 @@
  * names a control web doesn't have.
  */
 export const PHONE_WORDS = {
-  /** The tab bar's plus. */
-  plus: "New",
+  /** The bar folded to one row: what brings its places back. */
+  showPlaces: (here: string) => `${here}, show every place`,
 } as const;

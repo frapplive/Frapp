@@ -26,7 +26,7 @@ import { BehindPage, useInFront, usePagePlace } from "./in-front";
  * (`spec/ui/mobile/patterns.md` § Overlays), and the current app's overlay
  * layer is legacy the new tree may not import. So the new tree has its own:
  * {@link LayerHost} sits inside the provider, above every new screen and its
- * tab bar, and a {@link Layer} anywhere below hands it something to draw
+ * bar, and a {@link Layer} anywhere below hands it something to draw
  * there. What a layer draws gets the provider's context (the chapter's
  * colour, the accessibility settings), not the context of the screen that
  * opened it.

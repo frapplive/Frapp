@@ -209,9 +209,9 @@ export function DriveScreen() {
 
   return (
     <Screen
-      header={
-        <Header lead="back" backTo={RESOURCES_TITLE} title={WORDS.title} />
-      }
+      bar={{ backTo: RESOURCES_TITLE }}
+
+      header={<Header title={WORDS.title} />}
     >
       {body}
       <ConnectDriveDialog

@@ -45,9 +45,8 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { screenText } from "@/test/screen-text";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
-import { Button, IconButton, NewButton } from "@/frapp/ui/button";
+import { Button, IconButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { Beside, besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
@@ -55,7 +54,7 @@ import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { FilterButton } from "@/frapp/ui/filter-button";
-import { Header, TitleMark } from "@/frapp/ui/header";
+import { Header } from "@/frapp/ui/header";
 import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, Menu, MoreMenu } from "@/frapp/ui/menu";
 import {
@@ -2279,65 +2278,35 @@ describe("the header", () => {
       )
       .map((node) => node.props.accessibilityLabel);
 
-  it("draws its controls in web's order: back, then search, filter, the action, More", async () => {
+  const link = { label: "Copy link", icon: "link", onSelect: vi.fn() } as const;
+  const hide = { label: "Hide", icon: "hide", onSelect: vi.fn() } as const;
+
+  it("draws its controls in web's order: filter, the page's own symbol, More", async () => {
     await draw(
       <Header
         title="Calendar"
-        lead="back"
-        backTo="Chat"
-        onLead={vi.fn()}
         // Handed over out of order on purpose: the header owns the order.
-        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
-        action={<Button variant="main" label="Save" onPress={vi.fn()} />}
+        more={[link, hide]}
+        aside={
+          <IconButton symbol="notifications" label="Alerts" onPress={vi.fn()} />
+        }
         filter={<FilterButton>{null}</FilterButton>}
-        search={<IconButton symbol="search" label="Search" onPress={vi.fn()} />}
       />,
     );
-    expect(order()).toEqual([
-      "Back to Chat",
-      "Search",
-      "Filter",
-      "Save",
-      "More for Calendar",
-    ]);
-  });
-
-  it("sets the title on its own line, after every button and before the views (#8866)", async () => {
-    await draw(
-      <Header
-        lead="back"
-        title="Recruitment"
-        titleBelow
-        views={<Text>Yours</Text>}
-        action={<Button variant="main" label="New" onPress={vi.fn()} />}
-        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
-      />,
-    );
-    expect(texts()).toEqual(["New", "Recruitment", "Yours"]);
-    const headings = tree!.root
-      .findAllByType(Text)
-      .filter((node) => node.props.accessibilityRole === "header");
-    expect(headings).toHaveLength(1);
-    // The page keeps its name in the buttons', and one left edge.
-    expect(order()).toContain("More for Recruitment");
-    expect(flatStyle(headings[0]!.props.style).paddingHorizontal).toBe(
-      size.screenInset,
-    );
+    expect(order()).toEqual(["Filter", "Alerts", "More for Calendar"]);
   });
 
   it("on a person's own page, puts their face before the name and a line under it", async () => {
     await draw(
       <Header
-        lead="back"
-        backTo="Recruitment"
         title="Oscar Lindgren"
         titleIcon={<Face size="medium" name="Oscar Lindgren" />}
         titleLine="Bid given yesterday"
-        more={[{ label: "Said no", icon: "close", onSelect: vi.fn() }]}
+        more={[link, hide]}
       />,
     );
-    // The line opens nothing, so the buttons are the way back and More.
-    expect(order()).toEqual(["Back to Recruitment", "More for Oscar Lindgren"]);
+    // The line opens nothing, so the one button is More.
+    expect(order()).toEqual(["More for Oscar Lindgren"]);
     const words = tree!.root.findAllByType(Text);
     const heading = words.find(
       (node) => node.props.accessibilityRole === "header",
@@ -2349,144 +2318,38 @@ describe("the header", () => {
     expect(texts()).toContain("Bid given yesterday");
   });
 
-  it("floating, is three pieces of glass: a round way back, the title's pill, a round More (#7834)", async () => {
-    const onTitle = vi.fn();
-    await draw(
-      <Header
-        floating
-        title="general"
-        lead="back"
-        backTo="Chat"
-        onLead={vi.fn()}
-        onTitle={onTitle}
-        titleLabel="Details of # general"
-        titleCue="open"
-        titleIcon={<TitleMark symbol="channel" />}
-        more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
-        // Not drawn: a floating header's screen puts Search in its menu.
-        search={<IconButton symbol="search" label="Find" onPress={vi.fn()} />}
-      />,
-    );
-    const glasses = tree!.root.findAll(
-      (node) => typeof node.type === "string" && node.props.testID === "glass",
-    );
-    expect(glasses).toHaveLength(3);
-    // The way back and More are circles, so a press lights a circle.
-    for (const button of [glasses[0]!, glasses[2]!]) {
-      const style = flatStyle(button.props.style);
-      expect(style.borderRadius).toBe(radius.full);
-      expect(style.width).toBe(style.height);
-    }
-    expect(order()).toEqual([
-      "Back to Chat",
-      "Details of # general",
-      "More for general",
-    ]);
-    act(() => pressable("Details of # general").props.onPress());
-    expect(onTitle).toHaveBeenCalledTimes(1);
-  });
-
-  it("floating, draws a screen's two things in one piece of glass, in More's place (#8548)", async () => {
-    const [threads, start] = [vi.fn(), vi.fn()];
-    await draw(
-      <Header
-        floating
-        title="Frapp Intelligence"
-        titleMark={<Text>Its own mark</Text>}
-        lead="back"
-        backTo="Chat"
-        onLead={vi.fn()}
-        pair={[
-          {
-            symbol: "history",
-            label: "All threads",
-            track: "All threads",
-            onPress: threads,
-          },
-          {
-            symbol: "compose",
-            label: "New thread",
-            track: "New thread",
-            onPress: start,
-          },
-        ]}
-      />,
-    );
-    expect(order()).toEqual(["Back to Chat", "All threads", "New thread"]);
-    act(() => pressable("All threads").props.onPress());
-    act(() => pressable("New thread").props.onPress());
-    expect(threads).toHaveBeenCalledTimes(1);
-    expect(start).toHaveBeenCalledTimes(1);
-    // The mark is drawn; the title is still what is read out.
-    expect(screenText(tree!)).toContain("Its own mark");
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityLabel === "Frapp Intelligence",
-      ),
-    ).toHaveLength(1);
-  });
-
-  it("floating, keeps room for the way back and More beside a long title", async () => {
-    await draw(
-      <Header
-        floating
-        title="who is bringing the canopy tent on saturday morning"
-        lead="back"
-        backTo="# general"
-        onLead={vi.fn()}
-        more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
-      />,
-    );
-    const [back, , more] = tree!.root.findAll(
-      (node) => typeof node.type === "string" && node.props.testID === "glass",
-    );
-    for (const button of [back!, more!]) {
-      const { width } = flatStyle(button.props.style);
-      let side = button.parent!;
-      while (typeof side.type !== "string") side = side.parent!;
-      expect(flatStyle(side.props.style).minWidth).toBe(width);
-    }
-  });
-
-  it("floating, opens a panel under the title in place of a screen (#7974)", async () => {
-    await draw(
-      <Header
-        floating
-        title="Room layout"
-        lead="back"
-        titleLabel="Details"
-        titlePanel={(close) => (
-          <Button label="Chapter meeting" onPress={close} />
-        )}
-      />,
-    );
-    expect(screenText(tree!)).not.toContain("Chapter meeting");
-    act(() => pressable("Details").props.onPress());
-    expect(pressable("Details").props.accessibilityState).toEqual({
-      expanded: true,
-    });
-    act(() => pressable("Chapter meeting").props.onPress({}));
-    expect(screenText(tree!)).not.toContain("Chapter meeting");
-  });
-
-  it("names its close and its More for the page, or for the thing when it draws no title", async () => {
-    const onLead = vi.fn();
-    await draw(<Header title="Edit profile" lead="close" onLead={onLead} />);
-    act(() => pressable("Close Edit profile").props.onPress());
-    expect(onLead).toHaveBeenCalledTimes(1);
-    await draw(
-      <Header
-        thing="this event"
-        lead="back"
-        onLead={vi.fn()}
-        more={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
-      />,
-    );
-    expect(order()).toEqual(["Back", "More for this event"]);
+  it("names its More for the thing when it draws no title", async () => {
+    await draw(<Header thing="this event" more={[link, hide]} />);
+    expect(order()).toEqual(["More for this event"]);
     // No title is drawn for a record's page: its content carries it.
     expect(texts()).toEqual([]);
+  });
+
+  it("draws a menu of one row as that row's own button", async () => {
+    const onSelect = vi.fn();
+    await draw(<Header title="Calendar" more={[{ ...link, onSelect }]} />);
+    expect(order()).toEqual(["Copy link"]);
+    expect(drawnSymbol(pressable("Copy link")).name).toBe("link");
+    act(() => pressable("Copy link").props.onPress());
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["greyed", { disabled: true }],
+    ["red", { danger: true }],
+  ])("keeps a %s row in its menu, even alone", async (_what, state) => {
+    const onSelect = vi.fn();
+    await draw(
+      <Header title="Calendar" more={[{ ...link, ...state, onSelect }]} />,
+    );
+    expect(order()).toEqual(["More for Calendar"]);
+    act(() =>
+      pressable("More for Calendar").props.onPress({
+        nativeEvent: { pageX: 360, pageY: 80 },
+      }),
+    );
+    expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("makes its title a door when it opens something, named for where it leads", async () => {
@@ -2507,57 +2370,35 @@ describe("the header", () => {
     expect(order()).toEqual([]);
   });
 
-  it("marks a door with a down chevron, or a right one where it pushes a screen", async () => {
-    const chevrons = () =>
-      drawnSymbols(tree!.root)
-        .map((symbol) => symbol.name as string)
-        .filter((name) => ["back", "expand", "open"].includes(name));
+  it("marks a door with a down chevron", async () => {
     await draw(<Header title="Northfield" onTitle={vi.fn()} />);
-    expect(chevrons()).toEqual(["expand"]);
-    await draw(
-      <Header
-        title="general"
-        lead="back"
-        onLead={vi.fn()}
-        onTitle={vi.fn()}
-        titleLabel="Members"
-        titleCue="open"
-      />,
-    );
-    expect(chevrons()).toEqual(["back", "open"]);
-    // The chevron is inside the door a screen reader reaches by its name.
-    expect(order()).toEqual(["Back", "Members"]);
-  });
-
-  it("draws a search's field in the title's place, beside the way back", async () => {
-    const onChange = vi.fn();
-    await draw(
-      <Header
-        thing="Search"
-        lead="back"
-        onLead={vi.fn()}
-        field={
-          <SearchField
-            value=""
-            onChange={onChange}
-            placeholder="Search Northfield"
-          />
-        }
-      />,
-    );
-    expect(order()).toEqual(["Back"]);
-    const input = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    expect(input.props.placeholder).toBe("Search Northfield");
-    expect(texts()).toEqual([]);
+    expect(drawnSymbols(tree!.root).map((symbol) => symbol.name)).toEqual([
+      "expand",
+    ]);
   });
 
   it("draws no More for an empty menu, and nothing trailing on a bare header", async () => {
-    await draw(
-      <Header title="Notifications" lead="back" onLead={vi.fn()} more={[]} />,
-    );
-    expect(order()).toEqual(["Back"]);
+    await draw(<Header title="Notifications" more={[]} />);
+    expect(order()).toEqual([]);
+    expect(texts()).toEqual(["Notifications"]);
+  });
+
+  it("draws no row with nothing to show, and only its views when it has them", async () => {
+    const drawn = () =>
+      tree!.root
+        .findByType(Header)
+        .findAll((node) => typeof node.type === "string");
+    await draw(<Header thing="this event" more={[]} />);
+    // The header's own empty box, and no row in it.
+    expect(drawn()).toHaveLength(1);
+    await draw(<Header views={<Text>Yours</Text>} />);
+    expect(texts()).toEqual(["Yours"]);
+    expect(
+      drawn().filter(
+        (node) =>
+          flatStyle(node.props.style).minHeight === size.paneHeaderCompact,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -2658,13 +2499,6 @@ describe("a sheet over the keyboard", () => {
 });
 
 describe("the shared words", () => {
-  it("the New button names its thing", async () => {
-    const onPress = vi.fn();
-    await draw(<NewButton thing="event" onPress={onPress} />);
-    act(() => pressable("New event").props.onPress());
-    expect(onPress).toHaveBeenCalledTimes(1);
-  });
-
   it("a kept draft is marked, with the one way to throw it away", async () => {
     const onDiscard = vi.fn();
     await draw(<DraftRestored onDiscard={onDiscard} />);

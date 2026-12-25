@@ -147,22 +147,13 @@ describe("Emoji on the phone", () => {
   });
 
   it("draws an emoji in a screen's title at the title's size, read out with the characters", () => {
-    const sizes = [
-      ["none", "displayLarge"],
-      ["back", "display"],
-      ["close", "displaySmall"],
-    ] as const;
-    for (const [lead, role] of sizes) {
-      const drawn = draw(<Header lead={lead} title="🏈 game day" />);
-      const [image] = images(drawn);
-      const style = flatStyle(image!.props.style);
-      expect(style.width).toBe(typeRoles[role].size * emojiSize.inText);
-      const title = drawn.root.findByProps({ accessibilityRole: "header" });
-      expect(title.props.accessibilityLabel).toBe("🏈 game day");
-      expect(flatStyle(title.props.style)).toMatchObject(text(role));
-      act(() => drawn.unmount());
-    }
-    tree = undefined;
+    const drawn = draw(<Header title="🏈 game day" />);
+    const [image] = images(drawn);
+    const style = flatStyle(image!.props.style);
+    expect(style.width).toBe(typeRoles.displayLarge.size * emojiSize.inText);
+    const title = drawn.root.findByProps({ accessibilityRole: "header" });
+    expect(title.props.accessibilityLabel).toBe("🏈 game day");
+    expect(flatStyle(title.props.style)).toMatchObject(text("displayLarge"));
   });
 
   it("names a title that opens something with the characters too", () => {

@@ -60,12 +60,9 @@ const SCREEN_BARS: Partial<
  */
 export function UntilChecked({
   route,
-  pushed,
   children,
 }: {
   route: string;
-  /** Over another screen, so what stands in for it draws the way back. */
-  pushed: boolean;
   children: ReactNode;
 }) {
   if (useGateOpen() || DRAWS_BEFORE_CHECK.has(route)) return children;
@@ -73,7 +70,6 @@ export function UntilChecked({
   return (
     <LoadingScreen
       title={own?.title}
-      back={pushed}
       views={own?.views}
       headerFloats={own?.headerFloats}
     >

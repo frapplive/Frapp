@@ -11,13 +11,14 @@ import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { color, size } from "@repo/theme/phone";
+import { BarInPlace } from "../ui/bar-in-place";
 import { FrappUi } from "../ui/provider";
-import { NoteComposer, RecorderBar } from "./recorder-bar";
+import { NoteComposer, recorderBar } from "./recorder-bar";
 import { flatStyle } from "@/test/flat-style";
 
 /**
  * The recorder as the bar at the foot of a meeting's page, and the note box
- * that takes its place over the keyboard (#8045; Paul, 2026-12-15: the
+ * that opens over it, on the keyboard (#8045; Paul, 2026-12-15: the
  * recorder in the header "takes too much space", "it's not telling me
  * anything", the note box "doesn't expand" and "when I hit enter, because
  * there's no save button, it disappears"). Which kind shows when is
@@ -41,21 +42,25 @@ const on = {
   dismiss: vi.fn(),
 };
 
-function drawBar(view: RecorderBarView, { notes = true } = {}) {
+/** What the recorder asks of the bar: what it holds, and its main button. */
+const asked = (view: RecorderBarView, { notes = true } = {}) =>
+  recorderBar({
+    view,
+    levels: [0, 0.5, 1],
+    onNote: notes ? on.note : undefined,
+    onPause: on.pause,
+    onResume: on.resume,
+    onEnd: on.end,
+    onSettings: on.settings,
+    onDismiss: on.dismiss,
+  });
+
+function drawBar(view: RecorderBarView, options?: { notes?: boolean }) {
   Object.values(on).forEach((fn) => fn.mockClear());
   act(() => {
     tree = create(
       <FrappUi>
-        <RecorderBar
-          view={view}
-          levels={[0, 0.5, 1]}
-          onNote={notes ? on.note : undefined}
-          onPause={on.pause}
-          onResume={on.resume}
-          onEnd={on.end}
-          onSettings={on.settings}
-          onDismiss={on.dismiss}
-        />
+        <BarInPlace asks={asked(view, options)} leave={null} />
       </FrappUi>,
     );
   });
@@ -83,13 +88,11 @@ const press = (label: string) =>
       )[0]!
       .props.onPress({ nativeEvent: {} }),
   );
-/** The bar's edge in the warning colour: something is wrong. */
+/** The problem mark in the warning color: something is wrong. */
 const warned = () =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.type === "string" &&
-      flatStyle(node.props.style).borderColor === color.warnEdge,
-  ).length > 0;
+  drawnSymbols(tree!.root).some(
+    (drawn) => drawn.name === "problem" && drawn.color === color.warn,
+  );
 const held = () =>
   tree!.root.findAll(
     (node) =>
@@ -161,8 +164,6 @@ describe("the recorder's bar on the phone", () => {
     );
     // Resume can't succeed while the other app holds it: what was recorded
     // must still be savable.
-    // Resume is where Pause was, at the bar's end: a second press in the
-    // same place resumes, and never ends the meeting.
     expect(buttons()).toEqual(["End meeting", "Resume"]);
     // Said when it appears.
     expect(
@@ -177,6 +178,20 @@ describe("the recorder's bar on the phone", () => {
     expect(screenText(tree!)).toContain("Mic hasn't started");
     expect(warned()).toBe(true);
     expect(buttons()).toEqual(["End meeting"]);
+  });
+
+  // A second press where Pause just was must never end the meeting, and the
+  // bar's main button is right there.
+  it("makes End meeting the bar's main button only where nothing was paused", () => {
+    expect(asked({ kind: "recording", clock: "4:12" }).main).toBeUndefined();
+    expect(asked({ kind: "paused", clock: "4:12" }).main).toBeUndefined();
+    expect(asked({ kind: "taken", clock: "4:12" }).main).toBeUndefined();
+    expect(asked({ kind: "stalled", clock: "0:00" }).main?.label).toBe(
+      "End meeting",
+    );
+    drawBar({ kind: "stalled", clock: "0:00" });
+    press("End meeting");
+    expect(on.end).toHaveBeenCalledTimes(1);
   });
 
   it("says the phone refuses the microphone, and opens Settings", () => {
@@ -291,7 +306,7 @@ describe("the note box over the keyboard", () => {
     act(() => box().props.onBlur());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(hide).not.toHaveLength(0);
-    act(() => hide.at(-1)!());
+    act(() => hide.forEach((listener) => listener()));
     expect(onClose).toHaveBeenCalledTimes(2);
     act(() => tree!.unmount());
     tree = undefined;

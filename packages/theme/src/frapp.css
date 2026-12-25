@@ -31,6 +31,7 @@
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-on-house-field: rgba(20, 19, 23, 0.78);
   --color-on-house-button: rgba(11, 10, 13, 0.28);
+  --color-bar-well: rgba(9, 8, 11, 0.42);
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-control: rgba(255, 255, 255, 0.09);
   --color-clear: rgba(0, 0, 0, 0);
@@ -214,10 +215,13 @@
   --spacing-floating-bar: 62px;
   --spacing-floating-bar-foot: 22px;
   --spacing-tab: 54px;
+  --spacing-bar-row: 56px;
+  --spacing-bar-places: 62px;
+  --spacing-bar-control: 46px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
-  --spacing-quick-action: 56px;
+  --spacing-mark-large: 56px;
   --spacing-dialog-phone: 320px;
   --spacing-nav-row: 2.5rem;
   --spacing-nav-row-dense: 2rem;
@@ -336,6 +340,7 @@
   --radius-bar: 3px;
   --radius-hover-word: 4px;
   --radius-sheet: 30px;
+  --radius-drop: 34px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
   --radius-button: 9999px;

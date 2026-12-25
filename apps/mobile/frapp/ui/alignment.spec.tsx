@@ -19,6 +19,7 @@ import { Button, IconButton } from "@/frapp/ui/button";
 import type { ControlSize } from "@/frapp/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
+import { FloatingHeader } from "@/frapp/ui/floating-header";
 import { Header } from "@/frapp/ui/header";
 import { LongPress, MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
@@ -88,13 +89,14 @@ describe("one left edge", () => {
     expect(drawn(group).marginHorizontal).toBe(size.screenInset);
   });
 
-  it("a screen's title and its back button start there, and its last button ends there", async () => {
+  it("a screen's title and a floating way back start there, and the last button ends there", async () => {
     await draw(<Header title="Calendar" />);
     expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
-    await draw(<Header title="Formal" lead="back" onLead={() => {}} />);
-    expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
-    // No second inset for a header that leads with a button.
+    // No second inset on either side of the title.
     expect(drawnValues("paddingLeft")).toEqual([]);
+    expect(drawnValues("paddingRight")).toEqual([]);
+    await draw(<FloatingHeader title="Formal" />);
+    expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
   });
 });
 

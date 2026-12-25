@@ -54,7 +54,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "../ui/button";
-import { Header, TitleMark } from "../ui/header";
+import { FloatingHeader, TitleMark } from "../ui/floating-header";
 import type { MenuEntry } from "../ui/menu";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
@@ -132,9 +132,7 @@ export function ThreadScreen({
     return (
       <ConversationFrame
         header={
-          <Header
-            floating
-            lead="back"
+          <FloatingHeader
             title={SIDE_PANE_WORDS.thread}
             titleIcon={<TitleMark symbol="thread" />}
           />
@@ -673,9 +671,7 @@ function Thread({
   return (
     <ConversationFrame
       header={
-        <Header
-          floating
-          lead="back"
+        <FloatingHeader
           backTo={`# ${channel.name}`}
           titleIcon={<TitleMark symbol="thread" />}
           // The first message's first line (`threadTitle`), "Thread" without.

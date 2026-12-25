@@ -368,12 +368,13 @@ describe("Study hours, for whoever manages them", () => {
       await draw();
       expect(said()).toContain(EMPTY_PLACES.owedHours.line);
       expect(lines()).not.toContain("Short");
-      // The plus above, and the words under the line.
-      expect(find("Add people").length).toBeGreaterThan(0);
-      expect(lines()).toContain("Add people");
+      const adds = () => lines().filter((line) => line === "Add people");
+      // The bar's, and the one under the line.
+      expect(adds()).toHaveLength(2);
       await press("Previous week");
       expect(said()).toContain("Nobody owed hours that week.");
-      expect(lines()).not.toContain("Add people");
+      // Only the bar's is left.
+      expect(adds()).toHaveLength(1);
     });
 
     it("greys both of an empty week's Add people while it can't be sent", async () => {

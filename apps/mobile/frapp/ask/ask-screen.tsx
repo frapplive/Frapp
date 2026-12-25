@@ -3,6 +3,7 @@ import {
   isValidElement,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -62,7 +63,7 @@ import {
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
-import { Header } from "../ui/header";
+import { FloatingHeader } from "../ui/floating-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
@@ -119,9 +120,7 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
     return (
       <ConversationFrame
         header={
-          <Header
-            floating
-            lead="back"
+          <FloatingHeader
             title={ASK_COPY.name}
             titleMark={<FrappIntelligenceMark size="body" />}
           />
@@ -188,12 +187,6 @@ function AskThread({ threadKey }: { threadKey: string }) {
   // composer's does: iOS can put the question back after the clear.
   const { markSent, isStaleEcho } = useClearedOnSend(field, draft, "ask");
   const blank = title === null;
-  // Only a new thread opens to be typed in: one with an answer in it opens
-  // to be read, with no keyboard over it.
-  const opensBlank = useRef(blank);
-  useEffect(() => {
-    if (opensBlank.current) field.current?.focus();
-  }, []);
 
   // A source the new tree has a screen for opens it by the shell's own
   // navigation, so a tab (Calendar) is gone down to, never pushed over Ask.
@@ -279,6 +272,17 @@ function AskThread({ threadKey }: { threadKey: string }) {
     void ask(suggestion.text, sending);
   }
 
+  // A question asked in the bar (#9140) is asked here as this opens. Only a
+  // new thread opens to be typed in: one with an answer in it opens to be
+  // read, with no keyboard over it.
+  const opened = useEffectEvent(() => {
+    const first = thread.takeQuestion();
+    if (first)
+      void ask(first.words, { ...options(), suggested: first.suggested });
+    else if (blank) field.current?.focus();
+  });
+  useEffect(() => opened(), []);
+
   const foot = (
     // Clear of the home bar, or a gap over the keyboard, following it frame
     // by frame as the composer does (#8028).
@@ -305,9 +309,7 @@ function AskThread({ threadKey }: { threadKey: string }) {
         <View style={[styles.screen, form ? styles.hidden : null]}>
           <ConversationFrame
             header={
-              <Header
-                floating
-                lead="back"
+              <FloatingHeader
                 title={ASK_COPY.name}
                 titleMark={<FrappIntelligenceMark size="body" />}
                 titleLine={title ?? undefined}

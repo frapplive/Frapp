@@ -27,8 +27,17 @@ export interface AskThreadFrom {
 
 export interface AskThreadStart {
   from?: AskThreadFrom | null;
-  /** Words to put in its field, not sent (Search's last row). */
+  /** Words to put in its field, not sent (web's Search, its last row). */
   words?: string;
+  /** Asked as its screen opens, never in its field (the phone's bar, #9140). */
+  question?: AskFirstQuestion;
+}
+
+/** A question asked before its thread had a screen. */
+export interface AskFirstQuestion {
+  words: string;
+  /** One of Frapp's suggestions was pressed, not typed. */
+  suggested: boolean;
 }
 
 /** Where a thread was scrolled to. */
@@ -99,6 +108,8 @@ interface Thread {
   key: string;
   state: AskThreadState;
   draft: string;
+  /** Waits for its screen to ask it. */
+  question: AskFirstQuestion | null;
   /** What its field holds beside the words. */
   field: AskFieldStore;
   place: AskThreadPlace | null;
@@ -172,6 +183,7 @@ export function createAskThreadStore() {
       key,
       state: { ...BLANK, ...state },
       draft: "",
+      question: null,
       field: createAskFieldStore(),
       place: null,
       askedAt: 0,
@@ -308,9 +320,13 @@ export function createAskThreadStore() {
      * asked in, so each one with something unsent in it waits its turn here:
      * New thread opens the newest, and the one before it once that is sent.
      */
-    start: ({ from = null, words = "" }: AskThreadStart = {}): string => {
+    start: ({
+      from = null,
+      words = "",
+      question,
+    }: AskThreadStart = {}): string => {
       const waiting = blanks.flatMap((key) => threads.get(key) ?? []);
-      if (waiting.length > 0 && !words.trim()) {
+      if (waiting.length > 0 && !words.trim() && !question) {
         const thread = waiting.filter(isUnsent).at(-1) ?? waiting.at(-1)!;
         // Asked for by name again, a record comes back after its X.
         if (from) thread.field.set((now) => ({ ...now, dropped: null }));
@@ -325,8 +341,12 @@ export function createAskThreadStore() {
         }
         return thread.key;
       }
-      const thread = add(newKey(), { from, searched: words.trim() !== "" });
+      const thread = add(newKey(), {
+        from,
+        searched: words.trim() !== "" || question !== undefined,
+      });
       thread.draft = words;
+      thread.question = question ?? null;
       waiting.filter((held) => !isUnsent(held)).forEach(drop);
       blanks = [...blanks, thread.key];
       return thread.key;
@@ -499,6 +519,14 @@ export function createAskThreadStore() {
     },
 
     draft: (key: string): string => threads.get(key)?.draft ?? "",
+
+    /** The question it was started with, handed over once. */
+    takeQuestion: (key: string): AskFirstQuestion | null => {
+      const thread = threads.get(key);
+      const question = thread?.question ?? null;
+      if (thread) thread.question = null;
+      return question;
+    },
 
     keepDraft: (key: string, words: string) => {
       const thread =

@@ -85,11 +85,11 @@ export function LogsScreen({
 
   return (
     <Screen
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={WORDS.title}
           filter={
             logs.access.reads ? (

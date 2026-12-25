@@ -54,7 +54,7 @@ export const EVENT_DELETE_SERIES_WORDS = {
  */
 export function useEventMenuModel<E>({
   grants,
-  held,
+  hold,
   make,
   moves,
   remove,
@@ -62,8 +62,11 @@ export function useEventMenuModel<E>({
   onDeleted,
 }: {
   grants: EventMenuGrants;
-  /** A paid write is on hold: Edit, Duplicate and Delete are greyed. */
-  held: boolean;
+  /**
+   * Why a paid write is on hold, or `null`: Edit, Duplicate and Delete are
+   * greyed, and the first of them says it.
+   */
+  hold: string | null;
   make: (
     key: EventMenuKey,
     row: {
@@ -71,6 +74,7 @@ export function useEventMenuModel<E>({
       track?: string;
       danger: boolean;
       disabled: boolean;
+      detail?: string;
       onSelect: () => void;
     },
   ) => E;
@@ -93,12 +97,19 @@ export function useEventMenuModel<E>({
     series: boolean;
   } | null>(null);
 
-  const entryFor = (key: EventMenuKey, event: EventMenuEvent): E =>
+  const waits = (key: EventMenuKey) =>
+    hold !== null &&
+    (key === "edit" || key === "duplicate" || key === "delete");
+  const entryFor = (
+    key: EventMenuKey,
+    event: EventMenuEvent,
+    why: string | undefined,
+  ): E =>
     make(key, {
       label: EVENT_MENU_WORDS[key],
       danger: key === "delete",
-      disabled:
-        held && (key === "edit" || key === "duplicate" || key === "delete"),
+      disabled: waits(key),
+      detail: why,
       onSelect: () =>
         key === "delete"
           ? setDeleting({
@@ -121,15 +132,19 @@ export function useEventMenuModel<E>({
         /** The page's own rare rows (Delete minutes), after the line. */
         last?: readonly E[];
       } = {},
-    ) =>
-      eventMenuEntries(
-        eventMenuKeys(eventGrantsFor(grants, event), {
-          withEdit: options.withEdit,
-        }),
-        (key) => entryFor(key, event),
+    ) => {
+      const keys = eventMenuKeys(eventGrantsFor(grants, event), {
+        withEdit: options.withEdit,
+      });
+      const first = keys.find(waits);
+      return eventMenuEntries(
+        keys,
+        (key) =>
+          entryFor(key, event, key === first ? (hold ?? undefined) : undefined),
         options.extra,
         options.last,
-      ),
+      );
+    },
     /** The event Delete is asking about, and whether it asks which ones. */
     deleting,
     close: () => setDeleting(null),

@@ -1,3 +1,4 @@
+import { newThingLabel } from "@repo/validation";
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { COUNCIL_FORM_WORDS } from "@repo/hooks/council-form";
@@ -22,11 +23,9 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ActionBar } from "../ui/action-bar";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button, NewButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -183,22 +182,33 @@ export function CouncilRecruitmentScreen() {
       onScroll={(at) =>
         rows.grow(at, view === "candidates" ? page.shown.length : 0)
       }
-      bar={
-        data && open ? (
-          <ActionBar
-            main={{
-              label: COUNCIL_FORM_WORDS.shareForm,
-              symbol: "qrCode",
-              onPress: openForm,
-            }}
-          />
-        ) : undefined
-      }
+      bar={{
+        main:
+          data && manage && season === null
+            ? {
+                label: newThingLabel(WORDS.season),
+                track: "New season",
+                symbol: "plus",
+                onPress: () => setEditing("new"),
+              }
+            : data && open
+              ? {
+                  label: COUNCIL_FORM_WORDS.shareForm,
+                  symbol: "qrCode",
+                  onPress: openForm,
+                }
+              : null,
+        search: searches
+          ? {
+              value: page.query,
+              onChange: page.setQuery,
+              placeholder: WORDS.search,
+            }
+          : null,
+      }}
       header={
         <Header
-          lead="back"
           title={WORDS.title}
-          titleBelow
           views={
             page.allowed ? (
               <ViewSwitch
@@ -216,14 +226,6 @@ export function CouncilRecruitmentScreen() {
               </FilterButton>
             ) : undefined
           }
-          action={
-            data && manage && season === null ? (
-              <NewButton
-                thing={WORDS.season}
-                onPress={() => setEditing("new")}
-              />
-            ) : undefined
-          }
           more={more}
         />
       }
@@ -239,15 +241,6 @@ export function CouncilRecruitmentScreen() {
           </Text>
         ) : null}
         {data && people ? <Stats stats={councilStats(data)} /> : null}
-        {searches ? (
-          <View style={styles.inset}>
-            <SearchField
-              value={page.query}
-              onChange={page.setQuery}
-              placeholder={WORDS.search}
-            />
-          </View>
-        ) : null}
         {view === "candidates" && people && page.filterCount > 0 ? (
           <View style={styles.inset}>
             <ActiveFilterChips filters={page.filters} />

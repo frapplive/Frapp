@@ -101,23 +101,17 @@ export function CouncilEventFormScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={editing ? WORDS.editTitle : WORDS.newTitle}
-          onLead={() => guard.attempt(form.close)}
-          action={
-            <Button
-              track={editing ? "Save council event" : "Create council event"}
-              variant="main"
-              label={editing ? WORDS.save : WORDS.create}
-              unmet={unmet}
-              pending={form.pending}
-              onPress={form.submit}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () => guard.attempt(form.close),
+        main: {
+          track: editing ? "Save council event" : "Create council event",
+          label: editing ? WORDS.save : WORDS.create,
+          unmet,
+          pending: form.pending,
+          onPress: form.submit,
+        },
+      }}
+      header={<Header title={editing ? WORDS.editTitle : WORDS.newTitle} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>

@@ -39,14 +39,16 @@ import { useChapterModules } from "../chat/chapter-modules";
 import { SchoolSection } from "../council/school-section";
 import { MEMBER_PARAM } from "../shell/places";
 import { useOpenMember } from "./member-sheet";
+import { useHoldSwipeBack } from "@/lib/back-target";
 import { firstParam } from "@/lib/route-params";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { useAndroidBack } from "../ui/android-back";
+import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { Field, SearchField } from "../ui/field";
+import { Field } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { Picker, PickerList, PickerPill } from "../ui/picker";
@@ -59,11 +61,11 @@ import { HoverWord } from "../ui/hover-word";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import {
-  GiveRoleBar,
+  useGiveRoleBar,
   useGiveRoleMode,
   type GiveRoleMode,
 } from "./give-role-mode";
-import { CopyEmailsButton } from "../ui/copy-emails-button";
+import { useCopyEmails } from "../ui/copy-emails";
 import { DirectoryBars } from "./directory-bars";
 import { InviteSheet } from "./invite-sheet";
 import { useMyLinkItem } from "./my-link";
@@ -164,6 +166,15 @@ export function DirectoryScreen({
   // filter, or another sort, closes it.
   const [editing, setEditing] = useState(false);
   const ordering = editing && dir.order.draggable;
+  // The phone's own back leaves a mode as the bar's does: the page it would
+  // pop holds what they chose.
+  const leaveMode = ordering
+    ? () => setEditing(false)
+    : mode.on
+      ? mode.leave
+      : undefined;
+  useAndroidBack(leaveMode);
+  useHoldSwipeBack(leaveMode !== undefined);
   // A chapter with no class yet has no order view to add one in.
   const classesRead = usePledgeClasses({ enabled: dir.can.order });
   const noClasses = dir.can.order && classesRead.data?.length === 0;
@@ -232,13 +243,18 @@ export function DirectoryScreen({
       onSelect: mode.enter,
     },
   };
+  const addsClass = noClasses && isCurrentList(list);
+  // Alone, a member's link is a copy button, which answers itself (#8554).
+  const alone = header.lone === "myLink" && !addsClass;
   // The phone's own extra: a chapter with no class yet adds one from here.
   const items: MenuAction[] = [
-    ...(header.lone ? [header.lone] : header.more).flatMap((item) => {
-      const entry = headerEntries[item];
-      return entry ? [entry] : [];
-    }),
-    ...(noClasses && isCurrentList(list)
+    ...(alone ? [] : header.lone ? [header.lone] : header.more).flatMap(
+      (item) => {
+        const entry = headerEntries[item];
+        return entry ? [entry] : [];
+      },
+    ),
+    ...(addsClass
       ? [
           {
             label: addPledgeClassLabel(dir.classWord),
@@ -249,9 +265,8 @@ export function DirectoryScreen({
         ]
       : []),
   ];
-  // A "..." of one is that one's own button (#7898 row 13).
-  const lone = items.length === 1 ? items[0]! : null;
-  const more = lone ? [] : items;
+  const copyEmails = useCopyEmails(dir.emails);
+  const giving = useGiveRoleBar(mode, dir);
   const resting = !mode.on && !ordering;
 
   return (
@@ -259,17 +274,7 @@ export function DirectoryScreen({
       refreshable
       keep={`directory:${list}`}
       header={
-        // In the give-a-role mode the way back leaves the mode, and in Edit
-        // order it closes the mode, as Done does.
         <Header
-          lead="back"
-          onLead={
-            ordering
-              ? () => setEditing(false)
-              : mode.on
-                ? mode.leave
-                : undefined
-          }
           title={
             ordering
               ? ORDER_WORDS.editOrder
@@ -277,50 +282,55 @@ export function DirectoryScreen({
                 ? WORDS.giveRoleToSeveral
                 : WORDS.title
           }
-          action={
-            ordering ? (
-              <Button
-                variant="main"
-                label={ORDER_WORDS.done}
-                onPress={() => setEditing(false)}
+          aside={
+            resting && alone && myLink ? (
+              <CopyButton
+                value={myLink.url}
+                label={WORDS.copyLink}
+                track="Copy my link"
+                failed={WORDS.copyLinkFailed}
+                symbol={myLink.icon}
+                size="large"
+                surface="glass"
               />
-            ) : resting && (header.button || lone) ? (
-              <>
-                {header.button === "invite" ? (
-                  <Button
-                    variant="main"
-                    label={WORDS.invite}
-                    onPress={() => setInviting(true)}
-                  />
-                ) : header.button === "copyEmails" ? (
-                  <CopyEmailsButton emails={dir.emails} />
-                ) : null}
-                {header.lone === "myLink" && myLink ? (
-                  <CopyButton
-                    value={myLink.url}
-                    label={WORDS.copyLink}
-                    track="Copy my link"
-                    failed={WORDS.copyLinkFailed}
-                    symbol={myLink.icon}
-                    size="large"
-                    surface="glass"
-                  />
-                ) : lone ? (
-                  <IconButton
-                    track="directory-screen: lone label"
-                    surface="glass"
-                    symbol={lone.icon}
-                    label={lone.label}
-                    onPress={lone.onSelect}
-                  />
-                ) : null}
-              </>
             ) : undefined
           }
-          more={resting && more.length > 0 ? more : undefined}
+          more={resting && items.length > 0 ? items : undefined}
         />
       }
-      bar={mode.on ? <GiveRoleBar mode={mode} dir={dir} /> : undefined}
+      bar={
+        ordering
+          ? {
+              onBack: leaveMode,
+              main: {
+                label: ORDER_WORDS.done,
+                symbol: "check",
+                onPress: () => setEditing(false),
+              },
+            }
+          : mode.on
+            ? giving.bar
+            : {
+                main:
+                  header.button === "invite"
+                    ? {
+                        label: WORDS.invite,
+                        symbol: "invite",
+                        onPress: () => setInviting(true),
+                      }
+                    : header.button === "copyEmails"
+                      ? copyEmails
+                      : null,
+                search:
+                  list === "invited" || dir.status !== "ready"
+                    ? null
+                    : {
+                        value: dir.search.query,
+                        onChange: dir.search.setQuery,
+                        placeholder: directorySearchWords(dir),
+                      },
+              }
+      }
     >
       <View style={styles.body}>
         {list === "invited" ? (
@@ -352,6 +362,7 @@ export function DirectoryScreen({
         ) : null}
       </View>
       {rowActions.node}
+      {giving.node}
       {dir.can.invite ? (
         <InviteSheet
           open={inviting}
@@ -413,11 +424,6 @@ function ListBody({
   const sheet = dir.sortOptions.length > 1 || dir.filters.length > 0;
   const tools = (
     <View style={styles.tools}>
-      <SearchField
-        value={dir.search.query}
-        onChange={dir.search.setQuery}
-        placeholder={directorySearchWords(dir)}
-      />
       {!dir.search.on && (listPicker || sheet || dir.order.draggable) ? (
         <View style={styles.pills}>
           {listPicker}

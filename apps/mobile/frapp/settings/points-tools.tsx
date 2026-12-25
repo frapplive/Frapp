@@ -76,7 +76,7 @@ function ToolScreen({
   children: ReactNode;
 }) {
   return (
-    <Screen header={<Header lead="back" backTo={PAGE.title} title={title} />}>
+    <Screen bar={{ backTo: PAGE.title }} header={<Header title={title} />}>
       {children}
     </Screen>
   );

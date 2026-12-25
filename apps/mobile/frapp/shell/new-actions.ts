@@ -4,25 +4,25 @@ import { availableNewActions } from "@repo/validation";
 import {
   DIRECTORY_INVITE_PATH,
   SHELL_PATHS,
-  plusSheetActions,
+  phoneNewActions,
   profilePath,
   resourceUploadPath,
-  type PlusSheetActionKey,
+  type PhoneNewActionKey,
 } from "./places";
 
 /**
- * What New starts on the phone: the plus sheet's tiles (`plus-sheet.tsx`).
+ * What New starts on the phone: the bar's Start (`shell-panel.tsx`).
  *
  * The actions are the app's one New list (`availableNewActions`, which web's
- * New reads too) less Host check-in (`plusSheetActions`), in the shared
+ * New reads too) less Host check-in and Search (`phoneNewActions`), in the shared
  * order and behind the one rule for who may use each. From the permissions
- * this phone kept while the live ones are out (#8691), so the sheet never
+ * this phone kept while the live ones are out (#8691), so the bar never
  * opens empty: each action opens a screen, which waits for the check.
  */
-export function useNewActionKeys(): PlusSheetActionKey[] {
+export function useNewActionKeys(): PhoneNewActionKey[] {
   const { access } = useShellLook();
   const studyHours = useIncludesMe("study_hours");
-  return plusSheetActions(
+  return phoneNewActions(
     availableNewActions({
       permissions: access.permissions,
       enabledModules: access.enabledModules,
@@ -35,20 +35,15 @@ export function useNewActionKeys(): PlusSheetActionKey[] {
 
 /**
  * Where each of New's actions opens, each its own screen or the form its
- * page's own button opens, as web's New opens them: Search and New message
- * their screens (#6989), New event and New task Calendar's forms (3A9,
+ * page's own button opens, as web's New opens them: New message its
+ * screen (#6989), New event and New task Calendar's forms (3A9,
  * #7008), Log hours and Study your Profile's Hours tab (3D7, #7439), New
  * minutes the pick of a meeting web's Resources opens (#7713), Invite the
  * Directory's Invite sheet and Upload Resources' Upload (#8191). In a
  * council's space New event is its own calendar's form (#8909).
  */
-export function newActionPath(
-  key: PlusSheetActionKey,
-  council = false,
-): string {
+export function newActionPath(key: PhoneNewActionKey, council = false): string {
   switch (key) {
-    case "search":
-      return SHELL_PATHS.search;
     case "message":
       return SHELL_PATHS.newMessage;
     case "newEvent":

@@ -104,6 +104,9 @@ export const color = {
   onHouseField: "rgba(20, 19, 23, 0.78)",
   onHouseButton: "rgba(11, 10, 13, 0.28)",
 
+  /** The well in the phone's bar that the line to ask or find sits in. */
+  barWell: "rgba(9, 8, 11, 0.42)",
+
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
   /**
@@ -288,7 +291,7 @@ export const faceTint = [
 /* -------------------------------------------------------------------------- */
 
 /**
- * Glass, for chrome only: the sidebar, bars, headers and the tab bar. Anything
+ * Glass, for chrome only: the sidebar, bars and headers. Anything
  * that is read sits on a solid pane (Paul, 2026-11-28). Only the Glass
  * primitive draws with these.
  *
@@ -520,24 +523,31 @@ export const size = {
    */
   screenInset: 14,
   /**
-   * The phone's floating tab bar and action bar, and the least either sits
+   * The phone's floating action bar, and the least it and the bar sit
    * above the foot of the screen where there is no home indicator to clear.
    */
   floatingBar: 62,
   floatingBarFoot: 22,
   /**
-   * A tab in the phone's tab bar: the lens its glyph and label sit on, the
-   * bar's height less `space[1]` above and below, so the lens sits an even
-   * margin inside the bar (#6707).
+   * A place in the phone's bar: the lens its glyph and label sit on, the
+   * row's height (`barPlaces`) less the `space[2]` under it.
    */
   tab: 54,
+  /**
+   * The phone's one bar (`frapp/ui/bar.tsx`): the row that holds the line
+   * and the screen's own button, the row of places under it, and a control
+   * in the first of them.
+   */
+  barRow: 56,
+  barPlaces: 62,
+  barControl: 46,
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
   /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
-  /** A round tile in the phone's plus sheet: one thing to start. */
-  quickAction: 56,
+  /** The chapter's mark at the top of its page on the phone. */
+  markLarge: 56,
   /** The widest a dialog gets on a phone. */
   dialogPhone: 320,
 
@@ -787,6 +797,8 @@ export const radius = {
   hoverWord: 4,
   /** The top of a phone sheet. */
   sheet: 30,
+  /** The phone's bar, at two rows and grown open; one row is round. */
+  drop: 34,
   /**
    * A chat bubble, in the Bubbles density. Not in a member's
    * corners-and-spacing set: Bubbles is a pick of its own.
@@ -1332,7 +1344,7 @@ export const layer = {
   wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
-  /** Floating chrome: the sidebar, the tab bar, an action bar. */
+  /** Floating chrome: the sidebar, the phone's bar, an action bar. */
   chrome: 20,
   /** A menu or a popover. */
   float: 40,

@@ -12,10 +12,16 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 
-import type { ViewStyle } from "react-native";
+const INSETS = vi.hoisted(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => INSETS,
+}));
+
+import { type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { size, space } from "@repo/theme/phone";
+import { BarPlaceContext } from "./bar-host";
 import { Screen, useScrollToView } from "./screen";
 import { flatStyle } from "@/test/flat-style";
 
@@ -255,23 +261,70 @@ describe("a row a link named", () => {
   });
 });
 
-describe("Screen fills", () => {
-  const foot = (fills: boolean) => {
+describe("Screen's foot", () => {
+  /** The room under the content: the bar's own place, and a gap over it. */
+  const under = (bar: number) => size.floatingBarFoot + bar + space[4];
+  const foot = (fills: boolean, place: string | null = null) => {
     act(() => {
-      tree = create(<Screen fills={fills}>{null}</Screen>);
+      tree = create(
+        <BarPlaceContext value={place}>
+          <Screen fills={fills}>{null}</Screen>
+        </BarPlaceContext>,
+      );
     });
     return flatStyle(list().contentContainerStyle as ViewStyle[]) as ViewStyle;
   };
 
-  it("reaches the foot of the screen, where a floating bar would stand", () => {
-    const { flexGrow, paddingBottom } = foot(true);
-    expect(flexGrow).toBe(1);
-    expect(paddingBottom).toBe(size.floatingBarFoot);
-  });
-
-  it("otherwise is as tall as its content, over the room a bar takes", () => {
+  it("is as tall as its content, over the room the bar takes", () => {
     const { flexGrow, paddingBottom } = foot(false);
     expect(flexGrow).toBeUndefined();
-    expect(paddingBottom).toBeGreaterThan(size.floatingBar);
+    expect(paddingBottom).toBe(under(size.barRow));
+  });
+
+  it("leaves room for the bar's places too on a tab's own screen", () => {
+    expect(foot(false, "calendar").paddingBottom).toBe(
+      under(size.barRow + size.barPlaces),
+    );
+  });
+
+  it("with fills, short content reaches down to the bar, never under it", () => {
+    const { flexGrow, paddingBottom } = foot(true);
+    expect(flexGrow).toBe(1);
+    expect(paddingBottom).toBe(under(size.barRow));
+  });
+
+  it("is an opened page's on a tab's own screen that has a way back", () => {
+    act(() => {
+      tree = create(
+        <BarPlaceContext value="profile">
+          <Screen bar={{ onBack: vi.fn() }}>{null}</Screen>
+        </BarPlaceContext>,
+      );
+    });
+    const { paddingBottom } = flatStyle(
+      list().contentContainerStyle as ViewStyle[],
+    ) as ViewStyle;
+    expect(paddingBottom).toBe(under(size.barRow));
+  });
+});
+
+describe("a screen with no header", () => {
+  afterEach(() => {
+    INSETS.top = 0;
+  });
+
+  it("still starts its content under the clock", () => {
+    INSETS.top = 59;
+    act(() => {
+      tree = create(<Screen>{null}</Screen>);
+    });
+    const [head] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        node.props.pointerEvents === "box-none",
+    );
+    expect(flatStyle(head!.props.style as ViewStyle)).toMatchObject({
+      paddingTop: INSETS.top,
+    });
   });
 });

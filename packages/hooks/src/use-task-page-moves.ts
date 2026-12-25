@@ -161,7 +161,8 @@ export const EMPTY_TASK_PROOF: TaskProofDraft<never> = {
  * second tap would otherwise undo it and drop the proof just handed in.
  */
 export function useMarkDoneWithProof<Photo>(
-  page: Extract<TaskPage, { status: "ready" }>,
+  /** `null` while the task is being read: nothing to mark yet. */
+  page: Extract<TaskPage, { status: "ready" }> | null,
   draft: TaskProofDraft<Photo>,
   {
     upload,
@@ -173,10 +174,13 @@ export function useMarkDoneWithProof<Photo>(
     failed: Failed;
   },
 ) {
-  const { task } = page;
+  const task = page?.task ?? null;
   const moves = useTaskStatusMoves();
   const [sending, setSending] = useState(false);
-  const asks = { proofKind: task.proofKind, sentBack: page.sentBack !== null };
+  const asks = {
+    proofKind: task?.proofKind ?? "none",
+    sentBack: page !== null && page.sentBack !== null,
+  };
   const proof = {
     link: draft.link,
     note: draft.note,
@@ -187,10 +191,12 @@ export function useMarkDoneWithProof<Photo>(
     missing: markDoneProblem(asks, proof),
     /** Mark done or Mark not done is on its way. */
     moving: moves.pending,
-    reopen: () => moves.reopen(task),
+    reopen: async () => {
+      if (task) await moves.reopen(task);
+    },
     markDone: async () => {
       const check = taskMarkDoneCheck(asks, proof);
-      if (!check.ok || sending) return;
+      if (!task || !check.ok || sending) return;
       setSending(true);
       try {
         const photoPaths =

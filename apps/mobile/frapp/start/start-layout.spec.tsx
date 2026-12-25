@@ -26,6 +26,9 @@ const route = vi.hoisted(() => ({
   path: "/sign-in",
   mounts: 0,
   throws: false,
+  /** A page like a council's check-in is open, not a step of signing in. */
+  page: null as React.ReactNode,
+  back: vi.fn(),
   away: { words: false, through: null as (() => void) | null },
 }));
 vi.mock("expo-router", async () => {
@@ -33,13 +36,13 @@ vi.mock("expo-router", async () => {
   function OpenScreen() {
     route.away = useAway();
     if (route.throws) throw new Error("This screen broke.");
-    return null;
+    return route.page;
   }
   return {
     usePathname: () => route.path,
     useSegments: () => ["(auth)", "sign-in"],
     useGlobalSearchParams: () => ({}),
-    useRouter: () => ({}),
+    useRouter: () => ({ back: route.back }),
     Redirect: "Redirect",
     // As expo-router's does: the navigator, and the open screen in the layout
     // it was given.
@@ -63,10 +66,16 @@ vi.mock("expo-router", async () => {
 import { useFonts } from "expo-font";
 import { setRecorder } from "@repo/observability/identified-posthog";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
-import { ERROR_CARD_WORDS, FRAPP_ERROR_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  ERROR_CARD_WORDS,
+  FRAPP_ERROR_WORDS,
+} from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { timing } from "@repo/theme/phone";
+import { Bar } from "../ui/bar";
+import { Screen } from "../ui/screen";
 import { dismissToast, errorToast } from "../ui/toast";
 import { useAway } from "./away";
 import { StartLayout } from "./start-layout";
@@ -91,6 +100,7 @@ describe("the frame of the screens before the app", () => {
     vi.useFakeTimers();
     route.mounts = 0;
     route.throws = false;
+    route.page = null;
     app.onIn = null;
     light.heard = [];
   });
@@ -124,6 +134,19 @@ describe("the frame of the screens before the app", () => {
     expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
     expect(route.mounts).toBe(1);
     said.mockRestore();
+  });
+
+  it("gives a page opened from outside the app Back in the bar, and a step of signing in none", async () => {
+    await draw();
+    const bars = () => tree!.root.findAllByType(Bar);
+    expect(bars()).toEqual([]);
+    act(() => tree!.unmount());
+    tree = undefined;
+    route.page = <Screen>{null}</Screen>;
+    await draw();
+    expect(bars()).toHaveLength(1);
+    await pressByLabel(() => tree!).press(CONTROL_WORDS.back);
+    expect(route.back).toHaveBeenCalledTimes(1);
   });
 
   it("covers the open screen and hides it from a screen reader, keeping it mounted", async () => {

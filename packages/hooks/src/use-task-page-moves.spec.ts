@@ -230,6 +230,19 @@ describe("Mark done with its proof", () => {
     expect(api.status).not.toHaveBeenCalled();
   });
 
+  it("has nothing to mark while the task is being read", async () => {
+    const { result } = renderHook(() =>
+      useMarkDoneWithProof(null, EMPTY_TASK_PROOF, {
+        upload: vi.fn(),
+        onDone: vi.fn(),
+        failed: vi.fn(),
+      }),
+    );
+    await act(() => result.current.markDone());
+    await act(() => result.current.reopen());
+    expect(api.status).not.toHaveBeenCalled();
+  });
+
   it("marks nothing when the photos didn't go up", async () => {
     const { hook, onDone, failed } = open(
       { ...EMPTY_TASK_PROOF, photos: ["a.jpg"] },

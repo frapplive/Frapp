@@ -135,13 +135,9 @@ export function StagesScreen() {
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={RECRUITMENT_TITLE}
-          title={WORDS.stages.title}
-        />
-      }
+      bar={{ backTo: RECRUITMENT_TITLE }}
+
+      header={<Header title={WORDS.stages.title} />}
     >
       {body}
       <NameSheet {...nameEditor} />
@@ -222,13 +218,9 @@ export function TagsScreen() {
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={RECRUITMENT_TITLE}
-          title={WORDS.tags.title}
-        />
-      }
+      bar={{ backTo: RECRUITMENT_TITLE }}
+
+      header={<Header title={WORDS.tags.title} />}
     >
       {body}
       <NameSheet {...nameEditor} />

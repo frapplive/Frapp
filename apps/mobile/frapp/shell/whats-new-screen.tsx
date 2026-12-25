@@ -1,6 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
 import { useRecordWhatsNewSeen } from "@repo/hooks";
 import {
   FRESH_RELEASE_NOTE_CAPTION,
@@ -18,7 +17,6 @@ import { markWhatsNewRead } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { color, size, space, text } from "@repo/theme/phone";
 import { NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -40,7 +38,6 @@ import { SectionHeader } from "../ui/section-header";
  * is in the line over it instead ("Chat, Mobile").
  */
 export function WhatsNewScreen() {
-  const router = useRouter();
   const { mutate: recordOnAccount } = useRecordWhatsNewSeen();
   useEffect(() => {
     const newest = RELEASE_NOTES[0];
@@ -67,23 +64,17 @@ export function WhatsNewScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          // Pushed from Profile, Settings and the sheet's See all updates,
-          // so the way back names no one place.
-          onLead={() => router.back()}
-          title={WHATS_NEW_PAGE_WORDS.title}
-        />
-      }
+      bar={{
+        search: {
+          value: typed,
+          onChange: setTyped,
+          placeholder: WHATS_NEW_PAGE_WORDS.search(all.length),
+        },
+      }}
+      header={<Header title={WHATS_NEW_PAGE_WORDS.title} />}
     >
       <View style={styles.page}>
         <View style={styles.inset}>
-          <SearchField
-            value={typed}
-            onChange={setTyped}
-            placeholder={WHATS_NEW_PAGE_WORDS.search(all.length)}
-          />
           {fresh.size > 0 ? (
             <Text style={styles.caption}>{FRESH_RELEASE_NOTE_CAPTION}</Text>
           ) : null}

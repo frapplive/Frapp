@@ -6,7 +6,12 @@ import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { usePermissionList } from "@repo/hooks";
 import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
-import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
+import {
+  NEW_ACTION_LABELS,
+  SHELL_WORDS,
+  can,
+  chapterPageLabel,
+} from "@repo/validation";
 import { AwayCard } from "../chat/away-card";
 import { ChannelList } from "../chat/channel-list";
 import { NowOrNext } from "../chat/home-cards";
@@ -18,8 +23,7 @@ import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
 import { SetupRow } from "../setup/setup-row";
 import { space } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
-import { useFloatingBarRoom } from "../ui/glass-tab-bar";
+import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
@@ -31,8 +35,7 @@ import { useShellNav } from "./use-shell-nav";
 
 /**
  * Chat, the tab the new Frapp opens on (R10Phones, "What opens first"): the
- * chapter's name as its title, then Search and the bell as round glass
- * buttons. Threads sit under their channels in the list, as Discord's do
+ * chapter's name as its title, then the bell as a round glass button. Threads sit under their channels in the list, as Discord's do
  * (#5277; Paul, 2026-12-17), so there is no Threads list behind a ⋯. Frapp
  * Intelligence and the member's latest threads with it are the last thing
  * over the channels (#8548).
@@ -78,10 +81,10 @@ export function ChatTab() {
   );
   // "Unread above" and "Unread below" (#7872): the list names its unread
   // rows, the screen reports its scroll, and the pill goes to the nearest.
-  // The tab bar floats over the list's foot, so a row under it is out of view.
+  // The bar floats over the list's foot, so a row under it is out of view.
   const scrollRef = useRef<ScrollView | null>(null);
   const [targets, setTargets] = useState<UnreadJumpTarget[]>([]);
-  const room = useFloatingBarRoom();
+  const room = useFloatingBarRoom(true);
   const insets = useMemo(() => ({ top: 0, bottom: room }), [room]);
   const unread = useUnreadJump({ targets, scrollRef, insets });
   const pills = (
@@ -105,6 +108,13 @@ export function ChatTab() {
   const arranges = can("channels:manage", usePermissionList());
   return swipe.area(
     <Screen
+      bar={{
+        main: {
+          label: NEW_ACTION_LABELS.message,
+          symbol: "compose",
+          onPress: () => open(SHELL_PATHS.newMessage),
+        },
+      }}
       refreshable
       scrollRef={scrollRef}
       onScroll={unread.onScroll}
@@ -114,17 +124,7 @@ export function ChatTab() {
           title={name}
           onTitle={() => open(SHELL_PATHS.chapter)}
           titleLabel={chapterPageLabel(chapter?.name)}
-          search={
-            <IconButton
-              surface="glass"
-              symbol="search"
-              label={SHELL_WORDS.search}
-              onPress={() => open(SHELL_PATHS.search)}
-            />
-          }
-          action={
-            <BellButton onPress={() => open(SHELL_PATHS.notifications)} />
-          }
+          aside={<BellButton onPress={() => open(SHELL_PATHS.notifications)} />}
         />
       }
     >

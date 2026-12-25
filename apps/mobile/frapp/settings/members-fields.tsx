@@ -75,13 +75,8 @@ export function MemberFieldsScreen({
   if (!allowed) {
     return (
       <Screen
-        header={
-          <Header
-            lead="back"
-            backTo={WORDS.title}
-            title={MEMBER_FIELDS_COPY.pageTitle}
-          />
-        }
+        bar={{ backTo: WORDS.title }}
+        header={<Header title={MEMBER_FIELDS_COPY.pageTitle} />}
       >
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </Screen>
@@ -102,13 +97,8 @@ function FieldListScreen() {
   const saved = read.data ?? [];
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={WORDS.title}
-          title={MEMBER_FIELDS_COPY.pageTitle}
-        />
-      }
+      bar={{ backTo: WORDS.title }}
+      header={<Header title={MEMBER_FIELDS_COPY.pageTitle} />}
     >
       <View style={styles.section}>
         {read.data === undefined ? (
@@ -234,12 +224,11 @@ function FieldScreen({ id }: { id: string }) {
     ) : undefined;
   return (
     <Screen
+      bar={{ backTo: MEMBER_FIELDS_COPY.pageTitle }}
       header={
         <Header
-          lead="back"
-          backTo={MEMBER_FIELDS_COPY.pageTitle}
           title={field?.label ?? MEMBER_FIELDS_COPY.pageTitle}
-          action={deleteButton}
+          aside={deleteButton}
         />
       }
     >
@@ -455,22 +444,16 @@ function NewFieldScreen() {
   const guard = useUnsavedGuard({ changed });
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={MEMBER_FIELDS_COPY.addField}
-          onLead={() => guard.attempt(() => router.back())}
-          action={
-            <Button
-              variant="main"
-              label={MEMBER_FIELDS_COPY.createField}
-              unmet={missing}
-              pending={pending}
-              onPress={submit}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () => guard.attempt(() => router.back()),
+        main: {
+          label: MEMBER_FIELDS_COPY.createField,
+          unmet: missing,
+          pending,
+          onPress: submit,
+        },
+      }}
+      header={<Header title={MEMBER_FIELDS_COPY.addField} />}
     >
       <View style={styles.groups}>
         <Field label={MEMBER_FIELDS_COPY.name}>

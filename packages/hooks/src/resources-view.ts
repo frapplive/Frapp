@@ -456,7 +456,7 @@ export function renamedFolderName(
 
 /**
  * Find's Documents group (3C4, #7296), for web's search dialog and the
- * phone's Search screen: the files that match `query`, newest change
+ * phone's bar: the files that match `query`, newest change
  * first, from the library Resources reads. Nothing is read until `enabled`
  * (Find has its three letters and the member has Resources). `loading`
  * holds while the first read is out and `failed` once it failed, so Find

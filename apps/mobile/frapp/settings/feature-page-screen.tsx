@@ -78,13 +78,9 @@ export function FeaturePageScreen({
   );
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES[page.area]}
-          title={page.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES[page.area] }}
+
+      header={<Header title={page.title} />}
     >
       {tabs.length === 1 ? (
         body(tab)
