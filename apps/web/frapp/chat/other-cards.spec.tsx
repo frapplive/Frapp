@@ -642,7 +642,7 @@ describe("the Find a time card", () => {
       draw(entry, { scheduleFindTime });
       expect(make()).toBeNull();
       expect(screen.getByText(/2 times tied$/)).toBeTruthy();
-      await userEvent.click(screen.getByText("Thursday, December 3 at 7 PM"));
+      await userEvent.click(screen.getByText("7 PM on Thursday, December 3"));
       expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o1");
     });
 

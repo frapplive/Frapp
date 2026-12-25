@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { PanelBesideContext } from "../shell/use-window-form";
@@ -17,7 +18,6 @@ const page = vi.hoisted(() => ({
   shellClosed: 0,
   paneAsked: null as { channelId: string; pane: string } | null,
   closed: [] as string[][],
-  schedule: null as object | null,
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => page.params }));
 vi.mock("@/lib/address/address", () => {
@@ -55,13 +55,28 @@ vi.mock("../shell/open-channel", () => ({
 const paneOpened = () => {
   page.paneAsked = null;
 };
-vi.mock("@repo/chat-core/find-time-schedule", () => ({
-  findTimeSchedule: () => page.schedule,
+const toasted = vi.hoisted(() => vi.fn());
+vi.mock("../ui/toast", () => ({ errorToast: toasted }));
+/** What the card's press is given to do (`use-find-time-schedule.hook.spec`). */
+const make = vi.hoisted(() => ({
+  asked: null as null | {
+    channel: object;
+    readerIds: readonly string[] | null;
+    open: (schedule: object) => void;
+    failed: (error: unknown) => void;
+  },
+}));
+vi.mock("@repo/hooks/use-find-time-schedule", () => ({
+  useMakeFindTimeEvent: (asked: NonNullable<typeof make.asked>) => {
+    make.asked = asked;
+    return () => undefined;
+  },
 }));
 
 const CHANNEL = { id: "c1", type: "PUBLIC" } as ChatChannel;
 const GROUP = { id: "g1", type: "GROUP_DM" } as ChatChannel;
 const MESSAGE = { id: "m1" } as ChatMessage;
+const READERS = ["u1", "u2"];
 
 function open(channel = CHANNEL) {
   const direct = channel !== CHANNEL;
@@ -69,7 +84,7 @@ function open(channel = CHANNEL) {
     () =>
       useConversationPanes({
         channel,
-        readerIds: null,
+        readerIds: READERS,
         direct,
         threads: true,
       }),
@@ -102,7 +117,7 @@ beforeEach(() => {
   page.shellClosed = 0;
   page.paneAsked = null;
   page.closed = [];
-  page.schedule = null;
+  toasted.mockReset();
   shellPanel.close = () => {
     page.shellClosed += 1;
   };
@@ -179,14 +194,24 @@ describe("a pane from a card", () => {
     expect(channel.after((panes) => panes.close())).toBe("members");
   });
 
-  it("opens New event over a thread for a time that can be scheduled", () => {
+  it("opens New event for the people here, over a thread", () => {
+    page.params = new URLSearchParams("thread=m1");
+    const group = open(GROUP);
+    expect(make.asked).toMatchObject({ channel: GROUP, readerIds: READERS });
+    const schedule = { template: {} };
+    expect(group.after(() => make.asked!.open(schedule))).toBe("schedule");
+    expect(group.now().side).toMatchObject({ schedule });
+  });
+
+  it("says when New event couldn't open, and leaves the pane as it was", () => {
     page.params = new URLSearchParams("thread=m1");
     const channel = open();
-    const schedule = (panes: ReturnType<typeof channel.now>) =>
-      panes.scheduleFindTime(MESSAGE, "o1");
-    expect(channel.after(schedule)).toBe("thread");
-    page.schedule = { template: {} };
-    expect(channel.after(schedule)).toBe("schedule");
+    expect(channel.after(() => make.asked!.failed(new Error("down")))).toBe(
+      "thread",
+    );
+    expect(toasted).toHaveBeenCalledWith({
+      line: expect.stringContaining(MAKE_FIND_TIME_EVENT_FAILED),
+    });
   });
 });
 

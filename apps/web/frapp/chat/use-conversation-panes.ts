@@ -2,11 +2,11 @@
 
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  findTimeSchedule,
-  type FindTimeSchedule,
-} from "@repo/chat-core/find-time-schedule";
+import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
+import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { failureLine } from "@repo/hooks/error-copy";
+import { useMakeFindTimeEvent } from "@repo/hooks/use-find-time-schedule";
 import { CHAT_DETAILS_PANE, ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
@@ -18,6 +18,7 @@ import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import { useOpenChannelDesk } from "../shell/open-channel";
 import { useShellPanel } from "../shell/shell-panel";
 import { PanelBesideContext, useWindowForm } from "../shell/use-window-form";
+import { errorToast } from "../ui/toast";
 import {
   sidePaneFor,
   useMembersShown,
@@ -217,14 +218,11 @@ export function useConversationPanes({
   }
 
   // Read when a card is pressed: the rows' kit must not change with the
-  // address or the channel's own row, which every new message rewrites, or
-  // every message is drawn again each time.
+  // address, or every message is drawn again each time.
   const threadOpen = useRef(false);
-  const here = useRef({ channel, readerIds });
   useEffect(() => {
     threadOpen.current = threadNamed !== null;
-    here.current = { channel, readerIds };
-  }, [threadNamed, channel, readerIds]);
+  }, [threadNamed]);
   // A form card's Fill or Responses takes the pane.
   const openForm = useCallback(
     (message: ChatMessage, view: OpenForm["view"]) => {
@@ -236,20 +234,16 @@ export function useConversationPanes({
   // A Find a time's Make the event (#6335, #7590): New event filled in from
   // the card, that time and who is here takes the pane as a profile does,
   // from a thread too.
-  const scheduleFindTime = useCallback(
-    (message: ChatMessage, optionId: string) => {
-      const schedule = findTimeSchedule(
-        message,
-        optionId,
-        here.current.channel,
-        here.current.readerIds,
-      );
-      if (!schedule) return;
+  const scheduleFindTime = useMakeFindTimeEvent({
+    channel,
+    readerIds,
+    open: (schedule) => {
       if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
       openAsked({ schedule });
     },
-    [openAsked],
-  );
+    failed: (error) =>
+      errorToast({ line: failureLine(error, MAKE_FIND_TIME_EVENT_FAILED) }),
+  });
   const openMeeting = useCallback(() => openAsked("meeting"), [openAsked]);
 
   return {

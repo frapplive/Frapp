@@ -435,8 +435,8 @@ export interface IChatMessageActionRepository {
    * Vote-change UPSERT: overwrite `payload` + bump `created_at`
    * on the row keyed by (message_id, user_id, action_type). The row id
    * stays stable so a subscribed client matches the Realtime UPDATE.
-   * `keepCreatedAt` leaves `created_at` alone, for Find a time's answers
-   * (#6335), whose cards list members in the order they first answered.
+   * `keepCreatedAt` leaves `created_at` alone, for a changed Find a time
+   * answer (#6335), whose cards list members in the order they first answered.
    */
   updateForVote(
     messageId: string,

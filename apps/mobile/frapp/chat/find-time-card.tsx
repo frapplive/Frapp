@@ -49,7 +49,7 @@ import type { RowKit } from "./row-kit";
  *
  * Once answers are in (everyone here has answered, or it closed) the card
  * becomes its event, or asks whoever posted it to make one: the time that
- * won, or a pick between the times that tied. Everything it says is
+ * won, or a pick between the times left. Everything it says is
  * `findTimeCardView`, one with web's; making the event by hand pushes New
  * event filled in (`kit.scheduleFindTime`). Closing it early is the
  * press-and-hold sheet's Close Find a time (`closableCardKind`).

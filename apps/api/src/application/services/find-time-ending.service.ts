@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import {
   EVENT_CREATE_PERMISSIONS,
   attendanceToWire,
+  canAll,
   conversationAttendance,
   findTimeResult,
   isChatOnly,
@@ -27,8 +28,10 @@ import {
   EVENT_REPOSITORY,
   type IEventRepository,
 } from '#domain/repositories/event.repository.interface';
+import type { Event } from '#domain/entities/event.entity';
 import type { SweepFindTimeRow } from '#domain/repositories/scheduled-jobs.repository.interface';
 import { isCardClosed } from '#domain/utils/card-closing';
+import { nameBasedUuid } from '#domain/utils/name-based-uuid';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import {
   AVAILABILITY_ACTION_TYPE,
@@ -58,9 +61,10 @@ import { RbacService, type ChapterMemberAccess } from './rbac.service';
 const EVERYONE_SETTLE_MS = 5 * 60 * 1000;
 
 /**
- * How far back an ending is still acted on. Longer than a restart or a failed
- * tick, and short enough that a chapter turning Events back on isn't handed
- * events for cards that closed while it was off.
+ * How far back an ending is still acted on: after a card closed, or after the
+ * last of an open one's times. Longer than a restart or a failed tick, and
+ * short enough that a chapter turning Events back on isn't handed events for
+ * cards that closed while it was off.
  */
 const ENDING_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 
@@ -160,29 +164,42 @@ export class FindTimeEndingService implements OnModuleInit {
   }
 
   /**
-   * Ends every card of `rows` whose answers are in. One bad card, or one
-   * chapter's failed read, doesn't stop the rest; each is taken up again by
-   * the next sweep until {@link ENDING_LOOKBACK_MS} after it closed.
+   * Ends every card of `rows` whose answers are in, the closed ones first:
+   * they are taken up again only until {@link ENDING_LOOKBACK_MS} after they
+   * closed, so no failed read about the open ones may hold them up. One bad
+   * card, or one chapter's failed read, doesn't stop the rest.
    */
   async endFinished(
     rows: readonly SweepFindTimeRow[],
     now: Date,
   ): Promise<{ ended: number }> {
     if (rows.length === 0) return { ended: 0 };
-    const finished: { row: SweepFindTimeRow; by: EndedBy }[] = [];
+    const closed: { row: SweepFindTimeRow; by: EndedBy }[] = [];
     const open: SweepFindTimeRow[] = [];
     for (const row of rows) {
       if (isCardClosed(row.payload, now.getTime())) {
         const by = closedBy(row.payload, now);
-        if (by) finished.push({ row, by });
+        if (by) closed.push({ row, by });
       } else {
         open.push(row);
       }
     }
-    for (const row of await this.everyoneAnswered(open, now)) {
-      finished.push({ row, by: 'everyone' });
-    }
+    const ended = await this.endEach(closed, now);
+    const complete = await this.everyoneAnswered(open, now);
+    return {
+      ended:
+        ended +
+        (await this.endEach(
+          complete.map((row) => ({ row, by: 'everyone' as const })),
+          now,
+        )),
+    };
+  }
 
+  private async endEach(
+    finished: readonly { row: SweepFindTimeRow; by: EndedBy }[],
+    now: Date,
+  ): Promise<number> {
     let ended = 0;
     for (const { row, by } of finished) {
       try {
@@ -203,13 +220,14 @@ export class FindTimeEndingService implements OnModuleInit {
         });
       }
     }
-    return { ended };
+    return ended;
   }
 
   /**
-   * Which of `open` everyone in the conversation has answered. Only a card
-   * someone started answering in the last day is weighed, so a card left open
-   * for months costs one read and not a roster every five minutes.
+   * Which of `open` everyone in the conversation has answered: the last of
+   * them, or whoever was left having gone. A card nobody has answered, or
+   * whose times went by over a day ago, is passed over, so one left open for
+   * months doesn't cost its chapter's roster every five minutes.
    */
   private async everyoneAnswered(
     open: readonly SweepFindTimeRow[],
@@ -217,13 +235,24 @@ export class FindTimeEndingService implements OnModuleInit {
   ): Promise<SweepFindTimeRow[]> {
     if (open.length === 0) return [];
     const rowsByMessage = new Map<string, FindTimeAnswerRow[]>();
-    for (const action of await this.actionRepo.findAllActionsOnMessages(
-      open.map((row) => row.id),
-      AVAILABILITY_ACTION_TYPE,
-    )) {
-      const rows = rowsByMessage.get(action.message_id) ?? [];
-      rows.push(action);
-      rowsByMessage.set(action.message_id, rows);
+    try {
+      for (const action of await this.actionRepo.findAllActionsOnMessages(
+        open.map((row) => row.id),
+        AVAILABILITY_ACTION_TYPE,
+      )) {
+        const rows = rowsByMessage.get(action.message_id) ?? [];
+        rows.push(action);
+        rowsByMessage.set(action.message_id, rows);
+      }
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'find-time-ending-answers',
+        message:
+          'Reading the answers of open Find a time cards failed; the next sweep tries again',
+        error,
+      });
+      return [];
     }
 
     const byChapter = new Map<
@@ -232,19 +261,21 @@ export class FindTimeEndingService implements OnModuleInit {
     >();
     for (const row of open) {
       const card = readUnendedFindTime(row.payload);
+      if (!card) continue;
+      const lastTime = latestOf(card.options.map((each) => each.starts_at));
+      if (now.getTime() - lastTime > ENDING_LOOKBACK_MS) continue;
       const rows = rowsByMessage.get(row.id) ?? [];
-      const last = Math.max(
-        ...rows.map((each) => Date.parse(each.created_at ?? '') || 0),
-        0,
-      );
-      const since = now.getTime() - last;
-      if (!card || since < EVERYONE_SETTLE_MS || since > ENDING_LOOKBACK_MS) {
-        continue;
-      }
       const { answered } = tallyFindTimeAnswers(
         card.options.map((option) => option.id),
         rows,
       );
+      const lastAnswer = latestOf(rows.map((each) => each.created_at));
+      if (
+        answered.length === 0 ||
+        now.getTime() - lastAnswer < EVERYONE_SETTLE_MS
+      ) {
+        continue;
+      }
       const cards = byChapter.get(row.chapter_id) ?? [];
       cards.push({ row, answered: new Set(answered) });
       byChapter.set(row.chapter_id, cards);
@@ -341,17 +372,45 @@ export class FindTimeEndingService implements OnModuleInit {
   }
 
   private async finish(ending: Ending): Promise<Outcome | null> {
-    const { card, message, readers } = ending;
+    const { card, chapterId, message, readers, result } = ending;
     // Someone who left the chapter or the conversation, or whose role can't
     // make events any more, has nothing to be asked and no event to be given.
     const organizer = readers.find(
       (each) => each.user_id === message.sender_id,
     );
-    if (!organizer || !mayMakeEvents(organizer)) {
+    if (
+      !organizer ||
+      !canAll(EVENT_CREATE_PERMISSIONS, [...organizer.permissions])
+    ) {
       return (await this.stampEnded(ending)) ? 'no_organizer' : null;
     }
-    if (card.on_end === 'make' && ending.result.verdict === 'won') {
-      return (await this.makeEvent(ending, organizer)) ? 'made' : null;
+    if (card.on_end === 'make') {
+      // The event is keyed by the card. One there already is an earlier run's
+      // that couldn't link it, and it stands whatever the answers say by now.
+      // Any other took the key, so nothing can be made under it: ask.
+      const keyed = await this.eventRepo.findByClientMessageId(
+        chapterId,
+        message.id,
+      );
+      const madeAt =
+        keyed?.created_by === organizer.user_id
+          ? card.options.find(
+              (option) =>
+                Date.parse(option.starts_at) === Date.parse(keyed.start_time),
+            )
+          : undefined;
+      if (keyed && madeAt) {
+        return (await this.linkEvent(ending, organizer, keyed, madeAt))
+          ? 'made'
+          : null;
+      }
+      if (!keyed && result.verdict === 'won') {
+        const [option] = result.best;
+        const event = await this.makeEvent(ending, organizer, option);
+        return (await this.linkEvent(ending, organizer, event, option))
+          ? 'made'
+          : null;
+      }
     }
     const stamped = await this.stampEnded(ending);
     if (!stamped) return null;
@@ -385,20 +444,17 @@ export class FindTimeEndingService implements OnModuleInit {
   /**
    * Make the event at the time that won, as the organizer would have from
    * the card: their name on it, for the people in the conversation, worth
-   * nothing and required of nobody.
-   *
-   * It is made quietly and announced only once the card links it. Someone can
-   * have pressed Make the event now in the same moment, and then theirs
-   * stands and this one goes before anyone has heard of it.
+   * nothing and required of nobody. It is made quietly, and announced only
+   * once the card links it ({@link linkEvent}).
    */
   private async makeEvent(
     ending: Ending,
     organizer: ChapterMemberAccess,
-  ): Promise<boolean> {
-    const { card, chapterId, message, result } = ending;
-    const [option] = result.best;
+    option: FindTimeOption,
+  ): Promise<Event> {
+    const { card, chapterId, message } = ending;
     const startsAt = new Date(option.starts_at);
-    const event = await this.events.create({
+    return this.events.create({
       chapter_id: chapterId,
       created_by: organizer.user_id,
       name: card.title,
@@ -412,6 +468,20 @@ export class FindTimeEndingService implements OnModuleInit {
       client_message_id: message.id,
       silent: true,
     });
+  }
+
+  /**
+   * Link the card to its event, then tell everyone it is for. Someone can have
+   * pressed Make the event now in the same moment, and then theirs stands and
+   * this one goes before anyone has heard of it.
+   */
+  private async linkEvent(
+    ending: Ending,
+    organizer: ChapterMemberAccess,
+    event: Event,
+    option: FindTimeOption,
+  ): Promise<boolean> {
+    const { chapterId, message } = ending;
     const stamped = await this.stampEnded(ending, {
       scheduled_option_id: option.id,
       event_id: event.id,
@@ -436,7 +506,10 @@ export class FindTimeEndingService implements OnModuleInit {
       {
         chapter_id: chapterId,
         channel_id: message.channel_id,
-        client_message_id: message.id,
+        // Its own key, never the Find a time's id: an app takes the row a new
+        // message's key names for the draft it replaces, and would drop the
+        // Find a time from the conversation.
+        client_message_id: nameBasedUuid(`frapp-find-time-event:${message.id}`),
         created_by: organizer.user_id,
       },
       event,
@@ -447,7 +520,8 @@ export class FindTimeEndingService implements OnModuleInit {
   /**
    * Who the event is for: whom New event offers from this conversation
    * (`conversationAttendance`), and by name anyone who answered whom that
-   * leaves out: a member who reads the channel without holding its roles, or
+   * leaves out: a member who reads the channel without holding its roles or
+   * tiers (`channel_access` has theirs, as the channel's list writes them), or
    * one the chapter's Events switches keep out of everyone (#8816). The
    * organizer is one of them whether they answered or not.
    */
@@ -470,7 +544,11 @@ export class FindTimeEndingService implements OnModuleInit {
         answered.has(reader.user_id) &&
         (inclusions
           ? !inclusions.includes('events', reader.role_ids)
-          : !isInvited(wire, reader.role_ids, reader.user_id)),
+          : !isInvited(
+              wire,
+              [...reader.role_ids, ...reader.channel_access.entries],
+              reader.user_id,
+            )),
     );
     return {
       ...wire,
@@ -536,12 +614,9 @@ export class FindTimeEndingService implements OnModuleInit {
   }
 }
 
-/** Whether a member's role can make an event (`POST /v1/events`). */
-function mayMakeEvents({ permissions }: ChapterMemberAccess): boolean {
-  return (
-    permissions.has('*') ||
-    EVENT_CREATE_PERMISSIONS.every((permission) => permissions.has(permission))
-  );
+/** The latest of `times` (ISO), or 0 with none that can be read. */
+function latestOf(times: readonly (string | null | undefined)[]): number {
+  return Math.max(0, ...times.map((at) => Date.parse(at ?? '') || 0));
 }
 
 /**

@@ -908,6 +908,12 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /**
+   * A Find a time card puts a time's three answers under it below this: a
+   * conversation squeezed between the list and an open pane, where beside
+   * them the day was cut to a word a line.
+   */
+  answersFold: 240,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */

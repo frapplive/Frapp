@@ -8,6 +8,7 @@ import {
   findTimeResult,
   type FindTimeAnswer,
   type FindTimeOptionTally,
+  type FindTimeResult,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
 import { cardFacts } from "./card-lines";
@@ -66,8 +67,8 @@ export const FIND_TIME_CARD_WORDS = {
 const NAMES_SHOWN = 8;
 
 /**
- * How long a card set to make its event may sit closed before its organizer
- * is offered the button anyway. The server makes it within five minutes of
+ * How long a card set to make its event may sit closed before the event is
+ * offered by hand anyway. The server makes it within five minutes of
  * the closing time; past this it has failed, or Events is off there.
  */
 const MAKING_MS = 15 * 60 * 1000;
@@ -149,6 +150,8 @@ export function findTimeCardView({
       canManageChannels,
       canCreateEvents,
     );
+  // Offering the event while the server makes it would make a second one.
+  const offersEvent = mayMake && !(closed && isBeingMade(payload, now));
   const result = findTimeResult(payload.options, tally.byOption, now);
   const tied = closed && result.verdict === "tied" ? result.best.length : 0;
   const people = Math.max(readerIds?.length ?? 0, tally.answered.length, 1);
@@ -181,17 +184,14 @@ export function findTimeCardView({
     }),
     footer: footerOf(payload, tally, readerIds, closed, tied, now),
     canAnswer: canAct && !!viewerId && canAnswerFindTime(message, payload, now),
-    makeLabel: mayMake
+    makeLabel: offersEvent
       ? closed
         ? FIND_TIME_CARD_WORDS.make
         : FIND_TIME_CARD_WORDS.makeNow
       : null,
     ask:
-      mayMake &&
-      closed &&
-      message.sender_id === viewerId &&
-      !isBeingMade(payload, now)
-        ? askOf(result, now)
+      offersEvent && closed && message.sender_id === viewerId
+        ? askOf(result)
         : null,
     made: scheduled && {
       eventId: payload.event_id!,
@@ -312,19 +312,27 @@ function isBeingMade(payload: FindTimePayload, now: number): boolean {
   return now - closedAt < MAKING_MS;
 }
 
-function askOf(
-  { verdict, best }: ReturnType<typeof findTimeResult<FindTimeOption>>,
-  now: number,
-): FindTimeAsk | null {
+function askOf({
+  verdict,
+  best,
+}: FindTimeResult<FindTimeOption>): FindTimeAsk | null {
+  if (best.length === 0) return null;
   if (verdict === "won") return { kind: "make", optionId: best[0]!.id };
-  // An event can't be made for a time that has gone by.
-  const ahead = best.filter((option) => Date.parse(option.starts_at) > now);
-  if (ahead.length === 0) return null;
   return {
     kind: "pick",
-    times: ahead.map((option) => ({
+    times: best.map((option) => ({
       optionId: option.id,
-      label: `${dayOf(option, now)} at ${formatClockShort(option.starts_at)}`,
+      label: pickLabel(option),
     })),
   };
+}
+
+/**
+ * "7 PM on Tuesday, December 29": the clock first, since two times that tied
+ * are often on one day and a narrow button cuts its end, and no year, which
+ * the time's own row says.
+ */
+function pickLabel(option: FindTimeOption): string {
+  const at = option.starts_at;
+  return `${formatClockShort(at)} on ${formatWeekdayDay(at, new Date(at)) ?? at}`;
 }

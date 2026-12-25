@@ -1,10 +1,11 @@
-import {
-  conversationAttendance,
-  type ConversationAudience,
-} from "@repo/validation";
+import type { EventAttendanceDraft } from "@repo/validation";
 import type { ChatMessage } from "./types";
 import { eventFormDraftOfTimes, type EventFormTemplate } from "./event-form";
-import { findTimeEventDraft, readFindTimePayload } from "./find-times";
+import {
+  findTimeEventDraft,
+  readFindTimePayload,
+  scheduledFindTimeOption,
+} from "./find-times";
 
 /*
  * Making a Find a time's event by hand (#6335, #7590), apart from
@@ -44,9 +45,8 @@ export function findTimeSchedule(
     "id" | "channel_id" | "thread_root_id" | "payload"
   >,
   optionId: string,
-  channel: ConversationAudience,
-  /** Who can read the conversation, or `null` while that isn't known. */
-  readerIds: readonly string[] | null,
+  /** The people in its conversation (`conversationAttendance`). */
+  attendance: EventAttendanceDraft,
   now: Date = new Date(),
 ): FindTimeSchedule | null {
   const payload = readFindTimePayload(message);
@@ -57,7 +57,7 @@ export function findTimeSchedule(
       key: `find-time:${message.id}:${optionId}`,
       draft: {
         ...eventFormDraftOfTimes(findTimeEventDraft(payload, option), now),
-        attendance: conversationAttendance(channel, readerIds ?? []),
+        attendance,
       },
       channelId: message.channel_id,
     },
@@ -68,6 +68,20 @@ export function findTimeSchedule(
       threadRootId: message.thread_root_id ?? null,
     },
   };
+}
+
+/**
+ * Why New event can't make a card's event any more, or `null`: it has one.
+ * The server can have made it while the form was open, once everyone had
+ * answered or it closed.
+ */
+export function findTimeTakenLine(
+  message: Pick<ChatMessage, "payload"> | null | undefined,
+): string | null {
+  const payload = message && readFindTimePayload(message);
+  return payload && scheduledFindTimeOption(payload)
+    ? "This event is already made"
+    : null;
 }
 
 /**

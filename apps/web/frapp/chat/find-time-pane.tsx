@@ -59,6 +59,7 @@ export function FindTimePane({
     kept,
     draft,
     problems,
+    unmet,
     change,
     setTime,
     addTime,
@@ -80,7 +81,7 @@ export function FindTimePane({
       track="Find a time: send"
       heading={FIND_TIME_FORM_WORDS.title}
       actionLabel={FIND_TIME_FORM_WORDS.send}
-      unmet={null}
+      unmet={unmet}
       pending={kept.posting}
       onAction={submit}
       onClose={() => {

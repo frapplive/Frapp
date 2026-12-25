@@ -321,9 +321,32 @@ vi.mock("@tanstack/react-query", async (importOriginal) => {
     useQueryClient: () =>
       liveRoster.on
         ? real.useQueryClient()
-        : { refetchQueries: vi.fn(), setQueryData: page.setQueryData },
+        : {
+            refetchQueries: vi.fn(),
+            setQueryData: page.setQueryData,
+            // A made event's form reads its card here (`useFindTimeTaken`).
+            getQueryCache: () => ({ subscribe: () => () => undefined }),
+            getQueryData: () => undefined,
+          },
   };
 });
+// Make the event reads the client for a press before the readers are known
+// (`use-find-time-schedule.hook.spec`), which none here is.
+vi.mock(
+  "../../../../packages/hooks/src/use-frapp-client",
+  async (importOriginal) => {
+    const real =
+      await importOriginal<
+        typeof import("../../../../packages/hooks/src/use-frapp-client")
+      >();
+    return {
+      ...real,
+      useFrappClient: () => (liveRoster.on ? real.useFrappClient() : {}),
+      useActiveChapterId: () =>
+        liveRoster.on ? real.useActiveChapterId() : null,
+    };
+  },
+);
 // `useNotificationLevel` and the rename form (`useNameConversationForm`) read
 // these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -4173,6 +4196,20 @@ describe("closing a card early and Find a time's Make the event (#7590)", () => 
       eventId: "ev-1",
     });
     expect(screen.queryByText("new event")).toBeNull();
+  });
+
+  it("invites the people in a group, and nobody else (#9181)", () => {
+    render(<Conversation channel={GROUP} />);
+    act(() =>
+      (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
+    );
+    const { template } = page.eventPane as {
+      template: { draft: { attendance: object } };
+    };
+    expect(template.draft.attendance).toMatchObject({
+      everyone: "not_invited",
+      people: { u1: "optional", u2: "optional" },
+    });
   });
 
   it("says the event stands unlinked when its answer lost the id", () => {

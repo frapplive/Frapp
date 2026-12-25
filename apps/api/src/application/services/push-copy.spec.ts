@@ -240,6 +240,10 @@ describe('findTimeEndedLine (#9181)', () => {
       'Answers closed, and nobody said yes to any time.',
     );
     expect(line({ verdict: 'passed' })).toBe(
+      'Everyone answered, but the time with the most yeses has passed. Pick another to make the event.',
+    );
+    // None left to pick.
+    expect(line({ verdict: 'passed', best: [] })).toBe(
       'Everyone answered, but the time with the most yeses has passed.',
     );
   });

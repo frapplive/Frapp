@@ -11,6 +11,7 @@ import {
   findTimeNotLinkedToast,
 } from "@repo/chat-core/find-times";
 import { MemberFacingError, failureLine } from "@repo/hooks/error-copy";
+import { useFindTimeTaken } from "@repo/hooks/use-find-time-schedule";
 import {
   SCHEDULE_FIND_TIME_FAILURE,
   withFailureMessage,
@@ -20,9 +21,11 @@ import { NewEventScreen } from "../events/event-form-screen";
 import { errorToast } from "../ui/toast";
 
 /**
- * New event as a Find a time card opens it (#7590): the card's draft under the
- * card's own key, posting the event's card in the card's conversation as
- * today's sheet does (`trackEventCard`). Once the event is made it is
+ * New event as a Find a time card opens it (#7590), web's
+ * `ScheduledNewEventPane` as a screen: the card's draft under the card's own
+ * key, posting the event's card in the card's conversation as today's sheet
+ * does (`trackEventCard`), and held once the card has its event
+ * (`useFindTimeTaken`). Once the event is made it is
  * linked to the card's time (chat-core's `scheduleFindTime`), which marks
  * the card Scheduled and closes it; a refused link, or an event whose id
  * was lost, says so in today's words (`FIND_TIME_LINK_FAILED_TITLE`).
@@ -39,6 +42,7 @@ export function ScheduledNewEventScreen({
   onMade: (eventId: string) => void;
 }) {
   const { ctx } = useChatActionContext();
+  const hold = useFindTimeTaken(schedule.link);
   const template = useMemo((): EventFormTemplateOpening => {
     // Signed out mid-way: no card to post (the link is refused below).
     if (!ctx) {
@@ -75,7 +79,7 @@ export function ScheduledNewEventScreen({
   return (
     <NewEventScreen
       key={schedule.template.key}
-      template={template}
+      template={{ ...template, hold }}
       onClose={() => {
         handFindTimeSchedule(null);
         onLeave();

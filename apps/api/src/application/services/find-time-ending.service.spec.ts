@@ -2,11 +2,12 @@ import { Logger } from '@nestjs/common';
 import { EVENT_CREATE_PERMISSIONS } from '@repo/validation';
 import type { ChatMessage } from '#domain/entities/chat.entity';
 import type { Event } from '#domain/entities/event.entity';
+import { nameBasedUuid } from '#domain/utils/name-based-uuid';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { FindTimeEndingService } from './find-time-ending.service';
 
-jest.mock('@sentry/nestjs', () => ({
-  captureException: jest.fn(() => 'exception'),
-  captureMessage: jest.fn(() => 'message'),
+jest.mock('../../infrastructure/observability/report-caught-failure', () => ({
+  reportCaughtFailure: jest.fn(),
 }));
 
 const CHAPTER = 'ch-1';
@@ -29,6 +30,7 @@ describe('FindTimeEndingService (#9181)', () => {
     user_id: string;
     permissions: Set<string>;
     role_ids: string[];
+    channel_access: { entries: Set<string> };
   }[];
   let chapter: Record<string, unknown>;
   let channel: Record<string, unknown>;
@@ -40,7 +42,7 @@ describe('FindTimeEndingService (#9181)', () => {
   const actionRepo = { findAllActionsOnMessages: jest.fn() };
   const channelRepo = { findById: jest.fn() };
   const chapterRepo = { findById: jest.fn() };
-  const eventRepo = { delete: jest.fn() };
+  const eventRepo = { delete: jest.fn(), findByClientMessageId: jest.fn() };
   const cards = { onFindTimeClosed: jest.fn() };
   const channelAccess = { readersOf: jest.fn(), channelReaders: jest.fn() };
   const events = { create: jest.fn() };
@@ -61,6 +63,19 @@ describe('FindTimeEndingService (#9181)', () => {
     payload: stored.payload,
   });
   const sweep = () => service.endFinished([row()], NOW);
+  /** Where each failure left its trace. */
+  const reported = () =>
+    jest.mocked(reportCaughtFailure).mock.calls.map(([, { site }]) => site);
+  const reader = (
+    user_id: string,
+    role: string,
+    permissions = new Set<string>(),
+  ) => ({
+    user_id,
+    permissions,
+    role_ids: [role],
+    channel_access: { entries: new Set([`role:${role}`]) },
+  });
   /** `userId` answers, first started `minutes` ago. */
   const answers = (
     userId: string,
@@ -110,8 +125,8 @@ describe('FindTimeEndingService (#9181)', () => {
       subscription_status: 'active',
     };
     readers = [
-      { user_id: MAKER, permissions: EVENT_MAKER, role_ids: ['r-officer'] },
-      { user_id: 'user-a', permissions: new Set(), role_ids: ['r-member'] },
+      reader(MAKER, 'r-officer', EVENT_MAKER),
+      reader('user-a', 'r-member'),
     ];
 
     messageRepo.findById.mockImplementation(async () => stored);
@@ -138,6 +153,7 @@ describe('FindTimeEndingService (#9181)', () => {
     }));
     // Everyone's roles are in events unless a case says otherwise.
     rbac.inclusions.mockResolvedValue({ includes: () => true });
+    eventRepo.findByClientMessageId.mockResolvedValue(null);
     analytics.trackForChapter.mockResolvedValue(undefined);
 
     service = new FindTimeEndingService(
@@ -183,6 +199,24 @@ describe('FindTimeEndingService (#9181)', () => {
       answers(MAKER, { sun: 'yes' }, 60);
       answers('user-a', { sun: 'yes' }, 4);
       await expect(sweep()).resolves.toEqual({ ended: 0 });
+    });
+
+    it('ends however long ago people answered, once whoever was left has gone', async () => {
+      answers(MAKER, { sun: 'yes' }, 3 * 24 * 60);
+      answers('user-a', { sun: 'yes' }, 2 * 24 * 60);
+      readers.push(reader('user-late', 'r-member'));
+      await expect(sweep()).resolves.toEqual({ ended: 0 });
+      readers.pop();
+      await expect(sweep()).resolves.toEqual({ ended: 1 });
+    });
+
+    it('doesn’t read who is here for a card with no answers, or whose times are long gone', async () => {
+      await sweep();
+      payload().options = [{ id: 'gone', starts_at: minutesAgo(25 * 60) }];
+      answers(MAKER, { gone: 'yes' });
+      answers('user-a', { gone: 'yes' });
+      await expect(sweep()).resolves.toEqual({ ended: 0 });
+      expect(channelAccess.readersOf).not.toHaveBeenCalled();
     });
 
     it('ends at its closing time with whoever answered', async () => {
@@ -244,7 +278,45 @@ describe('FindTimeEndingService (#9181)', () => {
       await expect(service.endFinished([row(), row()], NOW)).resolves.toEqual({
         ended: 1,
       });
+      expect(reported()).toEqual(['find-time-ending']);
     });
+
+    it.each([
+      [
+        'the answers',
+        'find-time-ending-answers',
+        () =>
+          actionRepo.findAllActionsOnMessages.mockRejectedValueOnce(
+            new Error('down'),
+          ),
+      ],
+      [
+        'who is here',
+        'find-time-ending-readers',
+        () => channelAccess.readersOf.mockRejectedValueOnce(new Error('down')),
+      ],
+    ])(
+      'ends closed cards though reading %s of open ones fails',
+      async (_what, site, fail) => {
+        answers(MAKER, { sun: 'yes' });
+        answers('user-a', { sun: 'yes' });
+        const open = row();
+        const closed = {
+          ...open,
+          payload: { ...payload(), closes_at: minutesAgo(2) },
+        };
+        channelAccess.channelReaders.mockImplementationOnce(async () => {
+          fail();
+          return readers;
+        });
+        await expect(service.endFinished([open, closed], NOW)).resolves.toEqual(
+          {
+            ended: 1,
+          },
+        );
+        expect(reported()).toEqual([site]);
+      },
+    );
   });
 
   describe('making the event', () => {
@@ -293,7 +365,8 @@ describe('FindTimeEndingService (#9181)', () => {
         {
           chapter_id: CHAPTER,
           channel_id: 'chan-1',
-          client_message_id: 'card-1',
+          // Never the card's own id, which the apps would drop the card for.
+          client_message_id: nameBasedUuid('frapp-find-time-event:card-1'),
           created_by: MAKER,
         },
         event,
@@ -321,13 +394,29 @@ describe('FindTimeEndingService (#9181)', () => {
       );
     });
 
+    it('names nobody a channel’s tier covers already', async () => {
+      const tier = 'tier:22222222-2222-4222-8222-222222222222';
+      channel = {
+        ...channel,
+        type: 'ROLE_GATED',
+        member_ids: null,
+        who_can_see: [tier],
+      };
+      readers[1].channel_access.entries.add(tier);
+      answers('user-a', { sun: 'yes' });
+      await sweep();
+
+      expect(events.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          optional_role_ids: [tier],
+          optional_user_ids: [MAKER],
+        }),
+      );
+    });
+
     it('invites everyone from a channel the whole chapter sees, and by name whoever answered though left out of events', async () => {
       channel = { ...channel, type: 'PUBLIC', member_ids: null };
-      readers.push({
-        user_id: 'user-quiet',
-        permissions: new Set(),
-        role_ids: ['r-alumni'],
-      });
+      readers.push(reader('user-quiet', 'r-alumni'));
       rbac.inclusions.mockResolvedValue({
         includes: (_module: string, roles: string[]) =>
           roles.includes('r-officer'),
@@ -354,6 +443,49 @@ describe('FindTimeEndingService (#9181)', () => {
       expect(eventRepo.delete).toHaveBeenCalledWith('evt-1', CHAPTER);
       expect(announcements.notifyEventCreated).not.toHaveBeenCalled();
       expect(announcements.tryPostEventCard).not.toHaveBeenCalled();
+    });
+
+    it('links the event an earlier run made, though the answers have changed since', async () => {
+      const made = {
+        id: 'evt-0',
+        created_by: MAKER,
+        start_time: WEDNESDAY.starts_at.replace('.000Z', '+00:00'),
+      };
+      eventRepo.findByClientMessageId.mockResolvedValue(made);
+      answers(MAKER, { sun: 'yes', tue: 'yes' });
+      answers('user-a', { sun: 'yes', tue: 'yes' });
+
+      await expect(sweep()).resolves.toEqual({ ended: 1 });
+      expect(eventRepo.findByClientMessageId).toHaveBeenCalledWith(
+        CHAPTER,
+        'card-1',
+      );
+      expect(events.create).not.toHaveBeenCalled();
+      expect(payload()).toMatchObject({
+        event_id: 'evt-0',
+        scheduled_option_id: 'wed',
+      });
+      expect(announcements.notifyEventCreated).toHaveBeenCalledWith(
+        CHAPTER,
+        made,
+        MAKER,
+        { tellActor: true },
+      );
+      expect(notifications.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('asks when someone else’s event took the card’s key', async () => {
+      eventRepo.findByClientMessageId.mockResolvedValue({
+        id: 'evt-x',
+        created_by: 'user-a',
+        start_time: SUNDAY.starts_at,
+      });
+      answers('user-a', { sun: 'yes' });
+
+      await expect(sweep()).resolves.toEqual({ ended: 1 });
+      expect(events.create).not.toHaveBeenCalled();
+      expect(payload()).not.toHaveProperty('event_id');
+      expect(notifications.notifyUser).toHaveBeenCalledTimes(1);
     });
 
     it('leaves the event alone when another replica made and linked the same one', async () => {
@@ -443,6 +575,16 @@ describe('FindTimeEndingService (#9181)', () => {
       await sweep();
       expect(events.create).not.toHaveBeenCalled();
       expect(asked()[2].body).toBe(
+        'Answers closed, but the time with the most yeses has passed. Pick another to make the event.',
+      );
+    });
+
+    it('offers no other time once they have all passed', async () => {
+      payload().options = [{ id: 'gone', starts_at: minutesAgo(60) }];
+      payload().closes_at = minutesAgo(2);
+      answers('user-a', { gone: 'yes' });
+      await sweep();
+      expect(asked()[2].body).toBe(
         'Answers closed, but the time with the most yeses has passed.',
       );
     });
@@ -480,6 +622,7 @@ describe('FindTimeEndingService (#9181)', () => {
       await expect(sweep()).resolves.toEqual({ ended: 1 });
       await expect(sweep()).resolves.toEqual({ ended: 0 });
       expect(notifications.notifyUser).toHaveBeenCalledTimes(1);
+      expect(reported()).toEqual(['find-time-ending-ask']);
     });
   });
 

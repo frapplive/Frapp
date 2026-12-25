@@ -14,13 +14,20 @@ const options = [
 ];
 const ids = options.map((option) => option.id);
 
+const at = (id: string) =>
+  Date.parse(options.find((option) => option.id === id)!.starts_at);
+
 /** The verdict and the best times for each person's answers. */
 function result(...given: Record<string, string>[]) {
+  return resultAt(NOW, ...given);
+}
+
+function resultAt(now: number, ...given: Record<string, string>[]) {
   const { byOption } = tallyFindTimeAnswers(
     ids,
     given.map((answers, i) => ({ user_id: `u${i}`, payload: { answers } })),
   );
-  const { verdict, best } = findTimeResult(options, byOption, NOW);
+  const { verdict, best } = findTimeResult(options, byOption, now);
   return [verdict, best.map((option) => option.id).join()];
 }
 
@@ -42,19 +49,27 @@ describe("findTimeResult (#9181)", () => {
     expect(result({ a: "yes", c: "yes" })).toEqual(["tied", "a,c"]);
   });
 
-  it("says when nobody said yes, keeping the times that would do", () => {
+  it("says when nobody said yes, and offers the times that would do, or any", () => {
     expect(result({ a: "no", b: "maybe" })).toEqual(["no_yes", "b"]);
-    expect(result()).toEqual(["no_yes", ""]);
+    expect(result({ a: "no" })).toEqual(["no_yes", "a,b,c"]);
+    expect(result()).toEqual(["no_yes", "a,b,c"]);
   });
 
-  it("says when the time that won has started", () => {
-    const { byOption } = tallyFindTimeAnswers(ids, [
-      { user_id: "u", payload: { answers: { a: "yes" } } },
-    ]);
+  it("says when the time that won has started, and offers the best one left", () => {
+    expect(resultAt(at("a"), { a: "yes" })).toEqual(["passed", "b,c"]);
     expect(
-      findTimeResult(options, byOption, Date.parse(options[0]!.starts_at))
-        .verdict,
-    ).toBe("passed");
+      resultAt(at("a"), { a: "yes" }, { a: "yes", b: "maybe", c: "yes" }),
+    ).toEqual(["passed", "c"]);
+    expect(resultAt(at("c"), { a: "yes" })).toEqual(["passed", ""]);
+  });
+
+  it("ties only between times still ahead", () => {
+    const all = { a: "yes", b: "yes", c: "yes" };
+    expect(result(all)).toEqual(["tied", "a,b,c"]);
+    expect(resultAt(at("a"), all)).toEqual(["tied", "b,c"]);
+    // One left isn't a tie, and it didn't win one either.
+    expect(resultAt(at("b"), all)).toEqual(["passed", "c"]);
+    expect(resultAt(at("c"), all)).toEqual(["passed", ""]);
   });
 });
 

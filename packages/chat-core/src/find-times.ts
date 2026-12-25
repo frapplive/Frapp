@@ -229,8 +229,9 @@ export function findTimeClosesAt(
 
 /**
  * Where a new time starts in a form: the evening after the last time the
- * draft holds, so adding a few walks through the week; or tomorrow at 7 PM
- * for the first. Local to the organizer.
+ * draft holds, so adding a few walks through the week. The first is 7 PM the
+ * day after answers close ({@link DEFAULT_FIND_TIME_CLOSE}), so the event is
+ * still ahead when they are in. Local to the organizer.
  */
 export function nextFindTimeStart(
   startsAt: readonly string[],
@@ -240,7 +241,9 @@ export function nextFindTimeStart(
     .map((value) => Date.parse(value))
     .filter((at) => !Number.isNaN(at))
     .sort((a, b) => b - a)[0];
-  const next = new Date(latest ?? now);
+  const next = new Date(
+    latest ?? findTimeClosesAt(DEFAULT_FIND_TIME_CLOSE, now) ?? now,
+  );
   next.setDate(next.getDate() + 1);
   if (latest === undefined) next.setHours(19, 0, 0, 0);
   return next;
@@ -374,23 +377,6 @@ export function scheduledFindTimeOption(
 
 // ── Answering ───────────────────────────────────────────────────────────
 
-/**
- * The answers a tap sends: the viewer's map with `answer` set for `optionId`,
- * or cleared when it was already that answer (a second tap takes it back).
- * The whole map goes every time; an empty one clears every answer and the
- * API keeps the row, as an emptied vote does.
- */
-export function availabilityPayload(
-  mine: Readonly<Record<string, FindTimeAnswer>>,
-  optionId: string,
-  answer: FindTimeAnswer,
-): { answers: Record<string, FindTimeAnswer> } {
-  const answers = { ...mine };
-  if (answers[optionId] === answer) delete answers[optionId];
-  else answers[optionId] = answer;
-  return { answers };
-}
-
 /** The viewer's last tap, while the card hasn't caught up with it. */
 export interface PendingFindTimeAnswers {
   answers: Record<string, FindTimeAnswer>;
@@ -399,10 +385,16 @@ export interface PendingFindTimeAnswers {
 }
 
 /**
- * The answers a tap sends from a card, built on the member's last tap while
- * it is fresh, as a multi-choice vote is (`castPollVote`): an answer isn't
- * optimistic, so a second tap before the first answer comes back would
- * otherwise drop the first.
+ * The answers a tap sends from a card: the viewer's map with `answer` set for
+ * `optionId`, or cleared when the card draws it as theirs already (a second
+ * tap takes it back). The whole map goes every time; an empty one clears
+ * every answer and the API keeps the row, as an emptied vote does.
+ *
+ * It is built on the member's last tap while that is fresh, as a multi-choice
+ * vote is (`castPollVote`): an answer isn't optimistic, so a second tap
+ * before the first comes back would otherwise drop the first. Whether a tap
+ * gives or takes back is read from what the card draws, so tapping again on
+ * an answer that hasn't shown yet, or that failed, gives it once more.
  */
 export function castAvailability(
   tally: FindTimeTally,
@@ -411,13 +403,15 @@ export function castAvailability(
   answer: FindTimeAnswer,
   now: number = Date.now(),
 ): { answers: Record<string, FindTimeAnswer> } {
-  const base =
-    pending.current && now - pending.current.at < POLL_PICKS_PENDING_MS
+  const answers = {
+    ...(pending.current && now - pending.current.at < POLL_PICKS_PENDING_MS
       ? pending.current.answers
-      : tally.mine;
-  const next = availabilityPayload(base, optionId, answer);
-  pending.current = { answers: next.answers, at: now };
-  return next;
+      : tally.mine),
+  };
+  if (tally.mine[optionId] === answer) delete answers[optionId];
+  else answers[optionId] = answer;
+  pending.current = { answers, at: now };
+  return { answers };
 }
 
 /** Whether the card takes answers: open, on the server, and not deleted. */
@@ -453,6 +447,9 @@ export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
  * sign-ups carry theirs. The question it asks is the card's own.
  */
 export const CLOSE_FIND_TIME_MENU_LABEL = "Close Find a time";
+
+/** What the card's Make the event says when it can't open New event. */
+export const MAKE_FIND_TIME_EVENT_FAILED = "Couldn't open New event";
 
 /** What a failed link says, after the event was made: today's words. */
 export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";

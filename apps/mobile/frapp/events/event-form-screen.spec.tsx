@@ -368,12 +368,17 @@ describe("New event and Edit on the phone", () => {
       expect(title?.props.value).toBe("Rush planning");
     });
 
-    it("says what is missing on Post, and posts the card into the conversation", async () => {
+    it("keeps Post greyed until there is a title, and posts the card into the conversation", async () => {
       await drawFromChat();
       await press(EVENT_FORM_LABELS.findTime);
-      await press(FIND_TIME_FORM_WORDS.send);
-      expect(findTime).not.toHaveBeenCalled();
-      expect(screenText(tree!)).toContain("Add a title.");
+      const post = tree!.root.find(
+        (node) =>
+          node.props.accessibilityLabel === FIND_TIME_FORM_WORDS.send &&
+          node.props.accessibilityHint !== undefined,
+      );
+      expect(post.props.accessibilityHint).toBe(
+        FIND_TIME_FORM_WORDS.titleNeeded,
+      );
       await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
       await press(FIND_TIME_FORM_WORDS.send);
       expect(findTime).toHaveBeenCalledTimes(1);

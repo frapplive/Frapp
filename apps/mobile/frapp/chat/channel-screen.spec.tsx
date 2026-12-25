@@ -81,6 +81,9 @@ const state = vi.hoisted(() => ({
   copiedPhotos: [] as unknown[],
   /** Who can read the conversation (`useConversationReaders`). */
   readers: null as string[] | null,
+  makeEvent: vi.fn(),
+  /** Whom a card's Make the event is for (`find-time-schedule-screen.spec`). */
+  makesEventFor: null as null | { channel: object; readers: string[] | null },
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
   /** What a card asks when it opens (`useShowFromTop`). */
@@ -393,6 +396,12 @@ vi.mock("@repo/hooks/use-chapters", async () => ({
     "@repo/hooks/use-chapters",
   )),
   useCurrentChapter: () => ({ data: undefined }),
+}));
+vi.mock("./find-time-schedule", () => ({
+  useOpenFindTimeSchedule: (channel: object, readers: string[] | null) => {
+    state.makesEventFor = { channel, readers };
+    return state.makeEvent;
+  },
 }));
 vi.mock("@repo/hooks", async () => {
   const members = await import("@repo/hooks/use-members");
@@ -1823,6 +1832,12 @@ describe("a channel on the phone", () => {
       await draw();
       const kit = lastKit();
       expect(kit.readerIds).toBe(state.readers);
+      // Make the event invites the same people (#9181).
+      expect(kit.scheduleFindTime).toBe(state.makeEvent);
+      expect(state.makesEventFor).toMatchObject({
+        channel: { id: "ch1" },
+        readers: state.readers,
+      });
       const poll = (state.chat.messages as ChatMessage[]).at(-1)!;
       (kit.act as (m: ChatMessage, t: string, p: object) => void)(
         poll,

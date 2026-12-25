@@ -407,7 +407,9 @@ export function useNewEventForm({
     // From a card, Cancel keeps what was typed for its next Edit, so
     // there is nothing to warn about losing.
     changed: seed ? false : kept.changed,
-    hold: editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null,
+    hold:
+      template?.hold ??
+      (editing && !kept.touched ? COMPOSER_CARD_WORDS.unchanged : null),
     heading: editing
       ? COMPOSER_CARD_WORDS.editTitle.event
       : fromCard

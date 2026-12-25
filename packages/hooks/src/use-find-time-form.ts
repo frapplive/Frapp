@@ -5,6 +5,7 @@ import {
   checkFindTimeForm,
   emptyFindTimeDraft,
   FIND_TIME_FORM_WORDS,
+  findTimeFormUnmet,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
 import {
@@ -98,6 +99,8 @@ export function useFindTimeForm({
     kept,
     draft,
     problems,
+    /** Why Post waits, or `null`. */
+    unmet: findTimeFormUnmet(draft),
     change,
     setTime: (key: string, next: { date?: string; time?: string }) =>
       change({

@@ -161,13 +161,22 @@ describe("a Find a time card", () => {
 describe("making the event by hand", () => {
   it("is offered to whoever may make it, open or closed", () => {
     expect(draw(ALL_YES).makeLabel).toBe("Make the event now");
-    expect(draw(ALL_YES, { now: AFTER }).makeLabel).toBe("Make the event");
+    expect(
+      draw(ALL_YES, { now: AFTER, card: { on_end: "ask" } }).makeLabel,
+    ).toBe("Make the event");
     expect(draw(ALL_YES, { viewerId: "me" }).makeLabel).toBeNull();
     expect(
       draw(ALL_YES, { viewerId: "me", canManageChannels: true }).makeLabel,
     ).toBe("Make the event now");
     expect(draw(ALL_YES, { canCreateEvents: false }).makeLabel).toBeNull();
     expect(draw(ALL_YES, { canAct: false }).makeLabel).toBeNull();
+  });
+
+  it("isn't offered while the server is making it", () => {
+    expect(draw(ALL_YES, { now: AFTER }).makeLabel).toBeNull();
+    expect(
+      draw(ALL_YES, { now: Date.parse(CLOSES) + 16 * 60_000 }).makeLabel,
+    ).toBe("Make the event");
   });
 });
 
@@ -190,27 +199,47 @@ describe("what the organizer is asked", () => {
     expect(ask({ u1: "a:yes b:yes" })).toEqual({
       kind: "pick",
       times: [
-        { optionId: "a", label: "Wednesday, December 2 at 7 PM" },
-        { optionId: "b", label: "Thursday, December 3 at 7 PM" },
+        { optionId: "a", label: "7 PM on Wednesday, December 2" },
+        { optionId: "b", label: "7 PM on Thursday, December 3" },
       ],
     });
     expect(ask({ u1: "c:maybe b:no" })).toEqual({
       kind: "pick",
-      times: [{ optionId: "c", label: "Friday, December 4 at 7:30 PM" }],
+      times: [{ optionId: "c", label: "7:30 PM on Friday, December 4" }],
     });
   });
 
-  it("is nothing where no time is left to make it at", () => {
-    expect(ask({ u1: "a:no" })).toBeNull();
+  it("is each time when nobody could make any", () => {
+    expect(ask({ u1: "a:no" })).toMatchObject({
+      times: [{ optionId: "a" }, { optionId: "b" }, { optionId: "c" }],
+    });
+  });
+
+  it("is only between times still ahead, and nothing once they have all gone", () => {
+    const later = Date.parse("2026-12-03T04:00:00Z");
+    const offered = { kind: "pick", times: [{ optionId: "b" }] };
+    // The time that won has gone, and of two that tied, one has.
+    expect(ask(ALL_YES, { now: later })).toMatchObject(offered);
+    expect(ask({ u1: "a:yes b:yes" }, { now: later })).toMatchObject(offered);
     expect(
-      ask(ALL_YES, { now: Date.parse("2026-12-03T04:00:00Z") }),
+      draw({ u1: "a:yes b:yes" }, { now: later, card: { on_end: "ask" } })
+        .footer,
+    ).toBe("1 of 4 answered · Closed");
+    expect(
+      ask(ALL_YES, { now: Date.parse("2026-12-06T00:00:00Z") }),
     ).toBeNull();
-    // Of two that tied, the one still ahead.
-    expect(
-      ask({ u1: "a:yes b:yes" }, { now: Date.parse("2026-12-03T04:00:00Z") }),
-    ).toEqual({
+  });
+
+  it("leaves the year to the time's own row", () => {
+    const card = {
+      on_end: "ask" as const,
+      options: [{ id: "a", starts_at: "2027-01-14T02:30:00.000Z" }],
+    };
+    const view = draw({}, { now: AFTER, card });
+    expect(view.rows[0]!.day).toBe("Wednesday, January 13, 2027");
+    expect(view.ask).toEqual({
       kind: "pick",
-      times: [{ optionId: "b", label: "Thursday, December 3 at 7 PM" }],
+      times: [{ optionId: "a", label: "6:30 PM on Wednesday, January 13" }],
     });
   });
 

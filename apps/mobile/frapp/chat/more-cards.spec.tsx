@@ -622,7 +622,7 @@ describe("the Find a time card", () => {
       press(
         only(
           "button",
-          FIND_TIME_CARD_WORDS.makeAt("Friday, December 4 at 7 PM"),
+          FIND_TIME_CARD_WORDS.makeAt("7 PM on Friday, December 4"),
         ),
       );
       expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o1");

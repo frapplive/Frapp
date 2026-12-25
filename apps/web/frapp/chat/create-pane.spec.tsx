@@ -415,6 +415,16 @@ describe("New task", () => {
 });
 
 describe("Find a time, from its own row (#9181)", () => {
+  it("is greyed with its reason until it has a title", async () => {
+    const user = userEvent.setup();
+    const { props } = pane("find_time");
+    const post = main(FIND_TIME_FORM_WORDS.send);
+    expect(post.getAttribute("aria-disabled")).toBe("true");
+    expect(reasonOf(post)).toBe(FIND_TIME_FORM_WORDS.titleNeeded);
+    await user.click(post);
+    expect(props.posts.findTime).not.toHaveBeenCalled();
+  });
+
   it("opens with no way back to New event, and posts how it ends", async () => {
     const user = userEvent.setup();
     const { props } = pane("find_time");

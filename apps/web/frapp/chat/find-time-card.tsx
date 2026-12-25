@@ -41,6 +41,9 @@ import type { RowKit } from "./row-kit";
 
 /** The three answers' columns, the same under their headings and on a row. */
 const ANSWERS_CLASS = "fr:flex fr:shrink-0 fr:gap-2";
+/** What stands beside the answers goes over them in a narrow card. */
+const BESIDE_ANSWERS_CLASS =
+  "fr:flex fr:@max-answers-fold:flex-col fr:@max-answers-fold:items-stretch";
 
 /**
  * A Find a time card in a conversation (#6335, #9181): a row per proposed
@@ -50,7 +53,7 @@ const ANSWERS_CLASS = "fr:flex fr:shrink-0 fr:gap-2";
  *
  * Once answers are in (everyone here has answered, or it closed) the card
  * becomes its event, or asks whoever posted it to make one: the time that
- * won, or a pick between the times that tied. Everything it says is
+ * won, or a pick between the times left. Everything it says is
  * `findTimeCardView`, one with the phone's; making the event by hand opens
  * New event filled in (`kit.scheduleFindTime`). Closing it early is its
  * message menu's Close Find a time (`closableCardKind`).
@@ -110,47 +113,49 @@ export function FindTimeCard({
           <EmojiText text={payload.note} />
         </CardLine>
       ) : null}
-      <div className="fr:flex fr:items-end fr:gap-2.5">
-        <CardLine className="fr:min-w-0 fr:flex-1">{view.facts}</CardLine>
-        {/* Each button says its own answer to a screen reader. */}
-        <div aria-hidden="true" className={ANSWERS_CLASS}>
-          {FIND_TIME_ANSWERS.map((answer) => (
-            <span
-              key={answer}
-              className="fr:flex fr:w-control-small fr:justify-center fr:text-caption fr:font-regular fr:whitespace-nowrap fr:text-text-muted"
-            >
-              {FIND_TIME_ANSWER_LABELS[answer]}
-            </span>
-          ))}
+      <div className="fr:@container">
+        <div className={cn(BESIDE_ANSWERS_CLASS, "fr:items-end fr:gap-2.5")}>
+          <CardLine className="fr:min-w-0 fr:flex-1">{view.facts}</CardLine>
+          {/* Each button says its own answer to a screen reader. */}
+          <div aria-hidden="true" className={ANSWERS_CLASS}>
+            {FIND_TIME_ANSWERS.map((answer) => (
+              <span
+                key={answer}
+                className="fr:flex fr:w-control-small fr:justify-center fr:text-caption fr:font-regular fr:whitespace-nowrap fr:text-text-muted"
+              >
+                {FIND_TIME_ANSWER_LABELS[answer]}
+              </span>
+            ))}
+          </div>
         </div>
+        <ul className="fr:m-0 fr:my-1.5 fr:flex fr:list-none fr:flex-col fr:divide-y fr:divide-line fr:border-b fr:border-line fr:p-0">
+          {view.rows.map((row) => (
+            <TimeRow
+              key={row.id}
+              row={row}
+              canAnswer={view.canAnswer}
+              onAnswer={(answer) =>
+                act?.(
+                  message,
+                  FIND_TIME_ACTION_TYPE,
+                  castAvailability(view.tally, pending, row.id, answer),
+                )
+              }
+              names={() =>
+                findTimeNames(
+                  view,
+                  row.id,
+                  readerIds,
+                  viewerId,
+                  (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
+                )
+              }
+              makeLabel={view.makeLabel}
+              onMake={() => make(row.id)}
+            />
+          ))}
+        </ul>
       </div>
-      <ul className="fr:m-0 fr:my-1.5 fr:flex fr:list-none fr:flex-col fr:divide-y fr:divide-line fr:border-b fr:border-line fr:p-0">
-        {view.rows.map((row) => (
-          <TimeRow
-            key={row.id}
-            row={row}
-            canAnswer={view.canAnswer}
-            onAnswer={(answer) =>
-              act?.(
-                message,
-                FIND_TIME_ACTION_TYPE,
-                castAvailability(view.tally, pending, row.id, answer),
-              )
-            }
-            names={() =>
-              findTimeNames(
-                view,
-                row.id,
-                readerIds,
-                viewerId,
-                (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
-              )
-            }
-            makeLabel={view.makeLabel}
-            onMake={() => make(row.id)}
-          />
-        ))}
-      </ul>
       <CardLine>{view.footer}</CardLine>
       {view.ask ? <Ask ask={view.ask} onMake={make} /> : null}
     </ChatCard>
@@ -180,7 +185,7 @@ function TimeRow({
   const lastWord = row.counts.lastIndexOf(" ") + 1;
   return (
     <li className="fr:flex fr:flex-col fr:py-1">
-      <div className="fr:flex fr:items-center fr:gap-1">
+      <div className={cn(BESIDE_ANSWERS_CLASS, "fr:items-center fr:gap-1")}>
         <button
           type="button"
           {...pressAttributes("find-time-card: time")}

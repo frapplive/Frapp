@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  availabilityPayload,
   buildFindTimeMessage,
   canScheduleFindTime,
   castAvailability,
@@ -15,11 +14,14 @@ import {
   tallyFindTime,
   type FindTimePayload,
 } from "./find-times";
+import { emptyFindTimeDraft, findTimeFormUnmet } from "./find-time-draft";
 import {
   findTimeSchedule,
+  findTimeTakenLine,
   handFindTimeSchedule,
   handedFindTimeSchedule,
 } from "./find-time-schedule";
+import { conversationAttendance, emptyAttendanceDraft } from "@repo/validation";
 import type { ChatMessage } from "./types";
 
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
@@ -169,16 +171,28 @@ describe("tallyFindTime", () => {
 });
 
 describe("answering", () => {
+  /** What a tap sends from a card that draws `mine`. */
+  const tap = (
+    mine: Record<string, string>,
+    optionId: string,
+    answer: "yes" | "maybe" | "no",
+  ) =>
+    castAvailability(
+      tallyFindTime(
+        message([{ user: "me", answers: mine, at: "2026-11-30T10:00Z" }]),
+        payload,
+        "me",
+      ),
+      { current: null },
+      optionId,
+      answer,
+      NOW,
+    ).answers;
+
   it("sets an answer, and a second tap on it takes it back", () => {
-    expect(availabilityPayload({ a: "no" }, "b", "yes")).toEqual({
-      answers: { a: "no", b: "yes" },
-    });
-    expect(availabilityPayload({ a: "no", b: "yes" }, "b", "yes")).toEqual({
-      answers: { a: "no" },
-    });
-    expect(availabilityPayload({ a: "no" }, "a", "maybe")).toEqual({
-      answers: { a: "maybe" },
-    });
+    expect(tap({ a: "no" }, "b", "yes")).toEqual({ a: "no", b: "yes" });
+    expect(tap({ a: "no", b: "yes" }, "b", "yes")).toEqual({ a: "no" });
+    expect(tap({ a: "no" }, "a", "maybe")).toEqual({ a: "maybe" });
   });
 
   it("builds a quick second tap on the first, until the card catches up", () => {
@@ -193,6 +207,26 @@ describe("answering", () => {
     // Ten seconds on, the card's own answers are the truth again.
     expect(castAvailability(tally, pending, "c", "yes", NOW + 20_000)).toEqual({
       answers: { c: "yes" },
+    });
+  });
+
+  it("gives an answer again when it hasn't shown yet, rather than erasing it", () => {
+    const pending = { current: null };
+    const empty = tallyFindTime(message([]), payload, "me");
+    castAvailability(empty, pending, "a", "yes", NOW);
+    expect(castAvailability(empty, pending, "a", "yes", NOW + 800)).toEqual({
+      answers: { a: "yes" },
+    });
+    // Taking one back is the same, tapped twice before it shows.
+    const given = tallyFindTime(
+      message([{ user: "me", answers: { a: "yes" }, at: "2026-11-30T10:00Z" }]),
+      payload,
+      "me",
+    );
+    pending.current = null;
+    castAvailability(given, pending, "a", "yes", NOW);
+    expect(castAvailability(given, pending, "a", "yes", NOW + 800)).toEqual({
+      answers: {},
     });
   });
 });
@@ -251,16 +285,46 @@ describe("form helpers", () => {
     ]);
   });
 
-  it("starts the first time tomorrow at 7 PM and walks a day on after that", () => {
-    const first = nextFindTimeStart([], NOW);
-    expect(first.getHours()).toBe(19);
-    const second = nextFindTimeStart([first.toISOString()], NOW);
-    expect(second.getTime() - first.getTime()).toBe(24 * 3_600_000);
+  it("starts the first time the evening after answers close, and walks a day on after that", () => {
+    // 4 AM and 11 PM on the same Monday, in Los Angeles.
+    for (const now of [NOW, Date.parse("2026-12-01T07:00:00.000Z")]) {
+      const first = nextFindTimeStart([], now);
+      expect([first.getDay(), first.getHours()]).toEqual([5, 19]);
+      const second = nextFindTimeStart([first.toISOString()], now);
+      expect(second.getTime() - first.getTime()).toBe(24 * 3_600_000);
+    }
+  });
+
+  it("never proposes a time that comes before a new form's answers close", () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const now = new Date(NOW + hour * 3_600_000);
+      const { times, closes } = emptyFindTimeDraft(now);
+      const starts = times.map((row) =>
+        new Date(`${row.date}T${row.time}`).getTime(),
+      );
+      expect(Math.min(...starts)).toBeGreaterThan(
+        Date.parse(findTimeClosesAt(closes, now.getTime())!),
+      );
+    }
+  });
+
+  it("holds Post for a title, then for every time", () => {
+    const draft = emptyFindTimeDraft(new Date(NOW));
+    expect(findTimeFormUnmet({ ...draft, title: " " })).toBe("Title needed");
+    const titled = { ...draft, title: "Dinner" };
+    expect(findTimeFormUnmet(titled)).toBeNull();
+    const [first, ...rest] = titled.times;
+    expect(
+      findTimeFormUnmet({
+        ...titled,
+        times: [{ ...first!, time: "" }, ...rest],
+      }),
+    ).toBe("Time needed");
   });
 });
 
 describe("findTimeSchedule (#7590)", () => {
-  const EVERYONE = { type: "PUBLIC", who_can_see: null };
+  const EVERYONE = emptyAttendanceDraft();
 
   it("fills New event from the card and one time, on this device's clock", () => {
     const scheduled = findTimeSchedule(
@@ -270,7 +334,6 @@ describe("findTimeSchedule (#7590)", () => {
       } as Partial<ChatMessage>),
       "b",
       EVERYONE,
-      null,
       new Date(NOW),
     );
     // 2026-12-04T03:00Z is 7:00 PM on Dec 3 in Los Angeles (`npm test`'s
@@ -308,7 +371,6 @@ describe("findTimeSchedule (#7590)", () => {
       } as Partial<ChatMessage>),
       "z",
       EVERYONE,
-      null,
       new Date(NOW),
     );
     expect(late?.template.draft).toMatchObject({
@@ -320,26 +382,29 @@ describe("findTimeSchedule (#7590)", () => {
     expect(late?.link.threadRootId).toBe("root");
   });
 
-  it("is for the people in the conversation (#9181)", () => {
-    const who = (type: string, readerIds: string[] | null) =>
-      findTimeSchedule(message([]), "b", { type }, readerIds, new Date(NOW))!
-        .template.draft!.attendance;
-    expect(who("PUBLIC", null).everyone).toBe("optional");
-    expect(who("GROUP_DM", ["u1", "u2"])).toMatchObject({
-      everyone: "not_invited",
-      people: { u1: "optional", u2: "optional" },
-    });
-    expect(who("GROUP_DM", null).people).toEqual({});
+  it("is for the people it is given (#9181)", () => {
+    const attendance = conversationAttendance({ type: "GROUP_DM" }, ["u1"]);
+    expect(
+      findTimeSchedule(message([]), "b", attendance)!.template.draft.attendance,
+    ).toEqual(attendance);
+  });
+
+  it("can't be made once the card has its event", () => {
+    const made = { ...payload, scheduled_option_id: "a", event_id: "ev-1" };
+    expect(findTimeTakenLine(message([]))).toBeNull();
+    expect(findTimeTakenLine(undefined)).toBeNull();
+    expect(findTimeTakenLine(message([], { payload: made }))).toBe(
+      "This event is already made",
+    );
   });
 
   it("is null for a time the card doesn't have, or a message that isn't one", () => {
-    expect(findTimeSchedule(message([]), "nope", EVERYONE, null)).toBeNull();
+    expect(findTimeSchedule(message([]), "nope", EVERYONE)).toBeNull();
     expect(
       findTimeSchedule(
         { id: "x", channel_id: "c1", payload: null } as unknown as ChatMessage,
         "a",
         EVERYONE,
-        null,
       ),
     ).toBeNull();
   });
@@ -349,7 +414,6 @@ describe("findTimeSchedule (#7590)", () => {
       message([]),
       "b",
       EVERYONE,
-      null,
       new Date(NOW),
     )!;
     handFindTimeSchedule(scheduled);

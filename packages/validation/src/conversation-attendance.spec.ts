@@ -45,4 +45,18 @@ describe("conversationAttendance (#9181)", () => {
       ),
     ).toEqual(byName);
   });
+
+  it("is null while the people it has to name aren't known", () => {
+    expect(conversationAttendance({ type: "PRIVATE" }, null)).toBeNull();
+    // Said without them, so nothing is missing.
+    expect(
+      conversationAttendance({ type: "PUBLIC", who_can_see: null }, null),
+    ).not.toBeNull();
+    expect(
+      conversationAttendance(
+        { type: "ROLE_GATED", who_can_see: [`role:${ROLE}`] },
+        null,
+      ),
+    ).not.toBeNull();
+  });
 });

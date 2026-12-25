@@ -52,11 +52,13 @@ describe("the Find a time form", () => {
 
   it("says what is missing, and forgets it once something changes", async () => {
     const { form, submit, change } = open();
+    expect(form().unmet).toBe(FIND_TIME_FORM_WORDS.titleNeeded);
     await submit();
     expect(post).not.toHaveBeenCalled();
     expect(form().problems.title).toBeTruthy();
     change({ title: "Exec dinner" });
     expect(form().problems).toEqual({});
+    expect(form().unmet).toBeNull();
   });
 
   it("adds and takes out times between the fewest and the most", () => {

@@ -58,6 +58,7 @@ export function FindTimeScreen({
     kept,
     draft,
     problems,
+    unmet,
     change,
     setTime,
     addTime,
@@ -88,7 +89,7 @@ export function FindTimeScreen({
           }),
         main: {
           label: FIND_TIME_FORM_WORDS.send,
-          unmet: hold.refused,
+          unmet: hold.refused ?? unmet,
           pending: kept.posting || hold.loading,
           onPress: submit,
         },

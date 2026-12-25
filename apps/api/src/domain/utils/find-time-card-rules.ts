@@ -252,6 +252,17 @@ export function isFindTimeScheduled(cardPayload: unknown): boolean {
   return typeof eventId === 'string' && eventId !== '';
 }
 
+/** Whether a member's stored row holds any answer: they may have taken all back. */
+export function hasAnsweredFindTime(
+  row: { payload?: unknown } | null,
+): boolean {
+  const answers = (row?.payload as { answers?: unknown } | null | undefined)
+    ?.answers;
+  return (
+    !!answers && typeof answers === 'object' && Object.keys(answers).length > 0
+  );
+}
+
 /**
  * A member's answers as they are stored, or the reason they can't be. Every
  * key must be one of the card's times and every value an answer; an empty map

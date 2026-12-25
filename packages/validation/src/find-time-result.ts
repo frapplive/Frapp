@@ -90,18 +90,19 @@ interface FindTimeChoice {
  * What the answers say. `won` is the only one an event is made from by
  * itself; the rest need whoever posted the card:
  *
- * - `tied`: the most yeses, and the most if needed among those, are shared.
- *   The earliest doesn't win a tie: nobody said they would rather have it.
+ * - `tied`: the most yeses, and the most if needed among those, are shared by
+ *   times still ahead. The earliest doesn't win a tie: nobody said they would
+ *   rather have it.
  * - `no_yes`: nobody said yes to any time.
- * - `passed`: the time that won has already started.
+ * - `passed`: the time that won has started, or a tie has only one time left.
  */
 export type FindTimeVerdict = "won" | "tied" | "no_yes" | "passed";
 
 export interface FindTimeResult<Option extends FindTimeChoice> {
   verdict: FindTimeVerdict;
   /**
-   * The times no other beats: the one that won, or every one that tied. Empty
-   * while nobody has said yes or if needed to anything.
+   * The times an event can be made at: the one that won, or every one a pick
+   * is between. Only times still ahead, so empty once they have all started.
    */
   best: Option[];
 }
@@ -111,12 +112,29 @@ export function findTimeResult<Option extends FindTimeChoice>(
   byOption: Readonly<Record<string, FindTimeOptionTally>>,
   now: number,
 ): FindTimeResult<Option> {
+  const isAhead = (option: Option) => Date.parse(option.starts_at) > now;
+  const top = topOf(options, byOption);
+  const open = top.best.filter(isAhead);
+  if (top.yes > 0 && open.length > 1) return { verdict: "tied", best: open };
+  if (top.yes > 0 && open.length === 1 && top.best.length === 1) {
+    return { verdict: "won", best: open };
+  }
+  return {
+    verdict: top.yes > 0 ? "passed" : "no_yes",
+    best: topOf(options.filter(isAhead), byOption).best,
+  };
+}
+
+/** The most yeses any of `options` has, and every one no other beats. */
+function topOf<Option extends FindTimeChoice>(
+  options: readonly Option[],
+  byOption: Readonly<Record<string, FindTimeOptionTally>>,
+): { yes: number; best: Option[] } {
   let top = { yes: 0, maybe: 0 };
   let best: Option[] = [];
   for (const option of options) {
     const yes = byOption[option.id]?.yes.length ?? 0;
     const maybe = byOption[option.id]?.maybe.length ?? 0;
-    if (yes === 0 && maybe === 0) continue;
     if (yes > top.yes || (yes === top.yes && maybe > top.maybe)) {
       top = { yes, maybe };
       best = [option];
@@ -124,10 +142,5 @@ export function findTimeResult<Option extends FindTimeChoice>(
       best.push(option);
     }
   }
-  if (top.yes === 0) return { verdict: "no_yes", best };
-  if (best.length > 1) return { verdict: "tied", best };
-  return {
-    verdict: Date.parse(best[0]!.starts_at) <= now ? "passed" : "won",
-    best,
-  };
+  return { yes: top.yes, best };
 }

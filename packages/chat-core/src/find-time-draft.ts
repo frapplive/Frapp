@@ -53,7 +53,7 @@ function findTimeRowInstant(row: FindTimeDraftRow): string | null {
 }
 
 /**
- * A blank draft: three times, tomorrow at 7 PM and the two evenings after
+ * A blank draft: three times, on the evenings after its answers close
  * (`nextFindTimeStart`), an hour long, closing in three days.
  */
 export function emptyFindTimeDraft(now: Date = new Date()): FindTimeFormDraft {
@@ -112,9 +112,23 @@ export const FIND_TIME_FORM_WORDS = {
   } satisfies Record<FindTimeEnding, string>,
   details: "Details",
   detailsPlaceholder: "Add details",
+  titleNeeded: "Title needed",
+  timeNeeded: "Time needed",
   backToEvent: "New event",
   failed: "Couldn't post Find a time.",
 } as const;
+
+/**
+ * Why Post can't be pressed yet, or `null`: a title first, then every time
+ * filled in. Anything else wrong is said when it is pressed
+ * ({@link checkFindTimeForm}), as New event does.
+ */
+export function findTimeFormUnmet(draft: FindTimeFormDraft): string | null {
+  if (!draft.title.trim()) return FIND_TIME_FORM_WORDS.titleNeeded;
+  return draft.times.some((row) => findTimeRowInstant(row) === null)
+    ? FIND_TIME_FORM_WORDS.timeNeeded
+    : null;
+}
 
 /**
  * What Post would send, or the first thing wrong and where: the checks

@@ -7,7 +7,12 @@ import {
   handedFindTimeSchedule,
   type FindTimeSchedule,
 } from "@repo/chat-core/find-time-schedule";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { MAKE_FIND_TIME_EVENT_FAILED } from "@repo/chat-core/find-times";
+import { chatMessagesKey, type ChatMessage } from "@repo/chat-core/types";
+import { FrappClientProvider } from "@repo/hooks";
+import { emptyAttendanceDraft } from "@repo/validation";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ComponentProps, ReactNode } from "react";
 
 const data = vi.hoisted(() => ({
   ctx: { tag: "ctx" } as Record<string, unknown> | null,
@@ -54,7 +59,21 @@ vi.mock("../ui/toast", () => ({
 import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { ScheduledNewEventScreen } from "./find-time-schedule-screen";
 
-const CHANNEL = { type: "PUBLIC", who_can_see: null };
+const GET = vi.fn();
+let queries: QueryClient;
+/** The app's client and cache, which Make the event and its form read. */
+const App = ({ children }: { children: ReactNode }) => (
+  <FrappClientProvider
+    client={
+      { GET } as unknown as ComponentProps<typeof FrappClientProvider>["client"]
+    }
+    chapterId={null}
+    userId="viewer-1"
+  >
+    <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+  </FrappClientProvider>
+);
+const CHANNEL = { type: "GROUP_DM", who_can_see: null };
 const CARD = {
   id: "m1",
   channel_id: "brothers",
@@ -83,15 +102,19 @@ beforeEach(() => {
   data.track.mockReset();
   onLeave.mockReset();
   onMade.mockReset();
-  schedule = findTimeSchedule(CARD, "o1", CHANNEL, null)!;
+  GET.mockReset();
+  queries = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  schedule = findTimeSchedule(CARD, "o1", emptyAttendanceDraft())!;
   handFindTimeSchedule(schedule);
   act(() => {
     tree = create(
-      <ScheduledNewEventScreen
-        schedule={schedule}
-        onLeave={onLeave}
-        onMade={onMade}
-      />,
+      <App>
+        <ScheduledNewEventScreen
+          schedule={schedule}
+          onLeave={onLeave}
+          onMade={onMade}
+        />
+      </App>,
     );
   });
 });
@@ -102,20 +125,27 @@ afterEach(() => {
 });
 
 describe("Make the event on a card", () => {
-  const open = (optionId: string) => {
+  const open = (
+    optionId: string,
+    readers: string[] | null = ["viewer-1", "u2"],
+  ) => {
     let make: ReturnType<typeof useOpenFindTimeSchedule>;
     function Probe() {
       make = useOpenFindTimeSchedule(
         { id: "brothers", ...CHANNEL } as Parameters<
           typeof useOpenFindTimeSchedule
         >[0],
-        null,
+        readers,
       );
       return null;
     }
     act(() => {
       tree?.unmount();
-      tree = create(<Probe />);
+      tree = create(
+        <App>
+          <Probe />
+        </App>,
+      );
     });
     act(() => make(CARD, optionId));
   };
@@ -131,12 +161,29 @@ describe("Make the event on a card", () => {
     // The template and the link ride beside the address.
     const handed = handedFindTimeSchedule("find-time:m1:o1");
     expect(handed?.template.draft.name).toBe("Exec retreat");
+    // For the people in the group, and nobody else (#9181).
+    expect(handed?.template.draft.attendance).toMatchObject({
+      everyone: "not_invited",
+      people: { "viewer-1": "optional", u2: "optional" },
+    });
     expect(handed?.link).toEqual({
       channelId: "brothers",
       messageId: "m1",
       optionId: "o1",
       threadRootId: null,
     });
+  });
+
+  it("says so and goes nowhere when it can't read who is here", async () => {
+    const push = vi.mocked(useRouter().push);
+    push.mockClear();
+    GET.mockResolvedValue({ error: new Error("down") });
+    open("o1", null);
+    await act(async () => undefined);
+    expect(push).not.toHaveBeenCalled();
+    expect(data.toasts).toEqual([
+      expect.stringContaining(MAKE_FIND_TIME_EVENT_FAILED),
+    ]);
   });
 
   it("stays the same as the channel's row changes, so no message draws again for it", () => {
@@ -153,9 +200,19 @@ describe("Make the event on a card", () => {
     }
     act(() => {
       tree?.unmount();
-      tree = create(<Probe unread={0} />);
+      tree = create(
+        <App>
+          <Probe unread={0} />
+        </App>,
+      );
     });
-    act(() => tree!.update(<Probe unread={1} />));
+    act(() =>
+      tree!.update(
+        <App>
+          <Probe unread={1} />
+        </App>,
+      ),
+    );
     expect(seen).toHaveLength(2);
     expect(seen[1]).toBe(seen[0]);
   });
@@ -175,6 +232,7 @@ const screen = () =>
       channelId: string | null;
       draft: { name: string };
       track: (channelId: string, name: string) => unknown;
+      hold: string | null;
     };
     onClose: () => void;
     onCreated: (eventId: string | null, name: string) => void;
@@ -197,6 +255,27 @@ describe("New event from a Find a time's Make the event", () => {
       "brothers",
       "Exec retreat",
     );
+  });
+
+  it("holds once its card has an event, so there is never a second (#9181)", async () => {
+    expect(screen().template.hold).toBeNull();
+    act(() => {
+      queries.setQueryData(chatMessagesKey("brothers"), {
+        byId: {
+          m1: {
+            ...CARD,
+            payload: {
+              ...(CARD.payload as object),
+              scheduled_option_id: "o1",
+              event_id: "e1",
+            },
+          },
+        },
+        order: ["m1"],
+      });
+    });
+    await flush();
+    expect(screen().template.hold).toBe("This event is already made");
   });
 
   it("links the made event to the card's time, then opens the event", async () => {
@@ -247,11 +326,13 @@ describe("New event from a Find a time's Make the event", () => {
     data.ctx = null;
     act(() => {
       tree = create(
-        <ScheduledNewEventScreen
-          schedule={schedule}
-          onLeave={onLeave}
-          onMade={onMade}
-        />,
+        <App>
+          <ScheduledNewEventScreen
+            schedule={schedule}
+            onLeave={onLeave}
+            onMade={onMade}
+          />
+        </App>,
       );
     });
     expect(screen().template.channelId).toBeNull();

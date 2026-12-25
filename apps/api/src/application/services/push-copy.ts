@@ -353,7 +353,7 @@ export function findTimeEndedLine(
     /** Everyone had answered, or answers closed first. */
     everyone: boolean;
     verdict: FindTimeVerdict;
-    /** The times no other beat (`findTimeResult`). */
+    /** The time that won, or those left to pick between (`findTimeResult`). */
     best: readonly { starts_at: string }[];
   },
   options: { timeZone: string; labelZone?: boolean; now?: Date },
@@ -375,7 +375,9 @@ export function findTimeEndedLine(
     case 'no_yes':
       return `${lead}, and nobody said yes to any time.`;
     case 'passed':
-      return `${lead}, but the time with the most yeses has passed.`;
+      return `${lead}, but the time with the most yeses has passed.${
+        ended.best.length > 0 ? ' Pick another to make the event.' : ''
+      }`;
   }
 }
 
