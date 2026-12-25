@@ -33,11 +33,13 @@ const DECLARE: {
   right: (value) => `right: ${space(value)}`,
   flexDirection: (value) => `flex-direction: ${value}`,
   flex: () => "flex: 1 1 0%",
+  flexGrow: () => "flex-grow: 1",
   alignItems: (value) => `align-items: ${value}`,
   alignSelf: (value) => `align-self: ${value}`,
   justifyContent: (value) => `justify-content: ${value}`,
   gap: (value) => `gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
+  raise: (value) => `margin-top: calc(-1 * ${space(value)})`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
@@ -63,6 +65,7 @@ const DECLARE: {
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
   rotate: (value) => `transform: rotate(${turn[value]}deg)`,
+  shadow: (value) => `box-shadow: ${token("shadow", value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: (role) =>

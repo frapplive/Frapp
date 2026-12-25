@@ -45,7 +45,7 @@ The old text is in Git history at `d12b766`.
   - who may see or post in a category, because that decides something;
   - money, and anyone else's contact details.
 - A row from another build is dropped unread, so an old shape is never drawn after a deploy. The heights over the channel list are kept across builds: they are only numbers, and without them the list would move on the first open after every deploy.
-- A device that kept no heights, on a first visit, draws Setup, Now or Up next, Needs you, Frapp Intelligence and the channels together, behind the channel list's own bars. The sections wait for the channels, and the channels at most a second for the sections (`FIRST_VISIT_WAIT_MS`), so only a very slow section can still land after them.
+- A device that kept no heights, on a first visit, draws the sections over the channels (Setup, Now or Up next, Needs you and Frapp Intelligence on web; Up next and the people from Messages on the phone) and the channels together, behind the channel list's own bars. The sections wait for the channels, and the channels at most a second for the sections (`FIRST_VISIT_WAIT_MS`), so only a very slow section can still land after them.
 - Sign-out closes web's store before it starts, so an answer that lands during the sign-out isn't written back.
 - Accepted: a session revoked from another device still draws its member's rows on this one until a live read is refused.
 

@@ -14,6 +14,7 @@ import {
 } from "@repo/hooks";
 import {
   useCalendarTaskView,
+  taskViewLists,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
 import { useKeptView } from "@repo/hooks/kept-view";
@@ -31,23 +32,25 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
-import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { Choice, ViewSwitch } from "../ui/segments";
+import { Choice } from "../ui/segments";
 import { ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { ScheduleBars } from "./calendar-bars";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
 import { TaskMenuHost } from "../tasks/task-menu";
+import { ViewWord } from "../ui/view-word";
 import { TasksView } from "./tasks-view";
 
-const VIEWS = [
+/** Calendar's views in one list: whose tasks is part of the pick. */
+type CalendarPick = Exclude<CalendarViewKey, "tasks"> | TaskViewScope;
+
+const EVENT_VIEWS = [
   { value: "schedule", label: CALENDAR_WORDS.schedule },
   { value: "month", label: CALENDAR_WORDS.month },
-  { value: "tasks", label: CALENDAR_WORDS.tasks },
-] as const satisfies readonly { value: CalendarViewKey; label: string }[];
+] as const satisfies readonly { value: CalendarPick; label: string }[];
 
 const SCOPES = [
   { value: "mine", label: CALENDAR_WORDS.mine },
@@ -57,7 +60,7 @@ const SCOPES = [
 /**
  * "Shown on Calendar" (R2Phones, R15Required), web's
  * `calendar/calendar-filters.tsx` in the phone's filter sheet: Mine or
- * Whole chapter, Required only, the event types (the legend and the
+ * All, Required only, the event types (the legend and the
  * filter), then Tasks and Birthdays. Each takes effect as it is set.
  */
 function CalendarFilterSheet({ data }: { data: CalendarData }) {
@@ -119,9 +122,9 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
 
 /**
  * Calendar on the phone (R2Phones, R15Required; #7002, #7003), the second
- * tab: web's `calendar/calendar-page.tsx`. Schedule, Month and Tasks under
- * the title, the filter sheet beside it, and Required, while it is on, as a
- * chip under the views that clears it. What each view lists is worked out
+ * tab: web's `calendar/calendar-page.tsx`. Schedule, Month and each list of
+ * tasks are the word under the name, with the filters last in its list, and
+ * Required, while it is on, is a chip that clears it. What each view lists is worked out
  * once for both apps (`@repo/hooks/calendar-view`); Tasks (3A5, #7004) is
  * its own reads (`TasksView`, `@repo/hooks/calendar-task-view`).
  *
@@ -130,7 +133,7 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * plan holds writes; on Tasks it is New task (`/task-new`,
  * `TASK_CREATE_PERMISSIONS`), as web's.
  *
- * `initialPosting` (`?posting=<id>`, #7713) opens Tasks on Whole chapter
+ * `initialPosting` (`?posting=<id>`, #7713) opens the chapter's tasks
  * with that posting up for grabs held, as web's `?posting=`.
  */
 export function CalendarScreen({
@@ -142,7 +145,7 @@ export function CalendarScreen({
   initialView?: CalendarViewKey;
   /** The day Month opens on, `YYYY-MM-DD` (an old day's link). */
   initialDay?: string;
-  /** A posting up for grabs to hold in Tasks, on Whole chapter. */
+  /** A posting up for grabs to hold among the chapter's tasks. */
   initialPosting?: string;
 } = {}) {
   const router = useRouter();
@@ -177,6 +180,15 @@ export function CalendarScreen({
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const schedule = useCalendarSchedule(data, now);
 
+  const pick = (next: CalendarPick) => {
+    if (next === "schedule" || next === "month") {
+      setView(next);
+      return;
+    }
+    setView("tasks");
+    setTaskScope(next);
+  };
+
   const newEvent =
     canCreate && !hold.chatOnly
       ? (day?: string) => router.push(newEventPath(day))
@@ -206,8 +218,7 @@ export function CalendarScreen({
     body = (
       <TasksView
         view={taskView}
-        scope={taskScope}
-        onScope={setTaskScope}
+        scope={taskView.scope}
         onNew={newTask}
         unmet={hold.hold}
         posting={initialPosting}
@@ -228,7 +239,8 @@ export function CalendarScreen({
       <ScheduleView
         schedule={schedule}
         waiting={data.tasksLoading}
-        onOverdue={() => setView("tasks")}
+        // The row counts the viewer's own.
+        onOverdue={() => pick("mine")}
         onNew={newEvent}
         unmet={hold.hold}
         onClearFilters={clearCalendarFilters(data)}
@@ -267,20 +279,25 @@ export function CalendarScreen({
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}
-          filter={
-            <FilterButton
-              title={CALENDAR_WORDS.shown}
-              count={calendarFilterCount(data.picks)}
-            >
-              <CalendarFilterSheet data={data} />
-            </FilterButton>
-          }
-          views={
-            <ViewSwitch
+          // An event brings its own, on its ticket.
+          picture={view === "tasks" ? "board" : undefined}
+          view={
+            <ViewWord
               label={CALENDAR_WORDS.views}
-              views={VIEWS}
-              value={view}
-              onChange={setView}
+              views={[...EVENT_VIEWS, ...taskViewLists(taskView.scopes)]}
+              value={view === "tasks" ? taskView.scope : view}
+              onChange={pick}
+              // What it hides is on Schedule and Month: a list of tasks has
+              // nothing to filter.
+              filter={
+                view === "tasks"
+                  ? undefined
+                  : {
+                      title: CALENDAR_WORDS.shown,
+                      count: calendarFilterCount(data.picks),
+                      rows: <CalendarFilterSheet data={data} />,
+                    }
+              }
             />
           }
         />

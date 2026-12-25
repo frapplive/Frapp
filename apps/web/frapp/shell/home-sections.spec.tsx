@@ -8,6 +8,8 @@ import {
   type NeedsYouRow,
   type NowOrNext,
 } from "@repo/hooks";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
+import type { HomeEventRow } from "@repo/hooks/now-or-next";
 import {
   CHANNELS_HOME_WORDS,
   COUNCIL_INVITE_WORDS,
@@ -20,16 +22,20 @@ import { taskPagePath } from "../tasks/task-paths";
 
 /**
  * Now and Needs you over the sidebar's channels (#8304, #8301): what a row
- * opens, its right click, the reminder's tick and x, and the fold. Which
+ * opens, its right click, the box on a note, and the fold. Which
  * rows there are and their words are `@repo/hooks`' own specs.
  */
 const data = vi.hoisted(() => ({
   shown: null as NowOrNext | null,
   list: null as NeedsYouList | null,
+  /** Ticked a moment ago, so kept though the list has let them go. */
+  ticked: [] as NeedsYouRow[],
   asked: vi.fn(),
   kind: "chapter",
   collapsed: new Set<string>(),
   fold: vi.fn(),
+  tick: vi.fn(),
+  held: false,
   hide: vi.fn(),
   clear: vi.fn(),
   remind: vi.fn(),
@@ -68,9 +74,20 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     clear: data.clear,
     remind: data.remind,
   }),
+  useNeedsYouTicks: (list: readonly NeedsYouRow[]) => ({
+    rows: [
+      ...list.map((row) => ({ row, done: false })),
+      ...data.ticked.map((row) => ({ row, done: true })),
+    ],
+    tick: data.tick,
+  }),
   useCouncilAnswer: () => data.council,
   useSidebarPreferences: () => ({ collapsed: data.collapsed }),
   useSetSidebarSectionCollapsed: () => ({ mutate: data.fold }),
+}));
+
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: data.held ? "ended" : null }),
 }));
 
 import { HomeSections } from "./home-sections";
@@ -90,8 +107,8 @@ const rows = {
     taskId: "t-1",
     title: "Book the bus",
     detail: "Due yesterday",
-    day: "Yesterday",
     late: true,
+    tick: {} as never,
   },
   poll: {
     ...place,
@@ -99,7 +116,6 @@ const rows = {
     key: "poll:m-1",
     title: "Which night for formal?",
     detail: "Poll in social · closes tomorrow",
-    day: "Tomorrow",
   },
   reminder: {
     ...place,
@@ -109,7 +125,6 @@ const rows = {
     key: "reminder:m-2",
     title: "Send the venue contract",
     detail: "Reminder · Jordan Park in exec",
-    day: "Today",
     opens: true,
   },
   signup: {
@@ -119,7 +134,6 @@ const rows = {
     key: "signup:m-3",
     title: "Parents weekend setup",
     detail: "Sign-up in events",
-    day: null,
   },
   council: {
     kind: "council",
@@ -131,7 +145,6 @@ const rows = {
     recruits: true,
     title: "Interfraternity Council",
     detail: "Council invite",
-    day: null,
   },
   request: {
     kind: "council-request",
@@ -142,7 +155,6 @@ const rows = {
     chapterName: "Phi Gamma Delta",
     title: "Phi Gamma Delta",
     detail: "Asks to join",
-    day: null,
   },
   vote: {
     kind: "bid-vote",
@@ -150,7 +162,6 @@ const rows = {
     voteId: "v-1",
     title: "Bid vote",
     detail: "3 left",
-    day: "Tomorrow",
   },
 } satisfies Record<string, NeedsYouRow>;
 
@@ -165,15 +176,18 @@ const pick = (name: string) =>
 beforeEach(() => {
   data.shown = null;
   data.list = null;
+  data.ticked = [];
   data.council.asking = null;
   data.council.open.mockClear();
   data.council.close.mockClear();
   data.council.answer.mockClear();
   data.kind = "chapter";
+  data.held = false;
   data.collapsed = new Set();
   for (const spy of [
     data.asked,
     data.fold,
+    data.tick,
     data.hide,
     data.clear,
     data.remind,
@@ -182,32 +196,34 @@ beforeEach(() => {
     spy.mockClear();
 });
 
+const ticket = (row: Partial<HomeEventRow>): HomeEventRow => ({
+  eventId: "e-1",
+  title: "Chapter meeting",
+  time: "7:00 PM",
+  place: "Until 8:30 PM · Great Hall",
+  picture: "board",
+  color: "plain",
+  marked: false,
+  council: null,
+  ...row,
+});
+
 describe("Now and Up next (#8304)", () => {
-  it("lists each event that is on, and opens the one pressed", async () => {
+  it("draws a ticket for each event that is on, and opens the one pressed", async () => {
     data.shown = {
       kind: "now",
       rows: [
-        {
-          eventId: "e-1",
-          title: "Chapter meeting",
-          until: "Until 8:30 PM",
-          rest: "Great Hall",
-          narrowRest: "Great Hall",
-          council: null,
-        },
-        {
-          eventId: "e-2",
-          title: "Study hours",
-          until: "Until 9:00 PM",
-          rest: null,
-          narrowRest: null,
-          council: null,
-        },
+        ticket({ marked: true }),
+        ticket({ eventId: "e-2", title: "Study hours" }),
       ],
     };
     render(<Sections />);
     const now = screen.getByRole("region", { name: CHANNELS_HOME_WORDS.now });
     expect(now).toHaveTextContent("Until 8:30 PM · Great Hall");
+    // Only the one they are at wears the stamp.
+    expect(
+      within(now).getAllByText(CHANNELS_HOME_WORDS.checkedIn),
+    ).toHaveLength(1);
     expect(within(now).getAllByRole("button")).toHaveLength(2);
     await press(/^Study hours/);
     expect(data.push).toHaveBeenCalledWith(eventWebHref("e-2"));
@@ -217,28 +233,22 @@ describe("Now and Up next (#8304)", () => {
     data.shown = {
       kind: "next",
       rows: [
-        {
-          eventId: "e-1",
-          title: "Exec board sync",
-          meta: "Tomorrow, 5:00 PM · Chapter house",
-          council: null,
-        },
-        {
+        ticket({ place: "Tomorrow · Chapter house" }),
+        ticket({
           eventId: "v-1",
           title: "Prevention workshop",
-          meta: "Tuesday at 7:00 PM · 8 from us",
           council: {
             id: "c-1",
             name: "Interfraternity Council",
             mark_text: "IFC",
           },
-        },
+        }),
       ],
     };
     render(<Sections />);
     expect(
       screen.getByRole("region", { name: CHANNELS_HOME_WORDS.upNext }),
-    ).toHaveTextContent("Tomorrow, 5:00 PM · Chapter house");
+    ).toHaveTextContent("Tomorrow · Chapter house");
     await press(/^Prevention workshop/);
     expect(data.push).toHaveBeenCalledWith(councilVisitWebHref("v-1"));
   });
@@ -295,7 +305,7 @@ describe("Needs you (#8301)", () => {
     data.list = { rows: [rows.council], reminders: [] };
     render(<Sections />);
     expect(button(/^Interfraternity Council/)).toHaveTextContent(
-      COUNCIL_INVITE_WORDS.tag,
+      rows.council.detail,
     );
     await press(/^Interfraternity Council/);
     expect(data.council.open).toHaveBeenCalledWith(rows.council);
@@ -380,9 +390,26 @@ describe("Needs you (#8301)", () => {
   it("clears a due reminder from its tick, without opening it", async () => {
     data.list = { rows: [rows.reminder], reminders: [] };
     render(<Sections />);
-    await press(CHANNELS_HOME_WORDS.doneWith(rows.reminder.title));
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: CHANNELS_HOME_WORDS.doneWith(rows.reminder.title),
+      }),
+    );
     expect(data.clear).toHaveBeenCalledWith("m-2");
     expect(data.push).not.toHaveBeenCalled();
+  });
+
+  it("ticks a task from its box, unless the chapter can't write", async () => {
+    data.list = { rows: [rows.task], reminders: [] };
+    const drawn = render(<Sections />);
+    const box = { name: TASK_VIEW_WORDS.tick(rows.task.title) };
+    await user.click(screen.getByRole("checkbox", box));
+    expect(data.tick).toHaveBeenCalledWith({ row: rows.task, done: false });
+    expect(data.push).not.toHaveBeenCalled();
+    drawn.unmount();
+    data.held = true;
+    render(<Sections />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("offers a reminder the message menu's times, to move it later", async () => {
@@ -410,13 +437,28 @@ describe("Needs you (#8301)", () => {
     expect(data.clear).toHaveBeenCalledWith("m-2");
   });
 
-  it("keeps reminders to come under one line, each with an x", async () => {
+  it("keeps reminders to come under one line, each with a box that takes it back", async () => {
     data.list = { rows: [], reminders: [rows.reminder] };
     render(<Sections />);
     expect(screen.queryByText(rows.reminder.title)).toBeNull();
     await press(CHANNELS_HOME_WORDS.remindersSet(1));
-    await press(CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title));
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title),
+      }),
+    );
     expect(data.clear).toHaveBeenCalledWith("m-2");
+  });
+
+  it("keeps the last one a moment once it is ticked, though nothing else waits", () => {
+    data.list = null;
+    data.ticked = [rows.task];
+    render(<Sections />);
+    expect(
+      screen.getByRole("checkbox", {
+        name: TASK_VIEW_WORDS.untick(rows.task.title),
+      }),
+    ).toBeChecked();
   });
 
   it("folds with the member's other sections", async () => {

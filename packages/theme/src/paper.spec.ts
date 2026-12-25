@@ -1,17 +1,20 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { describe, expect, it } from "vitest";
-import { paper, ticket } from "./paper";
+import { paper, PAPERS, ticket } from "./paper";
 
 const ratio = (a: string, b: string) =>
   contrastRatio(parseHex(a)!, parseHex(b)!);
 
 describe("ink reads on every paper", () => {
-  it.each(["sheet", "sheetEnd"] as const)("on the %s", (sheet) => {
-    for (const ink of ["ink", "inkMuted", "stampRust", "stampGreen"] as const)
-      expect(ratio(paper[ink], paper[sheet]), ink).toBeGreaterThanOrEqual(
-        AA_NORMAL,
-      );
-  });
+  it.each(PAPERS.flatMap((name) => [name, `${name}End`] as const))(
+    "on the %s",
+    (sheet) => {
+      for (const ink of ["ink", "inkMuted", "stampRust", "stampGreen"] as const)
+        expect(ratio(paper[ink], paper[sheet]), ink).toBeGreaterThanOrEqual(
+          AA_NORMAL,
+        );
+    },
+  );
 
   it.each(Object.entries(ticket))(
     "on a %s ticket",

@@ -4,9 +4,11 @@ import {
   COMPOSER_AT_REST,
   composerModel,
   plusMediaRows,
+  type ComposerInput,
 } from "./composer-model";
 import {
   COMPOSER_STATE_WORDS,
+  COMPOSER_SURFACES,
   inputFor,
   statesFor,
   type ComposerSurface,
@@ -34,30 +36,37 @@ describe.each(["web", "phone"] as const satisfies readonly ComposerSurface[])(
 );
 
 describe("the composer's shape and its tools (#7627)", () => {
-  const phone = (over: Partial<typeof COMPOSER_AT_REST>) =>
+  const box = (
+    shell: Pick<ComposerInput, "stacks" | "restsWithoutSend" | "offers">,
+    over: Partial<ComposerInput>,
+  ) =>
     composerModel({
       ...COMPOSER_AT_REST,
-      stacks: true,
-      offers: { mic: true, camera: true },
+      ...shell,
       adds: { photos: true, gif: true, forms: 0 },
       roomLeft: 100,
       ...over,
     });
+  /** Web's box where it is too narrow for one row (#8151). */
+  const narrow = (over: Partial<ComposerInput>) =>
+    box({ ...COMPOSER_SURFACES.web, stacks: true }, over);
+  const phone = (over: Partial<ComposerInput>) =>
+    box(COMPOSER_SURFACES.phone, over);
 
-  it("is one row at rest and two while writing, with the plus first under the words", () => {
-    expect(phone({}).shape).toBe("row");
-    expect(phone({}).rows).toBeNull();
-    const writing = phone({ focused: true });
+  it("is one row at rest and two while writing where it is narrow, with the plus first under the words", () => {
+    expect(narrow({}).shape).toBe("row");
+    expect(narrow({}).rows).toBeNull();
+    const writing = narrow({ focused: true });
     expect(writing.shape).toBe("stacked");
     expect(writing.rows).toEqual({
       words: ["field"],
-      tools: ["plus", "camera", "mic", "send"],
+      tools: ["plus", "send"],
     });
   });
 
   it("stacks for a reply or photos waiting even with the field let go", () => {
-    expect(phone({ target: "reply" }).shape).toBe("stacked");
-    expect(phone({ files: 1 }).shape).toBe("stacked");
+    expect(narrow({ target: "reply" }).shape).toBe("stacked");
+    expect(narrow({ files: 1 }).shape).toBe("stacked");
   });
 
   it("never stacks a shell that doesn't", () => {
@@ -67,18 +76,42 @@ describe("the composer's shape and its tools (#7627)", () => {
     ).toBe("row");
   });
 
-  it("hides the camera once anything is written, and with photos not allowed", () => {
-    expect(phone({}).box).toContain("camera");
-    expect(phone({ text: "hi" }).box).not.toContain("camera");
-    expect(
-      phone({ adds: { photos: false, gif: true, forms: 0 } }).box,
-    ).not.toContain("camera");
-    expect(phone({ target: "edit", text: "" }).box).not.toContain("camera");
-    expect(phone({ hold: "h" }).box).not.toContain("camera");
+  it("is one row on the phone whatever is written, waits or is replied to (#9140)", () => {
+    for (const over of [
+      { text: "a\nb", multiline: true, focused: true },
+      { target: "reply" as const },
+      { files: 1 },
+    ]) {
+      expect(phone(over).shape).toBe("row");
+    }
   });
 
-  it("offers the mic to an edit but not a forward, an answer to post, or a full field", () => {
-    expect(phone({ target: "edit", text: "x" }).box).toContain("mic");
+  it("gives the mic's place to Send with the first word on the phone (#9140)", () => {
+    expect(phone({}).box).toEqual(["plus", "field", "mic"]);
+    expect(phone({ text: "  " }).box).toEqual(["plus", "field", "mic"]);
+    expect(phone({ text: "hi" }).box).toEqual(["plus", "field", "send"]);
+    // A photo can go with nothing said, or with something said on to it.
+    expect(phone({ files: 1 }).box).toEqual(["plus", "field", "mic", "send"]);
+    // An edit emptied of its words keeps Save, grey, to say why.
+    expect(phone({ target: "edit", text: "" }).box).toContain("send");
+    // Web's Send always shows, and it has no mic.
+    expect(narrow({}).box).toEqual(["plus", "field", "send"]);
+  });
+
+  it("keeps the mic beside the words where no plus can dictate", () => {
+    // An edit, a new message with nobody to add for, a thread offline.
+    expect(phone({ target: "edit", text: "hi" }).box).toEqual([
+      "field",
+      "mic",
+      "send",
+    ]);
+    expect(
+      phone({ adds: { photos: false, gif: false, forms: 0 }, text: "hi" }).box,
+    ).toEqual(["field", "mic", "send"]);
+    expect(phone({ hold: "h", text: "hi" }).box).toContain("mic");
+  });
+
+  it("offers no mic to a forward, an answer to post, or a full or waiting field", () => {
     expect(phone({ target: "forward" }).box).not.toContain("mic");
     expect(phone({ target: "ask" }).box).not.toContain("mic");
     expect(phone({ roomLeft: 0 }).box).not.toContain("mic");
@@ -114,11 +147,11 @@ describe("the composer's shape and its tools (#7627)", () => {
 
   it("keeps an empty field one row whatever its placeholder wrapped to (Paul, 2026-12-14)", () => {
     // A long channel name wraps the placeholder, and the phone measures it.
-    const empty = phone({ multiline: true });
+    const empty = narrow({ multiline: true });
     expect(empty.shape).toBe("row");
     expect(empty.box[0]).toBe("plus");
     expect(empty.box.at(-1)).toBe("send");
-    expect(phone({ text: "a\nb", multiline: true }).shape).toBe("stacked");
+    expect(narrow({ text: "a\nb", multiline: true }).shape).toBe("stacked");
   });
 
   it("starts the box with the plus and ends it with Send whenever it is one row", () => {
@@ -128,7 +161,7 @@ describe("the composer's shape and its tools (#7627)", () => {
       { multiline: true },
       { needs: "n", text: "hi" },
     ]) {
-      const m = phone(over);
+      const m = narrow(over);
       expect(m.shape).toBe("row");
       expect(m.box[0]).toBe("plus");
       expect(m.box.at(-1)).toBe("send");

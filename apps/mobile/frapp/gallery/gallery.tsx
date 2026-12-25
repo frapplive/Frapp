@@ -6,8 +6,8 @@ import { settingsPageRoute } from "../shell/places";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { ViewSwitch } from "../ui/segments";
 import { toast } from "../ui/toast";
+import { ViewWord } from "../ui/view-word";
 import { Controls, Forms, Layers, Lists } from "./gallery-sections";
 
 type View = "controls" | "lists" | "forms" | "layers";
@@ -18,7 +18,7 @@ type View = "controls" | "lists" | "forms" | "layers";
  * builder opens to see what exists before drawing anything by hand.
  *
  * It is itself built from the components: a `Screen`, a `Header` with a
- * More menu and the page's views on a `ViewSwitch`, and a bar whose main
+ * More menu and the page's views in a `ViewWord`, and a bar whose main
  * button is greyed until its requirement is met.
  */
 export function Gallery() {
@@ -52,8 +52,8 @@ export function Gallery() {
         <Header
           title="Gallery"
           more={more}
-          views={
-            <ViewSwitch
+          view={
+            <ViewWord
               label="Gallery views"
               value={view}
               onChange={setView}

@@ -29,7 +29,7 @@ import { UnreadDot } from "../ui/unread-marks";
  * thread push's tap does (`openArrival`), so back returns to the channel and
  * the channel's realtime carries the thread's replies.
  *
- * `lead` is where the line drops from: the middle of a channel's `#`, or of
+ * `lead` is where the line drops from: the middle of a channel's mark, or of
  * a conversation's face on Messages.
  */
 export function ThreadRows({
@@ -93,11 +93,7 @@ function ThreadList({
   );
 }
 
-/**
- * One row under the row it belongs to, with the line curving into it: a
- * conversation's thread, and the member's own with Frapp Intelligence
- * (`shell/ask-rows.tsx`).
- */
+/** A thread under its conversation, with the line curving into it. */
 export function ElbowRow({
   title,
   label,
@@ -164,7 +160,7 @@ export function ElbowRow({
 }
 
 // Where the line drops from: the middle of the row's mark above it.
-const CHANNEL_MARK_MIDDLE = size.controlInset + size.iconSmall / 2;
+const CHANNEL_MARK_MIDDLE = size.controlInset + size.icon / 2;
 const FACE_MIDDLE = size.controlInset + size.faceMedium / 2;
 
 const styles = StyleSheet.create({

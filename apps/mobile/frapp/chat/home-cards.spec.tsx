@@ -1,10 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NowOrNext as NowOrNextShown } from "@repo/hooks";
+import type { HomeEventRow } from "@repo/hooks/now-or-next";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 
 /**
- * The event that is on, or the one ahead, on chat home (#8304). It draws
+ * The event that is on, or the one ahead, atop Chat (#8304). It draws
  * nothing when there is nothing to show.
  */
 const data = vi.hoisted(() => ({
@@ -21,7 +22,7 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("./use-home-reads", () => ({
+vi.mock("../shell/use-home-reads", () => ({
   useHomeReads: () => ({
     events: data.servesChapter,
     tasks: data.servesChapter,
@@ -68,12 +69,24 @@ afterEach(() => {
 });
 
 describe("Now and Up next (#8304)", () => {
-  const press = (tree: ReactTestRenderer, title: string) => {
-    const row = tree.root.find(
+  const ticket = (row: Partial<HomeEventRow>): HomeEventRow => ({
+    eventId: "e-1",
+    title: "Chapter meeting",
+    time: "6:00 PM",
+    place: "Today · Library",
+    picture: "board",
+    color: "plain",
+    marked: false,
+    council: null,
+    ...row,
+  });
+  const press = (tree: ReactTestRenderer, label: string) => {
+    const [row] = tree.root.findAll(
       (node) =>
-        typeof node.props.onOpen === "function" && node.props.title === title,
+        (node.type as unknown) === "Pressable" &&
+        String(node.props.accessibilityLabel).startsWith(label),
     );
-    act(() => row.props.onOpen());
+    act(() => row!.props.onPress());
   };
 
   it("draws nothing with nothing on and nothing ahead", () => {
@@ -81,71 +94,43 @@ describe("Now and Up next (#8304)", () => {
     expect(tree.toJSON()).toMatchObject({ children: null });
   });
 
-  it("shows the next event while nothing is on, and opens its page", () => {
+  it("draws a ticket for each event ahead, and opens it", () => {
     data.shown = {
       kind: "next",
       rows: [
-        {
+        ticket({
           eventId: "v-1",
           title: "Prevention workshop",
-          meta: "Today at 5:00 PM · 8 from us",
           council: {
             id: "c-1",
             name: "Interfraternity Council",
             mark_text: "IFC",
           },
-        },
-        {
-          eventId: "e-1",
-          title: "Chapter meeting",
-          meta: "Today, 6:00 PM · Library",
-          council: null,
-        },
+        }),
+        ticket({}),
       ],
     };
     const opened: string[] = [];
     const tree = draw(<NowOrNext onOpenPath={(path) => opened.push(path)} />);
-    expect(words(tree)).toContain(CHANNELS_HOME_WORDS.upNext);
-    expect(JSON.stringify(tree.toJSON())).toContain("Today, 6:00 PM · Library");
-    press(tree, "Chapter meeting");
-    press(tree, "Prevention workshop");
+    expect(words(tree)).toContain("Today · Library");
+    press(tree, "Chapter meeting, 6:00 PM");
+    press(tree, "Prevention workshop, Interfraternity Council");
     expect(opened).toEqual([
       expect.stringContaining("e-1"),
       councilVisitPath("v-1"),
     ]);
   });
 
-  it("gives every event that is on a row, till when and then its rest", () => {
-    data.shown = {
-      kind: "now",
-      rows: [
-        {
-          eventId: "e-1",
-          title: "Chapter meeting",
-          until: "Until 8:30 PM",
-          rest: "Great Hall",
-          narrowRest: "Great Hall",
-          council: null,
-        },
-        {
-          eventId: "e-2",
-          title: "Study hours",
-          until: "Until 9:00 PM",
-          rest: null,
-          narrowRest: null,
-          council: null,
-        },
-      ],
-    };
-    const opened: string[] = [];
-    const tree = draw(<NowOrNext onOpenPath={(path) => opened.push(path)} />);
-    const said = JSON.stringify(tree.toJSON());
-    expect(said).toContain(CHANNELS_HOME_WORDS.now);
-    expect(said).not.toContain(CHANNELS_HOME_WORDS.upNext);
-    for (const word of ["Until 8:30 PM", "Great Hall", "Until 9:00 PM"])
-      expect(said).toContain(word);
-    press(tree, "Study hours");
-    expect(opened).toEqual([expect.stringContaining("e-2")]);
+  it("stamps one that is on once the member is checked in", () => {
+    const on = ticket({ place: "Until 8:30 PM · Great Hall" });
+    data.shown = { kind: "now", rows: [on] };
+    const tree = draw(<NowOrNext onOpenPath={() => undefined} />);
+    expect(words(tree)).toContain("Until 8:30 PM · Great Hall");
+    expect(words(tree)).not.toContain(CHANNELS_HOME_WORDS.checkedIn);
+    data.shown = { kind: "now", rows: [{ ...on, marked: true }] };
+    expect(words(draw(<NowOrNext onOpenPath={() => undefined} />))).toContain(
+      CHANNELS_HOME_WORDS.checkedIn,
+    );
   });
 
   it("asks for no events in a council, which has none", () => {

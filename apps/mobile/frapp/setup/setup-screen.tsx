@@ -9,7 +9,7 @@ import {
 import { SETUP_CHECKLIST_WORDS, type SetupLineKey } from "@repo/validation";
 import {
   DIRECTORY_INVITE_PATH,
-  HOME_PATH,
+  TABS,
   newEventPath,
   PLACE_PATHS,
   resourceUploadPath,
@@ -26,7 +26,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { useHideSetupEntry } from "./setup-row";
+import { useHideSetupEntry } from "../chapter/first-steps";
 
 /** The real screen each line's work is done on. */
 const OPENS: Readonly<Record<SetupLineKey, string>> = {
@@ -42,8 +42,8 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
 };
 
 /**
- * Set up your chapter (#6563, as drawn 12-21), pushed from its row atop
- * Chat: how far along the chapter is, and a line for each thing this officer
+ * Set up your chapter (#6563, as drawn 12-21), pushed from its note atop
+ * the Chapter tab: how far along the chapter is, and a line for each thing this officer
  * can do. Nothing is set up here: a line opens the screen that does it, and
  * ticks from the chapter's own data on the way back.
  */
@@ -54,28 +54,22 @@ export function SetupScreen() {
   // Hidden just now, or a link into a chapter it was never for.
   const gone = setup.offered === false;
   useEffect(() => {
-    if (gone) router.dismissTo(HOME_PATH);
+    if (gone) router.dismissTo(TABS.chapter.path);
   }, [gone, router]);
   return (
     <Screen
       bar={{ onBack: () => router.back() }}
-
       refreshable
-      header={<Header thing={setup.title} more={[hide]} />}
+      header={<Header title={setup.title} more={[hide]} />}
     >
       <CouncilNotice />
       <View style={styles.page}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {setup.title}
-          </Text>
-          {setup.list ? (
-            <>
-              <Text style={styles.progress}>{setup.list.progress}</Text>
-              <ProgressParts done={setup.list.done} total={setup.list.total} />
-            </>
-          ) : null}
-        </View>
+        {setup.list ? (
+          <View style={styles.head}>
+            <Text style={styles.progress}>{setup.list.progress}</Text>
+            <ProgressParts done={setup.list.done} total={setup.list.total} />
+          </View>
+        ) : null}
         {setup.list ? (
           <Group>
             {setup.list.rows.map((row) => (
@@ -133,7 +127,6 @@ function LineMark({ done }: { done: boolean }) {
 const styles = StyleSheet.create({
   page: { gap: space[4] },
   head: { paddingHorizontal: size.screenInset, gap: space[1] },
-  title: { ...text("display"), color: color.text },
   progress: {
     ...text("meta"),
     color: color.textMuted,

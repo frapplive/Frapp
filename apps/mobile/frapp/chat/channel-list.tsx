@@ -1,12 +1,14 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { Fragment, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
-  FILTER_CHANNELS_LABEL,
-  FILTER_CHANNELS_ON_LABEL,
+  channelPreviewLine,
+  type ChannelLatestMessage,
+} from "@repo/chat-core/channel-preview";
+import { formatListTime } from "@repo/formatting";
+import {
   NO_MATCHING_CHANNELS,
   SIDEBAR_SAVE_FAILED_LINE,
-  UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
   filtersWait,
@@ -14,6 +16,7 @@ import {
   channelListFilterMenu,
   countsLookUnread,
   groupChannelsByCategory,
+  previewNames,
   quietsPlainUnread,
   sidebarMutedChannelIds,
   sidebarSections,
@@ -21,14 +24,17 @@ import {
   unreadAnnouncement,
   unreadStylingMutedIds,
   useCategories,
+  useChannelLatestMessages,
   useChannelNotificationPreferences,
   useChannelUnreadCounts,
   useChannels,
   useChapterChatBackgroundWhile,
+  useMemberDisplayNames,
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   usePermissionList,
+  useViewerUserId,
   withUnreadThreadChannels,
   CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
@@ -46,11 +52,11 @@ import {
 import {
   CHANNEL_LIST_WORDS,
   canCreateChannel,
+  isAnnouncementChannel,
   isDirectChannel,
   showAllLabel,
 } from "@repo/validation";
-import { color, radius, size, space } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -68,6 +74,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { ThreadRows } from "./thread-rows";
 import { UnreadCount, UnreadDot } from "../ui/unread-marks";
+import { ShownWord } from "../ui/view-word";
 
 /**
  * A fold or a filter that didn't save: the hook re-reads what is saved,
@@ -98,43 +105,54 @@ type ListedChannel = {
   hidden?: boolean;
   is_default?: boolean;
   can_post?: boolean;
+  is_read_only?: boolean;
 };
 
+/** What a channel is, before its name: for some, for all to read, or neither. */
+function markOf(channel: ListedChannel): SymbolName {
+  const { name, type, is_read_only = false } = channel;
+  if (isAnnouncementChannel({ name, type, is_read_only }))
+    return "announcement";
+  return channel.type === "PUBLIC" ? "channel" : "lock";
+}
+
 /**
- * The chapter's channels on the Chat tab (#6851, the phone's half of
+ * The chapter's channels on the Chat tab, in two parts: the `list`, and the
+ * `word` beside the tab's title that says what the list shows (#6851, the phone's half of
  * R6Side): Pinned first, then each category in the chapter's order, each
  * under a heading that folds. A folded category keeps showing what is
- * unread in it, and Unread only is one flat list with a way back to all.
+ * unread in it, and Unread only ends with the way back to all.
  *
  * Nothing about the order is decided here: it is `arrangeChannelSidebar`
  * in `@repo/hooks`, the rule web's sidebar reads, and a fold or a filter is
  * saved to the member's account, so it follows them between the phone and
  * the web. The words are web's (`CHANNEL_LIST_WORDS`).
  *
- * A row shows a count only where something addresses the member (a
- * mention), a dot where there is something new, and nothing where the
- * counts could not be read: unknown is never drawn as read. Direct
- * messages are not here; they are the Messages tab.
+ * A channel is one quiet line until something is new in it. Then it is bold,
+ * with the last thing said and when under it (Paul, 2026-12-25: "just right",
+ * from three ways drawn), and a dot, or a count where something addresses the
+ * member. Where the counts could not be read nothing is marked: unknown is
+ * never drawn as read. Direct messages are not here; they are in Messages.
  *
- * Unread only, Hide muted and Fold all are under the filter symbol at the
- * right end of the line over the list, the entries, order and words of
- * web's (#6980). The symbol wears the chapter's colour while a filter is on;
- * it holds only how the list is viewed.
+ * The word is Everything, Unread or Not muted, in the chapter's color while
+ * a filter is on (#9142). Its menu is Unread only, Hide muted and Fold all,
+ * the entries, order and words of web's (#6980), then New channel for whoever
+ * may make one.
  *
  * A long press on a row opens that channel's own menu (#7833,
- * `useChannelRowMenus`), and whoever may make channels has a + beside the
- * filter symbol for New channel, as web's sidebar does. A long press on a
- * category's heading opens that category's menu: New channel there and,
+ * `useChannelRowMenus`). A long press on a category's heading opens that category's menu: New channel there and,
  * for an officer who manages channels, Arrange channels (#7696; out of the
  * filter menu since #7899, which is the view's, not the officer's), Rename,
  * Who can see and post, and Delete category.
  */
-export function ChannelList({
+export function useChannelList({
   onOpen,
   onArrange,
   holding = false,
   returnTo = null,
   unreadJump,
+  above,
+  aboveComing,
 }: {
   onOpen: (channelId: string) => void;
   /** Opens Arrange channels; given only to who may arrange them. */
@@ -160,7 +178,11 @@ export function ChannelList({
     refFor: (key: string) => (node: View | null) => void;
     litKey: string | null;
   };
-}) {
+  /** Over the channels, landing with them: the member's conversations. */
+  above?: ReactNode;
+  /** Its place while they are on their way. */
+  aboveComing?: ReactNode;
+}): { word: ReactNode; list: ReactNode } {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
   // The kept headings while the live ones are out (#8691), so the sections
@@ -203,6 +225,19 @@ export function ChannelList({
     const stylingMuted = unreadStylingMutedIds(levels.data);
     return (channelId: string) => quietsPlainUnread(stylingMuted, channelId);
   }, [levels.data]);
+  const latest = useChannelLatestMessages();
+  const lastById = useMemo(
+    () =>
+      new Map(
+        ((latest.data ?? []) as ChannelLatestMessage[]).map((row) => [
+          row.channel_id,
+          row,
+        ]),
+      ),
+    [latest.data],
+  );
+  const viewerId = useViewerUserId();
+  const { nameFor } = useMemberDisplayNames();
   const preferences = useSidebarPreferences();
   const filtersComing = filtersWait(preferences.filters, {
     counts: unreadCounts,
@@ -340,29 +375,34 @@ export function ChannelList({
           onSelect: entry.onSelect,
         },
   );
-  const filtersOn = filterRule.filtersOn;
-  const head = (
-    <View style={styles.head}>
-      <View style={styles.rule} />
-      {canCreate ? (
-        <IconButton
-          symbol="plus"
-          label={CHAPTER_CHANNELS_WORDS.newChannel}
-          onPress={menus.newChannel}
-        />
-      ) : null}
-      <View ref={filterButton} collapsable={false}>
-        <IconButton
-          symbol="filter"
-          label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
-          tone={filtersOn ? "on" : "plain"}
-          held={filterMenu.at !== null}
-          onPress={(event) => filterMenu.openAt(event, filterButton.current)}
-        />
-      </View>
+  if (canCreate) {
+    listMenu.push("separator", {
+      label: CHAPTER_CHANNELS_WORDS.newChannel,
+      icon: "plus",
+      onSelect: menus.newChannel,
+    });
+  }
+  const { filtersOn } = filterRule;
+  const { unreadOnly, hideMuted } = preferences.filters;
+  const showing = unreadOnly
+    ? CHANNEL_LIST_WORDS.unread
+    : hideMuted
+      ? CHANNEL_LIST_WORDS.notMuted
+      : CHANNEL_LIST_WORDS.everything;
+  const word = (
+    <>
+      <ShownWord
+        ref={filterButton}
+        words={showing}
+        lit={filtersOn}
+        label={`${CHANNEL_LIST_WORDS.list}, ${showing}`}
+        track="Channel list view"
+        open={filterMenu.at !== null}
+        onPress={(event) => filterMenu.openAt(event, filterButton.current)}
+      />
       <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
       {menus.node}
-    </View>
+    </>
   );
 
   if (
@@ -383,57 +423,37 @@ export function ChannelList({
       </View>
     ) : (
       <Skeleton label={CHANNEL_LIST_WORDS.loading}>
+        {aboveComing}
         <SkeletonHeading over="section" />
-        <Group look="bare">
+        <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="short" />
           <SkeletonRow lead="none" size="compact" />
         </Group>
         <SkeletonHeading over="section" />
-        <Group look="bare">
+        <Group look="ground">
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" width="long" />
         </Group>
       </Skeleton>
     );
-    return (
-      <View style={styles.list}>
-        {/* The line under the sections would move as they land. */}
-        {waiting ? null : head}
-        {body}
-      </View>
-    );
+    return { word, list: body };
   }
 
   if (listed.length === 0) {
-    return (
-      <View style={styles.list}>
-        {head}
-        <EmptyLine line={CHANNEL_LIST_WORDS.none} />
-      </View>
-    );
+    return {
+      word,
+      list: (
+        <>
+          {above}
+          <EmptyLine line={CHANNEL_LIST_WORDS.none} />
+        </>
+      ),
+    };
   }
 
-  const unreadOnly = preferences.filters.unreadOnly;
   const blocks: ReactNode[] = [];
-  if (unreadOnly) {
-    blocks.push(
-      <SectionHeader
-        key="unread-only"
-        title={UNREAD_ONLY_LABEL}
-        action={
-          <LinkButton
-            track="channel-list: show all label"
-            size="meta"
-            label={showAllLabel(listed.length)}
-            onPress={() => setFilter.mutate({ unread_only: false })}
-          />
-        }
-      />,
-    );
-  }
   const spoken = returnTo ? [returnTo] : undefined;
-  const flat: ReactNode[] = [];
   for (const section of arranged.sections) {
     const rows = section.rows.map((channel) => {
       const counts = unread?.get(channel.id);
@@ -442,28 +462,53 @@ export function ChannelList({
         : false;
       const addressed = counts ? addressedCount(false, counts) : 0;
       const jumpKey = unreadJumpRowKey(channel.id);
+      const last = looksUnread ? lastById.get(channel.id) : undefined;
+      const line = last
+        ? channelPreviewLine(last, {
+            isOneToOne: false,
+            viewerId,
+            ...previewNames(nameFor),
+          })
+        : undefined;
+      const mark =
+        addressed > 0 ? <UnreadCount count={addressed} /> : <UnreadDot />;
       const row = (
         <Row
           size="compact"
           lead={
             <Symbol
-              name="channel"
-              size="small"
+              name={markOf(channel)}
               tint={looksUnread ? color.text : color.textFaint}
             />
           }
           title={channel.name}
+          meta={line}
           emphasis={looksUnread ? "unread" : "read"}
           label={
             counts && looksUnread
-              ? `${channel.name}, ${unreadAnnouncement(counts)}`
+              ? [channel.name, unreadAnnouncement(counts), line]
+                  .filter(Boolean)
+                  .join(", ")
               : channel.name
           }
           trailing={
-            addressed > 0 ? (
-              <UnreadCount count={addressed} />
-            ) : looksUnread ? (
-              <UnreadDot />
+            looksUnread ? (
+              last ? (
+                <View style={styles.end}>
+                  <Text style={styles.when}>
+                    {formatListTime(last.created_at)}
+                  </Text>
+                  <View style={styles.mark}>{mark}</View>
+                </View>
+              ) : (
+                mark
+              )
+            ) : muted?.has(channel.id) ? (
+              <Symbol
+                name="notificationsOff"
+                size="small"
+                tint={color.textFaint}
+              />
             ) : undefined
           }
           onOpen={() => onOpen(channel.id)}
@@ -496,11 +541,8 @@ export function ChannelList({
         </Fragment>
       );
     });
-    // Unread only is one flat list: its headings would be all it kept.
-    if (unreadOnly) {
-      flat.push(...rows);
-      continue;
-    }
+    // Unread only keeps the headings that still have something under them.
+    if (unreadOnly && rows.length === 0) continue;
     blocks.push(
       <View key={`section-${section.key}`} style={styles.section}>
         <CategoryHeading
@@ -511,33 +553,38 @@ export function ChannelList({
           }
           entries={menus.sectionEntriesFor(section.key)}
         />
-        {rows.length > 0 ? <Group look="bare">{rows}</Group> : null}
+        {rows.length > 0 ? <Group look="ground">{rows}</Group> : null}
       </View>,
     );
   }
-  if (unreadOnly && flat.length > 0) {
-    blocks.push(
-      <Group key="unread-rows" look="bare">
-        {flat}
-      </Group>,
-    );
-  }
 
-  return (
-    <View style={styles.list}>
-      {head}
-      <View
-        accessibilityRole="list"
-        accessibilityLabel={CHANNEL_LIST_WORDS.list}
-        style={styles.list}
-      >
-        {blocks}
-        {arranged.emptiedByFilters ? (
-          <EmptyLine line={NO_MATCHING_CHANNELS} />
-        ) : null}
-      </View>
-    </View>
-  );
+  return {
+    word,
+    list: (
+      <>
+        {above}
+        <View
+          accessibilityRole="list"
+          accessibilityLabel={CHANNEL_LIST_WORDS.list}
+          style={styles.list}
+        >
+          {blocks}
+          {arranged.emptiedByFilters ? (
+            <EmptyLine line={NO_MATCHING_CHANNELS} />
+          ) : null}
+          {unreadOnly ? (
+            <View style={styles.all}>
+              <LinkButton
+                label={showAllLabel(listed.length)}
+                track="Show all channels"
+                onPress={() => setFilter.mutate({ unread_only: false })}
+              />
+            </View>
+          ) : null}
+        </View>
+      </>
+    ),
+  };
 }
 
 /** Where every drawn row sits, section by section, in order. */
@@ -560,22 +607,19 @@ function targetsSay(targets: readonly UnreadJumpTarget[]): string {
 }
 
 const styles = StyleSheet.create({
-  list: { gap: space[2] },
+  list: { gap: space[3] },
   section: { gap: space[1] },
+  all: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
+  // The time stands level with the name, and the mark with the last line.
+  end: { alignItems: "flex-end" },
+  when: {
+    ...text("meta"),
+    color: color.textMuted,
+    lineHeight: text("bodyLarge").lineHeight,
+  },
+  mark: { minHeight: text("meta").lineHeight, justifyContent: "center" },
   inset: { paddingHorizontal: size.screenInset },
   lit: { backgroundColor: color.held, borderRadius: radius.control },
-  head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1],
-    paddingLeft: size.screenInset,
-    paddingRight: space[1],
-  },
-  rule: {
-    flex: 1,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: color.line,
-  },
 });
 
 /**
@@ -599,6 +643,7 @@ function CategoryHeading({
   return (
     <>
       <SectionHeader
+        quiet
         title={title}
         folded={folded}
         onFoldedChange={onFoldedChange}

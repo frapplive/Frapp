@@ -34,7 +34,7 @@ const REPORT_QUEUE_PATH = settingsPageRoute(
 /** The path of each of a notification's places on the phone. */
 const PLACE_PATH: Record<NotificationPlace, string> = {
   chat: TABS.chat.path,
-  messages: TABS.messages.path,
+  messages: PLACE_PATHS.messages,
   directory: PLACE_PATHS.directory,
   calendar: TABS.calendar.path,
   profile: TABS.profile.path,

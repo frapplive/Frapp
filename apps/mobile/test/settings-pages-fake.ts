@@ -2,9 +2,9 @@ import { vi } from "vitest";
 
 /**
  * `@repo/hooks`' Settings lists, with the real rule read from a spec's own
- * permissions (#6456): what decides whether someone has a door to the
- * chapter's page (`useChapterDoors`). Shared by the specs that draw
- * the shell (`frapp/shell/shell.spec.tsx`, `frapp/shell/chat-tab.spec.tsx`).
+ * permissions (#6456): what decides whether someone has Chapter settings
+ * (`useChapterDoors`). Shared by the specs that draw the shell and the
+ * Chapter tab.
  */
 export async function settingsPagesHooks(permissions: () => string[]) {
   const pages = await vi.importActual<

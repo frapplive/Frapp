@@ -173,12 +173,11 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
       bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
 
       refreshable
-      header={<Header thing={event.name} more={more} />}
+      header={<Header title={event.name} more={more} />}
     >
       <View style={styles.body}>
         <ReadOnlyRow />
         <EventHead
-          name={event.name}
           when={
             over
               ? councilEventDay(event.starts_at, now)

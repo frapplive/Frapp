@@ -55,7 +55,7 @@ import {
 /** Signed-URL lifetime for an album photo, in seconds, as chat's. */
 const PHOTO_URL_TTL_SECONDS = 60 * 60;
 
-/** Separates the two halves of a "From a channel" page cursor. */
+/** Separates the two halves of a channel photos page cursor. */
 const CURSOR_SEPARATOR = '|';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

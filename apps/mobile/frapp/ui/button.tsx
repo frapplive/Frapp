@@ -249,17 +249,13 @@ type IconButtonProps = {
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
-   * `glass` floats over content: a header's back, close and More, the tab
-   * bar's plus. `filled` stands on its own on a pane or a sheet, in the one
+   * `glass` floats over content: a sheet's X. `filled` stands on its own on a pane or a sheet, in the one
    * control fill (a link's Copy and Share, #8315). `plain` sits inside a row
-   * or a bar, with no fill until pressed. `inGlass` sits
-   * inside a piece of glass that is already there (a floating header's
-   * round glass, #7834): no glass of its own, so glass never sits on glass, and
-   * the full text colour a glass button has. The one thing a row does in
+   * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears
    * an outline (#8315).
    */
-  surface?: "glass" | "filled" | "plain" | "inGlass";
+  surface?: "glass" | "filled" | "plain";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */

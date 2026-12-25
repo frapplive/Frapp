@@ -24,7 +24,7 @@ const SCOPES = [
 
 /**
  * The row under Calendar's header (R2Schedule, R2Month, R15Required): Mine
- * or Whole chapter, the Required chip, and at the end which event types
+ * or All, the Required chip, and at the end which event types
  * show, whose list is the legend and the filter (R2Phones' "Shown on
  * Calendar"), with Tasks and Birthdays under it. On Month, the month's name
  * and its arrows close the row, with Today before them on any other month:

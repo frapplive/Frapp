@@ -86,7 +86,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => ({
     canManage: true,
     scopes: [
       { value: "mine", label: "Mine" },
-      { value: "chapter", label: "Whole chapter" },
+      { value: "chapter", label: "All" },
     ],
     loading: false,
     failed: false,
@@ -95,7 +95,10 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
-vi.mock("./use-window-form", () => ({ useWindowForm: () => "wide" }));
+vi.mock("./use-window-form", () => ({
+  useWindowForm: () => "wide",
+  useWholeWindowForm: () => "wide",
+}));
 /** An event or a task, with only its way out: its X, or its back arrow. */
 const withWayOut = vi.hoisted(() => async (what: string) => {
   const { usePanelBack } = await import("../calendar/calendar-panel");

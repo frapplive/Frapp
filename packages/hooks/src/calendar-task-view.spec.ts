@@ -66,7 +66,7 @@ function view(
 }
 
 describe("Calendar's Tasks view (#7004)", () => {
-  it("offers Given by you to an officer only", () => {
+  it("offers Given to an officer only", () => {
     expect(taskViewScopes(false).map((s) => s.value)).toEqual([
       "mine",
       "chapter",
@@ -192,7 +192,7 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(handed.rows[0]).toMatchObject({ done: true, untick: null });
   });
 
-  it("shows a member nothing but Up for grabs under Whole chapter (Paul, #7004)", () => {
+  it("shows a member nothing but Up for grabs under All (Paul, #7004)", () => {
     const sections = view(
       "chapter",
       [read("mine")],
@@ -577,7 +577,7 @@ describe("Calendar's Tasks view (#7004)", () => {
   });
 });
 
-describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
+describe("Nudge all on the Overdue heading under All (#8003)", () => {
   it("names every open overdue task of someone else's not nudged today, and its people once each", () => {
     const sections = view(
       "chapter",

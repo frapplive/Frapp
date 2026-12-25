@@ -8,7 +8,9 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Note as PaperNote } from "@repo/ui/phone/note";
 import { Ticket } from "@repo/ui/phone/ticket";
+import { noteStates } from "@repo/ui/states/note";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
@@ -30,7 +32,7 @@ import { ProgressBar } from "../ui/progress";
 import { useAccent } from "../ui/provider";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, Tabs } from "../ui/segments";
+import { Choice } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { Sheet } from "../ui/sheet";
 import {
@@ -47,6 +49,8 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { ViewSections } from "../ui/view-word";
+import { ViewWord } from "../ui/view-word";
 import {
   Line,
   Note,
@@ -474,6 +478,26 @@ export function Lists({ say }: { say: Say }) {
           ))}
         </Stack>
       </Section>
+      <Section title="Note">
+        <Stack>
+          {Object.entries(noteStates).map(
+            ([
+              state,
+              {
+                props: { lead, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <PaperNote
+                  {...props}
+                  lead={lead && <Face name="Devin Okafor" size="small" />}
+                />
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
+        </Stack>
+      </Section>
       <Section title="Section header">
         <SectionHeader
           title="People"
@@ -614,12 +638,12 @@ export function Lists({ say }: { say: Say }) {
         </Sortable>
       </Section>
 
-      <Section title="Tabs">
-        <Tabs
+      <Section title="Sections">
+        <ViewSections
           label="Maya Kim"
           value={tab}
           onChange={setTab}
-          tabs={[
+          sections={[
             {
               value: "about",
               label: "About",
@@ -1134,14 +1158,14 @@ export function Forms({ say }: { say: Say }) {
 
       <Section title="Filter">
         <Line>
-          <FilterButton count={filters} form="worded">
+          <FilterButton count={filters}>
             <Choice
               label="Shown on Calendar"
               value={shown}
               onChange={setShown}
               options={[
                 { value: "mine", label: "Mine" },
-                { value: "all", label: "Whole chapter" },
+                { value: "all", label: "All" },
               ]}
             />
             <View style={styles.filterChips}>
@@ -1168,11 +1192,6 @@ export function Forms({ say }: { say: Say }) {
                 />
               ))}
             </View>
-          </FilterButton>
-          <FilterButton count={filters}>
-            <Text style={styles.cellMeta}>
-              {"The same filters open from a header's round button."}
-            </Text>
           </FilterButton>
         </Line>
       </Section>
@@ -1274,12 +1293,25 @@ export function Layers({ say }: { say: Say }) {
         <View style={styles.pane}>
           <Header
             title="Calendar"
-            filter={
-              <FilterButton count={1}>
-                <Text style={styles.cellMeta}>
-                  {"The page's filters go here."}
-                </Text>
-              </FilterButton>
+            view={
+              <ViewWord
+                label="Calendar views"
+                views={[
+                  { value: "schedule", label: "Schedule" },
+                  { value: "month", label: "Month" },
+                  { value: "tasks", label: "Tasks", count: 5 },
+                ]}
+                value="schedule"
+                onChange={() => undefined}
+                filter={{
+                  count: 1,
+                  rows: (
+                    <Text style={styles.cellMeta}>
+                      {"The page's filters go here."}
+                    </Text>
+                  ),
+                }}
+              />
             }
           />
           <View style={styles.rule} />

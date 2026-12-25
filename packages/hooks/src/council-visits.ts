@@ -1,5 +1,4 @@
 import type { components } from "@repo/api-sdk";
-import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { councilEventOver } from "./council-events";
 import { formatEventTime } from "./up-next";
 
@@ -137,15 +136,11 @@ export function nextVisit(
   );
 }
 
-/** "Tuesday at 7:00 PM · 8 from us", its place where nobody is counted. */
-export function visitUpNextLine(visit: CouncilVisit, now: Date): string {
-  const end =
-    visit.needed > 0
-      ? COUNCIL_VISIT_WORDS.fromUs(visit.needed)
-      : visit.location?.trim();
-  return [formatEventTime(visit.starts_at, now), end]
-    .filter(Boolean)
-    .join(" · ");
+/** "8 from us", or its place where nobody is counted. */
+export function visitWho(visit: CouncilVisit): string | undefined {
+  return visit.needed > 0
+    ? COUNCIL_VISIT_WORDS.fromUs(visit.needed)
+    : visit.location?.trim();
 }
 
 /** The events with a role nobody fills, for Needs you, until they are over. */
@@ -282,19 +277,5 @@ export function visitMine(
       cant: !cant,
       label: cant ? COUNCIL_VISIT_WORDS.canAfterAll : COUNCIL_VISIT_WORDS.cant,
     },
-  };
-}
-
-/** "Until 8:30 PM" and the member's own check-in, else the place, for Now. */
-export function visitNowWords(
-  visit: CouncilVisit,
-  clock: (instant: string) => string,
-): { until: string; rest: string | null; narrowRest: string | null } {
-  const place = visit.location?.trim() || null;
-  const at = visit.my_check_in_at;
-  return {
-    until: CHANNELS_HOME_WORDS.until(clock(visit.ends_at)),
-    rest: at ? CHANNELS_HOME_WORDS.checkedIn(clock(at)) : place,
-    narrowRest: at ? CHANNELS_HOME_WORDS.checkedIn(null) : place,
   };
 }

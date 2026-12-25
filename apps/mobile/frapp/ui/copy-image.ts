@@ -114,7 +114,7 @@ export function copyImage(photo: CopyablePhoto): Promise<void> {
 }
 
 /**
- * Copy Image, in a photo viewer's glass bar and menu (`PhotoPages`
+ * Copy Image, in a photo viewer's bar and menu (`PhotoPages`
  * `actions`), beside Save: the chat, album and task viewers all have it.
  * None while no photo is shown, or while its link is still being read. It
  * is busy while its photo is on the way.

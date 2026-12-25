@@ -12,6 +12,7 @@ import {
 import {
   ScrollView,
   StyleSheet,
+  Text,
   View,
   type LayoutChangeEvent,
   type TextInput,
@@ -46,7 +47,7 @@ import {
   type AskSuggestion,
 } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import {
   ConversationFrame,
@@ -62,9 +63,9 @@ import {
   channelPath,
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, scrollbar, size, space } from "@repo/theme/phone";
-import { FloatingHeader } from "../ui/floating-header";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { TopName } from "../ui/top-name";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {
@@ -120,9 +121,10 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
     return (
       <ConversationFrame
         header={
-          <FloatingHeader
-            title={ASK_COPY.name}
-            titleMark={<FrappIntelligenceMark size="body" />}
+          <TopName
+            name={ASK_COPY.name}
+            mark={<FrappIntelligenceMark size="body" />}
+            entries={[]}
           />
         }
       >
@@ -284,22 +286,18 @@ function AskThread({ threadKey }: { threadKey: string }) {
   useEffect(() => opened(), []);
 
   const foot = (
-    // Clear of the home bar, or a gap over the keyboard, following it frame
-    // by frame as the composer does (#8028).
-    <ScreenBottomEdge gap={space[3]} style={styles.foot}>
-      <AskField
-        field={field}
-        value={draft}
-        onChange={(next) => {
-          if (isStaleEcho(next)) return;
-          setDraft(next);
-        }}
-        onSend={send}
-        unmet={unmet}
-        attach={attach}
-        attachKinds={attachKinds}
-      />
-    </ScreenBottomEdge>
+    <AskField
+      field={field}
+      value={draft}
+      onChange={(next) => {
+        if (isStaleEcho(next)) return;
+        setDraft(next);
+      }}
+      onSend={send}
+      unmet={unmet}
+      attach={attach}
+      attachKinds={attachKinds}
+    />
   );
 
   return (
@@ -309,24 +307,27 @@ function AskThread({ threadKey }: { threadKey: string }) {
         <View style={[styles.screen, form ? styles.hidden : null]}>
           <ConversationFrame
             header={
-              <FloatingHeader
-                title={ASK_COPY.name}
-                titleMark={<FrappIntelligenceMark size="body" />}
-                titleLine={title ?? undefined}
-                pair={[
+              <TopName
+                name={ASK_COPY.name}
+                mark={<FrappIntelligenceMark size="body" />}
+                line={title === null ? null : { words: title }}
+                entries={[
+                  // A blank thread is already a new one.
+                  ...(blank
+                    ? []
+                    : [
+                        {
+                          label: ASK_COPY.new_thread,
+                          track: "New thread",
+                          icon: "compose" as const,
+                          onSelect: newThread,
+                        },
+                      ]),
                   {
-                    symbol: "history",
                     label: ASK_THREADS_COPY.title,
                     track: "All threads",
-                    onPress: () => router.push(askThreadsPath(threadKey)),
-                  },
-                  {
-                    symbol: "compose",
-                    label: ASK_COPY.new_thread,
-                    track: "New thread",
-                    // A blank thread is already a new one.
-                    onPress: () =>
-                      blank ? field.current?.focus() : newThread(),
+                    icon: "history",
+                    onSelect: () => router.push(askThreadsPath(threadKey)),
                   },
                 ]}
               />
@@ -463,6 +464,10 @@ function ThreadScroll({
           </View>
         ))}
       </View>
+      {/* Under the newest answer, never over the field (#7739). */}
+      {thread.exchanges.length > 0 ? (
+        <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
+      ) : null}
     </ScrollView>
   );
 }
@@ -597,13 +602,14 @@ const styles = StyleSheet.create({
   hidden: { display: "none" },
   fill: { flex: 1 },
   waiting: { paddingHorizontal: size.screenInset },
+  disclaimer: {
+    ...text("meta"),
+    color: color.textMuted,
+    textAlign: "center",
+    paddingTop: space[6],
+  },
   loadingField: { height: size.composer, justifyContent: "center" },
   loadingLines: { gap: space[3], paddingTop: space[3] },
   thread: { flexGrow: 1, paddingHorizontal: size.screenInset },
   turns: { gap: space[8] },
-  foot: {
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[2],
-  },
 });

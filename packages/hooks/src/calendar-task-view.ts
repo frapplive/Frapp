@@ -64,11 +64,12 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (last year's events and tasks, for whoever may decide them, #7811), then
  * Waiting on you
  * (completions to confirm or send back, and asks for more time), then the
- * sections, then Up for grabs last. Whose is the chip row: Mine, Given by you (an officer's),
- * and Whole chapter. `GET /v1/tasks` gives everyone's tasks only to a
- * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
- * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint),
- * after This time last year's events for one who may edit events.
+ * sections, then Up for grabs last. Whose is Mine, Given (an officer's) and All
+ * on web, and part of the phone's one list of views (`taskViewLists`).
+ * `GET /v1/tasks` gives everyone's tasks only to a `tasks:manage` holder, so
+ * under All a member sees Up for grabs alone (Paul, 2026-12-06 on #7004: "Only
+ * Up for grabs"; no new endpoint), after This time last year's events for one
+ * who may edit events.
  *
  * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
@@ -89,8 +90,12 @@ export type TaskViewScope = "mine" | "given" | "chapter";
 export const TASK_VIEW_WORDS = {
   scope: "Whose tasks",
   mine: "Mine",
-  given: "Given by you",
-  chapter: "Whole chapter",
+  given: "Given",
+  chapter: "All",
+  /** The same scopes as the phone's list of views names them (#9141). */
+  yourTasks: "Your tasks",
+  givenTasks: "Tasks given by you",
+  everyonesTasks: "Everyone's tasks",
   suggested: AI_SUGGESTION_COPY.listHeading,
   suggestedTasks: AI_SUGGESTION_COPY.waiting,
   minutes: AI_SUGGESTION_COPY.meetingFallback,
@@ -241,7 +246,7 @@ export interface TaskViewSection {
   count: string | null;
   rows: TaskViewRow[];
   /**
-   * Nudge all (#8003), on Whole chapter's Overdue heading for an officer:
+   * Nudge all (#8003), on the Overdue heading under All for an officer:
    * every open overdue task of someone else's not nudged today, and the
    * people it reaches, by name, for the confirm. Empty once all were
    * nudged today, when the heading's Nudge all waits.
@@ -460,7 +465,7 @@ function untickOf(row: TaskRowModel): TaskRowModel | null {
 }
 
 /** The one press a row of one's own keeps: Mark done, when nothing is asked. */
-function tickOf(row: TaskRowModel): TaskRowModel | null {
+export function tickOf(row: TaskRowModel): TaskRowModel | null {
   if (row.isDone || row.proofKind !== "none" || rowIsSentBack(row)) return null;
   return nextTapSequence(row.storedStatus, row.displayStatus).length > 0
     ? row
@@ -707,7 +712,7 @@ export function calendarTaskView(input: {
   // server lists only those this viewer may, so they show as listed.
   const lastYear = lastYearSection(input.suggestions ?? []);
 
-  // A member under Whole chapter: Up for grabs alone (Paul, #7004).
+  // A member under All: Up for grabs alone (Paul, #7004).
   if (scope === "chapter" && !canManage) {
     return [
       ...lastYear,
@@ -858,6 +863,25 @@ export function taskViewScopeOf(
   return value === "given" || value === "chapter" ? value : "mine";
 }
 
+/**
+ * The scopes as views of their own, for the phone's one list of Calendar's
+ * views. Someone who can't manage tasks sees only what is up for grabs of
+ * the rest of the chapter's, so that is what theirs is called.
+ */
+export function taskViewLists(
+  scopes: readonly { value: TaskViewScope }[],
+): { value: TaskViewScope; label: string }[] {
+  const manages = scopes.some(({ value }) => value === "given");
+  const label = {
+    mine: TASK_VIEW_WORDS.yourTasks,
+    given: TASK_VIEW_WORDS.givenTasks,
+    chapter: manages
+      ? TASK_VIEW_WORDS.everyonesTasks
+      : TASK_VIEW_WORDS.upForGrabs,
+  } satisfies Record<TaskViewScope, string>;
+  return scopes.map(({ value }) => ({ value, label: label[value] }));
+}
+
 /** The scopes the chip row offers this viewer. */
 export function taskViewScopes(
   canManage: boolean,
@@ -878,7 +902,7 @@ export function taskViewScopes(
  * nothing. `GET /v1/tasks` is Schedule's read as well, so it is shared.
  */
 export function useCalendarTaskView(
-  scope: TaskViewScope,
+  asked: TaskViewScope,
   { enabled = true }: { enabled?: boolean } = {},
 ) {
   const nowMs = useNow();
@@ -886,6 +910,11 @@ export function useCalendarTaskView(
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const shownPermissions = useShellLook().access.permissions;
+  // Named from what this device kept until the live ones land, so an
+  // officer's third view doesn't arrive late and push the last one.
+  const scopes = taskViewScopes(can("tasks:manage", shownPermissions));
+  // One left on by someone who has since lost it falls back to their own.
+  const scope = scopes.some(({ value }) => value === asked) ? asked : "mine";
   const canManage = can("tasks:manage", permissions);
   // Suggestions from minutes are a task manager's (#7460); last year's
   // events are also for whoever may edit events (#7811, `ai.md` § Who
@@ -956,9 +985,9 @@ export function useCalendarTaskView(
   return {
     sections,
     canManage,
-    // Named from what this device kept until the live ones land, so an
-    // officer's third view doesn't arrive late and push the last one.
-    scopes: taskViewScopes(can("tasks:manage", shownPermissions)),
+    scopes,
+    /** The one shown: the one asked for, or yours when it isn't offered. */
+    scope,
     // An officer's view also waits for Suggested, which leads it, so the
     // rows under it don't move as it arrives.
     loading:

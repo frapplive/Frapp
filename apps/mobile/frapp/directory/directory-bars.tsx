@@ -1,8 +1,6 @@
-import { StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { Group } from "../ui/row";
-import { size, space } from "@repo/theme/phone";
-import { Skeleton, SkeletonControl, SkeletonRow } from "../ui/states";
+import { Skeleton, SkeletonRow } from "../ui/states";
 
 const NAMES = ["medium", "short", "medium", "long", "short", "medium"] as const;
 
@@ -18,28 +16,3 @@ export function DirectoryBars() {
     </Skeleton>
   );
 }
-
-/** The Directory's screen before its reads can start: its lists and Filter, over its list. */
-export function DirectoryPageBars() {
-  return (
-    <View style={styles.body}>
-      <View style={styles.pills}>
-        <SkeletonControl size="button" />
-        <SkeletonControl size="button" />
-      </View>
-      <DirectoryBars />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  body: { gap: space[4] },
-  // The lists' picker and Filter, one large control each (#8315).
-  pills: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    height: size.controlLarge,
-    paddingHorizontal: size.screenInset,
-  },
-});

@@ -5,12 +5,12 @@ import {
 } from "expo-router/react-navigation";
 import { moduleScreenTitle } from "@repo/hooks/module-settings";
 import { SECTION_NAMES } from "@repo/validation";
-import { TAB_KEYS } from "@/frapp/shell/places";
+import { HOME_TAB } from "@/frapp/shell/places";
 
 /**
  * Going back through the stack (`spec/ui/mobile/navigation.md` § Going back).
  *
- * Every screen outside the four tabs is pushed onto the stack in
+ * Every screen outside the tabs is pushed onto the stack in
  * `app/(app)/_layout.tsx`, over the tabs. The platform's own back (the edge
  * swipe on iOS, the back button or back gesture on Android) pops it to
  * whatever is under it, so the drawn ways back (the `‹ Events` capsule, s05's
@@ -26,7 +26,9 @@ import { TAB_KEYS } from "@/frapp/shell/places";
  */
 export const SCREEN_TITLES = {
   index: "Chat",
-  // The new look's Chat tab, and the tab group's first route (`TAB_KEYS`).
+  // The new look's Chapter tab (#9142).
+  chapter: "Chapter",
+  // The new look's Chat tab, the one the group opens on (`HOME_TAB`).
   chat: "Chat",
   activity: SECTION_NAMES.activity,
   // Tab 3 since #5310, where Calendar was; a pushed screen behind Chat
@@ -162,7 +164,7 @@ export type StackRoute = {
  * The screen under `key` in `routes`, by its route name, or null when `key`
  * is the bottom of the stack. The tab navigator counts as the tab it shows:
  * its focused route once it has rendered, the `screen` it was opened with, or
- * Chat home, which is the tab group's first route.
+ * Chat, the tab the group opens on.
  */
 export function screenBelowName(
   routes: readonly StackRoute[],
@@ -177,7 +179,7 @@ export function screenBelowName(
     return nested.routes[nested.index ?? nested.routes.length - 1]!.name;
   }
   const screen = (below.params as { screen?: unknown } | undefined)?.screen;
-  return typeof screen === "string" ? screen : TAB_KEYS[0];
+  return typeof screen === "string" ? screen : HOME_TAB;
 }
 
 /** What a back control returns to, and the way there. */

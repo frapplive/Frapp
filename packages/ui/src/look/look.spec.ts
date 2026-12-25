@@ -1,5 +1,6 @@
 import {
   color,
+  elevation,
   eventTypeColor,
   font,
   opacity,
@@ -21,7 +22,15 @@ const KEYS: {
   [
     K in Exclude<
       keyof Style,
-      "text" | "textWeight" | "color" | "paper" | "rotate" | "fill" | "stroke"
+      | "text"
+      | "textWeight"
+      | "color"
+      | "paper"
+      | "rotate"
+      | "raise"
+      | "shadow"
+      | "fill"
+      | "stroke"
     >
   ]-?: [value: NonNullable<Style[K]>, css: string, phone: unknown];
 } = {
@@ -32,6 +41,7 @@ const KEYS: {
   right: [2, "right: var(--fr-spacing-2)", space[2]],
   flexDirection: ["row", "flex-direction: row", "row"],
   flex: [1, "flex: 1 1 0%", 1],
+  flexGrow: [1, "flex-grow: 1", 1],
   alignItems: ["center", "align-items: center", "center"],
   alignSelf: ["flex-start", "align-self: flex-start", "flex-start"],
   justifyContent: ["center", "justify-content: center", "center"],
@@ -104,6 +114,7 @@ describe("a part cut from paper", () => {
     parts: {
       sheet: { base: { paper: "sheet", rotate: "stamp" } },
       colored: { base: { paper: "ticket.sky", borderWidth: "ink" } },
+      clip: { base: { raise: 2, shadow: "paper" } },
       edge: { base: { fill: "ticketStub.sky" } },
       line: { base: { stroke: "paper.ink" } },
     },
@@ -134,6 +145,15 @@ describe("a part cut from paper", () => {
     expect(css).toContain(`transform: rotate(${turn.stamp}deg)`);
     expect(phone("sheet").style[0]).toMatchObject({
       transform: [{ rotate: `${turn.stamp}deg` }],
+    });
+  });
+
+  it("casts a shadow, and what is clipped on stands over its edge", () => {
+    expect(css).toContain("box-shadow: var(--fr-shadow-paper)");
+    expect(css).toContain("margin-top: calc(-1 * var(--fr-spacing-2))");
+    expect(phone("clip").style[0]).toEqual({
+      ...elevation("paper"),
+      marginTop: -space[2],
     });
   });
 

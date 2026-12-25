@@ -314,7 +314,11 @@ describe("ScreenBottomEdge", () => {
     device.handlers = [];
   });
 
-  async function renderEdge(os: string, path: "native" | "expo-go") {
+  async function renderEdge(
+    os: string,
+    path: "native" | "expo-go",
+    rests?: number,
+  ) {
     const { Platform } = await import("react-native");
     (Platform as { OS: string }).OS = os;
     env.executionEnvironment = path === "expo-go" ? "storeClient" : "bare";
@@ -325,7 +329,11 @@ describe("ScreenBottomEdge", () => {
       tree = create(
         <keyboard.KeyboardProviderGuarded>
           <Drag use={keyboard.useKeyboardDrag} />
-          <keyboard.ScreenBottomEdge gap={8} style={{ paddingTop: 4 }}>
+          <keyboard.ScreenBottomEdge
+            gap={8}
+            rests={rests}
+            style={{ paddingTop: 4 }}
+          >
             <React.Fragment />
           </keyboard.ScreenBottomEdge>
         </keyboard.KeyboardProviderGuarded>,
@@ -354,6 +362,21 @@ describe("ScreenBottomEdge", () => {
     expect(padOf(edge)).toBe(38);
     keyboardAt(0, "onEnd");
     expect(padOf(edge)).toBe(34);
+  });
+
+  // The bar stands where it does on every page while the keyboard is down,
+  // and closer to it once it is up (#9140).
+  it("rests as far from the edge as it is told, and still sits a gap over the keyboard", async () => {
+    device.keyboardHeight = 260;
+    const { tree } = await renderEdge("ios", "native", 22);
+    const [edge] = only(tree, "Animated.View");
+    expect(padOf(edge)).toBe(8);
+    act(() => drag.onScrollBeginDrag());
+    // On its way down it stops at its rest: 12 over a keyboard 10 tall.
+    keyboardAt(10, "onInteractive");
+    expect(padOf(edge)).toBe(12);
+    keyboardAt(0, "onEnd");
+    expect(padOf(edge)).toBe(22);
   });
 
   /** UIKit's own events, as React Native passes them on. */

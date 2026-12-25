@@ -341,9 +341,20 @@ const KNOWN_GROUPS = [
   "emptyPiece",
 ];
 /** The `size` keys the page lists as Phone: the one bar at its foot. */
-const PHONE_SIZES = new Set(["barRow", "barPlaces", "barControl", "tab"]);
-/** The `size` keys the page lists as Paper: a ticket's own sizes. */
-const isPaperSize = (key) => /^ticket/.test(key);
+const PHONE_SIZES = new Set([
+  "barRow",
+  "barPlaces",
+  "barControl",
+  "tab",
+  "faceStrip",
+  "stripPerson",
+  "tile",
+  "tileWide",
+  "tileShort",
+  "tileEmpty",
+]);
+/** The `size` keys the page lists as Paper: a ticket's and a note's sizes. */
+const isPaperSize = (key) => /^(ticket|note)/.test(key);
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
  * floating layers' and a row's picker's widths, the photo viewer's side zones,

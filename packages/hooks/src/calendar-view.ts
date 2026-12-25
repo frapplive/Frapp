@@ -11,6 +11,7 @@ import {
   formatDay,
   formatDayHeading,
   formatEventRowTime,
+  formatEventStart,
   formatPoints,
   formatTimeOfDay,
   formatWeekdayDay,
@@ -21,7 +22,6 @@ import {
 } from "@repo/formatting";
 import {
   DEFAULT_POINT_WORDS,
-  EVENT_ALL_DAY_LABEL,
   attendanceFieldsOf,
   eventIsDated,
   CHANNELS_HOME_WORDS,
@@ -74,10 +74,10 @@ import { usePointWords } from "./use-point-words";
  * web and the phone, so both apps put the same rows on the same day in the
  * same order and say the same words.
  *
- * - **Mine and Whole chapter.** `GET /v1/events` already returns only what
+ * - **Mine and All.** `GET /v1/events` already returns only what
  *   the viewer may see, and takes no filter, so the scope is worked out
  *   here. Mine is the events that ask the viewer to come, required or
- *   optional (`useAttendanceOfViewer`), and their own tasks. Whole chapter
+ *   optional (`useAttendanceOfViewer`), and their own tasks. All
  *   adds every other event they can see and the tasks they handed out
  *   (`selectCalendarTasks`' `assigned` groups).
  * - **Required** is the semester's required events from their own read
@@ -112,7 +112,7 @@ export const CALENDAR_WORDS = {
   tasks: "Tasks",
   scope: "Whose",
   mine: "Mine",
-  chapter: "Whole chapter",
+  chapter: "All",
   required: "Required",
   requiredOnly: "Required only",
   /** The phone's Required chip's X (R15Required: "The chip clears it"). */
@@ -518,15 +518,6 @@ function eventMeta(
     .join(" · ");
 }
 
-/** The time column: a timed event's start, else "All day" or "Time TBD". */
-function eventTime(event: CalendarEvent, now: Date): string {
-  if (!eventIsDated(event)) {
-    const start = parseInstant(event.start_time);
-    if (start) return formatTimeOfDay(start);
-  }
-  return formatEventRowTime(event, now)?.split(" · ")[0] ?? EVENT_ALL_DAY_LABEL;
-}
-
 function taskMeta(task: CalendarTask, now: Date): string {
   const today = localIsoDate(now);
   const due =
@@ -683,7 +674,7 @@ function eventRow(
     kind: "event",
     key: `event:${event.id}:${day}`,
     event,
-    time: eventTime(event, input.now),
+    time: formatEventStart(event),
     meta: said ?? eventMeta(event, now, words),
     place: said ?? place,
     picture: eventPicture({

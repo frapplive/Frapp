@@ -161,7 +161,7 @@ describe("calendarSchedule", () => {
     );
   });
 
-  it("shows under Mine only what invites the viewer, and the rest under Whole chapter", () => {
+  it("shows under Mine only what invites the viewer, and the rest under All", () => {
     const list = events([eventRow("mine", 1, 20), eventRow("other", 1, 21)]);
     const mine = calendarSchedule(input({ events: list }));
     expect(mine.days[1]!.rows.map((row) => row.key)).toEqual([

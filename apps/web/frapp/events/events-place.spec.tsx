@@ -47,6 +47,7 @@ vi.mock("../calendar/calendar-page", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.form,
+  useWholeWindowForm: () => state.form,
 }));
 vi.mock("./event-page", () => ({
   EventPage: ({ side = false }: { side?: boolean }) => (

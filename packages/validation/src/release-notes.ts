@@ -68,9 +68,16 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Frapp opens by itself when your connection comes back.",
       "Events on your Calendar are tickets now, with the next one up front.",
     ],
+    web: [
+      "A chat message's More list now stays on the screen.",
+      "Tick a task off from the note in your sidebar.",
+    ],
     phone: [
       "In a chat sign-up, you can cancel a note you started writing on your answer.",
       "Ask, search, get around and start something new from the bar at the bottom of the app.",
+      "Write a message, a question or a note from the bar at the bottom, and press a chat's name for its menu.",
+      "Press the word under a page's name to change what it shows, or to filter it.",
+      "Everything in your chapter is on the new Chapter tab, and your messages are in Chat.",
     ],
   },
   {

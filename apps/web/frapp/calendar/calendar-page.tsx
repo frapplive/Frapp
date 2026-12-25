@@ -69,7 +69,7 @@ const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 /**
  * Calendar in the new look (#7002 Schedule, #7003 Month; boards R2Schedule,
  * R2Month, R15Required), at `/events`. Schedule, Month and Tasks in the
- * header; under it Mine or Whole chapter, Required, and which event types
+ * header; under it Mine or All, Required, and which event types
  * show (`CalendarFilters`). What each view lists is worked out once for web
  * and the phone (`@repo/hooks/calendar-view`).
  *
@@ -79,7 +79,7 @@ const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
  * (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
  * writes; on Tasks it is New task (`?new=task`, `TASK_CREATE_PERMISSIONS`). Tasks (3A5, #7004) is its own view and its own reads
  * (`TasksView`); `?view=tasks` opens on it, and `?posting=<id>` opens it on
- * Whole chapter with that posting held in Up for grabs (#7713).
+ * All with that posting held in Up for grabs (#7713).
  */
 export function CalendarPage({
   hidden = false,
@@ -98,7 +98,7 @@ export function CalendarPage({
   const now = new Date(useNow());
   const day = validDayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
   // `?posting=<id>` (a task up for grabs, today's `/activity?posting=`,
-  // #7713) opens Tasks on Whole chapter, where Up for grabs lists every
+  // #7713) opens Tasks on All, where Up for grabs lists every
   // posting, with that one held (and open beside it, #7840). Read once, as
   // the view and scope are; the posting open now is read live below.
   const [posting] = useState(
@@ -122,7 +122,7 @@ export function CalendarPage({
     cameBack ? undefined : tasksAsked ? "tasks" : day ? "month" : undefined,
   );
   // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
-  // opens Tasks on Whole chapter.
+  // opens Tasks on All.
   const whose = params.get(WEB_ADDRESS_PARAMS.events.whose);
   const [taskScope, setTaskScope] = useKeptView<TaskViewScope>(
     "calendar:tasks",

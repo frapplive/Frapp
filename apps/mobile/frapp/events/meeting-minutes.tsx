@@ -18,7 +18,6 @@ import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
-import { Tabs } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -28,6 +27,7 @@ import {
 } from "../ui/states";
 import { minutesTabPanels } from "./minutes-tabs";
 import { SuggestedTaskCard } from "./suggested-task-card";
+import { ViewSections } from "../ui/view-word";
 import { handSuggestionChange } from "./suggestion-change";
 
 /**
@@ -86,16 +86,19 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   return (
     <Screen
       refreshable
-      header={<Header thing={posted ? posted.title : undefined} more={more} />}
+      header={
+        <Header
+          title={posted?.meeting.event_name}
+          thing={posted?.title}
+          more={more}
+        />
+      }
     >
       <View style={styles.body}>
         {posted && panels && head ? (
           <>
             <View style={[styles.inset, styles.head]}>
               <Text style={styles.subtitle}>{head.type}</Text>
-              <Text accessibilityRole="header" style={styles.title}>
-                {posted.meeting.event_name}
-              </Text>
               {head.when ? <Text style={styles.when}>{head.when}</Text> : null}
               {posted.meeting.can_edit ? (
                 <LinkMeeting
@@ -129,12 +132,12 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
             {panels.entries.length === 1 ? (
               <>{panels.entries[0]?.content}</>
             ) : (
-              <Tabs<EventPageTab>
+              <ViewSections<EventPageTab>
                 track="meeting-minutes: tabs label"
                 label={MINUTES_PAGE_COPY.tabsLabel(posted.meeting.event_name)}
                 value={eventPageTabFromAddress(tab, tabs)}
                 onChange={setTab}
-                tabs={panels.entries}
+                sections={panels.entries}
               />
             )}
           </>
@@ -167,7 +170,6 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1], alignItems: "flex-start" },
-  title: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   subtitle: { ...text("label"), color: color.textMuted },
 });

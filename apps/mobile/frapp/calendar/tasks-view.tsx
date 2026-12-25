@@ -36,7 +36,6 @@ import { Face, FaceStack } from "../ui/face";
 import { useInFront } from "../ui/in-front";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
 import { ScrolledTo } from "../ui/scrolled-to";
 import { ErrorCard } from "../ui/states";
@@ -73,14 +72,12 @@ function openTask(taskId: string) {
 export function TasksView({
   view,
   scope,
-  onScope,
   onNew,
   unmet,
   posting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
-  onScope: (scope: TaskViewScope) => void;
   /** New task, for someone who may give one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;
@@ -127,25 +124,13 @@ export function TasksView({
       />
     ));
   }
-  return (
-    <>
-      <View style={styles.inset}>
-        <Choice
-          label={TASK_VIEW_WORDS.scope}
-          options={view.scopes}
-          value={scope}
-          onChange={onScope}
-        />
-      </View>
-      {body}
-    </>
-  );
+  return body;
 }
 
 type Ticks = ReturnType<typeof useTaskTicks>;
 type Claims = ReturnType<typeof useTaskRowClaim>;
 
-/** Nudge all on Whole chapter's Overdue heading (`useNudgeAll`). */
+/** Nudge all on the Overdue heading of everyone's tasks (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });

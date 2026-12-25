@@ -143,7 +143,7 @@ describe("filterEventPeople", () => {
     person("missing", false),
   ];
 
-  it("splits Here and Not here, the excused in neither", () => {
+  it("splits Here and Absent, the excused in neither", () => {
     expect(filterEventPeople(people, "all")).toHaveLength(4);
     expect(filterEventPeople(people, "here").map((p) => p.userId)).toEqual([
       "here",

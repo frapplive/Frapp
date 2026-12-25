@@ -1,21 +1,18 @@
-import { StyleSheet } from "react-native";
 import { useSuggestionComment } from "@repo/hooks/use-suggestions";
 import {
   SUGGESTION_COMMENT_MAX,
   SUGGESTION_WORDS as WORDS,
 } from "@repo/validation";
-import { ScreenBottomEdge } from "@/lib/keyboard";
-import { size, space } from "@repo/theme/phone";
+import { DropFoot } from "../ui/drop-foot";
+import { DropWords } from "../ui/drop-words";
 import { SendButton } from "../ui/send-button";
 import { tellAs } from "../ui/toast";
-import { WriteBox } from "../ui/write-box";
-import { FrappFace } from "./parts";
 
 const TELL = tellAs("suggestions: comment");
 
 /**
  * The box at the foot of a suggestion: a comment every chapter reads, or
- * for Frapp's team, Frapp's own answer, edged in gold under its mark.
+ * for Frapp's team, Frapp's own answer, edged in its gold.
  */
 export function SuggestionComposer({
   id,
@@ -28,17 +25,10 @@ export function SuggestionComposer({
   const ready = comment.reason === null && !comment.pending;
   const placeholder = asFrapp ? WORDS.answer : WORDS.comment;
   return (
-    <ScreenBottomEdge gap={space[3]} style={styles.foot}>
-      <WriteBox
-        layout="row"
-        asFrapp={asFrapp}
-        value={comment.text}
-        onChange={comment.setText}
-        placeholder={placeholder}
-        label={placeholder}
-        maxLength={SUGGESTION_COMMENT_MAX}
-        mark={asFrapp ? <FrappFace size="base" /> : undefined}
-        send={
+    <DropFoot
+      asFrapp={asFrapp}
+      after={
+        ready || comment.pending ? (
           <SendButton
             label={WORDS.send}
             track={asFrapp ? "Send answer" : "Send comment"}
@@ -48,12 +38,16 @@ export function SuggestionComposer({
             inert={!ready}
             onPress={comment.send}
           />
-        }
+        ) : null
+      }
+    >
+      <DropWords
+        value={comment.text}
+        empty={comment.text.length === 0}
+        onChangeText={comment.setText}
+        placeholder={placeholder}
+        maxLength={SUGGESTION_COMMENT_MAX}
       />
-    </ScreenBottomEdge>
+    </DropFoot>
   );
 }
-
-const styles = StyleSheet.create({
-  foot: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
-});

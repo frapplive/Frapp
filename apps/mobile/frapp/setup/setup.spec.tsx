@@ -25,21 +25,18 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useSetupRow: () => h.row,
   useSetupRowState: () => "in",
   useSetupChecklist: () => h.setup,
   useHideSetup: () => h.hide,
 }));
 
 import { SETUP_CHECKLIST_WORDS as WORDS } from "@repo/validation";
-import { SetupRow } from "@/frapp/setup/setup-row";
 import { SetupScreen } from "@/frapp/setup/setup-screen";
 import {
   DIRECTORY_INVITE_PATH,
-  HOME_PATH,
   newEventPath,
   resourceUploadPath,
-  SHELL_PATHS,
+  TABS,
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
@@ -96,29 +93,11 @@ const parts = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.row = null;
   h.setup = setup();
 });
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
-});
-
-describe("the setup row atop Chat", () => {
-  const open = vi.fn();
-
-  it("says how far along it is, and opens the page", async () => {
-    h.row = { title: WORDS.title, list: list(ROWS) };
-    await draw(<SetupRow onOpenPath={open} />);
-    expect(text()).toContain("1 of 4 done");
-    await press(/^First steps/);
-    expect(open).toHaveBeenCalledWith(SHELL_PATHS.setup);
-  });
-
-  it("isn't there for an officer who has none", async () => {
-    await draw(<SetupRow onOpenPath={open} />);
-    expect(text()).toBe("");
-  });
 });
 
 describe("the setup page", () => {
@@ -154,10 +133,10 @@ describe("the setup page", () => {
     expect(retry).toHaveBeenCalled();
   });
 
-  it("goes back to Chat once hidden, or for a chapter it was never for", async () => {
+  it("goes to the Chapter tab once hidden, or for a chapter it was never for", async () => {
     h.setup = setup({ offered: false, list: null });
     await draw(<SetupScreen />);
-    expect(router.dismissTo).toHaveBeenCalledWith(HOME_PATH);
+    expect(router.dismissTo).toHaveBeenCalledWith(TABS.chapter.path);
   });
 
   it("waits, going nowhere, until it knows", async () => {

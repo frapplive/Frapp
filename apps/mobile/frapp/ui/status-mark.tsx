@@ -1,8 +1,9 @@
-import type { Ref } from "react";
+import { type Ref, useContext } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, opacity, radius, size } from "@repo/theme/phone";
+import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { Glass } from "./glass";
+import { MarkInHeader } from "./header-marks";
 import { Symbol, type SymbolName } from "./symbol";
 
 type StatusMarkProps = {
@@ -23,9 +24,10 @@ type StatusMarkProps = {
 };
 
 /**
- * Something the app has to say, as a symbol in a round of glass the size of
- * the header's other buttons (Paul's pick, 2026-12-15: "Symbol beside the
- * menu"; status as symbols, never a text pill). It is drawn only while
+ * Something the app has to say, as a symbol the size of the header's other
+ * buttons (Paul's pick, 2026-12-15: "Symbol beside the menu"; status as
+ * symbols, never a text pill). In a header it is bare, as they are; floating
+ * over a page read past its header, it is in a round of glass. It is drawn only while
  * there is something to say, and a press opens what it stands for: its
  * sentence beside it, or the screen it names. Web's form is the sidebar's
  * symbol before the bell (`apps/web/frapp/shell/connection-mark.tsx`).
@@ -43,26 +45,34 @@ export function StatusMark({
   // A flick that starts on the mark is a swipe, not a press, as on the
   // header's other buttons (`lib/swipe-claim.ts`).
   const press = useGuardedBySwipe(onPress) ?? undefined;
+  const inHeader = useContext(MarkInHeader);
+  const face = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={press}
+      style={({ pressed }) => [styles.face, pressed && styles.pressed]}
+    >
+      <Symbol name={symbol} tint={tint} />
+    </Pressable>
+  );
   return (
     <View ref={ref} collapsable={false}>
-      {/* The round clips its press to the circle, as the header's own
-          round buttons do. */}
-      <Glass style={styles.round}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityHint={hint}
-          accessibilityState={expanded === undefined ? undefined : { expanded }}
-          onPress={press}
-          style={({ pressed }) => [styles.face, pressed && styles.pressed]}
-        >
-          <Symbol name={symbol} tint={tint} />
-        </Pressable>
-      </Glass>
+      {inHeader ? (
+        <View style={styles.bare}>{face}</View>
+      ) : (
+        <Glass style={styles.round}>{face}</Glass>
+      )}
       {also ? (
         <View
           pointerEvents="none"
-          style={[styles.also, { backgroundColor: also }]}
+          style={[
+            styles.also,
+            inHeader && styles.alsoBare,
+            { backgroundColor: also },
+          ]}
         />
       ) : null}
     </View>
@@ -71,6 +81,7 @@ export function StatusMark({
 
 const styles = StyleSheet.create({
   round: { width: size.touch, height: size.touch, borderRadius: radius.full },
+  bare: { width: size.touch, height: size.touch },
   face: { flex: 1, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: opacity.pressed },
   // On the round's upper end, ringed in the ground so it reads on glass.
@@ -84,4 +95,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: color.ground,
   },
+  // With no round, on the symbol's own corner.
+  alsoBare: { top: space[2], right: space[2] },
 });

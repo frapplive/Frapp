@@ -53,9 +53,9 @@ import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ViewWord } from "../ui/view-word";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("chapters-screen: line");
@@ -333,9 +333,10 @@ export function ChaptersScreen() {
       header={
         <Header
           title={COPY.title}
-          views={
+          picture="columns"
+          view={
             view.officers ? (
-              <ViewSwitch
+              <ViewWord
                 label={COUNCIL_OFFICERS_WORDS.views}
                 views={COUNCIL_CHAPTERS_LISTS}
                 value={list}
