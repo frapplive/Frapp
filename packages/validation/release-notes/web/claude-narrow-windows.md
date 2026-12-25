@@ -1,1 +1,1 @@
-Calendar, Resources, notifications and forms fit a phone-sized browser window.
+Resources, Recruitment, notifications and forms fit a phone-sized browser window.

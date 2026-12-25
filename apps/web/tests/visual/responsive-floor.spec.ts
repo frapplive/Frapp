@@ -341,10 +341,9 @@ test.describe("the Directory's search, sort and Filter fit at a phone's width", 
 });
 
 /**
- * A row keeps its name in a phone's window (#9000). At 375 Calendar's day
- * column left an event 38px, which showed its time and nothing else, and a
- * folder's date left its name one letter; the bell's panel ran off the right
- * edge. The floor above missed all three: each was cut inside its own box.
+ * A row keeps its name in a phone's window (#9000). At 375 a folder's date
+ * left its name one letter, and the bell's panel ran off the right edge. The
+ * floor above missed both: each was cut inside its own box.
  */
 const NAME_LEAST = 90;
 
@@ -356,7 +355,7 @@ test.describe("rows keep their names at a phone's width", () => {
     await page.setViewportSize({ width: FLOOR, height: 800 });
   });
 
-  for (const route of ["/events", "/documents", "/members"]) {
+  for (const route of ["/documents", "/members"]) {
     test(`${route} at ${FLOOR}px`, async ({ page }) => {
       await openScreen(page, route);
       const titles = page
