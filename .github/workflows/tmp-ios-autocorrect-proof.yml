@@ -1,0 +1,121 @@
+name: tmp iOS autocorrect proof
+# Throwaway: removed before this branch opens a pull request.
+on:
+  push:
+    branches: [claude/project-thread-b2cj8s]
+    paths: ["tmp-ios-proof/**", ".github/workflows/tmp-ios-autocorrect-proof.yml"]
+permissions:
+  contents: read
+  actions: read
+concurrency: { group: tmp-ios-proof, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env: { CI: "1", EXPO_NO_TELEMETRY: "1", IOS: "iOS-26" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, package-manager-cache: false }
+      - name: Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1)"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version; xcrun simctl list runtimes; xcrun simctl list devices available | head -60
+      - name: Make the app
+        run: |
+          cd "$RUNNER_TEMP"
+          npx --yes create-expo-app@latest harness --template blank-typescript@sdk-57 --yes
+          cd harness
+          npx expo install react-native-keyboard-controller react-native-reanimated react-native-worklets
+          cp -R "$GITHUB_WORKSPACE/tmp-ios-proof/app/." .
+          cp "$GITHUB_WORKSPACE"/apps/mobile/lib/use-{cleared-on-send,settled-press}.ts lib/
+          node -e '
+            const fs=require("fs");
+            const a=JSON.parse(fs.readFileSync("app.json"));
+            a.expo.name="proof";a.expo.slug="proof";
+            a.expo.ios={...a.expo.ios,bundleIdentifier:"live.frapp.proof"};
+            fs.writeFileSync("app.json",JSON.stringify(a,null,2));
+            fs.writeFileSync("tsconfig.json",JSON.stringify({extends:"expo/tsconfig.base",compilerOptions:{strict:true,baseUrl:".",paths:{"@/*":["./*"]}}}));
+            console.log(JSON.parse(fs.readFileSync("package.json")).dependencies);'
+          npx expo prebuild --platform ios --no-install
+      - name: Pods
+        run: cd "$RUNNER_TEMP/harness/ios" && pod install
+      - name: Build
+        run: |
+          cd "$RUNNER_TEMP/harness/ios"
+          xcodebuild -workspace proof.xcworkspace -scheme proof -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:|FAILED" "$RUNNER_TEMP/build.log" | head -40; tail -40 "$RUNNER_TEMP/build.log"; exit 1; }
+      - run: tar -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" -czf "$RUNNER_TEMP/proof.app.tgz" proof.app
+      - uses: actions/upload-artifact@v7
+        with: { name: app, path: "${{ runner.temp }}/proof.app.tgz", retention-days: 1 }
+      - run: mkdir -p "$RUNNER_TEMP/app" && cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/proof.app" "$RUNNER_TEMP/app/"
+      - name: Run
+        run: |
+          export PROOF="$RUNNER_TEMP/proof"; mkdir -p "$PROOF"
+          UDID="$(xcrun simctl list devices available -j | node -e '
+            const d=JSON.parse(require("fs").readFileSync(0)).devices;
+            const r=Object.keys(d).filter(k=>k.includes(process.env.IOS)&&d[k].some(x=>/^iPhone/.test(x.name))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).pop();
+            const p=d[r].find(x=>/^iPhone 1[67] Pro$/.test(x.name))||d[r].find(x=>/^iPhone/.test(x.name));
+            console.error(r,p.name);console.log(p.udid)')"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          for kv in "DidShowContinuousPathIntroduction" "KeyboardAutocorrection" "KeyboardPrediction" "KeyboardShowPredictionBar"; do
+            xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences "$kv" -bool true
+            xcrun simctl spawn "$UDID" defaults write com.apple.Preferences "$kv" -bool true
+          done
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/app/proof.app"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd "$GITHUB_WORKSPACE/tmp-ios-proof/uitest" && xcodegen generate
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$PROOF/run.mp4" & VID=$!
+          TEST_RUNNER_PROOF_DIR="$PROOF" xcodebuild test -project Proof.xcodeproj -scheme Proof -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/ddt" > "$PROOF/test.log" 2>&1 || { echo "tests failed"; grep -E "error:|failed" "$PROOF/test.log" | head -30; }
+          kill -INT $VID; wait $VID || true
+          cat "$PROOF/results.txt"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "proof-iOS-26", path: "${{ runner.temp }}/proof", retention-days: 3 }
+  proof:
+    needs: build
+    if: always() && !cancelled()
+    runs-on: macos-15
+    timeout-minutes: 45
+    env: { IOS: "iOS-18" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - run: gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n app -D "$RUNNER_TEMP/app"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Xcode
+        run: |
+          newest="$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|release_candidate|_rc' | sort -V | tail -n 1)"
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version; xcrun simctl list runtimes
+          tar -C "$RUNNER_TEMP/app" -xzf "$RUNNER_TEMP/app/proof.app.tgz"
+      - name: Run
+        run: |
+          export PROOF="$RUNNER_TEMP/proof"; mkdir -p "$PROOF"
+          UDID="$(xcrun simctl list devices available -j | node -e '
+            const d=JSON.parse(require("fs").readFileSync(0)).devices;
+            const r=Object.keys(d).filter(k=>k.includes(process.env.IOS)&&d[k].some(x=>/^iPhone/.test(x.name))).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).pop();
+            const p=d[r].find(x=>/^iPhone 1[67] Pro$/.test(x.name))||d[r].find(x=>/^iPhone/.test(x.name));
+            console.error(r,p.name);console.log(p.udid)')"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          for kv in "DidShowContinuousPathIntroduction" "KeyboardAutocorrection" "KeyboardPrediction" "KeyboardShowPredictionBar"; do
+            xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences "$kv" -bool true
+            xcrun simctl spawn "$UDID" defaults write com.apple.Preferences "$kv" -bool true
+          done
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/app/proof.app"
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd "$GITHUB_WORKSPACE/tmp-ios-proof/uitest" && xcodegen generate
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$PROOF/run.mp4" & VID=$!
+          TEST_RUNNER_PROOF_DIR="$PROOF" xcodebuild test -project Proof.xcodeproj -scheme Proof -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/ddt" > "$PROOF/test.log" 2>&1 || { echo "tests failed"; grep -E "error:|failed" "$PROOF/test.log" | head -30; }
+          kill -INT $VID; wait $VID || true
+          cat "$PROOF/results.txt"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: "proof-iOS-18", path: "${{ runner.temp }}/proof", retention-days: 3 }
