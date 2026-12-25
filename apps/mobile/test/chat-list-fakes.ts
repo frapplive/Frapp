@@ -41,7 +41,6 @@ export const chatList = {
   permissions: [] as string[],
   /** `GET /v1/threads`, for the rows under each channel (#5277). */
   threads: [] as unknown[],
-  /** The section above the list, on Chat home drawn whole (#8301). */
 };
 
 export const fakeChannel = (

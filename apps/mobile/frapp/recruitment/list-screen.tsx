@@ -82,7 +82,7 @@ export function resetRecruitmentViewForTests(): void {
 
 /**
  * Recruitment on the phone (#7500, step 3G7 of #6457; R14Phones phone 1 and
- * R15Recruit's chair's phone board), pushed from the chapter's page. Web's
+ * R15Recruit's chair's phone board), pushed from the Chapter tab. Web's
  * `frapp/recruitment/recruitment-page.tsx` for the header's words and
  * order, and its `list.tsx` and `board.tsx` for what the list holds.
  *

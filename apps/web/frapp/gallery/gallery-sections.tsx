@@ -298,11 +298,11 @@ function Notes() {
   return (
     <div className="fr:@container">
       <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(noteStates).map(([state, { props }]) => (
+        {Object.entries(noteStates).map(([state, { props: note }]) => (
           <Sample key={state} stack label={state}>
             <Note
-              {...props}
-              lead={props.lead && <Face name="Devin Okafor" size="small" />}
+              {...note}
+              lead={note.lead && <Face name="Devin Okafor" size="small" />}
             />
           </Sample>
         ))}

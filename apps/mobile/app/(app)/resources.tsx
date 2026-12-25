@@ -8,7 +8,7 @@ import {
 import { firstParam } from "@/lib/route-params";
 
 /**
- * Resources (Stage 3C, #6453: 3C3 #7295), pushed from the chapter's page:
+ * Resources (Stage 3C, #6453: 3C3 #7295), pushed from the Chapter tab:
  * the top of Documents, or a place stepped into (`?folder=<key>`), each its
  * own screen so Back steps out. `?type=minutes` is today's Minutes view
  * handed off from outside (3C13, #7305): the Minutes folder.

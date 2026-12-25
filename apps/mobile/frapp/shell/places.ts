@@ -942,7 +942,7 @@ export function settingsPageRoute(
   if (options.setting)
     route = `${route}&setting=${encodeURIComponent(options.setting)}`;
   // A chair's one area, opened in the list's place: its back goes to the
-  // chapter's page, not to a list of one.
+  // Chapter tab, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
 }
 

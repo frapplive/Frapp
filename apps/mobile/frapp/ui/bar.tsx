@@ -50,7 +50,7 @@ export type BarPlace<Key extends string = string> = {
   glyph?: ReactNode;
   /**
    * The count it wears on its symbol's corner (#8300), drawn only above 0,
-   * and what a screen reader says for it after the place's name ("3 pings").
+   * and what a screen reader says for it after the place's name ("4 new").
    */
   count?: { value: number; spoken: string };
 };

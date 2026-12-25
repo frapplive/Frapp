@@ -11,13 +11,17 @@ import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import {
   CHANNELS_HOME_WORDS,
   CHAPTER_TAB_WORDS,
+  COUNCIL_CHAPTERS_COPY,
   COUNCIL_INVITE_WORDS,
   COUNCIL_REQUEST_WORDS,
   EMPTY_PLACES,
   ERROR_CARD_WORDS,
   NEW_ACTION_LABELS,
   PHOTOS_COPY,
+  SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  START_WORDS,
+  SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -37,7 +41,12 @@ const data = vi.hoisted(() => ({
   retry: vi.fn(),
   held: false,
   setup: null as { title: string; list: { progress: string } } | null,
-  look: { kind: "chapter", permissions: [] as string[] },
+  look: {
+    kind: "chapter",
+    permissions: [] as string[],
+    modules: {} as Record<string, boolean>,
+  },
+  toast: vi.fn(),
   memberships: [] as unknown[],
   tick: vi.fn(),
   hide: vi.fn(),
@@ -64,6 +73,9 @@ vi.mock("../shell/use-home-reads", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  ...(await (
+    await import("@/test/settings-pages-fake")
+  ).settingsPagesHooks(() => data.look.permissions)),
   useNeedsYou: (options: { tasks?: boolean }) => {
     data.asked(options);
     return data.list;
@@ -101,7 +113,11 @@ vi.mock("@repo/hooks/shell-look", async (original) => {
   return {
     useShellLook: () =>
       shellLook(
-        { name: "Northfield", enabled_modules: {}, kind: data.look.kind },
+        {
+          name: "Northfield",
+          enabled_modules: data.look.modules,
+          kind: data.look.kind,
+        },
         data.look.permissions,
       ),
   };
@@ -109,21 +125,12 @@ vi.mock("@repo/hooks/shell-look", async (original) => {
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: data.held ? "ended" : null }),
 }));
-vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
-vi.mock("../shell/chapter-doors", async (original) => ({
+vi.mock("../council/council-notice", () => ({
+  CouncilNotice: "CouncilNotice",
+}));
+vi.mock("../ui/toast", async (original) => ({
   ...(await original<object>()),
-  useChapterDoors: () => ({
-    places: ["directory", "resources", "photos", "recruitment"].map(
-      (place) => ({
-        key: place,
-        label: place,
-        symbol: "folder",
-        path: `/${place}`,
-        place,
-      }),
-    ),
-    settings: null,
-  }),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(data.toast),
 }));
 vi.mock("../shell/new-actions", () => ({
   useNewActionKeys: () =>
@@ -136,7 +143,13 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 
 import { useRouter } from "expo-router";
-import { albumPath, DIRECTORY_INVITE_PATH, SHELL_PATHS } from "../shell/places";
+import {
+  albumPath,
+  DIRECTORY_INVITE_PATH,
+  PLACE_PATHS,
+  SHELL_PATHS,
+} from "../shell/places";
+import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import { FrappUi } from "../ui/provider";
 import { ChapterTab } from "./chapter-tab";
 import { NeedsScreen } from "./needs-screen";
@@ -236,6 +249,20 @@ async function draw(page: ReactElement = <NeedsScreen />) {
   });
 }
 const said = () => screenText(tree!);
+/** The tab's places in order, as a screen reader hears them. */
+const doors = () => {
+  const names = [
+    ...Object.values(SHELL_PLACE_NAMES),
+    COUNCIL_CHAPTERS_COPY.title,
+    START_WORDS.startCouncil,
+  ];
+  const heard = tree!.root
+    .findAll((node) => typeof node.props.onPress === "function")
+    .map((node) => String(node.props.accessibilityLabel));
+  return [...new Set(heard)].filter((label) =>
+    names.some((name) => label === name || label.startsWith(`${name}, `)),
+  );
+};
 
 beforeEach(() => {
   data.list = { rows: [], reminders: [] };
@@ -243,7 +270,9 @@ beforeEach(() => {
   data.held = false;
   data.state = "in";
   data.setup = null;
-  data.look = { kind: "chapter", permissions: [] };
+  data.look = { kind: "chapter", permissions: ["members:view"], modules: {} };
+  data.toast.mockClear();
+  select.mockReset().mockResolvedValue(true);
   data.memberships = [];
   vi.mocked(router.push).mockClear();
   data.council.asking = null;
@@ -450,9 +479,81 @@ describe("the Chapter tab", () => {
 
   it("says what each place has in it, and opens it", async () => {
     await draw(<ChapterTab />);
-    for (const { line } of Object.values(tiles)) expect(said()).toContain(line);
-    await press("directory, 23 members");
+    expect(doors()).toEqual([
+      "Directory, 23 members",
+      "Resources, Chapter meeting",
+      "Photos, Founders Day, 48 photos",
+      START_WORDS.startCouncil,
+    ]);
+    await press("Directory, 23 members");
     expect(opened()).toEqual(["/directory"]);
+  });
+
+  it("adds Recruitment and Chapter settings, last, for who has them", async () => {
+    data.look.permissions = ["members:view", "rush:view", "roles:manage"];
+    await draw(<ChapterTab />);
+    expect(doors().slice(3)).toEqual([
+      "Recruitment, 12 prospects, 4 to follow up",
+      SHELL_PLACE_NAMES.chapterSettings,
+      START_WORDS.startCouncil,
+    ]);
+    await press(SHELL_PLACE_NAMES.chapterSettings);
+    expect(opened()).toEqual([PLACE_PATHS.chapterSettings]);
+  });
+
+  it("leaves out a part that is turned off", async () => {
+    data.look.modules = { documents: false, meetings: false, backwork: false };
+    await draw(<ChapterTab />);
+    expect(doors()).toEqual([
+      "Directory, 23 members",
+      // Every member has the chapter's albums: Photos has no switch.
+      "Photos, Founders Day, 48 photos",
+      START_WORDS.startCouncil,
+    ]);
+    await press(START_WORDS.startCouncil);
+    expect(opened()).toEqual([START_COUNCIL_FLOW_PATH]);
+  });
+
+  it("leads a council's with its own calendar and Chapters (#8307)", async () => {
+    data.look.kind = "council";
+    await draw(<ChapterTab />);
+    expect(doors().slice(0, 3)).toEqual([
+      SHELL_PLACE_NAMES.calendar,
+      COUNCIL_CHAPTERS_COPY.title,
+      "Directory, 23 members",
+    ]);
+    await press(COUNCIL_CHAPTERS_COPY.title);
+    expect(opened()).toEqual([SHELL_PATHS.councilChapters]);
+  });
+
+  it("says where a new council's approval stands, over everything", async () => {
+    await draw(<ChapterTab />);
+    expect(
+      tree!.root.findAll((node) => String(node.type) === "CouncilNotice"),
+    ).toHaveLength(1);
+  });
+
+  it("shows a place with nothing in it as its own empty scene", async () => {
+    tiles.photos.empty = true;
+    await draw(<ChapterTab />);
+    tiles.photos.empty = false;
+    expect(said()).toContain(EMPTY_PLACES.photos.line);
+    expect(said()).not.toContain("Founders Day");
+  });
+
+  it("holds the page until what needs them is in", async () => {
+    data.state = "coming";
+    await draw(<ChapterTab />);
+    expect(doors()).toEqual([]);
+  });
+
+  it("says what needs them didn't load, with the places under it", async () => {
+    data.state = "missing";
+    await draw(<ChapterTab />);
+    expect(said()).toContain(CHANNELS_HOME_WORDS.needsYouFailed);
+    expect(doors()).toContain("Directory, 23 members");
+    await press(ERROR_CARD_WORDS.retry);
+    expect(data.retry).toHaveBeenCalled();
   });
 
   it("invites from the bar for someone who can, and adds photos for anyone else", async () => {
@@ -479,6 +580,32 @@ describe("the Chapter tab", () => {
     expect(select).toHaveBeenCalledWith("c2");
     // They stay on the tab, which is now the other chapter's.
     expect(opened()).toEqual([]);
+  });
+
+  it("says so when the chapter picked didn't open", async () => {
+    data.memberships = [
+      membership("c1", "Northfield"),
+      membership("c2", "Eastbrook"),
+    ];
+    select.mockResolvedValue(false);
+    await draw(<ChapterTab />);
+    await press(SHELL_WORDS.switchChapter);
+    await press(/^Eastbrook/);
+    expect(data.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ tone: "error", line: SWITCH_CHAPTER_FAILED }),
+    );
+  });
+
+  it("only closes the sheet when they pick the one that is open", async () => {
+    data.memberships = [
+      membership("c1", "Northfield"),
+      membership("c2", "Eastbrook"),
+    ];
+    await draw(<ChapterTab />);
+    await press(SHELL_WORDS.switchChapter);
+    await press(/^Northfield/);
+    expect(select).not.toHaveBeenCalled();
+    expect(find(/^Eastbrook/)).toEqual([]);
   });
 
   it("has a door to a council they are in", async () => {

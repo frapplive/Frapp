@@ -8,13 +8,11 @@ import type { TenantKind } from "./tenant-slug";
 /**
  * The places the new shell leads to, and who sees each (#6447).
  *
- * Web's sidebar and the phone's chapter page lead to the same places under
- * different doors (Paul, 2026-11-30: on web Messages, Calendar and Resources
- * are rows and More holds the Directory and Recruitment; on the phone the
- * Directory, Resources and Recruitment are on the chapter's page with
- * Chapter settings and Switch chapter). Photos joins More on web and the
- * chapter's page on the phone (Paul, 2026-12-11, the 3H sheet; #7694). Which of them a member has is one
- * rule, here, so neither app shows a door the other hides and neither
+ * Web's sidebar and the phone's Chapter tab lead to the same places under
+ * different doors: on web Messages, Calendar and Resources are rows and More
+ * holds the Directory, Recruitment and Photos (Paul, 2026-11-30 and
+ * 2026-12-11); on the phone each but Messages and Calendar is a tile on the
+ * Chapter tab (#9142). Which of them a member has is one rule, here, so neither app shows a door the other hides and neither
  * shows one that opens on a refusal: a place a member can never use
  * is not drawn.
  *
@@ -77,12 +75,11 @@ export const SHELL_WORDS = {
 
 /**
  * What a screen reader says after a tab or sidebar row that wears a count
- * (#8300): "Chat, 3 pings". The number on screen is the count itself.
+ * (#8300): "Chat, 4 new". The number on screen is the count itself.
  */
 export const TAB_COUNT_WORDS = {
   waiting: (count: number) =>
     `${count} ${count === 1 ? "thing needs" : "things need"} you`,
-  pings: (count: number) => `${count} ${count === 1 ? "ping" : "pings"}`,
   due: (count: number) => `${count} due`,
   new: (count: number) => `${count} new`,
   unread: (count: number) => `${count} unread`,

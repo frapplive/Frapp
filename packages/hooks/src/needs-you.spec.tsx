@@ -7,6 +7,8 @@ import {
   shownNeedsYou,
   useHideFromNeedsYou,
   useNeedsYou,
+  useNeedsYouRetry,
+  useNeedsYouTicks,
   type NeedsYouRead,
 } from "./needs-you";
 import { dueTasks } from "./calendar-task-view";
@@ -16,6 +18,12 @@ import {
   useClearMessageReminder,
   useSetMessageReminder,
 } from "./use-message-reminders";
+
+const moves = vi.hoisted(() => ({ markDone: vi.fn(), reopen: vi.fn() }));
+vi.mock("./use-task-page", async (original) => ({
+  ...(await original<object>()),
+  useTaskStatusMoves: () => ({ ...moves, start: vi.fn(), pending: false }),
+}));
 
 const at = (day: number, hour = 12, minute = 0) =>
   new Date(2026, 11, day, hour, minute);
@@ -390,6 +398,82 @@ describe("a council event's empty role (#8909)", () => {
     const hidden = list({ tasks: false, events: false });
     await waitFor(() => expect(GET).toHaveBeenCalled());
     expect(hidden.current).toBeNull();
+  });
+});
+
+describe("useNeedsYouTicks", () => {
+  const three = () =>
+    list(
+      {},
+      ["a", "b", "c"].map((id) => task(id, { due_date: "2026-12-20" })),
+    ).rows;
+  const drawn = (rows: ReturnType<typeof three>) =>
+    renderHook((props) => useNeedsYouTicks(props.rows, vi.fn()), {
+      initialProps: { rows },
+    });
+  const shown = (hook: ReturnType<typeof drawn>) =>
+    hook.result.current.rows.map(({ row, done }) => [row.key, done]);
+
+  it("keeps the one ticked where it was, done, whether the list still has it or not", () => {
+    const rows = three();
+    const hook = drawn(rows);
+    act(() => hook.result.current.tick(hook.result.current.rows[1]!));
+    expect(moves.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b" }),
+      expect.anything(),
+    );
+    const ticked = [
+      ["task:a", false],
+      ["task:b", true],
+      ["task:c", false],
+    ];
+    expect(shown(hook)).toEqual(ticked);
+    hook.rerender({ rows: rows.filter(({ key }) => key !== "task:b") });
+    expect(shown(hook)).toEqual(ticked);
+  });
+
+  it("takes the tick back from its box, once it has saved", async () => {
+    let saved = () => {};
+    moves.markDone.mockReturnValue(
+      new Promise<void>((resolve) => {
+        saved = resolve;
+      }),
+    );
+    const hook = drawn(three());
+    const tickSecond = () =>
+      act(async () => hook.result.current.tick(hook.result.current.rows[1]!));
+    await tickSecond();
+    await tickSecond();
+    expect(moves.reopen).not.toHaveBeenCalled();
+    await act(async () => saved());
+    await tickSecond();
+    expect(moves.reopen).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "b" }),
+    );
+    expect(shown(hook)[1]).toEqual(["task:b", false]);
+  });
+});
+
+describe("useNeedsYouRetry", () => {
+  it("reads again only what is missing", async () => {
+    const GET = vi.fn((path: string) =>
+      Promise.resolve(
+        path === "/v1/activity/needs-you"
+          ? { error: { message: "no" } }
+          : { data: [] },
+      ),
+    );
+    const { result } = renderHook(() => useNeedsYouRetry(), {
+      wrapper: createHookWrapper({ client: { GET }, chapterId: "chapter-1" }),
+    });
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    await waitFor(() => expect(result.current.retrying).toBe(false));
+    GET.mockClear();
+    act(() => result.current.retry());
+    await waitFor(() => expect(GET).toHaveBeenCalled());
+    expect(new Set(GET.mock.calls.map(([path]) => path))).toEqual(
+      new Set(["/v1/activity/needs-you"]),
+    );
   });
 });
 

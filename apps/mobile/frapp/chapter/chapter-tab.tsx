@@ -33,7 +33,7 @@ import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Skeleton, SkeletonNotes } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { useFirstStepsNote } from "./first-steps";
 import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
@@ -129,6 +129,14 @@ export function ChapterTab() {
         </Skeleton>
       ) : (
         <View style={styles.page}>
+          {notes.state === "missing" ? (
+            <ErrorCard
+              title={CHANNELS_HOME_WORDS.needsYouFailed}
+              error={notes.missing.error}
+              retrying={notes.missing.retrying}
+              onRetry={notes.missing.retry}
+            />
+          ) : null}
           {onTop.length > 0 || more ? (
             <View style={styles.notes}>
               {onTop.length > 0 ? (

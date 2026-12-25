@@ -7,7 +7,7 @@ A line belongs here only if it is an invariant across more than one path, a deli
 This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its five tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
 ## The bar and its five tabs
-- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every part of the chapter is on the Chapter tab, by name, so nothing is only behind a title or a "...". A new part of the chapter is a tile there, never a sixth tab.
+- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a sixth tab. What is the member's own, their points and hours among it, is on Profile.
 - Messages is a page over Chat, not a tab: Chat's own title opens it, and the people in it stand over the channels.
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
 - The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.

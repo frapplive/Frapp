@@ -94,10 +94,7 @@ vi.mock("../chat/conversation-menu", () => ({
   }),
 }));
 
-vi.mock("../ask/ask-access", () => ({
-  useMayAsk: () => "no",
-  useMayAskReads: () => "in",
-}));
+vi.mock("../ask/ask-access", () => ({ useMayAsk: () => "no" }));
 
 const reminder = vi.hoisted(() => ({
   show: false,
