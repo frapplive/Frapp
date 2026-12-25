@@ -395,7 +395,7 @@ export const KEPT_TAILS_MAX_CHARS = 600_000;
  * The tails with `tail` first, at most `FIRST_CHUNK_CHANNEL_LIMIT` and
  * `KEPT_TAILS_MAX_CHARS`, dropping the channels read longest ago first: only
  * channels the member opened are written (read-aheads are not), and the one
- * opened last is the one the next launch most likely lands in.
+ * opened last is the one a swipe left on Chat home brings back.
  */
 export function withTail(
   tails: readonly KeptTail[],
