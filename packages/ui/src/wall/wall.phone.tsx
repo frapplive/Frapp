@@ -13,18 +13,25 @@ import {
 const ui = phoneLook(wallLook);
 
 /** A month on the wall. What a press on a day does is the caller's. */
-export function Wall({ month, aside, letters, foot, children }: WallProps) {
+export function Wall({
+  month,
+  aside,
+  letters,
+  foot,
+  size,
+  children,
+}: WallProps) {
   return (
     <View {...ui("frame")}>
       <View {...ui("far")} />
       <View {...ui("under")} />
       <View {...ui("card")}>
-        <View {...ui("band")}>
+        <View {...ui("band", { size })}>
           <Text
             accessibilityRole="header"
             adjustsFontSizeToFit
             numberOfLines={1}
-            {...ui("month")}
+            {...ui("month", { size })}
           >
             {month}
           </Text>

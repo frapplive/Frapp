@@ -9,18 +9,46 @@ import { CALENDAR_POSTING_PARAM } from "../tasks/task-paths";
 
 const P = WEB_ADDRESS_PARAMS.events;
 
+/** What is open beside a list, or in its place. */
+const RECORDS = [P.event, P.task, P.council, CALENDAR_POSTING_PARAM] as const;
+
 /**
- * How far into Calendar an address is: its list, a day beside it, what is
- * open there or on its own page, then a form. A close goes to a lower one.
+ * How far into Calendar an address is: its days, its Tasks, what is open
+ * beside either or on its own page, then a form. A close goes to a lower one.
  */
 function depthOf(address: string): number {
   const { pathname, searchParams } = new URL(address, window.location.href);
   if (pathname !== window.location.pathname) return -1;
-  const has = (...names: string[]) =>
+  const has = (...names: readonly string[]) =>
     names.some((name) => searchParams.has(name));
   if (has(ONE_SHOT_ADDRESS_PARAMS.new, P.edit)) return 3;
-  if (has(P.event, P.task, P.council, CALENDAR_POSTING_PARAM)) return 2;
-  return has(P.day) ? 1 : 0;
+  if (has(...RECORDS)) return 2;
+  return has(P.view) ? 1 : 0;
+}
+
+/** What an address says of the list a record is open beside. */
+const LIST_PARAMS = [P.view, P.day] as const;
+
+/**
+ * An address of a record names only the record, so opened from Tasks, or from
+ * another day, it says that too: the list beside it stays the one it was.
+ */
+function besideTheList(address: string): string {
+  const { pathname, search, searchParams } = new URL(
+    address,
+    window.location.href,
+  );
+  if (!RECORDS.some((name) => searchParams.has(name))) return address;
+  const now = new URLSearchParams(window.location.search);
+  for (const name of LIST_PARAMS) {
+    const value = now.get(name);
+    if (value !== null && !searchParams.has(name)) {
+      searchParams.set(name, value);
+    }
+  }
+  return searchParams.toString() === search.slice(1)
+    ? address
+    : `${pathname}?${searchParams}`;
 }
 
 /**
@@ -36,7 +64,7 @@ export type CalendarMoves = {
   step: (href: string) => void;
   /**
    * Closes to what this was opened over in this tab, so Forward opens it
-   * again (#8673): the day or the list, past any record between, however it
+   * again (#8673): the list, past any record between, however it
    * was being looked at. `href` says how far out to go, and is shown in this
    * one's place when a link opened it, so Back leaves as it would have.
    */
@@ -50,7 +78,8 @@ export function useCalendarMoves(): CalendarMoves {
     () => ({
       open: (href) => {
         const { pathname } = new URL(href, window.location.href);
-        if (pathname === window.location.pathname) pushAddressHref(href);
+        if (pathname === window.location.pathname)
+          pushAddressHref(besideTheList(href));
         else router.push(href);
       },
       step,
@@ -61,8 +90,7 @@ export function useCalendarMoves(): CalendarMoves {
           out !== -1 &&
           backToAddress((under) => {
             const depth = depthOf(under);
-            // A day is as good as the list it is beside.
-            return depth !== -1 && depth < from && depth <= Math.max(out, 1);
+            return depth !== -1 && depth < from && depth <= out;
           });
         if (!wentBack) step(href);
       },

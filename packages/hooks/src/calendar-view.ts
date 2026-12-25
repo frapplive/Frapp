@@ -96,7 +96,6 @@ import { usePointWords } from "./use-point-words";
 export type CalendarScope = "mine" | "chapter";
 
 export const CALENDAR_WORDS = {
-  title: "Calendar",
   /** Read out with an event's name while it is on. */
   onNow: "on now",
   /** On the ticket coming up, once it is on. */
@@ -468,6 +467,17 @@ export interface ScheduleDay {
   rows: ScheduleRow[];
 }
 
+/** A day's rows in the order it gives them, with its tasks laid together. */
+export function dayRuns(rows: readonly ScheduleRow[]): ScheduleRow[][] {
+  const runs: ScheduleRow[][] = [];
+  for (const row of rows) {
+    const last = runs.at(-1);
+    if (last?.[0]!.kind === row.kind) last.push(row);
+    else runs.push([row]);
+  }
+  return runs;
+}
+
 /** Two late tasks or more, under Today: one note, never a list. */
 export interface ScheduleOverdue {
   count: number;
@@ -808,10 +818,7 @@ function dayParts(input: Omit<CalendarScheduleInput, "from">): DayParts {
  * time, then by title. Shared between a day's rows and Month's unfolded
  * task chips so both agree.
  */
-export function compareCalendarDayTasks(
-  a: CalendarTask,
-  b: CalendarTask,
-): number {
+function compareCalendarDayTasks(a: CalendarTask, b: CalendarTask): number {
   return (
     (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
     a.title.localeCompare(b.title)

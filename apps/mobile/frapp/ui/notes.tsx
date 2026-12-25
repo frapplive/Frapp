@@ -1,15 +1,12 @@
 import { type ReactNode, useRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Note } from "@repo/ui/phone/note";
+import { Note, type NoteLay } from "@repo/ui/phone/note";
 import { paper } from "@repo/theme/paper";
 import { opacity, size, space } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { Symbol, type SymbolName } from "./symbol";
-
-/** How a note lies: a strip on its own, or a square beside another. */
-export type NoteLay = { size: "strip" | "square"; lean?: "left" | "right" };
 
 /** A row of a note's menu, told the note: what it opens is beside it. */
 export type NoteAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
@@ -124,15 +121,6 @@ export function NoteGrid({ children }: { children: readonly ReactNode[] }) {
       ))}
     </View>
   );
-}
-
-/** By hand: one of a pair is off square, and not always the same one. */
-const LEANS = ["left", undefined, undefined, "right"] as const;
-
-/** How the note at `at` of `count` lies. */
-export function layOf(at: number, count: number): NoteLay {
-  if (count === 1) return { size: "strip" };
-  return { size: "square", lean: LEANS[at % LEANS.length] };
 }
 
 /** From the note's edges to past its box, a thumb wide. */

@@ -80,11 +80,7 @@ import {
   taskFullPagePath,
   taskPagePath,
 } from "./task-paths";
-import {
-  PANEL_MARK,
-  usePanelBack,
-  usePanelDayBack,
-} from "../calendar/calendar-panel";
+import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -140,7 +136,6 @@ export function TaskPage({
     side ? undefined : () => calendarHome(CALENDAR_TASKS_PATH),
   );
   const back = panelBack.onBack;
-  const dayBack = usePanelDayBack();
   const pathOf = side ? taskPagePath : taskFullPagePath;
   const editOf = side ? taskEditPath : taskFullEditPath;
   const hold = usePaidWriteHold();
@@ -193,7 +188,7 @@ export function TaskPage({
               ? TASK_PAGE_WORDS.eyebrow
               : calendar.title
         }
-        back={docked ? dayBack : (dayBack ?? panelBack)}
+        back={docked ? undefined : panelBack}
         action={
           lone || ready?.controls.edit || docked ? (
             <>

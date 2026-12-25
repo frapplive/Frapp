@@ -259,6 +259,7 @@ export function PaneHeader({
   lead,
   back,
   path,
+  word,
   views,
   search,
   filter,
@@ -302,6 +303,8 @@ export function PaneHeader({
    * first step of a path that goes back to it (R11History).
    */
   path?: { from: string; onBack: () => void };
+  /** What the page is showing, beside its name: a `ViewWord` or `ShownWord`. */
+  word?: ReactNode;
   /** The page's `ViewSwitch`. */
   views?: ReactNode;
   /** The page's search: what is typed, and what the field says it searches. */
@@ -498,6 +501,7 @@ export function PaneHeader({
                 >
                   <EmojiText text={title} />
                 </h1>
+                {word}
               </>
             ) : path ? (
               <div
@@ -534,6 +538,7 @@ export function PaneHeader({
                 >
                   <EmojiText text={title} />
                 </h1>
+                {word ? <div className="fr:ml-2 fr:flex">{word}</div> : null}
               </div>
             ) : lead || (stacked && meta) ? (
               // The face and the title are the header's own items, not a box
@@ -613,6 +618,20 @@ export function PaneHeader({
                       : null}
                   </div>
                 )}
+              </div>
+            ) : word ? (
+              <div
+                ref={setTitle}
+                className={cn(
+                  TITLE_FLOOR_CLASS,
+                  "fr:flex fr:items-center",
+                  tight ? "fr:gap-2" : "fr:gap-4",
+                )}
+              >
+                <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-display">
+                  {drawnTitle}
+                </h1>
+                {word}
               </div>
             ) : titleHidden ? (
               <div ref={setTitle} className={TITLE_FLOOR_CLASS}>

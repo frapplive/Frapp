@@ -12,6 +12,7 @@ import {
 } from "@repo/hooks";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
+import { type NoteLay } from "@repo/ui/phone/note";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { REMIND_TIMES } from "../chat/when-times";
@@ -25,11 +26,7 @@ import {
 } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { type Box, openBeside } from "../ui/beside";
-import {
-  type NoteAction,
-  type NoteLay,
-  PressedNote,
-} from "../ui/notes";
+import { type NoteAction, PressedNote } from "../ui/notes";
 import type { SymbolName } from "../ui/symbol";
 import { tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";

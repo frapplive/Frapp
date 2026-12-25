@@ -5,6 +5,7 @@ import {
   CALENDAR_WORDS,
   calendarTaskMenuTarget,
   calendarTaskOpenId,
+  dayRuns,
   eventTicket,
   eventTicketLabel,
   nothingOnSchedule,
@@ -23,6 +24,7 @@ import {
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { asRoute } from "@/lib/href";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { layOf, type NoteLay } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -34,13 +36,7 @@ import { useOwnInset } from "../ui/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useThingMenu } from "../ui/menu";
-import {
-  layOf,
-  NoteGrid,
-  type NoteBox,
-  type NoteLay,
-  PressedNote,
-} from "../ui/notes";
+import { NoteGrid, type NoteBox, PressedNote } from "../ui/notes";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { tellNoticeAs } from "../ui/toast";
@@ -179,17 +175,6 @@ function WaitingOnYou({
       </NoteGrid>
     </View>
   );
-}
-
-/** Its rows in the order the day gives them, with its tasks laid together. */
-function dayRuns(rows: readonly ScheduleRow[]): ScheduleRow[][] {
-  const runs: ScheduleRow[][] = [];
-  for (const row of rows) {
-    const last = runs.at(-1);
-    if (last?.[0]!.kind === row.kind) last.push(row);
-    else runs.push([row]);
-  }
-  return runs;
 }
 
 function Day({

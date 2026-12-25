@@ -52,6 +52,16 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     marker: "Empty place picture",
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
+  {
+    file: "notes.tsx",
+    marker: "{...press}",
+    why: "a note: the whole paper is the target, 52 tall or more",
+  },
+  {
+    file: "notes.tsx",
+    marker: "BOX_CLASSES",
+    why: "a note's box, 44 square on a big one and the note's whole height at its edge on a strip: a reach past it would take the note's own press",
+  },
 ];
 
 /** The opening tags of the controls in one file's source. */

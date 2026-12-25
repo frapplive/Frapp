@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
   },
   controlChip: { width: size.timeColumn, height: size.chip },
   /** A small picker with its usual words in it. */
-  controlPicker: { width: size.dayColumn, height: size.controlSmall },
+  controlPicker: { width: size.answerColumn, height: size.controlSmall },
   /** A picker or button standing alone, with its usual words in it. */
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },

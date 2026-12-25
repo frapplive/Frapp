@@ -6,6 +6,8 @@ import { DRAWN, notePicks, type NoteProps } from "./note.model";
 
 const ui = phoneLook(noteLook);
 
+export { layOf, type NoteLay } from "./note.model";
+
 /** What waits on somebody, as a note. What a press does is the caller's. */
 export function Note(props: NoteProps) {
   const { title, line, box, lead } = props;

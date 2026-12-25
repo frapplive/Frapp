@@ -72,6 +72,9 @@
     padding-right: var(--fr-spacing-2);
     background-image: var(--fr-background-image-paper-coral);
   }
+  .ui-wall-band:where(.ui-wall-band--size-small) {
+    min-height: var(--fr-spacing-12);
+  }
   .ui-wall-month {
     position: relative;
     margin: 0;
@@ -85,6 +88,13 @@
     font-weight: var(--fr-text-page-name--font-weight);
     flex: 1 1 0%;
     color: var(--fr-color-paper-ink-light);
+  }
+  .ui-wall-month:where(.ui-wall-month--size-small) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
   }
   .ui-wall-sheet {
     position: relative;

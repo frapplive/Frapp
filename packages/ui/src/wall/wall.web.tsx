@@ -11,14 +11,21 @@ import {
 const uiClass = webLook<WallLook>("wall");
 
 /** A month on the wall. What a press on a day does is the caller's. */
-export function Wall({ month, aside, letters, foot, children }: WallProps) {
+export function Wall({
+  month,
+  aside,
+  letters,
+  foot,
+  size,
+  children,
+}: WallProps) {
   return (
     <div className={uiClass("frame")}>
       <span aria-hidden="true" className={uiClass("far")} />
       <span aria-hidden="true" className={uiClass("under")} />
       <div className={uiClass("card")}>
-        <div className={uiClass("band")}>
-          <h2 className={uiClass("month")}>{month}</h2>
+        <div className={uiClass("band", { size })}>
+          <h2 className={uiClass("month", { size })}>{month}</h2>
           {aside}
         </div>
         <div className={uiClass("sheet")}>

@@ -85,10 +85,10 @@ const BESIDE_PARAMS: readonly string[] = [
 ];
 
 /**
- * How Calendar is being looked at, which a link to a task or a posting sets
- * (it opens Tasks beside it). A visit from another page puts it back.
+ * Whose tasks are showing, which a link to a posting sets (it opens Tasks on
+ * Everyone's). A visit from another page puts it back.
  */
-const CALENDAR_VIEWS: readonly string[] = ["calendar:view", "calendar:tasks"];
+const CALENDAR_VIEWS: readonly string[] = ["calendar:tasks"];
 
 /** Pages opened over the one you were on, or a form with a path of its own. */
 const WINDOW_PATHS: readonly string[] = [

@@ -25,7 +25,7 @@ import { TasksBars } from "./calendar-bars";
 import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
 import { ConfirmDialog } from "../tasks/task-dialogs";
-import { TaskMenuHost, useTaskRowMenu } from "../tasks/task-menu";
+import { useTaskRowMenu } from "../tasks/task-menu";
 import {
   usePostingPanelHref,
   useTaskPanel,
@@ -39,7 +39,6 @@ import { Face, FaceStack } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { Choice } from "../ui/segments";
 import { ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
@@ -48,9 +47,9 @@ const TOASTS = { toast, errorToast, dismissToast };
 const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 
 /**
- * Calendar's Tasks view (3A5, #7004; R2Tasks, R2Given): whose tasks in
- * the chip row, then, for an officer, Suggested (#7460) and Waiting on you,
- * the sections, and Up for grabs last. What each scope lists is `calendarTaskView`
+ * What the Tasks page lists (3A5, #7004; R2Tasks, R2Given): for an officer,
+ * Suggested (#7460) and Waiting on you, then the sections, and Up for grabs
+ * last. What each scope lists is `calendarTaskView`
  * (`@repo/hooks/calendar-task-view`), which the phone's view reads too. A
  * row opens the task's page; it keeps at most one action, the tick on one's
  * own task or Claim. A Suggested row opens its minutes' event page, where
@@ -69,7 +68,6 @@ const TELL_TICKED = tellNoticeAs("tasks-view: tick");
 export function TasksView({
   view,
   scope,
-  onScope,
   onNew,
   unmet,
   posting,
@@ -77,7 +75,6 @@ export function TasksView({
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
-  onScope: (scope: TaskViewScope) => void;
   /** New task, for someone who may give one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;
@@ -91,52 +88,37 @@ export function TasksView({
     openTask: (id) => open(taskPagePath(id)),
   });
   const sections = lingerInView(view.sections, ticks.lingering);
-  let body;
   if (view.failed) {
-    body = (
+    return (
       <ErrorCard
         title={TASK_VIEW_WORDS.cantLoad}
         retrying={view.retrying}
         onRetry={view.retry}
       />
     );
-  } else if (view.loading) {
-    body = <TasksBars />;
-  } else if (sections.length === 0) {
-    body = (
+  }
+  if (view.loading) return <TasksBars />;
+  if (sections.length === 0) {
+    return (
       <EmptyPlace
         place={tasksEmptyPlace(scope, view)}
         onAdd={onNew}
         unmet={unmet}
       />
     );
-  } else {
-    body = sections.map((section, sectionAt) => (
-      <TasksSection
-        key={section.key}
-        section={section}
-        scope={scope}
-        sectionAt={sectionAt}
-        posting={posting}
-        openPosting={openPosting}
-        ticks={ticks}
-        claims={claims}
-      />
-    ));
   }
-  return (
-    <TaskMenuHost>
-      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2.5">
-        <Choice
-          label={TASK_VIEW_WORDS.scope}
-          options={view.scopes}
-          value={scope}
-          onChange={onScope}
-        />
-      </div>
-      {body}
-    </TaskMenuHost>
-  );
+  return sections.map((section, sectionAt) => (
+    <TasksSection
+      key={section.key}
+      section={section}
+      scope={scope}
+      sectionAt={sectionAt}
+      posting={posting}
+      openPosting={openPosting}
+      ticks={ticks}
+      claims={claims}
+    />
+  ));
 }
 
 /**
@@ -221,7 +203,7 @@ function TasksSection({
   );
 }
 
-/** Nudge all on Whole chapter's Overdue heading (`useNudgeAll`). */
+/** Nudge all on Everyone's Overdue heading (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });

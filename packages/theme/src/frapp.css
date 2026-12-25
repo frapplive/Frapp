@@ -285,6 +285,7 @@
   --spacing-menu: 236px;
   --spacing-row-picker: 160px;
   --spacing-popover: 340px;
+  --spacing-wall: 288px;
   --spacing-member-card: 380px;
   --spacing-hover-word: 280px;
   --spacing-hover-word-arrow: 8px;
@@ -310,7 +311,7 @@
   --spacing-empty-line: 80px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
-  --spacing-day-column: 176px;
+  --spacing-answer-column: 176px;
   --spacing-time-column: 72px;
   --spacing-ticket: 88px;
   --spacing-ticket-small: 56px;
@@ -336,9 +337,6 @@
   --spacing-city-column: 120px;
   --spacing-company-column: 160px;
   --spacing-email-column: 208px;
-  --spacing-rail: 3px;
-  --spacing-month-cell: 128px;
-  --spacing-month-dot: 4px;
   --spacing-emoji: 1.25em;
 
   /* The composer's anatomy (#7626): the phone reads the same values */
@@ -392,7 +390,7 @@
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
   --container-ticket-wide: 560px;
-  --container-day-beside: 480px;
+  --container-ticket-narrow: 300px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;

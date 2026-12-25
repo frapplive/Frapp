@@ -3,6 +3,7 @@ import {
   type ContrastPair as ColorContrastPair,
   type Paint,
 } from "@repo/color";
+import { paper } from "@repo/theme/paper";
 import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/tokens";
 
 /**
@@ -39,7 +40,8 @@ type TextToken =
   | "accent-text"
   | "accent-on-primary"
   | "on-face"
-  | "house-gold";
+  | "house-gold"
+  | "paper-ink-light";
 
 export type ContrastPair = ColorContrastPair<TextToken>;
 
@@ -70,6 +72,14 @@ const add = (
   on: string,
   stack: readonly Paint[],
 ) => pairs.push({ what, textToken, text, on, stack });
+
+// The ways about a calendar on the wall, on its band from end to end.
+for (const [on, paint] of [
+  ["the month's band, lit", paper.coral],
+  ["the month's band, far end", paper.coralEnd],
+] as const) {
+  add("Today, on the calendar", "paper-ink-light", paper.inkLight, on, [paint]);
+}
 
 // What is read, on each solid surface.
 for (const [name, stack] of Object.entries(SOLID)) {

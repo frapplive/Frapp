@@ -10,6 +10,8 @@ export type WallProps = {
   letters: readonly string[];
   /** Under the days, on the sheet: the months either side, and the pull. */
   foot?: ReactNode;
+  /** Hung beside its days, not over them. */
+  size?: "small";
   /** The weeks, each a `WallWeek`. */
   children: ReactNode;
 };

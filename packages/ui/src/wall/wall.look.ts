@@ -13,6 +13,7 @@ export const wallLook = look({
       ...(["sand", "lime", "teal", "green"] as const),
     ],
     tone: ["outside", "today"],
+    size: ["small"],
   },
   parts: {
     frame: { base: { width: "full", paddingBottom: 2.5 } },
@@ -56,6 +57,7 @@ export const wallLook = look({
         paddingRight: 2,
         paper: "coral",
       },
+      when: { size: { small: { minHeight: 12 } } },
     },
     month: {
       base: {
@@ -63,6 +65,7 @@ export const wallLook = look({
         text: "pageName",
         color: "paper.inkLight",
       },
+      when: { size: { small: { text: "title", textWeight: "bold" } } },
     },
     sheet: { base: { width: "full", paddingVertical: 2 } },
     letters: { base: { flexDirection: "row" } },

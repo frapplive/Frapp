@@ -39,6 +39,18 @@ export function notePicks({
   } as const;
 }
 
+/** How a note lies among others: a strip on its own, or a square beside one. */
+export type NoteLay = { size: "strip" | "square"; lean?: "left" | "right" };
+
+/** By hand: one of a pair is off square, and not always the same one. */
+const LEANS = ["left", undefined, undefined, "right"] as const;
+
+/** How the note at `at` of `count` lies. */
+export function layOf(at: number, count: number): NoteLay {
+  if (count === 1) return { size: "strip" };
+  return { size: "square", lean: LEANS[at % LEANS.length] };
+}
+
 /** A box, a tick, a folded corner and a paper clip, drawn by hand. */
 export const DRAWN = {
   box: {

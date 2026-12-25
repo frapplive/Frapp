@@ -12,6 +12,7 @@ import {
   SHELL_WORDS,
   START_WORDS,
 } from "@repo/validation";
+import { layOf, type NoteLay } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
 import { color, size, space } from "@repo/theme/phone";
@@ -31,7 +32,7 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
-import { layOf, NoteGrid, type NoteLay } from "../ui/notes";
+import { NoteGrid } from "../ui/notes";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";

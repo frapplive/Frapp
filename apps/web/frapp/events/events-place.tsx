@@ -29,7 +29,7 @@ import {
 } from "@repo/validation";
 import {
   CalendarPanelHost,
-  dayPanelAddress,
+  calendarDayPath,
   panelAddress,
   postingPanelAddress,
   validDayParam,
@@ -37,7 +37,7 @@ import {
 } from "../calendar/calendar-panel";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import { CalendarPage } from "../calendar/calendar-page";
-import { DayPane } from "../calendar/day-pane";
+import { TasksPage } from "../calendar/tasks-page";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
 import { PLACE_PATHS } from "../shell/pages";
@@ -49,6 +49,7 @@ import { usePostingPage } from "@repo/hooks/posting-page";
 import {
   CALENDAR_POSTING_PARAM,
   CALENDAR_TASKS_PATH,
+  CALENDAR_TASKS_VIEW,
   NEW_TASK_INTENT,
   taskFullPagePath,
   taskPagePath,
@@ -71,8 +72,8 @@ import { MinutesPartPage } from "./minutes-part";
  * list, #8138, or on its own page with `&full=1`), the task it names
  * (`?task=<id>`, 3A8 #7007; beside Calendar's list, #8003, or on its own
  * page with `&full=1`), New event (`?new=1`, with `&day=` for its
- * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
- * #7003, Tasks #7004). New event or New task with `&suggestion=<id>` is
+ * day) or New task (`?new=task`), or Calendar, or its Tasks page
+ * (`?view=tasks`). New event or New task with `&suggestion=<id>` is
  * This time last year's Add to calendar or Create task (#7811). A council's
  * event (`?council=<id>`, #8909) opens beside the list too.
  */
@@ -93,11 +94,18 @@ export function EventsPlace() {
   const editing = params.get(WEB_ADDRESS_PARAMS.events.edit) !== null;
   const intent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
   const narrow = useWindowForm() !== "wide";
-  // Whether Calendar has been drawn here, so there is one to keep under a form.
-  const [listDrawn, setListDrawn] = useState(false);
-  if (!listDrawn && intent === null && !minutesId && !meetingId) {
-    setListDrawn(true);
+  // Calendar's days, or its Tasks page: a posting is listed in Tasks only.
+  // A form's address doesn't say, so the one drawn last stays under it.
+  const [list, setList] = useState<"days" | "tasks" | null>(null);
+  const shown =
+    params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW ||
+    params.get(CALENDAR_POSTING_PARAM) !== null
+      ? "tasks"
+      : "days";
+  if (list !== shown && intent === null && !minutesId && !meetingId) {
+    setList(shown);
   }
+  const List = list === "tasks" ? TasksPage : CalendarPage;
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
@@ -118,14 +126,14 @@ export function EventsPlace() {
   /** Calendar with `node` open beside it, or in its place when narrow. */
   const beside = (item: PanelItem | null, node: ReactNode, keys = true) => (
     <CalendarPanelHost open={item} keys={keys}>
-      <CalendarPage hidden={narrow && node !== null} />
+      <List hidden={narrow && node !== null} />
       {node}
     </CalendarPanelHost>
   );
   /** A form in Calendar's place, over it when it was opened from there. */
   const inPlace = (form: ReactNode) => (
     <CalendarPanelHost open={null} keys={false}>
-      {listDrawn ? <CalendarPage hidden /> : null}
+      {list ? <List hidden /> : null}
       {form}
     </CalendarPanelHost>
   );
@@ -200,7 +208,7 @@ export function EventsPlace() {
         width="fill"
         prefill={day ? { due: day } : undefined}
         onClose={() =>
-          go.close(returnTo(day ? dayPanelAddress(day) : CALENDAR_TASKS_PATH))
+          go.close(returnTo(day ? calendarDayPath(day) : CALENDAR_TASKS_PATH))
         }
       />,
     );
@@ -239,7 +247,7 @@ export function EventsPlace() {
     }
     const rawDay = params.get(WEB_ADDRESS_PARAMS.events.day);
     const name = handedEventFormName(rawDay);
-    const leavePath = day ? dayPanelAddress(day) : PLACE_PATHS.calendar;
+    const leavePath = day ? calendarDayPath(day) : PLACE_PATHS.calendar;
     return inPlace(
       <NewEventPane
         width="fill"
@@ -269,8 +277,7 @@ export function EventsPlace() {
   // Calendar is drawn in the same place either way, so opening and closing
   // a task keeps its view, its scope and where it was scrolled. A posting
   // up for grabs opens there the same way (`&posting=<id>`, #7840), and so
-  // does its Edit, for a manager. A day (`?day=YYYY-MM-DD`) opens beside
-  // Month in the same side pane.
+  // does its Edit, for a manager.
   const postingId =
     taskId || eventId ? null : params.get(CALENDAR_POSTING_PARAM);
   const open: PanelItem | null = eventId
@@ -279,9 +286,7 @@ export function EventsPlace() {
       ? { kind: "task", id: taskId }
       : postingId
         ? { kind: "posting", id: postingId }
-        : day
-          ? { kind: "day", id: day }
-          : null;
+        : null;
   const side = eventBeside ? (
     eventBeside
   ) : taskId ? (
@@ -305,8 +310,6 @@ export function EventsPlace() {
     ) : (
       <PostingPage key={postingId} postingId={postingId} narrow={narrow} />
     )
-  ) : day ? (
-    <DayPane key={day} day={day} narrow={narrow} />
   ) : null;
   return beside(open, side, !editing);
 }
