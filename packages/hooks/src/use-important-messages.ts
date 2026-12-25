@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { components } from "@repo/api-sdk";
+import {
+  CHANNEL_OPEN_HEADER,
+  CHANNEL_OPEN_REREAD,
+  type components,
+} from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 
@@ -149,6 +153,8 @@ export function useImportantMessages(
   const enabled = !!chapterId && !!channelId;
   const channel = channelId ?? null;
   const key = importantMessageKeys.detail(chapterId ?? "", channel ?? "");
+  /** The channel whose flags have changed since the member opened it. */
+  const flagsChangedIn = useRef<string | null>(null);
 
   const query = useQuery({
     queryKey: key,
@@ -156,6 +162,10 @@ export function useImportantMessages(
       const { data, error } = await client.GET("/v1/channels/{id}/important", {
         signal,
         params: { path: { id: channel! } },
+        // The read that opened the chat may be from before the flag.
+        ...(flagsChangedIn.current === channel && {
+          headers: { [CHANNEL_OPEN_HEADER]: CHANNEL_OPEN_REREAD },
+        }),
       });
       if (error) throw error;
       return data;
@@ -181,6 +191,7 @@ export function useImportantMessages(
     };
     if (!enabled || !loaded || last.channelId !== channel) return;
     if (last.value === signature) return;
+    flagsChangedIn.current = channel;
     void queryClient.invalidateQueries({
       queryKey: importantMessageKeys.detail(chapterId!, channel!),
       exact: true,

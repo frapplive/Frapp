@@ -1299,7 +1299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background */
+        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles, background and unseen Important messages */
         get: operations["ChatController_openChannel_v1"];
         put?: never;
         post?: never;

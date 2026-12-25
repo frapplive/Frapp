@@ -4,6 +4,7 @@ import {
   CHANNEL_OPEN_HEADER,
   CHANNEL_OPEN_HOLD_MS,
   CHANNEL_OPEN_PAGE_LIMIT,
+  CHANNEL_OPEN_REREAD,
   channelOpenPartFor,
   takeChannelOpenActions,
 } from "./channel-open-batch";
@@ -440,6 +441,42 @@ describe("channel open batching (#7465)", () => {
         });
         expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
         expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/open", url]);
+      },
+    );
+
+    it.each(["on its way", "held"])(
+      "never answers a read that follows someone else's change from an open %s (#8804)",
+      async (when) => {
+        let land!: (response: Response) => void;
+        const fetchMock = stubFetch(
+          () => new Promise<Response>((resolve) => (land = resolve)),
+        );
+        const api = client();
+        const opening = named(api);
+        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        const reread = () =>
+          api.GET("/v1/channels/{id}/important", {
+            params: { path: { id: "c-1" } },
+            headers: { [CHANNEL_OPEN_HEADER]: CHANNEL_OPEN_REREAD },
+          });
+        const early = when === "on its way" ? await reread() : null;
+        land(json(OPEN));
+        await opening;
+        const answer = early ?? (await reread());
+
+        expect(answer.data).toEqual({ route: "/v1/channels/c-1/important" });
+        const sent = fetchMock.mock.calls[1]!;
+        const request =
+          sent[0] instanceof Request
+            ? sent[0]
+            : new Request(String(sent[0]), sent[1]);
+        expect(request.headers.has(CHANNEL_OPEN_HEADER)).toBe(false);
+        // The open still answers the rest.
+        expect((await members(api)).data).toEqual(OPEN.members);
+        expect(urlsOf(fetchMock)).toEqual([
+          "/v1/channels/c-1/open",
+          "/v1/channels/c-1/important",
+        ]);
       },
     );
 
