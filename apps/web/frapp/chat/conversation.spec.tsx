@@ -62,7 +62,6 @@ import {
   albumMadeLine,
   ARCHIVED_CHANNEL_LINE,
   ASK_COPY,
-  CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -77,6 +76,7 @@ import {
   SIDE_PANE_WORDS,
   moreLabel,
   COMPOSER_CARD_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import {
   setRecorder,
@@ -2153,21 +2153,28 @@ describe("older history (#7421)", () => {
     page.drawn = false;
     render(<Conversation channel={CHANNEL} />);
     expect(page.loadOlder).toHaveBeenCalled();
-    expect(screen.queryByText(CHANNEL_VIEW_WORDS.empty)).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.channel.line)).toBeNull();
   });
 
   it("says the conversation is empty when every message was deleted and none are older", () => {
     page.drawn = false;
     render(<Conversation channel={CHANNEL} />);
     expect(page.loadOlder).not.toHaveBeenCalled();
-    expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.channel.line)).toBeTruthy();
+  });
+
+  it("doesn't ask someone to say something where they can't post (#9088)", () => {
+    page.drawn = false;
+    render(<Conversation channel={{ ...CHANNEL, can_post: false }} />);
+    expect(screen.queryByText(EMPTY_PLACES.channel.line)).toBeNull();
+    expect(screen.getByText(EMPTY_PLACES.quietChannel.line)).toBeTruthy();
   });
 
   it("says who is writing the first message of an empty conversation", () => {
     page.drawn = false;
     page.typingUsers = ["u2"];
     const { container } = render(<Conversation channel={CHANNEL} />);
-    expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.channel.line)).toBeTruthy();
     const row = container.querySelector('[data-slot="typing-row"]')!;
     expect(row).toHaveTextContent("Maya Kim is typing");
   });

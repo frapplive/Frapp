@@ -33,7 +33,6 @@ export const PROFILE_RECORDS_WORDS = {
   pointsUnit: (count: number, words: PointWords) => pointWord(count, words),
   thisSemester: POINTS_PERIOD_LABELS.semester,
   history: "History",
-  noPoints: (words: PointWords) => `No ${words.points} yet this semester.`,
   loadingPoints: (words: PointWords) => `Loading your ${words.points}`,
   pointsFailed: (words: PointWords) => `Your ${words.points} didn't load`,
   // Another member's, on their page (3D7, #7439).
@@ -51,7 +50,6 @@ export const PROFILE_RECORDS_WORDS = {
   service: "Service",
   study: "Study",
   logHours: "Log hours",
-  noService: "No service hours logged yet.",
   loadingHours: "Loading your hours",
   hoursFailed: "Your hours didn't load",
   // The words a status symbol shows on hover or tap.

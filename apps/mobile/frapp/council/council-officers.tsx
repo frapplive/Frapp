@@ -1,7 +1,6 @@
 import { Linking, ScrollView, StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS, type useCouncilOfficerList } from "@repo/hooks";
 import {
-  COUNCIL_CHAPTERS_COPY,
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
   MEMBER_CONTACT_COPY,
@@ -10,10 +9,11 @@ import { ChapterMark } from "../shell/chapter-mark";
 import { size, space } from "../theme";
 import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
+import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /**
  * A council's Officers on the phone (#8921): web's
@@ -46,7 +46,7 @@ export function CouncilOfficers({
       />
     );
   }
-  if (list.empty) return <EmptyLine line={COUNCIL_CHAPTERS_COPY.empty} />;
+  if (list.empty) return <EmptyPlace place="chapters" />;
   return (
     <View style={styles.sections}>
       <ScrollView

@@ -39,6 +39,7 @@ import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { ConfirmDelete } from "./roles-parts";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { LockedValue } from "../ui/locked";
@@ -228,7 +229,13 @@ function FormScreen() {
         <View>
           <SectionHeader title={WORDS.form.questions} />
           {editor.questions.length === 0 ? (
-            <EmptyLine line={WORDS.noQuestions} />
+            <Group>
+              <EmptyPlace
+                place="questions"
+                onAdd={manage ? () => step(NEW_QUESTION) : undefined}
+                unmet={addQuestionUnmet(editor, isOffline)}
+              />
+            </Group>
           ) : (
             <Group>
               {editor.questions.map((question) => (
@@ -246,7 +253,7 @@ function FormScreen() {
             </Group>
           )}
           <GroupNote>{WORDS.form.questionsHint}</GroupNote>
-          {manage ? (
+          {manage && editor.questions.length > 0 ? (
             <View style={styles.action}>
               <Button
                 variant="quiet"

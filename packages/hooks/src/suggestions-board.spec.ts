@@ -1,4 +1,3 @@
-import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import {
   suggestionByline,
@@ -7,7 +6,6 @@ import {
   suggestionFaces,
   suggestionLabel,
   suggestionMenu,
-  suggestionsEmptyLine,
   suggestionUpvoters,
   suggestionViews,
   suggestionWhen,
@@ -142,15 +140,6 @@ describe("the views", () => {
       count: 4,
     });
     expect(suggestionViews(true, 0)[0]).not.toHaveProperty("count");
-  });
-
-  it("says what each empty list is empty of", () => {
-    expect(suggestionsEmptyLine("top", "")).toBe(WORDS.none);
-    expect(suggestionsEmptyLine("yours", "")).toBe(WORDS.noneYours);
-    expect(suggestionsEmptyLine("unanswered", "")).toBe(WORDS.noneUnanswered);
-    expect(suggestionsEmptyLine("yours", "zebra")).toBe(
-      WORDS.noneFound("zebra"),
-    );
   });
 });
 

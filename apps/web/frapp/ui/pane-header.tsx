@@ -11,6 +11,7 @@ import {
 import { useElementWidth } from "./element-width";
 import { metaLineCrowded, rowOverflows, titleCrowded } from "./header-fit";
 import { size, space } from "@repo/theme/tokens";
+import { useMainActionTaken } from "@repo/hooks/main-action";
 import {
   backLabel,
   closeLabel,
@@ -264,7 +265,7 @@ export function PaneHeader({
   panes,
   more,
   moreIsSettings,
-  action,
+  action: pageAction,
   onClose,
   compact = false,
   stacked = false,
@@ -324,7 +325,10 @@ export function PaneHeader({
    * Profile, Paul 2026-12-14).
    */
   moreIsSettings?: { label: string };
-  /** The one main action: a `NewButton`, or a main `Button` that names the thing. */
+  /**
+   * The one main action: a `NewButton`, or a main `Button` that names the
+   * thing. An empty page draws its own instead (`EmptyPlace`).
+   */
   action?: ReactNode;
   /** Every page beside chat can close. */
   onClose?: () => void;
@@ -342,6 +346,11 @@ export function PaneHeader({
 }) {
   const { ref, fold, narrow, width, side, foldsSlots } = useFold<HTMLElement>();
   const tight = fold === "tight";
+  // An empty page's own button is the one main action while it shows. The
+  // header's keeps its room, so the views beside it don't slide as the page
+  // finds out it is empty. Tight, the title needs that room more.
+  const taken = useMainActionTaken();
+  const action = taken && tight ? undefined : pageAction;
   const drawnTitle = titleMark ?? <EmojiText text={title} />;
   // What crowds the title, or its meta line's links, goes behind one "...".
   const {
@@ -656,7 +665,12 @@ export function PaneHeader({
             <PaneHeaderFoldContext
               value={trayFolded.has("action") ? "tight" : fold}
             >
-              {action}
+              <div
+                aria-hidden={taken || undefined}
+                className={cn("fr:contents", taken && "fr:invisible")}
+              >
+                {action}
+              </div>
             </PaneHeaderFoldContext>
             {trayed ? (
               <MoreTray label={moreControlsLabel(title)}>

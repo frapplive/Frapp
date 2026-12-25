@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { StudyCandidate } from "@repo/hooks/study-hours";
 
 /**
@@ -365,7 +366,7 @@ describe("Study hours, for whoever manages them", () => {
     it("says nobody owes hours, with Add people; an earlier week offers none", async () => {
       state.week = (week) => ({ week_start: week, members: [] });
       await draw();
-      expect(said()).toContain("Nobody owes hours.");
+      expect(said()).toContain(EMPTY_PLACES.owedHours.line);
       expect(lines()).not.toContain("Short");
       // The plus above, and the words under the line.
       expect(find("Add people").length).toBeGreaterThan(0);
@@ -389,7 +390,7 @@ describe("Study hours, for whoever manages them", () => {
     it("says it is loading, and a read that failed with a way to try again", async () => {
       state.week = () => undefined;
       await draw();
-      expect(said()).not.toContain("Nobody owes hours.");
+      expect(said()).not.toContain(EMPTY_PLACES.owedHours.line);
       act(() => tree!.unmount());
       state.failed = true;
       await draw();

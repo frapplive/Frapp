@@ -810,21 +810,8 @@ export const DIRECTORY_WORDS = {
   loading: "Loading the directory",
   /** R15Directory: what a search that found nobody looked through. */
   nobodyNamed: (query: string) => `Nobody named ${query}`,
-  /** `alumni` is `null` for a council, which has one list of members. */
-  lookedThrough: (members: number, alumni: number | null) =>
-    alumni === null
-      ? `Looked through ${members} members`
-      : `Looked through ${members} members and ${alumni} alumni`,
   inviteSomeone: "Invite someone",
   invite: "Invite",
-  /**
-   * An empty list. No role's name in it: a chapter types those singular or
-   * plural ("New Member", "Brothers"), so "No ... yet" can't be made of one.
-   */
-  emptyYet: "Nobody here yet.",
-  emptyNow: "Nobody here right now.",
-  noAlumni: "No alumni yet. Graduated members show here.",
-  noInvites: "Nobody is waiting to join.",
   noMatch: "Nobody matches these filters.",
   shownOf: (shown: number, total: number) => `${shown} of ${total}`,
   clear: "Clear",

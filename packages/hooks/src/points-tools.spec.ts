@@ -121,16 +121,12 @@ describe("the points ledger", () => {
   });
 
   it("says why a page is empty", () => {
-    expect(ledgerEmptyLine(ANY, true, POINTS).line).toBe(
-      POINTS_LEDGER_WORDS.noneOlder,
+    expect(ledgerEmptyLine(ANY, true).line).toBe(POINTS_LEDGER_WORDS.noneOlder);
+    expect(ledgerEmptyLine({ ...ANY, show: "FLAGGED" }, false).line).toBe(
+      "Nothing flagged.",
     );
-    expect(
-      ledgerEmptyLine({ ...ANY, show: "FLAGGED" }, false, POINTS).line,
-    ).toBe("Nothing flagged.");
-    expect(ledgerEmptyLine(ANY, false, MERITS).line).toBe(
-      "No merits have been recorded yet.",
-    );
-    expect(ledgerEmptyLine({ ...ANY, member: "u1" }, false, POINTS)).toEqual({
+    expect(ledgerEmptyLine(ANY, false)).toEqual({ line: null, clears: false });
+    expect(ledgerEmptyLine({ ...ANY, member: "u1" }, false)).toEqual({
       line: POINTS_LEDGER_WORDS.noneMatch,
       clears: true,
     });

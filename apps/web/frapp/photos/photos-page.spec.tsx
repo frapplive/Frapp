@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { openedFrom } from "@/tests/opened-from";
 import { setAddress } from "@/tests/address-search-params";
 
@@ -189,13 +190,13 @@ describe("Photos in the new Frapp (#7694)", () => {
     expect(
       screen.getByRole("status", { name: "Loading albums" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("No albums yet")).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.photos.line)).toBeNull();
   });
 
-  it("says an empty chapter in one line, with the header's New album the only way in", () => {
+  it("offers an empty chapter its first album, with one New album on the page", () => {
     state.albums = { ...state.albums, data: [] };
     renderPage();
-    expect(screen.getByText("No albums yet")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.photos.line)).toBeInTheDocument();
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.getAllByRole("button", { name: "New album" })).toHaveLength(
@@ -410,7 +411,7 @@ describe("an album (#7694)", () => {
     };
     setAddress("/photos?album=a");
     renderPage();
-    expect(screen.getByText("No photos yet")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.album.line)).toBeInTheDocument();
     expect(screen.queryByText("0 photos")).toBeNull();
   });
 

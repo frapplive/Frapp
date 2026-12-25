@@ -116,7 +116,6 @@ export const SEMESTER_SETTINGS_COPY = {
   /** The row's value while the month's one rollover is spent. */
   opensOn: (day: string) => `From ${day}`,
   archived: "Archived semesters",
-  noArchives: "None yet",
   loadingArchives: "Loading archives",
 
   // The new-semester page (`?tab=semester&page=new`).

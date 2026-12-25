@@ -27,7 +27,7 @@ The sections below keep their old numbers because code and other pages cite them
 ## 4. State completeness standard
 
 - Every view that reads something draws all of its states: loading, empty, failed with a way to try again, and offline. A change says that it worked.
-- A screen draws them with the kit's `Skeleton`, `EmptyLine`, `ErrorCard` and toast, on both apps, never its own.
+- A screen draws them with the kit's `Skeleton`, `EmptyPlace`, `EmptyLine`, `ErrorCard` and toast, on both apps, never its own.
 - A refresh that fails keeps what is on the screen and says so. The failed state is only for having nothing to show.
 - A count that couldn't be read is a dash, and with nothing to count there is no "0 of 0".
 - A disabled query is not a loading state. TanStack Query keeps `isPending` true for a query that is switched off, so a skeleton drawn on `isPending` alone never goes away. Loading is `isPending && isFetching`, or paused with nothing cached, which is offline. `isPending` with `fetchStatus: "idle"` means there is nothing to load, such as no permission or no chapter.

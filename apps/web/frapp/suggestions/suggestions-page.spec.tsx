@@ -17,6 +17,7 @@ import {
 import {
   SUGGESTION_TITLE_MAX,
   SUGGESTION_WORDS as WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { setAddress } from "@/tests/address-search-params";
 
@@ -225,8 +226,9 @@ describe("the board on the web (#8869)", () => {
 
   it("offers the first one to a board with none, and nothing to sort", async () => {
     draw(board({ suggestions: [] }));
+    await screen.findByText(EMPTY_PLACES.suggestions.line);
     await userEvent.click(
-      await screen.findByRole("button", { name: WORDS.first }),
+      screen.getByRole("button", { name: EMPTY_PLACES.suggestions.add }),
     );
     expect(param("panel")).toBe("new");
   });

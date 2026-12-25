@@ -125,7 +125,11 @@ export function ResourcesScreen({
     `resources:${placeAddress}:minutes`,
     "all",
   );
-  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+  const {
+    list: minutesList,
+    reads: minutesReads,
+    reread: rereadMinutes,
+  } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -167,7 +171,7 @@ export function ResourcesScreen({
       />
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
+    body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
     const list =
       minutesList && place && isMinutesPlace(place) && !selecting ? (
@@ -183,6 +187,7 @@ export function ResourcesScreen({
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reads={minutesReads}
             reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");
@@ -198,6 +203,7 @@ export function ResourcesScreen({
           query={query}
           menu={menu}
           now={now}
+          onClear={() => setTyped("")}
         />
       ) : place ? (
         <ResourcesPlaceList

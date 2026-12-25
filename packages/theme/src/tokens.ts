@@ -697,6 +697,17 @@ export const size = {
    * enough for a phone across a table to read.
    */
   qrCode: 264,
+  /**
+   * An empty place's picture (`EmptyPlace`, #9088), as wide as it draws where
+   * there is room: on a web page, on a phone's screen, and in one row of a
+   * list on each. Its height is `ART_HEIGHT` / `ART_WIDTH` of that.
+   */
+  emptyArt: 300,
+  emptyArtPhone: 264,
+  emptyArtRow: 104,
+  emptyArtRowPhone: 84,
+  /** The least its words keep beside it in a row: one long word. */
+  emptyLine: 80,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -1392,6 +1403,20 @@ export const curve = {
 export type CurveToken = keyof typeof curve;
 
 /**
+ * How the missing piece of an empty place's picture arrives (`EmptyPlace`,
+ * #9088): over the signature beat on the `pop` curve. Each picture does it
+ * once while the app is open, then it is a still picture.
+ */
+export const emptyPiece = {
+  /** How far above its place it starts, in px on web, points on the phone. */
+  rise: space[6],
+  /** How much of its size it starts at. */
+  from: 0.7,
+  /** How long after the screen opens it starts, in ms. */
+  wait: 250,
+} as const;
+
+/**
  * Waits that are not motion: how long something stays, or how long the app
  * holds off before it acts. In ms, one value for both apps (#6685).
  */
@@ -1691,6 +1716,7 @@ export const tokens = {
   float,
   scrollbar,
   typingDots,
+  emptyPiece,
 } as const;
 
 export type Tokens = typeof tokens;

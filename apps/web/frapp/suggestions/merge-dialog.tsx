@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import {
-  suggestionByline,
-  suggestionsEmptyLine,
-} from "@repo/hooks/suggestions-board";
+import { suggestionByline } from "@repo/hooks/suggestions-board";
 import { useSuggestionBoard } from "@repo/hooks/use-suggestions";
 import {
   SUGGESTION_WORDS as WORDS,
+  nothingMatchesLine,
   type SuggestionCard,
 } from "@repo/validation";
 import { Dialog, DialogCancel } from "../ui/dialog";
@@ -63,7 +61,9 @@ export function MergeDialog({
               </Group>
             </Skeleton>
           ) : others.length === 0 ? (
-            <EmptyLine>{suggestionsEmptyLine("top", board.query)}</EmptyLine>
+            <EmptyLine>
+              {board.query ? nothingMatchesLine(board.query) : WORDS.none}
+            </EmptyLine>
           ) : (
             <Group>
               {others.map((card) => (
