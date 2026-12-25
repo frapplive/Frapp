@@ -53,7 +53,7 @@ describe("the wall", () => {
         draw(PhoneDay, wallDayStates[state]!.props),
         "digits",
       );
-    expect(digits("today, and picked").color).toBe(paper.stampRust);
+    expect(digits("today, and picked").color).toBe(paper.inkRust);
     expect(digits("in the week before the month").color).toBe(paper.inkMuted);
     expect(digits("nothing on it").color).toBe(paper.ink);
   });

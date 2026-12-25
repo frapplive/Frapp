@@ -1,5 +1,4 @@
 import { tokenName } from "@repo/theme/frapp-css";
-import { turn } from "@repo/theme/paper";
 import { partClass, pickClass } from "./class-name";
 import {
   kindOf,
@@ -39,7 +38,6 @@ const DECLARE: {
   justifyContent: (value) => `justify-content: ${value}`,
   gap: (value) => `gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
-  raise: (value) => `margin-top: calc(-1 * ${space(value)})`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingBottom: (value) => `padding-bottom: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
@@ -55,7 +53,7 @@ const DECLARE: {
   stroke: (value) => `stroke: ${colour(value)}`,
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
-  borderWidth: (value) => `border-width: ${value === "ink" ? "2px" : "1px"}`,
+  borderWidth: () => "border-width: 1px",
   borderLeftWidth: () => "border-left-width: 1px",
   borderRightWidth: () => "border-right-width: 1px",
   borderBottomWidth: () => "border-bottom-width: 1px",
@@ -68,7 +66,6 @@ const DECLARE: {
     `border-top-right-radius: ${token("radius", value)}`,
   borderBottomRightRadius: (value) =>
     `border-bottom-right-radius: ${token("radius", value)}`,
-  rotate: (value) => `transform: rotate(${turn[value]}deg)`,
   shadow: (value) => `box-shadow: ${token("shadow", value)}`,
   opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,

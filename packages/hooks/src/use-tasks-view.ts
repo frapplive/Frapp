@@ -41,12 +41,12 @@ export function tasksEmptyPlace(
 }
 
 /**
- * What a section of the Tasks page is drawn as: clipped notes, a page of the
- * yellow pad, flyers to tear a tab off, or rows.
+ * What a section of the Tasks page is drawn as: notes, a page of the
+ * yellow pad, offers to claim, or rows.
  */
 export type TaskBlock = {
   key: string;
-  look: "notes" | "pad" | "flyers" | "rows";
+  look: "notes" | "pad" | "offers" | "rows";
   /** Each with its place in the view, for a tick to hold (`TickPlace`). */
   sections: { section: TaskViewSection; at: number }[];
 };
@@ -54,7 +54,7 @@ export type TaskBlock = {
 /** Read from the key, which a section a tick emptied still has. */
 function lookOf(key: string): TaskBlock["look"] {
   if (key === "waiting") return "notes";
-  if (key === "up-for-grabs") return "flyers";
+  if (key === "up-for-grabs") return "offers";
   const mine = key.startsWith("mine:") || key === "handed-in" || key === "done";
   return mine ? "pad" : "rows";
 }
@@ -64,7 +64,7 @@ const ASIDE = new Set(["up-for-grabs", "suggested", "last-year"]);
 
 /**
  * The Tasks page as it is drawn (#9143): what waits on you as notes, your own
- * on one pad with a heading for each day, what anyone may take as flyers, and
+ * on one pad with a heading for each day, what anyone may take as offers, and
  * other people's as rows. `main` is never empty while there is anything.
  */
 export function taskBlocks(sections: readonly TaskViewSection[]): {

@@ -192,7 +192,7 @@ export function homeEventTicket(row: HomeEventRow) {
     place: said(council && (council.mark_text || council.name), row.place),
     picture,
     color,
-    stamp: row.marked
+    label: row.marked
       ? ({ word: CHANNELS_HOME_WORDS.checkedIn, ink: "good" } as const)
       : undefined,
   } as const;

@@ -28,22 +28,22 @@ export const paper = {
   margin: "#dba176",
   /** The ring drawn by hand round the day picked. */
   ring: "#c4553a",
-  /** The back of each, where a corner is folded over. */
-  sheetFold: "#cdc3b1",
-  yellowFold: "#d3b562",
-  peachFold: "#d49b7f",
-  /** A paper clip's wire. */
-  wire: "#87868f",
+  /** The thread a pad's band is sewn with, and the line of a pad picked. */
+  thread: "#cdc3b1",
+  yellowPicked: "#d3b562",
+  /** What a small label on a sheet is filled with, and one on dark paper. */
+  label: "rgba(28, 27, 33, 0.08)",
+  labelNight: "rgba(0, 0, 0, 0.28)",
   /** Words on a sheet or on a bright color, and the quieter ones on a sheet. */
   ink: INK,
   inkMuted: "#4a4853",
   /** Words on dark paper. */
   inkLight: INK_LIGHT,
-  /** What a stamp is inked in: on a sheet, and on dark paper. */
-  stampRust: "#8f2f1a",
-  stampGreen: "#24693d",
-  stampRustLight: "#ffe2d5",
-  stampGreenLight: "#bdf3d0",
+  /** Words that say it went well or badly: on a sheet, and on dark paper. */
+  inkRust: "#8f2f1a",
+  inkGreen: "#1f5f38",
+  inkRustLight: "#ffe2d5",
+  inkGreenLight: "#bdf3d0",
 } as const;
 
 /** What a sheet can be cut from: each is lit from one side (`<name>End`). */
@@ -99,15 +99,3 @@ export const dot = {
   teal: dotOf(eventTypeColor.teal),
   green: dotOf(eventTypeColor.green),
 } as const satisfies Record<TicketColour, string>;
-
-/** How far a thing laid by hand is turned, in degrees. */
-export const turn = {
-  stamp: -4,
-  picture: -3,
-  /** Two notes side by side, and the clip on one. */
-  left: -1.2,
-  right: 1,
-  clip: 6,
-  /** The word on a tab to tear off, read down it. */
-  tab: 90,
-} as const;

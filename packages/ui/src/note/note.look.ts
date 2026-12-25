@@ -1,17 +1,17 @@
 import { look } from "../look/look";
 
 /**
- * Something that waits on somebody, as a note on a slip of paper: a corner
- * folded over, a box to tick or a paper clip, what it is, and when. Two stand
- * side by side as squares, one alone is a strip, and the web's sidebar has a
- * small one.
+ * Something that waits on somebody, or that anyone may take, as a note on a
+ * slip of paper: a box to tick or what kind of thing it is, what it is, and
+ * when. Two stand side by side as squares, one alone is a strip, and the web's
+ * sidebar has a small one.
  */
 export const noteLook = look({
   name: "note",
   variants: {
     size: ["strip", "square", "small"],
     paper: ["sheet", "yellow", "peach"],
-    lean: ["left", "right"],
+    foot: ["open", "held"],
     line: ["late"],
     state: ["done"],
   },
@@ -26,10 +26,7 @@ export const noteLook = look({
         paddingVertical: 3,
         paddingLeft: 3.5,
         paddingRight: 4,
-        borderTopLeftRadius: "bar",
-        borderBottomLeftRadius: "bar",
-        borderTopRightRadius: "bar",
-        borderBottomRightRadius: "pane",
+        borderRadius: "group",
         shadow: "paper",
       },
       when: {
@@ -50,7 +47,7 @@ export const noteLook = look({
             paddingVertical: 2,
             paddingLeft: 2.5,
             paddingRight: 3,
-            borderBottomRightRadius: "group",
+            borderRadius: "control",
           },
         },
         paper: {
@@ -58,14 +55,29 @@ export const noteLook = look({
           yellow: { paper: "yellow" },
           peach: { paper: "peach" },
         },
-        lean: { left: { rotate: "left" }, right: { rotate: "right" } },
+        // A button along its foot has the whole width under the words, as far
+        // in from each edge, where a caller lays its own press over it.
+        foot: {
+          open: {
+            flexDirection: "column",
+            alignItems: "flex-start",
+            paddingVertical: 3.5,
+            paddingRight: 3.5,
+          },
+          held: {
+            flexDirection: "column",
+            alignItems: "flex-start",
+            paddingVertical: 3.5,
+            paddingRight: 3.5,
+          },
+        },
       },
     },
     lead: {
       base: {
         alignItems: "center",
         justifyContent: "center",
-        color: "paper.stampRust",
+        color: "paper.inkRust",
       },
       // The box's width, so the words of a column of notes line up.
       when: { size: { small: { width: 5 } } },
@@ -74,6 +86,8 @@ export const noteLook = look({
       base: { width: "full" },
       when: {
         size: { strip: { flex: 1 }, small: { flex: 1 } },
+        // It pushes the button to the foot, level with the one beside it.
+        foot: { open: { flexGrow: 1 }, held: { flexGrow: 1 } },
         state: { done: { opacity: "over" } },
       },
     },
@@ -85,35 +99,23 @@ export const noteLook = look({
       base: { text: "label", color: "paper.inkMuted", marginTop: 0.5 },
       when: {
         size: { small: { text: "meta", marginTop: 0 } },
-        line: { late: { color: "paper.stampRust", textWeight: "bold" } },
+        line: { late: { color: "paper.inkRust", textWeight: "bold" } },
       },
     },
-    fold: {
-      base: { position: "absolute", right: 0, bottom: 0, width: 5, height: 5 },
-      when: { size: { small: { width: 3, height: 3 } } },
-    },
-    foldFace: {
-      base: { fill: "paper.sheetFold" },
-      when: {
-        paper: {
-          sheet: { fill: "paper.sheetFold" },
-          yellow: { fill: "paper.yellowFold" },
-          peach: { fill: "paper.peachFold" },
-        },
-      },
-    },
-    clip: {
+    take: {
       base: {
-        position: "absolute",
-        top: 0,
-        right: 5,
-        raise: 2,
-        width: 4,
-        height: 8,
-        rotate: "clip",
+        width: "full",
+        alignItems: "center",
+        justifyContent: "center",
+        height: 10,
+        borderRadius: "control",
+        backgroundColor: "paper.ink",
       },
+      when: { foot: { held: { opacity: "disabled" } } },
     },
-    clipWire: { base: { stroke: "paper.wire" } },
+    takeWord: {
+      base: { text: "label", textWeight: "bold", color: "paper.inkLight" },
+    },
   },
 });
 export type NoteLook = typeof noteLook;
