@@ -1,7 +1,9 @@
 import { PRICE_DETAIL, PRICE_HEADING } from "../../lib/site";
+import { ChapterSign } from "../building/chapter-sign";
 import { Lawn } from "../building/lawn";
 import { LitOnceSeen } from "../building/room";
 import words from "../building/words.module.css";
+import { ShareButton } from "../site/share-button";
 import { WashField } from "../site/wash-field";
 import { CampusBuilding } from "./campus-building";
 import styles from "./ending.module.css";
@@ -21,7 +23,9 @@ export function Ending({ startUrl }: { startUrl: string }) {
       <LitOnceSeen className={styles.building}>
         <CampusBuilding />
       </LitOnceSeen>
-      <Lawn startUrl={startUrl} />
+      <Lawn sign={<ChapterSign startUrl={startUrl} />}>
+        <ShareButton surface="cta-band" />
+      </Lawn>
     </section>
   );
 }

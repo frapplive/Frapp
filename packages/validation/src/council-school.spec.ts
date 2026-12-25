@@ -4,6 +4,7 @@ import {
   SCHOOL_PIECES,
   SCHOOL_PIECES_START,
   schoolPageFor,
+  schoolPieceGroups,
   schoolPieces,
   schoolPiecesLine,
   schoolPiecesSentence,
@@ -67,6 +68,31 @@ describe("schoolPieces", () => {
       "You can see numbers, names and who joined.",
     );
     expect(schoolPiecesSentence(["numbers"])).toBe("You can see numbers.");
+  });
+});
+
+describe("schoolPieceGroups", () => {
+  it("has a tick for every piece, and marks the columns of a list", () => {
+    const groups = schoolPieceGroups(true);
+    expect(groups.map((group) => group.title)).toEqual([
+      "Recruitment",
+      "Council",
+    ]);
+    const ticks = groups.flatMap((group) => group.pieces);
+    expect(ticks.map((tick) => tick.piece).sort()).toEqual(
+      [...SCHOOL_PIECES].sort(),
+    );
+    expect(
+      ticks.filter((tick) => tick.column).map((tick) => tick.piece),
+    ).toEqual(["emails", "phones", "joined", "picks", "chapter_numbers"]);
+  });
+  it("leaves recruitment out for a council that doesn't run it", () => {
+    expect(
+      schoolPieceGroups(false).map((group) => [
+        group.title,
+        group.pieces.map((tick) => tick.piece),
+      ]),
+    ).toEqual([["Council", ["chapters", "officers"]]]);
   });
 });
 

@@ -359,11 +359,10 @@ test("an uncommitted sensitive edit makes sensitive true while the tree is dirty
   assert.equal(resolveScope({ cwd: r.dir }).sensitive, true);
 });
 
-test("touchesSensitive covers the API, migrations, console server, validation, CI and secrets tooling", () => {
+test("touchesSensitive covers the API, migrations, validation, CI and secrets tooling", () => {
   for (const file of [
     "apps/api/src/main.ts",
     "supabase/migrations/20261216_x.sql",
-    "apps/console/src/agent-mcp.ts",
     "packages/validation/src/limits.ts",
     ".github/workflows/ci.yml",
     ".github/actions/infisical-secrets/action.yml",
@@ -375,7 +374,7 @@ test("touchesSensitive covers the API, migrations, console server, validation, C
     "apps/web/lib/assert-production-public-env.js",
     "apps/web/app/api/health/route.ts",
   ]) assert.equal(touchesSensitive(file), true, file);
-  for (const file of ["apps/console/web/src/work.tsx", "apps/web/frapp/tasks/task-page.tsx", "apps/mobile/frapp/chat/composer.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "apps/api/src/a.spec.ts"])
+  for (const file of ["apps/web/frapp/tasks/task-page.tsx", "apps/mobile/frapp/chat/composer.tsx", "apps/api/README.md", "docs/ci-cd/quality-gates.md", "apps/api/src/a.spec.ts"])
     assert.equal(touchesSensitive(file), false, file);
 });
 
@@ -383,14 +382,12 @@ test("touchesUi covers the apps' screens and the packages that shape them", () =
   for (const file of [
     "apps/web/frapp/tasks/task-page.tsx",
     "apps/landing/app/page.tsx",
-    "apps/console/web/src/work.tsx",
     "packages/hooks/src/task-page.ts",
     "packages/chat-core/src/plus-menu.ts",
     "packages/theme/src/tokens.ts",
   ]) assert.equal(touchesUi(file), true, file);
   for (const file of [
     "apps/api/src/main.ts",
-    "apps/console/src/agent-mcp.ts",
     "packages/validation/src/limits.ts",
     "apps/web/tests/visual/routes.ts",
     "packages/hooks/src/__tests__/x.ts",

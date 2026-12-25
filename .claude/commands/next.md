@@ -37,14 +37,6 @@ your last action before responding. The Exits table lists every run-ending situa
 there, the run isn't ending. An issue left silently In Progress is blocked for every other session
 until its lease expires.
 
-**Check in with the console where the session has it.** When the session's tools include the Frapp
-console's `check_in` ([`AGENTS.md` § Work tracking](../../AGENTS.md#work-tracking)), call it once
-the claim is verified (`working`, with the issue, the branch and this session's link), when the PR
-opens (`waiting_for_review`), and when the run ends or releases (`done`, or `blocked`). A batch
-checks in on the member it is building. It tells the owner's Agents page what this session is on
-and holds nothing: the claim is still the comment, and every Phase 0 write still goes through the
-GitHub tools.
-
 **One coherent unit per invocation.** One branch, one coherent, revertible PR; what varies is how
 many issues it closes. Batch only when every member independently clears §0.2, would be a
 shippable PR by itself, and the set reads as one change: same root cause, same subsystem, or
@@ -288,7 +280,7 @@ labels alone (the winner wants `in-progress` on), skip that issue for this run, 
 for the next candidate of your lane walk.
 
 **0.7 — Sweep leaked claims (after your own claim is verified).** Over `in-progress` issues only;
-`in-review` is never swept.
+the weekly Board Sweep returns a stale `in-review` one.
 
 - Live claim: leave it alone.
 - A `routine-state` or `incident` issue is never reclaimed or stale-flagged, because it is never
@@ -497,7 +489,7 @@ Release every `Part of` member now, at PR open, not after the merge:
 - While the PR is open, §0.2 condition 4 keeps other sessions off the issue. Once it merges, the
   same condition lets the next slice be claimed. Nothing waits on a session being alive at merge.
 - Waiting doesn't work. Sessions stop at merge-ready and Paul merges later, so a post-merge step
-  runs in no session, and nothing sweeps `in-review`. A `Part of` parent left `in-review`, or left
+  runs in no session, and only the weekly Board Sweep looks at `in-review`. A `Part of` parent left `in-review`, or left
   under a claim that only a prose "back to Backlog" note ended, drops out of the backlog (#2663).
 
 Babysit the PR to merge-ready per [`AGENTS.md`](../../AGENTS.md) § Autonomous PR lifecycle. On merge, GitHub closes

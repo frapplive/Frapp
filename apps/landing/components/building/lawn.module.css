@@ -7,11 +7,13 @@
   background: linear-gradient(var(--grass), var(--ground));
   box-shadow: 0 -1px 0 var(--grass-edge);
 }
-.share {
+.buttons {
   position: relative;
   z-index: 4;
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
+  gap: 12px;
   margin-top: 24px;
 }
 .end {
@@ -29,7 +31,7 @@
   .lawn {
     padding: 0 16px 46px;
   }
-  .share button {
+  .buttons > * {
     width: 100%;
     max-width: 400px;
   }

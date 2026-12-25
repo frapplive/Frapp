@@ -40,7 +40,7 @@ const running = (command, [name, value] = []) =>
     return same && (name === undefined || step.stepEnv.get(name) === value);
   });
 
-const PATHS = ["pglite", "console", "deps", "web", "landing", "mobile", "api"];
+const PATHS = ["pglite", "deps", "web", "landing", "mobile", "api"];
 const context = (event, matching, { failed = false, docsOnly = false } = {}) => ({
   cancelled: false,
   github: { event_name: event },

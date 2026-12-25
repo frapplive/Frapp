@@ -8,7 +8,7 @@ What happened in Frapp's API and apps, as rows in BigQuery that never say who: a
 | `load.sql` | Adds what arrived since the last run, up to 14 days back, without the setup proof's test lines |
 | `forget.sql` | Deletes the rows with the code of anyone who deleted their account, before anything is counted |
 | `nights.sql` | Keeps the nights of the nightly count that arrived whole, for the answers about chapters |
-| `answers/*.sql` | One question each: `answers/pulse.sql` makes the table `answers.pulse`. The console reads only these tables |
+| `answers/*.sql` | One question each: `answers/pulse.sql` makes the table `answers.pulse`. A person reads only these tables |
 | `check/*.sql` | Proves the others on made-up records. Every deploy of a change starts with it |
 
 ## Adding to it

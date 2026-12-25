@@ -1,0 +1,33 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/** The pages' phone layout, where everything sits closer together. */
+export const NARROW = "(max-width: 899px)";
+
+/**
+ * What `measure` reads off an element on the page, read again whenever its size
+ * changes and once the font is in. `before` stands until the first reading, and
+ * a `null` reading keeps the last one. `measure` has to be the same function on
+ * every render.
+ */
+export function useMeasured<E extends Element, T>(
+  ref: React.RefObject<E | null>,
+  measure: (el: E) => T | null,
+  before: T,
+): T {
+  const [measured, setMeasured] = useState(before);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !("ResizeObserver" in window)) return;
+    const read = () => {
+      const next = measure(el);
+      if (next !== null) setMeasured(next);
+    };
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    document.fonts?.ready.then(read);
+    return () => observer.disconnect();
+  }, [ref, measure]);
+  return measured;
+}

@@ -15,6 +15,7 @@ import { ReleaseNoteChangeCard } from "../components/changelog/release-note-chan
 import { COMPARE_PAGES } from "../components/compare/compare-page";
 import { landingAuthUrls } from "../lib/auth-urls";
 import {
+  COUNCIL_PRICE_LINE,
   FEATURES,
   HOME_DESCRIPTION,
   PRICE_LINE,
@@ -33,6 +34,7 @@ import CompareDiscordPage, {
 import CompareGroupMePage, {
   metadata as groupmeMetadata,
 } from "./compare/groupme/page";
+import CouncilsPage, { metadata as councilsMetadata } from "./councils/page";
 import DocumentsPage, { metadata as documentsMetadata } from "./documents/page";
 import EventsPage, { metadata as eventsMetadata } from "./events/page";
 import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
@@ -83,6 +85,7 @@ const PAGES: [string, string, Metadata | null][] = [
   ["/documents", render(DocumentsPage), documentsMetadata],
   ["/ask", render(AskPage), askMetadata],
   ["/pricing", render(PricingPage), pricingMetadata],
+  ["/councils", render(CouncilsPage), councilsMetadata],
   ["/chapters", render(ChaptersPage), chaptersMetadata],
   ["/apps", render(AppsPage), appsMetadata],
   ["/about", render(AboutPage), aboutMetadata],
@@ -119,6 +122,12 @@ const FOOTER_ONLY = new Set([
   "(not found)",
 ]);
 
+/** What a page is for starting: a council on Councils, a chapter anywhere else. */
+const startOf = (route: string) => {
+  const { startUrl, startCouncilUrl } = landingAuthUrls();
+  return route === "/councils" ? startCouncilUrl : startUrl;
+};
+
 const page = (route: string) => PAGES.find(([r]) => r === route)![1];
 
 describe("every page", () => {
@@ -138,28 +147,30 @@ describe("every page", () => {
   });
 
   it.each(PAGES)(
-    "%s opens sign-up to anyone: its main button starts a chapter (#8871)",
+    "%s opens sign-up to anyone: its main button starts a chapter, or a council on Councils (#8871)",
     (route, html) => {
-      expect(html).toContain(`href="${landingAuthUrls().startUrl}"`);
+      expect(html).toContain(`href="${startOf(route)}"`);
       // The privacy policy still says what happens to an email already on it.
       if (route !== "/privacy") expect(text(html)).not.toMatch(/wait ?list/i);
     },
   );
 
   it.each(PAGES)(
-    "%s sends every way to start a chapter to the web app",
+    "%s sends every way to start to the one place in the web app",
     (route, html) => {
-      const { startUrl } = landingAuthUrls();
+      const startUrl = startOf(route);
       const starts = [
         ...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g),
       ]
-        .filter(([, , label]) => /^set (it )?up\b/i.test(text(label!).trim()))
+        .filter(([, , label]) =>
+          /^(set (it )?up|start)\b/i.test(text(label!).trim()),
+        )
         .map(([, href]) => href);
       expect(starts.length).toBeGreaterThan(0);
       expect(new Set(starts)).toEqual(new Set([startUrl]));
       const forms = [...html.matchAll(/<form[^>]*action="([^"]*)"/g)];
       expect(forms.map(([, action]) => action)).toEqual(
-        FOOTER_ONLY.has(route) ? [] : [startUrl],
+        FOOTER_ONLY.has(route) || route === "/councils" ? [] : [startUrl],
       );
     },
   );
@@ -186,7 +197,9 @@ describe("every page", () => {
   it("states the price as one sentence, with what comes after free in it", () => {
     for (const [route, html] of PAGES) {
       if (!FOOTER_ONLY.has(route))
-        expect(text(html), route).toContain(PRICE_LINE);
+        expect(text(html), route).toContain(
+          route === "/councils" ? COUNCIL_PRICE_LINE : PRICE_LINE,
+        );
       expect(text(html), route).not.toMatch(/first semester free/i);
     }
   });
@@ -241,6 +254,32 @@ describe("/pricing", () => {
     expect(text(body)).toContain(
       "You keep chat, and everything else is read only.",
     );
+  });
+});
+
+describe("/councils", () => {
+  const html = page("/councils");
+  const shown = text(html);
+
+  // Paul, 2026-12-24: "Put the pricing model somewhere besides the top."
+  it("gives the price once, after everything it shows", () => {
+    expect(shown.match(/\$/g)).toHaveLength(2);
+    expect(shown.indexOf(COUNCIL_PRICE_LINE)).toBeGreaterThan(
+      shown.indexOf("You pick what the school sees"),
+    );
+  });
+
+  it("never says Frapp handles bids, and names no kind of council work Frapp doesn't do", () => {
+    expect(shown).not.toMatch(/\bbids?\b/i);
+    expect(shown).not.toMatch(/\b(single sign-on|SSO|matching)\b/i);
+  });
+
+  it("starts with numbers shared with the school, and nobody's name", () => {
+    const window = html.slice(
+      html.indexOf('aria-label="What the school sees"'),
+    );
+    expect(text(window)).toContain("214 signed up");
+    expect(text(window)).not.toContain("Owen Nguyen");
   });
 });
 

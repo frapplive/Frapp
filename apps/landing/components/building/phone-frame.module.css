@@ -1,0 +1,51 @@
+.phone {
+  position: relative;
+  flex: none;
+  height: var(--phone-height);
+  aspect-ratio: 402 / 874;
+  border-radius: calc(var(--phone-height) * 0.072);
+  background: var(--color-ground);
+  box-shadow:
+    0 0 0 1px #3a3941,
+    0 0 0 9px #08080a,
+    0 0 0 10px var(--phone-edge, #35343b),
+    var(--phone-shadow, 0 40px 90px rgba(0, 0, 0, 0.6));
+  container-type: inline-size;
+}
+.screen {
+  --pt: calc(100cqw / 402);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.island {
+  position: absolute;
+  top: calc(12 * var(--pt));
+  left: calc(50% - 61 * var(--pt));
+  z-index: 3;
+  width: calc(122 * var(--pt));
+  height: calc(35 * var(--pt));
+  border-radius: 99px;
+  background: #000;
+}
+.time {
+  position: absolute;
+  top: calc(19 * var(--pt));
+  left: calc(46 * var(--pt));
+  z-index: 3;
+  font-weight: 600;
+  font-size: calc(16.5 * var(--pt));
+  line-height: 1.2;
+}
+.status {
+  position: absolute;
+  top: calc(23 * var(--pt));
+  right: calc(30 * var(--pt));
+  z-index: 3;
+  width: calc(76 * var(--pt));
+}
+.picture {
+  width: 100%;
+  margin-top: calc(54 * var(--pt));
+}

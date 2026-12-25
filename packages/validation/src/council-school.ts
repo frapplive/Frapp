@@ -96,6 +96,45 @@ export function toggleSchoolPiece(
   return schoolPieces([...ticked, piece, ...(list ? [list] : [])]);
 }
 
+export type PieceTick = {
+  piece: SchoolPiece;
+  label: string;
+  /** Indented under the list it is a column of. */
+  column: boolean;
+};
+
+const tick = (piece: SchoolPiece, label: string): PieceTick => ({
+  piece,
+  label,
+  column: schoolPieceList(piece) !== null,
+});
+
+const RECRUITMENT_TICKS: readonly PieceTick[] = [
+  tick("numbers", "Sign-up numbers"),
+  tick("names", "Candidates' names and class"),
+  tick("emails", "School emails"),
+  tick("phones", "Phone numbers"),
+  tick("joined", "Which chapter each one joined"),
+  tick("picks", "Forms and chapters picked"),
+];
+
+/** The ticks in the order they are drawn, for a council that recruits or not. */
+export function schoolPieceGroups(
+  recruits: boolean,
+): { title: string; pieces: readonly PieceTick[] }[] {
+  const council = {
+    title: "Council",
+    pieces: [
+      tick("chapters", "Chapters"),
+      ...(recruits ? [tick("chapter_numbers", "Numbers by chapter")] : []),
+      tick("officers", "Council officers"),
+    ],
+  };
+  return recruits
+    ? [{ title: "Recruitment", pieces: RECRUITMENT_TICKS }, council]
+    : [council];
+}
+
 const PIECE_WORDS: Readonly<Record<SchoolPiece, string>> = {
   numbers: "numbers",
   chapter_numbers: "numbers",

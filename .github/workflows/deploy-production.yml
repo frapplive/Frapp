@@ -781,7 +781,7 @@ jobs:
     if: ${{ needs.mobile-plan.result == 'success' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'all') }}
     runs-on: ubuntu-latest
     # `deployment: false`: the environment's secrets, but no deployment record,
-    # which Console Health would read as the commit production runs.
+    # which would read as a release.
     environment:
       name: production
       deployment: false

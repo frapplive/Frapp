@@ -340,10 +340,10 @@ test("--staged exits 2 when a staged file also has unstaged edits (both directio
 test("files matching .prettierignore are skipped and not reported", { skip: PRETTIER_SKIP }, () => {
   const repo = makeTempRepo();
   try {
-    repo.write(".prettierignore", "apps/console/\npackages/api-sdk/src/types.ts\n");
+    repo.write(".prettierignore", "apps/desktop/\npackages/api-sdk/src/types.ts\n");
     const base = repo.commitAll("initial");
 
-    repo.write("apps/console/index.ts", "export const wide={a:1,b:2,c:3}\n");
+    repo.write("apps/desktop/index.ts", "export const wide={a:1,b:2,c:3}\n");
     repo.write("packages/api-sdk/src/types.ts", "export type T={a:string}\n");
     const head = repo.commitAll("ignored unformatted files");
 

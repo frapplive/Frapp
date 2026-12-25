@@ -36,7 +36,7 @@ Take the most specific row that matches. Inside its folder a topic is one file, 
 | How to contribute: branches, commits, pull requests, merge checks | root `CONTRIBUTING.md` |
 | Documentation conventions and internal reference that is not a runbook | `docs/internal/` |
 | CI / agent infra / automations | `docs/ci-cd/` — wake/babysit facts: [`pr-babysitting.md`](../ci-cd/pr-babysitting.md); Dependabot facts: [`dependency-updates.md`](../ci-cd/dependency-updates.md) |
-| Runbooks (deploys, database, backups, incidents, branch protection), security notes, phone testing, the console's guide, research and plans that aren't built | The private repository `frapplive/frapp-internal`. Name a page there as `frapp-internal/<page>.mdx`, as a plain path and not a link. Never copy its text here |
+| Runbooks (deploys, database, backups, incidents, branch protection), security notes, phone testing, research and plans that aren't built | The private repository `frapplive/frapp-internal`. Name a page there as `frapp-internal/<page>.mdx`, as a plain path and not a link. Never copy its text here |
 | Env reference / secrets / local-dev / cloud sandbox / agent credentials | `docs/internal/environment/` |
 | Performance measurements the code cannot carry (benchmarks, ceilings and why), one file per service; an optimization the code and its specs already show gets a code comment, not a note | `docs/performance/` |
 | Data-layer hook conventions (query keys, chapter scope, optimistic mutations) | `docs/hooks/` |
