@@ -15,9 +15,8 @@ import { SchoolScreen, type Space } from "./school-screen";
 function measure(screen: HTMLElement): Space {
   if (window.matchMedia(NARROW).matches) return "phone";
   const width = screen.clientWidth;
-  if (width > 700) return "widest";
   if (width > 640) return "wide";
-  return width < 560 ? "tight" : "snug";
+  return width < 504 ? "tight" : "snug";
 }
 
 /** The council's office: what it has ticked to share, and the school's window with exactly that in it. */
@@ -25,16 +24,16 @@ export function SchoolRoom() {
   const [shared, setShared] = useState(TO_START);
   const ticks = useRef<HTMLDivElement>(null);
   const screen = useRef<HTMLDivElement>(null);
-  const space = useMeasured<HTMLDivElement, Space>(screen, measure, "widest");
+  const space = useMeasured<HTMLDivElement, Space>(screen, measure, "wide");
   useEffect(() => {
     // The boxes work before this script does, so some may already have changed.
     const boxes = [...ticks.current!.querySelectorAll("input")];
     setShared((before) =>
-      TICKS.flatMap((group) => group.ticks).reduce(
-        (now, { part }, i) =>
-          boxes[i]!.checked === before.parts.has(part)
+      TICKS.flatMap((group) => group.pieces).reduce(
+        (now, { piece }, i) =>
+          boxes[i]!.checked === before.pieces.includes(piece)
             ? now
-            : tick(now, part, boxes[i]!.checked),
+            : tick(now, piece, boxes[i]!.checked),
         before,
       ),
     );
@@ -51,17 +50,20 @@ export function SchoolRoom() {
               role="group"
               aria-labelledby="school-title"
             >
-              {TICKS.map(({ title, ticks: group }) => (
+              {TICKS.map(({ title, pieces }) => (
                 <fieldset key={title}>
                   <legend>{title}</legend>
-                  {group.map(({ part, label, under }) => (
-                    <label key={part} className={under && styles.under}>
+                  {pieces.map(({ piece, label, column }) => (
+                    <label
+                      key={piece}
+                      className={column ? styles.under : undefined}
+                    >
                       <input
                         type="checkbox"
-                        checked={shared.parts.has(part)}
+                        checked={shared.pieces.includes(piece)}
                         onChange={(event) => {
                           captureLandingCta("pick-shared", "page");
-                          setShared(tick(shared, part, event.target.checked));
+                          setShared(tick(shared, piece, event.target.checked));
                         }}
                       />
                       <span className={styles.box}>

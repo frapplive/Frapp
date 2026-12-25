@@ -70,18 +70,20 @@ export function PhoneFrame({
 
 /** The same iPhone with a picture of a screen under its status bar. */
 export function PhonePicture({
+  time,
   picture,
   label,
   className,
   "data-pipe": pipe,
 }: {
+  time: string;
   picture: StaticImageData;
   label: string;
   className?: string;
   "data-pipe"?: string;
 }) {
   return (
-    <PhoneFrame time="9:41" label={label} className={className}>
+    <PhoneFrame time={time} label={label} className={className}>
       <Image
         className={styles.picture}
         src={picture}

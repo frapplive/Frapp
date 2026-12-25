@@ -38,7 +38,7 @@ function measure(scene: HTMLElement): Pipe[] | null {
     if (i === 0) {
       // The first is beside the form, so its pipe comes in from the side.
       const end = [card.left - left, card.bottom - top - 26] as const;
-      const across = end[0] - 28;
+      const across = Math.max(end[0] - 28, (x + end[0]) / 2);
       const bend = end[1] > y ? 10 : -10;
       return {
         path: `M${x} ${y}H${across - 10}Q${across} ${y} ${across} ${y + bend}V${end[1] - bend}Q${across} ${end[1]} ${across + 10} ${end[1]}H${end[0]}`,

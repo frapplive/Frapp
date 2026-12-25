@@ -30,15 +30,15 @@ export const HOME_DESCRIPTION =
   "Frapp is the chapter app for fraternities and sororities: channels and direct messages, and what gets said there turns into events, attendance, tasks, minutes and answers.";
 
 /*
- * The price (Paul, 2026-12-22, and the year's on 2026-12-23), written once:
- * every page that states it reads it from here. "Free" and what comes after it always go in one sentence, so
- * nobody reads the first half alone.
+ * The price (Paul, 2026-12-22, and the year's on 2026-12-23), in the app's own
+ * amounts: every page that states it reads it from here. "Free" and what comes
+ * after it always go in one sentence, so nobody reads the first half alone.
  */
-export const MONTHLY_DOLLARS = 39;
-export const PRICE = `$${MONTHLY_DOLLARS}`;
+export const MONTHLY_CENTS = BILLING_PLANS.pro.prices.month.cents;
+export const PRICE = planPrice("pro", "month");
 export const MONTHLY_PRICE = `${PRICE} a month`;
 /** A year costs what ten months do, and covers all twelve. */
-export const YEARLY_PRICE = `$${MONTHLY_DOLLARS * 10}`;
+export const YEARLY_PRICE = planPrice("pro", "year");
 export const FREE_UNTIL = "August 31, 2027";
 export const PRICE_LINE = `The first ${FOUNDING_CHAPTER_COUNT} chapters are free until ${FREE_UNTIL}, then it's ${MONTHLY_PRICE}`;
 /** The same sentence as a heading, with its date kept on one line. */
@@ -48,7 +48,7 @@ export const PRICE_HEADING = PRICE_LINE.replace(
 );
 export const PRICE_DETAIL = `The ${PRICE} covers everybody in your chapter, with Frapp Intelligence included, and ${YEARLY_PRICE} pays for the whole year. You don't need a card to start, so you can set it up tonight by yourself and invite your exec board when you like how it looks.`;
 
-/** What a council that runs recruitment pays; the amounts are the app's own. */
+/** What a council that runs recruitment pays. */
 export const COUNCIL_PRICE_LINE = `${BILLING_PLANS.council.name} is ${planPrice("council", "month")} a month or ${planPrice("council", "year")} a year, and the first 30 days are free. Chapter plans are separate.`;
 
 /** What Frapp is, under the brand in the footer. */

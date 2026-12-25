@@ -74,7 +74,7 @@
   position: relative;
   display: block;
   height: 118px;
-  padding-top: 36px;
+  padding: 36px 10px 0;
   border-top: 9px solid var(--hem);
   border-radius: 3px 3px 0 0;
   background: var(--folds), var(--cloth);
@@ -82,6 +82,7 @@
   font-size: 17px;
   line-height: 1.2;
   text-align: center;
+  text-wrap: balance;
 }
 .person {
   display: block;
@@ -197,17 +198,23 @@
 }
 
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .got {
+  .got,
+  .tables > svg circle {
     opacity: 0;
     transition: opacity 0.35s 1.3s;
   }
-  .chapters li:nth-child(2) .got {
+  .chapters li:nth-child(2) .got,
+  .tables > svg g:nth-child(2) circle {
     transition-delay: 1.52s;
   }
-  .chapters li:nth-child(3) .got {
+  .chapters li:nth-child(3) .got,
+  .tables > svg g:nth-child(3) circle {
     transition-delay: 1.74s;
   }
-  .tent[data-lit] .got {
+  .tables > svg circle:first-of-type {
+    transition-delay: 0.5s;
+  }
+  .tent[data-lit] :is(.got, .tables > svg circle) {
     opacity: 1;
   }
 }

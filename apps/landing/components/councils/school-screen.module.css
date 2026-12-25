@@ -27,15 +27,6 @@
   line-height: 1.35;
   text-wrap: balance;
 }
-.download {
-  margin-left: auto;
-  padding: 0 18px;
-  border-radius: 99px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
-  font-weight: 600;
-  font-size: 15px;
-  line-height: 40px;
-}
 
 .numbers {
   display: flex;
@@ -87,7 +78,7 @@
   white-space: nowrap;
 }
 .table td {
-  height: 52px;
+  height: 50px;
   padding: 0 14px 0 0;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
   white-space: nowrap;
@@ -97,10 +88,10 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
-.everything {
+.crowded {
   font-size: 14px;
 }
-.everything :is(th, td) {
+.crowded :is(th, td) {
   padding-right: 10px;
 }
 .who {
@@ -179,9 +170,9 @@
   font-size: 14.5px;
 }
 
-@media (max-width: 999px) {
-  .download {
-    display: none;
+@media (min-width: 900px) and (max-width: 999px) {
+  .header h3 {
+    font-size: 22px;
   }
 }
 @media (max-width: 899px) {
@@ -205,11 +196,8 @@
     min-height: 0;
     margin: 7px 0 6px;
   }
-  .lists {
-    margin-left: 0;
-  }
 }
-@media (max-width: 430px) {
+@media (max-width: 599px) {
   .numbers {
     gap: 8px 16px;
   }
@@ -223,6 +211,9 @@
   }
 }
 @media (max-width: 359px) {
+  .row > .face {
+    display: none;
+  }
   .lists button {
     padding: 0 3px;
     font-size: 13px;

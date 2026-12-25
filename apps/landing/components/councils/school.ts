@@ -1,56 +1,22 @@
+import {
+  SCHOOL_PIECES_START,
+  schoolPieceGroups,
+  schoolPieceList,
+  toggleSchoolPiece,
+  type SchoolPiece,
+} from "@repo/validation";
 import { CHAPTERS } from "./chapters";
 
 /*
- * What a council can share with its school, and what the school then sees. The
- * people and the council are made up, like everybody on the site.
+ * What a council can share with its school, by the app's own rules, and what
+ * the school then sees. The people and the council are made up, like
+ * everybody on the site.
  */
 
-type Part =
-  | "signups"
-  | "names"
-  | "emails"
-  | "phones"
-  | "joined"
-  | "picks"
-  | "chapters"
-  | "counts"
-  | "officers";
 /** The lists the school can switch between. */
 export type List = "names" | "chapters" | "officers";
 
-type Tick = {
-  part: Part;
-  label: string;
-  /** The list it adds something to, which can't be shared without it. */
-  under?: List;
-};
-
-export const TICKS: readonly { title: string; ticks: readonly Tick[] }[] = [
-  {
-    title: "Recruitment",
-    ticks: [
-      { part: "signups", label: "Sign-up numbers" },
-      { part: "names", label: "Candidates' names and class" },
-      { part: "emails", label: "School emails", under: "names" },
-      { part: "phones", label: "Phone numbers", under: "names" },
-      {
-        part: "joined",
-        label: "Which chapter each one joined",
-        under: "names",
-      },
-      { part: "picks", label: "Forms and chapters picked", under: "names" },
-    ],
-  },
-  {
-    title: "Council",
-    ticks: [
-      { part: "chapters", label: "Chapters" },
-      { part: "counts", label: "Numbers by chapter", under: "chapters" },
-      { part: "officers", label: "Council officers" },
-    ],
-  },
-];
-const ALL = TICKS.flatMap(({ ticks }) => ticks);
+export const TICKS = schoolPieceGroups(true);
 
 export const LISTS: readonly { list: List; title: string }[] = [
   { list: "names", title: "Candidates" },
@@ -59,37 +25,32 @@ export const LISTS: readonly { list: List; title: string }[] = [
 ];
 
 export type Shared = {
-  parts: ReadonlySet<Part>;
+  pieces: readonly SchoolPiece[];
   /** The list on screen, or none when no list is shared. */
   list: List | null;
 };
 
-const open = (parts: ReadonlySet<Part>, list: List | null): Shared => ({
-  parts,
-  list:
-    list && parts.has(list)
-      ? list
-      : (LISTS.find((l) => parts.has(l.list))?.list ?? null),
-});
+/** The first of `wanted` that is shared, or else the first list that is. */
+const open = (
+  pieces: readonly SchoolPiece[],
+  ...wanted: (SchoolPiece | null)[]
+): Shared => {
+  const lists = LISTS.map((l) => l.list).filter((l) => pieces.includes(l));
+  const list = wanted.map((w) => lists.find((l) => l === w)).find(Boolean);
+  return { pieces, list: list ?? lists[0] ?? null };
+};
 
-export const TO_START = open(new Set(["signups", "chapters", "counts"]), null);
+export const TO_START = open(SCHOOL_PIECES_START);
 
-/** Ticks or clears one part, along with the list it is in or what is in that list. */
-export function tick(shared: Shared, part: Part, on: boolean): Shared {
-  const { under } = ALL.find((t) => t.part === part)!;
-  const parts = new Set(shared.parts);
-  if (!on) {
-    parts.delete(part);
-    for (const t of ALL) if (t.under === part) parts.delete(t.part);
-    return open(parts, shared.list);
-  }
-  parts.add(part);
-  if (under) parts.add(under);
-  const list = under ?? LISTS.find((l) => l.list === part)?.list;
-  return open(parts, list ?? shared.list);
-}
+/** Ticks or clears one piece, and turns to the list it is in. */
+export const tick = (shared: Shared, piece: SchoolPiece, on: boolean) =>
+  open(
+    toggleSchoolPiece(shared.pieces, piece, on),
+    schoolPieceList(piece) ?? piece,
+    shared.list,
+  );
 
-export const show = (shared: Shared, list: List) => open(shared.parts, list);
+export const show = (shared: Shared, list: List) => open(shared.pieces, list);
 
 type Candidate = {
   name: string;
@@ -99,8 +60,6 @@ type Candidate = {
   /** The mark of the chapter they joined. */
   joined?: string;
   form: string;
-  /** How many more forms they filled out. */
-  moreForms?: number;
   /** Marks of the chapters they picked. */
   picked: readonly string[];
   on: string;
@@ -121,8 +80,7 @@ export const CANDIDATES: readonly Candidate[] = [
     initials: "AB",
     year: 2030,
     phone: "(507) 555-0173",
-    form: "Kappa Omega Rho",
-    moreForms: 1,
+    form: "Council",
     picked: ["DR", "KO"],
     on: "Today",
   },

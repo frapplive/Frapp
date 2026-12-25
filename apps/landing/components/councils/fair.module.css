@@ -22,6 +22,9 @@
   line-height: 1.07;
   letter-spacing: -0.035em;
 }
+.text .say {
+  text-wrap: balance;
+}
 .buttons {
   margin-top: 28px;
 }
@@ -55,7 +58,7 @@
   bottom: 18px;
   left: max(var(--site-gutter), calc(5.5vw - 8px));
   z-index: 2;
-  width: min(33%, 330px);
+  width: min(33%, 380px);
   height: auto;
 }
 .phone {
@@ -65,6 +68,10 @@
 @media (min-width: 1240px) and (max-width: 1399px) {
   .text .say {
     max-width: 380px;
+  }
+  .tents {
+    left: 41.5%;
+    width: 57%;
   }
 }
 @media (min-width: 900px) and (max-width: 1239px) {

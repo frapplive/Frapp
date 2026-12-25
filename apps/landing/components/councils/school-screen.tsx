@@ -12,8 +12,8 @@ import {
 } from "./school";
 import styles from "./school-screen.module.css";
 
-/** How much room the page has: a phone's window, or one of four widths beside the ticks. */
-export type Space = "phone" | "tight" | "snug" | "wide" | "widest";
+/** How much room the page has: a phone's window, or one of three widths beside the ticks. */
+export type Space = "phone" | "tight" | "snug" | "wide";
 
 const Face = ({ who }: { who: string }) => {
   const { back, front } = tintFor(who);
@@ -33,14 +33,19 @@ const Mark = ({ mark }: { mark: string }) => (
   </abbr>
 );
 const None = () => <span className={styles.none}>–</span>;
-const More = ({ than, of }: { than: number; of: number }) => (
-  <p className={styles.more}>{of - than} more</p>
-);
+const More = ({ than, of }: { than: number; of: number }) =>
+  of > than ? <p className={styles.more}>{of - than} more</p> : null;
 
-function Chapters({ parts, space }: { parts: Shared["parts"]; space: Space }) {
-  const counts = parts.has("counts");
-  const table = space === "wide" || space === "widest";
-  const rows = BY_NAME.slice(0, space === "phone" ? 2 : table ? 7 : 6);
+/** A list's props: what is ticked, and the room there is for it. */
+type Ticked = { pieces: Shared["pieces"]; space: Space };
+
+function Chapters({ pieces, space }: Ticked) {
+  const counts = pieces.includes("chapter_numbers");
+  const table = space === "wide";
+  const rows = BY_NAME.slice(
+    0,
+    { phone: 2, tight: 5, snug: 6, wide: 7 }[space],
+  );
   return (
     <>
       {table ? (
@@ -101,25 +106,21 @@ function Chapters({ parts, space }: { parts: Shared["parts"]; space: Space }) {
   );
 }
 
-function Candidates({
-  parts,
-  space,
-}: {
-  parts: Shared["parts"];
-  space: Space;
-}) {
+/** The people in a list too short for all of them, with somebody who has joined a chapter first. */
+const FIRST = [...CANDIDATES.slice(-1), ...CANDIDATES.slice(0, -1)];
+
+function Candidates({ pieces, space }: Ticked) {
   const [emails, phones, joined, picks] = (
     ["emails", "phones", "joined", "picks"] as const
-  ).map((part) => parts.has(part));
-  const everything = phones && joined && picks;
-  const table = space === "widest" || (space === "wide" && !everything);
-  if (table) {
-    const marks = everything ? 2 : 3;
+  ).map((piece) => pieces.includes(piece));
+  const reach = emails || phones;
+  if (space === "wide") {
+    // The picks and anything else leave no room for the day.
+    const crowded = picks && (reach || joined);
+    const marks = crowded ? 2 : 3;
     return (
       <>
-        <table
-          className={`${styles.table} ${everything ? styles.everything : ""}`}
-        >
+        <table className={`${styles.table} ${crowded ? styles.crowded : ""}`}>
           <thead>
             <tr>
               <th scope="col">Name</th>
@@ -132,7 +133,7 @@ function Candidates({
                   <th scope="col">Chapters picked</th>
                 </>
               ) : null}
-              {everything ? null : (
+              {crowded ? null : (
                 <th scope="col" className={styles.end}>
                   Signed up
                 </th>
@@ -158,10 +159,7 @@ function Candidates({
                 ) : null}
                 {picks ? (
                   <>
-                    <td>
-                      {c.form}
-                      {c.moreForms ? ` +${c.moreForms}` : ""}
-                    </td>
+                    <td>{c.form}</td>
                     <td>
                       {c.picked.slice(0, marks).map((mark) => (
                         <Mark key={mark} mark={mark} />
@@ -172,7 +170,7 @@ function Candidates({
                     </td>
                   </>
                 ) : null}
-                {everything ? null : <td className={styles.end}>{c.on}</td>}
+                {crowded ? null : <td className={styles.end}>{c.on}</td>}
               </tr>
             ))}
           </tbody>
@@ -181,21 +179,12 @@ function Candidates({
       </>
     );
   }
-  const reach = emails || phones;
   // Each one that takes more lines leaves room for fewer of them.
-  const most =
-    space === "tight" && reach && picks
-      ? 2
-      : !reach && !picks
-        ? 6
-        : space === "tight"
-          ? 3
-          : 4;
-  // A phone leads with somebody who has joined, so that tick changes something.
-  const rows =
-    space === "phone"
-      ? [CANDIDATES[4]!, CANDIDATES[0]!].slice(0, most < 6 ? 1 : 2)
-      : CANDIDATES.slice(0, most);
+  const lines = Number(reach) + Number(picks);
+  const rows = FIRST.slice(
+    0,
+    { phone: [2, 1, 1], tight: [6, 4, 3], snug: [6, 5, 4] }[space][lines],
+  );
   return (
     <>
       <ul>
@@ -216,41 +205,41 @@ function Candidates({
               ) : null}
               {picks ? (
                 <p>
-                  {c.form}&apos;s form
-                  {c.moreForms ? ` +${c.moreForms}` : ""} ·{" "}
-                  {c.picked.map(chapterOf).join(", ")}
+                  {c.form}&apos;s form · {c.picked.map(chapterOf).join(", ")}
                 </p>
               ) : null}
             </div>
           </li>
         ))}
       </ul>
-      {space === "phone" && picks ? null : (
-        <More than={rows.length} of={SIGNED_UP} />
-      )}
+      <More than={rows.length} of={SIGNED_UP} />
     </>
   );
 }
 
-const Officers = ({ space }: { space: Space }) => (
-  <ul>
-    {OFFICERS.slice(0, space === "phone" ? 2 : undefined).map(
-      ({ name, initials, office }) => (
-        <li key={initials} className={styles.row}>
-          <Face who={initials} />
-          <div>
-            <b>{name}</b>
-            <p>{office}</p>
-          </div>
-        </li>
-      ),
-    )}
-  </ul>
-);
+function Officers({ space }: { space: Space }) {
+  const rows = space === "phone" ? OFFICERS.slice(0, 2) : OFFICERS;
+  return (
+    <>
+      <ul>
+        {rows.map(({ name, initials, office }) => (
+          <li key={initials} className={styles.row}>
+            <Face who={initials} />
+            <div>
+              <b>{name}</b>
+              <p>{office}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <More than={rows.length} of={OFFICERS.length} />
+    </>
+  );
+}
 
 /** The page the school opens, with whatever the council has ticked. */
 export function SchoolScreen({
-  shared: { parts, list },
+  shared: { pieces, list },
   space,
   onList,
 }: {
@@ -258,8 +247,8 @@ export function SchoolScreen({
   space: Space;
   onList: (list: List) => void;
 }) {
-  const lists = LISTS.filter((l) => parts.has(l.list));
-  const numbers = parts.has("signups");
+  const lists = LISTS.filter((l) => pieces.includes(l.list));
+  const numbers = pieces.includes("numbers");
   return (
     <>
       <div className={styles.header}>
@@ -270,11 +259,6 @@ export function SchoolScreen({
           <h3>Interfraternity Council</h3>
           <p>Spring 2027 · shared by Jordan Reyes</p>
         </div>
-        {list ? (
-          <span className={styles.download} aria-hidden="true">
-            Download
-          </span>
-        ) : null}
       </div>
       <div className={styles.numbers}>
         {numbers ? (
@@ -303,9 +287,9 @@ export function SchoolScreen({
         ) : null}
       </div>
       {list === "chapters" ? (
-        <Chapters parts={parts} space={space} />
+        <Chapters pieces={pieces} space={space} />
       ) : list === "names" ? (
-        <Candidates parts={parts} space={space} />
+        <Candidates pieces={pieces} space={space} />
       ) : list === "officers" ? (
         <Officers space={space} />
       ) : numbers ? null : (

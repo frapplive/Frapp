@@ -60,6 +60,7 @@ export function FormRoom() {
           </div>
           <PhonePicture
             className={styles.phone}
+            time="3:41"
             picture={form}
             label="The council's sign-up form on a phone, a list of 14 chapters with Delta Rho, Gamma Sigma Rho and Lambda Mu ticked"
             data-pipe="form"

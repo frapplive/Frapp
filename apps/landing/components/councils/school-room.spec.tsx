@@ -8,7 +8,9 @@ import {
   createMemoryPostHogAdapter,
 } from "../../lib/posthog/client";
 import { LANDING_CTA_EVENT } from "../../lib/posthog/events";
+import { tick, TO_START, type Shared } from "./school";
 import { SchoolRoom } from "./school-room";
+import { SchoolScreen, type Space } from "./school-screen";
 
 let root: ReturnType<typeof createRoot>;
 let recorded: () => Record<string, unknown>[];
@@ -73,6 +75,13 @@ describe("what the school sees is what the council has ticked", () => {
     expect(school().textContent).not.toContain("Owen Nguyen");
   });
 
+  it("turns back to a list when a part of it is cleared", async () => {
+    await press(NAMES);
+    await press("Numbers by chapter");
+    expect(school().textContent).not.toContain("Owen Nguyen");
+    expect(school().textContent).toContain("Delta Rho");
+  });
+
   it("shares names along with a part of them, and takes both back together", async () => {
     await press("Phone numbers");
     expect(ticked()).toContain(NAMES);
@@ -119,5 +128,29 @@ describe("what the school sees is what the council has ticked", () => {
     ]);
     expect(school().textContent).toContain("owen.nguyen@northfield.edu");
     expect(school().textContent).not.toContain("214 signed up");
+  });
+});
+
+describe("where there is only room for a few rows", () => {
+  const seen = (shared: Shared, space: Space) =>
+    renderToString(
+      <SchoolScreen shared={shared} space={space} onList={() => {}} />,
+    ).replaceAll("<!-- -->", "");
+  const small = ["phone", "tight", "snug"] as const;
+
+  it("a tick for who joined changes a row that can be seen", () => {
+    const names = tick(TO_START, "names", true);
+    for (const space of small) {
+      expect(seen(names, space)).not.toContain("joined Lambda Mu");
+      expect(seen(tick(names, "joined", true), space)).toContain(
+        "joined Lambda Mu",
+      );
+    }
+  });
+
+  it("says how many officers are left out", () => {
+    const officers = tick(TO_START, "officers", true);
+    expect(seen(officers, "phone")).toContain("2 more");
+    expect(seen(officers, "wide")).not.toMatch(/\d more/);
   });
 });

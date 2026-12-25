@@ -49,6 +49,7 @@ export function Fair({ startUrl }: { startUrl: string }) {
         />
         <PhonePicture
           className={styles.phone}
+          time="3:52"
           picture={listApp}
           label="A council's sign-up list in the Frapp app"
         />
