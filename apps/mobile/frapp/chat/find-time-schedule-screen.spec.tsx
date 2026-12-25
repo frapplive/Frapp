@@ -129,13 +129,15 @@ describe("Make the event on a card", () => {
     optionId: string,
     readers: string[] | null = ["viewer-1", "u2"],
   ) => {
-    let make: ReturnType<typeof useOpenFindTimeSchedule>;
+    const made: ReturnType<typeof useOpenFindTimeSchedule>[] = [];
     function Probe() {
-      make = useOpenFindTimeSchedule(
-        { id: "brothers", ...CHANNEL } as Parameters<
-          typeof useOpenFindTimeSchedule
-        >[0],
-        readers,
+      made.push(
+        useOpenFindTimeSchedule(
+          { id: "brothers", ...CHANNEL } as Parameters<
+            typeof useOpenFindTimeSchedule
+          >[0],
+          readers,
+        ),
       );
       return null;
     }
@@ -147,7 +149,7 @@ describe("Make the event on a card", () => {
         </App>,
       );
     });
-    act(() => make(CARD, optionId));
+    act(() => made.at(-1)!(CARD, optionId));
   };
 
   it("pushes New event filled in from the card's time", () => {
