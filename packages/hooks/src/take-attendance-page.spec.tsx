@@ -182,7 +182,7 @@ describe("takeAttendanceList (#6529)", () => {
     expect(list.people[44]!.place).toBe(45);
     expect(list.numbered).toBe(true);
     expect(list.total).toBe(50);
-    // Not marked counts the absent too; Mark all here sends the same.
+    // Unmarked counts the absent too; Mark all here sends the same.
     expect(list.notMarked).toBe(48);
     expect(list.markAllIds).toHaveLength(48);
   });
@@ -293,7 +293,7 @@ describe("takeAttendanceShown", () => {
     ).toEqual(["b", "d"]);
   });
 
-  it("keeps a row marked during this visit in its place under Not marked", () => {
+  it("keeps a row marked during this visit in its place under Unmarked", () => {
     expect(
       takeAttendanceShown(list, "not_marked", new Set(["a"])).map(
         (p) => p.userId,
@@ -870,7 +870,7 @@ describe("useTakeAttendancePage", () => {
     ]);
   });
 
-  it("changes a row in place on a mark, and keeps it under Not marked until the filter is picked again", async () => {
+  it("changes a row in place on a mark, and keeps it under Unmarked until the filter is picked again", async () => {
     const fake = server();
     const { result } = render(fake.stub as never);
     await waitFor(() => expect(result.current.status).toBe("ready"));
@@ -885,7 +885,7 @@ describe("useTakeAttendancePage", () => {
     });
     expect(ids()).toEqual(["a", "b"]);
 
-    // Not marked: Amy is marked, so she isn't shown; Ben's mark keeps him.
+    // Unmarked: Amy is marked, so she isn't shown; Ben's mark keeps him.
     act(() => {
       if (result.current.status === "ready")
         result.current.setFilter("not_marked");

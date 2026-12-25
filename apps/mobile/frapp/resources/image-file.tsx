@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import type { Size } from "@/lib/chat/image-zoom";
+import { useFloatingBarRoom } from "../ui/bar-foot";
 import { ZoomPhoto } from "../ui/zoom-photo";
 import { FileFailed } from "./pdf-file";
 
@@ -26,26 +27,34 @@ export function ImageFile({
   const [failed, setFailed] = useState(false);
   const [natural, setNatural] = useState<Size | null>(null);
 
+  const room = useFloatingBarRoom();
+
   if (failed) {
     return <FileFailed onRetry={onRetry} />;
   }
 
   return (
-    <ZoomPhoto natural={natural}>
-      <Image
-        source={{ uri: url }}
-        contentFit="contain"
-        // A signed link changes every hour: nothing to reuse from disk.
-        cachePolicy="memory"
-        accessibilityLabel={title}
-        accessibilityIgnoresInvertColors
-        style={styles.fill}
-        onLoad={(event) =>
-          setNatural({ width: event.source.width, height: event.source.height })
-        }
-        onError={() => setFailed(true)}
-      />
-    </ZoomPhoto>
+    // Fitted, the photo stands clear of the bar.
+    <View style={[styles.fill, { paddingBottom: room }]}>
+      <ZoomPhoto natural={natural}>
+        <Image
+          source={{ uri: url }}
+          contentFit="contain"
+          // A signed link changes every hour: nothing to reuse from disk.
+          cachePolicy="memory"
+          accessibilityLabel={title}
+          accessibilityIgnoresInvertColors
+          style={styles.fill}
+          onLoad={(event) =>
+            setNatural({
+              width: event.source.width,
+              height: event.source.height,
+            })
+          }
+          onError={() => setFailed(true)}
+        />
+      </ZoomPhoto>
+    </View>
   );
 }
 

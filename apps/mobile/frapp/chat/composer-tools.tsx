@@ -11,7 +11,8 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { COMPOSER_WORDS, CREATE_CARD_WORDS } from "@repo/validation";
 import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { type Box, openBeside } from "../ui/beside";
-import { DictationControl } from "../ui/dictation";
+import { Round } from "../ui/bar-middle";
+import { DictationMic } from "../ui/dictation";
 import {
   FieldPlus,
   Menu,
@@ -20,7 +21,6 @@ import {
 } from "../ui/menu";
 import { SendButton } from "../ui/send-button";
 import type { SymbolName } from "../ui/symbol";
-import { toast } from "../ui/toast";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";
@@ -38,14 +38,14 @@ const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
  * none set up), no plus. The model decides which.
  *
  * A hook of the composer's, not a component where the plus is drawn: the
- * plus moves between the box's rows as the keyboard goes, and what it opened
- * has to stay open.
+ * plus goes while a send is held, and what it opened has to stay open.
  */
 export function useComposerPlus({
   model,
   attach,
   forms,
   cardWaiting,
+  dictate,
   onGif,
 }: {
   model: ComposerModel;
@@ -53,6 +53,8 @@ export function useComposerPlus({
   /** The forms' rows, by the shared model. */
   forms: ReturnType<typeof plusCreateRows>;
   cardWaiting: ComposerCard | null;
+  /** Starts dictation, or `null` where there is none now. */
+  dictate: (() => void) | null;
   /** A GIF was picked, before it goes to the box. */
   onGif: () => void;
 }) {
@@ -72,6 +74,7 @@ export function useComposerPlus({
   // Nor does a menu whose plus went away (the send became held).
   if (model.plus !== "menu" && menu.at) menu.close();
   const pickPhotos = model.adds ? (attach?.pickPhotos ?? null) : null;
+  const takePhoto = model.adds ? (attach?.takePhoto ?? null) : null;
   const entries: MenuEntry[] =
     model.plus === "menu" && attach
       ? [
@@ -82,6 +85,27 @@ export function useComposerPlus({
                   icon: "photo" as const,
                   ...media.photo,
                   onSelect: pickPhotos,
+                },
+              ]
+            : []),
+          // One photo into the box, which waits there like a picked one (#6503).
+          ...(takePhoto
+            ? [
+                {
+                  label: COMPOSER_WORDS.takePhoto,
+                  icon: "camera" as const,
+                  ...media.photo,
+                  onSelect: takePhoto,
+                },
+              ]
+            : []),
+          // Said on to what is written: the mic itself gives way to Send.
+          ...(dictate && !model.box.includes("mic")
+            ? [
+                {
+                  label: DICTATION_COPY.dictate,
+                  icon: anatomy.glyph.mic,
+                  onSelect: dictate,
                 },
               ]
             : []),
@@ -159,51 +183,18 @@ export function useComposerPlus({
   };
 }
 
-/** Takes one photo into the box, which waits there like a picked one (#6503). */
-export function CameraTool({
-  onPress,
-  off,
-}: {
-  onPress: () => void;
-  /** Why it can't now, said when pressed. */
-  off: string | null;
-}) {
-  return (
-    <DictationControl
-      testID="composer-camera"
-      label={COMPOSER_WORDS.takePhoto}
-      glyph={anatomy.glyph.camera}
-      off={off}
-      onPress={() => {
-        if (off !== null) {
-          toast({ line: off, track: "composer: camera off" });
-          return;
-        }
-        onPress();
-      }}
-    />
-  );
-}
-
 /** Starts dictation (#7628). */
 export function MicTool({ onPress }: { onPress: () => void }) {
-  return (
-    <DictationControl
-      testID="composer-mic"
-      label={DICTATION_COPY.dictate}
-      glyph={anatomy.glyph.mic}
-      onPress={onPress}
-    />
-  );
+  return <DictationMic testID="composer-mic" onPress={onPress} />;
 }
 
 /** Drops what dictation heard. */
 export function CancelTool({ onPress }: { onPress: () => void }) {
   return (
-    <DictationControl
+    <Round
       testID="composer-cancel"
       label={DICTATION_COPY.cancel}
-      glyph={anatomy.glyph.stop}
+      symbol={anatomy.glyph.stop}
       onPress={onPress}
     />
   );

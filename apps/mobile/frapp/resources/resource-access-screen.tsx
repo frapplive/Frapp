@@ -57,7 +57,10 @@ function Frame({
   children: ReactNode;
 }) {
   return (
-    <Screen bar={{ onCancel: onClose, main }} header={<Header title={title} />}>
+    <Screen
+      bar={{ onCancel: onClose, main }}
+      header={<Header title={title} picture="keyRack" />}
+    >
       <View style={styles.form}>{children}</View>
     </Screen>
   );

@@ -19,6 +19,7 @@ import {
   type MenuEntry,
   useMenuOverKeyboard,
 } from "../ui/menu";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -152,6 +153,7 @@ export function AskAttachPlus({
   photosFull,
   onChoose,
   onPhoto,
+  onDictate,
 }: {
   /** What it offers (`useAskAttachKinds`): no Event or Task with that part off. */
   kinds: readonly AskAttachedKind[];
@@ -160,6 +162,8 @@ export function AskAttachPlus({
   photosFull: boolean;
   onChoose: (kind: AskAttachedKind) => void;
   onPhoto: (source: "library" | "camera") => void;
+  /** Says more on to what is written, where the mic has given way to Send. */
+  onDictate: (() => void) | null;
 }) {
   const menu = useMenuOverKeyboard();
   const photoRow = (
@@ -177,6 +181,15 @@ export function AskAttachPlus({
   const entries: MenuEntry[] = [
     photoRow(ASK_ATTACH_COPY.photo, "photo", "library"),
     photoRow(ASK_ATTACH_COPY.takePhoto, "camera", "camera"),
+    ...(onDictate
+      ? [
+          {
+            label: DICTATION_COPY.dictate,
+            icon: "mic" as const,
+            onSelect: onDictate,
+          },
+        ]
+      : []),
     ...kinds.map((kind) => ({
       label: ASK_ATTACH_COPY.kind[kind],
       icon: ATTACH_SYMBOL[kind],

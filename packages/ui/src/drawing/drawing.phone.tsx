@@ -1,5 +1,8 @@
-import type { DrawnArt, DrawnShape } from "@repo/theme/drawing";
-import {
+import { drawArt, type DrawnArt, type DrawnShape } from "@repo/theme/drawing";
+import { PICTURE_SIZE, type PictureName, PICTURES } from "@repo/theme/pictures";
+import { useId, useMemo } from "react";
+import type { StyleProp, ViewStyle } from "react-native";
+import Svg, {
   Circle,
   Defs,
   Ellipse,
@@ -10,6 +13,27 @@ import {
   Rect,
   Stop,
 } from "react-native-svg";
+
+/** One of `PICTURES`, as large as its `style` says. */
+export function Picture({
+  name,
+  style,
+}: {
+  name: PictureName;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const id = useId();
+  const art = useMemo(() => drawArt(PICTURES[name], id, false), [name, id]);
+  return (
+    <Svg
+      viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
+      fill="none"
+      style={style}
+    >
+      <Drawing art={art} />
+    </Svg>
+  );
+}
 
 /** One layer of a picture (`drawArt`), inside a caller's `<Svg>`. */
 export function Drawing({ art }: { art: DrawnArt }) {

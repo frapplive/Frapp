@@ -27,6 +27,7 @@ export interface UpNextEvent extends EventTimingFields {
   name: string;
   location: string | null;
   start_time: string;
+  event_type_id: string | null;
 }
 
 export interface UpNextTask {
@@ -75,6 +76,7 @@ export function selectNextEvent(
           name,
           location: str(row, "location"),
           start_time: startTime,
+          event_type_id: str(row, "event_type_id"),
           ...shape,
         },
       };

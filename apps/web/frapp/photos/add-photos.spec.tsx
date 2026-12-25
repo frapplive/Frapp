@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 
 async function pickChannelPhoto(name: string) {
-  await userEvent.click(screen.getByRole("radio", { name: "From a channel" }));
+  await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
   await userEvent.click(screen.getByRole("button", { name: /Pick a channel/ }));
   await userEvent.click(
     await screen.findByRole("option", { name: "#pictures" }),
@@ -128,9 +128,7 @@ describe("Add photos (#7694)", () => {
 
   it("lists the channels by name", async () => {
     draw();
-    await userEvent.click(
-      screen.getByRole("radio", { name: "From a channel" }),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
     await userEvent.click(
       screen.getByRole("button", { name: /Pick a channel/ }),
     );
@@ -221,9 +219,7 @@ describe("Add photos (#7694)", () => {
 
   it("takes photos dropped on the pane, on Upload", async () => {
     draw();
-    await userEvent.click(
-      screen.getByRole("radio", { name: "From a channel" }),
-    );
+    await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
     const pane = screen
       .getByRole("radio", { name: "Upload" })
       .closest("[aria-busy], div.fr\\:overflow-y-auto") as HTMLElement;

@@ -274,7 +274,7 @@ describe("the phone's Settings lists", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("backs out of a chair's one area to the chapter's page, not a list of one", async () => {
+  it("backs out of a chair's one area to the Chapter tab, not a list of one", async () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsPageScreen id="chapter-chat" straight />);
     expect(opened).toHaveBeenCalledWith(

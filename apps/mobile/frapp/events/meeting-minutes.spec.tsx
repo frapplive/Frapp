@@ -102,6 +102,7 @@ import { MeetingMinutesScreen } from "@/frapp/events/meeting-minutes";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 function posted(canEdit = false): MeetingMinutesView {
   return {
@@ -165,12 +166,7 @@ describe("posted minutes with no event on the phone (#7809)", () => {
   it("goes back to Summary when a notice opens them where they are", async () => {
     state.view = posted();
     await draw();
-    const notes = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        node.props.accessibilityLabel === "Notes",
-    );
-    await act(async () => notes.props.onPress());
+    await viewWord(() => tree!).pick("Notes");
     expect(screenText(tree!)).toContain("Notes body");
     act(() => tellOpenedAgain());
     expect(screenText(tree!)).toContain("In short");

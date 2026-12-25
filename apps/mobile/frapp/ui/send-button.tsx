@@ -1,23 +1,15 @@
 import { Pressable, StyleSheet } from "react-native";
 import { useSettledPress } from "@/lib/use-settled-press";
-import { color, composerAnatomy, sendCorner } from "@repo/theme/phone";
+import { color, composerAnatomy, radius, size } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
+import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
-import { touchReach } from "./touch";
-
-const SIDE = composerAnatomy.control;
-/** Send is drawn a control across and answers a touch across 44. */
-const SEND_REACH = touchReach(SIDE, { width: SIDE });
-const FILL = composerAnatomy.send;
 
 /**
- * Send, in the composer and in Ask's field: one shape wherever the phone
- * draws it, as web's `ui/send-button.tsx` is on web (#7626). Its size,
- * fills and glyphs are the composer's anatomy (`composerAnatomy` in
- * `@repo/theme/tokens`), so the two apps' Send can't differ: the main
- * button while ready, grey while not (Paul, 2026-11-28), an up arrow, and a
- * check while it saves an edit. Its corner is concentric with the box it
- * sits flush in (`sendCorner`, #7599).
+ * Send, one shape wherever the phone draws it: the bar's own button, round
+ * and in the chapter's colour, grey while it can't send (#9140). Its glyphs
+ * are the composer's anatomy (`composerAnatomy` in `@repo/theme/tokens`),
+ * web's too: an up arrow, and a check while it saves an edit.
  *
  * A grey Send still takes a press, so its owner can say why;
  * `inert` is for one with nothing to say, because the reason is
@@ -55,9 +47,9 @@ export function SendButton({
    */
   onLongPress?: () => void;
   longPressLabel?: string;
-  /** Dictation's Done, drawn as Send in its place (#7628), names itself. */
   testID?: string;
 }) {
+  const accent = useAccent();
   const press = useSettledPress(onPress);
   return (
     <Pressable
@@ -70,7 +62,6 @@ export function SendButton({
       // it over `accessibilityState.disabled`, so a grey Send that still
       // takes a press would otherwise be read as enabled.
       disabled={inert || undefined}
-      hitSlop={SEND_REACH}
       onPress={press}
       onLongPress={onLongPress}
       accessibilityActions={
@@ -88,19 +79,14 @@ export function SendButton({
       testID={testID}
       style={({ pressed }) => [
         styles.send,
-        {
-          backgroundColor: !ready
-            ? color[FILL.fillOff]
-            : pressed
-              ? color[FILL.fillPressed]
-              : color[FILL.fill],
-        },
+        ready
+          ? { backgroundColor: pressed ? accent.hover : accent.primary }
+          : styles.grey,
       ]}
     >
       <Symbol
         name={composerAnatomy.glyph[glyph]}
-        size="small"
-        tint={ready ? color[FILL.on] : color[FILL.onOff]}
+        tint={ready ? accent.onPrimary : color.textFaint}
       />
     </Pressable>
   );
@@ -108,10 +94,11 @@ export function SendButton({
 
 const styles = StyleSheet.create({
   send: {
-    width: SIDE,
-    height: SIDE,
-    borderRadius: sendCorner(SIDE),
+    width: size.barControl,
+    height: size.barControl,
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },
+  grey: { backgroundColor: color.fillControl },
 });

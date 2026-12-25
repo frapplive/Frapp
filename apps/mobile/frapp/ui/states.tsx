@@ -129,16 +129,13 @@ export function SkeletonLine({
   );
 }
 
-/** A face that is loading: a member's card's or your Profile's. */
-export function SkeletonFace({ size: step }: { size: "card" | "portrait" }) {
-  return (
-    <View
-      style={[
-        styles.lead,
-        step === "card" ? styles.faceCard : styles.facePortrait,
-      ]}
-    />
-  );
+/** A face that is loading: a member's card's, your Profile's, or one atop Chat. */
+export function SkeletonFace({
+  size: step,
+}: {
+  size: "card" | "portrait" | "strip";
+}) {
+  return <View style={[styles.lead, FACE[step]]} />;
 }
 
 /** One bar in the middle of a line of words, holding that line's height. */
@@ -146,7 +143,7 @@ export function SkeletonWords({
   size: line,
   width,
 }: {
-  size: "display" | "title" | "body" | "label" | "meta";
+  size: "pageName" | "display" | "title" | "body" | "label" | "meta";
   width?: SkeletonWidth;
 }) {
   return (
@@ -156,12 +153,12 @@ export function SkeletonWords({
   );
 }
 
-/** The head of one record that is loading (an event's, a task's): what it is, its name large, when, and a quiet line. */
+/** The head of one record that is loading (an event's, a task's): its name large, what it is, when, and a quiet line. */
 export function SkeletonHead() {
   return (
     <View style={styles.head}>
+      <SkeletonWords size="pageName" width="long" />
       <SkeletonWords size="label" width="short" />
-      <SkeletonWords size="display" width="long" />
       <SkeletonWords size="body" />
       <SkeletonWords size="meta" width="short" />
     </View>
@@ -208,17 +205,34 @@ export function SkeletonRow({
   );
 }
 
-/** An event's ticket that is loading, or the bigger one of the next event. */
-export function SkeletonTicket({ next = false }: { next?: boolean }) {
+/** An event's ticket that is loading, the bigger next one, or the small one atop Chat. */
+export function SkeletonTicket({
+  next = false,
+  small = false,
+}: {
+  next?: boolean;
+  small?: boolean;
+}) {
   const inset = useOwnInset(size.screenInset);
   return (
     <View
       style={[
         styles.ticket,
         next && styles.ticketNext,
+        small && styles.ticketSmall,
         { marginHorizontal: inset },
       ]}
     />
+  );
+}
+
+/** Two notes that are loading, on the Chapter tab. */
+export function SkeletonNotes() {
+  return (
+    <View style={styles.notes}>
+      <View style={styles.note} />
+      <View style={styles.note} />
+    </View>
   );
 }
 
@@ -247,11 +261,9 @@ export function SkeletonControl({
   size: step = "large",
 }: {
   /**
-   * `picker` is a small control (32) as wide as a picker's usual words;
-   * `button` is a large one (44), for a picker or button standing alone
-   * (#8315).
+   * `picker` is a small control (32) as wide as a picker's usual words.
    */
-  size?: "large" | "chip" | "picker" | "button";
+  size?: "large" | "chip" | "picker";
 }) {
   return (
     <View
@@ -259,7 +271,6 @@ export function SkeletonControl({
         styles.control,
         step === "chip" && styles.controlChip,
         step === "picker" && styles.controlPicker,
-        step === "button" && styles.controlButton,
       ]}
     />
   );
@@ -363,7 +374,21 @@ const styles = StyleSheet.create({
     borderRadius: radius.control,
     backgroundColor: color.fillHover,
   },
+  faceStrip: { width: size.faceStrip, height: size.faceStrip },
+  notes: {
+    flexDirection: "row",
+    gap: space[3.5],
+    paddingTop: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  note: {
+    flex: 1,
+    height: size.noteSquare,
+    borderRadius: radius.pane,
+    backgroundColor: color.raised,
+  },
   ticketNext: { height: size.ticketNext },
+  ticketSmall: { height: size.ticketSmall },
   leadCircle: {
     width: size.icon,
     height: size.icon,
@@ -381,7 +406,12 @@ const styles = StyleSheet.create({
   /** A small picker with its usual words in it. */
   controlPicker: { width: size.dayColumn, height: size.controlSmall },
   /** A picker or button standing alone, with its usual words in it. */
-  controlButton: { width: size.dayColumn, height: size.controlLarge },
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },
 });
+
+const FACE = {
+  card: styles.faceCard,
+  portrait: styles.facePortrait,
+  strip: styles.faceStrip,
+} as const;

@@ -23,7 +23,7 @@ export const ticketLook = look({
     color: COLOURS,
     worn: COLOURS,
     cut: [...COLOURS, "sheet"],
-    size: ["next"],
+    size: ["next", "small"],
     state: ["over"],
     name: ["long"],
     ink: ["good", "bad", "plain", "goodSheet", "badSheet", "plainSheet"],
@@ -31,7 +31,12 @@ export const ticketLook = look({
   parts: {
     frame: {
       base: { flexDirection: "row", width: "full", minHeight: "ticket" },
-      when: { size: { next: { minHeight: "ticketNext" } } },
+      when: {
+        size: {
+          next: { minHeight: "ticketNext" },
+          small: { minHeight: "ticketSmall" },
+        },
+      },
     },
     stub: {
       base: {
@@ -65,30 +70,44 @@ export const ticketLook = look({
           teal: { backgroundColor: "ticket.teal" },
           green: { backgroundColor: "ticket.green" },
         },
-        size: { next: { width: "ticketStubNext" } },
+        size: {
+          next: { width: "ticketStubNext" },
+          small: { width: "ticketStubSmall" },
+        },
       },
     },
     hour: {
       base: { text: "hour", color: "paper.ink" },
       when: {
-        size: { next: { text: "hourLarge" } },
+        size: {
+          next: { text: "hourLarge" },
+          small: { text: "title", textWeight: "bold" },
+        },
         state: { over: { color: "paper.inkLight" } },
       },
     },
     under: {
       base: { text: "meta", textWeight: "bold", color: "paper.ink" },
       when: {
-        size: { next: { text: "title", textWeight: "bold" } },
+        size: {
+          next: { text: "title", textWeight: "bold" },
+          small: { text: "small", textWeight: "bold" },
+        },
         state: { over: { color: "paper.inkLight" } },
       },
     },
     tear: {
       base: { width: "ticketTear" },
-      when: { size: { next: { width: "ticketTearNext" } } },
+      when: {
+        size: {
+          next: { width: "ticketTearNext" },
+          small: { width: "ticketTearSmall" },
+        },
+      },
     },
     bite: {
       base: { width: "full", height: 2 },
-      when: { size: { next: { height: 2.5 } } },
+      when: { size: { next: { height: 2.5 }, small: { height: 1.5 } } },
     },
     // The line is laid over its box: a browser gives a drawing a height of its
     // own, which would stretch the ticket.
@@ -173,7 +192,10 @@ export const ticketLook = look({
         },
         // The title stands over the picture's top, and a long one, which takes
         // two lines there, has its ticket grow so it still does.
-        size: { next: { justifyContent: "flex-start", paddingVertical: 6 } },
+        size: {
+          next: { justifyContent: "flex-start", paddingVertical: 6 },
+          small: { paddingVertical: 2, paddingLeft: 1 },
+        },
         name: { long: { minHeight: "ticketNextTall" } },
       },
     },
@@ -209,6 +231,7 @@ export const ticketLook = look({
             color: "paper.ink",
             paddingRight: 2,
           },
+          small: { text: "label", textWeight: "bold", paddingRight: 0 },
         },
       },
     },
@@ -226,6 +249,7 @@ export const ticketLook = look({
             color: "paper.inkMuted",
             paddingRight: "ticketPictureNext",
           },
+          small: { text: "meta", marginTop: 0, paddingRight: 0 },
         },
       },
     },

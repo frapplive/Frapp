@@ -147,9 +147,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
     } else {
       body = gone ? <EmptyLine line={RUSH_BOARD_WORDS.gone} /> : <Loading />;
     }
-    return (
-      <Screen header={<Header thing={entry.term} />}>{body}</Screen>
-    );
+    return <Screen header={<Header thing={entry.term} />}>{body}</Screen>;
   }
 
   return (
@@ -235,8 +233,8 @@ function ProspectBody({
       header={
         <Header
           title={name}
-          titleIcon={<Face size="medium" name={name} />}
-          titleLine={page.meta}
+          lead={<Face size="medium" name={name} />}
+          line={page.meta}
           more={page.more}
         />
       }

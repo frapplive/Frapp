@@ -2,8 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef } from "react";
 import { type LayoutChangeEvent, View } from "react-native";
 import type { ReadsState } from "@repo/hooks/first-try";
 import { useHomePlaces, type HomePart } from "@repo/hooks/home-places";
-import { Group } from "../ui/row";
-import { SkeletonHeading, SkeletonRow } from "../ui/states";
+import { SkeletonTicket } from "../ui/states";
 
 /**
  * One section's place over the channel list, web's `HomePlace`: while its
@@ -50,17 +49,14 @@ export function HomePlace({
   );
 }
 
-/** A heading and a line under it. Not the kit's `Skeleton`: that holds the screen as not ready, and the channels are there to use the whole time. */
+/** A small ticket's place. Not the kit's `Skeleton`: that holds the screen as not ready, and the channels are there to use the whole time. */
 function PlaceBars() {
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <SkeletonHeading over="section" />
-      <Group>
-        <SkeletonRow lead="none" size="compact" width="long" />
-      </Group>
+      <SkeletonTicket small />
     </View>
   );
 }

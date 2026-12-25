@@ -43,17 +43,10 @@ export const uploadName = (index: number) =>
 export function ComposerUploads({
   photos,
   pending = false,
-  edge = "own",
   onRemove,
   onRetry,
 }: {
   photos: readonly StagedPhoto[];
-  /**
-   * Where the strip clips. `box`: out to the chat box's edges, over its inset
-   * (`top` as well when it is the box's first part, in the box's own top
-   * corners). `own`: at its own edges, for a box laid out otherwise (Ask's).
-   */
-  edge?: "box" | "box-top" | "own";
   /** Photos are on their way from the library or the camera. */
   pending?: boolean;
   onRemove: (key: string) => void;
@@ -65,18 +58,11 @@ export function ComposerUploads({
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[
-        styles.row,
-        edge !== "own" && styles.rowBox,
-        edge === "box-top" && styles.rowBoxTop,
-      ]}
-      // The photos scroll inside the box, never past its rounded edge (Paul,
-      // 2026-12-21). The row's padding holds each corner's remove.
-      style={[
-        styles.strip,
-        edge !== "own" && styles.stripBox,
-        edge === "box-top" && styles.stripBoxTop,
-      ]}
+      contentContainerStyle={styles.row}
+      // The photos scroll inside the glass, never past its rounded edge
+      // (Paul, 2026-12-21; `DropFoot`). The row's padding holds each
+      // corner's remove.
+      style={styles.strip}
       testID="composer-uploads"
     >
       {photos.map((photo, index) => {
@@ -206,26 +192,14 @@ function UploadRing({ progress }: { progress: number }) {
 
 const styles = StyleSheet.create({
   strip: { flexGrow: 0, overflow: "hidden" },
-  // Out over the chat box's inset to its edges, and its top corners.
-  stripBox: { marginHorizontal: -anatomy.inset },
-  stripBoxTop: {
-    marginTop: -anatomy.inset,
-    borderTopLeftRadius: radius[anatomy.corner],
-    borderTopRightRadius: radius[anatomy.corner],
-  },
   row: {
     gap: anatomy.uploadGap,
-    // Room for the corner's remove, which stands half outside the tile, and
-    // the tiles' start level with the words under them.
-    paddingTop: space[1.5],
-    paddingRight: space[1.5],
-    paddingLeft: anatomy.fieldStart - anatomy.inset,
+    // Clear of the glass's round corners, with room for the corner's remove,
+    // which stands half outside the tile.
+    paddingTop: space[4],
+    paddingHorizontal: space[4],
+    paddingBottom: space[2],
   },
-  rowBox: {
-    paddingRight: anatomy.inset + space[1.5],
-    paddingLeft: anatomy.fieldStart,
-  },
-  rowBoxTop: { paddingTop: anatomy.inset + space[1.5] },
   slot: { width: anatomy.uploadTile, height: anatomy.uploadTile },
   frame: {
     borderRadius: radius.tile,

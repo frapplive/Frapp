@@ -216,6 +216,18 @@ describe("the bar", () => {
     );
   beforeEach(() => vi.clearAllMocks());
 
+  it("gives a longer name more of the row, so it is whole on a small phone", async () => {
+    await bar();
+    const share = (label: string) => {
+      const { style } = pressable(label).props;
+      return flat(
+        typeof style === "function" ? style({ pressed: false }) : style,
+      ).flexGrow as number;
+    };
+    expect(share("Calendar")).toBeGreaterThan(share("Chat"));
+    expect(share("Messages")).toBe(share("Calendar"));
+  });
+
   it("marks the place someone is in by white words on the grey lens, and only that one", async () => {
     await bar();
     // The lens needs the bar's width before it knows a place's.

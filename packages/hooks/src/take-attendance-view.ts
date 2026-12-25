@@ -13,7 +13,7 @@ import {
 /**
  * What Take / Edit attendance does above its drawing, for web's and the
  * phone's `frapp/events/take-attendance.tsx`: Find a name or number,
- * Everyone | Not marked, Mark all N here, and a row's three choices. Each
+ * Everyone | Unmarked, Mark all N here, and a row's three choices. Each
  * platform draws them its own way.
  */
 
@@ -36,7 +36,7 @@ export function useTakeAttendanceFind(
   return { query, setQuery, found: findTakeAttendanceNames(list, query) };
 }
 
-/** The filter above the list: Everyone N | Not marked N, or Here N for study. */
+/** The filter above the list: Everyone N | Unmarked N, or Here N for study. */
 export function takeAttendanceFilters(
   list: Pick<TakeAttendanceList, "total" | "notMarked" | "here">,
   study: StudyMarking | null,

@@ -72,6 +72,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 import { GifPicker } from "./gif-picker";
 
 function gif(id: string, width = 200, height = 200, title = ""): GifResult {
@@ -85,7 +86,7 @@ function gif(id: string, width = 200, height = 200, title = ""): GifResult {
 
 /**
  * The phone's GIF sheet (#6995, step 4g): web's picker, with a Search |
- * Favorites switch, two columns, a tap to send and press and hold to star.
+ * Favorites as its views, two columns, a tap to send and press and hold to star.
  */
 describe("the GIF picker on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -203,7 +204,7 @@ describe("the GIF picker on the phone", () => {
 
   it("switches to Favorites, which lists the starred GIFs or says there are none", async () => {
     await draw();
-    await press(GIF_PICKER_WORDS.favorites);
+    await viewWord(() => tree!).pick(GIF_PICKER_WORDS.favorites);
     expect(screenText(tree!)).toContain(GIF_PICKER_WORDS.noFavorites);
     // The search isn't asked while Favorites is shown.
     expect(state.queries.at(-1)?.enabled).toBe(false);
@@ -234,7 +235,7 @@ describe("the GIF picker on the phone", () => {
   it("says when the favorites didn't load", async () => {
     state.favoritesError = true;
     await draw();
-    await press(GIF_PICKER_WORDS.favorites);
+    await viewWord(() => tree!).pick(GIF_PICKER_WORDS.favorites);
     expect(screenText(tree!)).toContain(GIF_PICKER_WORDS.favoritesFailed);
   });
 

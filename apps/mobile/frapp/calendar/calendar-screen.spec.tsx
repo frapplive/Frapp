@@ -92,6 +92,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         now: NOW,
       }),
       canManage: state.manage,
+      scope,
       scopes: real.taskViewScopes(state.manage),
       loading: false,
       failed: false,
@@ -214,6 +215,8 @@ import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";
+import { viewWord } from "@/test/view-word";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 
 function event(
   id: string,
@@ -357,6 +360,8 @@ describe("the phone's Calendar", () => {
     await act(async () => node.props.onPress());
   };
 
+  const page = viewWord(() => tree!);
+
   it("goes quiet once drawn (#8114)", () =>
     expectSettles(
       <FrappUi>
@@ -423,7 +428,7 @@ describe("the phone's Calendar", () => {
     await draw();
     await press("New event");
     expect(state.pushed).toEqual(["/event-new"]);
-    await press("Tasks");
+    await page.pick(TASK_VIEW_WORDS.yourTasks);
     expect(named("New event")).toBeUndefined();
     await press("New task");
     expect(state.pushed).toEqual(["/event-new", "/task-new"]);
@@ -473,7 +478,7 @@ describe("the phone's Calendar", () => {
 
   const openTasks = async () => {
     await draw();
-    await press("Tasks");
+    await page.pick(TASK_VIEW_WORDS.yourTasks);
   };
 
   it("lists a member's tasks by when they're due, opens one, and ticks one that needs no proof", async () => {
@@ -561,7 +566,7 @@ describe("the phone's Calendar", () => {
       }),
     ];
     await openTasks();
-    await press("Given by you");
+    await page.pick(TASK_VIEW_WORDS.givenTasks);
     const row = named("Stack the chairs");
     const actions: { name: string; label: string }[] =
       row?.props.accessibilityActions ?? [];
@@ -609,8 +614,15 @@ describe("the phone's Calendar", () => {
     ];
     state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
-    expect(named("Given by you")).toBeUndefined();
-    await press("Whole chapter");
+    // Whose tasks is part of the one list of views (#9141), and a member who
+    // manages none is offered only what they can see of the chapter's.
+    expect(await page.views()).toEqual([
+      "Schedule",
+      "Month",
+      TASK_VIEW_WORDS.yourTasks,
+      TASK_VIEW_WORDS.upForGrabs,
+    ]);
+    await page.pick(TASK_VIEW_WORDS.upForGrabs);
     const text = screenText(tree!);
     expect(text).toContain("Up for grabs");
     expect(text).not.toContain("Mine to do");
@@ -625,7 +637,7 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
-  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
+  it("holds the posting a link names, among the chapter's tasks, past a long section's first rows (#7713)", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = Array.from({ length: 12 }, (_, index) => ({
       id: `o-${index}`,
@@ -796,9 +808,9 @@ describe("the phone's Calendar", () => {
 
   it("shows the whole chapter and Required from the filter sheet", async () => {
     await draw();
-    await press("Filter");
+    await page.openFilter();
     expect(screenText(tree!)).toContain("Shown on Calendar");
-    await press("Whole chapter");
+    await press("All");
     expect(screenText(tree!)).toContain("Open game night");
   });
 
@@ -826,7 +838,7 @@ describe("the phone's Calendar", () => {
 
   it("draws Month's dots and lists the chosen day under them", async () => {
     await draw();
-    await press("Month");
+    await page.pick("Month");
     expect(screenText(tree!)).toContain("December");
     const tomorrow = pressables().find((node) =>
       (node.props.accessibilityLabel as string | undefined)?.includes(
@@ -848,7 +860,7 @@ describe("the phone's Calendar", () => {
       });
     };
     await draw();
-    await press("Month");
+    await page.pick("Month");
     // Nowhere to go back to on this month.
     expect(named("Today")).toBeUndefined();
     await press("Next month");
@@ -867,7 +879,7 @@ describe("the phone's Calendar", () => {
   it("lists under Month's dots only what Required shows", async () => {
     state.data = calendar({ required: true });
     await draw();
-    await press("Month");
+    await page.pick("Month");
     const tomorrow = pressables().find((node) =>
       (node.props.accessibilityLabel as string | undefined)?.includes(
         "Power Point Night",
@@ -902,7 +914,7 @@ describe("the phone's Calendar", () => {
       },
     );
     await draw();
-    await press("Month");
+    await page.pick("Month");
     expect(
       pressables().some((node) =>
         (node.props.accessibilityLabel as string | undefined)?.endsWith(

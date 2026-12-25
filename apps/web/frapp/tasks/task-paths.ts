@@ -17,7 +17,7 @@ export const CALENDAR_POSTING_PARAM = "posting";
 
 /**
  * `/events?view=tasks&whose=chapter&posting=<id>`: Calendar's Tasks view on
- * Whole chapter, where every posting up for grabs is listed, with that one
+ * All, where every posting up for grabs is listed, with that one
  * scrolled to and held (#7713).
  */
 export function calendarPostingPath(postingId: string): string {

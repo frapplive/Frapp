@@ -1,10 +1,17 @@
-import { paper, ticket, turn, type TicketColour } from "@repo/theme/paper";
+import {
+  paper,
+  PAPERS,
+  ticket,
+  turn,
+  type TicketColour,
+} from "@repo/theme/paper";
 import {
   color,
   eventTypeColor,
   font,
   opacity,
   radius,
+  elevation,
   size,
   space,
   text,
@@ -39,10 +46,10 @@ const colour = (key: Colour) => {
 };
 /** The flat color under the light on it, which is what shows without it. */
 const cutFrom = (key: Paper): PartStyle => {
-  const { near, far } =
-    key === "sheet"
-      ? { near: paper.sheet, far: paper.sheetEnd }
-      : ticket[key.slice("ticket.".length) as TicketColour];
+  const plain = PAPERS.find((name) => name === key);
+  const { near, far } = plain
+    ? { near: paper[plain], far: paper[`${plain}End`] }
+    : ticket[key.slice("ticket.".length) as TicketColour];
   return {
     backgroundColor: near,
     experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
@@ -57,7 +64,7 @@ const asIs = <T>(value: T) => value;
 const corner = (key: Radius) => radius[key];
 
 /** The keys that become a style of another name, or several. */
-type Spread = "text" | "textWeight" | "paper" | "rotate";
+type Spread = "text" | "textWeight" | "paper" | "rotate" | "raise" | "shadow";
 /** What each other key becomes, by its own name. */
 const RESOLVE: {
   [K in Exclude<keyof Style, Spread>]-?: (
@@ -71,6 +78,7 @@ const RESOLVE: {
   right: step,
   flexDirection: asIs,
   flex: asIs,
+  flexGrow: asIs,
   alignItems: asIs,
   alignSelf: asIs,
   justifyContent: asIs,
@@ -103,12 +111,16 @@ const resolve = ({
   textWeight,
   paper: cut,
   rotate,
+  raise,
+  shadow,
   ...style
 }: Style): PartStyle => ({
   ...(role && text(role)),
   // Android picks a static face by its family, never by a weight.
   ...(textWeight && { fontFamily: font[textWeight] }),
   ...(cut && cutFrom(cut)),
+  ...(raise && { marginTop: -space[raise] }),
+  ...(shadow && elevation(shadow)),
   ...(rotate && { transform: [{ rotate: `${turn[rotate]}deg` }] }),
   ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [

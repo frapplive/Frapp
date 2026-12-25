@@ -38,18 +38,18 @@ const ALBUM_COLUMNS = 2;
 
 /**
  * Photos on the phone (#7694; `spec/behavior/photos.md` § Screens), from
- * its row on the chapter's page (P3HPhoneChapter): the chapter's albums,
+ * its tile on the Chapter tab: the chapter's albums,
  * newest first, two to a line, each its cover, its title and "12 photos"
  * (P3HPhonePhotos). Web's page (`apps/web/frapp/photos/photos-page.tsx`)
  * has the same albums and words.
  *
- * New album is the header's glass plus, for every member: a title, then the
+ * New album is the bar's button, for every member: a title, then the
  * new album opens straight into Add photos (`albumPath(id, { add: true })`),
  * as today. An album its maker or an `albums:manage` holder may edit
  * (`can_edit`) has a long press: Rename, then Delete album, red, last and
  * confirmed. Offline, those rows stay and say why they can't be done.
  *
- * A council has no albums: its chapter's page draws no Photos row, and the
+ * A council has no albums: its tab has no Photos tile, and the
  * gate sends it away from this route (`CHAPTER_ONLY_PATHS`).
  */
 export function PhotosScreen() {
@@ -161,7 +161,7 @@ export function PhotosScreen() {
       }}
       refreshable
       keep="photos"
-      header={<Header title={PHOTOS_COPY.title} />}
+      header={<Header title={PHOTOS_COPY.title} picture="camera" />}
     >
       {body}
       <AlbumTitleDialog

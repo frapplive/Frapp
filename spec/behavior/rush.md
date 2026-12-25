@@ -42,7 +42,7 @@ Two things follow from where the keys were given:
 
 ## Pipeline
 
-The recruitment page (#5924, slice 1 of the IFC recruitment work, #5833): web's page in the dashboard sidebar and the phone's screen under More, both named with the chapter's vocabulary term. It needs the `rush` module on, `members:view` and `rush:view`. Web shows a **board** (a column per stage) and a **list** of the same prospects; the phone shows a list one stage at a time behind chips. A prospect opens a panel on web and a screen on the phone, with their stage, rating, tags and notes.
+The recruitment page (#5924, slice 1 of the IFC recruitment work, #5833): web's page in the dashboard sidebar and the phone's screen under More, both named with the chapter's vocabulary term. It needs the `rush` module on, `members:view` and `rush:view`. Web shows a **board** (a column per stage) and a **list** of the same prospects; the phone shows a list in the order to work it, and the chair's board one stage at a time under the word that names it. A prospect opens a panel on web and a screen on the phone, with their stage, rating, tags and notes.
 
 ### Stages
 
@@ -106,7 +106,7 @@ Built in #5934 (slice 2 of #5833). The reasoning and the recruitment week they'r
   - **The push:** that member gets a push and an inbox item on the morning it's due (9 AM to noon in their own time zone, as task and dues reminders go out), once per follow-up day, while recruitment is on and they still hold `rush:add`. It opens the prospect.
 - **The stale alert:** an open prospect with no logged contact for the chapter's **stale days** (default 7, from 1 to 60, set on the Recruitment settings page with `rush:manage`) **needs a follow-up**: counted from the last contact, or from the day they were added when nobody has logged one. The screens flag it. Its owner is told once, on their morning, per stretch without contact; a prospect with no owner is only flagged.
 - **The pushes have no switch** in notification settings (category `rush`): each is a follow-up someone set for the member or a prospect they own, so muting it would drop the work rather than the noise. Neither push carries a note or the follow-up's own words: the title names the prospect, and the prospect's screen says what to do.
-- **Where they show:** web's page header and the phone list's title say "N follow-ups due today" (the viewer's own, due today or earlier). The phone list opens on a **Follow up** chip: the viewer's due follow-ups and the stale prospects they own.
+- **Where they show:** web's page header says "N follow-ups due today" (the viewer's own, due today or earlier). The phone's list has them first, under **Due**, then the stale prospects under **Going quiet**.
 
 ## Voting on bids
 

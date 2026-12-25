@@ -14,8 +14,7 @@ import { FileFacts } from "./file-facts";
 /**
  * A file's Details (R4Menus' row; no board draws it): web's
  * `resources/resource-details.tsx` as a short sheet, its facts one to a
- * line, as Google Drive's and Dropbox's phone apps list them. The open file
- * says the same under its name.
+ * line, as Google Drive's and Dropbox's phone apps list them.
  */
 export function ResourceDetails({
   doc,

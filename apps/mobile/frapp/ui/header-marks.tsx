@@ -20,6 +20,18 @@ import { InLayer } from "./layer";
 export const HeaderMarks = createContext<ReactNode | null>(null);
 
 /**
+ * True once the page has scrolled its header away, which then draws no marks,
+ * so the shell floats them where they can still be seen.
+ */
+export const HeaderAway = createContext(false);
+
+/**
+ * True for a mark a header draws, which stands on the ground like the
+ * header's own buttons; one the shell floats over content is on glass.
+ */
+export const MarkInHeader = createContext(false);
+
+/**
  * How many headers are on the screen in front: the shell floats its marks
  * at the top corner only while none is, so a screen with no header (or
  * none yet) still shows them, and one with a header shows them once.
@@ -53,7 +65,8 @@ export function useHeaderMarks(): ReactNode | null {
   const inFront = useInFront();
   // A header in a layer draws none (`InLayer`), and isn't counted.
   const inLayer = useContext(InLayer);
-  const focused = inFront && !inLayer;
+  const away = useContext(HeaderAway);
+  const focused = inFront && !inLayer && !away;
   useEffect(() => {
     if (!focused) return;
     hostStore.change(1);
@@ -61,5 +74,6 @@ export function useHeaderMarks(): ReactNode | null {
   }, [focused]);
   // Only the header in front draws them, so a screen behind (a tab's
   // list under a pushed chat) runs none of their reads.
-  return focused ? marks : null;
+  if (!focused || !marks) return null;
+  return <MarkInHeader value>{marks}</MarkInHeader>;
 }

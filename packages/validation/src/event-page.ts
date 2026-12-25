@@ -105,11 +105,8 @@ export const EVENT_PAGE_COPY = {
   came: (here: number, of: number) => `${here} of ${of} came`,
   /** The roster's view switch, live and after. */
   filterAll: "All",
-  filterHere: (phase: EventPagePhase) =>
-    phase === "past" ? "Came" : "Checked in",
-  filterNotHere: (phase: EventPagePhase) =>
-    phase === "past" ? "Didn't come" : "Not here",
-  notHere: "Not here",
+  filterHere: (phase: EventPagePhase) => (phase === "past" ? "Came" : "Here"),
+  filterAbsent: "Absent",
   showAll: (count: number) => `Show all ${count}`,
   showFewer: "Show fewer",
   /** The officer's check-in control once check-in opens (#6288). */

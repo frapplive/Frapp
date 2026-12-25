@@ -1,51 +1,40 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { ScrollView } from "react-native";
+import { type ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useKeepHomeHeights } from "@/lib/launch/kept-shell-provider";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
 import { usePermissionList } from "@repo/hooks";
 import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
-import { useShellLook } from "@repo/hooks/shell-look";
-import {
-  NEW_ACTION_LABELS,
-  SHELL_WORDS,
-  can,
-  chapterPageLabel,
-} from "@repo/validation";
+import { NEW_ACTION_LABELS, MESSAGES_PAGE_WORDS, can } from "@repo/validation";
 import { AwayCard } from "../chat/away-card";
-import { ChannelList } from "../chat/channel-list";
+import { useChannelList } from "../chat/channel-list";
 import { NowOrNext } from "../chat/home-cards";
 import { useLaunchChannel } from "../chat/launch-channel";
-import { NeedsYou } from "../chat/needs-you";
 import { NotificationsCard } from "../chat/notifications-card";
+import { PeopleStrip, PeopleStripComing } from "../chat/people-strip";
 import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
-import { SetupRow } from "../setup/setup-row";
 import { space } from "@repo/theme/phone";
 import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
-import { AskRows } from "./ask-rows";
-import { BellButton } from "./bell-button";
 import { useLandingThen } from "./land-in-app";
-import { SHELL_PATHS, channelPath } from "./places";
+import { PLACE_PATHS, SHELL_PATHS, channelPath } from "./places";
 import { useShellNav } from "./use-shell-nav";
 
 /**
- * Chat, the tab the new Frapp opens on (R10Phones, "What opens first"): the
- * chapter's name as its title, then the bell as a round glass button. Threads sit under their channels in the list, as Discord's do
- * (#5277; Paul, 2026-12-17), so there is no Threads list behind a ⋯. Frapp
- * Intelligence and the member's latest threads with it are the last thing
- * over the channels (#8548).
+ * Chat, the tab the new Frapp opens on (#9142): what is on or next as a
+ * ticket, then Messages, the door to every direct conversation, with the
+ * newest of them as faces under it, then the chapter's channels (#6851). The
+ * word beside the name says what the channels show. Threads sit under their
+ * channels in the list, as Discord's do (#5277; Paul, 2026-12-17).
  *
- * The name opens the chapter's page, where today it opens a menu of two
- * (Paul, 2026-11-30, 11:50 AM).
- *
- * Under it, the chapter's channels (#6851); a channel opens pushed over the
- * tab, with the way back to the list. A launch into the new Frapp opens the
- * member's last channel over it, landing rather than sliding in (#7153).
+ * A channel opens pushed over the tab, with the way back to the list. A
+ * launch into the new Frapp opens the member's last channel over it, landing
+ * rather than sliding in (#7153).
  *
  * A swipe left anywhere on the tab brings that conversation back at the
  * place the member left it (#7155, `chat/swipe-to-last.tsx`); with reduced
@@ -54,9 +43,6 @@ import { useShellNav } from "./use-shell-nav";
  */
 export function ChatTab() {
   const open = useShellNav();
-  // As this phone last saw them until the live answers land (#8691).
-  const { chapter } = useShellLook();
-  const name = chapter?.name?.trim() || SHELL_WORDS.chat;
   // A landing from outside the app's stack opens its page over the tab
   // (`land-in-app.ts`), ahead of the launch jump.
   useLandingThen(open);
@@ -65,7 +51,27 @@ export function ChatTab() {
   );
   const homePlaces = useKeptHomePlaces(useKeepHomeHeights(), {
     mounted: !holding,
+    parts: PARTS,
   });
+  // The list reads its places, so it is drawn inside them.
+  return (
+    <HomePlacesProvider value={homePlaces}>
+      <ChatHome holding={holding} open={open} />
+    </HomePlacesProvider>
+  );
+}
+
+/** What is over the channels and holds its place (`home-places.ts`). */
+const PARTS = ["now"] as const;
+
+function ChatHome({
+  holding,
+  open,
+}: {
+  /** The launch may still open the last channel over the list. */
+  holding: boolean;
+  open: (path: string) => void;
+}) {
   const { reduceMotion } = useUi();
   const swipe = useSwipeToLast(
     useCallback(
@@ -85,7 +91,8 @@ export function ChatTab() {
   const scrollRef = useRef<ScrollView | null>(null);
   const [targets, setTargets] = useState<UnreadJumpTarget[]>([]);
   const room = useFloatingBarRoom(true);
-  const insets = useMemo(() => ({ top: 0, bottom: room }), [room]);
+  const { top } = useSafeAreaInsets();
+  const insets = useMemo(() => ({ top, bottom: room }), [top, room]);
   const unread = useUnreadJump({ targets, scrollRef, insets });
   const pills = (
     <>
@@ -106,6 +113,20 @@ export function ChatTab() {
     </>
   );
   const arranges = can("channels:manage", usePermissionList());
+  const openChannel = (channelId: string) => open(channelPath(channelId));
+  const { word, list } = useChannelList({
+    holding,
+    onOpen: openChannel,
+    onArrange: arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined,
+    returnTo: swipe.returnTo,
+    unreadJump: {
+      onTargets: setTargets,
+      refFor: unread.refFor,
+      litKey: unread.litKey,
+    },
+    above: <PeopleStrip onOpen={openChannel} />,
+    aboveComing: <PeopleStripComing />,
+  });
   return swipe.area(
     <Screen
       bar={{
@@ -120,42 +141,31 @@ export function ChatTab() {
       onScroll={unread.onScroll}
       overlay={pills}
       header={
-        <Header
-          title={name}
-          onTitle={() => open(SHELL_PATHS.chapter)}
-          titleLabel={chapterPageLabel(chapter?.name)}
-          aside={<BellButton onPress={() => open(SHELL_PATHS.notifications)} />}
-        />
+        <>
+          {/* Not while the launch may still open the last channel over the
+              list: the list holds back for it, so the cards do too. */}
+          {holding ? null : <NowOrNext onOpenPath={open} />}
+          <Header
+            title={MESSAGES_PAGE_WORDS.title}
+            onTitle={() => open(PLACE_PATHS.messages)}
+            aside={<View style={styles.word}>{word}</View>}
+          />
+        </>
       }
     >
-      {/* Not while the launch may still open the last channel over the
-          list: the list holds back for it, so the cards do too. */}
-      <HomePlacesProvider value={homePlaces}>
-        {holding ? null : (
-          <>
-            <CouncilNotice />
-            <SetupRow onOpenPath={open} />
-            <AwayCard onOpenPath={open} />
-            <NotificationsCard />
-            <NowOrNext onOpenPath={open} />
-            <NeedsYou onOpenPath={open} />
-            <AskRows onOpenPath={open} />
-          </>
-        )}
-        <ChannelList
-          holding={holding}
-          onOpen={(channelId) => open(channelPath(channelId))}
-          onArrange={
-            arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
-          }
-          returnTo={swipe.returnTo}
-          unreadJump={{
-            onTargets: setTargets,
-            refFor: unread.refFor,
-            litKey: unread.litKey,
-          }}
-        />
-      </HomePlacesProvider>
+      {holding ? null : (
+        <>
+          <CouncilNotice />
+          <AwayCard onOpenPath={open} />
+          <NotificationsCard />
+        </>
+      )}
+      {list}
     </Screen>,
   );
 }
+
+const styles = StyleSheet.create({
+  // Words end at the screen's edge, where a bare symbol's touch area passes it.
+  word: { marginRight: space[2.5] },
+});

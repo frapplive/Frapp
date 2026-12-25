@@ -191,9 +191,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   return (
     <Screen
       refreshable
-      header={
-        <Header thing={ready ? ready.task.title : undefined} more={rows} />
-      }
+      header={<Header title={ready?.task.title} more={rows} />}
       bar={{
         backTo: TASK_PAGE_WORDS.back,
         ...(choice ?? {
@@ -348,7 +346,6 @@ function TaskHead({ page }: { page: Ready }) {
     <TaskHeadView
       eyebrow={TASK_PAGE_WORDS.eyebrow}
       facts={page.facts}
-      title={page.task.title}
       due={page.due}
       dueUrgent={page.dueUrgent}
       meta={page.meta}

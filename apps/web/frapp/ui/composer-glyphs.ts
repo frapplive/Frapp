@@ -1,12 +1,4 @@
-import {
-  ArrowUp,
-  Camera,
-  Check,
-  Mic,
-  Plus,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowUp, Check, Mic, Plus, X, type LucideIcon } from "lucide-react";
 import { composerAnatomy } from "@repo/theme/tokens";
 
 /**
@@ -23,9 +15,8 @@ export const COMPOSER_GLYPH: Record<
   plus: Plus,
   send: ArrowUp,
   check: Check,
-  // The phone's dictation and camera (#7628, #6503); web draws neither,
-  // but the anatomy's glyphs are one set.
+  // The phone's dictation (#7628); web draws none, but the anatomy's glyphs
+  // are one set.
   mic: Mic,
   close: X,
-  camera: Camera,
 };

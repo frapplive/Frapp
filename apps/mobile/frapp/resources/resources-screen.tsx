@@ -33,7 +33,6 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import type { BarSearch } from "../ui/bar-middle";
-import { FilterButton } from "../ui/filter-button";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { useBackworkView } from "./backwork-view";
@@ -42,7 +41,6 @@ import { size, space } from "@repo/theme/phone";
 import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
-import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
@@ -51,6 +49,7 @@ import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
+import { ViewWord } from "../ui/view-word";
 import { ResourcesTopView } from "./resources-top";
 
 /** Each header action's symbol: web's `resources-page.tsx`. */
@@ -63,7 +62,7 @@ const HEADER_SYMBOLS: Record<ResourcesHeaderAction, SymbolName> = {
 /**
  * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
  * R4Phones3): web's `resources/resources-page.tsx`, pushed from the
- * chapter's page. At the top, Documents and Backwork under the title, then
+ * Chapter tab. At the top, Documents and Backwork under the title, then
  * the field, Pinned, Changed lately and the folders. A place is its own
  * screen, pushed over the one it was opened from (`?folder=<key>`), with
  * the folder's name as the title and the path under it, so Back steps out.
@@ -291,28 +290,30 @@ export function ResourcesScreen({
       header={
         <Header
           title={title}
+          picture={place?.folder ? undefined : "drawer"}
           more={more}
-          filter={
-            view === "documents" && minutesList && minutesList.total > 0 ? (
-              <FilterButton count={minutesFilter === "all" ? 0 : 1}>
-                <FilterRowsBody filters={minutesFilters} />
-              </FilterButton>
-            ) : undefined
-          }
           aside={
             view === "documents" ? (
               <DriveStatusButton enabled={data.viewer.manages} />
             ) : undefined
           }
-          views={
-            place || placeUnread || views.length < 2 ? undefined : (
-              <ViewSwitch
-                label={RESOURCES_WORDS.views}
-                views={resourcesViewOptions(views)}
-                value={view}
-                onChange={setView}
-              />
-            )
+          view={
+            <ViewWord
+              label={RESOURCES_WORDS.views}
+              views={
+                place || placeUnread ? undefined : resourcesViewOptions(views)
+              }
+              value={view}
+              onChange={setView}
+              filter={
+                view === "documents" && minutesList && minutesList.total > 0
+                  ? {
+                      count: minutesFilter === "all" ? 0 : 1,
+                      rows: <FilterRowsBody filters={minutesFilters} />,
+                    }
+                  : undefined
+              }
+            />
           }
         />
       }
@@ -327,6 +328,6 @@ export function ResourcesScreen({
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[4], paddingTop: space[3] },
+  body: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
 });

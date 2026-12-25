@@ -4,7 +4,7 @@ import { COUNCIL_PROFILES, isCouncilType } from "@repo/validation";
 /**
  * What the active tenant is: a chapter, or a council
  * (`spec/architecture/school-layer.md` § 2.3, #5933). A council runs in the
- * chapter's shell, so the phone keeps its four tabs and asks this wherever a
+ * chapter's shell, so the phone keeps its tabs and asks this wherever a
  * screen would otherwise read a chapter-only route: everything under
  * Activity, events, tasks, points, study, service and the rest answer a
  * council with 403 `chapter.context.invalid`.

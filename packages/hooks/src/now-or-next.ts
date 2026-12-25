@@ -2,55 +2,55 @@
 
 import { useMemo } from "react";
 import {
+  formatDayHeading,
   formatEventRelativeWhen,
-  formatEventWhenOr,
+  formatEventStart,
   formatTimeOfDay,
   parseInstant,
 } from "@repo/formatting";
+import type { PictureName } from "@repo/theme/pictures";
 import {
   CHANNELS_HOME_WORDS,
+  eventIsDated,
   eventOnAt,
   eventTimingFieldsOf,
+  eventTypeColorKeyOrNull,
+  type EventTypeColorKey,
 } from "@repo/validation";
+import { eventPicture } from "./event-picture";
 import { readsState, type ReadsState } from "./first-try";
 import {
   nextVisit,
-  visitNowWords,
   visitsOnNow,
-  visitUpNextLine,
+  visitWho,
   type CouncilVisit,
   type VisitCouncil,
 } from "./council-visits";
 import { records } from "./narrow";
-import { formatEventTime, selectNextEvent, type UpNextEvent } from "./up-next";
+import { selectNextEvent, type UpNextEvent } from "./up-next";
 import {
   useCouncilVisits,
   useManagesCouncilVisits,
 } from "./use-council-visits";
+import { useEventTypes, type EventType } from "./use-event-types";
 import { useEvents } from "./use-events";
 import { eventsOnNow, useEventsNow, type EventNow } from "./use-events-now";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useNowDate } from "./use-now";
 
-/** An event that is on, as its row in Now says it. */
-interface NowRow {
+/** An event over the channel list, as the ticket either app draws. */
+export interface HomeEventRow {
   eventId: string;
   title: string;
-  /** "Until 8:30 PM", drawn in green. */
-  until: string;
-  /** The member's own mark once it is taken, else where the event is. */
-  rest: string | null;
-  /** `rest` in web's narrower sidebar, where the mark's time would be cut. */
-  narrowRest: string | null;
+  /** What its stub says: "7:00 PM", "All day". */
+  time: string;
+  /** "Until 8:30 PM · Great Hall" while it is on, "Tomorrow · Library" before. */
+  place: string;
+  picture: PictureName;
+  color: EventTypeColorKey | "plain";
+  /** The member's own mark on one that is on, once it is taken. */
+  marked: boolean;
   /** Whose it is, for a council's event (#8909); `null` for the chapter's. */
-  council: VisitCouncil | null;
-}
-
-/** An event ahead: "Tomorrow 5:00 PM · Chapter house". */
-interface NextRow {
-  eventId: string;
-  title: string;
-  meta: string;
   council: VisitCouncil | null;
 }
 
@@ -59,8 +59,10 @@ interface NextRow {
  * something is on, a row for each event, else Up next with the chapter's next
  * event and its council's, soonest first, else nothing.
  */
-export type NowOrNext =
-  { kind: "now"; rows: NowRow[] } | { kind: "next"; rows: NextRow[] };
+export interface NowOrNext {
+  kind: "now" | "next";
+  rows: HomeEventRow[];
+}
 
 /** The council's events, and whether the viewer picks who goes to them. */
 export interface VisitsAhead {
@@ -68,26 +70,79 @@ export interface VisitsAhead {
   manages: boolean;
 }
 
+/** The chapter's event types, for the color of each event's own. */
+type Types = readonly EventType[] | undefined;
+
 function clock(instant: string): string {
   const at = parseInstant(instant);
   return at ? formatTimeOfDay(at) : "";
 }
 
-/** One event under way, in words. */
-function nowRow(event: EventNow): NowRow {
-  const marked = event.checked_in === true;
-  const place = event.location?.trim() || null;
+const said = (...parts: (string | null | undefined)[]) =>
+  parts.filter(Boolean).join(" · ");
+
+/** What a chapter's event is drawn with: its kind's picture and color. */
+function drawnAs(
+  event: { name: string; event_type_id: string | null },
+  types: Types,
+) {
+  const type = types?.find(({ id }) => id === event.event_type_id);
+  return {
+    picture: eventPicture({ name: event.name, typeName: type?.name }),
+    color: eventTypeColorKeyOrNull(type?.color_key) ?? ("plain" as const),
+  };
+}
+
+/** One event under way. */
+function nowRow(event: EventNow, types: Types): HomeEventRow {
   return {
     eventId: event.id,
     title: event.name,
-    until: CHANNELS_HOME_WORDS.until(clock(event.end_time)),
-    rest: marked
-      ? CHANNELS_HOME_WORDS.checkedIn(
-          event.checked_in_at ? clock(event.checked_in_at) : null,
-        )
-      : place,
-    narrowRest: marked ? CHANNELS_HOME_WORDS.checkedIn(null) : place,
+    time: formatEventStart(event),
+    place: said(
+      CHANNELS_HOME_WORDS.until(clock(event.end_time)),
+      event.location?.trim(),
+    ),
+    ...drawnAs(event, types),
+    marked: event.checked_in === true,
     council: null,
+  };
+}
+
+/** The chapter's next event, its day in words. */
+function nextRow(next: UpNextEvent, types: Types, now: Date): HomeEventRow {
+  // A dated event by its days ("Friday", "June 3 – June 5"); its stub has the
+  // "All day".
+  const day = eventIsDated(next)
+    ? formatEventRelativeWhen(next, now)?.split(" · ")[0]
+    : formatDayHeading(next.start_time, now);
+  return {
+    eventId: next.id,
+    title: next.name,
+    time: formatEventStart(next),
+    place: said(day, next.location),
+    ...drawnAs(next, types),
+    marked: false,
+    council: null,
+  };
+}
+
+/** A council's event, on or ahead. */
+function visitRow(visit: CouncilVisit, on: boolean, now: Date): HomeEventRow {
+  return {
+    eventId: visit.id,
+    title: visit.name,
+    time: clock(visit.starts_at),
+    place: on
+      ? said(
+          CHANNELS_HOME_WORDS.until(clock(visit.ends_at)),
+          visit.location?.trim(),
+        )
+      : said(formatDayHeading(visit.starts_at, now), visitWho(visit)),
+    picture: eventPicture({ name: visit.name, council: true }),
+    color: "plain",
+    marked: on && visit.my_check_in_at !== null,
+    council: visit.council,
   };
 }
 
@@ -96,58 +151,64 @@ export function nowOrNext(
   onNow: readonly EventNow[] | undefined,
   events: unknown,
   now: Date,
-  { visits, manages }: VisitsAhead = { visits: undefined, manages: false },
+  {
+    visits,
+    manages = false,
+    types,
+  }: Partial<VisitsAhead> & { types?: Types } = {},
 ): NowOrNext | null {
   const on = [
-    ...eventsOnNow(onNow, now.getTime()).map(nowRow),
-    ...visitsOnNow(visits, now, manages).map((visit) => ({
-      eventId: visit.id,
-      title: visit.name,
-      ...visitNowWords(visit, clock),
-      council: visit.council,
-    })),
+    ...eventsOnNow(onNow, now.getTime()).map((event) => nowRow(event, types)),
+    ...visitsOnNow(visits, now, manages).map((visit) =>
+      visitRow(visit, true, now),
+    ),
   ];
   if (on.length > 0) return { kind: "now", rows: on };
-  const ahead: { at: number; row: NextRow }[] = [];
   const next = selectNextEvent(events, now);
-  if (next) {
-    ahead.push({
-      at: parseInstant(next.start_time)?.getTime() ?? 0,
-      row: nextRow(next, now),
-    });
-  }
   const visit = nextVisit(visits, now, manages);
-  if (visit) {
-    ahead.push({
-      at: Date.parse(visit.starts_at),
-      row: {
-        eventId: visit.id,
-        title: visit.name,
-        meta: visitUpNextLine(visit, now),
-        council: visit.council,
-      },
-    });
-  }
+  const ahead = [
+    next && { at: next.start_time, row: nextRow(next, types, now) },
+    visit && { at: visit.starts_at, row: visitRow(visit, false, now) },
+  ].filter((entry) => !!entry);
   if (ahead.length === 0) return null;
+  const when = (at: string) => parseInstant(at)?.getTime() ?? 0;
   return {
     kind: "next",
-    rows: ahead.sort((a, b) => a.at - b.at).map((entry) => entry.row),
+    rows: ahead
+      .sort((a, b) => when(a.at) - when(b.at))
+      .map((entry) => entry.row),
   };
 }
 
-function nextRow(next: UpNextEvent, now: Date): NextRow {
-  // A dated event by its day ("Tomorrow · All day"), never a midnight.
-  const when = formatEventWhenOr(
-    next,
-    (start) => formatEventTime(start, now),
-    (shape) => formatEventRelativeWhen(shape, now),
-  );
+/**
+ * A row as a ticket (`@repo/ui`'s `Ticket`). A council's says whose it is
+ * before its place, by the letters on the council's mark.
+ */
+export function homeEventTicket(row: HomeEventRow) {
+  const { time, title, picture, color, council } = row;
   return {
-    eventId: next.id,
-    title: next.name,
-    meta: [when, next.location].filter(Boolean).join(" · "),
-    council: null,
-  };
+    time,
+    title,
+    place: said(council && (council.mark_text || council.name), row.place),
+    picture,
+    color,
+    stamp: row.marked
+      ? ({ word: CHANNELS_HOME_WORDS.checkedIn, ink: "good" } as const)
+      : undefined,
+  } as const;
+}
+
+/** The same said aloud. */
+export function homeEventLabel(row: HomeEventRow): string {
+  return [
+    row.title,
+    row.council?.name,
+    row.time,
+    row.place,
+    row.marked && CHANNELS_HOME_WORDS.checkedIn,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** Where `useNowOrNext` stands with its reads, for the place it holds. */
@@ -193,14 +254,28 @@ export function useNowOrNext({
   // Kept events drew it, so the live ones go on drawing it when they land
   // before what is on now does.
   const drawsAhead = Boolean(keptEvents);
+  // An event with none asks for none. The color joins once they land.
+  const { data: types } = useEventTypes({
+    enabled: enabled && records(events).some((row) => !!row.event_type_id),
+  });
   const now = useNowDate();
   const answered = onNow.data !== undefined || onNow.isError;
   return useMemo(() => {
     if (!enabled) return null;
     if (answered)
-      return nowOrNext(onNow.data, events, now, { visits, manages });
+      return nowOrNext(onNow.data, events, now, { visits, manages, types });
     return drawsAhead && Array.isArray(events) && !anyOnNow(events, now)
-      ? nowOrNext([], events, now)
+      ? nowOrNext([], events, now, { types })
       : null;
-  }, [enabled, answered, onNow.data, events, drawsAhead, now, visits, manages]);
+  }, [
+    enabled,
+    answered,
+    onNow.data,
+    events,
+    drawsAhead,
+    now,
+    visits,
+    manages,
+    types,
+  ]);
 }

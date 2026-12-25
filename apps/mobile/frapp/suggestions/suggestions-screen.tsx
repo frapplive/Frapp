@@ -14,11 +14,11 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 import { SuggestionFormSheet } from "./suggestion-form-sheet";
 import { SuggestionRow } from "./suggestion-row";
+import { ViewWord } from "../ui/view-word";
 import { useSuggestionMenus } from "./use-suggestion-menus";
 
 const TELL_UPVOTE = tellAs("suggestions: upvote");
@@ -90,9 +90,10 @@ export function SuggestionsScreen() {
         header={
           <Header
             title={WORDS.titleShort}
-            views={
+            picture="suggestionBox"
+            view={
               bare || typed !== "" ? undefined : (
-                <ViewSwitch
+                <ViewWord
                   label={WORDS.title}
                   track="Suggestion views"
                   // No count: beside it "Unanswered" would be cut short.

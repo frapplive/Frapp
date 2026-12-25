@@ -85,6 +85,14 @@
   /* Paper, and the tickets cut from each event type's color */
   --color-paper-sheet: #fdf8ee;
   --color-paper-sheet-end: #e9dfcf;
+  --color-paper-yellow: #fae6ad;
+  --color-paper-yellow-end: #f3d684;
+  --color-paper-peach: #fbd8c5;
+  --color-paper-peach-end: #f9cdb6;
+  --color-paper-sheet-fold: #cdc3b1;
+  --color-paper-yellow-fold: #d3b562;
+  --color-paper-peach-fold: #d49b7f;
+  --color-paper-wire: #87868f;
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #4a4853;
   --color-paper-ink-light: #fff5e2;
@@ -93,6 +101,8 @@
   --color-paper-stamp-rust-light: #ffe2d5;
   --color-paper-stamp-green-light: #bdf3d0;
   --background-image-paper-sheet: linear-gradient(90deg, #fdf8ee, #e9dfcf);
+  --background-image-paper-yellow: linear-gradient(90deg, #fae6ad, #f3d684);
+  --background-image-paper-peach: linear-gradient(90deg, #fbd8c5, #f9cdb6);
   --color-ticket-stub-plain: #D4CBBD;
   --color-ticket-plain: #665E5D;
   --background-image-paper-ticket-plain: linear-gradient(90deg, #665E5D, #4D4647);
@@ -218,6 +228,7 @@
   --spacing-bar-row: 56px;
   --spacing-bar-places: 62px;
   --spacing-bar-control: 46px;
+  --spacing-page-picture: 104px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
@@ -249,6 +260,8 @@
   --spacing-face-large: 2.5rem;
   --spacing-face-portrait: 8rem;
   --spacing-face-card: 4rem;
+  --spacing-face-strip: 3.5rem;
+  --spacing-strip-person: 72px;
   --spacing-face-stage: 5.25rem;
   --spacing-stage-foot: 12.5rem;
   --spacing-card-band: 56px;
@@ -285,14 +298,23 @@
   --spacing-day-column: 176px;
   --spacing-time-column: 72px;
   --spacing-ticket: 88px;
+  --spacing-ticket-small: 56px;
   --spacing-ticket-next: 148px;
   --spacing-ticket-next-tall: 176px;
   --spacing-ticket-stub: 4.75rem;
+  --spacing-ticket-stub-small: 3.25rem;
   --spacing-ticket-stub-next: 6rem;
   --spacing-ticket-tear: 16px;
+  --spacing-ticket-tear-small: 12px;
   --spacing-ticket-tear-next: 20px;
   --spacing-ticket-picture: 78px;
   --spacing-ticket-picture-next: 98px;
+  --spacing-note: 68px;
+  --spacing-note-square: 142px;
+  --spacing-tile: 156px;
+  --spacing-tile-wide: 128px;
+  --spacing-tile-short: 74px;
+  --spacing-tile-empty: 172px;
   --spacing-office-column: 208px;
   --spacing-class-column: 144px;
   --spacing-year-column: 96px;
@@ -373,6 +395,10 @@
   --text-display-stage--line-height: 4rem;
   --text-display-stage--font-weight: 300;
   --text-display-stage--letter-spacing: -0.03em;
+  --text-page-name: 2rem;
+  --text-page-name--line-height: 2.25rem;
+  --text-page-name--font-weight: 700;
+  --text-page-name--letter-spacing: -0.04em;
   --text-display-large: 2rem;
   --text-display-large--line-height: 2.5rem;
   --text-display-large--font-weight: 300;
@@ -426,7 +452,8 @@
   --text-caption--font-weight: 600;
   --text-caption--letter-spacing: 0em;
 
-  /* Shadows: only a layer above the page casts one */
+  /* Shadows: what a layer over the page casts, and a slip of paper on it */
+  --shadow-paper: 0 5px 10px rgba(0, 0, 0, 0.42);
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
