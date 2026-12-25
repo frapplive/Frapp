@@ -1398,15 +1398,12 @@ describe("outbox analytics", () => {
     );
   });
 
-  it("carries the row's real prior-attempt count through a retry's own queued/confirmed events, not the outbox store's always-reset 0", async () => {
-    // `enqueue()`'s return value always reports `attempts: 0` — every enqueue
-    // is a fresh row write, including a retry's re-enqueue of the same
-    // clientId — so `sendMessage` must use the caller-supplied `priorAttempts`
-    // (threaded by `sendArgsFromOutbox`) rather than the outbox store's
-    // reset-on-write value, or every resend's queued/confirmed/failed events
-    // would silently under-report as attempt 0 no matter how many times the
-    // message had actually failed before.
+  it("carries the row's real prior-attempt count through a retry's events, and back into the row it writes", async () => {
+    // A resend writes the row afresh, so the count goes with it
+    // (`sendArgsFromOutbox`). Left out, a message that keeps failing would
+    // look as if it had failed once.
     const track = vi.fn();
+    const outbox = stubOutbox();
     const apiClient = {
       POST: vi.fn().mockResolvedValue({
         data: { message: { id: "msg-1", client_message_id: "c-1" } },
@@ -1416,7 +1413,7 @@ describe("outbox analytics", () => {
     };
     const ctx = buildCtx({
       apiClient: apiClient as unknown as ChatActionContext["apiClient"],
-      outbox: stubOutbox(),
+      outbox,
       track,
     });
     const row: OutboxRow = {
@@ -1438,6 +1435,9 @@ describe("outbox analytics", () => {
     expect(track).toHaveBeenCalledWith(
       OUTBOX_ANALYTICS_EVENTS.confirmed,
       expect.objectContaining({ attempts: 2 }),
+    );
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ attempts: 2, queuedAt: row.queuedAt }),
     );
   });
 

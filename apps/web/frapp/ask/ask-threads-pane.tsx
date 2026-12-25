@@ -20,13 +20,14 @@ import {
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField, TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S, type SymbolIcon } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { ASK_COLUMN_CLASS } from "./ask-column";
@@ -175,14 +176,7 @@ export function AskThreadsPane({
             </Skeleton>
           ) : rows.length === 0 ? (
             list.isError ? null : (
-              <div className="fr:flex fr:flex-col fr:items-center fr:gap-1 fr:py-16 fr:text-center">
-                <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-                  {ASK_THREADS_COPY.empty}
-                </p>
-                <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                  {ASK_THREADS_COPY.kept}
-                </p>
-              </div>
+              <EmptyPlace place="askThreads" onAdd={onNew} />
             )
           ) : (
             <>
@@ -195,9 +189,7 @@ export function AskThreadsPane({
                 />
               ) : null}
               {days.length === 0 ? (
-                <Group>
-                  <EmptyLine>{ASK_THREADS_COPY.noMatch}</EmptyLine>
-                </Group>
+                <NothingFound query={query} onClear={() => setQuery("")} />
               ) : (
                 days.map((day) => (
                   <section

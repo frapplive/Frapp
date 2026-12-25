@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
@@ -235,9 +236,7 @@ describe("the phone's Chat settings", () => {
   it("says so with nobody blocked", async () => {
     state.blocked = new Set();
     await draw(<BlockedMembersScreen />);
-    expect(screenText(tree!)).toContain(
-      "You haven't blocked anyone in this chapter",
-    );
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.blocked.line);
   });
 
   it("offers Try again when the list didn't load", async () => {

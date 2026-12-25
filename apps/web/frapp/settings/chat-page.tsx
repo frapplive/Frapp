@@ -3,7 +3,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import {
-  BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
   BLOCKED_MEMBERS_OFFLINE_BODY,
   BLOCKED_MEMBERS_STALE,
@@ -35,6 +34,7 @@ import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AskFirst } from "../chat/moderation-dialogs";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -237,7 +237,9 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           retrying={blocked.isRetrying}
         />
       ) : people.length === 0 ? (
-        <EmptyLine>{BLOCKED_MEMBERS_EMPTY_TITLE}</EmptyLine>
+        <Group>
+          <EmptyPlace place="blocked" />
+        </Group>
       ) : (
         <Group>
           {people.map((person) => (

@@ -39,6 +39,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - Dark only until after the beta (2026-11-30).
 - Turned down: a ladder of grey surfaces, and removing the pages beside chat.
 - Controls are two heights on the phone (44 standing alone, 32 inside a row or a line of chips) and three looks on both apps: white for the one main action, a grey fill with no outline for every other control, and glass only for a phone header's round buttons and the tab bar. This replaces the boards' outlined quiet buttons and pills (2026-12-19, #8315).
+- An empty page or list is a picture of its own, a short joke and the button that adds the first one ([`frapp-ui.md` § EmptyPlace](../design-system/frapp-ui.md#emptyplace)). This replaces the one-line empties and their words on R15Empty, R4Empty and every other board, and the desk calendar on an empty day (2026-12-24, #9088).
 
 ### Navigation
 

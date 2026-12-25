@@ -37,13 +37,14 @@ import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
@@ -587,7 +588,7 @@ export function ThreadPane({
               <SkeletonRow lead="person" />
             </Skeleton>
           ) : rows.length === 0 && blocked.heldCount === 0 ? (
-            <EmptyLine>{SIDE_PANE_WORDS.noReplies}</EmptyLine>
+            <EmptyPlace place="thread" />
           ) : null}
           {blocked.heldCount > 0 ? (
             <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">

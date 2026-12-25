@@ -37,6 +37,7 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
 import { MoreMenu } from "../ui/menu";
@@ -179,19 +180,7 @@ export function PointsLedgerView() {
           onRetry={() => void query.refetch()}
           retrying={query.isFetching}
         />
-      ) : ledger.lines.length === 0 ? (
-        <EmptyLine
-          action={
-            ledger.empty.clears ? (
-              <Button size="small" onClick={ledger.clear}>
-                {POINTS_LEDGER_WORDS.clearFilters}
-              </Button>
-            ) : undefined
-          }
-        >
-          {ledger.empty.line}
-        </EmptyLine>
-      ) : (
+      ) : ledger.lines.length > 0 ? (
         <Group aria-label={ledgerTitle(words)}>
           {ledger.lines.map((line) => (
             <Row
@@ -216,6 +205,22 @@ export function PointsLedgerView() {
             />
           ))}
         </Group>
+      ) : ledger.empty.line === null ? (
+        <Group>
+          <EmptyPlace place="pointsHistory" />
+        </Group>
+      ) : (
+        <EmptyLine
+          action={
+            ledger.empty.clears ? (
+              <Button size="small" onClick={ledger.clear}>
+                {POINTS_LEDGER_WORDS.clearFilters}
+              </Button>
+            ) : undefined
+          }
+        >
+          {ledger.empty.line}
+        </EmptyLine>
       )}
       {ledger.canGoNewer || ledger.canGoOlder ? (
         <div className="fr:flex fr:items-center fr:justify-between fr:gap-2">
@@ -396,7 +401,9 @@ export function ServiceHistoryView() {
         </div>
       ) : null}
       {history.reviewed.length === 0 ? (
-        <EmptyLine>{SERVICE_HISTORY_WORDS.none}</EmptyLine>
+        <Group>
+          <EmptyPlace place="records" />
+        </Group>
       ) : history.shown.length === 0 ? (
         <EmptyLine
           action={
@@ -510,7 +517,9 @@ export function ServiceReviewView() {
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       {queue.pending.length === 0 ? (
-        <EmptyLine>{SERVICE_REVIEW_WORDS.none}</EmptyLine>
+        <Group>
+          <EmptyPlace place="reviews" />
+        </Group>
       ) : (
         <Group aria-label={SERVICE_REVIEW_WORDS.title}>
           {queue.pending.map((entry) => {

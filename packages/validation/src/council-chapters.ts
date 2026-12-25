@@ -146,7 +146,6 @@ export const COUNCIL_CHAPTERS_COPY = {
   inviteSent: "Invite sent",
   inviteHeld: "Invite saved",
   noCandidates: "No other chapters at your school yet.",
-  empty: "No chapters yet",
   accept: "Accept",
   decline: "Decline",
   suspend: "Suspend",

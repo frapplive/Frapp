@@ -35,6 +35,7 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea, TextField } from "../ui/field";
 import { Menu } from "../ui/menu";
@@ -44,7 +45,7 @@ import { Picker } from "../ui/picker";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -503,9 +504,7 @@ function FormResponsesPane({
     body = (
       <>
         {total === 0 ? (
-          <EmptyLine className="fr:px-0">
-            {FORM_RESPONSES_WORDS.noneYet}
-          </EmptyLine>
+          <EmptyPlace place="responses" />
         ) : view === "summary" ? (
           <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-6 fr:p-0">
             {(responses.summary ?? []).map(

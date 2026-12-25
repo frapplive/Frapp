@@ -24,13 +24,13 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import {
-  EmptyLine,
   ErrorCard,
   Skeleton,
   SkeletonHeading,
@@ -97,7 +97,7 @@ export function SchoolSection() {
         title={WORDS.section}
         count={shares.length > 0 ? shares.length : undefined}
         action={
-          readOnly ? undefined : (
+          readOnly || shares.length === 0 ? undefined : (
             <LinkButton onClick={() => setEditing("new")}>
               {WORDS.add}
             </LinkButton>
@@ -105,7 +105,12 @@ export function SchoolSection() {
         }
       />
       {shares.length === 0 ? (
-        <EmptyLine>{WORDS.none}</EmptyLine>
+        <Group>
+          <EmptyPlace
+            place="schoolShares"
+            onAdd={readOnly ? undefined : () => setEditing("new")}
+          />
+        </Group>
       ) : (
         <Group aria-label={WORDS.section}>
           {shares.map((share) => {

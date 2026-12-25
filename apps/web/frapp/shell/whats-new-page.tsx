@@ -10,7 +10,6 @@ import {
   allReleaseNoteChanges,
   formatReleaseNoteDate,
   freshReleaseLinesIn,
-  nothingMatchesLine,
   releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   searchReleaseNoteChanges,
@@ -19,11 +18,11 @@ import {
 import { markWhatsNewSeen } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
 import { cn } from "../ui/cn";
+import { NothingFound } from "../ui/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
 import { CHAT_PATH } from "./pages";
 import { useReturnTo } from "./place-address";
 
@@ -78,7 +77,7 @@ export function WhatsNewPage() {
           </p>
         ) : null}
         {days.length === 0 ? (
-          <EmptyLine>{nothingMatchesLine(query)}</EmptyLine>
+          <NothingFound query={query} onClear={() => setTyped("")} />
         ) : null}
         {days.map((day) => (
           <section

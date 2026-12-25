@@ -76,6 +76,7 @@ import {
   ASK_COPY,
   ASK_THREADS_COPY,
   ASK_THREADS_SEARCH_FROM,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -215,11 +216,10 @@ describe("All threads on the phone (#7369, #8548)", () => {
     );
   });
 
-  it("says there are none yet, and how long they are kept (R15Ask)", async () => {
+  it("shows its empty place when there are none yet (#9088)", async () => {
     state.rows = [];
     await draw();
-    expect(words()).toContain(ASK_THREADS_COPY.empty);
-    expect(words()).toContain(ASK_THREADS_COPY.kept);
+    expect(words()).toContain(EMPTY_PLACES.askThreads.line);
   });
 
   it("holds the list's place while it loads, and says when it couldn't", async () => {
@@ -258,7 +258,7 @@ describe("All threads on the phone (#7369, #8548)", () => {
     expect(words()).toContain("formal dates");
     expect(words()).not.toContain("chat 4");
     await act(async () => field.props.onChangeText("zzz"));
-    expect(words()).toContain(ASK_THREADS_COPY.noMatch);
+    expect(words()).toContain('Nothing for "zzz"');
   });
 
   it("opens the thread pressed on its own screen, over the one under the list", async () => {

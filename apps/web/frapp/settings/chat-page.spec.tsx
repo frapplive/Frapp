@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   blocked: new Set<string>(),
@@ -237,9 +238,7 @@ describe("Chat", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Blocked members" }),
     );
-    expect(
-      screen.getByText("You haven't blocked anyone in this chapter"),
-    ).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.blocked.line)).toBeInTheDocument();
   });
 
   it("offers Try again when the list didn't load", async () => {

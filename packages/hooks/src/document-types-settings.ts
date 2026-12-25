@@ -42,7 +42,6 @@ import type { Tell } from "./use-failure-line";
 export const DOCUMENT_TYPES_WORDS = {
   ...TYPES_LIST_WORDS,
   title: "Document types",
-  none: "No document types yet.",
   failed: "Couldn't load the document types.",
   delete: TYPE_DELETE,
   deleteLine: DOCUMENT_TYPE_DELETE_CONSEQUENCE,

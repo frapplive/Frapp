@@ -17,6 +17,7 @@
     "./nav-glyphs": "./src/nav-glyphs.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
+    "./empty-art": "./src/empty-art/index.ts",
     "./role-tint": "./src/role-tint.ts"
   },
   "scripts": {

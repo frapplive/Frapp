@@ -338,12 +338,13 @@ const KNOWN_GROUPS = [
   "float",
   "scrollbar",
   "typingDots",
+  "emptyPiece",
 ];
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
- * floating layers' and a row's picker's widths, the photo viewer's side zones
- * and what a stage keeps under its name. Every other size is a control's, a row's or a
- * mark's, and stays in Size.
+ * floating layers' and a row's picker's widths, the photo viewer's side zones,
+ * what a stage keeps under its name, and an empty place's picture and words.
+ * Every other size is a control's, a row's or a mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
   "windowInset",
@@ -387,6 +388,11 @@ const LAYOUT_SIZES = new Set([
   "pickerList",
   "viewerSide",
   "stageFoot",
+  "emptyArt",
+  "emptyArtPhone",
+  "emptyArtRow",
+  "emptyArtRowPhone",
+  "emptyLine",
   "settingsList",
   "settingsPage",
   "startWords",
@@ -672,8 +678,17 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
   // A table cell is one line, and a pipe would end it.
   const note = (block, key) =>
     describe(comments, block, key).note.replace(/\|/g, "\\|");
-  const { glass, wash, motion, curve, timing, float, scrollbar, typingDots } =
-    tokens;
+  const {
+    glass,
+    wash,
+    motion,
+    curve,
+    timing,
+    float,
+    scrollbar,
+    typingDots,
+    emptyPiece,
+  } = tokens;
   // A wash blob is a colour at an opacity; a phone blob names one of those by
   // its place, with where it sits.
   const item = (entry) =>
@@ -739,6 +754,19 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
         `\`typingDots.${key}\``,
         shown(value),
         note("typingDots", key),
+      ]),
+    ),
+    "",
+    "## An empty place's missing piece",
+    "",
+    comments.emptyPiece.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(emptyPiece).map(([key, value]) => [
+        `\`emptyPiece.${key}\``,
+        shown(value),
+        note("emptyPiece", key),
       ]),
     ),
     "",

@@ -20,6 +20,7 @@ import { color, radius, size, space, text } from "../theme";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { emojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -71,8 +72,10 @@ export function SearchScreen({ channelId }: { channelId: string }) {
   };
 
   let results: ReactNode;
-  if (search.shows === "hint" || search.shows === "none") {
+  if (search.shows === "hint") {
     results = <EmptyLine line={search.line} />;
+  } else if (search.shows === "none") {
+    results = <EmptyPlace place="search" line={search.line} />;
   } else if (search.shows === "searching") {
     results = (
       <Skeleton label={SIDE_PANE_WORDS.searching}>

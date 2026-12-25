@@ -58,6 +58,7 @@ import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
 import { HoverWord } from "../ui/hover-word";
@@ -604,7 +605,9 @@ function PointsHistory({
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : lines.length === 0 ? (
-        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints(words)} />
+        <Group>
+          <EmptyPlace place="pointsHistory" />
+        </Group>
       ) : (
         <Group>
           {lines.map((line) => (
