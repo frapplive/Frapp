@@ -19,9 +19,6 @@
   letter-spacing: -0.035em;
 }
 .buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
   margin-top: 30px;
 }
 .terms {
@@ -119,10 +116,6 @@
 }
 
 @media (min-width: 900px) and (max-width: 1239px) {
-  .buttons {
-    display: grid;
-    justify-content: start;
-  }
   .felt {
     padding-top: 33px;
   }
@@ -203,9 +196,6 @@
   }
 }
 @media (max-width: 480px) {
-  .buttons {
-    display: grid;
-  }
   .felt {
     column-gap: 14px;
     padding-right: 18px;

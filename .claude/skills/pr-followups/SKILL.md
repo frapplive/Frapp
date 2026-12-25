@@ -142,7 +142,7 @@ anything already tracked. If the thread shows Paul already decided, it's settled
      HTML comment, so a lossy read can't hide it from dedup.
    - Human-action items open with `**Human action required — hold in triage; not for /next.**`
      (a fixed marker string); the `[human]` title tag is the hold, and after filing they move to
-     the Backlog under the bucket epic they block ([`backlog-grooming`](../backlog-grooming/SKILL.md)).
+     the Backlog under the bucket epic they block ([`issue-triage`](../issue-triage/SKILL.md#the-owners-buckets)).
 
 File at most about 10 per run, highest impact first, and log what you dropped for the next run.
 Zero filings is a normal outcome.

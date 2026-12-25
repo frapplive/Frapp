@@ -143,8 +143,8 @@ export function FrappProvider({
       // Inside the desktop app, which shell this is (#6611); unset in a
       // browser, where the API reads the dashboard from `Origin`.
       clientVersion: desktopClientVersion(),
-      // Which build of the dashboard is calling, for the API's speed
-      // recorder (#7512); empty on a laptop, where no commit is named.
+      // Which build of the dashboard is calling, for the API's row of the
+      // call; empty on a laptop, where no commit is named.
       clientBuild: webBuild(),
       // The same on the API's row of a call as on this page's own.
       clientVisit: () => getRecorder()?.visit(),

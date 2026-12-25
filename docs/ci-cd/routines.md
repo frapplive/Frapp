@@ -13,19 +13,6 @@ What the scheduled agents are, the rules they share, and how to set them up. The
 - A scheduled run never edits its own task. It files a `[human]` issue with the new prompt or setting and the pull request it waits on.
 - Don't bring back the hourly "Next steps" routine that ran `/next`. It shipped product code outside the boundary below.
 
-## Console jobs (moving the routines over)
-
-The routines are moving into the Frapp console as scheduled jobs, so a run lands in whichever Claude account has room (Paul, 2026-12-10, [#7584](https://github.com/frapplive/Frapp/issues/7584)). Paul turns a job on, sets its days and time, and runs one by hand in the console's Settings › Jobs.
-
-| Job | Default (ET) | Takes over |
-| --- | --- | --- |
-| Board Sweep | Sunday 21:07 | the whole routine, except grooming the Backlog |
-| Backlog grooming ([`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md)) | Sunday 22:37 | the sweep's Backlog grooming only |
-
-- A job's agent writes its summary on the ledger, [#7587](https://github.com/frapplive/Frapp/issues/7587), and posts no run record. The console posts the record.
-- The heartbeat reads a job's schedule from the console's own comments on #2966, so changing it in Settings › Jobs needs no code change.
-- Board Sweep still runs as a Claude task too, until its job has one `done` run. Then switch the task off with `update_trigger`, with Paul's go, and delete its row from `ROUTINES` in [`routine-heartbeat.mjs`](../../scripts/ci/routine-heartbeat.mjs).
-
 ## Shared ownership boundary (all routines)
 
 The skills cite these rules by number.
@@ -56,7 +43,7 @@ This is the only copy. GitHub creates a label the first time it is used, so a ty
 - **`human`:** holds nothing. The hold is the `[human]` title tag ([`github-pm.md` § Labels and priority](github-pm.md#labels-and-priority-lean-taxonomy)).
 - **`claimed:account-a`, `claimed:account-b`, `claimed:account-shawn`:** one Claude account has taken this cutover issue ([#6440](https://github.com/frapplive/Frapp/issues/6440)), and the others leave it alone. No routine sets or clears one.
 - **`parked`:** Paul's hold.
-  - Only Paul adds or removes it, or a session acting on his decision. In the console he releases it himself, never through an agent.
+  - Only Paul adds or removes it, or a session acting on his decision.
   - `/next` skips a parked issue in every mode, whatever its priority. Routines don't groom it or mark it `stale`.
   - It holds pull requests too ([#7035](https://github.com/frapplive/Frapp/issues/7035)). One that carries it, or whose body says `Fixes`, `Closes`, `Resolves` or `Part of` an open parked issue, fails the required `ci-scripts-tests` check. `Refs #N` isn't read, so to hold that work, label the pull request.
   - The check doesn't run when a label changes. After Paul adds or removes `parked`, re-run the job.

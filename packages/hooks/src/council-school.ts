@@ -1,7 +1,6 @@
 import { formatChangedDay, formatPhone } from "@repo/formatting";
 import type { components } from "@repo/api-sdk";
 import {
-  schoolPieceList,
   type SchoolPage,
   type SchoolPageCandidate,
   type SchoolPageForm,
@@ -32,8 +31,6 @@ export const COUNCIL_SCHOOL_WORDS = {
   needAddress: "Enter their address",
   needSchoolAddress: "Use a school address",
   needPiece: "Tick something to share",
-  recruitment: "Recruitment",
-  council: "Council",
   save: "Save",
   addFailed: "Couldn't add the address",
   saveFailed: "Couldn't save that",
@@ -73,48 +70,6 @@ export const SCHOOL_PAGE_WORDS = {
   onFile: "On file",
   more: (count: number) => `${count.toLocaleString()} more`,
 } as const;
-
-type PieceTick = {
-  piece: SchoolPiece;
-  label: string;
-  /** Indented under the list it is a column of. */
-  column: boolean;
-};
-
-const tick = (piece: SchoolPiece, label: string): PieceTick => ({
-  piece,
-  label,
-  column: schoolPieceList(piece) !== null,
-});
-
-const RECRUITMENT_TICKS: readonly PieceTick[] = [
-  tick("numbers", "Sign-up numbers"),
-  tick("names", "Candidates' names and class"),
-  tick("emails", "School emails"),
-  tick("phones", "Phone numbers"),
-  tick("joined", "Which chapter each one joined"),
-  tick("picks", "Forms and chapters picked"),
-];
-
-/** The ticks in the order they are drawn, for a council that recruits or not. */
-export function schoolPieceGroups(
-  recruits: boolean,
-): { title: string; pieces: readonly PieceTick[] }[] {
-  const council = {
-    title: COUNCIL_SCHOOL_WORDS.council,
-    pieces: [
-      tick("chapters", "Chapters"),
-      ...(recruits ? [tick("chapter_numbers", "Numbers by chapter")] : []),
-      tick("officers", "Council officers"),
-    ],
-  };
-  return recruits
-    ? [
-        { title: COUNCIL_SCHOOL_WORDS.recruitment, pieces: RECRUITMENT_TICKS },
-        council,
-      ]
-    : [council];
-}
 
 /** In the empty address field: it is someone else's, so not "you@". */
 export function schoolSharePlaceholder(domains: readonly string[]): string {

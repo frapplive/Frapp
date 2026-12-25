@@ -14,26 +14,33 @@ import styles from "./button.module.css";
 const SHARE_TEXT = `Frapp is a chat app for chapters. ${PRICE_LINE}.`;
 const SAID_FOR_MS = 2_000;
 
-/** Who it's sent to, which is what the button says. */
+type SentTo = { cta: LandingCta; label: string; text?: string };
+
+/** Who it's sent to, which is what the button says, and what goes with the link. */
 const SENT_TO = {
   "exec-board": {
     cta: "share-exec-board",
     label: "Share with your exec board",
   },
   treasurer: { cta: "share-treasurer", label: "Send it to your treasurer" },
+  council: {
+    cta: "share-council",
+    label: "Send it to your council",
+    text: "Frapp gives your council one sign-up list for recruitment.",
+  },
   /** The Chapters page's "Refer a chapter" card, whose button is smaller. */
   "another-chapter": { cta: "refer-chapter", label: "Copy link" },
-} as const satisfies Record<string, { cta: LandingCta; label: string }>;
+} satisfies Record<string, SentTo>;
 
 /** The phone's own share sheet where there is one, otherwise the clipboard. */
-async function share(path: string): Promise<LandingShareResult> {
+async function share(path: string, text: string): Promise<LandingShareResult> {
   const url = window.location.origin + path;
   if (
     typeof navigator.share === "function" &&
     window.matchMedia("(pointer: coarse)").matches
   ) {
     try {
-      await navigator.share({ title: "Frapp", text: SHARE_TEXT, url });
+      await navigator.share({ title: "Frapp", text, url });
       return "shared";
     } catch (error) {
       // Closing the sheet is the visitor's answer: leave their clipboard be.
@@ -64,12 +71,12 @@ export function ShareButton({
   path?: string;
 }) {
   const [said, setSaid] = useState<string | null>(null);
-  const { cta, label } = SENT_TO[to];
+  const { cta, label, text = SHARE_TEXT }: SentTo = SENT_TO[to];
   const small = to === "another-chapter";
 
   async function send() {
     captureLandingCta(cta, surface);
-    const result = await share(path);
+    const result = await share(path, text);
     captureShareEnded(result, surface);
     if (result !== "copied" && result !== "failed") return;
     setSaid(result === "copied" ? "Link copied" : "Couldn't copy it");

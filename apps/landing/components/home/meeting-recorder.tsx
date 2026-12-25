@@ -4,7 +4,7 @@ import { ChevronLeft, Ellipsis, Pause, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { prefersStill } from "../scenes/motion";
 import styles from "./meeting-recorder.module.css";
-import { PhoneFrame } from "./phone-frame";
+import { PhoneFrame } from "../building/phone-frame";
 
 const LABEL =
   "A phone recording the meeting in Frapp. It says 24 of 26 are here and that it's recording, with the notes somebody typed so far and a recorder at the bottom that shows the time and the sound.";

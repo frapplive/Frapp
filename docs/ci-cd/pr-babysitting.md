@@ -7,7 +7,7 @@ The short rules, with the queue commands, are in [`AGENTS.md` § Autonomous PR l
 ## Queueing your own pull request
 
 - Sessions queue their own pull requests (Paul, 2026-12-05, [#6942](https://github.com/frapplive/Frapp/issues/6942)), and check for `parked` first (Paul, 2026-12-07, [#7035](https://github.com/frapplive/Frapp/issues/7035)). Which holds the required check can see: [`routines.md` § Label roster](routines.md#label-roster).
-- If both queue commands are refused, say so and stop. On a console start, call `report_gap` too.
+- If both queue commands are refused, say so and stop.
 
 ## The pull request lifecycle
 

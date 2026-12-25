@@ -20,6 +20,7 @@ describe("buildAuthUrls", () => {
     expect(buildAuthUrls("https://app.example.com")).toEqual({
       loginUrl: "https://app.example.com/sign-in",
       startUrl: "https://app.example.com/found",
+      startCouncilUrl: "https://app.example.com/start-council",
       suggestionsUrl: "https://app.example.com/suggestions",
     });
   });
@@ -36,6 +37,7 @@ describe("buildAuthUrls", () => {
     const expected = {
       loginUrl: "https://app.frapp.live/sign-in",
       startUrl: "https://app.frapp.live/found",
+      startCouncilUrl: "https://app.frapp.live/start-council",
       suggestionsUrl: "https://app.frapp.live/suggestions",
     };
     for (const base of ["", "   ", "app.frapp.live", "localhost:3000"]) {
@@ -62,6 +64,7 @@ describe("buildAuthUrls", () => {
 
       expect(new URL(urls.loginUrl).pathname).toBe("/sign-in");
       expect(new URL(urls.startUrl).pathname).toBe("/found");
+      expect(new URL(urls.startCouncilUrl).pathname).toBe("/start-council");
       expect(new URL(urls.suggestionsUrl).pathname).toBe("/suggestions");
     }
   });

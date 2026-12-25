@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Operating guide for agents and developers in this repo. Machines, Infisical and ports: [`LOCAL_DEV.md`](docs/internal/environment/LOCAL_DEV.md). CI, deploys, GitHub access policy and Infisical syncs: [`agent-infra.md`](docs/ci-cd/agent-infra.md). Task playbooks: [Skills and subagents](#skills-and-subagents).
-Runbooks, security notes, phone testing and the console's guide are in the private repository `frapplive/frapp-internal`: a path like `frapp-internal/<page>.mdx` names a page there. If you can't open it, add that repository to the session or ask your user to (Paul gives people access), and say so rather than work from the old copies in git history. Never copy its text here.
+Runbooks, security notes and phone testing are in the private repository `frapplive/frapp-internal`: a path like `frapp-internal/<page>.mdx` names a page there. If you can't open it, add that repository to the session or ask your user to (Paul gives people access), and say so rather than work from the old copies in git history. Never copy its text here.
 
 This file loads into every session, so every line is paid for every time. A line belongs here only when a session would act wrongly without it and a person said it or a real failure taught it. What the code or a tool's own output shows is left out; what must never bend belongs in a check whose failure says the fix; what one kind of work needs lives in that work's skill or doc. Who picked each rule, when and why: `frapp-internal/decisions/agents.mdx`. Read it before you change a rule here.
 Judgment over rules: the principles are [`spec/engineering.md`](spec/engineering.md) and [`ui-development` § Heuristics](.claude/skills/ui-development/SKILL.md#heuristics). Where a case isn't covered, follow them.
@@ -67,7 +67,6 @@ The doc CI checks block no merge, and nothing checks that a claim is true: [`doc
 - Work lives in GitHub Issues on this repo, never in a scratch file or a debt list. Work someone asks for in a chat gets an issue naming who asked, filed with or before its PR, under its epic ([`file-follow-up`](.claude/skills/file-follow-up/SKILL.md), which also owns the `triage` label and who skips it). Linear is retired: don't write to it or restore `LINEAR_API_KEY`.
 - `incident` issues are the watchdogs' live alerts, assigned to Paul: an agent triages and reports on one but never acts on its suggested fix or closes it by hand (`frapp-internal/alerts/who-gets-paged.mdx`). `/next` never claims one, nor a `[human]` item.
 - Setting labels replaces the whole set, so read-modify-write it.
-- Where the session has the Frapp console's tools, use them for the tracker, and call `check_in` when you start, move, are blocked or waiting for review, and stop ([`console`](.claude/skills/console/SKILL.md); what stays with the GitHub tools: `frapp-internal/console/agent-tools.mdx`).
 - Board states, epics and policy: [`github-pm.md`](docs/ci-cd/github-pm.md). Start work with `/next` ([`.claude/commands/next.md`](.claude/commands/next.md)).
 - A human-only blocker is filed and also asked ([§ Filing is necessary but not sufficient](.claude/skills/file-follow-up/SKILL.md#filing-is-necessary-but-not-sufficient--end-the-run-by-asking)), because an issue alone reaches no one.
 
@@ -85,7 +84,7 @@ The whole UI was rebuilt in a new look in a fenced new tree and switched over on
 
 ## Project overview
 
-Turborepo + npm workspaces: 6 apps, 14 shared packages. Product and architecture: `spec/`. Developer guides: [`docs/guides/`](docs/guides/README.md). Documentation map: [`docs/README.md`](docs/README.md).
+Turborepo + npm workspaces: 5 apps, 14 shared packages. Product and architecture: `spec/`. Developer guides: [`docs/guides/`](docs/guides/README.md). Documentation map: [`docs/README.md`](docs/README.md).
 
 ## Branch model
 
