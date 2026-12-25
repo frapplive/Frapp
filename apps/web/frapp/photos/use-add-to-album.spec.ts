@@ -31,6 +31,7 @@ const jpeg = (name: string) => ({
 async function run(input: {
   uploads?: ReturnType<typeof jpeg>[];
   chatAttachmentIds?: string[];
+  limitToChannelId?: string | null;
 }) {
   const { result } = renderHook(() => useAddToAlbum());
   let outcome: Promise<unknown> = Promise.resolve();
@@ -39,6 +40,7 @@ async function run(input: {
       albumId: "a",
       uploads: input.uploads ?? [],
       chatAttachmentIds: input.chatAttachmentIds ?? [],
+      limitToChannelId: input.limitToChannelId ?? null,
     });
     await outcome.catch(() => undefined);
   });
@@ -127,6 +129,7 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
         },
       ],
       chat_attachment_ids: ["att-1"],
+      limit_to_channel_id: null,
     });
   });
 
@@ -136,6 +139,16 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
     expect(state.add).toHaveBeenCalledWith({
       albumId: "a",
       chat_attachment_ids: ["att-1"],
+      limit_to_channel_id: null,
+    });
+  });
+
+  it("sends the locked channel the member was told the album becomes", async () => {
+    await run({ chatAttachmentIds: ["att-1"], limitToChannelId: "c9" });
+    expect(state.add).toHaveBeenCalledWith({
+      albumId: "a",
+      chat_attachment_ids: ["att-1"],
+      limit_to_channel_id: "c9",
     });
   });
 
@@ -152,6 +165,7 @@ describe("useAddToAlbum (#6263, moved into the new tree by #7694)", () => {
           preview_storage_path: null,
         }),
       ],
+      limit_to_channel_id: null,
     });
   });
 

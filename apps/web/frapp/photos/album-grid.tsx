@@ -13,6 +13,7 @@ import {
   albumBlocks,
   albumBlocksNear,
   albumBlockTops,
+  firstLargeSide,
   largePhotoAt,
   type AlbumBlocksDrawn,
 } from "@repo/hooks/album-look";
@@ -60,7 +61,11 @@ export function AlbumGrid({
   const narrow = width !== null && width < container.photosWide;
   const grid = narrow ? ALBUM_GRIDS.phone : ALBUM_GRIDS.web;
   const cell = ((width ?? 0) - (grid.columns - 1) * GAP) / grid.columns;
-  const blocks = useMemo(() => albumBlocks(count, grid), [count, grid]);
+  const side = firstLargeSide(read.data);
+  const blocks = useMemo(
+    () => albumBlocks(count, grid, side),
+    [count, grid, side],
+  );
   const tops = useMemo(
     () => (cell > 0 ? albumBlockTops(blocks, cell, GAP) : null),
     [blocks, cell],

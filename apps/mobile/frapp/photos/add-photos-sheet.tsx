@@ -15,6 +15,7 @@ import {
   addPickedPhotosLabel,
   ALBUM_ADD_MAX,
   CONTROL_WORDS,
+  OFFLINE_WORD,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
 } from "@repo/validation";
@@ -323,9 +324,11 @@ export function AddPhotosSheet({
                 : addPickedPhotosLabel(count),
               track: "add-photos-sheet: uploading",
               pending: sending,
-              unmet:
-                writeBlockedReason ??
-                (count === 0 ? PHOTOS_COPY.addPhotos : null),
+              unmet: writeBlockedReason
+                ? OFFLINE_WORD
+                : count === 0
+                  ? PHOTOS_COPY.addPhotos
+                  : null,
               onPress: () => void send(),
             }
       }

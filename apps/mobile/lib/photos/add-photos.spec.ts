@@ -77,6 +77,7 @@ describe("sending photos to an album", () => {
         albumId: "a-formal",
         images: [picked("one.jpg"), picked("small.jpg")],
         chatAttachmentIds: ["att-9"],
+        limitToChannelId: null,
       },
       { requestTickets, add, upload, describe: describePhoto },
     );
@@ -120,6 +121,7 @@ describe("sending photos to an album", () => {
         },
       ],
       chat_attachment_ids: ["att-9"],
+      limit_to_channel_id: null,
     });
   });
 
@@ -127,15 +129,39 @@ describe("sending photos to an album", () => {
     const requestTickets = vi.fn();
     const add = vi.fn(async () => undefined);
     const result = await sendAlbumPhotos(
-      { albumId: "a", images: [], chatAttachmentIds: ["att-1", "att-2"] },
+      {
+        albumId: "a",
+        images: [],
+        chatAttachmentIds: ["att-1", "att-2"],
+        limitToChannelId: null,
+      },
       { requestTickets, add, describe: describePhoto },
     );
     expect(requestTickets).not.toHaveBeenCalled();
     expect(add).toHaveBeenCalledWith({
       albumId: "a",
       chat_attachment_ids: ["att-1", "att-2"],
+      limit_to_channel_id: null,
     });
     expect(result).toEqual({ status: "added", count: 2 });
+  });
+
+  it("sends the locked channel the album was said to become", async () => {
+    const add = vi.fn(async () => undefined);
+    await sendAlbumPhotos(
+      {
+        albumId: "a",
+        images: [],
+        chatAttachmentIds: ["att-1"],
+        limitToChannelId: "ch-officers",
+      },
+      { requestTickets: vi.fn(), add, describe: describePhoto },
+    );
+    expect(add).toHaveBeenCalledWith({
+      albumId: "a",
+      chat_attachment_ids: ["att-1"],
+      limit_to_channel_id: "ch-officers",
+    });
   });
 
   it("adds what went up and hands back what didn't, to try again", async () => {
@@ -162,6 +188,7 @@ describe("sending photos to an album", () => {
         albumId: "a",
         images: [picked("good.jpg"), picked("bad.jpg")],
         chatAttachmentIds: [],
+        limitToChannelId: null,
       },
       {
         requestTickets: async (files) => files.map((_, n) => ticket(n)),
@@ -173,6 +200,7 @@ describe("sending photos to an album", () => {
     expect(add).toHaveBeenCalledWith({
       albumId: "a",
       uploads: [expect.objectContaining({ storage_path: "p/good.jpg" })],
+      limit_to_channel_id: null,
     });
     expect(result).toEqual({
       status: "partial",
@@ -186,7 +214,12 @@ describe("sending photos to an album", () => {
   it("sends nothing to the album when no upload went up", async () => {
     const add = vi.fn();
     const result = await sendAlbumPhotos(
-      { albumId: "a", images: [picked("bad.jpg")], chatAttachmentIds: [] },
+      {
+        albumId: "a",
+        images: [picked("bad.jpg")],
+        chatAttachmentIds: [],
+        limitToChannelId: null,
+      },
       {
         requestTickets: async () => [ticket(0)],
         add,
@@ -206,7 +239,12 @@ describe("sending photos to an album", () => {
     const refusal = { statusCode: 400, message: "Too many photos" };
     await expect(
       sendAlbumPhotos(
-        { albumId: "a", images: [picked("one.jpg")], chatAttachmentIds: [] },
+        {
+          albumId: "a",
+          images: [picked("one.jpg")],
+          chatAttachmentIds: [],
+          limitToChannelId: null,
+        },
         {
           requestTickets: async () => {
             throw refusal;

@@ -145,7 +145,7 @@ What is being replied to, changed or forwarded sits inside the composer's box, a
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
-On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included. A status mark with no header to stand in floats on it: on a page read past its top, and over the photo atop your Profile (§ StatusMark).
+On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included. A status mark with no header to stand in floats on it: on a page read past its top, and over the photo atop your Profile or an album (§ StatusMark).
 
 ### Wash
 
@@ -272,7 +272,7 @@ Where the symbol says whose status it is, the symbol stays and the shape sits on
 The app's own states, as one symbol with the phone header's buttons, bare as they are: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
 One mark however many states, so a header never gives a row of them its room; it wears the most pressing one's symbol, and a second shows as a dot in its colour on the edge (`also`).
 Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
-The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header (your Profile, whose top is your photo), or one read until its header's row is under the clock, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
+The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header (your Profile, whose top is your photo, or an album, whose top is its cover), or one read until its header's row is under the clock, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
 
 ### ProgressBar
 
@@ -287,7 +287,7 @@ The bar is a drawing; the figure beside it says the progress in words.
 ### AboutMark
 
 What a setting means, or why it can't be changed right now, as a small faint symbol beside it whose words show under the pointer, on focus or on a tap, in place of a caption line under the row (#7899; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
-`about` is an i in a circle, `lock` a setting held for now or a value the viewer can't change (a name the chapter set, a role out of their reach; its words say why), `hidden` an eye struck through saying who else sees a value (a birthday only you see, a field only officers see; #7898), and on the phone `web` a tool that runs on the web only. The value beside a lock is plain text: never a greyed field and never a "Your role can't…" sentence.
+`about` is an i in a circle, `lock` a setting held for now, a value the viewer can't change (a name the chapter set, a role out of their reach; its words say why) or, larger beside an album's name, whose album it is, `hidden` an eye struck through saying who else sees a value (a birthday only you see, a field only officers see; #7898), and on the phone `web` a tool that runs on the web only. The value beside a lock is plain text: never a greyed field and never a "Your role can't…" sentence.
 It is a button, as `StatusSymbol` is, so the words are its name for a screen reader. Web's is `apps/web/frapp/ui/about-mark.tsx`, the phone's `apps/mobile/frapp/ui/about-mark.tsx`.
 
 ### Emoji
@@ -678,7 +678,7 @@ The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/914
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
 - A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.
 - A page can have one quiet line under its name (`line`): an open file's "PDF in House". A page about one person leads with their face (`lead`).
-- Your Profile has your photo for its top, so your name is under the photo and the gear is at the end of its row.
+- Your Profile has your photo for its top, so your name is under the photo and the gear is at the end of its row. An album has its cover the same way, with its name, its lock, its dates and who added to it on the photo's foot (`ui/poster.tsx` draws both; Paul, 2026-12-25: "make the actual albums a little more special"). An album with no photos has a plain header.
 
 ### TopName
 

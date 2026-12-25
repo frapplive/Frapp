@@ -136,7 +136,8 @@ export function useAddToAlbum(): {
         ...(chatAttachmentIds.length > 0
           ? { chat_attachment_ids: [...chatAttachmentIds] }
           : {}),
-        ...(limitToChannelId ? { limit_to_channel_id: limitToChannelId } : {}),
+        // Null too: it says the member was told of no limit.
+        limit_to_channel_id: limitToChannelId,
       });
     } finally {
       setPending(false);

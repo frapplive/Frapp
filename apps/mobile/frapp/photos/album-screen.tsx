@@ -18,6 +18,7 @@ import { ALBUM_GRIDS, COVER_MIDDLE, wholeFocus } from "@repo/hooks/album-look";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   MESSAGE_WORDS,
+  OFFLINE_WORD,
   deleteAlbumConfirm,
   photoCountLabel,
   PHOTOS_COPY,
@@ -178,11 +179,14 @@ function AlbumPage({
       track: "album-screen: photos failure",
     });
 
-  const readFailed = (error: unknown) =>
+  const readFailed = (error: unknown) => {
+    // An album that is gone is said in its place.
+    if (statusOf(error) === 404) return;
     errorToast({
       line: failureLine(error, PHOTOS_COPY.morePhotosFailed),
       track: "album-screen: photos failure",
     });
+  };
 
   // Where the page was before a cover came up at its top, for Back.
   const scroller = useRef<ScrollView | null>(null);
@@ -361,7 +365,7 @@ function AlbumPage({
       main: {
         label: PHOTOS_COPY.makeCover,
         symbol: "addPhoto",
-        unmet: writeBlockedReason,
+        unmet: writeBlockedReason ? OFFLINE_WORD : null,
         pending: update.isPending,
         onPress: () => void makeCover(cover),
       },

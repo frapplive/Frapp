@@ -157,7 +157,9 @@ import {
   ProfileScreen,
   testScreenEntries,
 } from "@/frapp/profile/profile-screen";
+import { Poster } from "@/frapp/ui/poster";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { Toaster } from "@/frapp/ui/toast";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
@@ -537,6 +539,24 @@ describe("your Profile tab", () => {
       "Choose from your photos",
       "Remove photo",
     ]);
+  });
+
+  it("draws your photo as the page's poster, or a portrait of your initials without one", async () => {
+    await draw(<ProfileScreen />);
+    expect(tree!.root.findAllByType(Poster)).toHaveLength(0);
+    act(() => tree!.unmount());
+    state.me = { ...MAYA, avatar_url: "https://example.com/a.jpg" };
+    await draw(<ProfileScreen />);
+    const poster = tree!.root.findByType(Poster);
+    expect(poster.findByType("ExpoImage" as never).props.source).toEqual({
+      uri: "https://example.com/a.jpg",
+    });
+    // The page starts at the screen's top for it, and a press on it is its menu.
+    expect(tree!.root.findByType(Screen).props.bleed).toBe(true);
+    const photo = pressables().find(
+      (node) => node.props.accessibilityLabel === "Change photo",
+    );
+    expect(photo!.findAllByType(Poster)).toHaveLength(1);
   });
 
   it("the status under your name opens the four choices and sets one", async () => {

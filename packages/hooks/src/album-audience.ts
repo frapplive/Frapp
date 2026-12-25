@@ -9,8 +9,8 @@ import type { AlbumSourceChannel, PhotoAlbum } from "./use-photo-albums";
  * What is picked decides it, and before anything is picked, the channel on
  * screen. An empty album of the member's own takes the access of the first
  * locked channel picked from, as `POST /v1/albums/{id}/photos` decides;
- * `limitToChannelId` is sent with the add, so what the line said is what
- * happens. In any other album only the photos from a locked channel stay with
+ * `limitToChannelId` is sent with the add, null too, so what the line said, or
+ * didn't, is what happens. In any other album only the photos from a locked channel stay with
  * its people. `null` when there is nothing to say: no locked channel, or an
  * album only that channel sees already.
  */

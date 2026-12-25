@@ -1137,7 +1137,7 @@ describe('PhotoAlbumService (#6263)', () => {
     });
 
     it("adds nothing when the channel the maker was told isn't the one it would be limited to", async () => {
-      const told = (limit_to_channel_id: string) =>
+      const told = (limit_to_channel_id: string | null) =>
         service.addPhotos(ALBUM, CHAPTER, CREATOR, {
           uploads: UPLOADS,
           chat_attachment_ids: ['att-1'],
@@ -1145,6 +1145,8 @@ describe('PhotoAlbumService (#6263)', () => {
         });
 
       await expect(told('chan-other')).rejects.toThrow(ConflictError);
+      // Told of no limit: the album or the channel wasn't read yet, or changed.
+      await expect(told(null)).rejects.toThrow(ConflictError);
 
       // Someone else's photo got there first, so the chapter would see these.
       repo.countPhotos.mockResolvedValue(1);
@@ -1158,6 +1160,15 @@ describe('PhotoAlbumService (#6263)', () => {
       await expect(told(LOCKED)).rejects.toThrow(ConflictError);
 
       expect(repo.addPhotos).not.toHaveBeenCalled();
+    });
+
+    it('adds when the maker was told of no limit and there is none', async () => {
+      repo.countPhotos.mockResolvedValue(1);
+      await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
+        chat_attachment_ids: ['att-1'],
+        limit_to_channel_id: null,
+      });
+      expect(limits()).toEqual([null]);
     });
 
     it('rewrites no photo when the add is refused first (#6470)', async () => {

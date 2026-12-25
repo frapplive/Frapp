@@ -14,6 +14,7 @@ import {
   albumBlocks,
   albumBlocksNear,
   albumBlockTops,
+  firstLargeSide,
   largePhotoAt,
 } from "@repo/hooks/album-look";
 import type { ScreenScroll } from "@/lib/screen-scroll";
@@ -53,7 +54,8 @@ export function AlbumGrid({
   const { columns } = GRID;
   const cell =
     (window.width - 2 * size.screenInset - (columns - 1) * GAP) / columns;
-  const blocks = useMemo(() => albumBlocks(count, GRID), [count]);
+  const side = firstLargeSide(read.data);
+  const blocks = useMemo(() => albumBlocks(count, GRID, side), [count, side]);
   const tops = useMemo(() => albumBlockTops(blocks, cell, GAP), [blocks, cell]);
   // Where the grid starts in the page. Until it is laid out, the page is at
   // its top and the grid near enough to it.

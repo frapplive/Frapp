@@ -4,12 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /**
  * Add photos on the phone in the new Frapp (#7694): its three sources,
  * picks kept across them, the 50-a-time cap, the commit's words and gates,
- * and a failed send keeping what didn't go up. The send itself
+ * a locked channel's lock and who will see its photos, and a failed send
+ * keeping what didn't go up. The send itself
  * (`lib/photos/add-photos.ts`) has its own spec; here it is stood in.
  */
 const h = vi.hoisted(() => ({
   offline: null as string | null,
-  channels: [] as { id: string; name: string }[],
+  channels: [] as { id: string; name: string; locked: boolean }[],
+  /** The album they are added to, as far as who will see it goes. */
+  album: undefined as
+    | undefined
+    | {
+        can_limit: boolean;
+        limited_to: { id: string; name: string } | null;
+      },
   channelPhotos: [] as Record<string, unknown>[],
   pick: vi.fn<(room: number) => Promise<unknown>>(),
   take: vi.fn<() => Promise<unknown>>(),
@@ -48,6 +56,8 @@ const query = (data: unknown) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
+  usePhotoAlbum: (albumId: string | null) =>
+    query(albumId ? h.album : undefined),
   useAlbumSourceChannels: () => query(h.channels),
   useChannelPhotos: (channelId: string | null) =>
     query(
@@ -71,12 +81,18 @@ vi.mock("@/lib/camera-settings", () => ({
   offerCameraSettings: (reason: string) => h.offerSettings(reason),
 }));
 
-import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
+import {
+  ALBUM_ADD_MAX,
+  ALBUM_AUDIENCE_LINES,
+  PHOTOS_COPY,
+} from "@repo/validation";
 import { AddPhotosSheet } from "@/frapp/photos/add-photos-sheet";
+import { AudienceLine } from "@/frapp/photos/audience-line";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Sheet } from "@/frapp/ui/sheet";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 const image = (n: number) => ({
   uri: `file:///${n}.jpg`,
@@ -120,9 +136,10 @@ const commit = () => find(/^(Add|Uploading)/)[0]!;
 beforeEach(() => {
   vi.clearAllMocks();
   h.offline = null;
+  h.album = { can_limit: false, limited_to: null };
   h.channels = [
-    { id: "ch-rush", name: "rush" },
-    { id: "ch-general", name: "general" },
+    { id: "ch-rush", name: "rush", locked: false },
+    { id: "ch-general", name: "general", locked: false },
   ];
   h.channelPhotos = [channelPhoto(1), channelPhoto(2)];
   h.pick.mockResolvedValue({
@@ -159,8 +176,8 @@ describe("Add photos on the phone", () => {
     // Choosing the channel is a step with its own Back, so no Cancel.
     expect(tree!.root.findByType(Sheet).props.cancel).toBe(false);
     // The channels, in name order.
-    expect(text().indexOf("#general")).toBeLessThan(text().indexOf("#rush"));
-    await press("#general");
+    expect(text().indexOf("general")).toBeLessThan(text().indexOf("rush"));
+    await press("general");
     // The two uploads, then the channel's two photos.
     expect(checkboxes()).toHaveLength(4);
     await act(async () => checkboxes()[3]!.props.onPress());
@@ -171,6 +188,7 @@ describe("Add photos on the phone", () => {
         albumId: "a-formal",
         images: [image(1), image(2)],
         chatAttachmentIds: ["att-2"],
+        limitToChannelId: null,
       },
       expect.anything(),
     );
@@ -262,11 +280,142 @@ describe("Add photos on the phone", () => {
     h.channelPhotos = [];
     await draw();
     await press(new RegExp(`^${PHOTOS_COPY.fromChannel}`));
-    await press("#general");
+    await press("general");
     expect(text()).toContain(PHOTOS_COPY.noChannelPhotos);
     act(() => tree!.unmount());
     h.channels = [];
     await draw();
     expect(text()).toContain(PHOTOS_COPY.noChannels);
+  });
+});
+
+describe("Add photos from a locked channel", () => {
+  const OFFICERS = { id: "ch-officers", name: "officers", locked: true };
+  const EXEC = { id: "ch-exec", name: "exec", locked: true };
+  const NEW = { can_limit: true, limited_to: null };
+  /** Shows one channel's photos, from the sheet's own list of channels. */
+  const showChannel = async (name: string) => {
+    await press(new RegExp(`^${PHOTOS_COPY.fromChannel}`));
+    await press(name);
+  };
+  const pickPhoto = (at: number) =>
+    act(async () => checkboxes()[at]!.props.onPress());
+  const add = () => act(async () => commit().props.onPress());
+  /** The one line over the photos on who will see them. */
+  const audience = () =>
+    tree!.root
+      .findAllByType(AudienceLine)
+      .map((line) => line.props.children as string);
+  const symbolOf = (name: string) =>
+    drawnSymbols(find(name)[0]!).map((symbol) => symbol.name)[0];
+
+  beforeEach(() => {
+    h.channels = [
+      OFFICERS,
+      EXEC,
+      { id: "ch-general", name: "general", locked: false },
+    ];
+  });
+
+  it("lists it among the rest with a lock, and wears the lock once picked", async () => {
+    await draw();
+    const channelRow = () =>
+      find(new RegExp(`^${PHOTOS_COPY.fromChannel}`))[0]!;
+    expect(drawnSymbols(channelRow())[0]!.name).toBe("channel");
+    await press(new RegExp(`^${PHOTOS_COPY.fromChannel}`));
+    expect(symbolOf("officers")).toBe("lock");
+    expect(symbolOf("general")).toBe("channel");
+    await press("officers");
+    expect(drawnSymbols(channelRow())[0]!.name).toBe("lock");
+  });
+
+  it("says a new album becomes the channel's people's, and sends that with the photos", async () => {
+    h.album = NEW;
+    await draw();
+    expect(audience()).toEqual([]);
+    // Said as soon as its photos are on screen, before any is picked.
+    await showChannel("officers");
+    const line = ALBUM_AUDIENCE_LINES.album("officers");
+    expect(audience()).toEqual([line]);
+    expect(text()).toContain(line);
+    await pickPhoto(0);
+    expect(audience()).toEqual([line]);
+    await add();
+    expect(h.send).toHaveBeenCalledWith(
+      {
+        albumId: "a-formal",
+        images: [],
+        chatAttachmentIds: ["att-1"],
+        limitToChannelId: "ch-officers",
+      },
+      expect.anything(),
+    );
+  });
+
+  it("keeps the first locked channel picked from, whichever is on screen when they are added", async () => {
+    h.album = NEW;
+    await draw();
+    await showChannel("officers");
+    await pickPhoto(0);
+    h.channelPhotos = [channelPhoto(7)];
+    await showChannel("exec");
+    // The photo picked in the last channel, then this one's.
+    await pickPhoto(1);
+    expect(audience()).toEqual([ALBUM_AUDIENCE_LINES.album("officers")]);
+    await add();
+    expect(h.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        chatAttachmentIds: ["att-1", "att-7"],
+        limitToChannelId: "ch-officers",
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("says only its people will see its photos in an album more people see, which stays theirs", async () => {
+    await draw();
+    await showChannel("officers");
+    await pickPhoto(0);
+    expect(audience()).toEqual([ALBUM_AUDIENCE_LINES.these("officers")]);
+    await press(PHOTOS_COPY.upload);
+    expect(audience()).toEqual([ALBUM_AUDIENCE_LINES.its("officers")]);
+    await add();
+    expect(h.send).toHaveBeenCalledWith(
+      expect.objectContaining({ limitToChannelId: null }),
+      expect.anything(),
+    );
+  });
+
+  it("says nothing in the channel's own album, or of a channel everyone reads", async () => {
+    h.album = { can_limit: false, limited_to: OFFICERS };
+    await draw();
+    await showChannel("officers");
+    await pickPhoto(0);
+    expect(audience()).toEqual([]);
+    act(() => tree!.unmount());
+    h.album = NEW;
+    await draw();
+    await showChannel("general");
+    await pickPhoto(0);
+    expect(audience()).toEqual([]);
+  });
+
+  it("says the album changed under the add, in the server's words, and keeps the picks", async () => {
+    const changed =
+      "This album changed while you were adding. Check who can see it, then add the photos again.";
+    h.album = NEW;
+    h.send.mockRejectedValue({ statusCode: 409, message: changed });
+    await draw();
+    await showChannel("officers");
+    await pickPhoto(0);
+    await add();
+    expect(said.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tone: "error",
+        line: expect.stringContaining(changed),
+      }),
+    );
+    expect(commit().props.accessibilityLabel).toBe("Add 1 photo");
+    expect(h.onClose).not.toHaveBeenCalled();
   });
 });

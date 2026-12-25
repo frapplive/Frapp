@@ -8,9 +8,11 @@ import {
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_PLACES } from "@repo/validation";
+import type { PhotoAlbum } from "@repo/hooks";
+import { EMPTY_PLACES, PHOTOS_COPY } from "@repo/validation";
 import { openedFrom } from "@/tests/opened-from";
 import { setAddress } from "@/tests/address-search-params";
+import { albumPhoto, listedAlbum, openedAlbum } from "@/tests/photo-albums";
 
 const state = vi.hoisted(() => ({
   albums: {
@@ -53,6 +55,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ...state.albumRead,
     isFetching: false,
     refetch: vi.fn(),
+    hasNextPage: false,
+    isFetchingNextPage: false,
+    fetchNextPage: vi.fn(),
+  }),
+  useMemberDisplayNames: () => ({
+    nameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
   }),
   useRemoveAlbumPhoto: () => ({ mutateAsync: state.remove }),
   useAlbumUploadTickets: () => ({ mutateAsync: vi.fn() }),
@@ -77,53 +87,18 @@ vi.mock("../shell/use-shell-access", () => ({
 
 const { PhotosPage } = await import("./photos-page");
 
-const cover = (id: string) => ({
-  url: `https://storage.test/${id}.jpg`,
-  preview_url: null,
-  width: 100,
-  height: 100,
-  thumbhash: null,
-});
+const album = listedAlbum;
 
-const album = (
-  id: string,
-  title: string,
-  extra: Record<string, unknown> = {},
-) => ({
-  id,
-  title,
-  photo_count: 12,
-  cover: cover(id),
-  cover_photo_id: `${id}-p1`,
-  created_by: "someone",
-  can_edit: false,
-  created_at: "2026-11-29T12:00:00Z",
-  updated_at: "2026-11-29T12:00:00Z",
-  ...extra,
-});
-
-const photo = (id: string, source = "upload") => ({
-  ...cover(id),
-  id,
-  source,
-  added_by: "someone",
-  channel_id: null,
-  message_id: null,
-  created_at: "2026-11-29T12:00:00Z",
-});
-
-const fullAlbum = (extra: Record<string, unknown> = {}) => ({
-  id: "a",
-  title: "Spring formal",
-  cover_photo_id: "p1",
-  cover_chosen: false,
-  created_by: "someone",
-  can_edit: false,
-  photos: [photo("p1"), photo("p2", "chat"), photo("p3")],
-  created_at: "2026-11-29T12:00:00Z",
-  updated_at: "2026-11-29T12:00:00Z",
-  ...extra,
-});
+/** An opened album whose middle photo was pulled from chat. */
+const fullAlbum = (extra: Partial<PhotoAlbum> = {}) =>
+  openedAlbum({
+    photos: [
+      albumPhoto("p1"),
+      albumPhoto("p2", { source: "chat" }),
+      albumPhoto("p3"),
+    ],
+    ...extra,
+  });
 
 function renderPage() {
   return render(
@@ -170,6 +145,75 @@ describe("Photos in the new Frapp (#7694)", () => {
     expect(screen.getAllByRole("button", { name: "New album" })).toHaveLength(
       1,
     );
+  });
+
+  it("draws the newest album across two, and the next one once a search leaves it out", async () => {
+    renderPage();
+    const wide = () =>
+      screen
+        .getAllByRole("listitem")
+        .filter((tile) => tile.classList.contains("fr:col-span-2"))
+        .map((tile) => tile.textContent);
+    expect(wide()).toEqual(["Spring formal12 photos"]);
+    await userEvent.type(screen.getByRole("searchbox"), "big");
+    expect(wide()).toEqual(["Big little reveal12 photos"]);
+  });
+
+  it("keeps the wide place for a cover: an album just made is no bigger than the rest", () => {
+    state.albums = {
+      ...state.albums,
+      data: [
+        album("new", "Winter trip", {
+          photo_count: 0,
+          cover: null,
+          cover_photo_id: null,
+        }),
+        album("a", "Spring formal"),
+      ],
+    };
+    renderPage();
+    for (const tile of screen.getAllByRole("listitem"))
+      expect(tile).not.toHaveClass("fr:col-span-2");
+  });
+
+  it("locks an album only a locked channel's people see, and says whose it is", () => {
+    state.albums = {
+      ...state.albums,
+      data: [
+        album("a", "Exec retreat", { limited_to: { id: "c9", name: "exec" } }),
+        album("b", "Big little reveal"),
+      ],
+    };
+    renderPage();
+    const [locked, open] = screen.getAllByRole("listitem");
+    expect(
+      within(locked!).getByRole("img", { name: "Only people in exec" }),
+    ).toBeInTheDocument();
+    expect(within(open!).queryByRole("img")).toBeNull();
+  });
+
+  it("holds a cover where its editor put it, and draws the photo symbol for an album with none", () => {
+    state.albums = {
+      ...state.albums,
+      data: [
+        album("a", "Spring formal", { cover_focus: { x: 20, y: 80 } }),
+        album("b", "Big little reveal"),
+        album("c", "Rush week", {
+          photo_count: 0,
+          cover: null,
+          cover_photo_id: null,
+        }),
+      ],
+    };
+    renderPage();
+    const [moved, middle, empty] = screen.getAllByRole("listitem");
+    const heldAt = (tile: HTMLElement | undefined) =>
+      tile?.querySelector("img")?.style.objectPosition;
+    expect(heldAt(moved)).toBe("20% 80%");
+    expect(heldAt(middle)).toBe("50% 50%");
+    expect(empty).toHaveTextContent("Rush week0 photos");
+    expect(empty?.querySelector("img")).toBeNull();
+    expect(empty?.querySelector("svg")).not.toBeNull();
   });
 
   it("searches the albums by title, and says a miss in one line", async () => {
@@ -289,9 +333,7 @@ describe("Photos in the new Frapp (#7694)", () => {
   it("says an album the address names is gone, and drops it from the address", async () => {
     setAddress("/photos?album=gone");
     renderPage();
-    expect(
-      await screen.findByText("This album was deleted."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(PHOTOS_COPY.albumGone)).toBeInTheDocument();
     await waitFor(() => expect(window.location.search).toBe(""));
   });
 
@@ -355,7 +397,7 @@ describe("Photos in the new Frapp (#7694)", () => {
 });
 
 describe("an album (#7694)", () => {
-  it("draws its title, count and photos, with Add photos for every member and no album menu for a reader", () => {
+  it("draws its name, count and photos, with Add photos for every member and no album menu for a reader", () => {
     state.albumRead = {
       data: fullAlbum(),
       isPending: false,
@@ -364,7 +406,10 @@ describe("an album (#7694)", () => {
     };
     setAddress("/photos?album=a");
     renderPage();
-    expect(screen.getByText("3 photos")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Spring formal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^3 photos/)).toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: /^Photo \d of 3$/ }),
     ).toHaveLength(3);
@@ -412,7 +457,7 @@ describe("an album (#7694)", () => {
     setAddress("/photos?album=a");
     renderPage();
     expect(screen.getByText(EMPTY_PLACES.album.line)).toBeInTheDocument();
-    expect(screen.queryByText("0 photos")).toBeNull();
+    expect(screen.queryByText(/^0 photos/)).toBeNull();
   });
 
   it("gives its creator Rename, Change cover and Delete album, and a photo Make cover and Remove", async () => {
@@ -450,30 +495,6 @@ describe("an album (#7694)", () => {
     expect(state.remove).toHaveBeenCalledWith({ albumId: "a", photoId: "p2" });
   });
 
-  it("changes the cover by a pick: the next photo pressed is the cover", async () => {
-    state.albumRead = {
-      data: fullAlbum({ can_edit: true }),
-      isPending: false,
-      isError: false,
-      error: null,
-    };
-    setAddress("/photos?album=a");
-    renderPage();
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Spring formal" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Change cover" }),
-    );
-    expect(screen.getByText("Pick a photo for the cover.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Photo 3 of 3" }));
-    expect(state.update).toHaveBeenCalledWith({
-      id: "a",
-      cover_photo_id: "p3",
-    });
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
   it("opens a photo large, steps with the arrow keys and wraps, and offers Download", async () => {
     state.albumRead = {
       data: fullAlbum(),
@@ -504,12 +525,24 @@ describe("an album (#7694)", () => {
     };
     setAddress("/photos?album=a");
     renderPage();
-    expect(
-      await screen.findByText("This album was deleted."),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(PHOTOS_COPY.albumGone)).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load this album")).toBeNull();
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("says it is gone when a later read of it 404s too, over the photos already there", async () => {
+    state.albumRead = {
+      data: fullAlbum(),
+      isPending: false,
+      isError: true,
+      error: { statusCode: 404, message: "Album not found" },
+    };
+    setAddress("/photos?album=a");
+    renderPage();
+    expect(await screen.findByText(PHOTOS_COPY.albumGone)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Photo \d/ })).toBeNull();
+    await waitFor(() => expect(window.location.search).toBe(""));
   });
 
   it("closes the album its own menu deleted, back to Photos", async () => {
@@ -538,47 +571,7 @@ describe("an album (#7694)", () => {
     );
     expect(state.deleteAlbum).toHaveBeenCalledWith("a");
     await waitFor(() => expect(window.location.search).toBe(""));
-    expect(screen.queryByText("This album was deleted.")).toBeNull();
-  });
-
-  it("hides each photo's menu while a cover is being picked", async () => {
-    state.albumRead = {
-      data: fullAlbum({ can_edit: true }),
-      isPending: false,
-      isError: false,
-      error: null,
-    };
-    setAddress("/photos?album=a");
-    renderPage();
-    expect(
-      screen.getByRole("button", { name: "More for Photo 2 of 3" }),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Spring formal" }),
-    );
-    await userEvent.click(
-      screen.getByRole("menuitem", { name: "Change cover" }),
-    );
-    expect(
-      screen.queryByRole("button", { name: "More for Photo 2 of 3" }),
-    ).toBeNull();
-  });
-
-  it("holds Change cover while there is only one photo to pick", async () => {
-    state.albumRead = {
-      data: fullAlbum({ can_edit: true, photos: [photo("p1")] }),
-      isPending: false,
-      isError: false,
-      error: null,
-    };
-    setAddress("/photos?album=a");
-    renderPage();
-    await userEvent.click(
-      screen.getByRole("button", { name: "More for Spring formal" }),
-    );
-    expect(
-      screen.getByRole("menuitem", { name: "Change cover" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(PHOTOS_COPY.albumGone)).toBeNull();
   });
 
   it("steps by a sideways swipe on the open photo", async () => {

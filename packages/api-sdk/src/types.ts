@@ -17137,7 +17137,7 @@ export interface components {
             chat_attachment_ids?: string[];
             /**
              * Format: uuid
-             * @description The locked channel whose readers the caller was told will be the album's (`can_limit`). If that isn't what adding these photos would do, nothing is added and the answer is 409.
+             * @description The locked channel whose readers the caller was told will be the album's (`can_limit`), or null when they were told of none. If that isn't what adding these photos would do, nothing is added and the answer is 409. Left out, nothing is checked.
              */
             limit_to_channel_id?: string | null;
         };

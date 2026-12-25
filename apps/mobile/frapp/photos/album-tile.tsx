@@ -82,7 +82,7 @@ export function AlbumTile({
 }
 
 /** An album's place while Photos loads. */
-export function AlbumTileSkeleton({ lead = false }: { lead?: boolean }) {
+export function AlbumTileBars({ lead = false }: { lead?: boolean }) {
   return <View style={[styles.tile, lead ? styles.lead : styles.half]} />;
 }
 

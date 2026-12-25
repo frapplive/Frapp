@@ -135,6 +135,8 @@ function People({ album }: { album: PhotoAlbum }) {
 
 /** The ring round a face, in the ground it stands on. */
 const RING = space[0.5];
+/** How far a face goes under the next: its initials stay whole. */
+const OVERLAP = space[1];
 
 const styles = StyleSheet.create({
   words: {
@@ -164,11 +166,11 @@ const styles = StyleSheet.create({
   },
   when: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   people: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  faces: { flexDirection: "row", marginLeft: -RING, paddingRight: space[2] },
+  faces: { flexDirection: "row", marginLeft: -RING, paddingRight: OVERLAP },
   ring: {
     borderWidth: RING,
     borderRadius: radius.full,
     borderColor: color.ground,
-    marginRight: -space[2],
+    marginRight: -OVERLAP,
   },
 });

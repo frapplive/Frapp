@@ -572,7 +572,7 @@ export class AddAlbumPhotosDto {
     format: 'uuid',
     nullable: true,
     description:
-      "The locked channel whose readers the caller was told will be the album's (`can_limit`). If that isn't what adding these photos would do, nothing is added and the answer is 409.",
+      "The locked channel whose readers the caller was told will be the album's (`can_limit`), or null when they were told of none. If that isn't what adding these photos would do, nothing is added and the answer is 409. Left out, nothing is checked.",
   })
   @IsOptional()
   @IsUUID()

@@ -199,6 +199,37 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
     ]);
   });
 
+  it('delete names every upload of an album longer than one read returns', async () => {
+    const paths = ['a', 'b', 'c', 'd', 'e'].map((name) => `photos/${name}.jpg`);
+    const long = (id: string, albumId: string) =>
+      paths.map((path, i) => ({
+        ...upload(`${id.slice(0, -1)}${i}`, albumId),
+        storage_path: path,
+      }));
+    harness = createTenantHarness({
+      tables: {
+        ...seed(),
+        photo_album_photos: [
+          ...long(UPLOAD_A, ALBUM_B).map(inA),
+          ...long(UPLOAD_B, ALBUM_B).map(inB),
+        ],
+      },
+      untenantedTables: ['chat_message_attachments'],
+      parentTenant: {
+        chat_message_attachments: {
+          column: 'channel_id',
+          table: 'chat_channels',
+        },
+      },
+      maxRows: 2,
+    });
+    repo = new SupabasePhotoAlbumRepository(harness.client);
+
+    const uploads = await repo.delete(ALBUM_B, CHAPTER_B);
+
+    expect(uploads.map((row) => row.storage_path)).toEqual(paths);
+  });
+
   it("countPhotos counts only the caller chapter's rows", async () => {
     const count = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.countPhotos(CHAPTER_B, ALBUM_B),

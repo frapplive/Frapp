@@ -46,13 +46,10 @@ export function CoverDrag({
   photo,
   focus,
   onMoved,
-  onLeave,
 }: {
   photo: AlbumPhoto;
   focus: CoverFocus;
   onMoved: (focus: CoverFocus) => void;
-  /** Escape. */
-  onLeave: () => void;
 }) {
   const { ref, width } = useElementWidth<HTMLDivElement>("border");
   const image = useRef<HTMLImageElement | null>(null);
@@ -66,7 +63,7 @@ export function CoverDrag({
     width: width ?? 0,
     height: size.albumCover,
   });
-  const axis = coverDragAxis(room);
+  const axis = width === null ? null : coverDragAxis(room);
   const [held, setHeld] = useState(false);
   const press = useRef<{ x: number; y: number; from: CoverFocus } | null>(null);
   const draggable = axis !== null;
@@ -102,11 +99,6 @@ export function CoverDrag({
     if (next) onMoved(next);
   }
   function onKeyDown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      onLeave();
-      return;
-    }
     const step = ARROWS[event.key];
     if (!step || step.axis !== axis) return;
     event.preventDefault();

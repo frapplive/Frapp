@@ -353,8 +353,8 @@ export function useMakeAlbumForm({
         await addPhotos({
           albumId: album.id,
           chat_attachment_ids: sent.map((photo) => photo.id),
-          // So the album is the channel's people's, or nothing is added.
-          ...(locked ? { limit_to_channel_id: channelId } : {}),
+          // So who sees the album is what the form said, or nothing is added.
+          limit_to_channel_id: locked ? channelId : null,
         });
       } catch (error) {
         setFailure(

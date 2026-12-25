@@ -30,16 +30,32 @@ export interface AlbumBlock {
 }
 
 /**
+ * The side of an album's first large photo. The left is its first photo, so
+ * when that one is the cover it starts at the right: the cover is already
+ * across the top, and isn't drawn large twice.
+ */
+export function firstLargeSide(
+  album: Pick<PhotoAlbum, "photos" | "cover_photo_id"> | undefined,
+): "left" | "right" {
+  const first = album?.photos[0]?.id;
+  return first && first === album.cover_photo_id ? "right" : "left";
+}
+
+/**
  * An album's photos in blocks, so it reads as a spread and not a contact
  * sheet: a block with a large photo, the grid's plain lines, then a large one
  * on the other side, and on. What is left at the end and can't fill a block
  * with a large photo is drawn as plain lines.
  */
-export function albumBlocks(count: number, grid: AlbumGrid): AlbumBlock[] {
+export function albumBlocks(
+  count: number,
+  grid: AlbumGrid,
+  firstSide: "left" | "right" = "left",
+): AlbumBlock[] {
   const { columns, linesBetween } = grid;
   const withLarge = 1 + 2 * (columns - 2);
   const blocks: AlbumBlock[] = [];
-  let side: "left" | "right" = "left";
+  let side = firstSide;
   let start = 0;
   while (start < count) {
     if (count - start >= withLarge) {

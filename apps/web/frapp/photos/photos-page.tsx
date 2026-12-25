@@ -259,7 +259,8 @@ export function PhotosPage() {
             <AlbumTile
               key={album.id}
               album={album}
-              lead={index === 0}
+              // An album nobody has filled is no bigger than the rest.
+              lead={index === 0 && album.cover !== null}
               busy={busyId === album.id}
               entries={albumEntries(album)}
               {...warmsAddress(

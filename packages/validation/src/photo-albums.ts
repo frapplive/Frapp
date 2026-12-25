@@ -72,7 +72,8 @@ export const PHOTOS_COPY = {
   albumLoadFailed: "Couldn't load this album",
   /** Further down an album than has been read. */
   morePhotosFailed: "Couldn't load more photos.",
-  albumGone: "This album was deleted.",
+  /** Deleted, or not the reader's to see: the two look the same to them. */
+  albumGone: "This album isn't available.",
   uploading: "Uploading",
   findChannel: "Find a channel",
   pickCover: "Pick a photo for the cover.",

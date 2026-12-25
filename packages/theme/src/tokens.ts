@@ -1366,23 +1366,28 @@ export const startShade = {
 } as const;
 
 /**
- * The ground laid over an album's cover, so its name reads on any photo: how
- * dark it is, from the cover's top (0) to its foot (1). `tile` is an album on
- * Photos; `pane` the cover across the top of an album on web, dark enough
- * under the pane's header for its buttons and gone into the pane at its foot.
- * The phone's is the poster your Profile has (`ui/poster.tsx`).
+ * The ground laid over an album's cover, so its name reads on any photo, a
+ * white one too: how dark it is, from the shade's top (0) to its foot (1).
+ * `tile` is an album on Photos; `pane` the cover across the top of an album on
+ * web, gone into the pane at its foot; `header` what stays behind that pane's
+ * header, twice its height, while the cover slides up under it. The phone's is
+ * the poster your Profile has (`ui/poster.tsx`).
  */
 export const coverShade = {
   tile: [
-    { at: 0.46, dark: 0 },
-    { at: 1, dark: 0.82 },
+    { at: 0.4, dark: 0 },
+    { at: 0.76, dark: 0.62 },
+    { at: 1, dark: 0.86 },
   ],
   pane: [
-    { at: 0, dark: 0.78 },
-    { at: 0.14, dark: 0.45 },
-    { at: 0.32, dark: 0 },
-    { at: 0.46, dark: 0 },
+    { at: 0.4, dark: 0 },
+    { at: 0.7, dark: 0.64 },
     { at: 1, dark: 1 },
+  ],
+  header: [
+    { at: 0, dark: 0.8 },
+    { at: 0.35, dark: 0.76 },
+    { at: 1, dark: 0 },
   ],
 } as const;
 

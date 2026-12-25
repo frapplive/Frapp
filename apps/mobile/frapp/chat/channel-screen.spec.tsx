@@ -697,6 +697,7 @@ const albumState = vi.hoisted(() => ({
   >(),
   dialog: null as null | {
     channelId: string;
+    channelName: string;
     burst: { key: string; messageIds: readonly string[] } | null;
     onClose: () => void;
     onMade: (album: { id: string; title: string }) => void;
@@ -881,6 +882,7 @@ import {
   ALBUM_OFFER_WORDS,
   ASK_COPY as ASK_ROW_COPY,
   albumMadeLine,
+  CHANNEL_ALBUM_WORDS,
   channelAlbumLine,
 } from "@repo/validation";
 import { albumPath, askThreadPath } from "@/frapp/shell/places";
@@ -4684,6 +4686,24 @@ describe("a channel on the phone", () => {
       ]);
     });
 
+    it("opens the album the channel keeps from its More (#6438)", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "general",
+          type: "TEXT",
+          can_post: true,
+          photo_album_id: "album-1",
+        },
+      ];
+      await draw();
+      await openChannelMore();
+      await press(CHANNEL_ALBUM_WORDS.open);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        albumPath("album-1"),
+      );
+    });
+
     it("gives an officer Edit channel in place of details, and Delete last (#7899)", async () => {
       state.permissions = ["channels:manage", "channels:create"];
       await draw();
@@ -5074,6 +5094,15 @@ describe("a channel on the phone", () => {
       ];
       await draw();
       expect(offerLines()).toHaveLength(0);
+    });
+
+    it("offers it in a locked channel too, and hands the dialog the channel's name", async () => {
+      albumState.album = { ...OPEN, open: false };
+      await draw();
+      expect(offerLines()).toHaveLength(1);
+      await press(ALBUM_OFFER_WORDS.make);
+      expect(albumState.dialog?.burst?.messageIds).toEqual([first.id, last.id]);
+      expect(albumState.dialog?.channelName).toBe("general");
     });
 
     it("dismissing takes it down for good", async () => {

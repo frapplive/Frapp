@@ -606,8 +606,9 @@ export class PhotoAlbumService {
    * An empty album whose maker's first photos come from a locked channel is
    * limited to that channel's readers in the same write ({@link canLimit}), so
    * what is uploaded to it, now or later, stays with the same people.
-   * `limit_to_channel_id` is the channel the member was told would see it: if
-   * that isn't what would happen, nothing is added.
+   * `limit_to_channel_id` is the channel the member was told would see it, and
+   * null when they were told of none: if that isn't what would happen, nothing
+   * is added. An app from before locked channels had albums leaves it out.
    */
   async addPhotos(
     albumId: string,
@@ -642,7 +643,8 @@ export class PhotoAlbumService {
       pulled.lockedChannelId !== null && (await this.canLimit(album, userId))
         ? pulled.lockedChannelId
         : null;
-    if (input.limit_to_channel_id && input.limit_to_channel_id !== limitTo) {
+    const told = input.limit_to_channel_id;
+    if (told !== undefined && told !== limitTo) {
       throw new ConflictError(ALBUM_CHANGED);
     }
     const rows: NewAlbumPhoto[] = [

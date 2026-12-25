@@ -30,7 +30,7 @@ import {
   type AlbumTitleAsk,
   type ConfirmAsk,
 } from "./album-dialogs";
-import { AlbumTile, AlbumTileSkeleton } from "./album-tile";
+import { AlbumTile, AlbumTileBars } from "./album-tile";
 import { gridRows } from "./photo-square";
 
 /** Albums a line under the newest, as Google Photos and Apple Photos list them. */
@@ -139,11 +139,13 @@ export function PhotosScreen() {
         onPressIn={() => warm({ kind: "album", id: album.id })}
       />
     );
-    const [newest, ...older] = albums.data;
+    // An album nobody has filled is no bigger than the rest.
+    const lead = albums.data[0]?.cover ? albums.data[0] : null;
+    const rest = lead ? albums.data.slice(1) : albums.data;
     body = (
       <View style={styles.grid}>
-        {tile(newest!, true)}
-        {gridRows(older, ALBUM_COLUMNS).map((row) => (
+        {lead ? tile(lead, true) : null}
+        {gridRows(rest, ALBUM_COLUMNS).map((row) => (
           <View key={row[0]!.id} style={styles.line}>
             {row.map((album) => tile(album))}
             {row.length < ALBUM_COLUMNS ? <View style={styles.blank} /> : null}
@@ -183,10 +185,10 @@ function AlbumsSkeleton() {
   return (
     <Skeleton label={PHOTOS_COPY.loadingAlbums}>
       <View style={styles.grid}>
-        <AlbumTileSkeleton lead />
+        <AlbumTileBars lead />
         <View style={styles.line}>
-          <AlbumTileSkeleton />
-          <AlbumTileSkeleton />
+          <AlbumTileBars />
+          <AlbumTileBars />
         </View>
       </View>
     </Skeleton>

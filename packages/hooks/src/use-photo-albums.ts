@@ -209,7 +209,11 @@ export function usePhotoAlbum(
 /** An album being read a page at a time (`usePhotoAlbum`). */
 export type AlbumRead = Pick<
   ReturnType<typeof usePhotoAlbum>,
-  "data" | "hasNextPage" | "isFetchingNextPage" | "fetchNextPage"
+  | "data"
+  | "dataUpdatedAt"
+  | "hasNextPage"
+  | "isFetchingNextPage"
+  | "fetchNextPage"
 >;
 
 /** How many photos an album is drawn with: all of it, read so far or not. */
@@ -223,10 +227,17 @@ export function albumLength(
 /**
  * Reads an album's next page as the member comes near it: `place` is the
  * place after the last photo they are about to see. One that fails is told to
- * `failed`, and asked for again as they move on, never by itself.
+ * `failed`, and asked for again as they move on, never by itself. One a
+ * write dropped (`useKeepAlbumAnswer`) is asked for again once its answer is in.
  */
 export function useAlbumReadTo(
-  { data, hasNextPage, isFetchingNextPage, fetchNextPage }: AlbumRead,
+  {
+    data,
+    dataUpdatedAt,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+  }: AlbumRead,
   place: number,
   failed: (error: unknown) => void,
 ): void {
@@ -238,7 +249,7 @@ export function useAlbumReadTo(
   });
   useEffect(() => {
     if (place > read) void readMore();
-  }, [place, read]);
+  }, [place, read, dataUpdatedAt]);
 }
 
 /**
@@ -470,6 +481,24 @@ function useRefreshAlbums() {
     ]);
 }
 
+/**
+ * Puts a write's answer in the album as it is held. A read of it still on its
+ * way is dropped first, in the same step: it was asked before the write, and
+ * would land over the answer.
+ */
+function useKeepAlbumAnswer() {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return (
+    answered: PhotoAlbum,
+    next: (held: AlbumPages | undefined) => AlbumPages,
+  ) => {
+    const queryKey = photoAlbumKeys.detail(chapterId ?? "", answered.id);
+    void queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData<AlbumPages>(queryKey, next);
+  };
+}
+
 /** Make an album. Any member can. */
 export function useCreatePhotoAlbum() {
   const client = useFrappClient();
@@ -491,8 +520,7 @@ export function useCreatePhotoAlbum() {
 /** Rename an album or change its cover: its creator, or `albums:manage`. */
 export function useUpdatePhotoAlbum() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
+  const keep = useKeepAlbumAnswer();
   const refresh = useRefreshAlbums();
   return useMutation({
     mutationKey: ["photo-albums", "update"],
@@ -514,10 +542,7 @@ export function useUpdatePhotoAlbum() {
       return data;
     },
     onSuccess: (album) => {
-      queryClient.setQueryData<AlbumPages>(
-        photoAlbumKeys.detail(chapterId ?? "", album.id),
-        (held) => albumAfterEdit(held, album),
-      );
+      keep(album, (held) => albumAfterEdit(held, album));
       return refresh();
     },
   });
@@ -567,6 +592,7 @@ export function useAddAlbumPhotos() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const keep = useKeepAlbumAnswer();
   const refresh = useRefreshAlbums();
   return useMutation({
     mutationKey: ["photo-albums", "add-photos"],
@@ -583,23 +609,27 @@ export function useAddAlbumPhotos() {
     },
     onSuccess: (album) => {
       // From the start again: the answer has the new photos in their place.
-      queryClient.setQueryData<AlbumPages>(
-        photoAlbumKeys.detail(chapterId ?? "", album.id),
-        { pages: [album], pageParams: [null] },
-      );
+      keep(album, () => ({ pages: [album], pageParams: [null] }));
       return refresh();
     },
-    // It changed while the member was picking: who sees it is on the album.
+    // Who sees it changed while the member was picking: that is on the album,
+    // and on the channels they picked from.
     onError: (error, { albumId }) =>
-      statusOf(error) === 409 ? refresh(albumId) : undefined,
+      statusOf(error) === 409
+        ? Promise.all([
+            refresh(albumId),
+            queryClient.invalidateQueries({
+              queryKey: channelsKey(chapterId ?? ""),
+            }),
+          ])
+        : undefined,
   });
 }
 
 /** Remove a photo from an album: its creator, or `albums:manage`. */
 export function useRemoveAlbumPhoto() {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
+  const keep = useKeepAlbumAnswer();
   const refresh = useRefreshAlbums();
   return useMutation({
     mutationKey: ["photo-albums", "remove-photo"],
@@ -618,10 +648,7 @@ export function useRemoveAlbumPhoto() {
       return data;
     },
     onSuccess: (album, { photoId }) => {
-      queryClient.setQueryData<AlbumPages>(
-        photoAlbumKeys.detail(chapterId ?? "", album.id),
-        (held) => albumAfterEdit(held, album, photoId),
-      );
+      keep(album, (held) => albumAfterEdit(held, album, photoId));
       return refresh();
     },
   });

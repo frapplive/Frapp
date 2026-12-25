@@ -29,6 +29,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
 import { PaneBody } from "../ui/pane";
+import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -51,8 +52,10 @@ const failed = (what: string, error: unknown) =>
     track: "album-pane: toast line",
   });
 
-const readFailed = (error: unknown) =>
-  failed(PHOTOS_COPY.morePhotosFailed, error);
+const readFailed = (error: unknown) => {
+  // An album that is gone is said in its place.
+  if (statusOf(error) !== 404) failed(PHOTOS_COPY.morePhotosFailed, error);
+};
 
 /**
  * Change cover's two steps: a photo is picked, then dragged into place. A
@@ -75,11 +78,11 @@ type CoverStep =
  * and Delete album (red, last), and a photo's menu adds Make cover and Remove
  * from album.
  *
- * Change cover is a pick, as Google Photos' "Set album cover" is: the line
- * under the name becomes "Pick a photo for the cover.", and the next photo
- * pressed comes up in the cover's place to be dragged to the part of it to
- * hold in view (`CoverDrag`). In the header Cancel is a step back, and Make
- * cover keeps it.
+ * Change cover is a pick, as Google Photos' "Set album cover" is: the header
+ * says "Pick a photo for the cover.", however far down the photos are, and the
+ * next one pressed comes up in the cover's place to be dragged to the part of
+ * it to hold in view (`CoverDrag`). Until it is done the header's way out is
+ * Cancel, a step back, as Escape is, and Make cover keeps it.
  *
  * An album whose read answers 404 was deleted elsewhere, or is no longer
  * theirs to see, while the page's list still held it: the body says so and
@@ -118,12 +121,26 @@ export function AlbumPane({
   // The photo a write is running on, dimmed in place.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
   const count = album ? albumLength(album) : 0;
+  const step = cover?.step ?? null;
   const placing = cover?.step === "place" ? cover : null;
 
+  const pane = useRef<HTMLDivElement | null>(null);
+  const cancel = useRef<HTMLButtonElement | null>(null);
   const scroller = useRef<HTMLDivElement | null>(null);
   const coverBox = useRef<HTMLDivElement | null>(null);
   // Where the page was before a cover came up at its top, for going back.
   const pickedFrom = useRef(0);
+
+  // Each step takes away what was pressed to reach it, and the focus with it.
+  const lastStep = useRef(step);
+  useEffect(() => {
+    if (step === lastStep.current) return;
+    lastStep.current = step;
+    const at = document.activeElement;
+    const kept = pane.current?.contains(at) && !scroller.current?.contains(at);
+    if (kept) return;
+    (step ? cancel : pane).current?.focus({ preventScroll: true });
+  }, [step]);
 
   function placeCover(photo: AlbumPhoto, picked: boolean) {
     pickedFrom.current = scroller.current?.scrollTop ?? 0;
@@ -269,7 +286,7 @@ export function AlbumPane({
   } else {
     body = (
       <>
-        <AlbumWords album={album} count={count} cover={cover?.step ?? null} />
+        <AlbumWords album={album} count={count} placing={placing !== null} />
         <div className={cn(placing && "fr:opacity-framed-rest")}>
           <AlbumGrid
             scroller={scroller}
@@ -324,7 +341,7 @@ export function AlbumPane({
   if (cover) {
     action = (
       <>
-        <Button variant="quiet" onClick={stepBack}>
+        <Button ref={cancel} variant="quiet" onClick={stepBack}>
           {CONTROL_WORDS.cancel}
         </Button>
         {placing ? (
@@ -348,7 +365,12 @@ export function AlbumPane({
 
   return (
     // The cover is the pane's, behind its header and its body.
-    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+    <div
+      ref={pane}
+      tabIndex={-1}
+      onKeyDown={cover ? paneEscape(stepBack) : undefined}
+      className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:outline-none"
+    >
       {album && count > 0 ? (
         <AlbumCover ref={coverBox} album={album}>
           {placing ? (
@@ -361,17 +383,20 @@ export function AlbumPane({
                   now?.step === "place" ? { ...now, focus } : now,
                 )
               }
-              onLeave={stepBack}
             />
           ) : null}
         </AlbumCover>
       ) : null}
       <PaneHeader
-        title={album?.title ?? PHOTOS_COPY.title}
-        back={back}
+        {...(step
+          ? {
+              title:
+                step === "pick"
+                  ? PHOTOS_COPY.pickCover
+                  : PHOTOS_COPY.changeCover,
+            }
+          : { title: album?.title ?? PHOTOS_COPY.title, back, more, onClose })}
         action={action}
-        more={cover ? undefined : more}
-        onClose={onClose}
         className="fr:relative fr:z-sticky"
       />
       <PaneBody
