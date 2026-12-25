@@ -75,6 +75,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In a chat sign-up, you can cancel a note you started writing on your answer.",
       "Ask, search, get around and start something new from the bar at the bottom of the app.",
       "Write a message, a question or a note from the bar at the bottom, and press a chat's name for its menu.",
+      "Press the word under a page's name to change what it shows, or to filter it.",
     ],
   },
   {
