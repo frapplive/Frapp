@@ -183,6 +183,9 @@ button {
 .field.dusk {
   background: linear-gradient(#2b2450, #5b3a52 52%, #a2603f);
 }
+.field.fair {
+  background: linear-gradient(#2b2450, #5b3a52 40%, #a2603f 62%);
+}
 .field.sunset {
   background: linear-gradient(#211c40, #4b3150 46%, #92573f);
 }
