@@ -1,4 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findTimeSchedule,
@@ -50,8 +51,10 @@ vi.mock("../ui/toast", () => ({
   toastLine: (title: string, reason: string) => `${title}. ${reason}`,
 }));
 
+import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { ScheduledNewEventScreen } from "./find-time-schedule-screen";
 
+const CHANNEL = { type: "PUBLIC", who_can_see: null };
 const CARD = {
   id: "m1",
   channel_id: "brothers",
@@ -80,7 +83,7 @@ beforeEach(() => {
   data.track.mockReset();
   onLeave.mockReset();
   onMade.mockReset();
-  schedule = findTimeSchedule(CARD, "o1")!;
+  schedule = findTimeSchedule(CARD, "o1", CHANNEL, null)!;
   handFindTimeSchedule(schedule);
   act(() => {
     tree = create(
@@ -98,6 +101,73 @@ afterEach(() => {
   handFindTimeSchedule(null);
 });
 
+describe("Make the event on a card", () => {
+  const open = (optionId: string) => {
+    let make: ReturnType<typeof useOpenFindTimeSchedule>;
+    function Probe() {
+      make = useOpenFindTimeSchedule(
+        { id: "brothers", ...CHANNEL } as Parameters<
+          typeof useOpenFindTimeSchedule
+        >[0],
+        null,
+      );
+      return null;
+    }
+    act(() => {
+      tree?.unmount();
+      tree = create(<Probe />);
+    });
+    act(() => make(CARD, optionId));
+  };
+
+  it("pushes New event filled in from the card's time", () => {
+    const push = vi.mocked(useRouter().push);
+    push.mockClear();
+    handFindTimeSchedule(null);
+    open("o1");
+    expect(push.mock.calls).toEqual([
+      ["/event-new?schedule=find-time%3Am1%3Ao1"],
+    ]);
+    // The template and the link ride beside the address.
+    const handed = handedFindTimeSchedule("find-time:m1:o1");
+    expect(handed?.template.draft.name).toBe("Exec retreat");
+    expect(handed?.link).toEqual({
+      channelId: "brothers",
+      messageId: "m1",
+      optionId: "o1",
+      threadRootId: null,
+    });
+  });
+
+  it("stays the same as the channel's row changes, so no message draws again for it", () => {
+    const seen: unknown[] = [];
+    function Probe({ unread }: { unread: number }) {
+      const channel = { id: "brothers", ...CHANNEL, unread_count: unread };
+      seen.push(
+        useOpenFindTimeSchedule(
+          channel as unknown as Parameters<typeof useOpenFindTimeSchedule>[0],
+          [`u${unread}`],
+        ),
+      );
+      return null;
+    }
+    act(() => {
+      tree?.unmount();
+      tree = create(<Probe unread={0} />);
+    });
+    act(() => tree!.update(<Probe unread={1} />));
+    expect(seen).toHaveLength(2);
+    expect(seen[1]).toBe(seen[0]);
+  });
+
+  it("goes nowhere for a time the card doesn't have", () => {
+    const push = vi.mocked(useRouter().push);
+    push.mockClear();
+    open("gone");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
 const screen = () =>
   data.screen as {
     template: {
@@ -112,11 +182,11 @@ const screen = () =>
 const flush = () => act(async () => undefined);
 
 /**
- * Find a time's Schedule on the phone (#7590): New event opened filled in
+ * Find a time's Make the event on the phone (#7590): New event opened filled in
  * from the card's time, whose event posts its card in the card's
  * conversation and is linked to the card once made.
  */
-describe("New event from a Find a time's Schedule", () => {
+describe("New event from a Find a time's Make the event", () => {
   it("opens filled in from the time, under the card's key, posting its card there", () => {
     expect(screen().template.key).toBe("find-time:m1:o1");
     expect(screen().template.channelId).toBe("brothers");

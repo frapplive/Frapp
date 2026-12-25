@@ -257,6 +257,8 @@ const page = vi.hoisted(() => ({
   setDraftPicks: (() => undefined) as (picks: unknown) => void,
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: ["u1", "u2"],
   act: vi.fn(async () => undefined),
   react: vi.fn(async () => undefined),
   unreact: vi.fn(async () => undefined),
@@ -549,6 +551,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     }),
     useRemindMe: () => vi.fn(),
     useChannelMembers: () => ({ data: [{ user_id: "u1" }, { user_id: "u2" }] }),
+    useConversationReaders: () => page.readers,
     useCategories: () => ({ data: [] }),
     useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
     useComposerHold: () => page.hold,
@@ -2563,7 +2566,7 @@ describe("answering a card", () => {
     const kit = page.kit as RowKit;
     kit.act?.(message("m2"), "vote", { option_id: "a" });
     expect(page.act).toHaveBeenCalledWith("m2", "vote", { option_id: "a" });
-    expect(kit.memberCount).toBe(2);
+    expect(kit.readerIds).toBe(page.readers);
     expect((page.threadTools as ThreadTools).act).toBe(page.act);
   });
 
@@ -4027,7 +4030,7 @@ describe("who moved in, in the chapter's default channel (#6560)", () => {
   });
 });
 
-describe("closing a card early and Find a time's Schedule (#7590)", () => {
+describe("closing a card early and Find a time's Make the event (#7590)", () => {
   const card = (
     kind: "signup" | "find_time",
     sender: string,

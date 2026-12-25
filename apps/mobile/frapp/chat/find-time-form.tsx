@@ -1,27 +1,22 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import * as Sentry from "@sentry/react-native";
 import {
-  addFindTimeRow,
-  checkFindTimeForm,
-  emptyFindTimeDraft,
   FIND_TIME_FORM_WORDS,
   type FindTimeFormDraft,
 } from "@repo/chat-core/find-time-draft";
-import { canSendAgain } from "@repo/chat-core/failed-send-notice";
 import {
-  buildFindTimeMessage,
   FIND_TIME_CLOSE_CHOICES,
   FIND_TIME_DURATION_CHOICES,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
-  FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
-  findTimeClosesAt,
   type FindTimeCloseChoice,
-  type FindTimePayload,
 } from "@repo/chat-core/find-times";
-import { useCreateDraft } from "@repo/hooks/create-drafts";
+import { plusCreateHold } from "@repo/chat-core/plus-menu";
+import {
+  type PostFindTime,
+  useFindTimeForm,
+} from "@repo/hooks/use-find-time-form";
+import { FIND_TIME_ENDINGS } from "@repo/validation";
 import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
 import { color, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
@@ -34,30 +29,16 @@ import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-
-/** How a Find a time card posts: `@repo/chat-core/dispatch`'s `postFindTime`. */
-export type PostFindTime = (card: {
-  content: string;
-  payload: FindTimePayload;
-}) => Promise<
-  { ok: true; warning?: string } | { ok: false; error: string; cause?: unknown }
->;
-
-type Problems = Extract<
-  ReturnType<typeof checkFindTimeForm>,
-  { ok: false }
->["problems"];
+import { usePlusCreateContext } from "./plus-create-context";
 
 /**
- * Find a time inside the phone's New event (Paul, 12-07: it stays there;
- * built for the phone 12-14, #7490), web's `FindTimePane`
- * (`apps/web/frapp/chat/find-time-pane.tsx`) as the same screen swapped in
- * place: "New event" above the name goes back, and both drafts are kept.
- * A few times to vote on, each picked in the bubble beside its pill, never a
- * sheet; Post queues the card into the conversation New event was opened
- * from, through the outbox as a poll does. Its draft is
- * `@repo/chat-core/find-time-draft`, which both apps hold, kept under the
- * same `<channel>:find-time` key web uses.
+ * Find a time on the phone (#7490, #9181), web's `FindTimePane`: a few times
+ * to vote on, each picked in the bubble beside its pill, never a sheet, and
+ * posted into the conversation it was opened from, by the plus's own row or
+ * by New event's "Find a time instead", which it then goes back to. Post goes
+ * through the outbox as a poll does, so it queues offline, and is held by the
+ * plus's own rules for its row. Its fields and its post are
+ * `useFindTimeForm`, web's too.
  */
 export function FindTimeScreen({
   channelId,
@@ -69,72 +50,29 @@ export function FindTimeScreen({
   channelId: string;
   viewerId: string | null;
   post: PostFindTime;
-  onBackToEvent: () => void;
+  /** Back to New event, where it was opened from there. */
+  onBackToEvent?: () => void;
   onClose: () => void;
 }) {
-  const kept = useCreateDraft<FindTimeFormDraft>(
-    { viewerId, channelId: `${channelId}:find-time`, onDone: onClose },
-    "event",
-    () => emptyFindTimeDraft(),
-  );
-  const { draft } = kept;
+  const {
+    kept,
+    draft,
+    problems,
+    change,
+    setTime,
+    addTime,
+    removeTime,
+    submit,
+  } = useFindTimeForm({
+    viewerId,
+    channelId,
+    post,
+    onDone: onClose,
+    onWarning: (line) =>
+      toast({ line, track: "find-time-form: result warning", lasting: true }),
+  });
   const guard = useUnsavedGuard({ changed: kept.changed });
-  const [problems, setProblems] = useState<Problems>({});
-  const update = (next: FindTimeFormDraft) => {
-    setProblems({});
-    kept.update(next);
-  };
-  const setRow = (key: string, change: { date?: string; time?: string }) =>
-    update({
-      ...draft,
-      times: draft.times.map((each) =>
-        each.key === key ? { ...each, ...change } : each,
-      ),
-    });
-
-  const submit = () => {
-    const now = new Date();
-    const checked = checkFindTimeForm(draft, now);
-    if (!checked.ok) {
-      setProblems(checked.problems);
-      return;
-    }
-    void kept.send(async () => {
-      const result = await post(
-        buildFindTimeMessage({
-          title: draft.title,
-          note: draft.note,
-          durationMinutes: draft.durationMinutes,
-          startsAt: checked.startsAt,
-          closesAt: findTimeClosesAt(draft.closes, now.getTime()),
-        }),
-      ).catch((error: unknown) => ({
-        ok: false as const,
-        error: FIND_TIME_FORM_WORDS.failed,
-        cause: error,
-      }));
-      if (!result.ok) {
-        if ("cause" in result && result.cause) {
-          Sentry.captureException(result.cause, {
-            tags: { plus_menu_form: "find_time" },
-          });
-        }
-        return {
-          line: result.error || FIND_TIME_FORM_WORDS.failed,
-          retry: canSendAgain(result.cause),
-        };
-      }
-      // Posted, but this phone couldn't finish saving it: said until
-      // closed, so nobody posts it twice.
-      if (result.warning)
-        toast({
-          line: result.warning,
-          track: "find-time-form: result warning",
-          lasting: true,
-        });
-      return null;
-    });
-  };
+  const hold = plusCreateHold(usePlusCreateContext(), "find_time");
   useFailureToast(kept.failure, {
     track: "find-time-form: post failed",
     retry: submit,
@@ -150,7 +88,8 @@ export function FindTimeScreen({
           }),
         main: {
           label: FIND_TIME_FORM_WORDS.send,
-          pending: kept.posting,
+          unmet: hold.refused,
+          pending: kept.posting || hold.loading,
           onPress: submit,
         },
       }}
@@ -158,17 +97,19 @@ export function FindTimeScreen({
     >
       <View style={styles.form}>
         <View style={styles.inset}>
-          <View style={styles.back}>
-            <LinkButton
-              label={FIND_TIME_FORM_WORDS.backToEvent}
-              onPress={onBackToEvent}
-            />
-          </View>
+          {onBackToEvent ? (
+            <View style={styles.back}>
+              <LinkButton
+                label={FIND_TIME_FORM_WORDS.backToEvent}
+                onPress={onBackToEvent}
+              />
+            </View>
+          ) : null}
           {kept.restored ? <DraftRestored onDiscard={kept.discard} /> : null}
           <FormTitle
             display
             value={draft.title}
-            onChange={(title) => update({ ...draft, title })}
+            onChange={(title) => change({ title })}
             label={FIND_TIME_FORM_WORDS.name}
             maxLength={FIND_TIME_TITLE_MAX_LENGTH}
           />
@@ -188,29 +129,22 @@ export function FindTimeScreen({
                     size="small"
                     label={FIND_TIME_FORM_WORDS.time(index + 1)}
                     value={row.date || null}
-                    onChange={(date) => setRow(row.key, { date })}
+                    onChange={(date) => setTime(row.key, { date })}
                   />
                   <TimeField
                     size="small"
                     label={FIND_TIME_FORM_WORDS.time(index + 1)}
                     value={row.time || null}
-                    onChange={(time) => setRow(row.key, { time })}
+                    onChange={(time) => setTime(row.key, { time })}
                   />
                   <View style={styles.fill} />
-                  {draft.times.length > FIND_TIME_OPTIONS_MIN ? (
+                  {removeTime ? (
                     <IconButton
                       track="find-time-form: remove time"
                       symbol="close"
                       size="small"
                       label={FIND_TIME_FORM_WORDS.removeTime(index + 1)}
-                      onPress={() =>
-                        update({
-                          ...draft,
-                          times: draft.times.filter(
-                            (each) => each.key !== row.key,
-                          ),
-                        })
-                      }
+                      onPress={() => removeTime(row.key)}
                     />
                   ) : null}
                 </View>
@@ -221,11 +155,11 @@ export function FindTimeScreen({
                 ) : null}
               </View>
             ))}
-            {draft.times.length < FIND_TIME_OPTIONS_MAX ? (
+            {addTime ? (
               <View style={styles.add}>
                 <LinkButton
                   label={FIND_TIME_FORM_WORDS.addTime}
-                  onPress={() => update(addFindTimeRow(draft))}
+                  onPress={addTime}
                 />
               </View>
             ) : (
@@ -250,7 +184,7 @@ export function FindTimeScreen({
                   label: choice.label,
                 }))}
                 onChange={(minutes) =>
-                  update({ ...draft, durationMinutes: Number(minutes) })
+                  change({ durationMinutes: Number(minutes) })
                 }
               />
             }
@@ -267,7 +201,23 @@ export function FindTimeScreen({
                   value: choice.id,
                   label: choice.label,
                 }))}
-                onChange={(closes) => update({ ...draft, closes })}
+                onChange={(closes) => change({ closes })}
+              />
+            }
+          />
+          <Row
+            size="base"
+            title={FIND_TIME_FORM_WORDS.onEnd}
+            trailing={
+              <Picker<FindTimeFormDraft["onEnd"]>
+                size="small"
+                label={FIND_TIME_FORM_WORDS.onEnd}
+                value={draft.onEnd}
+                options={FIND_TIME_ENDINGS.map((value) => ({
+                  value,
+                  label: FIND_TIME_FORM_WORDS.endings[value],
+                }))}
+                onChange={(onEnd) => change({ onEnd })}
               />
             }
           />
@@ -277,7 +227,7 @@ export function FindTimeScreen({
             value={draft.note}
             maxLength={FIND_TIME_NOTE_MAX_LENGTH}
             long
-            onChange={(note) => update({ ...draft, note })}
+            onChange={(note) => change({ note })}
           />
         </Group>
         <ProblemLine problem={problems.note ?? null} />

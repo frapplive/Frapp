@@ -212,7 +212,7 @@ function Conversation() {
         retry: NOTHING,
         discard: NOTHING,
         act: null,
-        memberCount: null,
+        readerIds: null,
       }}
       mark={state.mark}
       onMarkRead={NOTHING}

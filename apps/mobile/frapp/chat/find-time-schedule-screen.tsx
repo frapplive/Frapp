@@ -20,7 +20,7 @@ import { NewEventScreen } from "../events/event-form-screen";
 import { errorToast } from "../ui/toast";
 
 /**
- * New event as a Schedule opens it (#7590): the card's draft under the
+ * New event as a Find a time card opens it (#7590): the card's draft under the
  * card's own key, posting the event's card in the card's conversation as
  * today's sheet does (`trackEventCard`). Once the event is made it is
  * linked to the card's time (chat-core's `scheduleFindTime`), which marks

@@ -8,13 +8,8 @@ import {
   findTimeEventDraft,
   findTimeNotLinkedLine,
   findTimeNotLinkedToast,
-  findTimeEyebrow,
-  findTimeFooter,
-  findTimeLeadLine,
-  findTimeNamesLine,
   findTimeClosesAt,
   FIND_TIME_CLOSE_CHOICES,
-  leadingFindTimeOption,
   nextFindTimeStart,
   readFindTimePayload,
   tallyFindTime,
@@ -70,6 +65,8 @@ describe("readFindTimePayload", () => {
         options: [...payload.options, { id: "x", starts_at: "later" }, null],
         closed_at: "2026-12-01T00:00:00Z",
         closed_by: "organizer",
+        on_end: "ask",
+        ended_at: "2026-12-01T00:00:00Z",
         scheduled_option_id: "b",
         event_id: "ev-1",
       },
@@ -77,6 +74,8 @@ describe("readFindTimePayload", () => {
     expect(read?.options.map((o) => o.id)).toEqual(["a", "b", "c"]);
     expect(read?.event_id).toBe("ev-1");
     expect(read?.closed_by).toBe("organizer");
+    expect(read?.on_end).toBe("ask");
+    expect(read?.ended_at).toBe("2026-12-01T00:00:00Z");
   });
 
   it("is null for a card with no times", () => {
@@ -94,7 +93,9 @@ describe("buildFindTimeMessage", () => {
       durationMinutes: 60,
       startsAt: [payload.options[2]!.starts_at, payload.options[0]!.starts_at],
       closesAt: null,
+      onEnd: "ask",
     });
+    expect(built.payload.on_end).toBe("ask");
     expect(built.content).toBe("Formal planning");
     expect(built.payload.note).toBeUndefined();
     expect(built.payload.closes_at).toBeUndefined();
@@ -145,94 +146,25 @@ describe("findTimeDraftErrors", () => {
   });
 });
 
-describe("tallying and the card's lines", () => {
-  const card = message([
-    { user: "u1", answers: { a: "yes", b: "maybe" }, at: "2026-11-30T10:00Z" },
-    { user: "me", answers: { a: "no", b: "yes" }, at: "2026-11-30T11:00Z" },
-    {
-      user: "u2",
-      answers: { b: "yes", z: "yes", c: "sure" },
-      at: "2026-11-30T09:00Z",
-    },
-    { user: "u3", answers: {}, at: "2026-11-30T09:30Z" },
-  ]);
-  const tally = tallyFindTime(card, payload, "me");
-
-  it("counts by time and answer, in the order members first answered", () => {
+describe("tallyFindTime", () => {
+  it("counts by time and answer, and reads the viewer's own", () => {
+    const card = message([
+      {
+        user: "u1",
+        answers: { a: "yes", b: "maybe" },
+        at: "2026-11-30T10:00Z",
+      },
+      { user: "me", answers: { a: "no", b: "yes" }, at: "2026-11-30T11:00Z" },
+      { user: "u3", answers: {}, at: "2026-11-30T09:30Z" },
+    ]);
+    const tally = tallyFindTime(card, payload, "me");
     expect(tally.byOption.a).toEqual({ yes: ["u1"], maybe: [], no: ["me"] });
-    expect(tally.byOption.b).toEqual({
-      yes: ["u2", "me"],
-      maybe: ["u1"],
-      no: [],
-    });
     expect(tally.byOption.c).toEqual({ yes: [], maybe: [], no: [] });
     // An emptied row doesn't count as answering.
-    expect(tally.people).toBe(3);
+    expect(tally.answered).toEqual(["u1", "me"]);
     expect(tally.mine).toEqual({ a: "no", b: "yes" });
-  });
-
-  it("leads with the most yes, then if needed, then the earliest", () => {
-    expect(leadingFindTimeOption(payload, tally)?.id).toBe("b");
-    const tie = tallyFindTime(
-      message([
-        { user: "u1", answers: { a: "yes", c: "yes" }, at: "x" },
-        { user: "u2", answers: { c: "maybe" }, at: "y" },
-      ]),
-      payload,
-      null,
-    );
-    expect(leadingFindTimeOption(payload, tie)?.id).toBe("c");
-    expect(
-      leadingFindTimeOption(payload, tallyFindTime(message([]), payload, null)),
-    ).toBeNull();
-  });
-
-  it("words the lead, eyebrow and footer", () => {
-    expect(findTimeLeadLine(payload, tally)).toMatch(
-      /^Leading: .+ · 2 yes, 1 if needed$/,
-    );
-    expect(findTimeEyebrow(payload, NOW)).toBe("Find a time");
-    expect(findTimeEyebrow({ ...payload, closes_at: undefined }, NOW)).toBe(
-      "Find a time · No end date",
-    );
-    expect(findTimeEyebrow(payload, Date.parse("2026-12-03T00:00Z"))).toBe(
-      "Find a time · Closed",
-    );
-    expect(
-      findTimeEyebrow(
-        {
-          ...payload,
-          closed_at: "2026-12-01T00:00Z",
-          scheduled_option_id: "b",
-          event_id: "ev-1",
-        },
-        NOW,
-      ),
-    ).toBe("Find a time · Scheduled");
-    expect(findTimeFooter(payload, tally, NOW)).toMatch(
-      /^You answered 2 of 3 times · Ends /,
-    );
-    const others = tallyFindTime(card, payload, "nobody");
-    expect(
-      findTimeFooter({ ...payload, closes_at: undefined }, others, NOW),
-    ).toBe("3 people answered");
-  });
-
-  it("names who answered, You first", () => {
-    const names: Record<string, string> = {
-      u1: "Ryan Castellano",
-      u2: "Aaron Whitfield",
-      u4: "Jo",
-      u5: "Sam",
-    };
-    const nameOf = (id: string) => names[id] ?? id;
-    expect(findTimeNamesLine(["u2", "me"], "me", nameOf)).toBe(
-      "You and Aaron Whitfield",
-    );
-    expect(findTimeNamesLine(["u1", "u2", "u4", "u5"], "me", nameOf)).toBe(
-      "Ryan Castellano, Aaron Whitfield, Jo and 1 more",
-    );
-    expect(findTimeNamesLine([], "me", nameOf)).toBe("");
+    expect(tallyFindTime(card, payload, "u3").mine).toEqual({});
+    expect(tallyFindTime(card, payload, null).mine).toEqual({});
   });
 });
 
@@ -328,6 +260,8 @@ describe("form helpers", () => {
 });
 
 describe("findTimeSchedule (#7590)", () => {
+  const EVERYONE = { type: "PUBLIC", who_can_see: null };
+
   it("fills New event from the card and one time, on this device's clock", () => {
     const scheduled = findTimeSchedule(
       message([], {
@@ -335,6 +269,8 @@ describe("findTimeSchedule (#7590)", () => {
         payload: { ...payload, note: "Bring ideas" },
       } as Partial<ChatMessage>),
       "b",
+      EVERYONE,
+      null,
       new Date(NOW),
     );
     // 2026-12-04T03:00Z is 7:00 PM on Dec 3 in Los Angeles (`npm test`'s
@@ -371,6 +307,8 @@ describe("findTimeSchedule (#7590)", () => {
         },
       } as Partial<ChatMessage>),
       "z",
+      EVERYONE,
+      null,
       new Date(NOW),
     );
     expect(late?.template.draft).toMatchObject({
@@ -382,18 +320,38 @@ describe("findTimeSchedule (#7590)", () => {
     expect(late?.link.threadRootId).toBe("root");
   });
 
+  it("is for the people in the conversation (#9181)", () => {
+    const who = (type: string, readerIds: string[] | null) =>
+      findTimeSchedule(message([]), "b", { type }, readerIds, new Date(NOW))!
+        .template.draft!.attendance;
+    expect(who("PUBLIC", null).everyone).toBe("optional");
+    expect(who("GROUP_DM", ["u1", "u2"])).toMatchObject({
+      everyone: "not_invited",
+      people: { u1: "optional", u2: "optional" },
+    });
+    expect(who("GROUP_DM", null).people).toEqual({});
+  });
+
   it("is null for a time the card doesn't have, or a message that isn't one", () => {
-    expect(findTimeSchedule(message([]), "nope")).toBeNull();
+    expect(findTimeSchedule(message([]), "nope", EVERYONE, null)).toBeNull();
     expect(
       findTimeSchedule(
         { id: "x", channel_id: "c1", payload: null } as unknown as ChatMessage,
         "a",
+        EVERYONE,
+        null,
       ),
     ).toBeNull();
   });
 
   it("hands a Schedule over beside its address, read back only under its key", () => {
-    const scheduled = findTimeSchedule(message([]), "b", new Date(NOW))!;
+    const scheduled = findTimeSchedule(
+      message([]),
+      "b",
+      EVERYONE,
+      null,
+      new Date(NOW),
+    )!;
     handFindTimeSchedule(scheduled);
     expect(handedFindTimeSchedule("find-time:m1:b")).toBe(scheduled);
     // Read, not taken: a second render reads it again.

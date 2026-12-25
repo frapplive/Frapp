@@ -163,6 +163,14 @@ export const color = {
   warnWash: "rgba(242, 192, 99, 0.1)",
   warnEdge: "rgba(242, 192, 99, 0.34)",
   badWash: "rgba(255, 156, 156, 0.1)",
+  /**
+   * A small round button that holds an answer: yes, if needed, no (#9181).
+   * Stronger than the washes, which fill something wider: at 32 across a wash
+   * reads as the button at rest.
+   */
+  okHeld: "rgba(75, 194, 98, 0.24)",
+  warnHeld: "rgba(242, 192, 99, 0.2)",
+  plainHeld: "rgba(255, 255, 255, 0.2)",
   badEdge: "rgba(255, 156, 156, 0.34)",
 
   /** The one main action on a screen, and the unread count. */

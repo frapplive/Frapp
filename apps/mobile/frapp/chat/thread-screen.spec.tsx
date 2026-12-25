@@ -24,7 +24,8 @@ const state = vi.hoisted(() => ({
   /** The chapter as read, for a card's module gate (#7036). */
   chapter: undefined as unknown,
   /** Who can read the channel, for a poll's "of 47". */
-  channelMembers: [] as unknown[],
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: null as string[] | null,
   blocked: new Set<string>(),
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
@@ -257,7 +258,8 @@ vi.mock("@repo/hooks", async () => {
       roles: [],
       spacedNames: [],
     }),
-    useChannelMembers: () => ({ data: state.channelMembers }),
+    useChannelMembers: () => ({ data: undefined }),
+    useConversationReaders: () => state.readers,
     useRecordMentionsOn: () => ({
       tasks: false,
       events: false,
@@ -459,7 +461,7 @@ describe("a thread on the phone", () => {
     state.held = null;
     state.viewerId = "u2";
     state.chapter = undefined;
-    state.channelMembers = [];
+    state.readers = null;
     state.blocked = new Set();
     state.offline = false;
     state.reported = [];
@@ -1560,9 +1562,7 @@ describe("a thread on the phone", () => {
     const actOnCard = vi.fn(async () => undefined);
     state.writes = { ...state.writes, act: actOnCard };
     state.chapter = { enabled_modules: {}, subscription_status: "active" };
-    state.channelMembers = Array.from({ length: 47 }, (_, index) => ({
-      user_id: `p${index}`,
-    }));
+    state.readers = Array.from({ length: 47 }, (_, index) => `p${index}`);
     state.thread = {
       ...state.thread,
       root: message("u1", "formal date", {

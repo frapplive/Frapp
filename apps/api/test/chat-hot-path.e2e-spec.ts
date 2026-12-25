@@ -181,6 +181,7 @@ describe('Chat hot path (e2e)', () => {
     findByChannel: jest.fn(),
     findPinnedByChannel: jest.fn(),
     updateIfLiveAndUnscheduled: jest.fn(),
+    updateIfLiveAndUnended: jest.fn(),
     findImportantInChannel: jest.fn(),
     findLatestPerChannel: jest.fn(),
     countPinnedByChannel: jest.fn(),

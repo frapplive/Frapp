@@ -26,6 +26,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useAskPostStage,
   useChannelMembers,
+  useConversationReaders,
   useMemberDisplayNames,
   useMyPermissions,
   useRosterCatchUp,
@@ -252,7 +253,8 @@ export function Conversation({
   const router = useRouter();
   const go = useGoToConversation();
   // The pane beside: a thread, who is in it, a search, a form, its details.
-  const panes = useConversationPanes({ channel, direct, threads });
+  const readerIds = useConversationReaders(channel);
+  const panes = useConversationPanes({ channel, readerIds, direct, threads });
   const { side, named, openThread, openForm, scheduleFindTime } = panes;
   const popout = useMemberPopout();
 
@@ -590,9 +592,6 @@ export function Conversation({
   const albumOffer = album.offer;
 
   const memberCount = members.data ? (members.data as unknown[]).length : null;
-  // Who can read it, for a poll's "24 of 47 voted": a channel's readers, a
-  // direct conversation's own people.
-  const readers = direct ? (channel.member_ids?.length ?? null) : memberCount;
   const { act: answer } = chat;
 
   // Who this conversation's `@` words could have addressed, for its chips.
@@ -673,7 +672,7 @@ export function Conversation({
           ? null
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
-      memberCount: readers,
+      readerIds,
       agenda,
       flagOf,
       openForm,
@@ -701,7 +700,7 @@ export function Conversation({
       isAuditLog,
       takesAnswers,
       answer,
-      readers,
+      readerIds,
       people,
       quotes,
       openProfile,
@@ -744,7 +743,7 @@ export function Conversation({
       remindPick,
       report,
       act: kit.act ? answer : null,
-      memberCount: readers,
+      readerIds,
       closePoll: (id, root) => closePoll(id, root),
       closeCard: (id, root, kind) => closeCardRow(id, root, kind),
       scheduleFindTime,
@@ -783,7 +782,7 @@ export function Conversation({
       report,
       kit.act,
       answer,
-      readers,
+      readerIds,
       closePoll,
       closeCardRow,
       scheduleFindTime,

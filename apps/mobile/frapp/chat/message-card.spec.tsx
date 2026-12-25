@@ -231,7 +231,7 @@ function draw(entry: ChatMessage, over: Partial<RowKit> = {}) {
     discard: vi.fn(),
     nameOf: (id) => `Person ${id}`,
     act: answer,
-    memberCount: 47,
+    readerIds: Array.from({ length: 47 }, (_, index) => `r${index}`),
     ...over,
   };
   act(() => {

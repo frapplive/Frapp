@@ -117,8 +117,8 @@ export function eventFormGrants(
  * The new app's New event create that `useCreateEvent` makes itself, on web
  * (`apps/web/frapp/events/event-form.tsx`) and the phone
  * (`apps/mobile/frapp/events/event-form-screen.tsx`), so the two can't
- * drift. A Find a time's Schedule (`template`, #7590) posts its event's card
- * with the create, keyed so the conversation's placeholder becomes it
+ * drift. A Find a time's Make the event (`template`, #7590) posts its
+ * event's card with the create, keyed so the conversation's placeholder becomes it
  * (`trackEventCard`), as legacy's editor does:
  *
  * - created, its card posted: the placeholder becomes the card;

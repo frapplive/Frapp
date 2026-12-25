@@ -79,9 +79,8 @@ const state = vi.hoisted(() => ({
   markUnread: vi.fn(),
   copied: [] as string[],
   copiedPhotos: [] as unknown[],
-  /** The channel's members `useChannelMembers` read, and whether it ran. */
-  members: undefined as unknown[] | undefined,
-  membersEnabled: [] as boolean[],
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: null as string[] | null,
   /** The kit each card was drawn with (`MessageCard` is stood in for). */
   cardKits: [] as Array<Record<string, unknown>>,
   /** What a card asks when it opens (`useShowFromTop`). */
@@ -538,12 +537,8 @@ vi.mock("@repo/hooks", async () => {
     useRosterCatchUp: members.useRosterCatchUp,
     useMemberDisplayNames: members.useMemberDisplayNames,
     useChapterRoster: () => ({ data: [] }),
-    useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
-      // Only the screen's own count read passes options; the composer's `@`
-      // reads titles from the same list (as web's does), and isn't counted.
-      if (options) state.membersEnabled.push(options.enabled ?? true);
-      return { data: state.members };
-    },
+    useChannelMembers: () => ({ data: undefined }),
+    useConversationReaders: () => state.readers,
     useMentionPickerSources: () => ({
       members: state.pickerMembers,
       roles: [],
@@ -1029,8 +1024,7 @@ describe("a channel on the phone", () => {
     state.chapterDefault = undefined;
     state.pickerMembers = [];
     state.pinnedIds = new Set();
-    state.members = undefined;
-    state.membersEnabled = [];
+    state.readers = null;
     state.cardKits = [];
     state.attachments = {};
     state.savedPhotos = [];
@@ -1563,12 +1557,12 @@ describe("a channel on the phone", () => {
       expect(state.scrolledTo).toEqual([card.id]);
     });
 
-    it("sends a vote through the channel's own act, and counts its readers", async () => {
-      state.members = [{}, {}, {}];
+    it("sends a vote through the channel's own act, and hands the cards its readers", async () => {
+      state.readers = ["u1", "u2", "u3"];
       withPoll();
       await draw();
       const kit = lastKit();
-      expect(kit.memberCount).toBe(3);
+      expect(kit.readerIds).toBe(state.readers);
       const poll = (state.chat.messages as ChatMessage[]).at(-1)!;
       (kit.act as (m: ChatMessage, t: string, p: object) => void)(
         poll,
@@ -1610,24 +1604,6 @@ describe("a channel on the phone", () => {
       withPoll();
       await draw();
       expect(lastKit().act).toBeNull();
-    });
-
-    it("counts a direct conversation's own people, without reading members", async () => {
-      state.channels = [
-        {
-          id: "ch1",
-          name: "Sam",
-          type: "DM",
-          can_post: true,
-          member_ids: ["u1", "u2"],
-        },
-      ];
-      state.members = [{}, {}, {}, {}];
-      withPoll();
-      await draw();
-      expect(lastKit().memberCount).toBe(2);
-      expect(state.membersEnabled.length).toBeGreaterThan(0);
-      expect(state.membersEnabled.every((on) => on === false)).toBe(true);
     });
 
     it("says when a vote didn't go through, once", async () => {

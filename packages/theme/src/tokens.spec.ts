@@ -411,6 +411,20 @@ describe("contrast: every text colour clears 4.5:1 where it is used", () => {
     }
   });
 
+  it("an answer's glyph on the round button that holds it, over a card", () => {
+    const pairs = [
+      [color.ok, color.okHeld],
+      [color.warn, color.warnHeld],
+      [color.text, color.plainHeld],
+    ] as const;
+    for (const [glyph, held] of pairs) {
+      const filled = over(held, color.raised);
+      expect(contrastRatio(parse(glyph).rgb, filled)).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
+    }
+  });
+
   it.each(Object.entries(eventTypeColor))(
     "event type %s as text on a pane and on a group",
     (_name, value) => {

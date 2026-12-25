@@ -6,6 +6,7 @@ import type { FindTimeScheduleLink } from "@repo/chat-core/find-time-schedule";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { canSetChannelBackground, canSetChannelDisplayLock } from "@repo/hooks";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
+import { isCreateKind } from "@repo/hooks/create-drafts";
 import { unpinWithUndo } from "@repo/hooks/unpin-with-undo";
 import { CONVERSATION_MENU_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
@@ -103,7 +104,7 @@ export function ConversationSide({
     // direct one named on `/chat` moves to Messages, as every link does.
     else go(chatDeepLink(hit));
   };
-  // Links the event a Schedule made to its card (`scheduleFindTime` toasts
+  // Links the event Make the event made to its card (`scheduleFindTime` toasts
   // its own refusal). One made whose answer lost its id stands on the
   // calendar unlinked, and says so; a create whose answer was lost said
   // already that it may exist.
@@ -168,7 +169,7 @@ export function ConversationSide({
       onClose={panes.close}
       back={back}
     />
-  ) : side.kind === "poll" || side.kind === "event" || side.kind === "task" ? (
+  ) : isCreateKind(side.kind) ? (
     <CreatePane
       key={`${channelId}:${side.kind}:${seeded}:${editingCard ? "edit" : "new"}`}
       kind={side.kind}

@@ -140,6 +140,8 @@ export const SYMBOLS = {
   event: "calendar-days",
   addToCalendar: "calendar-plus",
   removeDate: "calendar-x",
+  // Times to vote on for an event (#9181).
+  findTime: "calendar-clock",
   task: "list-checks",
   addToAgenda: "list-plus",
   place: "map-pin",
@@ -239,6 +241,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["send", "arrowUp"],
   ["profile", "person"],
   ["time", "remind", "waiting", "hours", "frequent"],
+  ["remindAt", "findTime"],
   ["excused", "unavailable"],
   ["unfollow", "notificationsOff"],
   ["unread", "presence"],

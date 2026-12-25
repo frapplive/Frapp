@@ -163,7 +163,7 @@ function kit(over: Extra = {}): RowKit {
     discard: vi.fn(),
     nameOf: (id: string) => `Person ${id}`,
     act: null,
-    memberCount: null,
+    readerIds: null,
     ...over,
   } as unknown as RowKit;
 }

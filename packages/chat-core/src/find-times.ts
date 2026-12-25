@@ -1,17 +1,18 @@
-import {
-  formatClockShort,
-  formatDayTimeRange,
-  formatWeekdayDay,
-  formatEndsLabel,
-} from "@repo/formatting";
+import { formatDayTimeRange } from "@repo/formatting";
 import {
   FIND_TIME_ANSWERS,
   FIND_TIME_NOTE_MAX_LENGTH,
   FIND_TIME_OPTIONS_MAX,
   FIND_TIME_OPTIONS_MIN,
   FIND_TIME_TITLE_MAX_LENGTH,
+  findTimeResult,
+  readFindTimeAnswers,
+  readFindTimeEnding,
+  tallyFindTimeAnswers,
   toastLine,
   type FindTimeAnswer,
+  type FindTimeEnding,
+  type FindTimeOptionTally,
 } from "@repo/validation";
 import { isCardClosed, isCardOrganizer } from "./card-closing";
 import { canActOnMessage } from "./message-actions";
@@ -21,13 +22,12 @@ import {
   POLL_CLOSE_CHOICES,
   type PollCloseChoice,
 } from "./poll-draft";
-import { signupHoldersLine } from "./signups";
 import type { ChatMessage } from "./types";
 
 /**
  * Find a time cards in chat (`kind: "find_time"`, #6335), shared by web's
- * renderer and form and the phone's card and sheet, so both read, count and
- * post a card the same way.
+ * renderer and form and the phone's, so both read, count and post a card the
+ * same way. What the card draws from them is `./find-time-card`.
  *
  * The organizer proposes {@link FIND_TIME_OPTIONS_MIN} to
  * {@link FIND_TIME_OPTIONS_MAX} start times for one event of a set length, as
@@ -38,10 +38,13 @@ import type { ChatMessage } from "./types";
  * Names are shown per time: who's free is the point.
  *
  * The card closes as a poll does, at its end time or early by its organizer
- * or a `channels:manage` holder. The organizer then **Schedule**s a time: the
- * New event editor opens filled in with it, and once the event is made the
- * card links to it and closes (`scheduleFindTime` in `./chat-client`). Times
- * are stored in UTC and drawn in each viewer's own time zone.
+ * or a `channels:manage` holder, and also once everyone has answered (#9181).
+ * What follows was picked when it was posted (`on_end`): the server makes the
+ * event at the time that won, or asks the organizer (`FindTimeEndingService`).
+ * They can make it themselves at any time, open or closed: New event opens
+ * filled in, and once the event is made the card links to it and closes
+ * (`scheduleFindTime` in `./chat-client`). Times are stored in UTC and drawn
+ * in each viewer's own time zone.
  */
 
 export const FIND_TIME_ACTION_TYPE = "availability";
@@ -79,9 +82,13 @@ export interface FindTimePayload {
   options: FindTimeOption[];
   /** When answers end on their own (ISO), or absent. */
   closes_at?: string;
-  /** Set by the server when the card is closed early or scheduled. */
+  /** What happens once answers are in, or absent on a card from before #9181. */
+  on_end?: FindTimeEnding;
+  /** Set by the server when it closes early, is scheduled or everyone answered. */
   closed_at?: string;
   closed_by?: string | null;
+  /** Set by the server once it has done what `on_end` asks. */
+  ended_at?: string;
   /** Set by the server once a time is scheduled as an event. */
   scheduled_option_id?: string;
   event_id?: string;
@@ -119,12 +126,16 @@ export function readFindTimePayload(
   const closedAt = text("closed_at");
   const scheduledOption = text("scheduled_option_id");
   const eventId = text("event_id");
+  const onEnd = readFindTimeEnding(card.on_end);
+  const endedAt = text("ended_at");
   return {
     title: card.title,
     ...(note && note.trim() !== "" ? { note } : {}),
     duration_minutes: duration,
     options,
     ...(closesAt ? { closes_at: closesAt } : {}),
+    ...(onEnd ? { on_end: onEnd } : {}),
+    ...(endedAt ? { ended_at: endedAt } : {}),
     ...(closedAt
       ? {
           closed_at: closedAt,
@@ -148,6 +159,8 @@ export interface FindTimeMessageInput {
   startsAt: readonly string[];
   /** When answers end (ISO), or `null` for no end time. */
   closesAt: string | null;
+  /** What happens once answers are in. */
+  onEnd: FindTimeEnding;
 }
 
 /**
@@ -173,6 +186,7 @@ export function buildFindTimeMessage(input: FindTimeMessageInput): {
       duration_minutes: input.durationMinutes,
       options,
       ...(input.closesAt ? { closes_at: input.closesAt } : {}),
+      on_end: input.onEnd,
     },
   };
 }
@@ -319,166 +333,33 @@ export function findTimeOptionLabel(
   );
 }
 
-/**
- * An option in a few words, for the leading line, in full words as every
- * date is: "Thursday, December 4 · 7 PM".
- */
-function findTimeOptionShort(
-  option: FindTimeOption,
-  now: number = Date.now(),
-): string {
-  const day = formatWeekdayDay(option.starts_at, new Date(now)) ?? "";
-  return `${day} · ${formatClockShort(option.starts_at)}`;
-}
-
-/**
- * The line that says whose clock the times are on: "Times are in your time
- * zone (EST)". A chapter's members travel and study abroad, so the card says
- * it rather than leaving a member to wonder.
- */
-export function findTimeZoneLine(now: number): string {
-  try {
-    const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
-      .formatToParts(new Date(now))
-      .find((part) => part.type === "timeZoneName")?.value;
-    return zone
-      ? `Times are in your time zone (${zone})`
-      : "Times are in your time zone";
-  } catch {
-    return "Times are in your time zone";
-  }
-}
-
-export interface FindTimeOptionTally {
-  yes: string[];
-  maybe: string[];
-  no: string[];
-}
-
 export interface FindTimeTally {
   /** Each option's members by answer, in the order they first answered. */
   byOption: Record<string, FindTimeOptionTally>;
   /** Members who answered at least one time. */
-  people: number;
+  answered: string[];
   /** The viewer's answers, by option id. */
   mine: Record<string, FindTimeAnswer>;
 }
 
-const ANSWERS: ReadonlySet<string> = new Set(FIND_TIME_ANSWERS);
-
 /**
  * Who answered what, from the raw `chat_message_actions` rows on the
- * message (one `availability` row per member). Times the card doesn't list
- * and answers it doesn't know are dropped, as the server drops them.
+ * message (one `availability` row per member).
  */
 export function tallyFindTime(
   message: Pick<ChatMessage, "actions">,
   payload: FindTimePayload,
   viewerId: string | null,
 ): FindTimeTally {
-  const byOption: Record<string, FindTimeOptionTally> = {};
-  for (const option of payload.options) {
-    byOption[option.id] = { yes: [], maybe: [], no: [] };
-  }
-  const rows = message.actions
-    .filter((action) => action.action_type === FIND_TIME_ACTION_TYPE)
-    .slice()
-    .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
-  let people = 0;
-  let mine: Record<string, FindTimeAnswer> = {};
-  for (const row of rows) {
-    const answers = readAnswers(row.payload, byOption);
-    const entries = Object.entries(answers);
-    if (entries.length === 0) continue;
-    people += 1;
-    for (const [optionId, answer] of entries) {
-      byOption[optionId]![answer].push(row.user_id);
-    }
-    if (viewerId && row.user_id === viewerId) mine = answers;
-  }
-  return { byOption, people, mine };
-}
-
-function readAnswers(
-  payload: unknown,
-  known: Record<string, unknown>,
-): Record<string, FindTimeAnswer> {
-  const raw = (payload as { answers?: unknown } | null)?.answers;
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-  const answers: Record<string, FindTimeAnswer> = {};
-  for (const [optionId, answer] of Object.entries(raw)) {
-    if (
-      optionId in known &&
-      typeof answer === "string" &&
-      ANSWERS.has(answer)
-    ) {
-      answers[optionId] = answer as FindTimeAnswer;
-    }
-  }
-  return answers;
-}
-
-/**
- * The time that's winning: the most Yes, then the most If needed, then the
- * earliest. `null` until someone has said Yes or If needed to anything.
- */
-export function leadingFindTimeOption(
-  payload: FindTimePayload,
-  tally: FindTimeTally,
-): FindTimeOption | null {
-  let best: FindTimeOption | null = null;
-  let bestScore = [0, 0];
-  for (const option of payload.options) {
-    const counts = tally.byOption[option.id];
-    const score = [counts?.yes.length ?? 0, counts?.maybe.length ?? 0];
-    if (
-      score[0]! > bestScore[0]! ||
-      (score[0] === bestScore[0] && score[1]! > bestScore[1]!)
-    ) {
-      best = option;
-      bestScore = score;
-    }
-  }
-  return best;
-}
-
-/** "14 yes, 2 if needed" for an option, or "No answers yet". */
-export function findTimeCountsLine(
-  counts: FindTimeOptionTally | undefined,
-): string {
-  const yes = counts?.yes.length ?? 0;
-  const maybe = counts?.maybe.length ?? 0;
-  const no = counts?.no.length ?? 0;
-  const parts = [
-    ...(yes ? [`${yes} yes`] : []),
-    ...(maybe ? [`${maybe} if needed`] : []),
-    ...(no ? [`${no} no`] : []),
-  ];
-  return parts.length ? parts.join(", ") : "No answers yet";
-}
-
-/**
- * The line under the title that says where it stands: the scheduled time once
- * it is one, else the leading time and its counts ("Leading: Thursday,
- * December 4 · 7 PM · 14 yes, 2 if needed"), or `null` while nobody has said yes or if
- * needed to anything.
- */
-export function findTimeLeadLine(
-  payload: FindTimePayload,
-  tally: FindTimeTally,
-): string | null {
-  const scheduled = scheduledFindTimeOption(payload);
-  if (scheduled) return `Scheduled: ${findTimeOptionShort(scheduled)}`;
-  const lead = leadingFindTimeOption(payload, tally);
-  if (!lead) return null;
-  const counts = tally.byOption[lead.id];
-  const yes = counts?.yes.length ?? 0;
-  const maybe = counts?.maybe.length ?? 0;
-  const said = [
-    ...(yes ? [`${yes} yes`] : []),
-    ...(maybe ? [`${maybe} if needed`] : []),
-  ].join(", ");
-  return `Leading: ${findTimeOptionShort(lead)} · ${said}`;
+  const optionIds = payload.options.map((option) => option.id);
+  const rows = message.actions.filter(
+    (action) => action.action_type === FIND_TIME_ACTION_TYPE,
+  );
+  const mine = viewerId && rows.find((row) => row.user_id === viewerId);
+  return {
+    ...tallyFindTimeAnswers(optionIds, rows),
+    mine: mine ? readFindTimeAnswers(mine.payload, optionIds) : {},
+  };
 }
 
 /** The time that was scheduled, or `null`. */
@@ -489,57 +370,6 @@ export function scheduledFindTimeOption(
   return (
     payload.options.find((o) => o.id === payload.scheduled_option_id) ?? null
   );
-}
-
-/**
- * The card's eyebrow on both clients: "Find a time · Scheduled" once it is,
- * "Find a time · Closed" once it takes no answers, "Find a time · No end
- * date" while open with no end time, else plain "Find a time".
- */
-export function findTimeEyebrow(payload: FindTimePayload, now: number): string {
-  if (scheduledFindTimeOption(payload)) return "Find a time · Scheduled";
-  if (isCardClosed(payload, now)) return "Find a time · Closed";
-  if (!payload.closes_at) return "Find a time · No end date";
-  return "Find a time";
-}
-
-/**
- * The footer: how many of the times the viewer has answered, or how many
- * people have, then when it ends ("Ends Friday at 6 PM") while open.
- */
-export function findTimeFooter(
-  payload: FindTimePayload,
-  tally: FindTimeTally,
-  now: number,
-): string {
-  const answered = Object.keys(tally.mine).length;
-  const total = payload.options.length;
-  const who =
-    answered > 0
-      ? answered === total
-        ? "You answered every time"
-        : `You answered ${answered} of ${total} times`
-      : tally.people === 0
-        ? "No one has answered yet"
-        : `${tally.people === 1 ? "1 person" : `${tally.people} people`} answered`;
-  const ends = isCardClosed(payload, now)
-    ? null
-    : formatEndsLabel("Ends", payload.closes_at, new Date(now));
-  return ends ? `${who} · ${ends}` : who;
-}
-
-/**
- * Who gave `answer` for a time, "You" first and then in the order they first
- * answered, the first `shown` by name and the rest counted: a sign-up's
- * holders line (`signupHoldersLine`), so the two cards name people alike.
- */
-export function findTimeNamesLine(
-  members: readonly string[],
-  viewerId: string | null,
-  nameOf: (userId: string) => string,
-  shown = 3,
-): string {
-  return signupHoldersLine(members, viewerId, nameOf, shown);
 }
 
 // ── Answering ───────────────────────────────────────────────────────────
@@ -599,10 +429,23 @@ export function canAnswerFindTime(
   return canActOnMessage(message) && !isCardClosed(payload, now);
 }
 
+/**
+ * Whether closing the card now makes its event at once: it is set to, and
+ * one time has won (`findTimeResult`, which the server decides by).
+ */
+export function closingMakesEvent(message: ChatMessage, now: number): boolean {
+  const payload = readFindTimePayload(message);
+  if (payload?.on_end !== "make") return false;
+  const { byOption } = tallyFindTime(message, payload, null);
+  return findTimeResult(payload.options, byOption, now).verdict === "won";
+}
+
 // ── Scheduling ──────────────────────────────────────────────────────────
 
 export const CLOSE_FIND_TIME_CONFIRM_TITLE = "Close Find a time?";
 export const CLOSE_FIND_TIME_CONFIRM_BODY = "It can't be reopened.";
+export const CLOSE_FIND_TIME_MAKES_EVENT_BODY =
+  "It makes the event now, and can't be reopened.";
 export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
 /**
  * Close's row in a message's menu (#7590): the card's name goes with it
@@ -610,12 +453,6 @@ export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
  * sign-ups carry theirs. The question it asks is the card's own.
  */
 export const CLOSE_FIND_TIME_MENU_LABEL = "Close Find a time";
-export const SCHEDULE_FIND_TIME_LABEL = "Schedule";
-export const VIEW_SCHEDULED_EVENT_LABEL = "View event";
-/** Schedule's name for a screen reader: "Schedule Thursday, December 4 · …". */
-export function scheduleFindTimeSpoken(optionLabel: string): string {
-  return `${SCHEDULE_FIND_TIME_LABEL} ${optionLabel}`;
-}
 
 /** What a failed link says, after the event was made: today's words. */
 export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";
@@ -628,10 +465,10 @@ export function findTimeNotLinkedToast(name: string): string {
 }
 
 /**
- * Whether the viewer is offered Schedule on the card's times: they organize
- * it (its creator, or a `channels:manage` holder, `isCardOrganizer`), their
- * role can make events, and no time has been scheduled yet. Open or closed:
- * the usual moment is after answers close.
+ * Whether the viewer may make the event at any of the card's times: they
+ * organize it (its creator, or a `channels:manage` holder,
+ * `isCardOrganizer`), their role can make events, and no time has been
+ * scheduled yet. Open or closed.
  */
 export function canScheduleFindTime(
   message: Pick<ChatMessage, "sender_id" | "_status" | "is_deleted">,
@@ -648,7 +485,7 @@ export function canScheduleFindTime(
 }
 
 /**
- * What New event opens with when the organizer schedules `option`: the
+ * What New event opens with when the organizer picks `option`: the
  * card's title and details, and the time as a start and end instant.
  */
 export function findTimeEventDraft(
@@ -661,13 +498,4 @@ export function findTimeEventDraft(
     startsAt: new Date(option.starts_at).toISOString(),
     endsAt: findTimeOptionEnd(option, payload),
   };
-}
-
-/** The screen-reader name of an answer button: "Yes for Thursday, …, chosen". */
-export function findTimeAnswerSpoken(
-  answer: FindTimeAnswer,
-  optionLabel: string,
-  chosen: boolean,
-): string {
-  return `${FIND_TIME_ANSWER_LABELS[answer]} for ${optionLabel}${chosen ? ", your answer" : ""}`;
 }

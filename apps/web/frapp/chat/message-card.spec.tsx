@@ -219,7 +219,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     replay: null,
     jumpTo: vi.fn(),
     act,
-    memberCount: 47,
+    readerIds: Array.from({ length: 47 }, (_, index) => `r${index}`),
     ...kit,
   };
   const view = render(

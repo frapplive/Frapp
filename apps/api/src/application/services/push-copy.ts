@@ -9,6 +9,7 @@ import {
   ordinal,
   taskNeedsSignOff,
   type EventTimingFields,
+  type FindTimeVerdict,
 } from '@repo/validation';
 import type { Event } from '#domain/entities/event.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
@@ -338,6 +339,44 @@ export function formatClosesAt(
   const minute = String(parts.minute).padStart(2, '0');
   const zone = options.labelZone ? ` ${zoneLabel(at, timeZone)}` : '';
   return `${dayWords} at ${parts.hour}:${minute} ${parts.period}${zone}`;
+}
+
+const TIED_WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+
+/**
+ * What whoever posted a Find a time reads when its answers are in and the
+ * event is theirs to make (#9181): "Everyone answered. Sunday, January 3 at
+ * 6 PM has the most yeses. Make it an event?", or why no time won.
+ */
+export function findTimeEndedLine(
+  ended: {
+    /** Everyone had answered, or answers closed first. */
+    everyone: boolean;
+    verdict: FindTimeVerdict;
+    /** The times no other beat (`findTimeResult`). */
+    best: readonly { starts_at: string }[];
+  },
+  options: { timeZone: string; labelZone?: boolean; now?: Date },
+): string {
+  const lead = ended.everyone ? 'Everyone answered' : 'Answers closed';
+  switch (ended.verdict) {
+    case 'won': {
+      const { timeZone, now = new Date() } = options;
+      const at = new Date(ended.best[0].starts_at);
+      const parts = zonedParts(at, timeZone);
+      const zone = options.labelZone ? ` ${zoneLabel(at, timeZone)}` : '';
+      const when = `${dayLabel(parts, zonedParts(now, timeZone))} at ${clock(parts)} ${parts.period}${zone}`;
+      return `${lead}. ${when} has the most yeses. Make it an event?`;
+    }
+    case 'tied': {
+      const tied = TIED_WORDS[ended.best.length - 2] ?? 'some';
+      return `${lead}, and ${tied} times tied. Pick one to make the event.`;
+    }
+    case 'no_yes':
+      return `${lead}, and nobody said yes to any time.`;
+    case 'passed':
+      return `${lead}, but the time with the most yeses has passed.`;
+  }
 }
 
 /** Joins the non-empty facts of a push body with {@link PUSH_SEPARATOR}. */

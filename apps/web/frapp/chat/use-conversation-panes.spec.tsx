@@ -66,7 +66,13 @@ const MESSAGE = { id: "m1" } as ChatMessage;
 function open(channel = CHANNEL) {
   const direct = channel !== CHANNEL;
   const view = renderHook(
-    () => useConversationPanes({ channel, direct, threads: true }),
+    () =>
+      useConversationPanes({
+        channel,
+        readerIds: null,
+        direct,
+        threads: true,
+      }),
     {
       wrapper: ({ children }) => (
         <PanelBesideContext.Provider value={page.beside}>

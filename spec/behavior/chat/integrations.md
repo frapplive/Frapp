@@ -8,7 +8,8 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 - A form or a command that posts straight to its own route is refused while offline, because only a chat message has an outbox to wait in.
 
 ## The composer's + menu
-- The plus holds Photo, GIF, Poll, Event and Task (Paul, 2026-11-20: anything more was "a little overwhelming"). A new kind of card doesn't get a row by default.
+- The plus holds Photo, GIF, Poll, Event, Find a time and Task. Paul cut it to five on 2026-11-20, because anything more was "a little overwhelming", and gave Find a time its own row on 2026-12-25 (#9181). A new kind of card doesn't get a row by default.
+- New event keeps its Find a time instead, for someone who starts there.
 - Sign-up sheets, forms and role pickers can't be made from chat any more, but the ones already posted keep working. Don't remove their cards or routes as dead code.
 - A row the role can't use is left out and one line says so. A row that can't work this second is greyed with the reason.
 
@@ -56,8 +57,15 @@ What someone changing a slash command, a chat card or the plus menu has to know 
 ## Find a time cards
 - Names are shown on purpose, because who is free is the point.
 - It isn't a kind of poll, for the same reasons as a sign-up.
-- Schedule and Close write only while the card links no event, so a late Close can't erase the link and two Schedules can't both win.
-- A client can't send the scheduled time or event with the card.
+- Whoever posts it picks what happens when the answers are in: Frapp makes the event, or asks them first (Paul, 2026-12-25). Only they are asked, because nobody else was waiting on it.
+- The answers are in when it closes, or once everyone in the conversation has answered at least one time. That second way waits five minutes from the last person's first tap, because each tap saves by itself and they are often still tapping.
+- The time with the most yeses wins, and "if needed" only breaks a tie. A real tie, no yes at all, or a winning time that has passed always asks, because Frapp has nothing to go on.
+- The event is for the people in the conversation, is worth no points and is required of nobody, because the card never asked about those. It has the poster's name on it, so they can change or delete it like any event.
+- It ends once. Making the event by hand, the sweep and Close all write only while the card links no event, so a late Close can't erase the link and one card can't make two events.
+- Someone who has left, or can't make events any more, isn't asked and gets no event in their name. The card just closes.
+- While Events is off the card waits. It ends if Events comes back within a day of it closing, and never later, so an old card can't make an event nobody remembers asking for.
+- A card posted before 2026-12-25 made no choice, so nothing happens by itself. Its poster still gets Make the event on it.
+- A client can't send the scheduled time, the event or the ending with the card.
 
 ## Rich-message renderer registry
 - A task, event, hours or recruitment card is a snapshot from when it was made and is never rewritten. Its live state is read from the record.

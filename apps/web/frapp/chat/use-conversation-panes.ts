@@ -51,10 +51,13 @@ export type ConversationPanes = ReturnType<typeof useConversationPanes>;
  */
 export function useConversationPanes({
   channel,
+  readerIds,
   direct,
   threads,
 }: {
   channel: ChatChannel;
+  /** Who can read it (`useConversationReaders`). */
+  readerIds: readonly string[] | null;
   direct: boolean;
   /** The conversation offers threads (`channelAllowsThreads`). */
   threads: boolean;
@@ -70,7 +73,7 @@ export function useConversationPanes({
   // gives the middle back, replaces another. A member's card is no pane: it
   // floats beside the name that opened it (`MemberPopout`).
   // A form a card opened (#7590 part 3b) is one of them too.
-  // So is New event from a Find a time's Schedule (#7590).
+  // So is New event from a Find a time card (#7590).
   const [asking, setAsking] = useState<
     AskedPane | { form: OpenForm } | { schedule: FindTimeSchedule } | null
   >(null);
@@ -214,11 +217,14 @@ export function useConversationPanes({
   }
 
   // Read when a card is pressed: the rows' kit must not change with the
-  // address, or every message is drawn again on each move.
+  // address or the channel's own row, which every new message rewrites, or
+  // every message is drawn again each time.
   const threadOpen = useRef(false);
+  const here = useRef({ channel, readerIds });
   useEffect(() => {
     threadOpen.current = threadNamed !== null;
-  }, [threadNamed]);
+    here.current = { channel, readerIds };
+  }, [threadNamed, channel, readerIds]);
   // A form card's Fill or Responses takes the pane.
   const openForm = useCallback(
     (message: ChatMessage, view: OpenForm["view"]) => {
@@ -227,11 +233,17 @@ export function useConversationPanes({
     },
     [openAsked],
   );
-  // A Find a time's Schedule (#6335, #7590): New event filled in from the
-  // card and that time takes the pane as a profile does, from a thread too.
+  // A Find a time's Make the event (#6335, #7590): New event filled in from
+  // the card, that time and who is here takes the pane as a profile does,
+  // from a thread too.
   const scheduleFindTime = useCallback(
     (message: ChatMessage, optionId: string) => {
-      const schedule = findTimeSchedule(message, optionId);
+      const schedule = findTimeSchedule(
+        message,
+        optionId,
+        here.current.channel,
+        here.current.readerIds,
+      );
       if (!schedule) return;
       if (threadOpen.current) closeAddress([CHAT_THREAD_PARAM]);
       openAsked({ schedule });

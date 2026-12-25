@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { SCHEDULE_FIND_TIME_LABEL } from "@repo/chat-core/find-times";
+import { FIND_TIME_CARD_WORDS } from "@repo/chat-core/find-time-card";
 import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
@@ -212,7 +212,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     replay: null,
     jumpTo: vi.fn(),
     act,
-    memberCount: 47,
+    readerIds: Array.from({ length: 47 }, (_, index) => `r${index}`),
     ...kit,
   };
   const client = new QueryClient({
@@ -488,43 +488,100 @@ const FIND_TIME = {
   ],
 };
 
+/** Each member's answers to the card's times. */
+const answers = (said: Record<string, Record<string, string>>) =>
+  Object.entries(said).map(([userId, payload]) => ({
+    id: `a-${userId}`,
+    message_id: "m1",
+    user_id: userId,
+    action_type: "availability",
+    payload: { answers: payload },
+    created_at: "2026-11-30T10:00:00Z",
+  })) as unknown as ChatMessage["actions"];
+
 describe("the Find a time card", () => {
-  it("draws each time with its counts and who said what", () => {
-    draw(
-      message({
-        kind: "find_time",
-        payload: FIND_TIME,
-        actions: [
-          {
-            id: "a1",
-            message_id: "m1",
-            user_id: "b",
-            action_type: "availability",
-            payload: { answers: { o1: "yes" } },
-            created_at: "2026-11-30T10:00:00Z",
-          },
-        ],
-      } as Partial<ChatMessage>),
-    );
-    expect(screen.getByText("Find a time · No end date")).toBeTruthy();
+  const MAKES_EVENTS = ["events:create", "members:view"];
+  const HERE = [VIEWER, "b", "c", "d"];
+  const card = (overrides: Partial<ChatMessage> = {}) =>
+    message({ kind: "find_time", payload: FIND_TIME, ...overrides });
+  const time = (day: string) =>
+    screen.getByRole("button", { name: new RegExp(`^${day}`) });
+
+  it("draws a short row for each time, its bar out of everyone here", () => {
+    draw(card({ actions: answers({ b: { o1: "yes" }, c: { o1: "maybe" } }) }), {
+      readerIds: HERE,
+    });
+    expect(screen.getByText("Find a time")).toBeTruthy();
     expect(screen.getByText("Exec dinner")).toBeTruthy();
-    expect(screen.getByText("1 yes")).toBeTruthy();
-    expect(screen.getByText("Yes: Person b")).toBeTruthy();
+    expect(time("Thursday, December 3").textContent).toContain(
+      "7 PM · 1 yes, 1 if needed",
+    );
+    expect(time("Friday, December 4").textContent).toContain("No answers yet");
+    expect(screen.getByText("2 of 4 answered · No end date")).toBeTruthy();
+    const bar = time("Thursday, December 3").querySelector(
+      '[data-part="progress-bar"]',
+    )!;
+    expect(
+      [...bar.children].map((fill) => (fill as HTMLElement).style.width),
+    ).toEqual(["25%", "25%"]);
+    // Who said what waits for a press.
+    expect(screen.queryByText(/Person b/)).toBeNull();
   });
 
-  it("answers a time with a press", async () => {
-    const { act } = draw(message({ kind: "find_time", payload: FIND_TIME }));
-    const yes = screen.getAllByRole("button", { name: /^Yes for / })[0]!;
-    await userEvent.click(yes);
+  it("opens a time to who said what, and who hasn't", async () => {
+    draw(card({ actions: answers({ b: { o1: "yes" }, c: { o1: "no" } }) }), {
+      readerIds: HERE,
+    });
+    const row = time("Thursday, December 3");
+    expect(row.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(row);
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    const said = document.getElementById(row.getAttribute("aria-controls")!)!;
+    expect([...said.children].map((line) => line.textContent)).toEqual([
+      "Yes: Person b",
+      "No: Person c",
+      "No answer yet: You and Person d",
+    ]);
+    await userEvent.click(row);
+    expect(screen.queryByText(/Person b/)).toBeNull();
+  });
+
+  it("answers a time with a press, and holds the viewer's own", async () => {
+    const { act } = draw(
+      card({ actions: answers({ [VIEWER]: { o1: "maybe" } }) }),
+    );
+    const held = screen
+      .getAllByRole("button", { pressed: true })
+      .map((button) => button.getAttribute("aria-label"));
+    expect(held).toEqual([
+      "If needed for Thursday, December 3 · 7:00 – 8:00 PM",
+    ]);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /^Yes for / })[1]!,
+    );
     expect(act).toHaveBeenCalledWith(expect.anything(), "availability", {
-      answers: { o1: "yes" },
+      answers: { o1: "maybe", o2: "yes" },
     });
   });
 
-  it("marks the scheduled time and links to its event", () => {
+  it("takes no answer once it has closed, and still opens a time", async () => {
     draw(
-      message({
-        kind: "find_time",
+      card({ payload: { ...FIND_TIME, closed_at: "2026-11-30T00:00:00Z" } }),
+    );
+    for (const button of screen.getAllByRole("button", { name: / for / })) {
+      expect((button as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(screen.getByText("No one answered · Closed")).toBeTruthy();
+    await userEvent.click(time("Friday, December 4"));
+    expect(time("Friday, December 4").getAttribute("aria-expanded")).toBe(
+      "true",
+    );
+  });
+
+  it("folds to its event once one is made", () => {
+    draw(
+      card({
+        actions: answers({ b: { o2: "yes" }, c: { o2: "yes" } }),
         payload: {
           ...FIND_TIME,
           closed_at: "2026-11-30T00:00:00Z",
@@ -534,79 +591,88 @@ describe("the Find a time card", () => {
       }),
     );
     expect(screen.getByText("Find a time · Scheduled")).toBeTruthy();
-    expect(screen.getByText("Scheduled")).toBeTruthy();
+    expect(
+      screen.getByText("Friday, December 4 · 7:00 – 8:00 PM"),
+    ).toBeTruthy();
+    expect(screen.getByText("2 yes")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: / for / })).toBeNull();
     expect(
       screen.getByRole("link", { name: "View event" }).getAttribute("href"),
     ).toBe("/events?event=e9");
   });
-});
 
-describe("the Find a time card's Schedule (#7590)", () => {
-  const MAKES_EVENTS = ["events:create", "members:view"];
-  const spoken = /^Schedule /;
+  describe("making the event by hand (#7590, #9181)", () => {
+    const CLOSED = { ...FIND_TIME, closed_at: "2026-11-30T00:00:00Z" };
+    const make = () =>
+      screen.queryByRole("button", { name: FIND_TIME_CARD_WORDS.make });
 
-  it("offers its poster Schedule on each time, which hands that time over", async () => {
-    data.permissions = MAKES_EVENTS;
-    const scheduleFindTime = vi.fn();
-    const entry = message({
-      kind: "find_time",
-      payload: FIND_TIME,
-      sender_id: VIEWER,
+    it("offers its poster an opened time, which hands that time over", async () => {
+      data.permissions = MAKES_EVENTS;
+      const scheduleFindTime = vi.fn();
+      const entry = card({ sender_id: VIEWER });
+      draw(entry, { scheduleFindTime });
+      const now = { name: FIND_TIME_CARD_WORDS.makeNow };
+      expect(screen.queryByRole("button", now)).toBeNull();
+      await userEvent.click(time("Friday, December 4"));
+      await userEvent.click(screen.getByRole("button", now));
+      expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o2");
     });
-    draw(entry, { scheduleFindTime });
-    const buttons = screen.getAllByRole("button", { name: spoken });
-    expect(buttons).toHaveLength(2);
-    expect(buttons[1]!.textContent).toBe(SCHEDULE_FIND_TIME_LABEL);
-    await userEvent.click(buttons[1]!);
-    expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o2");
-  });
 
-  it("is a manager's who can make events, never a member's or someone who can't", () => {
-    const scheduleFindTime = vi.fn();
-    // Another member's card.
-    data.permissions = MAKES_EVENTS;
-    draw(message({ kind: "find_time", payload: FIND_TIME }), {
-      scheduleFindTime,
-    });
-    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
-    cleanup();
-
-    // A manager who can make events.
-    data.permissions = ["channels:manage", ...MAKES_EVENTS];
-    draw(message({ kind: "find_time", payload: FIND_TIME }), {
-      scheduleFindTime,
-    });
-    expect(screen.getAllByRole("button", { name: spoken })).toHaveLength(2);
-    cleanup();
-
-    // The poster, whose role can't make events.
-    data.permissions = ["events:create"];
-    draw(
-      message({ kind: "find_time", payload: FIND_TIME, sender_id: VIEWER }),
-      { scheduleFindTime },
-    );
-    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
-  });
-
-  it("is gone once a time is scheduled, and where nothing may be answered", () => {
-    data.permissions = MAKES_EVENTS;
-    const scheduleFindTime = vi.fn();
-    draw(
-      message({
-        kind: "find_time",
+    it("asks its poster once answers are in, at the time that won", async () => {
+      data.permissions = MAKES_EVENTS;
+      const scheduleFindTime = vi.fn();
+      const entry = card({
         sender_id: VIEWER,
-        payload: { ...FIND_TIME, scheduled_option_id: "o2", event_id: "e9" },
-      }),
-      { scheduleFindTime },
-    );
-    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
-    cleanup();
+        payload: { ...CLOSED, on_end: "ask" },
+        actions: answers({ b: { o1: "yes", o2: "yes" }, c: { o2: "yes" } }),
+      });
+      draw(entry, { scheduleFindTime });
+      await userEvent.click(make()!);
+      expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o2");
+    });
 
-    draw(
-      message({ kind: "find_time", payload: FIND_TIME, sender_id: VIEWER }),
-      { scheduleFindTime, act: null },
-    );
-    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
+    it("has them pick between times that tied", async () => {
+      data.permissions = MAKES_EVENTS;
+      const scheduleFindTime = vi.fn();
+      const entry = card({
+        sender_id: VIEWER,
+        payload: { ...CLOSED, on_end: "make", ended_at: CLOSED.closed_at },
+        actions: answers({ b: { o1: "yes" }, c: { o2: "yes" } }),
+      });
+      draw(entry, { scheduleFindTime });
+      expect(make()).toBeNull();
+      expect(screen.getByText(/2 times tied$/)).toBeTruthy();
+      await userEvent.click(screen.getByText("Thursday, December 3 at 7 PM"));
+      expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o1");
+    });
+
+    it("asks nobody else, and nobody who can't make events", () => {
+      const scheduleFindTime = vi.fn();
+      const closed = {
+        payload: CLOSED,
+        actions: answers({ b: { o1: "yes" } }),
+      };
+      data.permissions = MAKES_EVENTS;
+      draw(card(closed), { scheduleFindTime });
+      expect(make()).toBeNull();
+      cleanup();
+
+      data.permissions = ["events:create"];
+      draw(card({ ...closed, sender_id: VIEWER }), { scheduleFindTime });
+      expect(make()).toBeNull();
+      cleanup();
+
+      // Where nothing may be answered, and where nothing opens New event.
+      data.permissions = MAKES_EVENTS;
+      draw(card({ ...closed, sender_id: VIEWER }), {
+        scheduleFindTime,
+        act: null,
+      });
+      expect(make()).toBeNull();
+      cleanup();
+      draw(card({ ...closed, sender_id: VIEWER }));
+      expect(make()).toBeNull();
+    });
   });
 });
 
