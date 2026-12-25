@@ -138,6 +138,7 @@ import type {
   JoinRequest,
   LakeChapterWeek,
   LakeState,
+  ListedChatChannel,
   Meeting,
   MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
@@ -2100,7 +2101,7 @@ export interface Database {
                 own_memberships?: Member[];
                 own_chapters?: Chapter[];
                 slugs?: TenantSlug[];
-                channels?: ChatChannel[];
+                channels?: ListedChatChannel[];
                 hidden_channel_ids?: string[];
                 categories?: ChatChannelCategory[];
                 levels?: ChatNotificationPreference[];

@@ -306,20 +306,6 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     return data ?? [];
   }
 
-  async findChannelAlbumIds(
-    chapterId: string,
-  ): Promise<{ id: string; channel_id: string }[]> {
-    const { data, error } = await this.supabase
-      .from('photo_albums')
-      .select('id, channel_id')
-      .eq('chapter_id', chapterId)
-      .not('channel_id', 'is', null);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).flatMap((row) =>
-      row.channel_id ? [{ id: row.id, channel_id: row.channel_id }] : [],
-    );
-  }
-
   async findChannelAlbum(
     chapterId: string,
     channelId: string,

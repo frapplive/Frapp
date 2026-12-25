@@ -198,7 +198,6 @@ describe('PhotoAlbumService (#6263)', () => {
       deletePhoto: jest.fn(),
       findPullableAttachments: jest.fn().mockResolvedValue([]),
       findSourceChannels: jest.fn().mockResolvedValue([]),
-      findChannelAlbumIds: jest.fn().mockResolvedValue([]),
       findChannelAlbum: jest.fn().mockResolvedValue(null),
       setChannelAlbum: jest.fn().mockResolvedValue('set'),
       findChannelPhotos: jest.fn().mockResolvedValue([]),

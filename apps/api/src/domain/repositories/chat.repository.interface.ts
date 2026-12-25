@@ -10,6 +10,7 @@ import {
   ChannelReadReceipt,
   ChannelUnreadCount,
   ChannelLatestMessage,
+  ListedChatChannel,
 } from '../entities/chat.entity';
 import type { ImportantMessageRow } from '../entities/chat-important.entity';
 
@@ -91,7 +92,7 @@ export class SignupClaimRefusedError extends Error {
 
 export interface IChatChannelRepository {
   findById(id: string, chapterId: string): Promise<ChatChannel | null>;
-  findByChapter(chapterId: string): Promise<ChatChannel[]>;
+  findByChapter(chapterId: string): Promise<ListedChatChannel[]>;
   /**
    * Load the given channel ids that belong to `chapterId`. `chapterId` is
    * required: callers treat membership in that chapter as `isChapterMember`

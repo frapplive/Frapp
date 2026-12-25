@@ -146,10 +146,6 @@ export interface IPhotoAlbumRepository {
   findSourceChannels(
     chapterId: string,
   ): Promise<(AlbumSourceChannel & { id: string })[]>;
-  /** The album each channel keeps, on or off, for the channel list. */
-  findChannelAlbumIds(
-    chapterId: string,
-  ): Promise<{ id: string; channel_id: string }[]>;
   /** The album made for this channel (#6438), on or off; `null` when none. */
   findChannelAlbum(
     chapterId: string,

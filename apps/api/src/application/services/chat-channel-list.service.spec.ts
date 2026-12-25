@@ -22,7 +22,6 @@ describe('ChatChannelListService', () => {
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
   let mockMessageRepo: ChatServiceFixture['mockMessageRepo'];
   let mockReadReceiptRepo: ChatServiceFixture['mockReadReceiptRepo'];
-  let mockPhotoAlbumRepo: ChatServiceFixture['mockPhotoAlbumRepo'];
   let mockMemberRepo: ChatServiceFixture['mockMemberRepo'];
   let mockRbac: ChatServiceFixture['mockRbac'];
   let mockEventRepo: ChatServiceFixture['mockEventRepo'];
@@ -34,7 +33,6 @@ describe('ChatChannelListService', () => {
       mockChannelRepo,
       mockMessageRepo,
       mockReadReceiptRepo,
-      mockPhotoAlbumRepo,
       mockMemberRepo,
       mockRbac,
       mockEventRepo,
@@ -182,11 +180,16 @@ describe('ChatChannelListService', () => {
       });
 
       it('names the album each channel keeps, and never one of a channel the caller cannot read', async () => {
-        mockChannelRepo.findByChapter.mockResolvedValue(everything);
-        mockPhotoAlbumRepo.findChannelAlbumIds.mockResolvedValue([
-          { id: 'album-secrets', channel_id: 'ch-priv-theirs' },
-          { id: 'album-mine', channel_id: 'ch-priv-mine' },
-        ]);
+        const albums: Record<string, string> = {
+          'ch-priv-theirs': 'album-secrets',
+          'ch-priv-mine': 'album-mine',
+        };
+        mockChannelRepo.findByChapter.mockResolvedValue(
+          everything.map((channel) => ({
+            ...channel,
+            photo_album_id: albums[channel.id] ?? null,
+          })),
+        );
 
         const result = await chatChannelLists.getChannelList('ch-1', 'user-1');
 
@@ -198,60 +201,15 @@ describe('ChatChannelListService', () => {
           ['ch-priv-mine', 'album-mine'],
         ]);
         expect(JSON.stringify(result)).not.toContain('album-secrets');
-        expect(mockPhotoAlbumRepo.findChannelAlbumIds.mock.calls).toEqual([
-          ['ch-1'],
-        ]);
       });
 
-      it('lists every channel with no word on its album, never "keeps none", when the album lookup fails', async () => {
-        mockChannelRepo.findByChapter.mockResolvedValue(everything);
-        mockReadReceiptRepo.findHiddenChannelIds.mockResolvedValue(
-          new Set(['ch-dm-mine']),
-        );
-        mockPhotoAlbumRepo.findChannelAlbumIds.mockRejectedValue(
-          new Error('down'),
-        );
-
-        const reported = jest.spyOn(caughtFailure, 'reportCaughtFailure');
-
-        const result = await chatChannelLists.getChannelList('ch-1', 'user-1');
-
-        // What the list says besides the album is untouched.
-        expect(
-          result.map((channel) => [
-            channel.id,
-            channel.hidden,
-            'photo_album_id' in channel,
-          ]),
-        ).toEqual([
-          ['ch-chan-1', false, false],
-          ['ch-dm-mine', true, false],
-          ['ch-priv-mine', false, false],
-        ]);
-        expect(reported).toHaveBeenCalledTimes(1);
-        expect(reported).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            level: 'warning',
-            site: 'chat-channel-albums-read',
-          }),
-        );
-        reported.mockRestore();
-      });
-
-      it('leaves getChannels (the Activity page’s read) without the hidden and album lookups', async () => {
+      it('leaves getChannels (the Activity page’s read) without the hidden lookup', async () => {
         mockChannelRepo.findByChapter.mockResolvedValue(everything);
 
         const result = await chatChannelLists.getChannels('ch-1', 'user-1');
 
-        expect(
-          result.every(
-            (channel) =>
-              !('hidden' in channel) && !('photo_album_id' in channel),
-          ),
-        ).toBe(true);
+        expect(result.every((channel) => !('hidden' in channel))).toBe(true);
         expect(mockReadReceiptRepo.findHiddenChannelIds).not.toHaveBeenCalled();
-        expect(mockPhotoAlbumRepo.findChannelAlbumIds).not.toHaveBeenCalled();
       });
 
       it('hides a PRIVATE channel whose member_ids is NULL from everyone', async () => {

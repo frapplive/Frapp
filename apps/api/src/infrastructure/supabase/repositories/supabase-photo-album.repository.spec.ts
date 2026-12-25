@@ -470,14 +470,6 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
     expect(found?.id).toBe(ALBUM_B);
   });
 
-  it("findChannelAlbumIds names only the caller chapter's kept albums (#6438)", async () => {
-    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findChannelAlbumIds(CHAPTER_B),
-    );
-    // Not the one filled by hand, which no channel keeps.
-    expect(found).toEqual([{ id: ALBUM_B, channel_id: LINKED_CHANNEL }]);
-  });
-
   it('setChannelAlbum passes the chapter, and reads a refusal as closed (#6438)', async () => {
     build({ set_channel_photo_album: { data: ALBUM_B } });
     await expect(

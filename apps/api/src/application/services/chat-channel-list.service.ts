@@ -10,16 +10,12 @@ import type {
   IChannelReadReceiptRepository,
 } from '#domain/repositories/chat.repository.interface';
 import type {
-  ChatChannel,
   ChatChannelListItem,
   ChatChannelView,
   ChannelUnreadCount,
   ChannelLatestMessage,
+  ListedChatChannel,
 } from '#domain/entities/chat.entity';
-import {
-  PHOTO_ALBUM_REPOSITORY,
-  type IPhotoAlbumRepository,
-} from '#domain/repositories/photo-album.repository.interface';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatEventNamesService } from './chat-event-names.service';
 import { withMentionsRead } from './chat-push-preview';
@@ -40,8 +36,6 @@ export class ChatChannelListService {
     private readonly messageRepo: IChatMessageRepository,
     @Inject(CHANNEL_READ_RECEIPT_REPOSITORY)
     private readonly readReceiptRepo: IChannelReadReceiptRepository,
-    @Inject(PHOTO_ALBUM_REPOSITORY)
-    private readonly photoAlbumRepo: IPhotoAlbumRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly eventNames: ChatEventNamesService,
   ) {}
@@ -69,40 +63,34 @@ export class ChatChannelListService {
 
   /**
    * `GET /v1/channels`: {@link getChannels} plus whether this caller has hidden
-   * each row from their own list (#2303), and the photo album each channel
-   * keeps, for its menu's "Photo album".
+   * each row from their own list (#2303). A row says which photo album its
+   * channel keeps, for its menu, because the read of the channels brings it.
    *
-   * Its own method rather than fields `getChannels` always computes, because
+   * Its own method rather than a field `getChannels` always computes, because
    * `getChannels` has callers that only need which channels the caller can
-   * read (the Activity page placing its poll cards), and each lookup is a
-   * round trip they would pay for and throw away. Both run beside the
-   * post-capability projection, not after it, so they add no latency to the
-   * list.
+   * read (the Activity page placing its poll cards), and the hidden lookup is
+   * a round trip they would pay for and throw away. It runs beside the post-capability
+   * projection, not after it, so it adds no latency to the list.
    */
   async getChannelList(
     chapterId: string,
     userId: string,
   ): Promise<ChatChannelListItem[]> {
     const accessible = await this.accessibleChannels(chapterId, userId);
-    const [views, hidden, albums] = await Promise.all([
+    const [views, hidden] = await Promise.all([
       this.channelAccess.withPostCapability(chapterId, userId, accessible),
       // Only a caller with a DM in the list can have hidden anything.
       accessible.some((channel) => channel.type === 'DM')
         ? this.findHiddenChannelIds(chapterId, userId)
         : Promise.resolve(new Set<string>()),
-      this.findAlbumIds(chapterId),
     ]);
-    return views.map((view) => ({
-      ...view,
-      hidden: hidden.has(view.id),
-      ...(albums && { photo_album_id: albums.get(view.id) ?? null }),
-    }));
+    return views.map((view) => ({ ...view, hidden: hidden.has(view.id) }));
   }
 
   private async accessibleChannels(
     chapterId: string,
     userId: string,
-  ): Promise<ChatChannel[]> {
+  ): Promise<ListedChatChannel[]> {
     const channels = await this.channelRepo.findByChapter(chapterId);
     return this.channelAccess.filterAccessibleChannels(
       chapterId,
@@ -139,29 +127,6 @@ export class ChatChannelListService {
         error,
       });
       return new Set();
-    }
-  }
-
-  /**
-   * The album each of the chapter's channels keeps, by channel. An album's
-   * readers are its channel's, so a row the caller sees may name it. `null`
-   * when the lookup fails: a menu row short is better than no channel list,
-   * and "keeps none" would offer to make an album the channel already has.
-   */
-  private async findAlbumIds(
-    chapterId: string,
-  ): Promise<Map<string, string> | null> {
-    try {
-      const albums = await this.photoAlbumRepo.findChannelAlbumIds(chapterId);
-      return new Map(albums.map((album) => [album.channel_id, album.id]));
-    } catch (error) {
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: 'chat-channel-albums-read',
-        message: `Could not read the channels' photo albums for chapter ${chapterId}; listing the channels without them`,
-        error,
-      });
-      return null;
     }
   }
 

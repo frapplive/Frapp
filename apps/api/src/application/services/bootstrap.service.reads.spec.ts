@@ -234,8 +234,6 @@ const READS = {
   // The inbox's first page: its chat rows and its other rows, read apart so
   // chat can't push a task off the page (#7080).
   notifications: 2,
-  // The album each channel keeps, for the channel list's menus.
-  photo_albums: 1,
   role_tiers: 1,
   roles: 1,
   'rpc/get_channel_unread_counts': 1,

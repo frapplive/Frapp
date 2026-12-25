@@ -197,20 +197,24 @@ export type ChatChannelPushRouting = Pick<
 export type ChatChannelView = ChatChannel & { can_post: boolean };
 
 /**
- * A row of `GET /v1/channels`: the view, plus the photo album the channel
- * keeps (`null` for none), whose readers are the channel's, and whether this
- * caller has hidden it from their own list (#2303, only ever `true` on a 1:1
- * DM).
+ * A channel as `findByChapter` reads it, with the photo album it keeps: `null`
+ * for none. The album's readers are the channel's.
+ */
+export type ListedChatChannel = ChatChannel & {
+  photo_album_id?: string | null;
+};
+
+/**
+ * A row of `GET /v1/channels`: the view, plus whether this caller has hidden it
+ * from their own list (#2303, only ever `true` on a 1:1 DM).
  *
  * The row is still returned when hidden, and clients leave it out of the list
  * they render. Dropping it server-side would break every jump that resolves a
  * channel id against this list (a `?channel=` deep link, a search hit, a
  * reminder), which would then read a readable DM as "not found".
  */
-export type ChatChannelListItem = ChatChannelView & {
-  hidden: boolean;
-  photo_album_id?: string | null;
-};
+export type ChatChannelListItem = ChatChannelView &
+  ListedChatChannel & { hidden: boolean };
 
 export interface ChatMessage {
   id: string;
