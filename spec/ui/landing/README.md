@@ -13,7 +13,7 @@ Getting a chapter's president or an officer to start their chapter on Frapp by t
 | The price | $39 a month with Frapp Intelligence included (2026-12-22), or $390 a year, which covers the summer (2026-12-23) | `PRICE_LINE`, `PRICE_DETAIL` and `YEARLY_PRICE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts), written once and read by every page that states it. What it covers: [`positioning.md`](../../product/positioning.md#paid-tier-frapp-pro) |
 | Why start early | Founding chapters | The first 25 (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) are free until August 31, 2027. Every page with the usual ending states it there, but Chapters, which states it in its own section, and Councils, which states a council's price |
 | Home | "Through the building" (2026-12-23) | A walk through a campus building, one room for each thing Frapp does |
-| Chat, Events and Meetings | A page each in Home's look, built as drawn (2026-12-24). Tasks, Documents and Ask follow, drawn the same way | On Chat's phone the message box is one row until somebody types, then holds their message: "the chat page should show a collapsed composer until the user starts typing and then their message and maybe an image" (Paul) |
+| A page for each feature | In Home's look, built as drawn: Chat, Events and Meetings (2026-12-24), Tasks, Documents and Ask (2026-12-25) | On Chat's phone the message box is one row until somebody types, then holds their message: "the chat page should show a collapsed composer until the user starts typing and then their message and maybe an image" (Paul) |
 | Councils | A page of their own, built as drawn, with the price at the end (2026-12-24) | "Put the pricing model somewhere besides the top. The idea is to make them feel this is something they can’t live without", and "Please don’t overdo it. It’s a subtle art" (Paul). The real screens make the case, and no line claims it |
 | Founding chapters' say | A suggestions board, never a list of what we fixed (2026-12-23) | "Suggest something" on Home and Suggestions in the footer open the web app's `/suggestions` ([#8869](https://github.com/frapplive/Frapp/issues/8869)), where a Frapp account is needed to read |
 | Referral | On the Chapters page only, two months each (2026-12-09) | "Refer a chapter" sits on `/chapters` and nowhere else. Nothing tracks a referral yet; it is credited by hand |
@@ -40,7 +40,7 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 | --- | --- | --- |
 | `/` | Home | Below |
 | `/chat`, `/events`, `/minutes` | Chat, Events and Meetings | [Below](#chat-events-and-meetings) |
-| `/tasks`, `/documents`, `/ask` | Tasks, Documents and Ask, still in the old look | Copy in [`feature-pages.ts`](../../../apps/landing/components/feature/feature-pages.ts): a hero, the feature's scene, and "Frapp Intelligence in …" with the cards that show what Frapp does for you there |
+| `/tasks`, `/documents`, `/ask` | Tasks, Documents and Ask | [Below](#tasks-documents-and-ask) |
 | `/chapters` | Chapters | Where Frapp started (the one real chapter, drawn without names), and the founding and referral offers |
 | `/pricing` | Pricing | [Below](#pricing) |
 | `/councils` | Councils | [Below](#councils) |
@@ -129,11 +129,41 @@ What these pages leave off, on purpose, because the app doesn't do it:
 - **Events:** members checking themselves in, and a two-way calendar sync. The reminder goes only to the people an event requires, so the page says "required".
 - **Meetings:** knowing who said what, playing a recording back, exporting the minutes, and recording in the Mac or Windows app. Officers record, and an officer posts.
 
+### Tasks, Documents and Ask
+
+Built the way Chat, Events and Meetings are, on the same campus, with the same opening and ending.
+
+| Page | Room | What it says |
+| --- | --- | --- |
+| Tasks | Front lawn | People doing jobs, each with a slip that says which, and your phone with who's done |
+| | Copy room | One task for everybody, and how many have done it |
+| | Kitchen | Tasks on the fridge that nobody has. Claim one and you're the one carrying it |
+| | Raked lawn | A photo of the finished job, for you to confirm or send back |
+| | Calendar | Somebody asks for more time, and you give it |
+| Documents | File room | The budget on your phone is the folder in your hand |
+| | Drawers | Who can open each folder |
+| | Tube | Posted minutes land in Documents by themselves |
+| | Cork board | An old link opens the newest bylaws |
+| | Desk | An answer from Frapp Intelligence, piped from the line of the bus contract it read |
+| Ask | Switchboard | Four questions to press, each plugged in to where its answer is and on to your phone |
+| | Gallery | An answer's sources, each a picture on the wall |
+| | Bonfire | An answer in a chat that only you see, until you post it for everyone |
+| | Bowling lane | An event with everything filled in, and it's on the calendar when you create it |
+| | Vault | The same question from two people, and the budget opens for one of them |
+
+What these pages leave off, on purpose, because the app doesn't do it:
+
+- **Tasks:** that everybody can see who is doing what, giving a task to a committee that isn't a role, and more time that approves itself.
+- **Documents:** search inside files (only Frapp Intelligence reads them), version history, a preview of any file, and reading a scan. Google Drive stays off the page until it is proven in production ([#5440](https://github.com/frapplive/Frapp/issues/5440)).
+- **Ask:** opening every source, searching inside threads, and that everyone can have it take actions. Study hours earn no points.
+
+The phone screens on the six feature pages are pictures, one folder of them beside each page's components, so a new look in the app is a new set of pictures.
+
 ### Two compositions
 
-Home, Chat, Events, Meetings, Pricing, Councils, the nav and the endings are one markup that reflows, with their styles beside each component. Tasks, Documents, Ask, Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
+Home, the six feature pages, Pricing, Councils, the nav and the endings are one markup that reflows, with their styles beside each component. Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the draft's steps and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources and the start form from the keyboard.
 
 ### What the frames may draw
 

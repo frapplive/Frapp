@@ -549,7 +549,7 @@ function Rows({ section, at, scope, ticks }: InBlock) {
   );
 }
 
-/** Nudge all on Everyone's Overdue heading (`useNudgeAll`). */
+/** Nudge all on the Overdue heading under All (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });

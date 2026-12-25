@@ -1206,8 +1206,8 @@ export function Forms({ say }: { say: Say }) {
               value={shown}
               onChange={setShown}
               options={[
-                { value: "mine", label: "Yours" },
-                { value: "all", label: "Everyone's" },
+                { value: "mine", label: "Mine" },
+                { value: "all", label: "All" },
               ]}
             />
             <View style={styles.filterChips}>

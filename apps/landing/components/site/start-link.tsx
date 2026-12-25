@@ -45,7 +45,7 @@ export function StartLink({
 }
 
 /** The quieter button beside it, to another part of the site. */
-export function OutlinedLink({
+function OutlinedLink({
   href,
   cta,
   surface,

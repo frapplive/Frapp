@@ -50,6 +50,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   permissions: ["members:view", "events:create"] as string[],
+  /** They are still being read, for the first time on this device. */
+  permissionsOut: false,
   hold: null as string | null,
   chatOnly: false,
   scrolled: [] as (string | null)[],
@@ -82,7 +84,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useShellLook: () => ({ access: { permissions: state.permissions } }),
+  useShellLook: () => ({
+    access: {
+      permissions: state.permissionsOut ? undefined : state.permissions,
+    },
+  }),
 }));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
@@ -218,7 +224,10 @@ vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useMyPermissions: () =>
+    state.permissionsOut
+      ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
+      : { data: { permissions: state.permissions } },
 }));
 vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
@@ -337,6 +346,7 @@ beforeEach(() => {
   state.push.mockReset();
   state.replace.mockReset();
   state.permissions = ["members:view", "events:create"];
+  state.permissionsOut = false;
   state.hold = null;
   state.chatOnly = false;
   state.scrolled = [];
@@ -417,7 +427,7 @@ describe("the days", () => {
     expect(
       screen.getByRole("link", { name: /^Power Point Night/ }),
     ).toBeTruthy();
-    // Not invited: hidden under Yours.
+    // Not invited: hidden under Mine.
     expect(screen.queryByText("Open game night")).toBeNull();
     // Required of the viewer is stamped on its ticket.
     const cleanup = screen.getByRole("link", { name: /^House cleanup/ });
@@ -526,6 +536,34 @@ describe("the days", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
+  it("holds the days under what may wait on the viewer until that is known", () => {
+    state.tasks = [
+      taskRead("w1", "One", {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+    ];
+    state.data = calendar();
+    state.width = 500;
+    state.permissionsOut = true;
+    const officer = draw();
+    expect(screen.queryByRole("region", { name: /^Today/ })).toBeNull();
+    state.permissionsOut = false;
+    state.permissions = ["tasks:manage"];
+    officer.rerender(<CalendarPage />);
+    expect(screen.getByText(TASK_VIEW_WORDS.waitingOnYou)).toBeTruthy();
+    expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
+    officer.unmount();
+    // Beside them it pushes nothing down.
+    state.width = 1200;
+    state.permissionsOut = true;
+    draw();
+    expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
+  });
+
   it("clips what waits on an officer beside the days, two of them, and the way to the rest", async () => {
     const waiting = ["One", "Two", "Three"].map((title, n) =>
       taskRead(`w${n}`, title, {
@@ -564,7 +602,7 @@ describe("the days", () => {
 });
 
 describe("what the word beside its name shows", () => {
-  it("shows every event it can see under Everyone's", async () => {
+  it("shows every event it can see under All", async () => {
     draw();
     await openShown();
     await userEvent.click(
@@ -932,7 +970,7 @@ describe("Tasks (#7004)", () => {
     ).toBe("true");
   });
 
-  it("nudges everyone about their overdue tasks from Everyone's Overdue heading, after a confirm naming them (#8003)", async () => {
+  it("nudges everyone about their overdue tasks from the Overdue heading under All, after a confirm naming them (#8003)", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.tasks = [
       taskRead("t-late", "Stack the chairs", {

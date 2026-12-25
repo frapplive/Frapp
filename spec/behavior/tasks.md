@@ -63,7 +63,7 @@ What someone changing tasks has to know and can't get from the code or its tests
 - A task can be given back only before it is marked done. Giving it back deletes the task and reopens the posting.
 
 ## Views
-- On the Tasks page a member has Up for grabs where a `tasks:manage` holder has Everyone's, because everyone's tasks go only to `tasks:manage` holders (Paul, 2026-12-06).
+- On the Tasks page a member has Up for grabs where a `tasks:manage` holder has All, because everyone's tasks go only to `tasks:manage` holders (Paul, 2026-12-06).
 
 ## Admin Confirmation
 - Nobody confirms or sends back their own task, because confirming pays points. That check runs before the status checks, so the refusal never depends on the task's state.

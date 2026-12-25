@@ -74,7 +74,7 @@ export const WEB_ADDRESS_PARAMS = {
     task: "task",
     view: "view",
     whose: "whose",
-    // A task up for grabs, picked out on the Tasks page under Everyone's
+    // A task up for grabs, picked out on the Tasks page under All
     // (#7713).
     posting: "posting",
     // An event's Duplicate (#7897): New event filled in from it,

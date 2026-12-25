@@ -17,49 +17,6 @@
   margin-top: calc(54 * var(--pt));
 }
 
-.press,
-.again {
-  position: absolute;
-  z-index: 4;
-  /* Clear of the nav, and of its own ring. */
-  scroll-margin: 110px 0 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 99px;
-  background: none;
-  cursor: pointer;
-}
-.press {
-  box-shadow: 0 0 0 2.5px var(--site-gold);
-}
-.press[data-row] {
-  border-radius: 13px;
-}
-.again {
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.09);
-  color: var(--color-text-muted);
-}
-.again:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: var(--color-text);
-}
-.again svg {
-  width: 50%;
-  height: auto;
-}
-/* A finger needs more room than the button has in the picture. */
-.press::before,
-.again::before {
-  content: "";
-  position: absolute;
-  inset: -9px 0;
-}
-.again::before {
-  inset: -9px;
-}
-
 /* A monitor hides the top of its own stand. */
 .monitor {
   position: relative;
@@ -93,21 +50,5 @@
 @media (prefers-reduced-motion: no-preference) {
   .pictures img {
     transition: opacity var(--fade, 0.15s);
-  }
-  .press::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    animation: press-here 1.6s ease-out infinite;
-  }
-}
-@keyframes press-here {
-  from {
-    box-shadow: 0 0 0 2px rgba(244, 203, 99, 0.6);
-  }
-  80%,
-  to {
-    box-shadow: 0 0 0 15px rgba(244, 203, 99, 0);
   }
 }

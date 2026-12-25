@@ -9,6 +9,7 @@ import {
   useNow,
   useWallPage,
 } from "@repo/hooks";
+import { useWaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
@@ -67,6 +68,7 @@ export function CalendarScreen({
   });
   const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
+  const waiting = useWaitingOnYou(data.taskRows);
   const onTasks = () => open(SHELL_PATHS.tasks);
   const newEvent =
     canAll(EVENT_CREATE_PERMISSIONS, permissions) && !hold.chatOnly
@@ -120,13 +122,14 @@ export function CalendarScreen({
             retrying={data.retrying}
             onRetry={data.retry}
           />
-        ) : data.loading ? (
+        ) : data.loading || (day === today && waiting === null) ? (
+          // The days come with what waits on you, which is over them.
           <DayBars />
         ) : (
           // A task's long press is its menu (#8003).
           <TaskMenuHost>
-            {day === today ? (
-              <WaitingOnYou taskRows={data.taskRows} onTasks={onTasks} />
+            {day === today && waiting ? (
+              <WaitingOnYou waiting={waiting} onTasks={onTasks} />
             ) : null}
             <CalendarDays
               schedule={schedule}

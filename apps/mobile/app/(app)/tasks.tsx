@@ -8,7 +8,7 @@ import { firstParam } from "@/lib/route-params";
 const WHOSE = WEB_ADDRESS_PARAMS.events.whose;
 
 /**
- * Tasks (#9143), over Calendar. `?posting=<id>` opens it on Everyone's with
+ * Tasks (#9143), over Calendar. `?posting=<id>` opens it on All with
  * that one up for grabs held (#7713), and `?whose=<scope>` on that scope.
  */
 export default function NewFrappTasks() {

@@ -40,8 +40,8 @@ const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
  * Tasks (#9143), a page of its own under Calendar at `/events?view=tasks`, as
  * the phone's `calendar/tasks-screen.tsx`: whose they are is the word beside
  * its name, and its button is New task (`TASK_CREATE_PERMISSIONS`).
- * `?posting=<id>` opens it on Everyone's with that one held in Up for grabs
- * (#7713), and `?whose=chapter` on Everyone's.
+ * `?posting=<id>` opens it on All with that one held in Up for grabs
+ * (#7713), and `?whose=chapter` on All.
  */
 export function TasksPage({
   hidden = false,

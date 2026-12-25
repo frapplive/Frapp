@@ -7,7 +7,7 @@ What someone changing photo albums has to know and cannot get from the code or t
 - Every album is the whole chapter's, except one a channel keeps.
 - Any member can add to any album, but only its creator or an `albums:manage` holder can take a photo out, even one the member added.
 - A photo pulled from chat stays chat's. The album points at it and never copies it, so deleting the message or closing the channel takes it out of the album. Deleting an album never deletes chat's files.
-- "From a channel" offers only channels the whole chapter can read, so an album never carries a photo to someone its channel doesn't show to.
+- "Channel" offers only channels the whole chapter can read, so an album never carries a photo to someone its channel doesn't show to.
 - A blocked member's photos are hidden from whoever blocked them, as their messages are.
 - A saved file takes its type from the image, never from a name a member typed.
 - Copy Image (#8634) copies the picture at up to 2560px, because it is for pasting. Save and Download keep the original. Whatever was copied last wins, so a photo still on its way when something else is copied is dropped without a word.

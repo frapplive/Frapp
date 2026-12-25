@@ -23,7 +23,7 @@ import { AttendanceMarking } from "./take-attendance";
 
 /**
  * Attendance marking in the event's People tab on web (3A7, #7006; R3Attend;
- * #6529; Paul, 2026-12-14): the tally, Everyone | Not marked with Mark all N
+ * #6529; Paul, 2026-12-14): the tally, Everyone | Unmarked with Mark all N
  * here, one list with each row led by its place, a tap per mark (and on the
  * held one to clear), Find a name or number, and why there is no list for
  * someone who doesn't take its attendance. What it says is `useTakeAttendancePage`,
@@ -128,7 +128,7 @@ describe("Attendance marking in People on web", () => {
       within(filter).getByRole("radio", { name: /^Everyone\s*7$/ }),
     ).toBeTruthy();
     expect(
-      within(filter).getByRole("radio", { name: /^Not marked\s*5$/ }),
+      within(filter).getByRole("radio", { name: /^Unmarked\s*5$/ }),
     ).toBeTruthy();
     expect(
       screen.getByText("Asked to be excused · Away for a family event"),
@@ -174,7 +174,7 @@ describe("Attendance marking in People on web", () => {
     expect(state.setFilter).toHaveBeenCalledWith("everyone");
   });
 
-  it("says everyone is marked when Not marked has nobody left", () => {
+  it("says everyone is marked when Unmarked has nobody left", () => {
     state.page = ready({ filter: "not_marked", shown: [] });
     render(<AttendanceMarking eventId="e1" />);
     expect(screen.getByText("Everyone is marked.")).toBeTruthy();
@@ -477,7 +477,7 @@ describe("Attendance marking at a study event", () => {
   it("counts who is here in place of a tally, and says when nobody is", async () => {
     state.page = study();
     const { rerender } = render(<AttendanceMarking eventId="e1" />);
-    expect(screen.queryByText(/not marked/i)).toBeNull();
+    expect(screen.queryByText(/not marked|unmarked/i)).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: /^Here\s*1$/ }));
     expect(state.setFilter).toHaveBeenCalledWith("here");
     state.page = study(null, { filter: "here", shown: [] });

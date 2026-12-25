@@ -86,8 +86,8 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => ({
     canManage: true,
     scope: "mine",
     scopes: [
-      { value: "mine", label: "Yours" },
-      { value: "chapter", label: "Everyone's" },
+      { value: "mine", label: "Mine" },
+      { value: "chapter", label: "All" },
     ],
     loading: false,
     failed: false,

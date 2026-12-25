@@ -38,6 +38,8 @@ const state = vi.hoisted(() => ({
     action?: { label: string; onAction: () => void };
   }[],
   permissions: [] as string[],
+  /** They are still being read, for the first time on this device. */
+  permissionsOut: false,
   hold: null as string | null,
   chatOnly: false,
   scrolledTo: [] as unknown[],
@@ -49,7 +51,11 @@ vi.mock("@repo/hooks/place-reads", () => ({
 }));
 vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useShellLook: () => ({ access: { permissions: state.permissions } }),
+  useShellLook: () => ({
+    access: {
+      permissions: state.permissionsOut ? undefined : state.permissions,
+    },
+  }),
 }));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
@@ -195,7 +201,10 @@ vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useMyPermissions: () =>
+    state.permissionsOut
+      ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
+      : { data: { permissions: state.permissions } },
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -328,6 +337,7 @@ describe("the phone's Calendar", () => {
     state.accent = null;
     state.markDone.mockClear();
     state.permissions = [];
+    state.permissionsOut = false;
     state.hold = null;
     state.chatOnly = false;
     state.pushed = [];
@@ -547,6 +557,25 @@ describe("the phone's Calendar", () => {
     await draw();
     expect(busy()).toBe(true);
     expect(screenText(tree!)).not.toContain(CALENDAR_WORDS.nothingToday);
+  });
+
+  it("holds the days under what may wait on the viewer until that is known", async () => {
+    state.tasks = [
+      taskRead("w1", "One", {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+    ];
+    state.data = calendar();
+    state.permissionsOut = true;
+    await draw();
+    expect(busy()).toBe(true);
+    state.permissionsOut = false;
+    await draw();
+    expect(busy()).toBe(false);
   });
 
   it("clips what waits on an officer over today, and nowhere else", async () => {

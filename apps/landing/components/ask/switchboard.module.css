@@ -1,0 +1,130 @@
+.exchange {
+  --phone-height: clamp(560px, 46.5vw, 670px);
+  --phone-width: calc(var(--phone-height) * 0.46);
+  --paint: none;
+  --lamp: none;
+  --floor: none;
+  --floor-height: 0px;
+  --room-edge: 0px;
+  --room-head: clamp(108px, 8.3vw, 120px);
+  height: calc(var(--phone-height) + 184px);
+}
+.words {
+  position: relative;
+  z-index: 4;
+  max-width: 1280px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+.words > * {
+  max-width: min(640px, 100% - var(--phone-width) - 70px);
+  pointer-events: auto;
+}
+.words h1 {
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.words .buttons {
+  width: max-content;
+  margin-top: 28px;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+.behind {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 2600px;
+  max-width: none;
+  height: 520px;
+  translate: -50%;
+}
+.front {
+  height: 100%;
+}
+.board {
+  position: absolute;
+  bottom: 14px;
+  left: calc(var(--site-gutter) - 26px);
+  z-index: 3;
+  width: calc(100% - 2 * var(--site-gutter) - var(--phone-width) - 24px);
+}
+.phone {
+  position: absolute;
+  right: var(--site-gutter);
+  bottom: 30px;
+  z-index: 4;
+}
+
+@media (min-width: 900px) and (max-width: 1279px) {
+  .behind {
+    width: 2080px;
+    height: 416px;
+  }
+}
+/* The phone stands under the switchboard, and the foot of the section comes up over it. */
+@media (max-width: 899px) {
+  .exchange {
+    --phone-height: clamp(620px, 82vw, 700px);
+    --room-head: 104px;
+    height: auto;
+  }
+  .words {
+    max-width: 520px;
+  }
+  .words > * {
+    max-width: none;
+  }
+  .scene {
+    --board-width: min(430px, 100vw - 20px);
+    /* Where the switchboard meets the floor. */
+    --floor-line: calc(0.903 * var(--board-width));
+    position: relative;
+    margin: 34px calc(-1 * var(--site-gutter)) 0;
+  }
+  .scene::before {
+    content: "";
+    position: absolute;
+    top: calc(var(--floor-line) + 20px);
+    right: -100vw;
+    bottom: 0;
+    left: -100vw;
+    background: linear-gradient(#4a2c33, #2f1a22);
+  }
+  .behind {
+    top: calc(var(--floor-line) - 290px);
+    bottom: auto;
+    width: 1560px;
+    height: 312px;
+  }
+  .board {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: var(--board-width);
+    margin: 0 auto;
+  }
+  .phone {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: max-content;
+    margin: 34px auto calc(var(--phone-height) * -0.47);
+  }
+}
+@media (max-width: 480px) {
+  .words .buttons {
+    width: 100%;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 33px;
+  }
+}

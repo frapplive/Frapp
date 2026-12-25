@@ -1,6 +1,6 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { stepped, type Pipe, type Point } from "../building/pipes";
 import { ADDED_IT, AGENDA_NARROW } from "./agenda";
@@ -49,7 +49,7 @@ function agendaPipes(room: HTMLElement): Pipe[] | null {
   const at = places(room, ["agenda", "couch", "sheet", "tabled"]);
   if (!at) return null;
   const { agenda, couch, sheet, tabled } = at;
-  if (window.matchMedia(NARROW).matches) {
+  if (isNarrow()) {
     const from: Point = [sheet.left + 6, tabled.top + 13];
     const x = sheet.left - 34;
     const to: Point = [x, couch.bottom - couch.height * 0.12];
@@ -94,7 +94,7 @@ function takenPipe(door: HTMLElement): Pipe[] | null {
   if (!at) return null;
   const { phone, note } = at;
   const y = phone.top + phone.height * 0.395;
-  if (window.matchMedia(NARROW).matches) {
+  if (isNarrow()) {
     const x = phone.left + phone.width * 0.045;
     const down = Math.max(3, phone.left - 20);
     return [

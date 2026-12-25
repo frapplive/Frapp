@@ -161,7 +161,7 @@ describe("calendarSchedule", () => {
     );
   });
 
-  it("shows under Yours only what invites the viewer, and the rest under Everyone's", () => {
+  it("shows under Mine only what invites the viewer, and the rest under All", () => {
     const list = events([eventRow("mine", 1, 20), eventRow("other", 1, 21)]);
     const mine = calendarSchedule(input({ events: list }));
     expect(mine.days[1]!.rows.map((row) => row.key)).toEqual([
@@ -200,7 +200,7 @@ describe("calendarSchedule", () => {
     expect(schedule.days[0]!.rows).toEqual([]);
   });
 
-  it("opens Yours for one's own late tasks, else Everyone's", () => {
+  it("opens Mine for one's own late tasks, else All", () => {
     const late = (kinds: ("mine" | "assigned")[]) =>
       calendarSchedule(
         input({
@@ -266,7 +266,7 @@ describe("calendarSchedule", () => {
     expect(schedule.days[1]!.rows[0]).toMatchObject({ key: "ahead" });
   });
 
-  it("leaves a done task out, and Yours leaves out what the viewer handed out", () => {
+  it("leaves a done task out, and Mine leaves out what the viewer handed out", () => {
     const assigned = {
       ...task("given", 1),
       kind: "assigned",
@@ -423,7 +423,7 @@ describe("calendarMonth", () => {
     expect(month.weeks.flat().find((d) => d.today)?.day).toBe(day(0));
   });
 
-  it("shows on the wall only what the picks show: Yours, Required, the types", () => {
+  it("shows on the wall only what the picks show: Mine, Required, the types", () => {
     const list = events([
       eventRow("mine", 2, 9),
       eventRow("other", 2, 10),
@@ -532,12 +532,12 @@ describe("filters", () => {
   it("says whose it shows, or Required, and lights for anything left out", () => {
     const shown = (change: Partial<typeof DEFAULT_CALENDAR_PICKS>) =>
       calendarShown({ ...DEFAULT_CALENDAR_PICKS, ...change });
-    expect(shown({})).toEqual({ word: "Yours", lit: false });
+    expect(shown({})).toEqual({ word: "Mine", lit: false });
     expect(shown({ scope: "chapter" })).toEqual({
-      word: "Everyone's",
+      word: "All",
       lit: false,
     });
-    expect(shown({ showTasks: false })).toEqual({ word: "Yours", lit: true });
+    expect(shown({ showTasks: false })).toEqual({ word: "Mine", lit: true });
     expect(shown({ scope: "chapter", required: true })).toEqual({
       word: "Required",
       lit: true,

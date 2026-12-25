@@ -19,7 +19,7 @@ import {
 } from "@repo/hooks";
 import {
   TASK_VIEW_WORDS,
-  useWaitingOnYou,
+  type WaitingOnYou as WaitingTask,
 } from "@repo/hooks/calendar-task-view";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { moreLabel } from "@repo/validation";
@@ -136,13 +136,12 @@ function TaskNote({
 
 /** What waits on an officer: the first two, whose they are. */
 export function WaitingOnYou({
-  taskRows,
+  waiting,
 }: {
-  /** The tasks' own read (`useCalendarData`'s `taskRows`). */
-  taskRows: unknown;
+  /** `useWaitingOnYou`. */
+  waiting: readonly WaitingTask[];
 }) {
   const go = useCalendarMoves();
-  const waiting = useWaitingOnYou(taskRows);
   if (waiting.length === 0) return null;
   const first = waiting.slice(0, 2);
   return (

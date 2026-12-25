@@ -1,0 +1,93 @@
+/* --unit is one of the board's own units (`board-layout.ts`). */
+.board {
+  position: relative;
+  container-type: inline-size;
+}
+.board > svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.plate {
+  fill: #fbf4e2;
+}
+.lamp {
+  fill: #6d3f2a;
+}
+.glow {
+  opacity: 0;
+}
+.socket[data-lit] .plate {
+  fill: #ffe08a;
+}
+.socket[data-lit] .lamp {
+  fill: #fff0b8;
+}
+.socket[data-lit] .glow {
+  opacity: 0.8;
+}
+
+.questions {
+  position: absolute;
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: calc(var(--under) * var(--unit)) calc(var(--between) * var(--unit));
+}
+.questions button {
+  min-width: 0;
+  padding: 0 0.6em;
+  border: 0;
+  border-radius: 5px;
+  background: #fbf4e2;
+  box-shadow: 0 5px 0 -1px rgba(60, 26, 10, 0.45);
+  color: #2b2118;
+  font-weight: 600;
+  font-size: max(13px, calc(var(--type) * var(--unit)));
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
+  cursor: pointer;
+}
+/* Room for the longest question on one line, however small the board. */
+.board[data-size="middle"] button {
+  padding: 0 0.3em;
+}
+.questions button:hover {
+  background: #fff;
+}
+.questions button[aria-pressed="true"] {
+  translate: 0 calc(-1 * var(--raised));
+  background: var(--site-gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lamp,
+  .glow {
+    transition:
+      fill 0.3s,
+      opacity 0.3s;
+  }
+  .questions button {
+    transition:
+      background 0.2s,
+      translate 0.2s;
+  }
+}
+
+/* The one there's room for. */
+@media (max-width: 1199px) {
+  .board[data-size="wide"] {
+    display: none;
+  }
+}
+@media (min-width: 1200px), (max-width: 899px) {
+  .board[data-size="middle"] {
+    display: none;
+  }
+}
+@media (min-width: 900px) {
+  .board[data-size="narrow"] {
+    display: none;
+  }
+}

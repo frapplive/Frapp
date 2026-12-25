@@ -73,10 +73,10 @@ import { usePointWords } from "./use-point-words";
  * phone, so both put the same things on the same day in the same order and say
  * the same words. The days on the wall over the list are `wall-calendar.ts`.
  *
- * - **Yours and Everyone's.** `GET /v1/events` already returns only what the
+ * - **Mine and All.** `GET /v1/events` already returns only what the
  *   viewer may see, and takes no filter, so the scope is worked out here.
- *   Yours is the events that ask the viewer to come, required or optional
- *   (`useAttendanceOfViewer`), and their own tasks. Everyone's adds every
+ *   Mine is the events that ask the viewer to come, required or optional
+ *   (`useAttendanceOfViewer`), and their own tasks. All adds every
  *   other event they can see and the tasks they handed out
  *   (`selectCalendarTasks`' `assigned` groups).
  * - **Required** is the semester's required events from their own read
@@ -89,7 +89,7 @@ import { usePointWords } from "./use-point-words";
  *   is the legend and the filter.
  *
  * The picks hold for the app's life on this device ({@link useCalendarPicks}),
- * not across a restart, and open on Yours.
+ * not across a restart, and open on Mine.
  */
 
 /** Whose things the Calendar shows. */
@@ -101,8 +101,8 @@ export const CALENDAR_WORDS = {
   /** On the ticket coming up, once it is on. */
   nowUntil: (when: string) => `Now, until ${when}`,
   tasks: "Tasks",
-  mine: "Yours",
-  chapter: "Everyone's",
+  mine: "Mine",
+  chapter: "All",
   required: "Required",
   requiredOnly: "Required only",
   /** The menu its word opens, and the kinds of thing in it. */
@@ -378,7 +378,7 @@ export function clearCalendarFilters({
 
 /**
  * The Calendar's picks, kept while a member leaves the Calendar and comes
- * back, on web and the phone alike (`kept-view.ts`). A restart opens on Yours
+ * back, on web and the phone alike (`kept-view.ts`). A restart opens on Mine
  * with everything shown.
  */
 function useCalendarPicks(): [
@@ -692,7 +692,7 @@ export function eventsInScope(
       );
 }
 
-/** The tasks a scope shows: Yours is the viewer's own. */
+/** The tasks a scope shows: Mine is the viewer's own. */
 function tasksInScope(
   tasks: readonly CalendarTask[],
   scope: CalendarScope,

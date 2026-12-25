@@ -66,15 +66,15 @@ function view(
 }
 
 describe("Calendar's Tasks view (#7004)", () => {
-  it("offers Given by you to an officer only, and names a member's last list for what is in it", () => {
+  it("offers Given to an officer only, and names a member's last list for what is in it", () => {
     expect(taskViewScopes(false)).toEqual([
-      { value: "mine", label: "Yours" },
+      { value: "mine", label: "Mine" },
       { value: "chapter", label: "Up for grabs" },
     ]);
     expect(taskViewScopes(true).map((s) => s.label)).toEqual([
-      "Yours",
-      "Given by you",
-      "Everyone's",
+      "Mine",
+      "Given",
+      "All",
     ]);
   });
 
@@ -595,7 +595,7 @@ describe("Calendar's Tasks view (#7004)", () => {
   });
 });
 
-describe("Nudge all on Everyone's Overdue heading (#8003)", () => {
+describe("Nudge all on the Overdue heading under All (#8003)", () => {
   it("names every open overdue task of someone else's not nudged today, and its people once each", () => {
     const sections = view(
       "chapter",

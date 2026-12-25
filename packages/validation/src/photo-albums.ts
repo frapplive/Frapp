@@ -32,7 +32,7 @@ export const PHOTOS_COPY = {
   upload: "Upload",
   /** The phone's camera (#6464); web has no camera row. */
   takePhoto: "Take photo",
-  fromChannel: "From a channel",
+  fromChannel: "Channel",
   pickChannel: "Pick a channel",
   noChannels: "No channel the whole chapter can read has photos to pull yet.",
   noChannelPhotos: "No photos in this channel yet.",

@@ -54,7 +54,7 @@ type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
  * #7006; merged into People by Paul, 2026-12-14: "merge Take attendance
  * with People"), web's `AttendanceMarking`
  * (`apps/web/frapp/events/take-attendance.tsx`) with its words in its
- * order: the tally, Find a name or number, Everyone | Not marked with Mark
+ * order: the tally, Find a name or number, Everyone | Unmarked with Mark
  * all N here, then one list in fraternal order (#6529), each row led by its
  * place. A tap marks that row in place. At an event that counts study hours
  * (#8758) the rows are `StudyMarkList`'s: one press, Here, and the hours it
@@ -121,7 +121,7 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 }
 
 /**
- * The tally, Find a name or number, then Everyone | Not marked with Mark all
+ * The tally, Find a name or number, then Everyone | Unmarked with Mark all
  * N here, and the one list (or what was found). Rows never move on a mark.
  * Study hours have no tally and no Mark all: a mark there gives hours, so
  * each is its own press, and Here is the switch's other side (#8758).
@@ -176,7 +176,7 @@ function RollCall({ page }: { page: Ready }) {
                   views={filters}
                   value={page.filter}
                   onChange={page.setFilter}
-                  // Picked again, it lets rows marked under Not marked
+                  // Picked again, it lets rows marked under Unmarked
                   // leave it.
                   onAgain={() => page.setFilter(page.filter)}
                 />

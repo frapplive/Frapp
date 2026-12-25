@@ -42,6 +42,8 @@ import {
   useAiSuggestions,
   type AiSuggestion,
 } from "./use-ai-suggestions";
+import { useKeptShell } from "./kept-shell";
+import { onFirstTry } from "./first-try";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useChatOnly } from "./chapter-gates";
@@ -64,13 +66,13 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * then what nobody has asked for yet: Suggested (minutes whose suggested tasks
  * wait for a decision, #7460) and This time last year (last year's events and
  * tasks, for whoever may decide them, #7811). The page's word says whose:
- * Yours, Given by you (an officer's), and Everyone's. `GET /v1/tasks` gives
+ * Mine, Given (an officer's), and All. `GET /v1/tasks` gives
  * everyone's tasks only to a `tasks:manage` holder, so for a member the last
  * is Up for grabs alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no
  * new endpoint), before This time last year's events for one who may edit
  * events. How each section is drawn is `taskBlocks` (`use-tasks-view.ts`).
  *
- * Yours ends with Done: one's own tasks signed off in the last
+ * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
  * found (Paul, 2026-12-15).
  *
@@ -89,9 +91,9 @@ export type TaskViewScope = "mine" | "given" | "chapter";
 
 export const TASK_VIEW_WORDS = {
   scope: "Whose tasks",
-  mine: "Yours",
-  given: "Given by you",
-  chapter: "Everyone's",
+  mine: "Mine",
+  given: "Given",
+  chapter: "All",
   suggested: AI_SUGGESTION_COPY.listHeading,
   suggestedTasks: AI_SUGGESTION_COPY.waiting,
   minutes: AI_SUGGESTION_COPY.meetingFallback,
@@ -246,7 +248,7 @@ export interface TaskViewSection {
   count: string | null;
   rows: TaskViewRow[];
   /**
-   * Nudge all (#8003), on Everyone's Overdue heading for an officer:
+   * Nudge all (#8003), on the Overdue heading under All for an officer:
    * every open overdue task of someone else's not nudged today, and the
    * people it reaches, by name, for the confirm. Empty once all were
    * nudged today, when the heading's Nudge all waits.
@@ -380,7 +382,7 @@ export type DueTask = { row: TaskRowModel; overdue: boolean };
 
 /**
  * The viewer's own open tasks that are overdue or due today, soonest first:
- * the rows Yours lists under Overdue and Today, the tasks in Needs you on the
+ * the rows Mine lists under Overdue and Today, the tasks in Needs you on the
  * channel list (#8301), and, counted, what the phone's Calendar tab and
  * web's Calendar row wear (#8300; Paul, 2026-12-19). One rule, so the count
  * and the rows can't disagree.
@@ -431,7 +433,7 @@ export function useDueTaskCount(options: { enabled?: boolean } = {}): number {
 }
 
 /**
- * How far back Yours' Done list reaches: a task signed off as it was marked
+ * How far back Mine's Done list reaches: a task signed off as it was marked
  * (no points, no proof) leaves every other list at once, so this is where a
  * stray tick can be seen and taken back (Paul, 2026-12-15).
  */
@@ -733,14 +735,20 @@ export type WaitingOnYou = {
   from: string | null;
 };
 
-/** The same, over the Calendar's days, from the read those days are from. */
-export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] {
+/**
+ * The same, over the Calendar's days, from the read those days are from. Null
+ * while something waits and whether it waits on the viewer isn't known yet:
+ * the days under it hold until then, since it would push them down.
+ */
+export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] | null {
   const { nameFor } = useMemberDisplayNames();
-  const viewerId = useViewerUserId();
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  const canManage = can("tasks:manage", permissions);
-  return useMemo(
+  const kept = useKeptShell();
+  const viewerId = useViewerUserId() ?? kept?.me?.id ?? null;
+  const permissionsQuery = useMyPermissions();
+  const { permissions } = useShellLook().access;
+  const unknown = permissions === undefined && onFirstTry(permissionsQuery);
+  const canManage = unknown || can("tasks:manage", permissions);
+  const waiting = useMemo(
     () =>
       waitingOnYou({
         tasks: readTaskRows(taskRows),
@@ -754,6 +762,7 @@ export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] {
       })),
     [taskRows, viewerId, canManage, nameFor],
   );
+  return unknown && waiting.length > 0 ? null : waiting;
 }
 
 /** Everything the Tasks view lists, in order, for one scope. */
@@ -791,7 +800,7 @@ export function calendarTaskView(input: {
   // server lists only those this viewer may, so they show as listed.
   const last = lastYearSection(input.suggestions ?? []);
 
-  // A member with Everyone's: Up for grabs alone (Paul, #7004).
+  // A member with All: Up for grabs alone (Paul, #7004).
   if (scope === "chapter" && !canManage) {
     return [
       ...upForGrabsSection(
@@ -920,7 +929,7 @@ export function calendarTaskView(input: {
   return [...sections, ...upForGrabsSection(open, now, words), ...last];
 }
 
-/** A scope named in an address (`?whose=`), else Yours. */
+/** A scope named in an address (`?whose=`), else Mine. */
 export function taskViewScopeOf(
   value: string | null | undefined,
 ): TaskViewScope {

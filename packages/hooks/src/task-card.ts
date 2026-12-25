@@ -701,7 +701,7 @@ export function nextTapSequence(
  * officer confirmed doesn't (`taskSignedOffAutomatically`).
  *
  * It reads the moves as the assignee's and takes no assignee argument: a
- * caller offers the box only on the viewer's own task (Everyone's checks
+ * caller offers the box only on the viewer's own task (All checks
  * `assigneeId`, #5948; the task screen, `taskScreenControls`).
  */
 export function checkboxSequence(row: {

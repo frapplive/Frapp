@@ -10,6 +10,7 @@ import {
   useNow,
   useWallPage,
 } from "@repo/hooks";
+import { useWaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { size, space } from "@repo/theme/tokens";
 import {
@@ -89,6 +90,7 @@ export function CalendarPage({
   );
   const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
+  const waiting = useWaitingOnYou(data.taskRows);
   // As this browser last saw them until the live ones land (#8691), so New
   // doesn't arrive late. The form it opens checks the live ones.
   const { permissions } = useShellLook().access;
@@ -96,6 +98,7 @@ export function CalendarPage({
   const hold = usePaidWriteHold();
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const beside = width === null || width >= BESIDE_WIDTH;
+  const showsWaiting = beside || day === today;
 
   const newEvent =
     canAll(EVENT_CREATE_PERMISSIONS, permissions) && !hold.chatOnly
@@ -116,7 +119,8 @@ export function CalendarPage({
         onRetry={data.retry}
       />
     );
-  } else if (data.loading) {
+  } else if (data.loading || (!beside && showsWaiting && waiting === null)) {
+    // Under what waits on you, the days come with it.
     days = <DayBars />;
   } else {
     days = (
@@ -181,8 +185,8 @@ export function CalendarPage({
                 day={day}
                 beside={beside}
               />
-              {!data.loading && (beside || day === today) ? (
-                <WaitingOnYou taskRows={data.taskRows} />
+              {!data.loading && showsWaiting && waiting ? (
+                <WaitingOnYou waiting={waiting} />
               ) : null}
             </div>
             <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-6 fr:self-stretch">

@@ -86,7 +86,7 @@ const BESIDE_PARAMS: readonly string[] = [
 
 /**
  * Whose tasks are showing, which a link to a posting sets (it opens Tasks on
- * Everyone's). A visit from another page puts it back.
+ * All). A visit from another page puts it back.
  */
 const CALENDAR_VIEWS: readonly string[] = ["calendar:tasks"];
 

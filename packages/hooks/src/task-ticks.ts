@@ -22,7 +22,7 @@ import type { Notice } from "./use-failure-line";
  * once and says so with Undo, the way channel edits do (#7847), and the
  * row stays where it was, ticked, for `TASK_TICK_LINGER_MS` before it
  * leaves for where it now belongs: Handed in when an officer still has to
- * confirm it, else Yours' Done list (`DONE_LIST_DAYS`). Its ticked circle
+ * confirm it, else Mine's Done list (`DONE_LIST_DAYS`). Its ticked circle
  * takes it back while it stays, and from either list after that, while the
  * task has no proof to lose (`untickOf` in `calendar-task-view.ts`).
  * Taking it back says so with Undo too, which ticks it again.
