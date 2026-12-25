@@ -11,8 +11,31 @@ import { ChatTab } from "@/frapp/shell/chat-tab";
  */
 export default function NewFrappChat() {
   useEffect(() => {
-    const idle = requestIdleCallback(() => void import("../channel"));
-    return () => cancelIdleCallback(idle);
+    // TEMPORARY, for one measuring run of the emulator walk.
+    const warm = Math.floor(Date.now() / 200_000) % 2 === 0;
+    console.warn(`FRAPP_DIAG chat mounted, warm ${warm}`);
+    let last = performance.now();
+    const beat = setInterval(() => {
+      const now = performance.now();
+      if (now - last > 250) {
+        console.warn(`FRAPP_DIAG busy ${Math.round(now - last - 50)}`);
+      }
+      last = now;
+    }, 50);
+    const idle = requestIdleCallback(() => {
+      console.warn("FRAPP_DIAG idle");
+      if (!warm) return;
+      const from = performance.now();
+      void import("../channel").then(() =>
+        console.warn(
+          `FRAPP_DIAG code ran in ${Math.round(performance.now() - from)}`,
+        ),
+      );
+    });
+    return () => {
+      clearInterval(beat);
+      cancelIdleCallback(idle);
+    };
   }, []);
   return <ChatTab />;
 }

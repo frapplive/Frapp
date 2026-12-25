@@ -158,6 +158,11 @@ walk() {
   echo "::group::${run##*/}: API requests (count, method, path, status)"
   cat "$run/api.txt"
   echo "::endgroup::"
+  echo "::group::${run##*/}: FRAPP_DIAG"
+  tail -n "+$(( log_from + 1 ))" "$RESULTS/logcat.txt" | grep "FRAPP_DIAG" | cut -c1-260 || true
+  tail -n "+$(( api_from + 1 ))" /tmp/web-walk-api.log | grep -E '"path":"[^"]*/(open|bootstrap|latest|unread)' | cut -c1-400 | head -40 || true
+  grep -rhE "Tap on .*(general|philanthropy|intramurals)" "$run" --include='*.log' | sort -u | cut -c1-200 | head -30 || true
+  echo "::endgroup::"
   # The key and address demo-stack.sh wrote for the API, of this stack alone.
   node --env-file=apps/api/.env.local scripts/ci/walk-arrived.mjs "$since" "$run/arrived.json"
   if [ "$i" -eq 1 ]; then
