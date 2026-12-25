@@ -98,7 +98,7 @@ export function SectionHeader({
     ) ?? undefined;
   const inset = useOwnInset(size.screenInset);
   const titleStyle = [styles.title, quiet && styles.titleQuiet];
-  const drawn = emojiText(title, quiet ? "label" : "title");
+  const drawn = emojiText(title, "label");
   return (
     <View style={[styles.header, { paddingHorizontal: inset }]}>
       {onFoldedChange ? (

@@ -166,6 +166,7 @@ At a phone's width (a header below 472 in a pane that fills) the title holds a f
 The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
 A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
+`quiet` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
 
 ## Actions
 
@@ -204,8 +205,7 @@ On the phone it is the bar's own button (§ Bar), on a tab and on an opened page
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
 On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone. The worded button is left for a list that isn't a page's own.
-The channel list is the one exception (#6670, 2026-12-05; the phone's Chat tab, #6980, 2026-12-06): its filters are two toggles and Fold all, which on web are also the list's right-click menu, so on both apps they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries (`channelListFilterMenu` in `@repo/hooks`). On the phone that menu ends, after a line, with Arrange channels for an officer who manages channels (#7696).
-The symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"); it shows no count, because the list under it already shows the filter that is on (Unread only's strip, or channels missing).
+The channel list is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, one `Menu` for both apps (`channelListFilterMenu` in `@repo/hooks`). On web it opens from a filter symbol at the right end of the line over the list, and from a right click on the list; the symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"). On the phone it opens from the word beside Messages ([#9142](https://github.com/frapplive/Frapp/issues/9142)): Everything, Unread or Not muted, in the chapter's colour while a filter is on, with New channel last for someone who may make one.
 A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar and the minutes tabs don't do this yet.
 A list people switch between all day is a view, not a filter.
 
@@ -230,7 +230,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Frapp Intelligence's All threads and Recruitment's prospect rows carry it (#7900).
-- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Chat tab channels and Messages are drawn this way, as R6Phones' `.ch` rows are (#7834).
+- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Messages is drawn this way (#7834).
+- `look="ground"` is bare and runs the screen's width: the phone's channels ([#9142](https://github.com/frapplive/Frapp/issues/9142)). A channel is one quiet line, its symbol and its name, until something is new in it. Then its name is bold and white, the last thing said stands under it with who said it, and at the end are when and a dot, or a count where something addresses the member. Slack and Discord leave the last line out and Messages always has it; here it is there only while it is news. Unread only keeps the headings that have something new, shows only the people with something new over them, and ends with "Show all 12".
 
 ### Sortable
 
@@ -345,7 +346,16 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
 - The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next.
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
+
+### Note
+
+What waits on someone, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)).
+
+- What is yours to do is yellow, with a box to tick. What somebody else asks of you is a white slip with a paper clip, their face on it, and no box: it opens. One past its day is peach, its line in rust.
+- `strip` stands alone, `square` beside another, and `small` in web's sidebar, with no clip. Two or more lean a little, each its own way.
+- The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 
 ### MonthGrid
 
