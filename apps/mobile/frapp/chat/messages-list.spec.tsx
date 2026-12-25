@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
     kind?: string;
     read_status?: string | null;
   }[],
+  unreadError: false,
+  readUnread: vi.fn(),
   unread: [] as {
     channel_id: string;
     unread_count: number;
@@ -102,7 +104,11 @@ vi.mock("@repo/hooks", async () => {
       avatarTintFor: () => null,
     }),
     useChannelLatestMessages: () => ({ data: state.latest }),
-    useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
+    useChannelUnreadCounts: () => ({
+      data: state.unread,
+      isError: state.unreadError,
+      refetch: state.readUnread,
+    }),
     useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
     useSidebarThreads: () => sidebarThreads(state.threads),
     useReopenConversation: reopen.useReopenConversation,
@@ -450,6 +456,16 @@ describe("the phone's Messages", () => {
     state.unread = [];
     await draw("", "unread");
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noneUnread);
+  });
+
+  it("says Unread didn't load rather than that nothing is unread", async () => {
+    state.channels = [dm("new", "u2")];
+    state.unreadError = true;
+    await draw("", "unread");
+    state.unreadError = false;
+    const text = screenText(tree!);
+    expect(text).not.toContain(MESSAGES_PAGE_WORDS.noneUnread);
+    expect(text).toContain(MESSAGES_PAGE_WORDS.failed);
   });
 
   /** A conversation's threads under it, as Discord's sidebar (#5300, #8210). */

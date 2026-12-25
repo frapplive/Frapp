@@ -136,6 +136,15 @@ describe("nowOrNext (#8304)", () => {
     });
   });
 
+  it("says whose a council's is on its ticket", () => {
+    const [row] = nowOrNext([], [], at(21, 12), {
+      visits: [visit],
+      manages: false,
+    })!.rows;
+    expect(homeEventTicket(row!).place).toMatch(/^IFC · /);
+    expect(homeEventLabel(row!)).toContain("Interfraternity Council");
+  });
+
   it("lists the council's next event with the chapter's, the sooner first", () => {
     const next = nowOrNext([], upcoming, at(21, 12), {
       visits: [visit],

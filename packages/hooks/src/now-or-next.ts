@@ -180,13 +180,16 @@ export function nowOrNext(
   };
 }
 
-/** A row as a ticket (`@repo/ui`'s `Ticket`). */
+/**
+ * A row as a ticket (`@repo/ui`'s `Ticket`). A council's says whose it is
+ * before its place, by the letters on the council's mark.
+ */
 export function homeEventTicket(row: HomeEventRow) {
-  const { time, title, place, picture, color } = row;
+  const { time, title, picture, color, council } = row;
   return {
     time,
     title,
-    place,
+    place: said(council && (council.mark_text || council.name), row.place),
     picture,
     color,
     stamp: row.marked

@@ -23,6 +23,7 @@ import {
   albumPath,
   DIRECTORY_INVITE_PATH,
   SHELL_PATHS,
+  tabLabel,
 } from "../shell/places";
 import { useNewActionKeys } from "../shell/new-actions";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -62,7 +63,7 @@ export function ChapterTab() {
   const steps = useFirstStepsNote(open);
 
   const several = chapters.memberships.length > 1;
-  const name = chapter?.name?.trim() || homeName(council);
+  const name = chapter?.name?.trim() || tabLabel("chapter", council);
   const invites = useNewActionKeys().includes("invite");
   const { albumId } = tiles.photos;
   const main: BarMain | null = invites
@@ -168,11 +169,7 @@ export function ChapterTab() {
               ))}
             </Group>
           ) : null}
-          <ChapterTiles
-            doors={doors.places}
-            tiles={tiles}
-            onOpenPath={open}
-          />
+          <ChapterTiles doors={doors.places} tiles={tiles} onOpenPath={open} />
           <Group>
             {doors.settings ? (
               <DoorRow
@@ -200,10 +197,6 @@ export function ChapterTab() {
     </Screen>
   );
 }
-
-/** The page's name before the chapter's own is known. */
-const homeName = (council: boolean) =>
-  council ? CHAPTER_TAB_WORDS.council : SHELL_WORDS.chapter;
 
 const Chevron = () => (
   <Symbol name="open" size="small" tint={color.textFaint} />

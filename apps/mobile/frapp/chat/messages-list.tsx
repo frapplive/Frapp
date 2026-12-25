@@ -254,6 +254,9 @@ export function MessagesList({
     return each ? countsLookUnread(true, each, false) : false;
   };
   const onlyUnread = !searching && view === "unread";
+  // What is unread isn't known yet, or couldn't be read.
+  const missing =
+    query.data === undefined ? query : onlyUnread && !counts ? unread : null;
   const matching = searching
     ? ordered.filter((channel) =>
         optionMatchesSearch({ label: titleOf(channel) }, search),
@@ -313,14 +316,14 @@ export function MessagesList({
     );
   };
 
-  if (query.data === undefined) {
-    return query.isError ? (
+  if (missing) {
+    return missing.isError ? (
       <View style={styles.inset}>
         <ErrorCard
           title={MESSAGES_PAGE_WORDS.failed}
-          error={query.error}
-          retrying={query.isFetching}
-          onRetry={() => void query.refetch()}
+          error={missing.error}
+          retrying={missing.isFetching}
+          onRetry={() => void missing.refetch()}
         />
       </View>
     ) : (

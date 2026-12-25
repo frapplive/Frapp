@@ -28,6 +28,8 @@ import { taskPagePath } from "../tasks/task-paths";
 const data = vi.hoisted(() => ({
   shown: null as NowOrNext | null,
   list: null as NeedsYouList | null,
+  /** Ticked a moment ago, so kept though the list has let them go. */
+  ticked: [] as NeedsYouRow[],
   asked: vi.fn(),
   kind: "chapter",
   collapsed: new Set<string>(),
@@ -73,7 +75,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     remind: data.remind,
   }),
   useNeedsYouTicks: (list: readonly NeedsYouRow[]) => ({
-    rows: list.map((row) => ({ row, done: false })),
+    rows: [
+      ...list.map((row) => ({ row, done: false })),
+      ...data.ticked.map((row) => ({ row, done: true })),
+    ],
     tick: data.tick,
   }),
   useCouncilAnswer: () => data.council,
@@ -171,6 +176,7 @@ const pick = (name: string) =>
 beforeEach(() => {
   data.shown = null;
   data.list = null;
+  data.ticked = [];
   data.council.asking = null;
   data.council.open.mockClear();
   data.council.close.mockClear();
@@ -431,15 +437,28 @@ describe("Needs you (#8301)", () => {
     expect(data.clear).toHaveBeenCalledWith("m-2");
   });
 
-  it("keeps reminders to come under one line, cleared by a right click", async () => {
+  it("keeps reminders to come under one line, each with a box that takes it back", async () => {
     data.list = { rows: [], reminders: [rows.reminder] };
     render(<Sections />);
     expect(screen.queryByText(rows.reminder.title)).toBeNull();
     await press(CHANNELS_HOME_WORDS.remindersSet(1));
-    expect(screen.queryByRole("checkbox")).toBeNull();
-    await rightClick(/^Send the venue/);
-    await pick(CHANNELS_HOME_WORDS.clearReminder);
+    await user.click(
+      screen.getByRole("checkbox", {
+        name: CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title),
+      }),
+    );
     expect(data.clear).toHaveBeenCalledWith("m-2");
+  });
+
+  it("keeps the last one a moment once it is ticked, though nothing else waits", () => {
+    data.list = null;
+    data.ticked = [rows.task];
+    render(<Sections />);
+    expect(
+      screen.getByRole("checkbox", {
+        name: TASK_VIEW_WORDS.untick(rows.task.title),
+      }),
+    ).toBeChecked();
   });
 
   it("folds with the member's other sections", async () => {

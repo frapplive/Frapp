@@ -7,6 +7,7 @@ import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
+  CHAPTER_TAB_WORDS,
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   CHECK_IN_LINK_TOKEN_PARAM,
@@ -43,7 +44,7 @@ export const TABS: Record<
   TabKey,
   { path: string; label: string; symbol: SymbolName; place: ShellPlace | null }
 > = {
-  // A council's is named Council (`ShellBar`).
+  // A council's is named Council (`tabLabel`).
   chapter: {
     path: "/chapter",
     label: SHELL_WORDS.chapter,
@@ -75,6 +76,10 @@ export const TABS: Record<
     place: null,
   },
 };
+
+/** A tab's name: a council's own is Council, not Chapter. */
+export const tabLabel = (tab: TabKey, council: boolean) =>
+  tab === "chapter" && council ? CHAPTER_TAB_WORDS.council : TABS[tab].label;
 
 /** The tab the new Frapp opens on, and goes back to: Chat. */
 export const HOME_TAB = "chat" satisfies TabKey;

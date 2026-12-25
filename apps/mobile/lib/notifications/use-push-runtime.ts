@@ -564,8 +564,7 @@ export function usePushRuntime(): void {
       return;
     }
     // The screens on the stack were the chapter just left's, and now read
-    // under the new one, so the target opens over the tabs, as the chapter
-    // page's own switch goes home (`frapp/chapter/switch-chapter.tsx`).
+    // under the new one, so the target opens over the tabs.
     const switched = chapterSwitch === "landed";
     // Minutes are read before they open (`tapMinutes`), the launch logo
     // still up on a cold start.

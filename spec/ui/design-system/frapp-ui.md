@@ -230,7 +230,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Frapp Intelligence's All threads and Recruitment's prospect rows carry it (#7900).
-- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Messages is drawn this way (#7834).
+- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
 - `look="ground"` is bare and runs the screen's width: the phone's channels ([#9142](https://github.com/frapplive/Frapp/issues/9142)). A channel is one quiet line, its symbol and its name, until something is new in it. Then its name is bold and white, the last thing said stands under it with who said it, and at the end are when and a dot, or a count where something addresses the member. Slack and Discord leave the last line out and Messages always has it; here it is there only while it is news. Unread only keeps the headings that have something new, shows only the people with something new over them, and ends with "Show all 12".
 
 ### Sortable
@@ -346,14 +346,14 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
 - The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
-- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next.
+- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### Note
 
 What waits on someone, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)).
 
-- What is yours to do is yellow, with a box to tick. What somebody else asks of you is a white slip with a paper clip, their face on it, and no box: it opens. One past its day is peach, its line in rust.
+- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip with a paper clip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
 - `strip` stands alone, `square` beside another, and `small` in web's sidebar, with no clip. Two or more lean a little, each its own way.
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 

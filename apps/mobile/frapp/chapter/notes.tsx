@@ -2,14 +2,16 @@ import { type ReactNode, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import {
   useCouncilAnswer,
+  needsYouBox,
   useNeedsYou,
+  useNeedsYouRetry,
   useNeedsYouState,
   useNeedsYouTicks,
   useNeedsYouWrites,
   type DrawnNeedsYou,
+  type NeedsYouBox,
   type NeedsYouRow,
 } from "@repo/hooks";
-import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
 import { Note } from "@repo/ui/phone/note";
@@ -94,7 +96,7 @@ export type NoteList = ReturnType<typeof useNotes>;
 
 /**
  * What needs the member (`useNeedsYou`, one rule with web), as notes: a task
- * and a due reminder have a box to tick, and what somebody else asks is a
+ * and a reminder have a box to tick, and what somebody else asks is a
  * white slip with a clip. A note opens its thing, a hold hides a card or
  * moves a reminder, and what a note opens in place is in `sheets`, drawn once
  * beside them.
@@ -103,6 +105,7 @@ export function useNotes(onOpenPath: (path: string) => void) {
   const { tasks, events, known } = useHomeReads();
   const list = useNeedsYou({ tasks, events });
   const reads = useNeedsYouState({ tasks });
+  const missing = useNeedsYouRetry({ tasks });
   const ticks = useNeedsYouTicks(list?.rows ?? NONE, sayTicked);
   const writes = useNeedsYouWrites(sayWrite);
   const council = useCouncilAnswer(sayWrite);
@@ -162,29 +165,6 @@ export function useNotes(onOpenPath: (path: string) => void) {
     ];
   };
 
-  /** What its box does, for one that has a box. */
-  const boxOf = ({ row, done }: DrawnNeedsYou, due: boolean): NoteBox | null => {
-    if (row.kind === "task" && row.tick && !held) {
-      return {
-        done,
-        label: done
-          ? TASK_VIEW_WORDS.untick(row.title)
-          : TASK_VIEW_WORDS.tick(row.title),
-        track: "Tick",
-        onPress: () => ticks.tick({ row, done }),
-      };
-    }
-    if (row.kind === "reminder" && due) {
-      return {
-        done: false,
-        label: CHANNELS_HOME_WORDS.doneWith(row.title),
-        track: "Reminder done",
-        onPress: () => writes.clear(row.messageId),
-      };
-    }
-    return null;
-  };
-
   const draw = (drawn: DrawnNeedsYou, lay: NoteLay, due: boolean) => {
     const { row } = drawn;
     const path = pathOf(row);
@@ -196,7 +176,12 @@ export function useNotes(onOpenPath: (path: string) => void) {
         line={row.detail}
         late={row.kind === "task" && row.late && !drawn.done}
         symbol={KIND[row.kind].symbol}
-        box={boxOf(drawn, due)}
+        box={needsYouBox(drawn, {
+          due,
+          held,
+          tick: ticks.tick,
+          clear: writes.clear,
+        })}
         lay={lay}
         menu={menuOf(row, due)}
         onPressIn={
@@ -218,6 +203,8 @@ export function useNotes(onOpenPath: (path: string) => void) {
   return {
     /** Whether the reads behind the notes are in. */
     state: known ? reads : ("coming" as const),
+    /** What to read again, where `state` is `missing`. */
+    missing,
     /** What waits now. */
     due: ticks.rows,
     /** Reminders still to come. */
@@ -251,13 +238,6 @@ type NoteAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
   onSelect: (note: View | null) => void;
 };
 
-type NoteBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
-
 /**
  * A note under a finger. Its box is a press of its own over the drawing,
  * beside the note's and not inside it, so a screen reader finds both.
@@ -280,7 +260,7 @@ export function PressedNote({
   late?: boolean;
   /** What it is, where there is no box. */
   symbol: SymbolName;
-  box?: NoteBox | null;
+  box?: NeedsYouBox | null;
   lay: NoteLay;
   /** Its menu. */
   menu?: readonly NoteAction[];

@@ -14,6 +14,7 @@ import {
   COUNCIL_INVITE_WORDS,
   COUNCIL_REQUEST_WORDS,
   EMPTY_PLACES,
+  ERROR_CARD_WORDS,
   NEW_ACTION_LABELS,
   PHOTOS_COPY,
   SHELL_WORDS,
@@ -32,6 +33,8 @@ const data = vi.hoisted(() => ({
   list: null as NeedsYouList | null,
   asked: vi.fn(),
   servesChapter: true,
+  state: "in" as "coming" | "in" | "missing",
+  retry: vi.fn(),
   held: false,
   setup: null as { title: string; list: { progress: string } } | null,
   look: { kind: "chapter", permissions: [] as string[] },
@@ -65,7 +68,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data.asked(options);
     return data.list;
   },
-  useNeedsYouState: () => "in",
+  useNeedsYouState: () => data.state,
+  useNeedsYouRetry: () => ({ retrying: false, retry: data.retry }),
   useNeedsYouWrites: () => ({
     hide: data.hide,
     clear: data.clear,
@@ -109,13 +113,15 @@ vi.mock("../council/council-notice", () => ({ CouncilNotice: () => null }));
 vi.mock("../shell/chapter-doors", async (original) => ({
   ...(await original<object>()),
   useChapterDoors: () => ({
-    places: ["directory", "resources", "photos", "recruitment"].map((place) => ({
-      key: place,
-      label: place,
-      symbol: "folder",
-      path: `/${place}`,
-      place,
-    })),
+    places: ["directory", "resources", "photos", "recruitment"].map(
+      (place) => ({
+        key: place,
+        label: place,
+        symbol: "folder",
+        path: `/${place}`,
+        place,
+      }),
+    ),
     settings: null,
   }),
 }));
@@ -235,6 +241,7 @@ beforeEach(() => {
   data.list = { rows: [], reminders: [] };
   data.servesChapter = true;
   data.held = false;
+  data.state = "in";
   data.setup = null;
   data.look = { kind: "chapter", permissions: [] };
   data.memberships = [];
@@ -254,6 +261,27 @@ describe("Needs you, the page of all of them", () => {
   it("says so with a picture when nothing waits", async () => {
     await draw();
     expect(said()).toContain(EMPTY_PLACES.needsYou.line);
+  });
+
+  it("says a read failed over what did load, and reads it again", async () => {
+    data.state = "missing";
+    await draw();
+    expect(said()).not.toContain(EMPTY_PLACES.needsYou.line);
+    expect(said()).toContain(CHANNELS_HOME_WORDS.needsYouFailed);
+    data.list = { rows: [rows.task], reminders: [] };
+    await draw();
+    expect(said()).toContain(rows.task.title);
+    await press(ERROR_CARD_WORDS.retry);
+    expect(data.retry).toHaveBeenCalled();
+  });
+
+  it("has First steps among them, as the tab counts it", async () => {
+    data.setup = { title: "First steps", list: { progress: "1 of 4 done" } };
+    data.list = { rows: [rows.task, rows.poll], reminders: [] };
+    await draw(<ChapterTab />);
+    expect(said()).toContain(CHAPTER_TAB_WORDS.seeAll(3));
+    await draw();
+    expect(said()).toContain("1 of 4 done");
   });
 
   it("opens a vote on bids, and offers no way to hide it (#7674)", async () => {
@@ -320,13 +348,12 @@ describe("Needs you, the page of all of them", () => {
     expect(find(TASK_VIEW_WORDS.tick(rows.task.title))).toEqual([]);
   });
 
-  it("keeps reminders to come under their own heading, with no box", async () => {
+  it("keeps reminders to come under their own heading, each with a box that takes it back", async () => {
     data.list = { rows: [], reminders: [rows.reminder] };
     await draw();
     expect(said()).toContain(CHANNELS_HOME_WORDS.remindersSet(1));
     expect(find(CHANNELS_HOME_WORDS.doneWith(rows.reminder.title))).toEqual([]);
-    await longPress(/^Send the venue/);
-    await press(CHANNELS_HOME_WORDS.clearReminder);
+    await press(CHANNELS_HOME_WORDS.clearReminderOf(rows.reminder.title));
     expect(data.clear).toHaveBeenCalledWith("m-2");
   });
 
@@ -442,7 +469,10 @@ describe("the Chapter tab", () => {
   it("switches chapters from its name, only for someone in several", async () => {
     await draw(<ChapterTab />);
     expect(find(SHELL_WORDS.switchChapter)).toEqual([]);
-    data.memberships = [membership("c1", "Northfield"), membership("c2", "Eastbrook")];
+    data.memberships = [
+      membership("c1", "Northfield"),
+      membership("c2", "Eastbrook"),
+    ];
     await draw(<ChapterTab />);
     await press(SHELL_WORDS.switchChapter);
     await press(/^Eastbrook/);

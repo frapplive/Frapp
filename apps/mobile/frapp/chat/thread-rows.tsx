@@ -93,11 +93,7 @@ function ThreadList({
   );
 }
 
-/**
- * One row under the row it belongs to, with the line curving into it: a
- * conversation's thread, and the member's own with Frapp Intelligence
- * (`shell/ask-rows.tsx`).
- */
+/** A thread under its conversation, with the line curving into it. */
 export function ElbowRow({
   title,
   label,

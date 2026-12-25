@@ -1,37 +1,36 @@
 import { StyleSheet, View } from "react-native";
 import { useShellLook } from "@repo/hooks/shell-look";
-import {
-  CHANNELS_HOME_WORDS,
-  CHAPTER_TAB_WORDS,
-  LOADING_WORDS,
-  SHELL_WORDS,
-} from "@repo/validation";
+import { CHANNELS_HOME_WORDS, LOADING_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
+import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Skeleton, SkeletonNotes } from "../ui/states";
-import { layOf, NoteGrid, useNotes } from "./notes";
+import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
+import { useFirstStepsNote } from "./first-steps";
+import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
 
 /**
  * Everything that needs the member (#9142), opened from the two notes on top
  * of the Chapter tab: all of them, soonest first, then the reminders still to
- * come.
+ * come. Where a read failed it says so over what did load.
  */
 export function NeedsScreen() {
   const open = useShellNav();
   const { access } = useShellLook();
   const notes = useNotes(open);
-  const { due, ahead, state } = notes;
+  const steps = useFirstStepsNote(open);
+  const { ahead, state } = notes;
+  const waiting = [
+    ...(steps.draw ? [steps.draw] : []),
+    ...notes.due.map((note) => (lay: NoteLay) => notes.drawDue(note, lay)),
+  ];
   return (
     <Screen
       bar={{
-        backTo:
-          access.kind === "council"
-            ? CHAPTER_TAB_WORDS.council
-            : SHELL_WORDS.chapter,
+        backTo: tabLabel("chapter", access.kind === "council"),
       }}
       refreshable
       header={
@@ -42,13 +41,21 @@ export function NeedsScreen() {
         <Skeleton label={LOADING_WORDS.page(CHANNELS_HOME_WORDS.needsYou)}>
           <SkeletonNotes />
         </Skeleton>
-      ) : due.length + ahead.length === 0 ? (
+      ) : state === "in" && waiting.length + ahead.length === 0 ? (
         <EmptyPlace place="needsYou" />
       ) : (
         <View style={styles.page}>
-          {due.length > 0 ? (
+          {state === "missing" ? (
+            <ErrorCard
+              title={CHANNELS_HOME_WORDS.needsYouFailed}
+              error={notes.missing.error}
+              retrying={notes.missing.retrying}
+              onRetry={notes.missing.retry}
+            />
+          ) : null}
+          {waiting.length > 0 ? (
             <NoteGrid>
-              {due.map((note, at) => notes.drawDue(note, layOf(at, due.length)))}
+              {waiting.map((draw, at) => draw(layOf(at, waiting.length)))}
             </NoteGrid>
           ) : null}
           {ahead.length > 0 ? (

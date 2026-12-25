@@ -22,6 +22,7 @@ import {
 } from "@repo/validation";
 import {
   dueTasks,
+  TASK_VIEW_WORDS,
   tickOf,
   useOwnOpenTaskRows,
   type DueTask,
@@ -467,6 +468,55 @@ export function useNeedsYouTicks(
   };
 }
 
+/** A note's box: whether it is ticked, what it is called, what it does. */
+export type NeedsYouBox = {
+  done: boolean;
+  label: string;
+  track: string;
+  onPress: () => void;
+};
+
+/**
+ * What a row's box does, for one that has a box: it ticks a task that asks
+ * for nothing more, unless changes are `held`, and is done with a reminder,
+ * or takes back one still to come (`due: false`).
+ */
+export function needsYouBox(
+  drawn: DrawnNeedsYou,
+  {
+    due,
+    held,
+    tick,
+    clear,
+  }: {
+    due: boolean;
+    held: boolean;
+    tick: (drawn: DrawnNeedsYou) => void;
+    clear: (messageId: string) => void;
+  },
+): NeedsYouBox | null {
+  const { row, done } = drawn;
+  if (row.kind === "task" && row.tick && !held)
+    return {
+      done,
+      label: done
+        ? TASK_VIEW_WORDS.untick(row.title)
+        : TASK_VIEW_WORDS.tick(row.title),
+      track: "Tick",
+      onPress: () => tick(drawn),
+    };
+  if (row.kind === "reminder")
+    return {
+      done: false,
+      label: due
+        ? CHANNELS_HOME_WORDS.doneWith(row.title)
+        : CHANNELS_HOME_WORDS.clearReminderOf(row.title),
+      track: due ? "Reminder done" : "Clear reminder",
+      onPress: () => clear(row.messageId),
+    };
+  return null;
+}
+
 /** `GET /v1/activity/needs-you`. One copy for every place that draws it. */
 export function useNeedsYouRead(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
@@ -535,6 +585,22 @@ export function useNeedsYouState({
   const read = useNeedsYouRead();
   const own = useOwnOpenTasks({ enabled: hasTasks });
   return readsState(hasTasks ? [read, own] : [read]);
+}
+
+/** Reads again what `useNeedsYou` is missing, once a read has failed. */
+export function useNeedsYouRetry({
+  tasks: hasTasks = true,
+}: { tasks?: boolean } = {}) {
+  const read = useNeedsYouRead();
+  const own = useOwnOpenTasks({ enabled: hasTasks });
+  const missing = (hasTasks ? [read, own] : [read]).filter(
+    ({ data }) => data === undefined,
+  );
+  return {
+    error: missing.find(({ error }) => error)?.error ?? undefined,
+    retrying: missing.some(({ isFetching }) => isFetching),
+    retry: () => missing.forEach(({ refetch }) => void refetch()),
+  };
 }
 
 /**

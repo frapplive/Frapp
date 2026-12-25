@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   failureLine,
+  needsYouBox,
   shownNeedsYou,
   SIDEBAR_SAVE_FAILED_LINE,
   useCouncilAnswer,
@@ -14,9 +15,9 @@ import {
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
   type DrawnNeedsYou,
+  type NeedsYouBox,
   type NeedsYouRow,
 } from "@repo/hooks";
-import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 import { useShellLook } from "@repo/hooks/shell-look";
 import {
@@ -86,8 +87,8 @@ const NOTES_CLASS = "fr:flex fr:flex-col fr:gap-1.5 fr:py-1";
  * a council's invite or a chapter's request to answer, the vote on bids
  * waiting on them, what the chapter's plan needs from an officer and their
  * reminders, soonest first (`useNeedsYou`), three until Show more, each a
- * note. A task and a due reminder have a box to tick, and a right click hides
- * a card or moves a reminder.
+ * note. A task and a reminder have a box to tick, and a right click hides a
+ * card or moves a reminder.
  */
 export function NeedsYou() {
   const router = useRouter();
@@ -120,7 +121,9 @@ export function NeedsYou() {
       <CouncilAnswerDialog answer={council} />
     </>
   );
-  if (!list) {
+  const reminders = list?.reminders ?? NONE;
+  // One just ticked stays a moment, though nothing else waits.
+  if (ticks.rows.length + reminders.length === 0) {
     return (
       <>
         <HomePlace part="needs-you" state={state}>
@@ -211,39 +214,18 @@ export function NeedsYou() {
     ];
   };
 
-  /** What its box does, for one that has a box. */
-  const boxOf = (
-    { row, done }: DrawnNeedsYou,
-    due: boolean,
-  ): NoteBox | null => {
-    if (row.kind === "task" && row.tick && !held) {
-      return {
-        done,
-        label: done
-          ? TASK_VIEW_WORDS.untick(row.title)
-          : TASK_VIEW_WORDS.tick(row.title),
-        track: "Tick",
-        onPress: () => ticks.tick({ row, done }),
-      };
-    }
-    if (row.kind === "reminder" && due) {
-      return {
-        done: false,
-        label: CHANNELS_HOME_WORDS.doneWith(row.title),
-        track: "Reminder done",
-        onPress: () => writes.clear(row.messageId),
-      };
-    }
-    return null;
-  };
-
   const draw = (drawn: DrawnNeedsYou, due: boolean) => {
     const { row } = drawn;
     return (
       <PressedNote
         key={row.key}
         row={row}
-        box={boxOf(drawn, due)}
+        box={needsYouBox(drawn, {
+          due,
+          held,
+          tick: ticks.tick,
+          clear: writes.clear,
+        })}
         menu={menuOf(row, due)}
         address={addressOf(row)}
         onOpen={
@@ -261,7 +243,7 @@ export function NeedsYou() {
           <ListHeading
             {...pressAttributes("Needs you heading")}
             title={CHANNELS_HOME_WORDS.needsYou}
-            count={list.rows.length}
+            count={list?.rows.length ?? 0}
             collapsed={folded}
             onClick={() =>
               fold.mutate({ sectionKey: "needs-you", collapsed: !folded })
@@ -285,7 +267,7 @@ export function NeedsYou() {
                     : CHANNELS_HOME_WORDS.showMore(more)}
                 </QuietLine>
               ) : null}
-              {list.reminders.length > 0 ? (
+              {reminders.length > 0 ? (
                 <QuietLine
                   track="Needs you reminders set"
                   icon={S.remind}
@@ -293,14 +275,12 @@ export function NeedsYou() {
                   onClick={() => setAhead(!ahead)}
                   className="fr:px-3"
                 >
-                  {CHANNELS_HOME_WORDS.remindersSet(list.reminders.length)}
+                  {CHANNELS_HOME_WORDS.remindersSet(reminders.length)}
                 </QuietLine>
               ) : null}
               {ahead ? (
                 <div className={NOTES_CLASS}>
-                  {list.reminders.map((row) =>
-                    draw({ row, done: false }, false),
-                  )}
+                  {reminders.map((row) => draw({ row, done: false }, false))}
                 </div>
               ) : null}
             </>
@@ -311,13 +291,6 @@ export function NeedsYou() {
     </>
   );
 }
-
-type NoteBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
 
 /**
  * A note under the pointer. Its box is a button of its own over the drawing,
@@ -331,7 +304,7 @@ function PressedNote({
   onOpen,
 }: {
   row: NeedsYouRow;
-  box: NoteBox | null;
+  box: NeedsYouBox | null;
   menu: readonly MenuEntry[];
   /** Where `onOpen` goes, when it goes somewhere. */
   address: string | null;

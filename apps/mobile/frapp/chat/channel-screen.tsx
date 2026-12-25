@@ -62,6 +62,7 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -97,7 +98,7 @@ import {
   taskPath,
   threadPath,
   TAB_KEYS,
-  TABS,
+  tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
@@ -320,6 +321,7 @@ export function ChannelScreen({
 function useBackTo(): string | undefined {
   const navigation = useContext(NavigationContext);
   const route = useContext(NavigationRouteContext);
+  const council = useShellLook().access.kind === "council";
   const fromKind = SHELL_WORDS.chat;
   if (!navigation || !route) return fromKind;
   const state = navigation.getState() as
@@ -329,7 +331,7 @@ function useBackTo(): string | undefined {
   if (below === "messages") return MESSAGES_PAGE_WORDS.title;
   // The tabs' route names are their keys in `places.ts`.
   const tab = TAB_KEYS.find((key) => key === below);
-  return tab && TABS[tab].label;
+  return tab && tabLabel(tab, council);
 }
 
 function Conversation({

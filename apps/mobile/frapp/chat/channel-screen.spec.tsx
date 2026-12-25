@@ -116,6 +116,9 @@ const state = vi.hoisted(() => ({
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ access: { kind: "chapter" } }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "member-a" }),
 }));

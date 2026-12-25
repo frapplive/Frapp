@@ -10,11 +10,7 @@ import {
 import { useWarmPlace } from "@repo/hooks/place-reads";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts } from "@repo/hooks/tab-counts";
-import {
-  BAR_WORDS,
-  CHAPTER_TAB_WORDS,
-  TAB_COUNT_WORDS,
-} from "@repo/validation";
+import { BAR_WORDS, TAB_COUNT_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { size } from "@repo/theme/phone";
 import { useMayAsk } from "../ask/ask-access";
@@ -24,7 +20,7 @@ import { BAR_TALL } from "../ui/bar-foot";
 import type { DrawnBar } from "../ui/bar-host";
 import { Face } from "../ui/face";
 import { useUi } from "../ui/provider";
-import { isTabPath, TAB_KEYS, TABS, type TabKey } from "./places";
+import { isTabPath, TAB_KEYS, tabLabel, TABS, type TabKey } from "./places";
 import { ShellPanel } from "./shell-panel";
 import { useHomeReads } from "./use-home-reads";
 import { useBarNav } from "./use-shell-nav";
@@ -107,10 +103,7 @@ export function ShellBar({
     return place === null || places.includes(place);
   }).map((key) => ({
     key,
-    label:
-      key === "chapter" && access.kind === "council"
-        ? CHAPTER_TAB_WORDS.council
-        : TABS[key].label,
+    label: tabLabel(key, access.kind === "council"),
     symbol: TABS[key].symbol,
     count: counts[key],
     glyph:

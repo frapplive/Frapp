@@ -42,8 +42,7 @@ const GroupLook = createContext<GroupLookName>("pane");
  *
  * `bare` drops the surface: the rows sit on the screen's own background,
  * unruled, each pressed or current row filling a rounded patch of its own,
- * as the boards draw the Chat tab's channels and Messages (R6Phones' `.ch`,
- * #7834). The rows keep the inset a pane gives them, so their words line up
+ * (R6Phones' `.ch`, #7834). The rows keep the inset a pane gives them, so their words line up
  * with the section headings either way.
  *
  * `ground` is `bare` with no inset of its own: each row starts on the screen's
