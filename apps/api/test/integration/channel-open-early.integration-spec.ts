@@ -19,6 +19,11 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { ChatChannelOpenService } from '../../src/application/services/chat-channel-open.service';
+import {
+  IMPORTANT_PAGE_SIZE,
+  IMPORTANT_WINDOW_DAYS,
+  importantSince,
+} from '../../src/domain/constants/chat';
 import { configureApp } from '../../src/bootstrap';
 import {
   CHANNEL_OPEN_PAGE_LIMIT,
@@ -29,6 +34,7 @@ import type { CoveredRows } from '../../src/infrastructure/supabase/request-read
 import { SupabaseChapterGroupRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter-group.repository';
 import { SupabaseChapterRepository } from '../../src/infrastructure/supabase/repositories/supabase-chapter.repository';
 import { SupabaseChatChannelRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-channel.repository';
+import { SupabaseChatImportantSeenRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-important-seen.repository';
 import { SupabaseChatLinkPreviewRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-link-preview.repository';
 import { SupabaseChatMemberBlockRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-member-block.repository';
 import { SupabaseChatMessageActionRepository } from '../../src/infrastructure/supabase/repositories/supabase-chat-message-action.repository';
@@ -80,7 +86,16 @@ describeIntegration('Opening a channel from its early read', () => {
   const at = (seconds: number) =>
     new Date(Date.UTC(2026, 0, 1) + seconds * 1000).toISOString();
 
+  /** The one Important message the viewer's strip counts, past the page. */
+  const unseenImportant = randomUUID();
+
   const seedMessages = async () => {
+    const flagged = (daysAgo: number, extra: object = {}) => ({
+      flag: 'important',
+      flagged_by: officer.id,
+      flagged_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+      ...extra,
+    });
     const message = (n: number, extra: object = {}) => ({
       id: randomUUID(),
       channel_id: open,
@@ -118,6 +133,19 @@ describeIntegration('Opening a channel from its early read', () => {
       message(-2, { id: channelLine }),
       message(-1, { id: chapterLine, is_deleted: true }),
     ];
+    // Older than the page, so only the strip's own read finds them.
+    const seen = message(-3, flagged(2));
+    const important = [
+      message(-4, { id: unseenImportant, ...flagged(1) }),
+      seen,
+      message(-5, { sender_id: blocked.id, ...flagged(3) }),
+      message(-6, { sender_id: viewer.id, ...flagged(4) }),
+      message(-7, flagged(5, { flagged_by: viewer.id })),
+      message(-8, flagged(IMPORTANT_WINDOW_DAYS + 1)),
+      message(-9, flagged(1, { is_deleted: true })),
+      message(-10, flagged(1, { thread_root_id: files.id })),
+      message(-11, flagged(1, { flag: 'fyi' })),
+    ];
     await seed('chat_messages', [
       ...plain,
       files,
@@ -127,6 +155,15 @@ describeIntegration('Opening a channel from its early read', () => {
       imported,
       reply,
       ...lines,
+      ...important,
+    ]);
+    await seed('chat_message_important_seen', [
+      { user_id: viewer.id, message_id: seen.id, chapter_id: chapterId },
+      {
+        user_id: officer.id,
+        message_id: unseenImportant,
+        chapter_id: chapterId,
+      },
     ]);
     const file = (messageId: string, n: number) => ({
       message_id: messageId,
@@ -353,6 +390,13 @@ describeIntegration('Opening a channel from its early read', () => {
       supabase,
     ).findDisplayIdentitiesByIds(rosterIds);
 
+    const important = await messages.findImportantInChannel(
+      open,
+      importantSince(new Date()),
+      { offset: 0, limit: IMPORTANT_PAGE_SIZE },
+    );
+    const importantIds = important.map((message) => message.id);
+
     const separately: [string, unknown][] = [
       [
         sharedReadKeys.channel(chapterId, open),
@@ -396,6 +440,18 @@ describeIntegration('Opening a channel from its early read', () => {
       [
         sharedReadKeys.message(chapterLine),
         await messages.findById(chapterLine),
+      ],
+      [sharedReadKeys.importantMessages(open, IMPORTANT_PAGE_SIZE), important],
+      [
+        sharedReadKeys.importantSeen(chapterId, viewer.id),
+        {
+          ids: importantIds,
+          rows: [
+            ...(await new SupabaseChatImportantSeenRepository(
+              supabase,
+            ).findSeenMessageIds(chapterId, viewer.id, importantIds)),
+          ].map((message_id) => ({ message_id })),
+        },
       ],
       [
         sharedReadKeys.messageActions,
@@ -515,6 +571,37 @@ describeIntegration('Opening a channel from its early read', () => {
     expect(
       photos?.map((photo) => byId.get(photo.chat_attachment_id as string)),
     ).toEqual(sent);
+  });
+
+  it('answers the Important strip as its own route does (#8804)', async () => {
+    const get = async (part: 'open' | 'important') => {
+      const response = await request(app.getHttpServer())
+        .get(`/v1/channels/${open}/${part}`)
+        .set('Authorization', `Bearer ${viewer.token}`)
+        .set('x-chapter-id', chapterId);
+      expect(response.status).toBe(200);
+      return response.body as Record<string, unknown>;
+    };
+    const strip = await get('important');
+    expect(strip).toMatchObject({
+      messages: [{ id: unseenImportant }],
+      total: 1,
+    });
+    expect((await get('open')).important).toEqual(strip);
+  });
+
+  it('answers the API from before the strip, which names four arguments', async () => {
+    const { data, error } = await supabase.rpc('read_channel_open', {
+      p_auth_id: viewer.authId,
+      p_chapter_id: chapterId,
+      p_channel_id: open,
+      p_limit: CHANNEL_OPEN_PAGE_LIMIT,
+    } as never);
+    if (error) throw error;
+    expect(data).toMatchObject({ important: [], important_seen: [] });
+    expect((data as { messages: object[] }).messages).toHaveLength(
+      CHANNEL_OPEN_PAGE_LIMIT,
+    );
   });
 
   it('brings nothing for a caller outside the chapter, or a bad id', async () => {

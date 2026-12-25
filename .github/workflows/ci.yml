@@ -108,9 +108,6 @@ jobs:
       # on a PR the failure fails `changes` instead, and on a push the steps skip
       # and the jobs' push arm runs them anyway.
       pglite: ${{ steps.filter.outputs.pglite == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
-      # The developer console, its machine script (#6610) and its unit tests, a
-      # step of the required `lint-and-typecheck` (#8636).
-      console: ${{ steps.filter.outputs.console == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
       # The audit runs only when the lockfile, a manifest or the gate itself
       # changed (#6571); past GitHub's 3000-file list it runs anyway.
       deps: ${{ steps.filter.outputs.deps == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
@@ -194,28 +191,6 @@ jobs:
               - '.github/workflows/ci.yml'
               - 'package.json'
               # The job installs through node-setup.
-              - '.github/actions/**'
-            # What the console's machine check and its unit tests run: the app,
-            # the machine's files and the publishing code it builds releases
-            # with (what the app reads outside itself is pinned by
-            # app-filter-coverage.test.mjs).
-            console:
-              - 'apps/console/**'
-              # members.spec.ts holds the columns it reads against these.
-              - 'lake/answers/**'
-              - 'packages/typescript-config/**'
-              - 'packages/theme/fonts/**'
-              - 'scripts/gcp/console/**'
-              - 'scripts/gcp/console-machine.sh'
-              - 'scripts/ci/console-machine-check.sh'
-              - 'scripts/ci/start-postgres.sh'
-              - 'scripts/ci/pull-image.sh'
-              - 'scripts/ci/console-publish.mjs'
-              - 'scripts/ci/desktop-publish.mjs'
-              - 'scripts/ci/lib/**'
-              - '.github/environments.json'
-              - 'package-lock.json'
-              - '.github/workflows/ci.yml'
               - '.github/actions/**'
             # What the dependency audit reads (#6571): a new advisory against an
             # untouched lockfile is not the PR's, and the daily watch
@@ -322,7 +297,6 @@ jobs:
               - '!spec/**'
               - '!.claude/**'
               - '!.github/**'
-              - '!apps/console/**'
               - '!apps/desktop/**'
               - '!packages/validation/release-notes/**'
               - '!packages/validation/src/release-notes.ts'
@@ -358,6 +332,7 @@ jobs:
               - '!packages/chat-core/**'
               - '!packages/hooks/**'
               - '!packages/theme/**'
+              - '!packages/ui/**'
             outside_docs:
               - '**'
               - '!docs/**'
@@ -509,21 +484,11 @@ jobs:
       - name: Desktop shell tests
         run: npm run test -w apps/desktop
 
-      # The shell's real build for both apps: tsc with emit, then the
-      # esbuild bundle that bakes in the variant. check-types runs tsc with
-      # --noEmit and can't see either; packaging stays in desktop-build.yml.
-      - name: Desktop shell builds (Frapp and Frapp Staging)
-        run: |
-          npm run build -w apps/desktop
-          npm run build:staging -w apps/desktop
-
-      # The developer console (#6610): sign-in, the allowlist on every route,
-      # sessions and the audit log, against an in-process Postgres. The longest
-      # step here (4.5 minutes), and nothing outside the `console` filter reaches
-      # it: the console imports nothing from the member apps (#8636).
-      - name: Console tests
-        if: github.event_name == 'push' || needs.changes.outputs.console == 'true'
-        run: npm run test -w frapp-console
+      # The shell's real build: tsc with emit, then the esbuild bundle.
+      # check-types runs tsc with --noEmit and can't see either; packaging
+      # stays in desktop-build.yml.
+      - name: Desktop shell build
+        run: npm run build -w apps/desktop
 
       # Consumed by API, web and mobile; had no suite until #687.
       - name: Shared validation package tests
@@ -554,6 +519,10 @@ jobs:
       # Compares every token value with spec/ui/design-system/foundations.md (#1144).
       - name: Theme package tests
         run: npm run test -w @repo/theme
+
+      # The components both apps draw: each look on web and the phone, every state, and the generated CSS.
+      - name: Shared component package tests
+        run: npm run test -w @repo/ui
 
       # The house web and the phone sign in at: where you stand, the walk between, and what a slow phone gets.
       - name: House drawing package tests
@@ -1152,47 +1121,6 @@ jobs:
       - name: Change-ping contract against the applied migrations
         working-directory: apps/web
         run: npx vitest run lib/realtime/change-topics.spec.ts
-
-      # A service container's log used to print at the end of the job; this one's doesn't.
-      - name: Postgres log (on failure)
-        if: failure()
-        run: docker logs postgres 2>&1 | tail -200 || true
-
-  # ── The console's machine script, for real (#6610) ──────────────────────
-  # scripts/gcp/console-machine.sh on a clean Ubuntu 24.04, which is what the
-  # console's machine runs: systemd, Caddy and the updater as installed, a
-  # second run that changes nothing, a broken release rolled back by the
-  # machine itself, and the agent door closed to an unlisted address
-  # (scripts/ci/console-machine-check.sh). Pinned to 24.04, not `latest`: the
-  # script is written for that release and refuses another.
-  console-machine:
-    needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.console == 'true') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    # The console's database (started by the first steps). The real one is its
-    # Supabase project; the server needs only Postgres.
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      # Started by a step, not `services:`, so its image comes from mirror.gcr.io first and
-      # Docker Hub second (#8127): a service container's pull has one source and only a few
-      # seconds of retry, and on 2026-12-16 Docker Hub's refusals failed this job.
-      - name: Start Postgres (mirror first, Docker Hub second)
-        run: bash scripts/ci/start-postgres.sh
-
-      - name: Setup Node and install dependencies
-        uses: ./.github/actions/node-setup
-        with:
-          install: ci
-
-      - name: Blank machine to serving console, twice, with a rollback
-        run: bash scripts/ci/console-machine-check.sh
 
       # A service container's log used to print at the end of the job; this one's doesn't.
       - name: Postgres log (on failure)

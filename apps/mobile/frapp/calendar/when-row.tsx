@@ -7,7 +7,7 @@ import {
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { DateField, formatTimeLabel, TimeField } from "../ui/date-field";
 import { useAccent } from "../ui/provider";
 import { LinkButton } from "../ui/section-header";

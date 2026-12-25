@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useStarted } from "../root/use-started";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { FrappRoot } from "../root/frapp-root";
 
@@ -20,6 +21,8 @@ import { FrappRoot } from "../root/frapp-root";
  * first name, last initial and office; never a member's full name.
  */
 export function StandaloneGate({ children }: { children: ReactNode }) {
+  // Here, not only in the root below: the session can take its time.
+  useStarted();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;

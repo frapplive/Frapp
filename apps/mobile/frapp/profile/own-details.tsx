@@ -25,7 +25,7 @@ import {
   ownCustomFieldRule,
   PHONE_MAX_LENGTH,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";

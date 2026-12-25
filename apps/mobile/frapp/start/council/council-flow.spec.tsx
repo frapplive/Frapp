@@ -55,7 +55,7 @@ import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { landingThenPath } from "../../shell/land-in-app";
 import { HOME_PATH, SHELL_PATHS } from "../../shell/places";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { FrappUi } from "../../ui/provider";
 import { CouncilFlow } from "./council-flow";
 

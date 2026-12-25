@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { color, eventTypeColor, radius, size, space, text } from "../theme";
+import {
+  color,
+  eventTypeColor,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";

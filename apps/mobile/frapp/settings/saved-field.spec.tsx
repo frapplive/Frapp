@@ -12,7 +12,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { SavedField } from "@/frapp/settings/saved-field";
-import { size } from "@/frapp/theme";
+import { size } from "@repo/theme/phone";
 import { EdgeTaken } from "@/frapp/ui/edge";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";

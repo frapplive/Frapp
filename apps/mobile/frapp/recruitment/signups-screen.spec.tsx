@@ -52,7 +52,7 @@ import { Platform, Share } from "react-native";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
-import { STATUS_WORDS } from "@repo/validation";
+import { STATUS_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { SignupsScreen } from "@/frapp/recruitment/signups-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -268,7 +268,7 @@ describe("Recruitment's code at the table on the phone", () => {
       data: { candidates: [prospect("c3", "Cara Mendes", at(-1, 18, 0))] },
     };
     await draw();
-    expect(text()).toContain(WORDS.noneToday);
+    expect(text()).toContain(EMPTY_PLACES.signups.line);
   });
 
   it("says the form can't load, with a retry", async () => {

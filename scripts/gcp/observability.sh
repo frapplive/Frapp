@@ -6,9 +6,8 @@
 # out, or the API host not answering at all.
 #
 # Run it in Cloud Shell, signed in as an owner of the frapp.live organization,
-# after scripts/gcp/load-balancer.sh, once per project:
+# after scripts/gcp/load-balancer.sh:
 #
-#   bash scripts/gcp/observability.sh staging <nonprod-project-id> <alert-email>
 #   bash scripts/gcp/observability.sh production <prod-project-id> <alert-email>
 #
 # The email is an argument, not a constant here, because the repository is
@@ -46,7 +45,7 @@ ERROR_LOG_THRESHOLD=20
 RUNBOOK="https://github.com/frapplive/frapp-internal/blob/main/services/api-logs.mdx"
 
 usage() {
-  echo "usage: bash scripts/gcp/observability.sh <staging|production> <project-id> <alert-email>" >&2
+  echo "usage: bash scripts/gcp/observability.sh production <project-id> <alert-email>" >&2
   exit 2
 }
 
@@ -55,7 +54,6 @@ ENVIRONMENT="$1"
 PROJECT_ID="$2"
 ALERT_EMAIL="$3"
 case "$ENVIRONMENT" in
-  staging) REGION="$GCP_STAGING_REGION"; HOST="$GCP_STAGING_HOST"; LABEL="staging" ;;
   production) REGION="$GCP_PRODUCTION_REGION"; HOST="$GCP_PRODUCTION_HOST"; LABEL="production" ;;
   *) usage ;;
 esac

@@ -16,14 +16,16 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { notificationPath, screensOf } from "./notification-path";
@@ -242,20 +244,13 @@ export function NotificationsScreen() {
           </Skeleton>
         )
       ) : list.nothingYet ? (
-        <View style={styles.nothing}>
-          <Text style={styles.nothingTitle}>
-            {NOTIFICATIONS_WORDS.nothingYet}
-          </Text>
-          <Text style={styles.nothingLine}>
-            {NOTIFICATIONS_WORDS.nothingYetLine}
-          </Text>
-        </View>
+        <EmptyPlace place="notifications" />
       ) : list.nothingShown ? (
-        <EmptyLine
+        <EmptyPlace
+          place="notifications"
           line={NOTIFICATIONS_WORDS.nothingUnread}
-          action={
-            <LinkButton
-              size="meta"
+          also={
+            <Button
               label={NOTIFICATIONS_WORDS.showAll}
               onPress={() => setFilter("all")}
             />
@@ -282,12 +277,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.mainButton,
   },
   when: { ...text("small"), color: color.textFaint },
-  nothing: {
-    alignItems: "center",
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[8],
-  },
-  nothingTitle: { ...text("body", "semibold"), color: color.text },
-  nothingLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

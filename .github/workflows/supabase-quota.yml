@@ -1,15 +1,15 @@
 name: Supabase quota watch
 
-# Daily read of the Supabase organization's quotas: each project's disk, and
-# the organization's Storage size. At 70% of a quota, or when a figure can't be
+# Daily read of the Supabase organization's quotas: production's disk, and the
+# organization's Storage size. At 70% of a quota, or when a figure can't be
 # read, it raises one `incident` alert, and it closes the alert on a run that
 # read everything under the threshold (#2531).
 #
 # Why page early: the spend cap is on, so neither quota is billed past its
-# limit. Past the Storage quota Supabase restricts BOTH projects, production
-# included, after a grace period, and its own email arrives only once the quota
-# is already exceeded. A project whose disk fills goes read-only on its own,
-# with no grace period. Quotas, spend cap and the reasons:
+# limit. Past the Storage quota Supabase restricts production after a grace
+# period, and its own email arrives only once the quota is already exceeded. A
+# project whose disk fills goes read-only on its own, with no grace period.
+# Quotas, spend cap and the reasons:
 # frapp-internal/services/supabase-projects.mdx § Plan and quotas. Egress and
 # Realtime peak connections have no API, so only the organization's Usage page
 # shows them.
@@ -20,14 +20,13 @@ name: Supabase quota watch
 # scheduled run, at the default 70%, closes it. The input can only lower the
 # threshold.
 #
-# ── Two injections, one token each ──────────────────────────────────────────
-# Each Infisical environment's SUPABASE_ACCESS_TOKEN is a read-only token for
-# its own project (#2583), so the job injects both and keeps each under its own
-# name, as migration-snapshot.yml does. Project refs come from
-# .github/environments.json. A missing token is not an error here: the script
-# reports that project as unreadable and raises the alert, which a failed step
-# could not. A missing Infisical credential still fails the injection step and
-# reds the run with no alert, as it does for check-migration-drift.yml.
+# ── The token ───────────────────────────────────────────────────────────────
+# `prod`'s SUPABASE_ACCESS_TOKEN is a read-only token for its own project
+# (#2583). The project ref comes from .github/environments.json. A missing token
+# is not an error here: the script reports the project as unreadable and raises
+# the alert, which a failed step could not. A missing Infisical credential still
+# fails the injection step and reds the run with no alert, as it does for
+# check-migration-drift.yml.
 #
 # Semantics live in scripts/ci/supabase-quota.mjs.
 # Unit tests: scripts/ci/__tests__/supabase-quota.test.mjs
@@ -82,23 +81,7 @@ jobs:
         with:
           install: none
 
-      # Only SUPABASE_ACCESS_TOKEN is read from each; project refs come from
-      # .github/environments.json.
-      - name: Inject staging secrets from Infisical
-        uses: ./.github/actions/infisical-secrets
-        with:
-          env-slug: "staging"
-          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
-          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
-
-      - name: Keep the staging token
-        run: |
-          echo "SUPABASE_ACCESS_TOKEN_STAGING=$SUPABASE_ACCESS_TOKEN" >> "$GITHUB_ENV"
-          # An injection exports only the keys its environment has, so without
-          # this a token missing from `prod` would keep staging's value and be
-          # read as production's.
-          echo "SUPABASE_ACCESS_TOKEN=" >> "$GITHUB_ENV"
-
+      # Only SUPABASE_ACCESS_TOKEN is read from it.
       # NOTE: the Infisical slug for production is `prod`, not `production`.
       - name: Inject production secrets from Infisical
         uses: ./.github/actions/infisical-secrets

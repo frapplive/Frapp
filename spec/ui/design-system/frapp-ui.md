@@ -12,7 +12,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
@@ -161,7 +161,7 @@ A page's actions live here and never on a row of their own under it.
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
 At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
-On the phone, a page whose worded button and symbols leave no room for its name sets the name on its own line under them, over the views, always, so nothing moves when a symbol comes or goes (`titleBelow`; Recruitment, the chapter's and the council's; Paul, 2026-12-24, [#8866](https://github.com/frapplive/Frapp/issues/8866)).
+On the phone, a page whose worded button and symbols leave no room for its name sets the name on its own line under them, over the views, always, so nothing moves when a symbol comes or goes (`titleBelow`; Recruitment, the chapter's and the council's: Paul, 2026-12-24; Resources and New minutes; [#8866](https://github.com/frapplive/Frapp/issues/8866)).
 
 ### SectionHeader
 
@@ -346,12 +346,12 @@ Today's number sits on the chapter's colour. The phone draws `MonthDots` instead
 ### MessageCard
 
 A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
-`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
+`ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
 Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task, Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
-Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+Web and the phone draw the same frame from one look, and the same lines and words inside it (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ## Choosing
 
@@ -469,7 +469,7 @@ An event's name, when, where and details change on its page, where they are read
 - An error shows on leaving the field or on submit, never while typing.
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
-- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
+- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
 - A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
@@ -487,7 +487,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
-- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
+- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
@@ -536,15 +536,29 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 ## States
 
+### EmptyPlace
+
+A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088).
+
+- Its picture is a small night scene with the missing thing outlined in gold. The outline holds a + for someone who can add it, and pressing the picture does what the button does.
+- Someone who can't add gets the picture and the line, with no button and no +.
+- Pictures, lines and buttons are one table for both apps, `EMPTY_PLACES` ([`empty-places.ts`](../../../packages/validation/src/empty-places.ts)); the drawings are `EMPTY_ART` in `@repo/theme/empty-art`. A new place is a new entry, never a one-off in a screen. How its line reads: [`writing.md` § Empty state pattern](writing.md#4-empty-state-pattern).
+- An entry marked `row` is one row of a settings list or a section, inside a `Group`. Every other entry fills its page.
+- The header's white button steps aside while the page shows its own, and comes back with the first item. On web it leaves its room behind, so the views beside it don't slide as the page loads, except in a tight header, where the title takes it. A phone header's round + stays.
+- A search or a filter on a page that matched nothing is `NothingFound`: the flashlight, what was typed, and the way back.
+- The missing piece drops in the first time a picture is seen, then holds still, and never moves with reduced motion.
+
 ### EmptyLine
 
-One muted line where the rows would be, with at most one link after it.
-A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card.
-Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day opened in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons for whoever may make one.
+One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
+
+- something gone, off, offline, or not this person's to open;
+- a picker, a menu or a dialog with nothing to pick;
+- one quiet section of a page that has other things on it.
 
 ### ErrorCard
 
-The only state that is a card.
+The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 

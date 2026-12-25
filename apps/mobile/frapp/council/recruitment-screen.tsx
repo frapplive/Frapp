@@ -21,10 +21,11 @@ import {
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button, NewButton } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
@@ -97,6 +98,20 @@ export function CouncilRecruitmentScreen() {
     );
   }
 
+  // Nobody on it yet: a new council's first season is made from here.
+  const nobodyYet = (
+    <EmptyPlace
+      place="councilRecruitment"
+      onAdd={manage && season === null ? () => setEditing("new") : undefined}
+    />
+  );
+  const nothingFound = (line: string) => (
+    <NothingFound
+      query={page.query}
+      line={line}
+      onClear={page.query.trim() ? () => page.setQuery("") : undefined}
+    />
+  );
   let body;
   if (page.known && !page.allowed) {
     body = (
@@ -126,9 +141,13 @@ export function CouncilRecruitmentScreen() {
     );
   } else if (view === "candidates") {
     body = !people ? (
-      <EmptyLine line={ended ? WORDS.noneSignedUp : WORDS.noneYet} />
+      ended ? (
+        <EmptyLine line={WORDS.noneSignedUp} />
+      ) : (
+        nobodyYet
+      )
     ) : page.shown.length === 0 ? (
-      <EmptyLine line={WORDS.noMatch} />
+      nothingFound(WORDS.noMatch)
     ) : (
       <CandidateRows
         candidates={page.shown.slice(0, rows.drawn)}
@@ -139,9 +158,13 @@ export function CouncilRecruitmentScreen() {
   } else {
     body =
       data.chapters.length === 0 ? (
-        <EmptyLine line={season ? WORDS.noChapters : WORDS.noSeason} />
+        season ? (
+          <EmptyPlace place="chapters" />
+        ) : (
+          nobodyYet
+        )
       ) : page.shownChapters.length === 0 ? (
-        <EmptyLine line={WORDS.noChapterMatch} />
+        nothingFound(WORDS.noChapterMatch)
       ) : (
         <ChapterRows
           chapters={page.shownChapters}

@@ -9,10 +9,11 @@ import { Crest } from "./crest";
 import { Glyph } from "./glyph";
 import { PageLink, RecordedLink } from "./recorded-link";
 import styles from "./site-header.module.css";
-import { StartLink } from "./start-link";
+import { StartLink, type Starts } from "./start-link";
 
 const PAGES = [
   { name: "Pricing", href: ROUTES.pricing, cta: "see-pricing" },
+  { name: "Councils", href: ROUTES.councils, cta: "see-councils" },
   { name: "Compare", href: ROUTES.compare, cta: "see-compare" },
 ] as const;
 
@@ -119,10 +120,12 @@ function NavMenu({
  */
 export function SiteHeader({
   loginUrl,
+  starts,
   startUrl,
   mark,
 }: {
   loginUrl: string;
+  starts: Starts;
   startUrl: string;
   mark?: React.ReactNode;
 }) {
@@ -194,11 +197,13 @@ export function SiteHeader({
           {pages()}
           {signIn()}
         </NavMenu>
-        <StartLink href={startUrl} surface="header" small>
-          <span>
-            Set up<span className={styles.startRest}> your chapter</span>
-          </span>
-        </StartLink>
+        <StartLink
+          starts={starts}
+          href={startUrl}
+          surface="header"
+          small
+          restClassName={styles.startRest}
+        />
       </nav>
     </header>
   );

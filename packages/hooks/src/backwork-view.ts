@@ -63,11 +63,6 @@ export const BACKWORK_WORDS = {
   bestMatchFirst: "Best match first",
   loading: "Loading Backwork",
   cantLoad: "Backwork didn't load",
-  noFiles: "No backwork yet",
-  /** Who may upload is told what goes here; anyone else, who puts it here. */
-  noFilesUploader:
-    "Old exams, quizzes, notes and keys go here.",
-  noFilesMember: "Members who upload put old exams, quizzes and notes here.",
   noMatch: "No files match",
   clearAll: "Clear search and filters",
   /** The zip (§ Browsing and Search, "Zip download, capped"). */

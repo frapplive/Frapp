@@ -1,6 +1,6 @@
 import Svg, { Path } from "react-native-svg";
 import { BRAND_MARKS, type BrandMarkName } from "@repo/hooks";
-import { color, size } from "../theme";
+import { color, size } from "@repo/theme/phone";
 
 /**
  * An outside account's mark (Google, Apple, Discord) on the phone: the

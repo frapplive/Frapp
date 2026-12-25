@@ -69,7 +69,7 @@ export function isProductionSupabaseUrl(supabaseUrl: string): boolean {
 
 /**
  * Production invite/join/CTAs must land on `app.frapp.live`. `https:` alone
- * still allows `https://app.staging.frapp.live`. Call only after the caller
+ * still allows any other host. Call only after the caller
  * knows this process is production (production Supabase, `VERCEL_ENV`, or
  * `EAS_BUILD_PROFILE=production`). Error interpolates `protocol` + `host`,
  * never userinfo or a query.

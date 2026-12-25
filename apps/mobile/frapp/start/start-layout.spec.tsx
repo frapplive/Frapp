@@ -66,7 +66,7 @@ import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { ERROR_CARD_WORDS, FRAPP_ERROR_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { timing } from "../theme";
+import { timing } from "@repo/theme/phone";
 import { dismissToast, errorToast } from "../ui/toast";
 import { useAway } from "./away";
 import { StartLayout } from "./start-layout";

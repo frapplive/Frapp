@@ -13,7 +13,7 @@ import { Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, glass, motion, opacity } from "../theme";
+import { color, glass, motion, opacity } from "@repo/theme/phone";
 import { useAndroidBack } from "./android-back";
 import { BehindPage, useInFront, usePagePlace } from "./in-front";
 

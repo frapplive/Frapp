@@ -81,7 +81,7 @@ import {
   clearLocalPhotosForTest,
   rememberLocalPhotos,
 } from "@/lib/chat/local-photos";
-import { size } from "@/frapp/theme";
+import { size } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";

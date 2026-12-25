@@ -44,7 +44,7 @@ import {
   size,
   space,
   text,
-} from "@/frapp/theme";
+} from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";

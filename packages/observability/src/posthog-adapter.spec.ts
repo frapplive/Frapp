@@ -13,6 +13,7 @@ import {
   getPostHogReplayId,
   isProductFlagEnabled,
   resetPostHog,
+  whenCaptureOpens,
   type NamedAnalyticsEventBody,
 } from "./posthog-adapter";
 
@@ -247,6 +248,25 @@ describe("identity, groups, logout, opt-out", () => {
       expect(JSON.stringify(memory.calls)).not.toContain(EMAIL);
     },
   );
+});
+
+describe("whenCaptureOpens", () => {
+  it("runs at once where events may go", () => {
+    const send = vi.fn();
+    whenCaptureOpens(send);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the chapter's answer, and runs once", () => {
+    const send = vi.fn();
+    applyAnalyticsOptOut(true);
+    whenCaptureOpens(send);
+    applyAnalyticsOptOut(true);
+    expect(send).not.toHaveBeenCalled();
+    applyAnalyticsOptOut(false);
+    applyAnalyticsOptOut(false);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("namedAnalyticsEventBody", () => {

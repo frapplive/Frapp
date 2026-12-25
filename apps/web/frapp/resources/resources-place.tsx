@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Fragment, useState } from "react";
 import {
   FILE_KIND_WORD,
@@ -9,6 +10,7 @@ import {
   resourceFolderLine,
   placeAudience,
   resourceAudienceOpen,
+  mayUploadHere,
   resourcePath,
   useNowDate,
   type ResourceDocumentRow,
@@ -19,15 +21,16 @@ import { fileKind } from "@repo/hooks/document-library";
 import { formatChangedDay } from "@repo/formatting";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
+import { EmptyPlace } from "../ui/empty-place";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import type { useResourceMenu } from "./resource-menu";
+import { uploadPath } from "./resource-paths";
 import {
   AudienceMark,
   FileLead,
@@ -212,6 +215,7 @@ export function ResourcesPlaceList({
   selecting?: boolean;
   onDoneSelecting?: () => void;
 }) {
+  const router = useRouter();
   const now = useNowDate();
   const index = data.index!;
   if (selecting) {
@@ -225,9 +229,14 @@ export function ResourcesPlaceList({
   }
   if (place.folders.length === 0 && place.files.length === 0) {
     return (
-      <Group>
-        <EmptyLine>{RESOURCES_WORDS.emptyFolder}</EmptyLine>
-      </Group>
+      <EmptyPlace
+        place="folder"
+        onAdd={
+          mayUploadHere(place, data.viewer)
+            ? () => router.push(uploadPath(place.folder?.name ?? null))
+            : undefined
+        }
+      />
     );
   }
   return (

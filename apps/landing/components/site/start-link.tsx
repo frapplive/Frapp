@@ -1,28 +1,45 @@
 import type { LandingCta, LandingCtaSurface } from "../../lib/posthog/events";
+import { ROUTES } from "../../lib/site";
 import styles from "./button.module.css";
 import { RecordedLink } from "./recorded-link";
 
-/** The site's main button: it opens the web app where a chapter is started. */
+/** What a page's main button starts. On a phone the nav has room for the first words only. */
+const STARTS = {
+  chapter: { cta: "start-chapter", words: "Set up", rest: " your chapter" },
+  council: { cta: "start-council", words: "Start", rest: " a council" },
+} as const satisfies Record<
+  string,
+  { cta: LandingCta; words: string; rest: string }
+>;
+export type Starts = keyof typeof STARTS;
+
+/** The site's main button: it opens the web app where a chapter, or a council, is started. */
 export function StartLink({
+  starts = "chapter",
   href,
   surface,
   small = false,
-  children = "Set up your chapter",
+  restClassName,
 }: {
-  /** `landingAuthUrls().startUrl`, read on the server. */
+  starts?: Starts;
+  /** From `landingAuthUrls()`, read on the server. */
   href: string;
   surface: LandingCtaSurface;
   small?: boolean;
-  children?: React.ReactNode;
+  restClassName?: string;
 }) {
+  const { cta, words, rest } = STARTS[starts];
   return (
     <RecordedLink
       className={small ? `${styles.button} ${styles.small}` : styles.button}
       href={href}
-      cta="start-chapter"
+      cta={cta}
       surface={surface}
     >
-      {children}
+      <span>
+        {words}
+        <span className={restClassName}>{rest}</span>
+      </span>
     </RecordedLink>
   );
 }
@@ -48,5 +65,17 @@ export function OutlinedLink({
     >
       {children}
     </RecordedLink>
+  );
+}
+
+/** A page's first two buttons: start a chapter, or see what it costs. */
+export function HeroButtons({ startUrl }: { startUrl: string }) {
+  return (
+    <>
+      <StartLink href={startUrl} surface="hero" />
+      <OutlinedLink href={ROUTES.pricing} cta="see-pricing" surface="hero">
+        See pricing
+      </OutlinedLink>
+    </>
   );
 }

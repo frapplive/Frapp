@@ -6,9 +6,10 @@ import {
   recordMentionToken,
   type MinutesCardPayload,
 } from "@repo/validation";
-import { space } from "../theme";
+import { ChatCard } from "@repo/ui/phone/chat-card";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { openBodyLink } from "./open-link";
 
 /**
@@ -34,7 +35,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
   const eventId = payload.event_id;
   const stripe = useEventTypeColorKey(eventId) ?? "plain";
   return (
-    <CardShell stripe={stripe}>
+    <ChatCard stripe={stripe}>
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       <CardTitle text={payload.title} />
       <View style={styles.foot}>
@@ -47,7 +48,7 @@ export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
           />
         ) : null}
       </View>
-    </CardShell>
+    </ChatCard>
   );
 }
 

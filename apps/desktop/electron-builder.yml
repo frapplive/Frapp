@@ -1,17 +1,17 @@
-# Packaging for Frapp, the desktop app that opens production
-# (src/shared/variant.ts). Everything both apps share is in
-# electron-builder.base.yml; this file is what makes this one Frapp.
-# electron-builder.staging.yml is its twin for Frapp Staging, and
-# src/shared/variant.spec.ts holds the two files and the variant table together.
-extends: ./electron-builder.base.yml
-
+# Packaging for the Frapp desktop app. The name, id and sign-in link here are
+# the ones in src/shared/identity.ts, which a test there holds to this file.
+#
+# `npm run dist -w apps/desktop` builds for the current OS, unsigned. The
+# `Desktop release` workflow builds the signed ones: it supplies the Mac
+# certificate and Apple API key through the environment, and the Windows
+# `azureSignOptions` on the command line, so no publisher name or account
+# lives in this file (#4843, frapp-internal/releases/desktop-app.mdx).
 appId: live.frapp.desktop
 productName: Frapp
 
 # The package's own name (`desktop`, from package.json) is what electron-builder
-# names two shared things after: the folder a one-click Windows install goes
-# into, and the folder downloaded updates wait in. Left alone, Frapp Staging would
-# install over this app and the two would trade update files.
+# names two things after: the folder a one-click Windows install goes into, and
+# the folder downloaded updates wait in.
 extraMetadata:
   name: frapp
 
@@ -23,14 +23,79 @@ protocols:
     schemes:
       - frapp-desktop
 
+copyright: Copyright © Frapp
+
+directories:
+  output: release
+
+# No `publish` here, on purpose. The update address is given only by the
+# `Desktop release` workflow (`-c.publish.*`), which is what writes
+# `app-update.yml` into a signed build. A build without that file, which is
+# every `npm run dist` and every `Desktop build` run, never looks for updates
+# (src/main/updater.ts): an unsigned Windows build would otherwise install
+# whatever the feed names with no publisher check. `null` and not simply
+# absent: left out, electron-builder invents a GitHub address from
+# package.json's `repository`.
+publish: null
+
+# The compiled shell, bundled into one file by scripts/bundle.mjs.
+# Nothing from node_modules: its one runtime library is compiled into the
+# bundle, and without the exclusion electron-builder walks up to the monorepo
+# root and packs the whole workspace's node_modules into the app.
+files:
+  - dist/**/*
+  - package.json
+  - "!**/node_modules/**/*"
+# Also what lets tools/desktop-release override tar to 8 (#6569): node-gyp,
+# which a rebuild would run, streams tar.extract(), and tar 8 breaks that.
+# Turning this on needs that override revisited (frapp-internal/releases/desktop-app.mdx).
+npmRebuild: false
+asar: true
+
+# The tray icon, read from `process.resourcesPath` (src/main/index.ts).
+# Brand rasters stay canonical in packages/brand-assets; nothing is copied
+# into this app.
+extraResources:
+  - from: ../../packages/brand-assets/assets/signet-emblem-B-32.png
+    to: tray.png
+
+mac:
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  category: public.app-category.social-networking
+  target:
+    # The zip is what electron-updater downloads; the dmg is what people install.
+    - target: dmg
+      arch: [universal]
+    - target: zip
+      arch: [universal]
+  hardenedRuntime: true
+  # No `identity`: electron-builder signs with the certificate in CSC_LINK
+  # when the release workflow provides one, and skips signing when there is
+  # none (desktop-build.yml sets CSC_IDENTITY_AUTO_DISCOVERY=false).
+
 dmg:
   title: Frapp
 
+win:
+  # The PNG, not the favicon .ico: electron-builder needs a 256px frame and
+  # builds the .ico itself.
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+
+# One click, per user, no admin prompt: how Discord and Slack install.
 nsis:
+  oneClick: true
+  perMachine: false
   artifactName: Frapp-Setup-${version}.${ext}
 
 # Named like the other files, so the update route serves it (`SERVED_FILE`
 # in scripts/ci/desktop-publish.mjs).
 linux:
+  icon: ../../packages/brand-assets/assets/signet-emblem-B-1024.png
+  category: Network
+  target:
+    - AppImage
   executableName: frapp
   artifactName: Frapp-${version}.${ext}

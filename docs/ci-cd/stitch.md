@@ -1,6 +1,6 @@
 # Stitch pull requests
 
-How pull requests from Google's Stitch Loop reach `main`. The rules a session follows are [§ Rules for sessions](#rules-for-sessions). Paul set this workflow on 2026-12-19 ([#8328](https://github.com/frapplive/Frapp/issues/8328)), replacing the console's lane review. The product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
+How pull requests from Google's Stitch Loop reach `main`. The rules a session follows are [§ Rules for sessions](#rules-for-sessions). Paul set this workflow on 2026-12-19 ([#8328](https://github.com/frapplive/Frapp/issues/8328)). The product is labelled an experiment, so re-check a fact here against Stitch's own docs before relying on it.
 
 ## The workflow
 
@@ -15,7 +15,7 @@ How pull requests from Google's Stitch Loop reach `main`. The rules a session fo
 
 ## Rules for sessions
 
-- Only a Stitch review thread reviews, pushes to or queues a Stitch pull request. Other sessions leave `stitch/…` branches alone, and the console's Fix refuses one, as it does any outside pull request. The console never offers Merge on a Stitch pull request or counts one in Needs you (`STITCH_LOGIN` in [`facts.ts`](../../apps/console/src/facts.ts)).
+- Only a Stitch review thread reviews, pushes to or queues a Stitch pull request. Other sessions leave `stitch/…` branches alone.
 - **Never run Stitch's code in the session.** Stitch is outside the team and a session holds the team's credentials, so the thread never installs, builds, tests or runs a Stitch branch: CI does, in its own sandbox. A fix is written from the diff and pushed. Before checking a branch out to push, look at its file list: when it changes `package.json`, `package-lock.json`, `scripts/`, `.githooks/`, `.claude/` or `.github/`, a checkout or a push would run its code (the pre-push hook runs from the working tree, and `npm run merge:main` runs the branch's script), so ask Stitch in a comment instead, and tell Paul if it stalls. A conflict on any other branch is settled with a plain `git merge origin/main` and its conflicts resolved by hand.
 - **Some changes get a real review and Paul's merge.** The thread gives these the full `/diff-review` (every angle, the main finding checked in the code), says in its review comment what a member could see change, then asks Paul to review the pull request and never queues it: he merges it.
   - Who may do what: a guard, a role or rank check, RLS or a policy, auth, tenant scoping, or a cache on any of them.
@@ -27,7 +27,7 @@ How pull requests from Google's Stitch Loop reach `main`. The rules a session fo
 
 ## What Stitch Loop is here
 
-Stitch Loop is a hosted agent that reads the repo, lists suggestions under "loops" (a loop is a standing goal such as code health or performance), and turns a suggestion or a brief into a pull request. It is not one of this repo's sessions: it has no console check-in, reads none of the tracker, and nothing in `AGENTS.md` reaches it unless its own workspace carries it.
+Stitch Loop is a hosted agent that reads the repo, lists suggestions under "loops" (a loop is a standing goal such as code health or performance), and turns a suggestion or a brief into a pull request. It is not one of this repo's sessions: it reads none of the tracker, and nothing in `AGENTS.md` reaches it unless its own workspace carries it.
 
 | Fact | Source |
 | --- | --- |

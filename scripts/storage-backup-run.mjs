@@ -9,24 +9,23 @@
 //            manifest. What the nightly workflow runs.
 //   restore  read the offsite copy back INTO Storage. The half that makes the
 //            other half a backup rather than a copy.
-//   rehearse write a canary, back it up, delete it from Storage, restore it,
-//            assert the bytes survived. AC 3 of #1290, as something repeatable
-//            rather than a one-time manual chore.
 //   verify   read-only: prove the manifest is this destination's and every
 //            object it lists is offsite at the size it recorded (presence and
 //            length, not a content hash). `backup` runs the same check after
 //            every write (#2335); on its own it is what a restore runs first.
+//
+// Whether the copy restores is proved by scripts/ci/restore-newest-backup.mjs
+// `files`, on a throwaway stack.
 //
 // The offsite side shells out to `aws s3`, exactly as db-backup.yml does, so
 // there is one S3 story in this repo and not two. The AWS_* environment and the
 // --endpoint-url flag are what make that work against Cloudflare R2.
 //
 // Usage:
-//   node scripts/storage-backup-run.mjs backup   [--prefix storage] [--dry-run]
-//   node scripts/storage-backup-run.mjs restore  [--prefix storage] [--bucket B]
+//   node scripts/storage-backup-run.mjs backup   [--prefix storage-production] [--dry-run]
+//   node scripts/storage-backup-run.mjs restore  [--prefix storage-production] [--bucket B]
 //                                               [--path P] [--dry-run]
-//   node scripts/storage-backup-run.mjs rehearse [--prefix storage]
-//   node scripts/storage-backup-run.mjs verify   [--prefix storage]
+//   node scripts/storage-backup-run.mjs verify   [--prefix storage-production]
 
 import { execFile, execFileSync } from "node:child_process";
 import { appendFileSync, mkdtempSync, readFileSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
@@ -39,9 +38,7 @@ import {
   DEFAULT_BUDGET_MINUTES,
   DEFAULT_RETENTION_DAYS,
   NEVER_BACKED_UP_BUCKETS,
-  REHEARSAL_BUCKET,
-  REHEARSAL_CONTENT_TYPE,
-  REHEARSAL_PREFIX,
+  STORAGE_BACKUP_PREFIXES,
   assertManifestDestination,
   assertSafeObjectPath,
   assertStorageBackupTarget,
@@ -72,8 +69,8 @@ import {
 
 const execFileAsync = promisify(execFile);
 
-// Throws rather than exiting, like every refusal inside a mode: the rehearsal
-// cleans up its canary on a thrown error, and `process.exit` skips that.
+// Throws rather than exiting, like every refusal inside a mode, so a `finally`
+// still cleans up its temporary directory: `process.exit` skips that.
 function requireEnv(name) {
   const v = process.env[name];
   if (!v) throw new Error(`${name} is not set. See docs/internal/environment/SECRETS_MANAGEMENT.md.`);
@@ -117,7 +114,7 @@ async function awsAsync(args, { endpoint, allowFailure = false } = {}) {
 }
 
 function parseArgs(argv) {
-  const opts = { mode: argv[0], prefix: "storage", dryRun: false, bucket: null, path: null };
+  const opts = { mode: argv[0], prefix: STORAGE_BACKUP_PREFIXES.production, dryRun: false, bucket: null, path: null };
   for (let i = 1; i < argv.length; i += 1) {
     switch (argv[i]) {
       case "--prefix": opts.prefix = argv[++i]; break;
@@ -256,12 +253,7 @@ async function collectRemote({ supabaseUrl, serviceKey }) {
   return { remote, buckets };
 }
 
-/**
- * `requireComplete`: a budget stop fails even while the mirror is catching up.
- * The rehearsal needs it, because it goes on to delete the canary and restore
- * it from the copy this backup was meant to make.
- */
-async function runBackup(opts, { requireComplete = false } = {}) {
+async function runBackup(opts) {
   const supabaseUrl = requireEnv("SUPABASE_URL");
   const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
   const s3Bucket = requireEnv("BACKUP_S3_BUCKET");
@@ -508,7 +500,7 @@ async function runBackup(opts, { requireComplete = false } = {}) {
     // written and records `behind`. A budget stop that is converging passes
     // with a warning and the `behind` job output, which shows the step the
     // freshness watch reads as "catching up" rather than fresh. Anything else
-    // fails, and so does any budget stop under `requireComplete`.
+    // fails.
     let catchingUp = false;
     if (left > 0) {
       const why =
@@ -523,8 +515,6 @@ async function runBackup(opts, { requireComplete = false } = {}) {
         failures.push(`${detail} Re-run the workflow to continue now.`);
       } else if (budgetStop.fail) {
         failures.push(`${detail}\n${budgetStop.message}`);
-      } else if (requireComplete) {
-        failures.push(`${detail} The mirror is catching up; run this once it has caught up.`);
       } else if (failures.length > 0) {
         failures.push(detail);
       } else {
@@ -607,70 +597,6 @@ async function runRestore(opts) {
 }
 
 /**
- * AC 3 of #1290, automated: delete an object, restore it from the offsite copy,
- * confirm the bytes came back.
- *
- * It writes a canary rather than touching real chapter content -- a rehearsal
- * that risks a member's uploaded file is not a rehearsal anyone will run twice.
- */
-async function runRehearsal(opts) {
-  const supabaseUrl = requireEnv("SUPABASE_URL");
-  const serviceKey = requireEnv("SUPABASE_SERVICE_ROLE_KEY");
-
-  const path = `${REHEARSAL_PREFIX}/canary-${Date.now()}.txt`;
-  const body = Buffer.from(`storage backup rehearsal ${new Date().toISOString()}\n`);
-  const want = sha256(body);
-
-  console.log(`1/5 writing canary ${REHEARSAL_BUCKET}/${path}`);
-  await uploadObject({
-    supabaseUrl,
-    serviceKey,
-    bucket: REHEARSAL_BUCKET,
-    path,
-    body,
-    contentType: REHEARSAL_CONTENT_TYPE,
-  });
-
-  const deleteCanary = () =>
-    fetch(`${supabaseUrl}/storage/v1/object/${REHEARSAL_BUCKET}/${path}`, {
-      method: "DELETE",
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
-    });
-
-  // Whatever fails from here on, the canary must not stay in live Storage: the
-  // rehearsal promises to delete what it wrote, and the next backup would
-  // mirror it as a real object. If it was backed up, the next run tombstones it
-  // like any delete, and the tombstone stays until retention prunes it, which
-  // is correct: it is a real record of a deletion.
-  try {
-    console.log("2/5 backing up");
-    await runBackup(opts, { requireComplete: true });
-
-    console.log("3/5 deleting the canary from Storage");
-    const del = await deleteCanary();
-    if (!del.ok) throw new Error(`Deleting the canary failed: HTTP ${del.status}`);
-
-    console.log("4/5 restoring it from the offsite copy");
-    await runRestore({ ...opts, bucket: REHEARSAL_BUCKET, path });
-
-    console.log("5/5 verifying the bytes");
-    const got = await downloadObject({ supabaseUrl, serviceKey, bucket: REHEARSAL_BUCKET, path });
-    if (sha256(got) !== want) {
-      throw new Error(`Rehearsal FAILED: restored bytes differ (want ${want}, got ${sha256(got)}).`);
-    }
-  } finally {
-    // Gone already (a failure between steps 3 and 4) is fine; anything else
-    // means a canary may be left behind, which is worth a line either way.
-    const res = await deleteCanary().catch((err) => ({ ok: false, status: err.message }));
-    if (!res.ok && res.status !== 404 && res.status !== 400) {
-      console.log(`::warning::Deleting the canary ${REHEARSAL_BUCKET}/${path} failed (${res.status}); delete it by hand.`);
-    }
-  }
-
-  console.log("Rehearsal PASSED: an object deleted from Storage was restored from the offsite copy byte-for-byte.");
-}
-
-/**
  * Read-only: the manifest is this destination's, and every object it lists is
  * offsite at its recorded size. The same check `backup` runs after writing.
  */
@@ -709,17 +635,17 @@ async function runVerify(opts) {
 }
 
 const opts = parseArgs(process.argv.slice(2));
-const modes = { backup: runBackup, restore: runRestore, rehearse: runRehearsal, verify: runVerify };
+const modes = { backup: runBackup, restore: runRestore, verify: runVerify };
 const run = modes[opts.mode];
 
 if (!run) {
-  console.error(`Usage: storage-backup-run.mjs <backup|restore|rehearse|verify> [options]`);
+  console.error(`Usage: storage-backup-run.mjs <backup|restore|verify> [options]`);
   process.exit(2);
 }
 
 // Before any Storage or R2 write. The GHA action used to be the only place
-// that compared SUPABASE_URL to .github/environments.json; a local rehearsal
-// with production credentials would otherwise write a canary into production.
+// that compared SUPABASE_URL to .github/environments.json; a run by hand with
+// another project's credentials would otherwise mirror it as production's.
 function fenceTarget() {
   const target = assertStorageBackupTarget({
     supabaseUrl: process.env.SUPABASE_URL,

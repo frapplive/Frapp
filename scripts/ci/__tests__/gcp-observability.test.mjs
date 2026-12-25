@@ -18,8 +18,8 @@ import { fileURLToPath } from "node:url";
 
 const repoRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
 const SCRIPT = join(repoRoot, "scripts", "gcp", "observability.sh");
-const CHANNEL = "projects/nonprod-123/notificationChannels/111";
-const CHECK = "projects/nonprod-123/uptimeCheckConfigs/frapp-api-check-abc";
+const CHANNEL = "projects/prod-456/notificationChannels/111";
+const CHECK = "projects/prod-456/uptimeCheckConfigs/frapp-api-check-abc";
 
 const STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$GCLOUD_LOG"
@@ -90,23 +90,23 @@ function run(
   }
 }
 
-const STAGING = ["staging", "nonprod-123", "alerts@example.com"];
+const PRODUCTION = ["production", "prod-456", "alerts@example.com"];
 
-test("staging: checks api-staging's /health/ready and emails every alert to the one channel", () => {
-  const r = run(STAGING, { projectName: "nonprod" });
+test("checks the API's /health/ready and emails every alert to the one channel", () => {
+  const r = run(PRODUCTION, { projectName: "prod" });
   assert.equal(r.status, 0, r.stderr);
   const create = r.calls.find((c) => c.includes("uptime create"));
-  assert.match(create, /host=api-staging\.frapp\.live,project_id=nonprod-123/);
+  assert.match(create, /host=api\.frapp\.live,project_id=prod-456/);
   assert.match(create, /--path=\/health\/ready/);
   assert.match(create, /--validate-ssl=true/);
   assert.match(create, /--period=1 /);
   assert.ok(r.calls.find((c) => c.includes("channels create"))?.includes("email_address=alerts@example.com"));
-  assert.ok(r.calls.every((c) => !c || c.includes("--project=nonprod-123") || c.startsWith("projects describe")));
+  assert.ok(r.calls.every((c) => !c || c.includes("--project=prod-456") || c.startsWith("projects describe")));
 
   assert.equal(r.policies.length, 5);
   for (const p of r.policies) {
     assert.deepEqual(p.notificationChannels, [CHANNEL]);
-    assert.match(p.displayName, /^Frapp API \(staging\): /);
+    assert.match(p.displayName, /^Frapp API \(production\): /);
     assert.equal(p.alertStrategy.autoClose, "86400s");
   }
   const named = (suffix) => r.policies.find((p) => p.displayName.endsWith(suffix)).conditions[0];
@@ -156,7 +156,7 @@ test("staging: checks api-staging's /health/ready and emails every alert to the 
 });
 
 test("the crash filter's signal pattern catches an abort or a kill, not a scale-down", () => {
-  const r = run(STAGING, { projectName: "nonprod" });
+  const r = run(PRODUCTION, { projectName: "prod" });
   const filter = r.policies.find((p) => p.displayName.endsWith("container crashed")).conditions[0].conditionMatchedLog.filter;
   const pattern = new RegExp(filter.match(/textPayload=~"(signal[^"]+)"/)[1]);
   assert.ok(pattern.test("Container terminated on signal 6."));
@@ -174,20 +174,20 @@ test("production checks api.frapp.live in us-east5's project", () => {
   assert.ok(r.policies.every((p) => p.displayName.startsWith("Frapp API (production): ")));
 });
 
-test("refuses a project named for the other environment before changing anything", () => {
+test("refuses a project that isn't named for production before changing anything", () => {
   const r = run(["production", "nonprod-123", "alerts@example.com"], { projectName: "nonprod" });
   assert.notEqual(r.status, 0);
   assert.ok(r.calls.every((c) => !/create|update|set-iam-policy|services enable/.test(c)));
 });
 
 test("refuses something that isn't an email address", () => {
-  const r = run(["staging", "nonprod-123", "not-an-email"], { projectName: "nonprod" });
+  const r = run(["production", "prod-456", "not-an-email"], { projectName: "prod" });
   assert.equal(r.status, 2);
   assert.equal(r.calls.filter(Boolean).length, 0);
 });
 
 test("stops when the service doesn't exist yet", () => {
-  const r = run(STAGING, { projectName: "nonprod", service: "0" });
+  const r = run(PRODUCTION, { projectName: "prod", service: "0" });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /no Cloud Run service/);
 });
@@ -197,11 +197,11 @@ test("a rerun updates what exists instead of making a second copy", () => {
     ...JSON.parse(IAM),
     auditConfigs: [{ service: "secretmanager.googleapis.com", auditLogConfigs: [{ logType: "ADMIN_READ" }, { logType: "DATA_READ" }] }],
   });
-  const r = run(STAGING, {
-    projectName: "nonprod",
+  const r = run(PRODUCTION, {
+    projectName: "prod",
     channel: CHANNEL,
     uptime: CHECK,
-    uptimeHost: "api-staging.frapp.live",
+    uptimeHost: "api.frapp.live",
     existing: "1",
     iam,
   });
@@ -221,7 +221,7 @@ test("a rerun updates what exists instead of making a second copy", () => {
 });
 
 test("turns on Secret Manager's read log and keeps the rest of the IAM policy as read", () => {
-  const r = run(STAGING, { projectName: "nonprod" });
+  const r = run(PRODUCTION, { projectName: "prod" });
   assert.equal(r.status, 0, r.stderr);
   const before = JSON.parse(IAM);
   assert.deepEqual(r.iamSet.bindings, before.bindings);
@@ -231,21 +231,21 @@ test("turns on Secret Manager's read log and keeps the rest of the IAM policy as
 });
 
 test("a check left on another host is replaced, not kept", () => {
-  const r = run(STAGING, { projectName: "nonprod", uptime: CHECK, uptimeHost: "old-api.frapp.live" });
+  const r = run(PRODUCTION, { projectName: "prod", uptime: CHECK, uptimeHost: "old-api.frapp.live" });
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.calls.some((c) => c.includes("uptime delete frapp-api-check-abc")));
-  assert.match(r.calls.find((c) => c.includes("uptime create")), /host=api-staging\.frapp\.live/);
+  assert.match(r.calls.find((c) => c.includes("uptime create")), /host=api\.frapp\.live/);
 });
 
 test("a policy Google refuses for a reason other than the new metric stops at once", () => {
-  const r = run(STAGING, { projectName: "nonprod", createFails: "1" });
+  const r = run(PRODUCTION, { projectName: "prod", createFails: "1" });
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /INVALID_ARGUMENT/);
   assert.equal(r.calls.filter((c) => c.includes("policies create")).length, 1, "no retries");
 });
 
 test("an IAM policy it can't read fails instead of reading as already on", () => {
-  const r = run(STAGING, { projectName: "nonprod", iam: "not json" });
+  const r = run(PRODUCTION, { projectName: "prod", iam: "not json" });
   assert.notEqual(r.status, 0);
   assert.doesNotMatch(r.stdout, /Already on/);
   assert.ok(!r.calls.some((c) => c.includes("set-iam-policy")));

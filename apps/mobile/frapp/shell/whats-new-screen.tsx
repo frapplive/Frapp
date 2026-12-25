@@ -9,7 +9,6 @@ import {
   allReleaseNoteChanges,
   formatReleaseNoteDate,
   freshReleaseLinesIn,
-  nothingMatchesLine,
   releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   releaseNoteVersion,
@@ -17,13 +16,13 @@ import {
 } from "@repo/validation";
 import { markWhatsNewRead } from "@/lib/whats-new";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
+import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
 
 /**
  * What's new on the phone (3H, #7693; board P3HPhoneWhatsNew), pushed from
@@ -90,9 +89,7 @@ export function WhatsNewScreen() {
           ) : null}
         </View>
         {days.length === 0 ? (
-          <Group>
-            <EmptyLine line={nothingMatchesLine(query)} />
-          </Group>
+          <NothingFound query={query} onClear={() => setTyped("")} />
         ) : null}
         {days.map((day) => (
           <View key={day.date} style={styles.day}>

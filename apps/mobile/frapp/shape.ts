@@ -1,51 +1,16 @@
 import { useEffect } from "react";
 import { DevSettings } from "react-native";
-import * as SecureStore from "expo-secure-store";
 import { useIsMutating } from "@tanstack/react-query";
 import { updateUserSettingsMutationKey, useUserSettings } from "@repo/hooks";
+import { keepShape, readShape } from "@repo/theme/phone-density";
 import { parseShape, type ShapeSetName } from "@repo/theme/tokens";
 
 /**
  * A member's density on the phone (#7947; corners and spacing until then,
- * #6720). The pick lives on
- * their account (`GET` and `PATCH /v1/settings`, `shape`), so it follows
- * them to every device.
- *
- * The phone's components build their styles once, when their module loads,
- * from `./theme`. So the set is read synchronously as `./theme` loads,
- * before any component and before any request could answer, from a copy
- * this phone keeps; a new pick starts the app again to be drawn. The copy is
- * in the keychain only because that is the store a module can read without
- * waiting; it is not a secret.
+ * #6720). The pick lives on their account (`GET` and `PATCH /v1/settings`,
+ * `shape`), so it follows them to every device; the copy styles are built
+ * from is `@repo/theme/phone-density`.
  */
-
-const KEY = "frapp_shape";
-
-/** This phone's copy of the set; Soft if none is kept or it can't be read. */
-export function readShape(): ShapeSetName {
-  try {
-    return parseShape(SecureStore.getItem(KEY));
-  } catch {
-    // No keychain (the web build, a test): the tokens as they are.
-    return parseShape(null);
-  }
-}
-
-/**
- * The set every style in this run was built with: read once, as this
- * module loads, which is before `./theme` and so before any component.
- */
-export const SHAPE_IN_FORCE: ShapeSetName = readShape();
-
-/** Writes this phone's copy. False when the keychain refused it. */
-async function keepShape(set: ShapeSetName): Promise<boolean> {
-  try {
-    await SecureStore.setItemAsync(KEY, set);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * A pick made here: saved to the account, then kept on this phone, then the

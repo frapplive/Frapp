@@ -41,3 +41,20 @@ export function Bust({
     </>
   );
 }
+
+/** The same person cut out on their own, standing behind something. */
+export function Person({
+  className,
+  who,
+  shirt,
+}: {
+  className?: string;
+  who: string;
+  shirt?: string;
+}) {
+  return (
+    <svg className={className} viewBox="-65 0 130 139" aria-hidden="true">
+      <Bust who={who} to={139} shirt={shirt} />
+    </svg>
+  );
+}

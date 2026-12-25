@@ -5,7 +5,7 @@ import { useFrappAiChoice, failureLine } from "@repo/hooks";
 import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
-import { color, font, space, text } from "../theme";
+import { color, font, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import {
   actionFailure,

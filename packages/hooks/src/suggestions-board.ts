@@ -41,13 +41,6 @@ export function suggestionViews(
   );
 }
 
-/** What an empty list says. */
-export function suggestionsEmptyLine(view: SuggestionView, query: string) {
-  if (query) return WORDS.noneFound(query);
-  if (view === "yours") return WORDS.noneYours;
-  return view === "unanswered" ? WORDS.noneUnanswered : WORDS.none;
-}
-
 /** Who a suggestion or a comment is from, as this viewer may know them. */
 export function suggestionWho({
   mine,

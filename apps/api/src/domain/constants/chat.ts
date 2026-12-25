@@ -41,6 +41,23 @@ export const CHAT_CARD_PAYLOAD_MAX_CHARS = 16_384;
 export const CHAT_FORM_CARD_PAYLOAD_MAX_CHARS = 65_536;
 
 /**
+ * How long a message flagged Important counts for the "1 important message"
+ * strip (Shawn, 2026-11-11), and one page of the read behind it. Here because
+ * the strip (`ChatImportantService`) and a channel's open, which reads the
+ * strip's rows ahead of it (`readChannelOpenEarly`), must ask for the same.
+ */
+export const IMPORTANT_WINDOW_DAYS = 14;
+/** A channel rarely flags this many in the window. */
+export const IMPORTANT_PAGE_SIZE = 200;
+
+/** The oldest flag the strip counts at `now`. */
+export function importantSince(now: Date): string {
+  return new Date(
+    now.getTime() - IMPORTANT_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
+}
+
+/**
  * The most people in a group DM, its creator included
  * (`spec/behavior/chat/README.md` § Direct Messages: "up to 10"). Owned by
  * `@repo/validation`, so the phone's New message stops at the same count.

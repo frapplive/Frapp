@@ -16,7 +16,7 @@ import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
 import { HOME_PATH, SHELL_PATHS } from "../../shell/places";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "../../ui/android-back";
 import { useFailureToast } from "../../ui/failure-toast";
 import { errorToast } from "../../ui/toast";

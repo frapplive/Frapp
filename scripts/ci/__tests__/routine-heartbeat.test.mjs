@@ -6,14 +6,11 @@ import { fileURLToPath } from "node:url";
 
 import {
   ALERT,
-  CONSOLE_JOBS,
-  CONSOLE_RECORD_END,
   HEARTBEAT_ISSUE,
   RECORD_PATTERN,
   ROUTINES,
   RUN_ALLOWANCE_MS,
   DST_SHIFT_MS,
-  SCHEDULE_LOOKBACK_MS,
   SANDBOX_DOWN_RUNS,
   WORKFLOW_FILE,
   buildAlertIssueBody,
@@ -22,7 +19,6 @@ import {
   evaluateHeartbeat,
   lastScheduledFire,
   parseRecords,
-  parseSchedules,
   previousFire,
   readHeartbeat,
   readJudgeFrom,
@@ -77,39 +73,6 @@ function record(
 function allDone(now = NOW) {
   return ROUTINES.map((routine) =>
     record(routine.slug, "done", dueFire(routine, now) + HOUR),
-  );
-}
-
-/** A comment the console posts as its GitHub App, ending as the heartbeat trusts. */
-function fromConsole(body, at) {
-  return {
-    author_association: "NONE",
-    user: { login: "frapp-console[bot]" },
-    created_at: new Date(at).toISOString(),
-    body,
-    html_url: `https://github.com/o/r/issues/${HEARTBEAT_ISSUE}#issuecomment-${at}`,
-  };
-}
-
-/** The comment a save in Settings › Jobs leaves (apps/console/src/jobs.ts `scheduleComment`). */
-function savedSchedule(slug, at, { on = "yes", days = "0", clock = "22:37" } = {}) {
-  return fromConsole(
-    `routine-schedule: v1 job=${slug} on=${on} days=${days} at=${clock} zone=America/New_York\nSaved by pdcarlson in the console's Settings › Jobs.\n\n${CONSOLE_RECORD_END}`,
-    at,
-  );
-}
-
-/** A console job's done record (jobs.ts `recordComment`), with its schedule line when given. */
-function jobRun(slug, at, schedule = "") {
-  return fromConsole(
-    [
-      `routine-run: v1 routine=${slug} outcome=done`,
-      "Its session checked in done.",
-      "",
-      ...(schedule ? [schedule] : []),
-      `Start 7 in Account A, no session link. ${CONSOLE_RECORD_END}`,
-    ].join("\n"),
-    at,
   );
 }
 
@@ -250,41 +213,6 @@ describe("parseRecords", () => {
     }
   });
 
-  it("reads the console's own records, which its GitHub App posts as neither OWNER nor MEMBER (#7584)", () => {
-    const fromConsole = {
-      ...record("backlog-grooming", "done", NOW, {
-        author: "NONE",
-        reason: "Its session checked in done.",
-      }),
-      user: { login: "frapp-console[bot]" },
-    };
-    // Without the console's closing line it is not the console's record.
-    assert.deepEqual(parseRecords([fromConsole]), []);
-    const own = {
-      ...fromConsole,
-      body: "routine-run: v1 routine=backlog-grooming outcome=done\nIts session checked in done.\n\nStart 7 in Account A, no session link. Recorded by the Frapp console (#7584).",
-    };
-    const [parsed] = parseRecords([own]);
-    assert.equal(parsed.routine, "backlog-grooming");
-    assert.equal(parsed.outcome, "done");
-    assert.equal(parsed.reason, "Its session checked in done.");
-  });
-
-  it("ignores a record someone relays through the console, and one of the App for a routine (#7584)", () => {
-    const relayed = {
-      created_at: new Date(NOW).toISOString(),
-      author_association: "NONE",
-      user: { login: "frapp-console[bot]" },
-      body: "routine-run: v1 routine=backlog-grooming outcome=done\nRecorded by the Frapp console (#7584).\n\n_Claude (\"Account A\", for Evan), from the Frapp console_",
-    };
-    assert.deepEqual(parseRecords([relayed]), []);
-    const routine = {
-      ...relayed,
-      body: "routine-run: v1 routine=weekly-upkeep outcome=done\nRecorded by the Frapp console (#7584).",
-    };
-    assert.deepEqual(parseRecords([routine]), []);
-  });
-
   it("ignores comments that carry no record, or a malformed one", () => {
     const comment = (body) => ({
       author_association: "OWNER",
@@ -350,7 +278,6 @@ describe("evaluateHeartbeat", () => {
   const evaluate = (comments, { now = NOW, judgeFrom = LONG_AGO } = {}) =>
     evaluateHeartbeat({
       records: parseRecords(comments),
-      schedules: parseSchedules(comments),
       now,
       judgeFrom,
     });
@@ -360,8 +287,7 @@ describe("evaluateHeartbeat", () => {
     assert.equal(verdict.ok, true);
     assert.deepEqual(
       verdict.routines.map((r) => r.status),
-      // A console job not yet switched on is not judged (#7584).
-      [...ROUTINES.map(() => "done"), ...CONSOLE_JOBS.map(() => "not-judged")],
+      ROUTINES.map(() => "done"),
     );
   });
 
@@ -459,31 +385,12 @@ describe("evaluateHeartbeat", () => {
     );
   });
 
-  it("judges a console job only once it is switched on, then as a routine (#7584)", () => {
-    const off = evaluate(allDone()).routines.find(
-      (r) => r.slug === "backlog-grooming",
-    );
-    assert.equal(off.status, "not-judged");
-    assert.match(describeRoutine(off), /switched off, or no schedule record/);
-    // Switched on on 2026-11-01, Sundays at 22:37: Sunday 2026-11-15 is due.
-    const on = savedSchedule("backlog-grooming", Date.parse("2026-11-01T12:00:00Z"));
-    const missing = evaluate([...allDone(), on]);
-    assert.equal(missing.ok, false);
-    assert.match(missing.reason, /Backlog grooming \(console job\): no run record since its 2026-11-16T03:37Z run/);
-    const done = evaluate([
-      ...allDone(),
-      on,
-      jobRun("backlog-grooming", Date.parse("2026-11-16T04:30:00Z")),
-    ]);
-    assert.equal(done.ok, true);
-  });
-
   it("judges nothing whose fire predates the watch's first run", () => {
     const verdict = evaluate([], { judgeFrom: NOW - 2 * HOUR });
     assert.equal(verdict.ok, true);
     assert.deepEqual(
       verdict.routines.map((r) => r.status),
-      [...ROUTINES, ...CONSOLE_JOBS].map(() => "not-judged"),
+      ROUTINES.map(() => "not-judged"),
     );
   });
 
@@ -500,8 +407,6 @@ describe("evaluateHeartbeat", () => {
       "Beta Watch": "missing",
       "Board Sweep": "not-judged",
       "Weekly Upkeep": "not-judged",
-      "Board Sweep (console job)": "not-judged",
-      "Backlog grooming (console job)": "not-judged",
     });
   });
 
@@ -517,8 +422,6 @@ describe("evaluateHeartbeat", () => {
       "Beta Watch": "missing",
       "Board Sweep": "missing",
       "Weekly Upkeep": "not-judged",
-      "Board Sweep (console job)": "not-judged",
-      "Backlog grooming (console job)": "not-judged",
     });
     for (const routine of ROUTINES)
       assert.ok(Number.isFinite(routine.since), routine.slug);
@@ -789,145 +692,6 @@ describe("readJudgeFrom", () => {
   });
 });
 
-describe("console jobs judged by their saved schedule (#7591)", () => {
-  // Every routine's own record is there: only the console jobs are judged here.
-  const evaluate = (comments, now = NOW) =>
-    evaluateHeartbeat({
-      records: parseRecords([...allDone(now), ...comments]),
-      schedules: parseSchedules(comments),
-      now,
-      judgeFrom: LONG_AGO,
-    });
-  const grooming = (verdict) =>
-    verdict.routines.find((r) => r.name === "Backlog grooming (console job)");
-  const SWITCHED_ON = Date.parse("2026-11-01T12:00:00Z");
-
-  it("raises no false alert when the owner moves a job to another day", () => {
-    // Sunday 22:37 since 11-01, moved to Saturday on Wednesday 11-18: last
-    // Saturday's fire predates the move, and Sunday's is no longer its slot.
-    const comments = [
-      savedSchedule("backlog-grooming", SWITCHED_ON),
-      jobRun("backlog-grooming", Date.parse("2026-11-09T04:00:00Z")),
-      savedSchedule("backlog-grooming", Date.parse("2026-11-18T12:00:00Z"), {
-        days: "6",
-      }),
-    ];
-    const verdict = evaluate(comments);
-    assert.equal(verdict.ok, true);
-    assert.equal(grooming(verdict).status, "not-judged");
-    assert.match(describeRoutine(grooming(verdict)), /predates its saved schedule/);
-    // The next Saturday's fire (2026-11-21 22:37 EST) is judged.
-    const monday = Date.parse("2026-11-23T19:20:00Z");
-    assert.match(evaluate(comments, monday).reason, /Backlog grooming \(console job\): no run record since its 2026-11-22T03:37Z run/);
-    assert.equal(
-      evaluate(
-        [...comments, jobRun("backlog-grooming", Date.parse("2026-11-22T05:00:00Z"))],
-        monday,
-      ).ok,
-      true,
-    );
-  });
-
-  it("keeps judging a missed run when the owner saves the same schedule again", () => {
-    // Sunday 11-15's run left no record; Monday's unchanged save excuses nothing.
-    const verdict = evaluate([
-      savedSchedule("backlog-grooming", SWITCHED_ON),
-      savedSchedule("backlog-grooming", Date.parse("2026-11-16T15:00:00Z")),
-    ]);
-    assert.equal(grooming(verdict).status, "missing");
-  });
-
-  it("trusts the owner's save over a run record's older copy posted after it", () => {
-    // A run record posted while the owner switched the job off carries on=yes.
-    const line =
-      "routine-schedule: v1 job=backlog-grooming on=yes days=0 at=22:37 zone=America/New_York";
-    const verdict = evaluate([
-      savedSchedule("backlog-grooming", SWITCHED_ON),
-      savedSchedule("backlog-grooming", Date.parse("2026-11-10T12:00:00Z"), { on: "no" }),
-      jobRun("backlog-grooming", Date.parse("2026-11-10T12:00:05Z"), line),
-    ]);
-    assert.equal(grooming(verdict).off, true);
-  });
-
-  it("judges nothing for a job whose newest schedule says it is off", () => {
-    const verdict = evaluate([
-      savedSchedule("backlog-grooming", SWITCHED_ON),
-      savedSchedule("backlog-grooming", Date.parse("2026-11-10T12:00:00Z"), {
-        on: "no",
-      }),
-    ]);
-    assert.equal(grooming(verdict).status, "not-judged");
-    assert.equal(grooming(verdict).off, true);
-  });
-
-  it("reads a schedule repeated in a run record when the save is out of reach", () => {
-    const line =
-      "routine-schedule: v1 job=backlog-grooming on=yes days=0 at=22:37 zone=America/New_York";
-    const last = jobRun("backlog-grooming", Date.parse("2026-11-09T04:00:00Z"), line);
-    const [schedule] = parseSchedules([last]);
-    assert.deepEqual(
-      { ...schedule, createdAt: undefined },
-      { job: "backlog-grooming", on: true, weekdays: [0], atMinute: 1357, zone: "America/New_York", saved: false, createdAt: undefined },
-    );
-    // Judged from it: Sunday 11-15's fire has no record.
-    assert.equal(grooming(evaluate([last])).status, "missing");
-    // Another job's record can't carry this job's schedule.
-    assert.deepEqual(
-      parseSchedules([jobRun("board-sweep", Date.parse("2026-11-09T04:00:00Z"), line)]),
-      [],
-    );
-  });
-
-  it("ignores a schedule anyone but the console posted, or one relayed through it", () => {
-    const own = savedSchedule("backlog-grooming", SWITCHED_ON);
-    assert.equal(parseSchedules([own]).length, 1);
-    assert.deepEqual(
-      parseSchedules([{ ...own, author_association: "OWNER", user: { login: "pdcarlson" } }]),
-      [],
-    );
-    assert.deepEqual(
-      parseSchedules([{ ...own, body: own.body.replace(CONSOLE_RECORD_END, "_Claude (\"Account A\", for Evan), from the Frapp console_") }]),
-      [],
-    );
-    // Not a job the watch knows, a time no clock reads, or no real zone.
-    for (const swap of [
-      ["job=backlog-grooming", "job=weekly-upkeep"],
-      ["at=22:37", "at=24:10"],
-      ["zone=America/New_York", "zone=Nowhere/Atlantis"],
-    ])
-      assert.deepEqual(parseSchedules([{ ...own, body: own.body.replace(...swap) }]), [], swap[1]);
-  });
-
-  it("works out a job's fire in its zone, across both daylight-saving changes", () => {
-    const job = { weekdays: [0], atMinute: 22 * 60 + 37, zone: "America/New_York" };
-    // EDT: Sunday 2026-10-25 22:37 is 02:37Z Monday; EST from 11-01: 03:37Z.
-    assert.equal(lastScheduledFire(job, Date.parse("2026-10-27T00:00:00Z")), Date.parse("2026-10-26T02:37:00Z"));
-    assert.equal(lastScheduledFire(job, Date.parse("2026-11-03T00:00:00Z")), Date.parse("2026-11-02T03:37:00Z"));
-    // Just before its time, the week before's.
-    assert.equal(lastScheduledFire(job, Date.parse("2026-11-02T03:36:00Z")), Date.parse("2026-10-26T02:37:00Z"));
-    // A time the spring change skips runs an hour later, as the console's day.ts has it.
-    const skipped = { weekdays: [0, 1, 2, 3, 4, 5, 6], atMinute: 2 * 60 + 30, zone: "America/New_York" };
-    assert.equal(lastScheduledFire(skipped, Date.parse("2026-03-08T08:00:00Z")), Date.parse("2026-03-08T07:30:00.000Z"));
-  });
-
-  it("keeps the Board Sweep routine's records and its console job's apart", () => {
-    // Board Sweep's routine fire (Monday 01:07Z) and the job's (Sunday 21:07 EST, 02:07Z).
-    const saved = savedSchedule("board-sweep", SWITCHED_ON, { clock: "21:07" });
-    const routineOnly = evaluate([saved]);
-    assert.deepEqual(routineOnly.failing.map((r) => r.name), ["Board Sweep (console job)"]);
-    const jobOnly = evaluateHeartbeat({
-      records: parseRecords([
-        ...allDone().filter((c) => !c.body.includes("routine=board-sweep")),
-        jobRun("board-sweep", Date.parse("2026-11-16T04:00:00Z")),
-      ]),
-      schedules: parseSchedules([saved]),
-      now: NOW,
-      judgeFrom: LONG_AGO,
-    });
-    assert.deepEqual(jobOnly.failing.map((r) => r.name), ["Board Sweep"]);
-  });
-});
-
 describe("readHeartbeat", () => {
   const judgeFromRoute = {
     method: "GET",
@@ -958,11 +722,10 @@ describe("readHeartbeat", () => {
     const since = Date.parse(
       new URL(commentsCall.url).searchParams.get("since"),
     );
-    // Five weeks back, which holds the fire before each routine's due one (so
-    // the sandbox check sees two runs) and each console job's newest schedule.
+    // Back to the fire before each routine's due one, so the sandbox check
+    // sees two runs.
     const upkeep = bySlug["weekly-upkeep"];
-    assert.equal(since, NOW - SCHEDULE_LOOKBACK_MS);
-    assert.ok(since < previousFire(upkeep, dueFire(upkeep, NOW)));
+    assert.equal(since, previousFire(upkeep, dueFire(upkeep, NOW)));
   });
 
   it("pages through a full page of comments", async () => {
@@ -1272,36 +1035,6 @@ describe("wiring", () => {
         [...new Set(named)],
         [routine.slug],
         `${routine.slug} skill`,
-      );
-    }
-  });
-
-  it("each console job is one the console defines, with its skill (#7584)", () => {
-    const jobs = readFileSync(
-      join(REPO_ROOT, "apps", "console", "src", "job-list.ts"),
-      "utf8",
-    );
-    // The line the console ends its records with is the one this watch trusts.
-    assert.ok(
-      readFileSync(
-        join(REPO_ROOT, "apps", "console", "src", "jobs.ts"),
-        "utf8",
-      ).includes(CONSOLE_RECORD_END),
-      "jobs.ts recordComment",
-    );
-    // And the schedule line it writes is the one this watch reads.
-    assert.ok(
-      readFileSync(
-        join(REPO_ROOT, "apps", "console", "src", "jobs.ts"),
-        "utf8",
-      ).includes("`routine-schedule: v1 job=${slug} on=${"),
-      "jobs.ts scheduleLine",
-    );
-    for (const job of CONSOLE_JOBS) {
-      assert.ok(jobs.includes(`slug: "${job.slug}"`), `${job.slug} in job-list.ts`);
-      assert.ok(
-        existsSync(join(REPO_ROOT, ".claude", "skills", job.slug, "SKILL.md")),
-        `${job.slug} skill`,
       );
     }
   });

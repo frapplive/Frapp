@@ -2,10 +2,8 @@ import createClient, { Middleware } from "openapi-fetch";
 import { abortReason } from "./abort";
 import { codeOf, failureOf } from "./api-error";
 import {
-  CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
   CLIENT_DEVICE_HEADER,
-  CLIENT_HIDDEN_HEADER,
   CLIENT_UPDATE_HEADER,
   CLIENT_VERSION_HEADER,
   CLIENT_VISIT_HEADER,
@@ -42,15 +40,8 @@ export interface FrappClientConfig {
    */
   clientVersion?: string;
   /**
-   * The calling app's id, sent as {@link CLIENT_APP_HEADER} on every request
-   * (#6487): `live.frapp.mobile` or `live.frapp.mobile.staging`. Mobile native
-   * builds set it; web and Expo Go leave it unset.
-   */
-  clientApp?: string;
-  /**
    * The web app's build, sent as {@link CLIENT_BUILD_HEADER} on every request
-   * so the API's speed recorder can tell builds of the dashboard apart
-   * (#7512): the first characters of the commit it was built from. The phone
+   * so the API's row of a call can tell builds of the dashboard apart: the first characters of the commit it was built from. The phone
    * and the desktop app name theirs in `clientVersion` instead.
    */
   clientBuild?: string;
@@ -156,6 +147,8 @@ export type ApiCallEnd = {
   status: number | null;
   /** The API's error code, or what the call failed with. */
   code: string | null;
+  /** What the call threw, when no answer came: to know it by, never to keep. */
+  error?: unknown;
 };
 
 /**
@@ -384,30 +377,23 @@ function endingOf(
 ): ApiCallEnd {
   const name = error instanceof Error ? error.name : null;
   if (isRequestTimeout(error)) {
-    return { outcome: "timed_out", status: null, code: "timeout" };
+    return { outcome: "timed_out", status: null, code: "timeout", error };
   }
   if (signal?.aborted || name === "AbortError") {
     return { outcome: "abandoned", status: null, code: null };
   }
-  const cutOff = error instanceof SyntaxError;
+  const cutOff = error instanceof ResponseCutOffError;
   return {
     outcome: "failed",
     status: null,
     code: cutOff ? "response-cut-off" : name,
+    error,
   };
 }
 
 // The request headers this client sets, defined once in `@repo/validation`,
 // which the API reads them from too. Re-exported for the SDK's consumers.
-export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
-
-/** Whether this browser page is hidden right now, or null off the browser. */
-function pageHidden(): boolean | null {
-  const page = (globalThis as { document?: { visibilityState?: unknown } })
-    .document;
-  if (typeof page?.visibilityState !== "string") return null;
-  return page.visibilityState === "hidden";
-}
+export { CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
 /** This runtime's IANA zone, or null where `Intl` cannot say. */
 const runtimeTimeZone = (): string | null => {
@@ -567,15 +553,16 @@ export const createFrappClient = (config: FrappClientConfig) => {
         }
         await passed();
       } catch (error) {
-        const ending = endingOf(error, given?.signal);
+        // openapi-fetch parses only a 2xx body without a guard (an error
+        // body's parse is caught), so this is an answer that arrived cut off.
+        const thrown =
+          error instanceof SyntaxError ? new ResponseCutOffError(error) : error;
+        const ending = endingOf(thrown, given?.signal);
         // A read that failed before it could go (no sign-in to send) failed too;
         // one cancelled before it could go was never a call.
         if (ending.outcome !== "abandoned") started(headers);
         ended?.(ending);
-        // openapi-fetch parses only a 2xx body without a guard (an error
-        // body's parse is caught), so this is an answer that arrived cut off.
-        if (error instanceof SyntaxError) throw new ResponseCutOffError(error);
-        throw error;
+        throw thrown;
       }
       const { response } = result;
       if (response.ok) {
@@ -612,10 +599,6 @@ export const createFrappClient = (config: FrappClientConfig) => {
         request.headers.set(CLIENT_VERSION_HEADER, config.clientVersion);
       }
 
-      if (config.clientApp) {
-        request.headers.set(CLIENT_APP_HEADER, config.clientApp);
-      }
-
       if (config.clientBuild) {
         request.headers.set(CLIENT_BUILD_HEADER, config.clientBuild);
       }
@@ -626,16 +609,6 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientUpdate) {
         request.headers.set(CLIENT_UPDATE_HEADER, config.clientUpdate);
-      }
-
-      // A browser tab says whether it is hidden as it calls, for the speed
-      // recorder's "who is calling" (#7512). Sent on every call, `0` or `1`,
-      // so the browser's cached CORS preflight always covers it (one only
-      // sometimes sent would need a fresh preflight). Nothing off the
-      // browser has a `document`, so the phone never sends it.
-      const hidden = pageHidden();
-      if (hidden !== null) {
-        request.headers.set(CLIENT_HIDDEN_HEADER, hidden ? "1" : "0");
       }
 
       const timeZone = (config.getTimeZone ?? runtimeTimeZone)();

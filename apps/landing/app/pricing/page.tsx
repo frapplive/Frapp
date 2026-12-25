@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { ChapterSign } from "../../components/building/chapter-sign";
+import { Night } from "../../components/building/night";
 import words from "../../components/building/words.module.css";
 import { ExecBoard } from "../../components/pricing/exec-board";
 import { Gym } from "../../components/pricing/gym";
 import { Lobby } from "../../components/pricing/lobby";
-import { Night } from "../../components/pricing/night";
 import { SchoolYear } from "../../components/pricing/school-year";
+import { ShareButton } from "../../components/site/share-button";
 import { SiteShell } from "../../components/site/site-shell";
 import { landingAuthUrls } from "../../lib/auth-urls";
 import { routeMetadata } from "../../lib/route-metadata";
@@ -23,7 +25,23 @@ export const metadata: Metadata = routeMetadata({
 export default function PricingPage() {
   const { startUrl } = landingAuthUrls();
   return (
-    <SiteShell boards={false} ending={<Night startUrl={startUrl} />}>
+    <SiteShell
+      boards={false}
+      ending={
+        <Night
+          title="Set up your chapter"
+          say={
+            <>
+              You can do it tonight by yourself, and invite your exec board when
+              you like how it&nbsp;looks.
+            </>
+          }
+          sign={<ChapterSign startUrl={startUrl} />}
+        >
+          <ShareButton surface="cta-band" path={ROUTES.pricing} />
+        </Night>
+      }
+    >
       <div className={words.words}>
         <Lobby startUrl={startUrl} />
         <Gym />

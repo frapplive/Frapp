@@ -12,7 +12,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useConnection } from "@/lib/connection/use-connection";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { HOME_PATH } from "../../shell/places";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Failed } from "../failed";
 import { type Leaving, useLeaving } from "../leaving";

@@ -1,16 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Cron, type CronOptions } from '@nestjs/schedule';
-import { movedToProduction } from '#domain/utils/deployment-environment';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { runJob } from '../../infrastructure/observability/run-job';
-
-export type ReportedCronOptions = CronOptions & {
-  /**
-   * Run on a staging whose chapter moved to production too. Only for work that
-   * keeps a promise about data and messages nobody.
-   */
-  keepWhenMoved?: boolean;
-};
 
 /**
  * `@Cron`, with a catch around the whole handler that reports a rejection to
@@ -34,21 +25,11 @@ export type ReportedCronOptions = CronOptions & {
  *
  * Each run also leaves one `job` row (`runJob`), with how it ended, how long it
  * took and whatever it told `record()`.
- *
- * On a staging whose chapter moved to production (`movedToProduction`), every
- * tick is skipped before the handler runs: reminders, sweeps and workers
- * would otherwise keep writing to, and messaging members from, the copy they
- * no longer use. Checked per tick, so the switch needs no second home. Work
- * that only keeps a promise about data (a deletion past its date, the list of
- * who turned recording off) passes `keepWhenMoved: true` and keeps running,
- * because staging still holds a full copy of members' and prospects' data
- * (`spec/behavior/data-retention.md`).
  */
 export function ReportedCron(
   cronTime: Parameters<typeof Cron>[0],
-  options?: ReportedCronOptions,
+  options?: CronOptions,
 ): MethodDecorator {
-  const { keepWhenMoved = false, ...cronOptions } = options ?? {};
   return (target, propertyKey, descriptor) => {
     const original: unknown = descriptor.value;
     if (typeof original !== 'function') {
@@ -63,7 +44,6 @@ export function ReportedCron(
     const logger = new Logger(owner);
 
     const reported = async function (this: unknown, ...args: unknown[]) {
-      if (!keepWhenMoved && movedToProduction()) return undefined;
       return runJob(kebabCase(handler), {}, async () => {
         try {
           return await (original as (...a: unknown[]) => unknown).apply(
@@ -85,11 +65,7 @@ export function ReportedCron(
     descriptor.value = reported as typeof descriptor.value;
     // `@Cron` stores its metadata on `descriptor.value`, so it must see the
     // wrapper, not the original, or the scheduler would run the bare method.
-    return Cron(cronTime, options === undefined ? undefined : cronOptions)(
-      target,
-      propertyKey,
-      descriptor,
-    );
+    return Cron(cronTime, options)(target, propertyKey, descriptor);
   };
 }
 

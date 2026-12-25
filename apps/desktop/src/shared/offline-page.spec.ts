@@ -1,11 +1,69 @@
 import { color } from "@repo/theme/tokens";
-import { describe, expect, it } from "vitest";
-import { offlinePageHtml, WINDOW_BACKGROUND } from "./offline-page";
+import { describe, expect, it, vi } from "vitest";
+import { ARRIVE_MS, offlinePageHtml, RETRY_MS, WINDOW_BACKGROUND } from "./offline-page";
 
 describe("offlinePageHtml", () => {
   it("retries the address it is given", () => {
     expect(offlinePageHtml("https://app.frapp.live/chat?channel=c1", "Frapp")).toContain(
       'const target = "https://app.frapp.live/chat?channel=c1";',
+    );
+  });
+
+  // A bad network that never drops fires no `online`, and the page stayed up.
+  it("goes to the app by itself once its address answers, and not before", async () => {
+    vi.useFakeTimers();
+    const html = offlinePageHtml("https://app.frapp.live/chat", "Frapp");
+    const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+    const nothing = { addEventListener: () => {} };
+    const location = { href: "data:" };
+    const fetch = vi.fn(() => Promise.reject(new TypeError("Failed to fetch")));
+    new Function("location", "fetch", "document", "window", script)(
+      location,
+      fetch,
+      { getElementById: () => nothing },
+      nothing,
+    );
+    await vi.advanceTimersByTimeAsync(3 * RETRY_MS);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(location.href).toBe("data:");
+    fetch.mockResolvedValue({} as never);
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(location.href).toBe("https://app.frapp.live/chat");
+    // On its way, however slowly: going again would cancel it.
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(ARRIVE_MS - 1);
+    expect(fetch).toHaveBeenCalledTimes(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(5);
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["before it asks", RETRY_MS - 1],
+    ["while it asks", RETRY_MS + 1],
+  ])("goes once for a press %s", async (_when, pressedAt) => {
+    vi.useFakeTimers();
+    const html = offlinePageHtml("https://app.frapp.live/chat", "Frapp");
+    const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+    let press = () => {};
+    const went = vi.fn();
+    const answered = () => new Promise((resolve) => setTimeout(resolve, 2_000));
+    new Function("location", "fetch", "document", "window", script)(
+      { set href(address: string) { went(address); } },
+      answered,
+      { getElementById: () => ({ addEventListener: (_type: string, heard: () => void) => { press = heard; } }) },
+      { addEventListener: () => {} },
+    );
+    await vi.advanceTimersByTimeAsync(pressedAt);
+    press();
+    await vi.advanceTimersByTimeAsync(ARRIVE_MS - 1);
+    expect(went).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("may ask the app's own address and no other", () => {
+    expect(offlinePageHtml("https://app.frapp.live/chat?channel=c1", "Frapp")).toContain(
+      "connect-src https://app.frapp.live\">",
     );
   });
 
@@ -17,7 +75,7 @@ describe("offlinePageHtml", () => {
   it("names the app it is", () => {
     const html = offlinePageHtml("https://app.staging.frapp.live", "Frapp Staging");
     expect(html).toContain("<title>Frapp Staging</title>");
-    expect(html).toContain("Can't reach Frapp Staging");
+    expect(html).toContain("Frapp Staging didn't load");
     expect(offlinePageHtml("https://app.frapp.live", "<b>x")).not.toContain("<b>x");
   });
 

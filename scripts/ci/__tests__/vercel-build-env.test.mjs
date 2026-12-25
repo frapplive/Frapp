@@ -19,8 +19,8 @@ import {
 } from "../lib/vercel-build-env.mjs";
 
 // Pins `lib/vercel-build-env.mjs` (#2672). The first describe is the one that
-// matters over time: with the staging syncs deleted (2026-09-28), a key missing from
-// `APP_CONFIG_KEYS` never reaches a staging build, and nothing else would say so.
+// matters over time: a key missing from `APP_CONFIG_KEYS` never reaches a
+// build, and nothing else would say so.
 // The build would go green on the app's fallback (localhost, or the feature off),
 // so the table is derived from the apps' own `process.env` reads here instead of
 // being trusted.
@@ -179,7 +179,7 @@ describe("APP_CONFIG_KEYS matches what each app reads", () => {
         [],
         `${label} reads ${unlisted.join(", ")} (${unlisted
           .map((n) => [...reads.get(n)].join(" "))
-          .join("; ")}) but APP_CONFIG_KEYS does not list it. A staging build would never ` +
+          .join("; ")}) but APP_CONFIG_KEYS does not list it. A build would never ` +
           `receive it. Add it (required or optional), or to NOT_FROM_THE_STORE here with the reason.`,
       );
       const stale = table.filter((name) => !fromStore.includes(name));
@@ -223,14 +223,14 @@ describe("APP_CONFIG_KEYS matches what each app reads", () => {
         assert.ok(
           BUILD_ONLY_KEYS.has(key),
           `${key} is a non-public key in ${label}'s build env. Either it is build-only (add it to ` +
-            `BUILD_ONLY_KEYS after checking) or the app now needs it at request time, which the ` +
-            `staging path does not supply.`,
+            `BUILD_ONLY_KEYS after checking) or the app now needs it at request time, which ` +
+            `the deploy does not supply.`,
         );
         const readers = [...(reads.get(key) ?? [])];
         assert.ok(
           readers.length > 0 && readers.every((file) => file.endsWith("next.config.js")),
           `${key} is read by ${readers.join(", ")}, not only next.config.js; a request-time read ` +
-            `would get nothing from the staging deployment's runtime env.`,
+            `would get nothing from the deployment's runtime env.`,
         );
       }
     });
@@ -419,17 +419,17 @@ describe("env baseline", () => {
 describe("infisicalBuildEnv", () => {
   const baselineNames = new Set(["PATH", "HOME", "CI", "VERCEL_TEAM_ID"]);
   // The job env after the Infisical injection: the runner's names, the whole
-  // staging store, and the deploy step's own variables.
+  // store, and the deploy step's own variables.
   const env = {
     PATH: "/usr/bin",
     HOME: "/home/runner",
     CI: "true",
     VERCEL_TEAM_ID: "team_x",
     VERCEL_API_KEY: "step-level",
-    NEXT_PUBLIC_API_URL: "https://api-staging.example",
+    NEXT_PUBLIC_API_URL: "https://api.example",
     NEXT_PUBLIC_SUPABASE_URL: "https://ref.supabase.co",
     NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
-    NEXT_PUBLIC_APP_URL: "https://app.staging.example",
+    NEXT_PUBLIC_APP_URL: "https://app.example",
     NEXT_PUBLIC_POSTHOG_KEY: "",
     SENTRY_AUTH_TOKEN: "sntrys_x",
     SUPABASE_SERVICE_ROLE_KEY: "service-role",

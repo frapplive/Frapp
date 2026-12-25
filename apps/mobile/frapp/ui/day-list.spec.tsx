@@ -6,7 +6,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { TimeRow } from "@/frapp/ui/day-list";
 import { FrappUi } from "@/frapp/ui/provider";
 import { flatStyle } from "@/test/flat-style";

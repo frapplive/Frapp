@@ -97,7 +97,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
 import { flatStyle } from "@/test/flat-style";
 
@@ -667,6 +667,9 @@ describe("the phone composer's + list (R6Composer)", () => {
     await type("+ri");
     await pickRow(0);
     await send();
+    // From its first letter: the same words whole, this soon, would be the
+    // box handing back what was sent (`useClearedOnSend`).
+    await type("+");
     await type("+Ride list for formal");
     await send();
     expect(onSend).toHaveBeenLastCalledWith(

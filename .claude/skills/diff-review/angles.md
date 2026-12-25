@@ -30,8 +30,7 @@ reason to drop a candidate. Judge it against [`spec/engineering.md`](../../../sp
 
 ## The brief
 
-The review starts from the issue the branch closes (`Fixes #N`), and from its console plan when
-there is one. The launcher lists the issue's "Done when" or acceptance lines word for word and
+The review starts from the issue the branch closes (`Fixes #N`). The launcher lists the issue's "Done when" or acceptance lines word for word and
 passes them as `acceptance`, with `howItRan`: the "How it ran" text the session will put in its pull
 request (the web walk, the emulator run, or "not run on a phone"). With no issue, the criteria are
 what the commit messages say the change does.
@@ -164,7 +163,7 @@ failed check, or a lost behavior.
 
 Correctness findings, held by their own finder unless the diff is only screens, prose and tests
 (`sensitive: true` from `scripts/diff-review-scope.mjs` for anything else: the API, the database,
-the console's server, CI, actions, hooks, scripts, config); an inline review checks them when the
+CI, actions, hooks, scripts, config); an inline review checks them when the
 delta does. They encode
 invariants the codebase can't enforce for itself.
 

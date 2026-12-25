@@ -309,11 +309,11 @@ describe("useStagedFiles video path", () => {
       { line: string; retry: () => void },
     ];
     expect(line).toBe(COMPOSER_WORDS.filesFailed(1));
-    expect(mocks.captureUiEvent).toHaveBeenCalledWith("upload-failed", {
-      kind: "network",
-      status: "none",
-      code: "network",
-    });
+    expect(mocks.captureUiEvent).toHaveBeenCalledWith(
+      "upload-failed",
+      { kind: "network", status: "none", code: "network" },
+      expect.any(ResumableUploadError),
+    );
     act(() => retry());
     await waitFor(() => expect(result.current.ready).toHaveLength(1));
     expect(mocks.prepareChatVideo).toHaveBeenCalledOnce();

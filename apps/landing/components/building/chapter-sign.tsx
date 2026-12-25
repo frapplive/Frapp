@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SetupForm, UNNAMED_CHAPTER } from "../site/setup-form";
 import styles from "./chapter-sign.module.css";
+import { Sign } from "./sign";
 
 const SMALLEST = 13;
 
@@ -35,13 +36,9 @@ export function ChapterSign({ startUrl }: { startUrl: string }) {
   }, [shown]);
   return (
     <>
-      <div className={styles.sign} data-nav-end>
-        <div ref={sign} className={styles.plate}>
-          <div>
-            <span ref={lettering}>{shown}</span>
-          </div>
-        </div>
-      </div>
+      <Sign plate={sign}>
+        <span ref={lettering}>{shown}</span>
+      </Sign>
       <SetupForm
         className={styles.setup}
         startUrl={startUrl}

@@ -8,12 +8,13 @@ import {
 } from "@repo/hooks";
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
+import { EmptyPlace } from "../ui/empty-place";
 import { IconButton } from "../ui/icon-button";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 
 /**
@@ -38,7 +39,6 @@ function ListPane({
   failed,
   error,
   onRetry,
-  empty,
   isEmpty,
   onClose,
   back,
@@ -50,7 +50,6 @@ function ListPane({
   failed: string | null;
   error?: unknown;
   onRetry: () => void;
-  empty: string;
   isEmpty: boolean;
   children: ReactNode;
 }) {
@@ -91,7 +90,7 @@ function ListPane({
             edgeClass,
           )}
         >
-          {isEmpty ? <EmptyLine>{empty}</EmptyLine> : <Group>{children}</Group>}
+          {isEmpty ? <EmptyPlace place="links" /> : <Group>{children}</Group>}
         </div>
       )}
     </Pane>
@@ -123,7 +122,6 @@ export function LinksPane({
       }
       error={links.error}
       onRetry={() => void links.refetch()}
-      empty={LINKS_PANE_WORDS.noLinks}
       isEmpty={rows.length === 0}
     >
       {rows.map((row) => (

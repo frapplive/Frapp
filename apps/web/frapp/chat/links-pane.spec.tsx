@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelLink } from "@repo/hooks";
-import { LINKS_PANE_WORDS } from "@repo/validation";
+import { LINKS_PANE_WORDS, EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   links: undefined as unknown[] | undefined,
@@ -57,7 +57,7 @@ describe("LinksPane", () => {
   it("says when the channel holds no sign-up link", () => {
     state.links = [];
     render(<LinksPane channelId="c1" {...frame} />);
-    expect(screen.getByText(LINKS_PANE_WORDS.noLinks)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.links.line)).toBeInTheDocument();
   });
 
   it("opens a link outside Frapp, titled by its page or else its host", async () => {

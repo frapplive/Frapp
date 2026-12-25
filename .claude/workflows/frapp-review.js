@@ -21,7 +21,7 @@ export const meta = {
 //         { mode: 'full' | 'delta', base, head, branchBase, root, changedLines, dirty, ui, sensitive }
 //       or, for an explicit target, { mode: 'full', base, head, ui, sensitive }
 //       where ui: true (the diff touches a screen) adds the UI and UX finder, and sensitive: false
-//         (it touches no API, database, console server, CI or secrets path) leaves out the
+//         (it touches no API, database, CI or secrets path) leaves out the
 //         invariants finder; any other value of sensitive keeps it, since unknown is not "no"
 //       plus acceptance: the issue's "Done when" lines, word for word, when there is an issue
 //       plus howItRan: the "How it ran" text the session will put in its pull request

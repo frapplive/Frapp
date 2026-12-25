@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ROLE_PREVIEW_WORDS } from "@repo/validation";
 import { rolePreviewStore, useRolePreview } from "@/lib/role-preview-store";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 

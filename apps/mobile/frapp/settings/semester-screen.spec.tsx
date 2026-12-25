@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { useRouter } from "expo-router";
 import type { SemesterArchive as Archive } from "@repo/hooks/use-semesters";
 
@@ -168,7 +169,7 @@ describe("the phone's Semester settings", () => {
     state.data = [];
     await draw();
     expect(said()).toContain("Since the chapter joined");
-    expect(said()).toContain("None yet");
+    expect(said()).toContain(EMPTY_PLACES.records.line);
   });
 
   it("shows the Start row only to who can start one", async () => {

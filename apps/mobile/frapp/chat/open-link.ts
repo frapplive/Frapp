@@ -19,8 +19,8 @@ import { SHELL_PATHS, isTabPath } from "../shell/places";
  * A mention (`recordMentionToken`: a pill, a chat card's Open, a Schedule
  * row) is read on production's origin and this build's own, and opens the
  * record's address on this build. Any other link counts only on this build's
- * own dashboard origin (`webAppOrigin`): on a staging build a production link
- * names records the staging API doesn't have.
+ * own dashboard origin (`webAppOrigin`): a build pointed at another
+ * server doesn't have the records a production link names.
  */
 export function frappLinkPath(href: string): string | null {
   const own = webAppOrigin();

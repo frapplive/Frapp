@@ -141,9 +141,10 @@ import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_NOTICE_WORDS,
   COUNCIL_HOME_COPY,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
@@ -607,7 +608,7 @@ describe("a council's Chapters on the phone", () => {
   it("says when there are no chapters yet", async () => {
     h.rows = [];
     await draw();
-    expect(text()).toContain(COPY.empty);
+    expect(text()).toContain(EMPTY_PLACES.chapters.line);
   });
 
   it("shows a failed read with a way to try again", async () => {

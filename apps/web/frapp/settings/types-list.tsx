@@ -12,9 +12,10 @@ import {
   useDialogBusy,
   useDialogChanged,
 } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -56,7 +57,6 @@ export type TypesListSettings<T extends ListedType> = {
 /** What a kind says of its own; the rest is {@link SHARED}. */
 export type TypesListWords = {
   title: string;
-  none: string;
   failed: string;
   full: string;
   delete: string;
@@ -144,6 +144,7 @@ export function TypesListView<T extends ListedType>({
   const { isOffline } = useNetwork();
   // `null` closed, "new" for New type, else the type being edited.
   const [editing, setEditing] = useState<T | "new" | null>(null);
+  const unmet = full ? words.full : isOffline ? OFFLINE_WORD : undefined;
 
   if (query.isPending) {
     return (
@@ -170,21 +171,26 @@ export function TypesListView<T extends ListedType>({
         <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{line}</p>
       ) : null}
       {canManage ? (
-        <div>
-          <Button
-            onClick={() => setEditing("new")}
-            unmet={full ? words.full : isOffline ? OFFLINE_WORD : undefined}
-          >
-            <S.plus aria-hidden="true" className="fr:size-icon-small" />
-            {SHARED.newType}
-          </Button>
-        </div>
+        types.length === 0 ? null : (
+          <div>
+            <Button onClick={() => setEditing("new")} unmet={unmet}>
+              <S.plus aria-hidden="true" className="fr:size-icon-small" />
+              {SHARED.newType}
+            </Button>
+          </div>
+        )
       ) : (
         // A role that can't change them reads them as facts.
         <ReadOnlyLine why={SHARED.cantChange} />
       )}
       {types.length === 0 ? (
-        <EmptyLine>{words.none}</EmptyLine>
+        <Group>
+          <EmptyPlace
+            place="types"
+            onAdd={canManage ? () => setEditing("new") : undefined}
+            unmet={unmet}
+          />
+        </Group>
       ) : (
         <Group>
           {types.map((type) => (

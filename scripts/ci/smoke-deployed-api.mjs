@@ -7,19 +7,19 @@
 // `verify-served-commit.mjs` proves the API serves the deployed commit and is
 // ready. It says nothing about whether the clients can use it, and agent
 // sandboxes can't reach production to ask: after the 2026-10-01 `v0.7.0` ship
-// both questions below went unasked. The runner reaches both
-// environments, so `_deploy.yml` runs this right after the served-commit check
-// and before any frontend uploads: a failure ships no frontend behind an API
-// its clients can't use, fails the job, and raises its alert.
+// both questions below went unasked. The runner reaches it, so `_deploy.yml`
+// runs this right after the served-commit check and before any frontend
+// uploads: a failure ships no frontend behind an API its clients can't use,
+// fails the job, and raises its alert.
 //
 // ── What it asks ────────────────────────────────────────────────────────────
-// 1. CORS (#2507, #2976). A preflight from this environment's dashboard origin
-//    must get that origin back in `Access-Control-Allow-Origin`, and one from
-//    the other environment's dashboard must get no such header. The origins
-//    are the constants the API builds its CORS list from, read from the
-//    TRUSTED ref's source (`git cat-file`), not restated here and not read from
-//    the deployed tree: a rollback is judged against today's dashboards, and a
-//    commit from before the constants existed can't fail on a missing file.
+// 1. CORS (#2507, #2976). A preflight from the web app's origin must get that
+//    origin back in `Access-Control-Allow-Origin`, and one from a site that
+//    isn't ours must get no such header. The web app's origin is the constant
+//    the API builds its CORS list from, read from the TRUSTED ref's source
+//    (`git cat-file`), not restated here and not read from the deployed tree: a
+//    rollback is judged against today's web app, and a commit from before the
+//    constant existed can't fail on a missing file.
 //
 // 2. The minimum app version (#2526). `GET /v1/client-policy` once per
 //    platform, as the newest build installs could be running.
@@ -42,9 +42,6 @@
 //    Both files come from the TRUSTED ref, like the origins: installs don't roll
 //    back with the API, so a rollback or a migrations-only run on an older
 //    commit is judged against today's builds, not the version its tree names.
-//    On staging, `update_required: true` is a warning: a staging minimum above
-//    the current version is how the update gate is tested with a preview build
-//    (the same ENV_REFERENCE.md row). A non-answer fails in both.
 //
 // ── Verdicts ────────────────────────────────────────────────────────────────
 // Every check runs, and the exit is 1 when any failed, so one run names
@@ -58,15 +55,14 @@
 // the four requests finish in under 4 minutes.
 //
 // Env inputs:
-//   TARGET_ENVIRONMENT        — required; staging or production
 //   API_HEALTHCHECK_URL       — required; the API's `/health` URL, injected
 //                               from Infisical. The checks call the same host.
 //   TRUSTED_SHA               — required; the trusted ref (`github.sha`), whose
-//                               source names the dashboard origins and whose
+//                               source names the web app's origin and whose
 //                               mobile files name the builds to probe
 //   SERVICE_LABEL             — optional, for logs
 //
-// Exits 0 when nothing failed (warnings included), 1 otherwise.
+// Exits 0 when nothing failed, 1 otherwise.
 // Unit tests: `scripts/ci/__tests__/smoke-deployed-api.test.mjs`.
 
 import { execFileSync } from "node:child_process";
@@ -80,29 +76,20 @@ import { parseRegistry } from "./lib/shipped-builds-registry.mjs";
 export const CLIENT_POLICY_PATH = "/v1/client-policy";
 
 /**
- * Where each environment's dashboard origin is defined. The API admits
- * `PRODUCTION_APP_ORIGIN` in production and `STAGING_APP_ORIGIN` on staging
- * (`DASHBOARD_ORIGINS` in `cors.options.ts`; `CORS_ALLOWED_ORIGINS` adds
- * the marketing site, which this probe does not ask about).
+ * Where the web app's origin is defined. The API admits it in production
+ * (`DASHBOARD_ORIGINS` in `cors.options.ts`; `CORS_ALLOWED_ORIGINS` adds the
+ * marketing site, which this probe does not ask about).
  */
-export const DASHBOARD_ORIGIN_SOURCES = {
-  production: { file: "packages/validation/src/invite-token.ts", constant: "PRODUCTION_APP_ORIGIN" },
-  staging: { file: "apps/api/src/interface/http/cors.options.ts", constant: "STAGING_APP_ORIGIN" },
-};
+export const APP_ORIGIN_SOURCE = { file: "packages/validation/src/invite-token.ts", constant: "PRODUCTION_APP_ORIGIN" };
+
+/** A site that isn't ours. `.example` is reserved (RFC 2606), so no list can come to hold it. */
+export const FOREIGN_ORIGIN = "https://not-frapp.example";
 
 /** `expo.version`, the probe while nothing is recorded as shipped. */
 export const APP_JSON = "apps/mobile/app.json";
 
 /** Every build uploaded to TestFlight or a Play track (apps/mobile/store/README.md). */
 export const SHIPPED_BUILDS = "apps/mobile/store/shipped-builds.json";
-
-/**
- * The probe names the store app (`X-Client-App`, `CLIENT_APP_HEADER` in
- * `@repo/validation`): its builds are what it asks about, and a staging whose
- * chapter moved tells every Frapp Staging build to update. With the store
- * app's id only `MOBILE_MIN_VERSION_*` can answer.
- */
-export const PROBE_APP = "live.frapp.mobile";
 
 /** The API's platforms, from the copy of its rule the parity test pins (`lib/client-version.mjs`). */
 export const PLATFORMS = CLIENT_PLATFORMS;
@@ -117,7 +104,6 @@ export const MINIMUM_VERSION_VARIABLES = {
 export const SMOKE_RETRY_METHODS = new Set(["GET", "OPTIONS"]);
 
 const pass = (check, message) => ({ check, verdict: "pass", message });
-const warn = (check, message) => ({ check, verdict: "warn", message });
 const fail = (check, message) => ({ check, verdict: "fail", message });
 
 function describeError(error) {
@@ -147,7 +133,7 @@ export function apiBaseFrom(healthUrl) {
 export function readOriginConstant(source, { file, constant }) {
   const match = source.match(new RegExp(`export const ${constant}\\s*=\\s*(["'])([^"'\\n]+)\\1`));
   if (!match) {
-    throw new Error(`${file} at the trusted ref no longer exports ${constant} as a string literal, so the dashboard origin can't be read.`);
+    throw new Error(`${file} at the trusted ref no longer exports ${constant} as a string literal, so the web app's origin can't be read.`);
   }
   const value = match[2];
   let origin;
@@ -160,14 +146,9 @@ export function readOriginConstant(source, { file, constant }) {
   return value;
 }
 
-/** This environment's dashboard origin and the other environment's. */
-export function dashboardOrigins(environment, readTrustedFile) {
-  const other = environment === "production" ? "staging" : "production";
-  const read = (name) => {
-    const source = DASHBOARD_ORIGIN_SOURCES[name];
-    return readOriginConstant(readTrustedFile(source.file), source);
-  };
-  return { own: read(environment), other: read(other) };
+/** The web app's origin, from the trusted ref. */
+export function appOrigin(readTrustedFile) {
+  return readOriginConstant(readTrustedFile(APP_ORIGIN_SOURCE.file), APP_ORIGIN_SOURCE);
 }
 
 /** A reader for files at `sha`, from the object store, not the working tree. */
@@ -294,22 +275,22 @@ export async function checkCors({ apiBase, origin, admitted, fetchImpl }) {
     if (response.ok && allowed === origin) return pass(check, `A preflight from ${origin} got it back (${saw}).`);
     return fail(
       check,
-      `A preflight from ${origin}, this environment's dashboard, to ${url} answered ${saw}. ` +
-        `The browser blocks every request that dashboard makes to this API. The API picks its origins by NODE_ENV ` +
+      `A preflight from ${origin}, the web app, to ${url} answered ${saw}. ` +
+        `The browser blocks every request the web app makes to this API. The API picks its origins by NODE_ENV ` +
         `(apps/api/src/interface/http/cors.options.ts, deployment-environment.ts).`,
     );
   }
   if (allowed === null) return pass(check, `A preflight from ${origin} got no Access-Control-Allow-Origin (HTTP ${response.status}).`);
   return fail(
     check,
-    `A preflight from ${origin}, the other environment's dashboard, to ${url} answered ${saw}. ` +
-      `This API admits a dashboard it must not. Check NODE_ENV on the Cloud Run service (from Infisical, through Secret Manager), which picks the CORS list ` +
-      `(apps/api/src/domain/utils/deployment-environment.ts).`,
+    `A preflight from ${origin}, which isn't ours, to ${url} answered ${saw}. This API admits a site it must not. ` +
+      `Check CORS_ALLOWED_ORIGINS and NODE_ENV on the Cloud Run service (from Infisical, through Secret Manager), which make the CORS list ` +
+      `(apps/api/src/interface/http/cors.options.ts).`,
   );
 }
 
 /** One platform's `GET /v1/client-policy`, as the probe from `clientProbes`. */
-export async function checkClientPolicy({ apiBase, environment, probe, fetchImpl }) {
+export async function checkClientPolicy({ apiBase, probe, fetchImpl }) {
   const { platform, header, source } = probe;
   const check = `client policy serves ${header}`;
   const url = `${apiBase}${CLIENT_POLICY_PATH}`;
@@ -317,7 +298,7 @@ export async function checkClientPolicy({ apiBase, environment, probe, fetchImpl
   let response;
   try {
     response = await fetchImpl(url, {
-      headers: { Accept: "application/json", "X-Client-Version": header, "X-Client-App": PROBE_APP },
+      headers: { Accept: "application/json", "X-Client-Version": header },
     });
   } catch (error) {
     return fail(check, `${asked} got no answer: ${describeError(error)}.`);
@@ -330,19 +311,13 @@ export async function checkClientPolicy({ apiBase, environment, probe, fetchImpl
     return fail(check, `${asked} answered HTTP ${response.status} without a boolean update_required: ${excerpt(body)}.`);
   }
   const variable = MINIMUM_VERSION_VARIABLES[platform];
-  const message =
+  return fail(
+    check,
     `${asked} answered update_required: true. ${header} is ${source}, so every ${platform} install opens on the ` +
-    `blocking "Update Frapp" screen: ${variable} on this API is above it. If a newer build has shipped, record it in ` +
-    `${SHIPPED_BUILDS} (apps/mobile/store/README.md). Otherwise lower the minimum in Infisical and redeploy: a ` +
-    `running API keeps the value it booted with.`;
-  if (environment === "staging") {
-    return warn(
-      check,
-      `${message} A warning on staging only: a staging minimum above the current version is how the update gate is ` +
-        `tested with a preview build (ENV_REFERENCE.md § API-Only Settings).`,
-    );
-  }
-  return fail(check, message);
+      `blocking "Update Frapp" screen: ${variable} on this API is above it. If a newer build has shipped, record it in ` +
+      `${SHIPPED_BUILDS} (apps/mobile/store/README.md). Otherwise lower the minimum in Infisical and redeploy: a ` +
+      `running API keeps the value it booted with.`,
+  );
 }
 
 /** Run every check; a missing input fails only the checks that need it. */
@@ -351,10 +326,6 @@ export async function runSmokeChecks({
   fetchImpl = smokeFetch,
   readTrustedFile = gitFileReader(env.TRUSTED_SHA),
 } = {}) {
-  const environment = env.TARGET_ENVIRONMENT;
-  if (environment !== "staging" && environment !== "production") {
-    return [fail("inputs", `TARGET_ENVIRONMENT must be staging or production; got ${excerpt(environment ?? "nothing", 40)}.`)];
-  }
   const results = [];
 
   let apiBase = null;
@@ -369,15 +340,15 @@ export async function runSmokeChecks({
   }
 
   if (apiBase) {
-    let origins = null;
+    let origin = null;
     try {
-      origins = dashboardOrigins(environment, readTrustedFile);
+      origin = appOrigin(readTrustedFile);
     } catch (error) {
-      results.push(fail("CORS", `Could not read the dashboard origins: ${error.message.trim()}`));
+      results.push(fail("CORS", `Could not read the web app's origin: ${error.message.trim()}`));
     }
-    if (origins) {
-      results.push(await checkCors({ apiBase, origin: origins.own, admitted: true, fetchImpl }));
-      results.push(await checkCors({ apiBase, origin: origins.other, admitted: false, fetchImpl }));
+    if (origin) {
+      results.push(await checkCors({ apiBase, origin, admitted: true, fetchImpl }));
+      results.push(await checkCors({ apiBase, origin: FOREIGN_ORIGIN, admitted: false, fetchImpl }));
     }
 
     let probes = null;
@@ -390,7 +361,7 @@ export async function runSmokeChecks({
       if (probe.error) {
         results.push(fail(`client policy (${probe.platform})`, `Could not read which build to probe: ${probe.error.message.trim()}`));
       } else {
-        results.push(await checkClientPolicy({ apiBase, environment, probe, fetchImpl }));
+        results.push(await checkClientPolicy({ apiBase, probe, fetchImpl }));
       }
     }
   }
@@ -407,7 +378,6 @@ export function smokeFetch(url, init, { fetchImpl = fetch, sleep } = {}) {
 export function report(results, label = "API") {
   const lines = results.map(({ check, verdict, message }) => {
     if (verdict === "pass") return `✅ [${label}] ${check}: ${message}`;
-    if (verdict === "warn") return `::warning::[${label}] ${check}: ${message}`;
     return `::error::[${label}] ${check}: ${message}`;
   });
   return { lines, failed: results.filter((r) => r.verdict === "fail").length };

@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks/use-council-recruitment";
 import { CONTROL_WORDS, RECRUITMENT_TERM_MAX } from "@repo/validation";
 import { CompareTable } from "../recruitment/compare-table";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";

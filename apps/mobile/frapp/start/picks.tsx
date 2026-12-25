@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { pressTag } from "../ui/press-name";
 
 /** A few answers over the house, each a press: the one picked is in white. */

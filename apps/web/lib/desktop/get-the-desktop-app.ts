@@ -109,11 +109,10 @@ export const DESKTOP_COMPUTERS: Record<
 export function desktopAppLine(
   platform: DesktopPlatform,
   hasApp: boolean,
-  appName: string,
 ): string {
   return `${DESKTOP_COMPUTERS[platform].adds} and get notifications ${
     hasApp ? "in" : "with"
-  } the ${appName} desktop app.`;
+  } the Frapp desktop app.`;
 }
 
 /**

@@ -78,48 +78,55 @@ const FIXTURE = {
     "import { GoogleGenAI } from '@google/genai';\nexport const G = GoogleGenAI;\n",
 };
 
+/** dependency-cruiser's report on `target`, cruised from `cwd` as one workspace. */
+function cruise(cwd, workspace, target = "src", more = []) {
+  let stdout;
+  try {
+    stdout = execFileSync(
+      process.execPath,
+      [
+        DEPCRUISE_BIN,
+        target,
+        "--config",
+        CONFIG_PATH,
+        ...more,
+        "--output-type",
+        "json",
+      ],
+      {
+        cwd,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          DEPCRUISE_WORKSPACE: workspace,
+          DEPCRUISE_SIBLING_APPS: "",
+        },
+      },
+    );
+  } catch (error) {
+    // depcruise exits non-zero on violations; the report is still on stdout.
+    stdout = error.stdout;
+  }
+  // No JSON means depcruise failed before reporting (a config that throws on
+  // load, a missing binary); say so rather than fail inside JSON.parse.
+  if (!stdout?.trim().startsWith("{")) {
+    throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
+  }
+  return JSON.parse(stdout);
+}
+
+/** The violations of the rules whose names start with `prefix`, one line each. */
+const hitsOf = (report, prefix) =>
+  report.summary.violations
+    .filter((v) => v.rule.name.startsWith(prefix))
+    .map((v) => `${v.rule.name}: ${v.from} -> ${v.to}`)
+    .sort();
+
 function cruiseFixture(rulePrefix = "api-modules-wiring-only") {
   const dir = mkdtempSync(path.join(tmpdir(), "depcruise-modules-"));
   try {
-    for (const [file, body] of Object.entries(FIXTURE)) {
-      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      writeFileSync(path.join(dir, file), body);
-    }
-    let stdout;
-    try {
-      stdout = execFileSync(
-        process.execPath,
-        [
-          DEPCRUISE_BIN,
-          "src",
-          "--config",
-          CONFIG_PATH,
-          "--output-type",
-          "json",
-        ],
-        {
-          cwd: dir,
-          encoding: "utf8",
-          env: {
-            ...process.env,
-            DEPCRUISE_WORKSPACE: "apps/api",
-            DEPCRUISE_SIBLING_APPS: "",
-          },
-        },
-      );
-    } catch (error) {
-      // depcruise exits non-zero on violations; the report is still on stdout.
-      stdout = error.stdout;
-    }
-    // No JSON means depcruise failed before reporting (a config that throws on
-    // load, a missing binary); say so rather than fail inside JSON.parse.
-    if (!stdout || !stdout.trim().startsWith("{")) {
-      throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
-    }
-    return JSON.parse(stdout)
-      .summary.violations.filter((v) => v.rule.name.startsWith(rulePrefix))
-      .map((v) => `${v.rule.name}: ${v.from} -> ${v.to}`)
-      .sort();
+    writeTree(dir, FIXTURE);
+    return hitsOf(cruise(dir, "apps/api"), rulePrefix);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -176,37 +183,10 @@ function linkPackage(root, name, target) {
 }
 
 function cruiseFence(workspace, root) {
-  let stdout;
-  try {
-    stdout = execFileSync(
-      process.execPath,
-      [
-        DEPCRUISE_BIN,
-        ".",
-        "--config",
-        CONFIG_PATH,
-        "--ts-config",
-        "tsconfig.json",
-        "--output-type",
-        "json",
-      ],
-      {
-        cwd: path.join(root, "apps/app"),
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          DEPCRUISE_WORKSPACE: workspace,
-          DEPCRUISE_SIBLING_APPS: "",
-        },
-      },
-    );
-  } catch (error) {
-    stdout = error.stdout;
-  }
-  if (!stdout || !stdout.trim().startsWith("{")) {
-    throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
-  }
-  const report = JSON.parse(stdout);
+  const report = cruise(path.join(root, "apps/app"), workspace, ".", [
+    "--ts-config",
+    "tsconfig.json",
+  ]);
   return {
     "new-ui-no-legacy": report.summary.violations
       .filter((v) => v.rule.name === "new-ui-no-legacy")
@@ -512,15 +492,15 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
 // The probe's `@repo/theme` is a stand-in. This cruises the real package from
 // a new-tree file that imports every subpath it exports, so the fence is
 // pinned to the paths those really resolve to: all fenced, but for the token
-// modules once #6444 adds them, the symbol register (#7952) and the role
-// tints (#8176).
-test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the token modules and the symbol register", () => {
+// modules once #6444 adds them, the symbol register (#7952), the role tints
+// (#8176), the empty screens' pictures (#9088) and the phone's own styles.
+test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the modules it opens by name", () => {
   const themeDir = path.join(REPO_ROOT, "packages/theme");
   const { exports } = JSON.parse(
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
   const OPEN =
-    /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts)$/;
+    /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts|empty-art\/index\.ts|phone\/(index|density)\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),
@@ -552,5 +532,147 @@ test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for 
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  }
+});
+
+// The shared components (`packages/ui/README.md`). The real tree keeps every
+// line of these, so the gate is green with or without the rules; this pins
+// each to the import it exists to catch.
+const UI_PACKAGE = {
+  "package.json": JSON.stringify({
+    name: "@repo/ui",
+    dependencies: { react: "*", "react-native": "*" },
+  }),
+  "node_modules/react/package.json": JSON.stringify({
+    name: "react",
+    main: "index.js",
+  }),
+  "node_modules/react/index.js": TS("module.exports = {};"),
+  "node_modules/react-native/package.json": JSON.stringify({
+    name: "react-native",
+    main: "index.js",
+  }),
+  "node_modules/react-native/index.js": TS("module.exports = {};"),
+  "src/look/look.ts": TS("export const look = 1;"),
+  "src/look/web.ts": TS("export const web = 1;"),
+  "src/look/phone.ts": TS(
+    "import { S } from 'react-native';\nexport const phone = S;",
+  ),
+  // As a real folder is: each drawing takes its own side.
+  "src/card/card.look.ts": TS(
+    "import { look } from '../look/look';\nexport const cardLook = look;",
+  ),
+  "src/card/card.model.ts": TS(
+    "import type { ReactNode } from 'react';\nexport type Card = ReactNode;",
+  ),
+  "src/card/card.web.tsx": TS(
+    "import { web } from '../look/web';\nimport type { Card } from './card.model';\nexport const C: Card = web;",
+  ),
+  "src/card/card.phone.tsx": TS(
+    "import { View } from 'react-native';\nimport { phone } from '../look/phone';\n" +
+      "import { cardLook } from './card.look';\nexport const C = [View, phone, cardLook];",
+  ),
+  // And each line crossed.
+  "src/odd/odd.model.ts": TS(
+    "import { useState } from 'react';\nexport const M = useState;",
+  ),
+  "src/odd/odd.look.ts": TS(
+    "import { S } from 'react-native';\nexport const L = S;",
+  ),
+  "src/odd/odd.states.ts": TS(
+    "import { phone } from '../look/phone';\nimport { C } from '../card/card.web';\n" +
+      "export const S = [phone, C];",
+  ),
+  "src/odd/odd.web.tsx": TS(
+    "import { phone } from '../look/phone';\nimport { C } from '../card/card.phone';\nexport const O = [phone, C];",
+  ),
+  "src/odd/odd.phone.tsx": TS(
+    "import { web } from '../look/web';\nexport const O = web;",
+  ),
+};
+
+function cruiseUi(workspace, files) {
+  const root = mkdtempSync(path.join(tmpdir(), "depcruise-ui-"));
+  try {
+    writeTree(root, files);
+    return hitsOf(cruise(path.join(root, workspace), workspace), "ui-");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+// The tokens as React Native styles sit outside `packages/ui`, so each
+// importer reaches them the way the real one does.
+const PHONE_THEME = {
+  "packages/theme/src/phone/index.ts": TS("export const text = 1;"),
+};
+
+const under = (dir, files) =>
+  Object.fromEntries(
+    Object.entries(files).map(([file, body]) => [`${dir}/${file}`, body]),
+  );
+
+test("packages/ui: a decision runs on neither platform, and the two drawings stay apart", () => {
+  assert.deepEqual(cruiseUi("packages/ui", under("packages/ui", UI_PACKAGE)), [
+    "ui-decisions-are-plain: src/odd/odd.look.ts -> node_modules/react-native/index.js",
+    "ui-decisions-are-plain: src/odd/odd.model.ts -> node_modules/react/index.js",
+    "ui-decisions-are-plain: src/odd/odd.states.ts -> src/card/card.web.tsx",
+    "ui-decisions-are-plain: src/odd/odd.states.ts -> src/look/phone.ts",
+    "ui-drawings-stay-apart: src/odd/odd.phone.tsx -> src/look/web.ts",
+    "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/card/card.phone.tsx",
+    "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/look/phone.ts",
+  ]);
+});
+
+test("the phone's theme is out of reach of web, and of a decision", () => {
+  const probe = (up) =>
+    TS(
+      `import { text } from '${up}packages/theme/src/phone/index';\nexport const X = text;`,
+    );
+  const theme = "packages/theme/src/phone/index.ts";
+  assert.deepEqual(
+    cruiseUi("apps/web", {
+      ...PHONE_THEME,
+      "apps/web/src/a.ts": probe("../../../"),
+    }),
+    [`ui-own-side-only: src/a.ts -> ../../${theme}`],
+  );
+  assert.deepEqual(
+    cruiseUi("apps/mobile", {
+      ...PHONE_THEME,
+      "apps/mobile/src/a.ts": probe("../../../"),
+    }),
+    [],
+  );
+  assert.deepEqual(
+    cruiseUi("packages/ui", {
+      ...PHONE_THEME,
+      "packages/ui/src/a/a.look.ts": probe("../../../../"),
+      "packages/ui/src/a/a.web.tsx": probe("../../../../"),
+      "packages/ui/src/a/a.phone.tsx": probe("../../../../"),
+    }),
+    [
+      `ui-decisions-are-plain: src/a/a.look.ts -> ../theme/src/phone/index.ts`,
+      `ui-drawings-stay-apart: src/a/a.web.tsx -> ../theme/src/phone/index.ts`,
+    ],
+  );
+});
+
+test("each app takes its own side of packages/ui, and only that", () => {
+  const files = under("packages/ui", UI_PACKAGE);
+  const probe = TS(
+    "import { C } from '../../../packages/ui/src/card/card.web';\n" +
+      "import { C as P } from '../../../packages/ui/src/card/card.phone';\nexport const X = [C, P];",
+  );
+  for (const [app, other] of [
+    ["apps/web", "phone"],
+    ["apps/mobile", "web"],
+  ]) {
+    assert.deepEqual(
+      cruiseUi(app, { ...files, [`${app}/src/probe.ts`]: probe }),
+      [
+        `ui-own-side-only: src/probe.ts -> ../../packages/ui/src/card/card.${other}.tsx`,
+      ],
+    );
   }
 });

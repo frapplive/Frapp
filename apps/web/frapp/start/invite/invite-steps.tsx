@@ -7,7 +7,7 @@ import {
   START_WORDS,
   type NativePlatform,
 } from "@repo/validation";
-import { useAppInstall } from "@/lib/app-install";
+import { appInstallUrl } from "@/lib/app-install";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { Face } from "../../ui/face";
@@ -109,7 +109,6 @@ export function AppStep({
   phone: NativePlatform;
   brand: boolean;
 }) {
-  const { app, installUrl } = useAppInstall(phone);
   return (
     <Stage
       step="app"
@@ -120,11 +119,9 @@ export function AppStep({
     >
       <Invited card={card} />
       <Button asChild variant="main" className="fr:w-full">
-        <a href={openInAppUrl(phone, token, app)}>{START_WORDS.openInFrapp}</a>
+        <a href={openInAppUrl(phone, token)}>{START_WORDS.openInFrapp}</a>
       </Button>
-      {installUrl ? (
-        <Later label={START_WORDS.getFrapp} href={installUrl} />
-      ) : null}
+      <Later label={START_WORDS.getFrapp} href={appInstallUrl(phone)} />
     </Stage>
   );
 }

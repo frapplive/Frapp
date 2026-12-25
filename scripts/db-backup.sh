@@ -13,8 +13,8 @@
 #    the Supabase CLI `db dump` command and maintain off-site backups."
 #   https://supabase.com/docs/guides/platform/backups
 #
-# db-backup.yml schedules it against `frapp-staging` (since 2026-08-27) and
-# `frapp-prod` (since 2026-09-06, #1435) through the db-offsite-backup action.
+# db-backup.yml schedules it against `frapp-prod` (since 2026-09-06, #1435)
+# through the db-offsite-backup action.
 # See frapp-internal/database/backups.mdx § Backup reality.
 #
 # Three files, per Supabase's documented backup recipe (same link, and

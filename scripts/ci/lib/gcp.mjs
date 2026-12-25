@@ -4,8 +4,8 @@
 // Service for a federated token, and uses that to mint a one-hour access token
 // for the project's `frapp-deployer` account. Google accepts the GitHub token
 // only for this repository, its owner and the job's own GitHub environment
-// (scripts/gcp/bootstrap.sh sets that condition), so staging's job can't act
-// in production's project.
+// (scripts/gcp/bootstrap.sh sets that condition), so no other job can act in
+// production's project.
 //
 // Three plain HTTPS calls rather than google-github-actions/auth: this runs
 // after the Infisical injection, and no third-party action in the deploy job

@@ -9,7 +9,10 @@
   "exports": {
     "./tailwind": "./src/tailwind.config.ts",
     "./tokens": "./src/tokens.ts",
+    "./phone": "./src/phone/index.ts",
+    "./phone-density": "./src/phone/density.ts",
     "./frapp.css": "./src/frapp.css",
+    "./frapp-css": "./src/frapp-css.ts",
     "./signet.css": "./src/signet.css",
     "./signet": "./src/signet.ts",
     "./member-avatar-tint": "./src/member-avatar-tint.ts",
@@ -17,6 +20,7 @@
     "./nav-glyphs": "./src/nav-glyphs.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
+    "./empty-art": "./src/empty-art/index.ts",
     "./role-tint": "./src/role-tint.ts"
   },
   "scripts": {
@@ -29,6 +33,18 @@
   "dependencies": {
     "@repo/color": "*"
   },
+  "peerDependencies": {
+    "expo-secure-store": "*",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo-secure-store": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@repo/chapter-theme": "*",
     "@repo/eslint-config": "*",
@@ -37,6 +53,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "postcss": "^8.5.32",
+    "react-native-web": "~0.21.0",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

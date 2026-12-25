@@ -22,7 +22,7 @@ import {
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
 import { can } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";

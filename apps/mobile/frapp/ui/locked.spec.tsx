@@ -9,7 +9,7 @@ vi.mock("@/frapp/face-paint", () => ({
 
 import { LOCKED_WORDS } from "@repo/validation";
 import { SavedField, SavedNumberRow } from "@/frapp/settings/saved-field";
-import { size } from "@/frapp/theme";
+import { size } from "@repo/theme/phone";
 import { LockedHere, LockedValue, LockMark, ViewOnly } from "@/frapp/ui/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Switch } from "@/frapp/ui/switch";

@@ -2,7 +2,6 @@ import { failureLine } from "@repo/hooks/error-copy";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
-  BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
   BLOCKED_MEMBERS_OFFLINE_BODY,
   BLOCKED_MEMBERS_STALE,
@@ -32,8 +31,9 @@ import {
 } from "@repo/hooks/use-blocked-people";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -220,7 +220,9 @@ export function BlockedMembersScreen() {
             retrying={blocked.isRetrying}
           />
         ) : people.length === 0 ? (
-          <EmptyLine line={BLOCKED_MEMBERS_EMPTY_TITLE} />
+          <Group>
+            <EmptyPlace place="blocked" />
+          </Group>
         ) : (
           <Group>
             {people.map((person) => (

@@ -199,7 +199,7 @@ import {
   MemberSheetProvider,
   useOpenMember,
 } from "@/frapp/directory/member-sheet";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { roleBand } from "@repo/theme/role-tint";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";

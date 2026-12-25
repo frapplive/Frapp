@@ -144,18 +144,21 @@ const apiLayerRules = [
     severity: "error",
     comment:
       "The domain layer is imported by its `#domain/*` subpath (declared in " +
-      "apps/api/package.json \"imports\"), never by climbing. The three rules above cannot " +
+      'apps/api/package.json "imports"), never by climbing. The three rules above cannot ' +
       "see the difference — both spellings resolve to the same module, so every layer edge " +
       "looks identical either way, and tsc is indifferent too. This rule sees it because " +
       "dependency-cruiser tags a subpath edge `aliased-subpath-import` and a relative edge " +
       "not, which also means it covers the forms a lint rule on the specifier string misses: " +
-      "dynamic import(), require(), and `import(\"...\").T` type positions. " +
+      'dynamic import(), require(), and `import("...").T` type positions. ' +
       "src/domain/ importing itself is exempt — there is no subpath for an intra-domain edge. " +
       "test/ is out of scope by construction (this cruise is rooted at the workspace and the " +
       "rule is anchored to ^src/): those files reach every layer as ../src/<layer>/ and use no " +
       "subpath at all, which is its own consistent convention.",
     from: { path: "^src/", pathNot: "^src/domain/" },
-    to: { path: "^src/domain/", dependencyTypesNot: ["aliased-subpath-import"] },
+    to: {
+      path: "^src/domain/",
+      dependencyTypesNot: ["aliased-subpath-import"],
+    },
   },
   {
     name: "api-modules-wiring-only",
@@ -188,7 +191,11 @@ const apiLayerRules = [
     comment:
       "api-modules-wiring-only for a non-module file under modules/ with no edges at all. " +
       "Specs are orphans by nature, so `*.module.spec.ts` stays exempt.",
-    from: { orphan: true, path: "^src/modules/", pathNot: "\\.module(\\.spec)?\\.ts$" },
+    from: {
+      orphan: true,
+      path: "^src/modules/",
+      pathNot: "\\.module(\\.spec)?\\.ts$",
+    },
     to: {},
   },
   {
@@ -253,6 +260,83 @@ const boundaryRules = [
 ];
 
 /**
+ * The shared components (`packages/ui`, `packages/ui/README.md`). Each folder
+ * holds what both apps decide once and the two drawings of it, so the rules
+ * keep a decision out of reach of either platform, and each drawing out of
+ * the other's app. No bundler treats `.phone.tsx` specially, so nothing else
+ * would catch the wrong one being imported.
+ */
+const SHARED_DECISION =
+  "^src/.+\\.(look|model|states)\\.ts$|^src/look/(look|class-name|web|web-css)\\.ts$";
+const PLATFORM =
+  "(^|/)node_modules/(react|react-dom|react-native|react-native-[^/]+|expo|expo-[^/]+|@expo/[^/]+|next)(/|$)";
+
+/**
+ * The tokens as React Native styles (`@repo/theme/phone`). An app reaches them
+ * as `../../packages/theme/`, `packages/ui` as `../theme/`.
+ */
+const PHONE_THEME = "(^|/)(packages|\\.\\.)/theme/src/phone/";
+
+const sharedComponentRules = [
+  ...(WORKSPACE === "packages/ui"
+    ? [
+        {
+          name: "ui-decisions-are-plain",
+          severity: "error",
+          comment:
+            "A look, a model or a states list in packages/ui is read by both drawings, so it runs " +
+            "on neither platform: no React, React Native, Expo or Next, and nothing that draws with " +
+            "them. A type is fine.",
+          from: { path: SHARED_DECISION },
+          to: {
+            path: `${PLATFORM}|${PHONE_THEME}|^src/look/phone\\.ts$|\\.(web|phone)\\.tsx$`,
+            dependencyTypesNot: ["type-only"],
+          },
+        },
+        {
+          name: "ui-drawings-stay-apart",
+          severity: "error",
+          comment:
+            "The web drawing of a component never imports the phone's side, nor the phone's the web's.",
+          from: { path: "\\.web\\.tsx$" },
+          to: {
+            path: `\\.phone\\.tsx$|^src/look/phone\\.ts$|${PHONE_THEME}|(^|/)node_modules/react-native(/|$)`,
+          },
+        },
+        {
+          name: "ui-drawings-stay-apart",
+          severity: "error",
+          comment:
+            "The web drawing of a component never imports the phone's side, nor the phone's the web's.",
+          from: { path: "\\.phone\\.tsx$" },
+          to: {
+            path: "\\.web\\.tsx$|^src/look/web\\.ts$|(^|/)node_modules/(next|react-dom)(/|$)",
+          },
+        },
+      ]
+    : []),
+  ...(WORKSPACE === "apps/web" || WORKSPACE === "apps/mobile"
+    ? [
+        {
+          name: "ui-own-side-only",
+          severity: "error",
+          comment:
+            "The web app imports @repo/ui/web/* and the phone imports @repo/ui/phone/*. The other " +
+            "side's file would load, and draw the wrong platform's component. @repo/theme/phone is the " +
+            "phone's too.",
+          from: {},
+          to: {
+            path:
+              WORKSPACE === "apps/web"
+                ? `(^|/)packages/ui/src/.+\\.phone\\.tsx$|${PHONE_THEME}`
+                : "(^|/)packages/ui/src/.+\\.web\\.tsx$",
+          },
+        },
+      ]
+    : []),
+];
+
+/**
  * The UI cutover's fence (epic #6440; `spec/ui/cutover.md` § The fence says
  * how to work with it and what it can't catch). What is checked, fenced and
  * open is in `ui-fence.cjs`, read here for the direct import and by
@@ -295,6 +379,7 @@ module.exports = {
     },
     ...(isApi ? apiLayerRules : []),
     ...boundaryRules,
+    ...sharedComponentRules,
     {
       name: "ai-provider-sdks-only-in-adapters",
       severity: "error",
@@ -321,21 +406,20 @@ module.exports = {
         "at runtime, and electron-builder refuses to package an app that lists it under " +
         "dependencies. `electron-updater`: scripts/bundle.mjs compiles it into the one file " +
         "the app ships, so it is needed at build time only (#4843). And scripts/bundle.mjs " +
-        "itself, which is that build step and never ships. apps/console's scripts/build.mjs " +
-        "is the same kind of file: it bundles the console with esbuild and is not in a release (#6610). " +
-        "So is its scripts/draw-mark.mjs, which a developer runs to redraw the icon files (#6834), " +
-        "and apps/web's scripts/join-card.mjs, which redraws the picture behind an invite link.",
+        "itself, which is that build step and never ships. So is apps/web's scripts/join-card.mjs, " +
+        "which redraws the picture behind an invite link.",
       from: {
         pathNot:
           NOT_SHIPPED_CODE +
           (WORKSPACE === "apps/desktop" ? "|(^|/)scripts/bundle\\.mjs$" : "") +
-          (WORKSPACE === "apps/console" ? "|(^|/)scripts/(build|draw-mark)\\.mjs$" : "") +
           (WORKSPACE === "apps/web" ? "|(^|/)scripts/join-card\\.mjs$" : ""),
       },
       to: {
         dependencyTypes: ["npm-dev"],
         dependencyTypesNot: ["type-only"],
-        ...(WORKSPACE === "apps/desktop" ? { pathNot: "(^|/)node_modules/(electron|electron-updater)/" } : {}),
+        ...(WORKSPACE === "apps/desktop"
+          ? { pathNot: "(^|/)node_modules/(electron|electron-updater)/" }
+          : {}),
       },
     },
     {

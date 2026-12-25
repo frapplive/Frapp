@@ -7,7 +7,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import type { NoteRow, useRecordingScreen } from "@repo/hooks/meeting-capture";
 import { screenText } from "@/test/screen-text";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import { RecordingNotes } from "./notes";
 import { flatStyle } from "@/test/flat-style";

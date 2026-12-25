@@ -138,8 +138,9 @@ export const CALENDAR_WORDS = {
   birthday: calendarBirthdayLabel,
   earlier: "Earlier this semester",
   nothingToday: "Nothing on today.",
-  nothingRequired: "No required events this semester.",
-  nothingThisDay: "Nothing on this day.",
+  /** Filters are on, and hid everything. */
+  nothingFits: "Nothing fits these filters.",
+  clearFilters: "Clear filters",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
   previousMonth: "Previous month",
@@ -306,6 +307,15 @@ export function calendarFilterCount(picks: CalendarPicks): number {
     (picks.showTasks ? 0 : 1) +
     (picks.showBirthdays ? 0 : 1)
   );
+}
+
+/** The way back when the filters hid everything, or nothing with none on. */
+export function clearCalendarFilters({
+  picks,
+  setPicks,
+}: Pick<CalendarData, "picks" | "setPicks">): (() => void) | undefined {
+  if (calendarFilterCount(picks) === 0) return undefined;
+  return () => setPicks({ ...DEFAULT_CALENDAR_PICKS, scope: picks.scope });
 }
 
 /**
@@ -1033,6 +1043,15 @@ export function useCalendarData(
 }
 
 export type CalendarData = ReturnType<typeof useCalendarData>;
+
+/** Whether Schedule has nothing at all: no day with a row, nothing overdue. */
+export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
+  return (
+    schedule.overdue === null &&
+    schedule.earlier.length === 0 &&
+    schedule.days.every((entry) => entry.rows.length === 0)
+  );
+}
 
 /** Schedule from {@link useCalendarData}'s answer. */
 export function useCalendarSchedule(

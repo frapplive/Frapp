@@ -8,7 +8,7 @@ import {
   type SuggestionState,
 } from "@repo/validation";
 import { systemAvatar } from "../chat/system-avatar";
-import { color, faceTint, radius, size, space, text } from "../theme";
+import { color, faceTint, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face, FaceStack, type FaceSize } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";

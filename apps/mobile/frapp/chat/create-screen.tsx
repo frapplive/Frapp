@@ -49,7 +49,7 @@ import {
   type EventFormChat,
 } from "../events/event-form-screen";
 import { NewTaskScreen, type TaskFormChat } from "../tasks/task-form-screen";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";

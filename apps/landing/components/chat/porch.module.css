@@ -1,0 +1,276 @@
+.porch {
+  /* How tall the first step is, and how much each one adds. The landing by the door is one step more. */
+  --first: 44px;
+  --rise: 25px;
+  --landing: calc(var(--first) + 6 * var(--rise));
+  --person: clamp(86px, 7.7vw, 111px);
+  --stone: linear-gradient(
+    #efe2cf 0 9px,
+    rgba(30, 14, 34, 0.34) 9px 15px,
+    transparent 26px
+  );
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter) 34px 0;
+}
+/* The path in front of the steps. */
+.porch::after {
+  content: "";
+  position: absolute;
+  right: -100vw;
+  bottom: 0;
+  left: -100vw;
+  height: 34px;
+  background: linear-gradient(#5d4f6b, #40364f);
+}
+
+.steps {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-items: end;
+  padding-left: clamp(20px, 2.7vw, 40px);
+}
+.steps li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.person {
+  position: relative;
+  z-index: 2;
+  width: var(--person);
+  height: auto;
+  /* They sit on the edge of the step, with their legs in front of it. */
+  margin-bottom: calc(var(--person) * -0.617);
+}
+.stone {
+  width: 100%;
+  height: calc(var(--first) + var(--step) * var(--rise));
+  background:
+    var(--stone),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 2px, transparent 2px),
+    linear-gradient(#94849f, #6d5f80);
+}
+.steps li:first-child .stone {
+  border-radius: 4px 0 0;
+}
+.steps p {
+  position: relative;
+  z-index: 3;
+  width: max-content;
+  max-width: min(138px, 100% - 14px);
+  margin-bottom: 13px;
+  padding: 9px 10px 10px;
+  border-radius: 16px;
+  background: #f7f1e4;
+  box-shadow: 0 6px 14px rgba(12, 5, 34, 0.2);
+  color: #1d1826;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.28;
+  text-align: center;
+}
+.steps p::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(50% - 8px);
+  border: solid transparent;
+  border-width: 10px 8px 0;
+  border-top-color: #f7f1e4;
+}
+.steps em {
+  color: #7a5200;
+  font-weight: 700;
+  font-style: normal;
+}
+
+.house {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-items: flex-end;
+  width: calc(var(--phone-height) * 0.62);
+  height: var(--phone-height);
+}
+/* The boards of the front wall, from its corner to the edge of the screen, and the light from the door on them. */
+.front::before {
+  content: "";
+  position: absolute;
+  top: -24px;
+  right: -100vw;
+  bottom: 0;
+  left: -30px;
+  background:
+    linear-gradient(90deg, #f0e3cd 0 11px, transparent 11px),
+    repeating-linear-gradient(
+      transparent 0 25px,
+      rgba(20, 6, 18, 0.2) 25px 27px
+    ),
+    linear-gradient(#5b2c3e, #7c3a3e);
+}
+.front::after {
+  content: "";
+  position: absolute;
+  top: -10%;
+  right: -60%;
+  bottom: 10%;
+  left: -60%;
+  background: radial-gradient(
+    48% 48% at 50% 50%,
+    rgba(255, 196, 110, 0.34),
+    transparent
+  );
+}
+.eave {
+  position: absolute;
+  right: -100vw;
+  bottom: calc(100% + 22px);
+  left: -62px;
+  height: 9px;
+  background: #f0e3cd;
+}
+.doorway {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--landing);
+  left: 0;
+  border: solid #f0e3cd;
+  border-width: 13px 13px 0;
+  border-radius: 6px 6px 0 0;
+  background: radial-gradient(
+    70% 60% at 50% 46%,
+    #ffe7ae,
+    #f2ab58 62%,
+    #cf7c3c
+  );
+}
+.lamp {
+  position: absolute;
+  top: 34%;
+  right: -58px;
+  width: 34px;
+  height: auto;
+  filter: drop-shadow(0 0 26px rgba(255, 206, 120, 0.8));
+}
+.landing {
+  position: absolute;
+  right: -100vw;
+  bottom: 0;
+  left: -30px;
+  height: var(--landing);
+  background: var(--stone), linear-gradient(#94849f, #6d5f80);
+}
+.phone {
+  z-index: 3;
+  margin-bottom: -14px;
+}
+/* The chat starts once you can see this far down the phone. */
+.enough {
+  position: absolute;
+  top: calc(var(--phone-height) * 0.45);
+  width: 1px;
+  height: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .steps p {
+    opacity: 0;
+    translate: 0 8px;
+    transition:
+      opacity 0.35s,
+      translate 0.35s;
+  }
+  .steps [data-said] p {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* Room for the four who are in on the plan. */
+@media (max-width: 1279px) {
+  .steps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .steps li:nth-child(-n + 2) {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1079px) {
+  .eave {
+    left: -34px;
+  }
+}
+/* On a phone the door comes first and they all sit on one step in front of it. The chat is there from the start, but for its last message. */
+@media (max-width: 899px) {
+  .porch {
+    --landing: 194px;
+    --person: 78px;
+    position: relative;
+    display: block;
+    margin-top: 64px;
+    padding: 0;
+  }
+  .porch::after {
+    display: none;
+  }
+  .house {
+    width: min(400px, 100% - 24px);
+    height: auto;
+    margin: 0 auto;
+    padding-bottom: 192px;
+  }
+  .front::before,
+  .eave,
+  .landing {
+    left: -100vw;
+  }
+  .doorway {
+    top: -22px;
+    bottom: 172px;
+  }
+  .lamp {
+    display: none;
+  }
+  .phone {
+    --most-below: 52;
+    margin: 0;
+  }
+  .enough {
+    top: calc(var(--phone-height) * 0.7);
+  }
+  .steps {
+    position: absolute;
+    right: -1px;
+    bottom: 0;
+    left: -1px;
+    z-index: 4;
+    padding: 0;
+  }
+  .steps p {
+    display: none;
+  }
+  .stone {
+    height: 62px;
+    background:
+      linear-gradient(
+        #efe2cf 0 8px,
+        rgba(30, 14, 34, 0.34) 8px 13px,
+        transparent 24px
+      ),
+      linear-gradient(#94849f, #5d4f6b);
+  }
+}

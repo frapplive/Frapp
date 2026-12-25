@@ -44,6 +44,23 @@
   padding: 0 20px;
   font-size: 15px;
 }
+/* A page's first two buttons. They go one over the other on a phone, and where the words beside a drawing leave no room (.stacked). */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (min-width: 900px) and (max-width: 1239px) {
+  .stacked {
+    display: grid;
+    justify-content: start;
+  }
+}
+@media (max-width: 480px) {
+  .pair {
+    display: grid;
+  }
+}
 /* The words that show, then the words that replace them, in one cell: the button keeps its width. */
 .swap {
   display: grid;

@@ -121,12 +121,12 @@ describe('GcsSignedUrlClient', () => {
   it('signs links into the bucket it was built for', async () => {
     respond(healthy);
 
-    const link = await new GcsSignedUrlClient(
-      'frapp-live-downloads-staging',
-    ).signedReadUrl('desktop/latest.yml');
+    const link = await new GcsSignedUrlClient('another-bucket').signedReadUrl(
+      'desktop/latest.yml',
+    );
 
     expect(link.url).toMatch(
-      /^https:\/\/storage\.googleapis\.com\/frapp-live-downloads-staging\/desktop\/latest\.yml\?/,
+      /^https:\/\/storage\.googleapis\.com\/another-bucket\/desktop\/latest\.yml\?/,
     );
   });
 

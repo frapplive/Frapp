@@ -21,13 +21,14 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { MessageFiles } from "./message-files";
 import { Words } from "./row-words";
@@ -143,7 +144,7 @@ export function PinnedPane({
         >
           <div className="fr:flex fr:flex-col fr:gap-2.5">
             {shown.length === 0 && hidden === 0 ? (
-              <EmptyLine>{SIDE_PANE_WORDS.noPins}</EmptyLine>
+              <EmptyPlace place="pinned" />
             ) : null}
             {shown.map((message) => (
               <PinnedMessage

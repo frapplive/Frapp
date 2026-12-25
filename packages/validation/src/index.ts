@@ -27,7 +27,6 @@ export * from "./analytics-opt-out";
 export * from "./api-error-codes";
 // Which dashboard links open the phone app (#4002, #6050).
 export * from "./app-link-paths";
-export * from "./app-moved";
 // Frapp Intelligence (#450): the request, the versioned stream format, and its copy.
 export * from "./ask";
 // People and channels named in an Ask answer (#4904).
@@ -123,6 +122,8 @@ export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
 export * from "./email-look";
 export * from "./email-reach";
+// What each empty place shows (#9088): its picture, line and button.
+export * from "./empty-places";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -442,6 +443,7 @@ export * from "./thumbhash";
 // ── Time zones (issue #687) ──────────────────────────────────────────────────
 export * from "./time-zone";
 export * from "./type-menu";
+export * from "./typed-code";
 // ── Upload MIME / extension allowlists + size caps (25 MB; backwork 100 MB) ──
 export {
   acceptAttribute,

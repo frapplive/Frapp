@@ -1,0 +1,161 @@
+.outside {
+  --phone-height: clamp(560px, 46.5vw, 670px);
+  --building: clamp(336px, calc(45vw - 160px), 488px);
+  /* What the building and the phone leave for the words. */
+  --words: calc(
+    min(100vw, 1440px) - 2 * var(--site-gutter) - var(--phone-height) * 0.46 -
+      var(--building) - 92px
+  );
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: calc(var(--phone-height) + 150px);
+  padding-top: clamp(108px, 8.3vw, 120px);
+}
+/* The sidewalk. */
+.outside::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 42px;
+  background: linear-gradient(#5d4f6b 0 5px, #4a3d59 5px, #362c48);
+}
+.words {
+  position: relative;
+  z-index: 4;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+  pointer-events: none;
+}
+.text {
+  max-width: var(--words);
+  pointer-events: auto;
+}
+.text h1 {
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.text .buttons {
+  margin-top: 28px;
+}
+
+.stage {
+  position: absolute;
+  inset: 0 max(0px, calc((100% - 1440px) / 2));
+}
+.stage .building {
+  position: absolute;
+  right: calc(var(--site-gutter) + var(--phone-height) * 0.46 + 48px);
+  bottom: 36px;
+  z-index: 2;
+  width: var(--building);
+}
+.stage .phone {
+  position: absolute;
+  right: var(--site-gutter);
+  bottom: 26px;
+  z-index: 4;
+}
+.stage .tree {
+  position: absolute;
+  bottom: 34px;
+  z-index: 1;
+  height: auto;
+}
+.stage .left {
+  left: clamp(224px, 18.4vw, 266px);
+  width: clamp(120px, 11vw, 160px);
+}
+.stage .right {
+  right: -54px;
+  width: 190px;
+}
+
+@media (min-width: 1240px) {
+  .text .buttons {
+    flex-wrap: nowrap;
+    width: max-content;
+  }
+}
+@media (max-width: 1239px) {
+  .stage .left {
+    display: none;
+  }
+}
+/* The words go over the building. */
+@media (max-width: 1099px) {
+  .outside {
+    min-height: 0;
+    padding-top: 112px;
+  }
+  .text {
+    max-width: none;
+  }
+  .text .buttons {
+    display: flex;
+    margin-top: 24px;
+  }
+  .stage {
+    position: relative;
+    inset: auto;
+    height: calc(var(--phone-height) + 26px);
+    margin-top: 78px;
+  }
+  .stage .building {
+    right: auto;
+    left: clamp(176px, calc(43vw - 214px), 250px);
+    width: clamp(344px, calc(76vw - 372px), 420px);
+  }
+  .stage .right {
+    display: none;
+  }
+}
+/* The phone stands in front of it. */
+@media (max-width: 899px) {
+  .outside {
+    padding-top: 104px;
+  }
+  .outside::after {
+    z-index: 3;
+    height: 74px;
+  }
+  .words {
+    max-width: calc(520px + 2 * var(--site-gutter));
+  }
+  .text .buttons {
+    margin-top: 28px;
+  }
+  .stage {
+    height: auto;
+    margin-top: 64px;
+    padding-bottom: 26px;
+  }
+  .stage .building {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: min(560px, calc(100% - 32px));
+    margin: 0 auto;
+  }
+  .stage .phone {
+    --phone-height: 620px;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin: -10px auto 0;
+  }
+}
+@media (max-width: 480px) {
+  .text .buttons {
+    display: grid;
+  }
+}
+@media (max-width: 359px) {
+  .text h1 {
+    font-size: 33px;
+  }
+}

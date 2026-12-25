@@ -18,7 +18,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { PRODUCTION_APP_ORIGIN } from "@repo/validation";
 import { type as typeRoles } from "@repo/theme/tokens";
-import { emoji as emojiSize, text } from "@/frapp/theme";
+import { emoji as emojiSize, text } from "@repo/theme/phone";
 import { Emoji, emojiImageUrl, emojiText } from "@/frapp/ui/emoji";
 import { Header } from "@/frapp/ui/header";
 import { Row } from "@/frapp/ui/row";

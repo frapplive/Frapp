@@ -77,11 +77,9 @@ test("lake.sh gives each account only what it needs, and no one but the hourly j
   const r = run("lake.sh");
   assert.equal(r.status, 0, r.stderr);
   assert.equal(grants(r.calls).length, r.calls.match(/GRANT/g).length);
-  const console_ = "'serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com'";
   const deployer = "'serviceAccount:frapp-deployer@prod-123.iam.gserviceaccount.com'";
   const job = "'serviceAccount:lake-job@prod-123.iam.gserviceaccount.com'";
   assert.deepEqual(grants(r.calls), [
-    `${console_} \`roles/bigquery.dataViewer\` answers`,
     `${deployer} \`roles/bigquery.dataEditor\` lake_check`,
     `${deployer} \`roles/bigquery.dataEditor\` lake_sql`,
     `${job} \`roles/bigquery.dataEditor\` answers`,
@@ -97,11 +95,10 @@ test("lake.sh gives each account only what it needs, and no one but the hourly j
   // On the projects themselves, only the right to run a query.
   const onProjects = [...r.calls.matchAll(/add-iam-policy-binding (.+) --condition=None/g)].map((m) => m[1]);
   assert.deepEqual(onProjects.sort(), [
-    "frapp-console --member=serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
     "prod-123 --member=serviceAccount:frapp-deployer@prod-123.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
     "prod-123 --member=serviceAccount:lake-job@prod-123.iam.gserviceaccount.com --role=roles/bigquery.jobUser",
   ]);
-  assert.equal(r.calls.match(/add-iam-policy-binding/g).length, 3);
+  assert.equal(r.calls.match(/add-iam-policy-binding/g).length, 2);
   for (const call of r.calls.split("\n").filter((c) => c.startsWith("bq "))) assert.match(call, /--location=US/);
   assert.match(r.calls, /sinks create lake .*jsonPayload\.lake=1 --use-partitioned-tables/);
   assert.match(r.calls, /mk --transfer_config .*--service_account_name=lake-job@prod-123\./);

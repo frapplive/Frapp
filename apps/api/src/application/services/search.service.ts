@@ -51,6 +51,11 @@ export interface SearchFilters extends SearchMessageFilters {
 }
 
 const SEARCH_LIMIT = 10;
+/**
+ * The events read at a time, before the ones the caller may not see are
+ * dropped. More than are shown, so one read is nearly always enough.
+ */
+const EVENT_PAGE = 50;
 /** The most {@link SearchService.searchMessagesIn} returns in one call. */
 const SEARCH_IN_CHANNELS_MAX = 40;
 
@@ -249,8 +254,10 @@ export class SearchService {
    * not abort the in-flight Supabase queries, since supabase-js does not cleanly
    * expose a per-query `statement_timeout` — but every scan is capped at
    * {@link SEARCH_LIMIT} and a message search with text is index-backed rather
-   * than a sequential `ILIKE`, so tripping it should be rare rather than
-   * routine. A filter with no text (#3958) has no text match to narrow by and
+   * than a sequential `ILIKE`, so tripping    * not abort the in-flight Supabase queries, since supabase-js does not cleanly
+   * expose a per-query `statement_timeout` — but a message search with text is
+   * index-backed and the other sources read one chapter's few rows, so tripping
+   * it should be rare rather than routine. A filter with no text (#3958) has no text match to narrow by and
    * is answered per channel through indexes instead (#3965); an attachment
    * filter over a large archive is the slowest case left
    * (spec/behavior/search.md § Message filters).
@@ -325,8 +332,7 @@ export class SearchService {
       );
       return { backwork: [], events: [], members: [], messages };
     }
-    // Every source takes the raw query: all four parse it as a full-text query
-    // rather than matching it as a substring.
+    // Every source takes the raw query: how it matches is each one's own SQL.
     const [backwork, events, members, messages] = await Promise.all([
       wrap('backwork', this.searchBackwork(chapterId, userId, q), []),
       wrap('events', this.searchEvents(chapterId, userId, q), []),
@@ -375,17 +381,33 @@ export class SearchService {
    * member without an intersecting role, so it must be invisible here too. It
    * answers through the list's own gate, `filterVisibleEvents`
    * (`event-role-targeting.ts`).
+   *
+   * It reads on until it has enough or the matches run out. Part of a word
+   * matches many events, and a long run of an officers' weekly meeting would
+   * otherwise hide every event the member can see (#9019).
    */
   private async searchEvents(
     chapterId: string,
     userId: string,
     query: string,
   ): Promise<Event[]> {
-    const events = await this.repo.searchEvents(chapterId, query, SEARCH_LIMIT);
-    return filterVisibleEvents(events, chapterId, userId, {
-      rbac: this.rbacService,
-      memberRepo: this.members,
-    });
+    const visible: Event[] = [];
+    for (let offset = 0; visible.length < SEARCH_LIMIT; offset += EVENT_PAGE) {
+      const page = await this.repo.searchEvents(
+        chapterId,
+        query,
+        EVENT_PAGE,
+        offset,
+      );
+      visible.push(
+        ...(await filterVisibleEvents(page, chapterId, userId, {
+          rbac: this.rbacService,
+          memberRepo: this.members,
+        })),
+      );
+      if (page.length < EVENT_PAGE) break;
+    }
+    return visible.slice(0, SEARCH_LIMIT);
   }
 
   /**

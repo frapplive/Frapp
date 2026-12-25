@@ -141,7 +141,11 @@ export function councilReferenceHref(text: string): string | null {
   const value = text.trim();
   const handle = HANDLE.exec(value);
   if (handle) return `https://www.instagram.com/${handle[1]}`;
-  if (EMAIL.test(value)) return `mailto:${encodeURIComponent(value)}`;
+  if (EMAIL.test(value)) {
+    // Only the "@" between the two halves stays itself: some mail apps don't
+    // read "%40" as one.
+    return `mailto:${value.split("@").map(encodeURIComponent).join("@")}`;
+  }
   if (/\s/.test(value)) return null;
   const typed = /^https?:\/\//i.test(value) ? value : `https://${value}`;
   try {

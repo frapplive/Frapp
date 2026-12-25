@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CLIENT_APP_HEADER,
   CLIENT_VERSION_HEADER,
   TIME_ZONE_HEADER,
   REQUEST_ID_HEADER,
@@ -9,6 +8,7 @@ import {
   type ApiCall,
   type ApiCallEnd,
   type FrappClientConfig,
+  RequestTimeoutError,
   ResponseCutOffError,
   isRequestTimeout,
   mintRequestId,
@@ -18,7 +18,6 @@ import { abortReason } from "./abort";
 import { statusOf } from "./api-error";
 import {
   CLIENT_BUILD_HEADER,
-  CLIENT_HIDDEN_HEADER,
   CLIENT_UPDATE_HEADER,
   CLIENT_VISIT_HEADER,
 } from "@repo/validation";
@@ -217,35 +216,18 @@ describe("createFrappClient client version", () => {
     await client.GET("/v1/client-policy");
 
     expect(sentRequest().headers.has(CLIENT_VERSION_HEADER)).toBe(false);
-    expect(sentRequest().headers.has(CLIENT_APP_HEADER)).toBe(false);
   });
 
-  it("sends the configured app id on every request (#6487)", async () => {
-    stubFetch();
-    const client = createFrappClient({
-      baseUrl: "http://api.test",
-      clientApp: "live.frapp.mobile.staging",
-    });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.get(CLIENT_APP_HEADER)).toBe(
-      "live.frapp.mobile.staging",
-    );
-  });
-
-  it("sends the web build, and marks a call from a hidden tab (#7512)", async () => {
+  it("sends the web build", async () => {
     stubFetch();
     const client = createFrappClient({
       baseUrl: "http://api.test",
       clientBuild: "a0c8435",
     });
-    vi.stubGlobal("document", { visibilityState: "hidden" });
 
     await client.GET("/v1/client-policy");
 
     expect(sentRequest().headers.get(CLIENT_BUILD_HEADER)).toBe("a0c8435");
-    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("1");
   });
 
   it("sends the update, and the visit as it stands when each call is made", async () => {
@@ -272,26 +254,6 @@ describe("createFrappClient client version", () => {
       "quiet",
     ]);
     expect(sent[0].get(CLIENT_UPDATE_HEADER)).toBe("0a1b2c3d");
-  });
-
-  it("marks a visible tab 0, so the cached preflight covers both", async () => {
-    stubFetch();
-    const client = createFrappClient({ baseUrl: "http://api.test" });
-    vi.stubGlobal("document", { visibilityState: "visible" });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("0");
-    expect(sentRequest().headers.has(CLIENT_BUILD_HEADER)).toBe(false);
-  });
-
-  it("sends no hidden mark off the browser", async () => {
-    stubFetch();
-    const client = createFrappClient({ baseUrl: "http://api.test" });
-
-    await client.GET("/v1/client-policy");
-
-    expect(sentRequest().headers.has(CLIENT_HIDDEN_HEADER)).toBe(false);
   });
 
   it("sends the device's zone so pushes can name local times", async () => {
@@ -827,8 +789,14 @@ describe("createFrappClient onCall", () => {
     ],
   ])("tells %s", async (_what, respond, end) => {
     const { client, heard } = setup(respond);
-    await client.GET("/v1/events").catch(() => undefined);
-    expect(heard.map(({ ended }) => ended)).toEqual([[end]]);
+    const error = await client.GET("/v1/events").then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    // The very error its caller gets, when no answer came.
+    expect(heard.map(({ ended }) => ended)).toEqual([[{ ...end, error }]]);
+    expect(heard[0].ended[0].error).toBe(error);
+    expect(error === undefined).toBe(end.status !== null);
   });
 
   it("tells a call it gave up on", async () => {
@@ -840,7 +808,12 @@ describe("createFrappClient onCall", () => {
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.write);
     await settled;
     expect(heard[0].ended).toEqual([
-      { outcome: "timed_out", status: null, code: "timeout" },
+      {
+        outcome: "timed_out",
+        status: null,
+        code: "timeout",
+        error: expect.any(RequestTimeoutError) as unknown,
+      },
     ]);
   });
 
@@ -883,7 +856,12 @@ describe("createFrappClient onCall", () => {
     signIn = () => Promise.reject(new Error("no session"));
     await expect(client.GET("/v1/events")).rejects.toThrow();
     expect(heard[1].ended).toEqual([
-      { outcome: "failed", status: null, code: "Error" },
+      {
+        outcome: "failed",
+        status: null,
+        code: "Error",
+        error: new Error("no session"),
+      },
     ]);
   });
 
@@ -914,7 +892,7 @@ describe("createFrappClient onCall", () => {
         requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
         batch: false,
       });
-      expect(heard[0].ended).toEqual([end]);
+      expect(heard[0].ended).toMatchObject([end]);
     },
   );
 

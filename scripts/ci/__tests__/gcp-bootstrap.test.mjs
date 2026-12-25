@@ -6,13 +6,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { providerIdsFor } from "../lib/environments.mjs";
+
 /**
- * `scripts/gcp/bootstrap.sh` decides who may deploy to each Google Cloud project
- * (#5228), and it only runs by hand in Cloud Shell, so CI would otherwise only
+ * `scripts/gcp/bootstrap.sh` decides who may deploy to the API's Google Cloud
+ * project (#5228), and it only runs by hand in Cloud Shell, so CI would otherwise only
  * parse it. These run it against a stub `gcloud` that records every call and
- * answers as a fresh project would, and pin the parts that keep staging out of
- * production: the sign-in condition, the per-environment binding, and the
- * argument and project-name guards.
+ * answers as a fresh project would, and pin the parts that keep other
+ * jobs and projects out: the sign-in condition, its binding, and the argument
+ * and project-name guards.
  */
 
 const repoRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");
@@ -52,72 +54,62 @@ function run(args, projectName) {
 const condition = (calls) => calls.find((c) => c.includes("providers create-oidc")) ?? "";
 const poolBinding = (calls) => calls.find((c) => c.includes("roles/iam.workloadIdentityUser")) ?? "";
 
-test("staging: sign-in is limited to this repository, its owner and the staging environment", () => {
-  const r = run(["staging", "nonprod-123"], "nonprod");
+test("sign-in is limited to this repository, its owner and the production environment", () => {
+  const r = run(["production", "prod-456"], "prod");
   assert.equal(r.status, 0, r.stderr);
   const c = condition(r.calls);
   assert.match(c, /assertion\.repository_id == '1157424895'/);
   assert.match(c, /assertion\.repository_owner_id == '356693519'/);
-  assert.match(c, /assertion\.environment == 'staging'$/);
-  assert.match(poolBinding(r.calls), /workloadIdentityPools\/github\/attribute\.environment\/staging /);
-  assert.match(r.stdout, /region:\s+us-east4/);
+  assert.match(c, /assertion\.environment == 'production'$/);
+  assert.match(poolBinding(r.calls), /workloadIdentityPools\/github\/attribute\.environment\/production /);
+  assert.match(r.stdout, /region:\s+us-east5/);
 });
 
 test("the API's identity may call Vertex AI in its own project, so it needs no key file", () => {
-  const r = run(["staging", "nonprod-123"], "nonprod");
+  const r = run(["production", "prod-456"], "prod");
   assert.equal(r.status, 0, r.stderr);
-  assert.ok(r.calls.some((c) => c.includes("--project=nonprod-123") && c.includes("services enable") && c.includes("aiplatform.googleapis.com")));
+  assert.ok(r.calls.some((c) => c.includes("--project=prod-456") && c.includes("services enable") && c.includes("aiplatform.googleapis.com")));
   const grant = r.calls.find((c) => c.includes("roles/aiplatform.user")) ?? "";
-  assert.match(grant, /projects add-iam-policy-binding nonprod-123/);
-  assert.match(grant, /serviceAccount:frapp-api-runtime@nonprod-123\.iam\.gserviceaccount\.com/);
+  assert.match(grant, /projects add-iam-policy-binding prod-456/);
+  assert.match(grant, /serviceAccount:frapp-api-runtime@prod-456\.iam\.gserviceaccount\.com/);
 });
 
 test("the API may act as frapp-docs for Google Drive, and only that account, with no key (#5434)", () => {
-  const r = run(["staging", "nonprod-123"], "nonprod");
+  const r = run(["production", "prod-456"], "prod");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.calls.some((c) => c.includes("services enable") && c.includes("drive.googleapis.com")));
   assert.ok(r.calls.some((c) => c.includes("service-accounts create frapp-docs")));
   const grants = r.calls.filter((c) => c.includes("roles/iam.serviceAccountTokenCreator"));
   assert.equal(grants.length, 1);
-  assert.match(grants[0], /service-accounts add-iam-policy-binding frapp-docs@nonprod-123\.iam\.gserviceaccount\.com/);
-  assert.match(grants[0], /--member=serviceAccount:frapp-api-runtime@nonprod-123\.iam\.gserviceaccount\.com/);
+  assert.match(grants[0], /service-accounts add-iam-policy-binding frapp-docs@prod-456\.iam\.gserviceaccount\.com/);
+  assert.match(grants[0], /--member=serviceAccount:frapp-api-runtime@prod-456\.iam\.gserviceaccount\.com/);
   assert.ok(!r.calls.some((c) => c.includes("keys create")));
 });
 
-test("production: sign-in is limited to the production environment, and it may read staging's images", () => {
-  const r = run(["production", "prod-456", "--staging-project", "nonprod-123"], "prod");
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(condition(r.calls), /assertion\.environment == 'production'/);
-  assert.match(poolBinding(r.calls), /attribute\.environment\/production /);
-  const read = r.calls.find((c) => c.includes("roles/artifactregistry.reader")) ?? "";
-  assert.match(read, /--project=nonprod-123/);
-  assert.match(read, /--location=us-east4/);
-  assert.match(r.stdout, /region:\s+us-east5/);
-});
-
-test("production without --staging-project is refused before any change", () => {
+test("nothing outside the project is touched", () => {
   const r = run(["production", "prod-456"], "prod");
-  assert.equal(r.status, 2);
-  assert.ok(!r.calls.some((c) => c.includes("add-iam-policy-binding")));
+  assert.equal(r.status, 0, r.stderr);
+  const elsewhere = r.calls.filter((c) => c && !c.includes("--project=prod-456") && !/projects describe prod-456/.test(c));
+  assert.deepEqual(elsewhere, []);
 });
 
 test("a flag with no value prints usage instead of exiting silently", () => {
-  const r = run(["production", "prod-456", "--staging-project"], "prod");
+  const r = run(["production", "prod-456", "--infisical-org-id"], "prod");
   assert.equal(r.status, 2);
   assert.match(r.stderr, /usage:/);
 });
 
-test("a project named for the other environment is refused", () => {
-  const asStaging = run(["staging", "prod-456"], "prod");
-  assert.equal(asStaging.status, 1);
-  assert.ok(!asStaging.calls.some((c) => c.includes("add-iam-policy-binding")));
-  const asProduction = run(["production", "nonprod-123", "--staging-project", "other"], "nonprod");
-  assert.equal(asProduction.status, 1);
-  assert.ok(!asProduction.calls.some((c) => c.includes("add-iam-policy-binding")));
+test("a project that isn't named for production, or another environment name, is refused", () => {
+  const otherProject = run(["production", "nonprod-123"], "nonprod");
+  assert.equal(otherProject.status, 1);
+  assert.ok(!otherProject.calls.some((c) => c.includes("add-iam-policy-binding")));
+  const otherEnvironment = run(["preview", "prod-456"], "prod");
+  assert.equal(otherEnvironment.status, 2);
+  assert.deepEqual(otherEnvironment.calls.filter(Boolean), []);
 });
 
 test("--infisical-org-id names the sync account with the suffix Infisical requires", () => {
-  const r = run(["staging", "nonprod-123", "--infisical-org-id", "df92581a-0fe9-42b5-b526-0a1e88ec8085"], "nonprod");
+  const r = run(["production", "prod-456", "--infisical-org-id", "df92581a-0fe9-42b5-b526-0a1e88ec8085"], "prod");
   assert.equal(r.status, 0, r.stderr);
   assert.ok(r.calls.some((c) => c.includes("service-accounts create infisical-df92581a-0fe9")));
   const grant =
@@ -125,5 +117,13 @@ test("--infisical-org-id names the sync account with the suffix Infisical requir
   assert.match(grant, /infisical-us@infisical-us\.iam\.gserviceaccount\.com/);
   // Infisical lists a project for a sync only once it can see Secret Manager is on there.
   const viewer = r.calls.find((c) => c.includes("roles/serviceusage.serviceUsageViewer")) ?? "";
-  assert.match(viewer, /serviceAccount:infisical-df92581a-0fe9@nonprod-123\.iam\.gserviceaccount\.com/);
+  assert.match(viewer, /serviceAccount:infisical-df92581a-0fe9@prod-456\.iam\.gserviceaccount\.com/);
+});
+
+test("the pool and provider names match the ones a deploy signs in with", () => {
+  const lib = readFileSync(join(repoRoot, "scripts", "gcp", "lib.sh"), "utf8");
+  const pool = lib.match(/^GITHUB_POOL_ID="([^"]+)"$/m)?.[1];
+  const provider = lib.match(/^GITHUB_PROVIDER_ID="([^"]+)"$/m)?.[1];
+  assert.ok(pool && provider);
+  assert.ok(providerIdsFor("production").cloudRunProvider.endsWith(`/workloadIdentityPools/${pool}/providers/${provider}`));
 });

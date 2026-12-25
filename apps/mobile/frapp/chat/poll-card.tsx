@@ -19,10 +19,11 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
-import { color, radius, space, text } from "../theme";
+import { ChatCard } from "@repo/ui/phone/chat-card";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "../ui/choice-mark";
 import { emojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "../ui/progress";
 import { LinkButton } from "../ui/section-header";
 import { usePollsGate } from "./chapter-modules";
@@ -80,7 +81,7 @@ export function PollCard({
   const multi = isMultiChoicePoll(payload);
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle text={payload.question} />
       <View style={styles.options}>
@@ -152,7 +153,7 @@ export function PollCard({
           ) : null}
         </View>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

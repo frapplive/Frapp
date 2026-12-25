@@ -1,7 +1,8 @@
 import { PRICE_HEADING, ROUTES } from "../../lib/site";
-import { Bust } from "../building/bust";
+import { Bench } from "../building/bench";
 import { YOU } from "../building/people";
 import words from "../building/words.module.css";
+import buttons from "../site/button.module.css";
 import { ShareButton } from "../site/share-button";
 import { StartLink } from "../site/start-link";
 import { WashField } from "../site/wash-field";
@@ -17,47 +18,6 @@ const INCLUDED = [
 ];
 const WORKS_ON = ["iPhone", "Mac", "Windows", "Any browser"];
 
-function Slat({
-  y,
-  height,
-  fill = "#b97d53",
-}: {
-  y: number;
-  height: number;
-  fill?: string;
-}) {
-  return (
-    <>
-      <rect x="24" y={y} width="412" height={height} rx="4" fill={fill} />
-      <rect x="24" y={y} width="412" height="4" rx="2" fill="#e3ab81" />
-    </>
-  );
-}
-
-/** Your treasurer and you, on the bench across from the board. */
-function Bench() {
-  return (
-    <svg className={styles.bench} viewBox="0 0 460 236">
-      {[
-        { who: "GM", x: 160 },
-        { who: YOU, x: 284 },
-      ].map(({ who, x }) => (
-        <g key={who} transform={`translate(${x})`}>
-          <path d="M-25 200h19v29h-19ZM6 200h19v29H6Z" fill="#4d4570" />
-          <path d="M-29 227h23v7h-23ZM6 227h23v7H6Z" fill="#17121f" />
-          <g transform="scale(.95)">
-            <Bust who={who} to={212} />
-          </g>
-        </g>
-      ))}
-      <path d="M40 124h13v110H40ZM407 124h13v110h-13Z" fill="#6f4029" />
-      <Slat y={126} height={19} />
-      <Slat y={155} height={19} />
-      <Slat y={190} height={15} fill="#9c6540" />
-    </svg>
-  );
-}
-
 /** The lobby: the price, and what it includes in letters on a felt board. */
 export function Lobby({ startUrl }: { startUrl: string }) {
   return (
@@ -71,7 +31,9 @@ export function Lobby({ startUrl }: { startUrl: string }) {
             Intelligence, writes up your meetings and answers questions from
             your minutes, files and calendar.
           </p>
-          <div className={styles.buttons}>
+          <div
+            className={`${buttons.pair} ${buttons.stacked} ${styles.buttons}`}
+          >
             <StartLink href={startUrl} surface="hero" />
             <ShareButton surface="hero" to="treasurer" path={ROUTES.pricing} />
           </div>
@@ -100,7 +62,10 @@ export function Lobby({ startUrl }: { startUrl: string }) {
         </div>
       </div>
       <div className={styles.floor} aria-hidden="true">
-        <Bench />
+        <Bench
+          className={styles.bench}
+          people={[{ who: "GM" }, { who: YOU }]}
+        />
       </div>
     </section>
   );

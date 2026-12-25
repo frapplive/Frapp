@@ -33,10 +33,11 @@ import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { Button, NewButton } from "../ui/button";
+import { NewButton } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -270,23 +271,14 @@ export function RecruitmentListScreen() {
     );
   } else if (candidates.length === 0) {
     body = (
-      <EmptyLine
-        line={RUSH_BOARD_WORDS.none}
-        action={
-          access.add && !hold.chatOnly ? (
-            <Button
-              size="small"
-              variant="quiet"
-              label={RUSH_BOARD_WORDS.addOne}
-              unmet={hold.hold}
-              onPress={() => setAdding(true)}
-            />
-          ) : undefined
-        }
+      <EmptyPlace
+        place="recruitment"
+        onAdd={access.add && !hold.chatOnly ? () => setAdding(true) : undefined}
+        unmet={hold.hold}
       />
     );
   } else if (filterCount > 0 && filtered.length === 0) {
-    body = <EmptyLine line={RUSH_BOARD_WORDS.noMatch} />;
+    body = <NothingFound query="" line={RUSH_BOARD_WORDS.noMatch} />;
   } else if (view === "board") {
     body = (
       <StageBoard

@@ -800,6 +800,7 @@ import {
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
   taskMentionToken,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import {
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -894,9 +895,9 @@ import {
   JUMP_SEEKING_COPY,
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
-import { color, radius, space } from "@/frapp/theme";
+import { color, radius, space } from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
-import { timing } from "@/frapp/theme";
+import { timing } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
@@ -2747,13 +2748,23 @@ describe("a channel on the phone", () => {
   it("says when a channel has nothing in it yet", async () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
+  });
+
+  it("doesn't ask someone to say something where they can't post (#9088)", async () => {
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: false },
+    ];
+    state.chat = { ...state.chat, messages: [] };
+    await draw();
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.channel.line);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.quietChannel.line);
   });
 
   it("says who is writing the first message of an empty conversation", async () => {
     state.chat = { ...state.chat, messages: [], typingUsers: ["u1"] };
     await draw();
-    expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.channel.line);
     const row = tree!.root.find((node) => node.props.testID === "typing-row");
     expect(row.props.accessibilityLabel).toBe("Jordan Ellis is typing");
   });
@@ -3908,7 +3919,7 @@ describe("a channel on the phone", () => {
     state.hideDeleted = true;
     await draw();
     expect(state.chat.loadOlder).toHaveBeenCalled();
-    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.empty);
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.channel.line);
   });
 
   it("says a channel the member can no longer read is gone, with no composer", async () => {

@@ -2,22 +2,8 @@ import {
   desktopInstallerInFeed,
   desktopLatestFeed,
   desktopReleaseObject,
-  desktopReleasesBucket,
   isDesktopPlatform,
 } from './desktop-updates';
-
-describe('desktopReleasesBucket', () => {
-  it('gives each deployment its own bucket', () => {
-    expect(desktopReleasesBucket('production')).toBe('frapp-live-downloads');
-    expect(desktopReleasesBucket('staging')).toBe(
-      'frapp-live-downloads-staging',
-    );
-  });
-
-  it("never names production's bucket outside production", () => {
-    expect(desktopReleasesBucket('local')).toBe('frapp-live-downloads-staging');
-  });
-});
 
 describe('desktopReleaseObject', () => {
   it.each([
@@ -30,11 +16,7 @@ describe('desktopReleaseObject', () => {
     'Frapp-Setup-0.2.0.exe',
     'Frapp-0.2.0-universal.dmg',
     'Frapp-0.2.0-universal-mac.zip',
-    'Frapp-Staging-Setup-0.2.0.exe',
-    'Frapp-Staging-0.2.0-universal.dmg',
-    'Frapp-Staging-0.2.0-universal-mac.zip',
     'Frapp-0.2.0.AppImage',
-    'Frapp-Staging-0.2.0.AppImage',
   ])('serves %s from the releases prefix', (file) => {
     expect(desktopReleaseObject(file)).toBe(`desktop/${file}`);
   });
@@ -60,22 +42,22 @@ describe('desktopReleaseObject', () => {
 // The two feeds the first signed release published, 2026-11-30.
 const WINDOWS_FEED = `version: 0.1.0
 files:
-  - url: Frapp-Staging-Setup-0.1.0.exe
+  - url: Frapp-Setup-0.1.0.exe
     sha512: p/34A0mVXKj1txjzonIbqSlixpIWkuyXeL9kp/xEUpQhozj6njcvj9g/k4Zv46FL/6TA4/dwrLE4j54wkxvM7A==
     size: 236418904
-path: Frapp-Staging-Setup-0.1.0.exe
+path: Frapp-Setup-0.1.0.exe
 sha512: p/34A0mVXKj1txjzonIbqSlixpIWkuyXeL9kp/xEUpQhozj6njcvj9g/k4Zv46FL/6TA4/dwrLE4j54wkxvM7A==
 releaseDate: '2026-11-30T21:45:28.773Z'
 `;
 const MAC_FEED = `version: 0.1.0
 files:
-  - url: Frapp-Staging-0.1.0-universal-mac.zip
+  - url: Frapp-0.1.0-universal-mac.zip
     sha512: /lPSASTlWIxjBSyjtmC8vbZNUkXgqRls/WqwqpzOqDyBY9pH0AvrFFqELCNXVNDRzmAgX5zyPzhkk8zK8quWcA==
     size: 217023683
-  - url: Frapp-Staging-0.1.0-universal.dmg
+  - url: Frapp-0.1.0-universal.dmg
     sha512: KdBJDLMQ7zXb489841D2UN1ILgISqu6T3EPIE9FfOFpgrsYqYMzvKc6qiiP2tfCSkIgu1ModGGri8vYCaD1eTg==
     size: 224132006
-path: Frapp-Staging-0.1.0-universal-mac.zip
+path: Frapp-0.1.0-universal-mac.zip
 sha512: /lPSASTlWIxjBSyjtmC8vbZNUkXgqRls/WqwqpzOqDyBY9pH0AvrFFqELCNXVNDRzmAgX5zyPzhkk8zK8quWcA==
 releaseDate: '2026-11-30T22:29:51.717Z'
 `;
@@ -84,14 +66,14 @@ describe('desktopInstallerInFeed', () => {
   it("reads a real Windows feed's version and installer", () => {
     expect(desktopInstallerInFeed(WINDOWS_FEED, 'windows')).toEqual({
       version: '0.1.0',
-      file: 'Frapp-Staging-Setup-0.1.0.exe',
+      file: 'Frapp-Setup-0.1.0.exe',
     });
   });
 
   it("picks the disk image from a real Mac feed, not the updater's zip", () => {
     expect(desktopInstallerInFeed(MAC_FEED, 'mac')).toEqual({
       version: '0.1.0',
-      file: 'Frapp-Staging-0.1.0-universal.dmg',
+      file: 'Frapp-0.1.0-universal.dmg',
     });
   });
 
@@ -123,10 +105,10 @@ describe('desktopInstallerInFeed', () => {
 
   it('finds the Linux AppImage in its feed', () => {
     const feed =
-      'version: 0.1.3100\nfiles:\n  - url: Frapp-Staging-0.1.3100.AppImage\npath: Frapp-Staging-0.1.3100.AppImage\n';
+      'version: 0.1.3100\nfiles:\n  - url: Frapp-0.1.3100.AppImage\npath: Frapp-0.1.3100.AppImage\n';
     expect(desktopInstallerInFeed(feed, 'linux')).toEqual({
       version: '0.1.3100',
-      file: 'Frapp-Staging-0.1.3100.AppImage',
+      file: 'Frapp-0.1.3100.AppImage',
     });
     expect(desktopInstallerInFeed(feed, 'windows')).toBeNull();
   });

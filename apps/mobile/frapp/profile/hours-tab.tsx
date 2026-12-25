@@ -24,11 +24,12 @@ import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { can } from "@repo/validation";
 import { serviceEntryPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { tellAs } from "../ui/toast";
 import { useLogHoursSheet } from "./log-hours-sheet";
@@ -75,6 +76,8 @@ export function HoursTab({
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
+  // Nothing logged yet: the empty place's own button logs the first.
+  const none = entriesQuery.data !== undefined && entries.length === 0;
 
   return (
     <View style={styles.body}>
@@ -114,7 +117,7 @@ export function HoursTab({
             ]}
           />
         </View>
-        {view === "service" && mayLog ? (
+        {view === "service" && mayLog && !none ? (
           <Button
             variant="main"
             size="large"
@@ -141,7 +144,10 @@ export function HoursTab({
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : entries.length === 0 ? (
-        <EmptyLine line={WORDS.noService} />
+        <EmptyPlace
+          place="serviceHours"
+          onAdd={mayLog ? () => log.open() : undefined}
+        />
       ) : (
         <Group>
           {entries.map((entry) => (

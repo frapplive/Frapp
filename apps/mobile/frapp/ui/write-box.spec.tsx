@@ -14,7 +14,7 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { FrappUi } from "./provider";
 import { WriteBox } from "./write-box";
 import { flatStyle } from "@/test/flat-style";

@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { BackworkResource } from "@repo/hooks";
 import { BackworkView } from "./backwork-view";
 
@@ -153,7 +154,9 @@ describe("the list", () => {
   it("draws each file in the row language, newest term first", () => {
     render(<BackworkView viewer={MEMBER} hold={null} />);
     expect(screen.getByPlaceholderText("Search 2 files")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "2 files" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "2 files" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Newest term first")).toBeInTheDocument();
     const rows = within(list()).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent("Midterm 2");
@@ -161,7 +164,9 @@ describe("the list", () => {
       "MATH 1010 · Calculus I · Midterm 2 · Student Copy",
     );
     expect(rows[0]).toHaveTextContent("Fall 2025");
-    expect(within(rows[0]!).getByRole("img", { name: "Redacted" })).toBeInTheDocument();
+    expect(
+      within(rows[0]!).getByRole("img", { name: "Redacted" }),
+    ).toBeInTheDocument();
     expect(rows[1]).toHaveTextContent("Quiz 4 key");
     // No zip until something narrows the list.
     expect(screen.queryByRole("button", { name: /as a zip/ })).toBeNull();
@@ -170,7 +175,9 @@ describe("the list", () => {
   it("searches as it is typed, best match first, and offers the zip", async () => {
     render(<BackworkView viewer={MEMBER} hold={null} />);
     await userEvent.type(screen.getByPlaceholderText("Search 2 files"), "quiz");
-    expect(await screen.findByRole("heading", { name: "1 of 2 files" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "1 of 2 files" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Best match first")).toBeInTheDocument();
     expect(within(list()).getAllByRole("listitem")).toHaveLength(1);
     expect(
@@ -196,12 +203,16 @@ describe("the list", () => {
     expect(
       await screen.findByRole("heading", { name: "1 of 2 files" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Filter, 1 on" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Filter, 1 on" }),
+    ).toBeInTheDocument();
     const chips = screen.getByRole("group", { name: "Filters on" });
     await userEvent.click(
       within(chips).getByRole("button", { name: "Remove filter Type: Quiz" }),
     );
-    expect(screen.getByRole("heading", { name: "2 files" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "2 files" }),
+    ).toBeInTheDocument();
   });
 
   it("holds the zip past 50 files, saying to narrow", async () => {
@@ -209,7 +220,10 @@ describe("the list", () => {
       file({ title: `Quiz ${i + 1}`, assignment_type: "Quiz" }),
     );
     render(<BackworkView viewer={MEMBER} hold={null} />);
-    await userEvent.type(screen.getByPlaceholderText("Search 60 files"), "quiz");
+    await userEvent.type(
+      screen.getByPlaceholderText("Search 60 files"),
+      "quiz",
+    );
     expect(
       await screen.findByText("Narrow to 50 files or fewer for a zip"),
     ).toBeInTheDocument();
@@ -221,12 +235,18 @@ describe("the list", () => {
 
   it("saves a file in a tab opened by the press", async () => {
     const tab = { opener: {}, location: { href: "" }, close: vi.fn() };
-    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
-    state.fetchResource.mockResolvedValue({ downloadUrl: "https://files.test/a" });
+    const open = vi
+      .spyOn(window, "open")
+      .mockReturnValue(tab as unknown as Window);
+    state.fetchResource.mockResolvedValue({
+      downloadUrl: "https://files.test/a",
+    });
     render(<BackworkView viewer={MEMBER} hold={null} />);
     await userEvent.click(screen.getByRole("button", { name: /^Midterm 2/ }));
     expect(open).toHaveBeenCalledWith("", "_blank");
-    await vi.waitFor(() => expect(tab.location.href).toBe("https://files.test/a"));
+    await vi.waitFor(() =>
+      expect(tab.location.href).toBe("https://files.test/a"),
+    );
     expect(tab.opener).toBeNull();
     open.mockRestore();
   });
@@ -239,14 +259,18 @@ describe("the drafts line", () => {
     expect(
       screen.getByText("2 of your uploads are drafts only you can see"),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Review and publish" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Review and publish" }),
+    );
     expect(state.push).toHaveBeenCalledWith("/backwork/upload");
   });
 });
 
 describe("the menu", () => {
   const openMenu = async (title: string) => {
-    await userEvent.click(screen.getByRole("button", { name: `More for ${title}` }));
+    await userEvent.click(
+      screen.getByRole("button", { name: `More for ${title}` }),
+    );
     return screen.getByRole("menu");
   };
 
@@ -254,7 +278,9 @@ describe("the menu", () => {
     render(<BackworkView viewer={MEMBER} hold={null} />);
     const menu = await openMenu("Midterm 2");
     expect(
-      within(menu).getAllByRole("menuitem").map((item) => item.textContent),
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
     ).toEqual(["Download", "Details", "Add a nicknameMATH 1010"]);
   });
 
@@ -279,16 +305,22 @@ describe("the menu", () => {
   it("asks before Delete, then deletes", async () => {
     render(<BackworkView viewer={ADMIN} hold={null} />);
     const menu = await openMenu("Quiz 4 key");
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Delete" }),
+    );
     const dialog = screen.getByRole("dialog", { name: "Delete Quiz 4 key?" });
-    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete" }),
+    );
     expect(state.deleteFile).toHaveBeenCalledWith("bw-2", expect.anything());
   });
 
   it("shows a file's Details", async () => {
     render(<BackworkView viewer={MEMBER} hold={null} />);
     const menu = await openMenu("Midterm 2");
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Details" }));
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: "Details" }),
+    );
     const dialog = screen.getByRole("dialog", { name: "Midterm 2" });
     expect(dialog).toHaveTextContent("ProfessorDr. Alvarez");
     expect(dialog).toHaveTextContent("Names blacked outYes");
@@ -308,13 +340,16 @@ describe("states", () => {
     expect(screen.getByText("Backwork didn't load")).toBeInTheDocument();
   });
 
-  it("says there is none yet, in words for who may upload", () => {
+  it("shows its empty place, with Upload only for who may", () => {
     state.resources = [];
     render(<BackworkView viewer={MEMBER} hold={null} />);
-    expect(screen.getByRole("heading", { name: "No backwork yet" })).toBeInTheDocument();
-    expect(screen.getByText(/notes and keys go here/)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.backwork.line)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
     cleanup();
-    render(<BackworkView viewer={{ uploads: false, admin: true }} hold={null} />);
-    expect(screen.getByText(/Members who upload put old exams/)).toBeInTheDocument();
+    render(
+      <BackworkView viewer={{ uploads: false, admin: true }} hold={null} />,
+    );
+    expect(screen.getByText(EMPTY_PLACES.backwork.line)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
   });
 });

@@ -2,16 +2,16 @@
 
 import type { useCouncilOfficerList } from "@repo/hooks";
 import {
-  COUNCIL_CHAPTERS_COPY,
   COUNCIL_JOBS,
   COUNCIL_OFFICERS_WORDS as WORDS,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /**
  * A council's Officers (#8921, `spec/behavior/council-officers.md`): who does
@@ -48,7 +48,7 @@ export function CouncilOfficers({
       />
     );
   }
-  if (list.empty) return <EmptyLine>{COUNCIL_CHAPTERS_COPY.empty}</EmptyLine>;
+  if (list.empty) return <EmptyPlace place="chapters" />;
   return (
     <>
       <div

@@ -8,7 +8,7 @@
  *
  * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
  *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
- * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
+ * - the phone reads this module through `./phone` (`@repo/theme/phone`), which
  *   only adds what React Native needs (a font family per weight, tracking in
  *   points).
  *
@@ -697,6 +697,17 @@ export const size = {
    * enough for a phone across a table to read.
    */
   qrCode: 264,
+  /**
+   * An empty place's picture (`EmptyPlace`, #9088), as wide as it draws where
+   * there is room: on a web page, on a phone's screen, and in one row of a
+   * list on each. Its height is `ART_HEIGHT` / `ART_WIDTH` of that.
+   */
+  emptyArt: 300,
+  emptyArtPhone: 264,
+  emptyArtRow: 104,
+  emptyArtRowPhone: 84,
+  /** The least its words keep beside it in a row: one long word. */
+  emptyLine: 80,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -1024,7 +1035,7 @@ export type TypeRoleName = keyof typeof type;
  * each part is, how far apart, what type the words are set in, what Send
  * is filled with, and which glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
- * the phone's `theme.ts` re-exports it, so the two composers can't size or
+ * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *
@@ -1314,6 +1325,12 @@ export const opacity = {
   /** Where a layer that fades in starts from. */
   hidden: 0,
   /**
+   * The field over an emailed code's boxes: too faint to see, and still there
+   * to iOS, which takes no press or paste for anything under 0.01 (0.01 itself
+   * is rounded under it).
+   */
+  unseen: 0.02,
+  /**
    * Drawn in full: what a control hidden at rest comes back to under the
    * pointer or on focus (a sortable row's "...", #7283).
    */
@@ -1386,6 +1403,20 @@ export const curve = {
 export type CurveToken = keyof typeof curve;
 
 /**
+ * How the missing piece of an empty place's picture arrives (`EmptyPlace`,
+ * #9088): over the signature beat on the `pop` curve. Each picture does it
+ * once while the app is open, then it is a still picture.
+ */
+export const emptyPiece = {
+  /** How far above its place it starts, in px on web, points on the phone. */
+  rise: space[6],
+  /** How much of its size it starts at. */
+  from: 0.7,
+  /** How long after the screen opens it starts, in ms. */
+  wait: 250,
+} as const;
+
+/**
  * Waits that are not motion: how long something stays, or how long the app
  * holds off before it acts. In ms, one value for both apps (#6685).
  */
@@ -1409,6 +1440,8 @@ export const timing = {
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */
   searchSlow: 6000,
+  /** The web: how long Frapp may take to open before its frame says so. */
+  startSlow: 10_000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
@@ -1685,6 +1718,7 @@ export const tokens = {
   float,
   scrollbar,
   typingDots,
+  emptyPiece,
 } as const;
 
 export type Tokens = typeof tokens;

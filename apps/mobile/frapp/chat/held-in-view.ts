@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, useWindowDimensions, type View } from "react-native";
-import { space, timing } from "../theme";
+import { space, timing } from "@repo/theme/phone";
 import { SHORT_SHEET_SHARE } from "../ui/sheet";
 
 /**

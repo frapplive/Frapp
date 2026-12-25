@@ -1,0 +1,117 @@
+import type {
+  color,
+  eventTypeColor,
+  FontWeightToken,
+  radius,
+  size,
+  space,
+  TypeRoleName,
+} from "@repo/theme/tokens";
+
+/**
+ * A look: how one component is drawn, written once for web and the phone.
+ *
+ * Keys are React Native's own style names, from the closed list below. Values
+ * are token NAMES, never values, so each side still resolves a token where it
+ * draws (the density set and the browser's text size, on web). `web-css.ts`
+ * turns a look into CSS and `phone.ts` into a `StyleSheet`; a key or a token
+ * the list doesn't have is a type error on both.
+ *
+ * It never holds both a side and the shorthand over it (`paddingLeft` and
+ * `paddingHorizontal`): React Native lets the side win whichever comes later,
+ * and CSS the later one, so the two apps would draw one look differently.
+ *
+ * The list grows by one key at a time, in the change whose component needs it.
+ * It is for what a component looks like: how a screen lays its parts out stays
+ * in the screen, as `fr:` classes on web and a `StyleSheet` on the phone.
+ */
+
+export type Colour =
+  keyof typeof color | `event.${keyof typeof eventTypeColor}`;
+export type Space = keyof typeof space;
+/** A size by name, a step of the spacing scale, or the whole width there is. */
+export type Length = keyof typeof size | Space | "full";
+export type Radius = keyof typeof radius;
+
+export type Style = {
+  position?: "absolute";
+  top?: Space;
+  bottom?: Space;
+  left?: Space;
+  marginTop?: Space;
+  paddingVertical?: Space;
+  paddingLeft?: Space;
+  paddingRight?: Space;
+  width?: Length;
+  maxWidth?: Length;
+  backgroundColor?: Colour;
+  borderColor?: Colour;
+  /** The thinnest line a screen draws: 1px on web, a hairline on the phone. */
+  borderWidth?: "hair";
+  borderRadius?: Radius;
+  overflow?: "hidden";
+  /** A part of words: the type role they are set in, whole. */
+  text?: TypeRoleName;
+  /** A weight over the role's own, where one line has two states. */
+  textWeight?: FontWeightToken;
+  /** Words take no colour from what holds them, so a part of words names one. */
+  color?: Colour;
+};
+
+/** What can differ from one of these to the next, each with its options. */
+export type Variants = Record<string, readonly string[]>;
+export type Picks<V extends Variants> = {
+  readonly [K in keyof V]?: V[K][number];
+};
+
+export type Part<V extends Variants> = {
+  base: Style;
+  when?: { readonly [K in keyof V]?: { readonly [O in V[K][number]]?: Style } };
+};
+
+export type Look<
+  N extends string = string,
+  V extends Variants = Variants,
+  P extends string = string,
+> = {
+  name: N;
+  variants: V;
+  parts: Record<P, Part<V>>;
+};
+
+/** Types the object and nothing else: a look runs no code. */
+export function look<
+  const N extends string,
+  const V extends Variants,
+  P extends string,
+>(it: Look<N, V, P>): Look<N, V, P> {
+  return it;
+}
+
+/** Whether a part holds words, which each side lays out as words. */
+export const isWords = (it: Look, part: string) =>
+  rulesOf(it, part).some(({ style }) => style.text !== undefined);
+
+/** One style, and the option it is for; no option is the part's own. */
+export type Rule = {
+  of: { variant: string; option: string } | null;
+  style: Style;
+};
+
+/**
+ * A part as an ordered list of rules, weakest first: its own style, then each
+ * option's in the order `variants` lists the variants. Both sides read this
+ * one list, so which style wins is decided here and nowhere else.
+ */
+export function rulesOf(it: Look, part: string): Rule[] {
+  const { base, when = {} } = it.parts[part]!;
+  return [
+    { of: null, style: base },
+    ...Object.keys(it.variants).flatMap((variant) =>
+      Object.entries(when[variant] ?? {}).map(([option, style]) => ({
+        of: { variant, option },
+        style: style!,
+      })),
+    ),
+  ];
+}

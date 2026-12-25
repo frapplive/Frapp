@@ -12,7 +12,7 @@ import { doorLight } from "../house/door-light";
 import { HouseProvider } from "../house/house";
 import { frappStackScreenLayout } from "../root/frapp-error";
 import { MoveTiming } from "../shell/move-timer";
-import { color, timing } from "../theme";
+import { color, timing } from "@repo/theme/phone";
 import { AskHost } from "../ui/ask-host";
 import { useHoldContent } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";

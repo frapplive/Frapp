@@ -6,14 +6,14 @@ Frapp has one design system. The live screens are `apps/web/frapp` and `apps/mob
 
 The look is drawn, not written: the picked boards in [`../reference/`](../reference/MANIFEST.md) rank first ([`../README.md` § Precedence](../README.md#precedence)). The code holds every value. These pages hold what neither can: what a thing is for, and the rules for using it.
 
-| Page                                                                                                                                            | Holds                                                                 | The values or the code                        |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
-| [`tokens.md`](tokens.md)                                                                                                                        | What each group of tokens is for, and the rules                       | `packages/theme/src/tokens.ts`                |
-| [`frapp-ui.md`](frapp-ui.md)                                                                                                                    | The components: what each is for, and its rules                       | `apps/web/frapp/ui/`, `apps/mobile/frapp/ui/` |
-| [`accent-engine.md`](accent-engine.md)                                                                                                          | How a chapter's one colour becomes the roles the UI paints with       | `packages/chapter-theme/`                     |
-| [`iconography.md`](iconography.md)                                                                                                              | Icons: colour, labels, and one icon for each meaning                  | `packages/theme/src/symbols.ts`               |
-| [`writing.md`](writing.md)                                                                                                                      | Voice, and what a string must never say                               | The shared packages it names                  |
-| [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What a good Frapp screen does, and the defaults particular to Frapp | The `ui-development` skill |
+| Page                                                                | Holds                                                               | The values or the code                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- |
+| [`tokens.md`](tokens.md)                                            | What each group of tokens is for, and the rules                     | `packages/theme/src/tokens.ts`                                |
+| [`frapp-ui.md`](frapp-ui.md)                                        | The components: what each is for, and its rules                     | `packages/ui/`, `apps/web/frapp/ui/`, `apps/mobile/frapp/ui/` |
+| [`accent-engine.md`](accent-engine.md)                              | How a chapter's one colour becomes the roles the UI paints with     | `packages/chapter-theme/`                                     |
+| [`iconography.md`](iconography.md)                                  | Icons: colour, labels, and one icon for each meaning                | `packages/theme/src/symbols.ts`                               |
+| [`writing.md`](writing.md)                                          | Voice, and what a string must never say                             | The shared packages it names                                  |
+| [`rulebook.md`](../../../.claude/skills/ui-development/rulebook.md) | What a good Frapp screen does, and the defaults particular to Frapp | The `ui-development` skill                                    |
 
 - A few pieces of the old look still run at the root of each app until the sweep ([`../cutover.md` § The new tree's own root](../cutover.md#the-new-trees-own-root)). Never design from them.
 - A QR code is always dark on white, even on a dark screen, because a phone's camera has to read it.
@@ -27,7 +27,7 @@ The sections below keep their old numbers because code and other pages cite them
 ## 4. State completeness standard
 
 - Every view that reads something draws all of its states: loading, empty, failed with a way to try again, and offline. A change says that it worked.
-- A screen draws them with the kit's `Skeleton`, `EmptyLine`, `ErrorCard` and toast, on both apps, never its own.
+- A screen draws them with the kit's `Skeleton`, `EmptyPlace`, `EmptyLine`, `ErrorCard` and toast, on both apps, never its own.
 - A refresh that fails keeps what is on the screen and says so. The failed state is only for having nothing to show.
 - A count that couldn't be read is a dash, and with nothing to count there is no "0 of 0".
 - A disabled query is not a loading state. TanStack Query keeps `isPending` true for a query that is switched off, so a skeleton drawn on `isPending` alone never goes away. Loading is `isPending && isFetching`, or paused with nothing cached, which is offline. `isPending` with `fetchStatus: "idle"` means there is nothing to load, such as no permission or no chapter.

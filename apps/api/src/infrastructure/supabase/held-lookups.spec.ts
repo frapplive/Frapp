@@ -1,4 +1,3 @@
-import { countTrips } from '../observability/request-trips';
 import { HeldLookups, REQUEST_CONTEXT_HOLD_MS } from './held-lookups';
 
 describe('HeldLookups (#7465)', () => {
@@ -101,25 +100,5 @@ describe('HeldLookups (#7465)', () => {
     clock = 6_000;
     await lookups.run('two', 'a', load);
     expect(lookups.size).toBe(1);
-  });
-});
-
-describe('HeldLookups and the speed recorder (#7512)', () => {
-  it('counts hits and misses only when told to, and a joiner waits as a call', async () => {
-    const counted = new HeldLookups<number>(() => true, { counted: true });
-    const plain = new HeldLookups<number>(() => true);
-    const slow = () => new Promise<number>((r) => setTimeout(() => r(1), 30));
-    const { trips } = await countTrips(async () => {
-      await counted.run('a', 's', slow);
-      await counted.run('a', 's', slow);
-      await plain.run('b', 's', slow);
-    });
-    expect(trips).toMatchObject({ heldHits: 1, heldMisses: 1 });
-    // The joiner of an in-flight read waits on it inside its own count.
-    const first = plain.run('c', 's', slow);
-    const { trips: joiner } = await countTrips(() => plain.run('c', 's', slow));
-    await first;
-    expect(joiner.callWallMs.checks).toBeGreaterThan(15);
-    expect(joiner.db).toBe(0);
   });
 });

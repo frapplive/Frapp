@@ -1180,12 +1180,13 @@ describe("the phone's own uploader (#7946)", () => {
   it("reads a server error as a dropped connection and a refusal as final for that upload", async () => {
     const h = await stoppedAt(3600);
     const uiEvent = vi.fn();
-    setRecorder({ uiEvent } as never);
-    h.sendFile.mockResolvedValueOnce({ status: 503, body: "" });
+    setRecorder({ uiEvent, upload: () => vi.fn() } as never);
+    const answer = { status: 503, body: "" };
+    h.sendFile.mockResolvedValueOnce(answer);
     await h.controller.stop();
     setRecorder(null);
     expect(uiEvent.mock.calls).toEqual([
-      ["upload-failed", { kind: "refused", status: 503 }],
+      ["upload-failed", { kind: "refused", status: 503 }, answer],
     ]);
     expect(h.controller.getState()).toMatchObject({ reason: "upload_failed" });
     expect(h.api.abandon).not.toHaveBeenCalled();
@@ -1199,6 +1200,30 @@ describe("the phone's own uploader (#7946)", () => {
     expect(h.controller.getState()).toMatchObject({ reason: "upload_refused" });
     expect(h.api.abandon).toHaveBeenCalledWith("meeting-1", "upload-1");
     expect(h.disk.value?.upload).toBeUndefined();
+  });
+
+  it("records one that lost its connection as that, with what it failed with", async () => {
+    const h = await stoppedAt(3600);
+    const uiEvent = vi.fn();
+    const ended = vi.fn();
+    const upload = vi.fn(() => ended);
+    setRecorder({ uiEvent, upload } as never);
+    const error = Object.assign(new Error("Unable to upload a file: lost"), {
+      code: "ERR_UNABLE_TO_UPLOAD",
+    });
+    h.sendFile.mockRejectedValueOnce(error);
+    await h.controller.stop();
+    setRecorder(null);
+    // It goes on after the app has closed, so its row waits for a failure.
+    expect(upload.mock.calls).toEqual([[true]]);
+    expect(ended.mock.calls).toEqual([[{ outcome: "failed", error }]]);
+    expect(uiEvent.mock.calls).toEqual([
+      [
+        "upload-failed",
+        { kind: "network", status: "none", code: "ERR_UNABLE_TO_UPLOAD" },
+        error,
+      ],
+    ]);
   });
 
   it("stops the phone's upload on Cancel and keeps the file", async () => {

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import { Skeleton, SkeletonFace, SkeletonWords } from "../ui/states";
 

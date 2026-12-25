@@ -2,7 +2,7 @@ import { useCouncilMatches } from "@repo/hooks/use-council-officers";
 import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
 import { StyleSheet, View } from "react-native";
 import { useConnection } from "@/lib/connection/use-connection";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { ViewOnly } from "../ui/locked";
 import { MultiPicker } from "../ui/picker";
 import { Group, Row } from "../ui/row";

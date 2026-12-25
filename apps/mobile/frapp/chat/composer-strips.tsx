@@ -1,7 +1,12 @@
 import type { ComponentProps } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { ComposerModel } from "@repo/chat-core/composer-model";
-import { color, composerAnatomy as anatomy, space, text } from "../theme";
+import {
+  color,
+  composerAnatomy as anatomy,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { DictationOver } from "../ui/dictation";
 import { menuParts } from "../ui/menu";
 

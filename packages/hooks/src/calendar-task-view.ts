@@ -122,13 +122,6 @@ export const TASK_VIEW_WORDS = {
   overdue: (count: number) => `${count} overdue`,
   people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
   done: (count: number) => `${count} done`,
-  nothing: {
-    mine: "Nothing to do. Tasks given to you show here.",
-    given: "You haven't given out any tasks that are still open.",
-    chapter: "Nothing open in the chapter.",
-    // "For you": what isn't offered to them isn't in their list.
-    memberChapter: "Nothing up for grabs for you right now.",
-  },
   loading: "Loading tasks",
   cantLoad: "Tasks couldn't load.",
   failed: "Couldn't save that.",

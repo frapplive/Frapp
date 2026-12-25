@@ -84,7 +84,7 @@ Before the PR opens:
 
 ### Shared components, by job
 
-Reach for the kit before writing markup: web `apps/web/frapp/ui/`, phone `apps/mobile/frapp/ui/`. A
+Reach for the kit before writing markup: `packages/ui/` for a component with one home for both apps ([its README](../../../packages/ui/README.md) says how a folder is laid out), then web `apps/web/frapp/ui/` and phone `apps/mobile/frapp/ui/`. A
 screen never hand-builds one of these jobs. Each component's job and rules are in
 [`spec/ui/design-system/frapp-ui.md`](../../../spec/ui/design-system/frapp-ui.md); the code holds every
 value. `apps/web/components/` and `apps/mobile/components/` are legacy: no page routes to them since the
@@ -99,7 +99,8 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |
-| Loading, empty, error        | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                 | `states.tsx` `Skeleton`, `EmptyLine`, `ErrorCard`                |
+| Loading, error, a plain line        | `states.tsx` `Skeleton`, `ErrorCard`, `EmptyLine`              | `states.tsx` `Skeleton`, `ErrorCard`, `EmptyLine`                            |
+| Nothing here yet, nothing found     | `empty-place.tsx` `EmptyPlace`, `NothingFound`                 | `empty-place.tsx` `EmptyPlace`, `NothingFound`                               |
 | A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
 | A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
 | Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
@@ -143,10 +144,11 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 
 | Layer                | Location                                                                 | Notes                                                                                                                                         |
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@repo/ui`           | `packages/ui/src/<component>/`                                           | Components both apps draw, each with one look and a drawing per platform ([README](../../../packages/ui/README.md)) |
 | `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
 | Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
 | Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |
-| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
+| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `@repo/theme/phone`; no Tailwind classes                                                     |
 
 Where each page and tab goes, and the shell's tables, are in
 [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
@@ -187,7 +189,7 @@ this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-
 
 These are the constraints web habits most often break:
 
-- Style with typed `StyleSheet`s on the tokens from `frapp/theme.ts` (`color`, `space`, `size`,
+- Style with typed `StyleSheet`s on the tokens from `@repo/theme/phone` (`color`, `space`, `size`,
   `radius`, and `text(role, weight)` for type). No raw hex, `fontSize` or `fontWeight` in screen code;
   the fence's token lint catches them ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens)).
   The theme is dark-only.

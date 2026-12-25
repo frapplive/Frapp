@@ -31,8 +31,9 @@ import type { PointCategory } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -170,21 +171,7 @@ export function PointsLedgerScreen() {
           />
         ) : query.isPending ? (
           <Loading label={POINTS_LEDGER_WORDS.loading} />
-        ) : ledger.lines.length === 0 ? (
-          <EmptyLine
-            line={ledger.empty.line}
-            action={
-              ledger.empty.clears ? (
-                <Button
-                  variant="quiet"
-                  size="small"
-                  label={POINTS_LEDGER_WORDS.clearFilters}
-                  onPress={ledger.clear}
-                />
-              ) : undefined
-            }
-          />
-        ) : (
+        ) : ledger.lines.length > 0 ? (
           <Group>
             {ledger.lines.map((line) => (
               <Row
@@ -205,6 +192,24 @@ export function PointsLedgerScreen() {
               />
             ))}
           </Group>
+        ) : ledger.empty.line === null ? (
+          <Group>
+            <EmptyPlace place="pointsHistory" />
+          </Group>
+        ) : (
+          <EmptyLine
+            line={ledger.empty.line}
+            action={
+              ledger.empty.clears ? (
+                <Button
+                  variant="quiet"
+                  size="small"
+                  label={POINTS_LEDGER_WORDS.clearFilters}
+                  onPress={ledger.clear}
+                />
+              ) : undefined
+            }
+          />
         )}
         {ledger.canGoNewer || ledger.canGoOlder ? (
           <View style={styles.paging}>
@@ -384,7 +389,9 @@ export function ServiceHistoryScreen() {
           </View>
         ) : null}
         {history.reviewed.length === 0 ? (
-          <EmptyLine line={SERVICE_HISTORY_WORDS.none} />
+          <Group>
+            <EmptyPlace place="records" />
+          </Group>
         ) : history.shown.length === 0 ? (
           <EmptyLine
             line={SERVICE_HISTORY_WORDS.noneMatch}
@@ -499,7 +506,9 @@ export function ServiceReviewScreen() {
     body = (
       <View style={styles.stack}>
         {queue.pending.length === 0 ? (
-          <EmptyLine line={SERVICE_REVIEW_WORDS.none} />
+          <Group>
+            <EmptyPlace place="reviews" />
+          </Group>
         ) : (
           <Group>
             {queue.pending.map((entry) => {

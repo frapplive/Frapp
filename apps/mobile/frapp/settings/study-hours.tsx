@@ -30,15 +30,16 @@ import { useMessageMember } from "../directory/message-member";
 import { TakeOffStudyDialog } from "../profile/take-off-study";
 import { eventPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
@@ -300,18 +301,13 @@ function OwedWeek({
         <ReadState query={week.query} />
       ) : rows.total === 0 ? (
         week.current ? (
-          <EmptyLine
-            line={WORDS.nobodyOwes}
-            action={
-              chatOnly ? undefined : (
-                <LinkButton
-                  label={WORDS.add}
-                  disabled={hold !== null}
-                  onPress={onAdd}
-                />
-              )
-            }
-          />
+          <Group>
+            <EmptyPlace
+              place="owedHours"
+              onAdd={chatOnly ? undefined : onAdd}
+              unmet={hold}
+            />
+          </Group>
         ) : (
           <EmptyLine line={WORDS.nobodyOwed} />
         )

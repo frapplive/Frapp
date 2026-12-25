@@ -251,15 +251,20 @@ describe("the recorder's tap", () => {
         why: "not one of its keys",
       });
       expect(recorder.uiEvent.mock.calls).toEqual([
-        ["toast-shown", { toast: "Link copied", tone: "done" }],
+        ["toast-shown", { toast: "Link copied", tone: "done" }, undefined],
       ]);
       record("contact-email", { action: "send", ok: true });
       expect(recorder.fact.mock.calls).toEqual([
         ["contact-email", { action: "send", ok: true }],
       ]);
+      const error = new TypeError("Failed to fetch");
       recordCall(call)({ outcome: "failed", status: 502, code: null });
-      expect(recorder.call.mock.calls).toEqual([[call]]);
-      expect(ended.mock.calls).toEqual([[{ outcome: "failed", code: "502" }]]);
+      recordCall(call)({ outcome: "failed", status: null, code: null, error });
+      expect(recorder.call.mock.calls).toEqual([[call], [call]]);
+      expect(ended.mock.calls).toEqual([
+        [{ outcome: "failed", code: "502" }],
+        [{ outcome: "failed", error }],
+      ]);
       // The call's own row says it failed. There is no second one.
       expect(recorder.uiEvent).toHaveBeenCalledTimes(1);
     }
@@ -280,6 +285,21 @@ describe("the recorder's tap", () => {
     ]);
     expect(recorder.fact).toHaveBeenCalledTimes(2);
     expect(recorder.uiEvent).not.toHaveBeenCalled();
+  });
+
+  it("alone gets what a file failed with", () => {
+    const { adapter, calls } = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(adapter);
+    heard();
+    const error = new TypeError("/private/photo.jpg");
+    const properties = { kind: "network", status: "none", code: "TypeError" };
+    captureUiEvent("upload-failed", properties, error);
+    expect(recorder.uiEvent.mock.calls).toEqual([
+      ["upload-failed", properties, error],
+    ]);
+    expect(calls).toEqual([
+      { type: "capture", event: "upload-failed", properties },
+    ]);
   });
 
   it("does nothing where an app set up no recorder", () => {

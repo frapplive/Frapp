@@ -176,7 +176,7 @@ function liftMentions(tree: MdastNode, kinds: Kinds, origins: Origins): void {
 /**
  * Where the reader's own dashboard is (#7609): a token on that origin counts
  * as well as production's (`recordMentionOrigins`), so an address copied on a
- * staging dashboard draws as its record on a staging build.
+ * local dashboard draws as its record there.
  */
 export interface RecordMentionsOptions {
   origins?: Origins;

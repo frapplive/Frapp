@@ -98,4 +98,4 @@ A green pull request proves little here. The audit doesn't cover actions, and ac
 - An `Infisical/secrets-action` bump also changes the commit SHA and version in `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
 - `actions/*` are pinned to a major tag, so their minor releases arrive with no pull request.
 - Move a Node major by hand, with `.nvmrc`.
-- Move `electron-builder` by hand in `tools/desktop-release` and in the two `dist` scripts of `apps/desktop/package.json`, in the same pull request.
+- Move `electron-builder` by hand in `tools/desktop-release` and in the `dist` script of `apps/desktop/package.json`, in the same pull request.

@@ -52,7 +52,7 @@ export class RecordingRulesService implements OnApplicationBootstrap {
     }
   }
 
-  @ReportedCron(CronExpression.EVERY_MINUTE, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleRecordingRulesLoad(): Promise<void> {
     await this.load();
   }

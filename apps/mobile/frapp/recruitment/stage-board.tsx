@@ -7,7 +7,7 @@ import {
 import { useKeptView } from "@repo/hooks/kept-view";
 import { rushStageTabs } from "@repo/hooks/rush-entry";
 import { rushCardMoves } from "@repo/hooks/rush-move";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import type { MenuEntry } from "../ui/menu";
 import { LinkButton, SectionHeader } from "../ui/section-header";

@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS as WORDS, type ChipCut } from "@repo/hooks";
 import type { ChapterRole } from "@repo/hooks/chapter-roles";
 import { roleChipFill } from "@repo/theme/role-tint";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { LinkButton } from "../ui/section-header";
 

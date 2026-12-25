@@ -14,7 +14,7 @@ import { getEnvironment } from "../lib/environments.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "..", "link-db-url.sh");
 const PROD = getEnvironment("production").supabaseProjectRef;
-const STAGING = getEnvironment("staging").supabaseProjectRef;
+const OTHER = "abcdefghijklmnopqrst";
 
 function run({ args = ["production"], injected = PROD, linked = injected, linkFails = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "link-db-url-"));
@@ -63,14 +63,14 @@ describe("link-db-url.sh", () => {
   });
 
   it("refuses an injected ref that isn't the named environment's before linking", () => {
-    const r = run({ injected: STAGING });
+    const r = run({ injected: OTHER });
     assert.notEqual(r.code, 0);
     assert.deepEqual(r.calls, []);
     assert.equal(r.stdout, "");
   });
 
   it("refuses a linked project that isn't the named environment's, and prints no address", () => {
-    const r = run({ linked: STAGING });
+    const r = run({ linked: OTHER });
     assert.notEqual(r.code, 0);
     assert.equal(r.stdout, "");
   });
@@ -82,7 +82,7 @@ describe("link-db-url.sh", () => {
     assert.equal(r.stdout.includes("unauthorized"), false, "on stderr, never where the caller reads the address");
   });
 
-  it("takes only staging or production", () => {
+  it("takes only production", () => {
     assert.equal(run({ args: ["dev"] }).code, 2);
     assert.equal(run({ args: ["production", "--other"] }).code, 2);
   });

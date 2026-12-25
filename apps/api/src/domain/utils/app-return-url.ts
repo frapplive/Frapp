@@ -1,11 +1,10 @@
 import { isProductionSupabaseUrl } from '@repo/validation';
 
 /**
- * Whether the app builds that exist only outside production (the staging app,
- * Expo Go) may receive a sign-in's answer: every server but the production
- * one. A staging app must not finish a production member's sign-in.
+ * Whether Expo Go may receive a sign-in's answer: every server but the
+ * production one.
  */
-export function devAppsAllowed(supabaseUrl: string | undefined): boolean {
+export function expoGoAllowed(supabaseUrl: string | undefined): boolean {
   return !(supabaseUrl && isProductionSupabaseUrl(supabaseUrl));
 }
 
@@ -13,11 +12,9 @@ export function devAppsAllowed(supabaseUrl: string | undefined): boolean {
  * Whether a sign-in may send its answer back to this address in the phone app
  * (#3322 Google Calendar, #5414 Discord link).
  *
- * The app's own `frapp://` scheme always. With `allowDevApps` (outside
- * production, `devAppsAllowed`), also the staging variant's
- * `frapp-staging://` (Frapp Staging, `apps/mobile/app.config.js`) and, unless
- * `allowExpoGo` is false, Expo Go's `exp://` on this computer or the local
- * network. Expo Go runs whatever server an `exp://` address names, so a
+ * The app's own `frapp://` scheme always. With `allowExpoGo` (outside
+ * production, `expoGoAllowed`), also Expo Go's `exp://` on this computer or
+ * the local network. Expo Go runs whatever server an `exp://` address names, so a
  * public one would hand the answer to a page the member's own app doesn't
  * control; a flow that a caller can point at someone else (Discord's link,
  * which a member can send to another person to approve) refuses Expo Go
@@ -40,11 +37,7 @@ export function devAppsAllowed(supabaseUrl: string | undefined): boolean {
  */
 export function isAppReturnUrl(
   url: string,
-  opts: {
-    allowDevApps: boolean;
-    allowExpoGo?: boolean;
-    routes?: readonly string[];
-  },
+  opts: { allowExpoGo: boolean; routes?: readonly string[] },
 ): boolean {
   if (
     url.length > 512 ||
@@ -54,13 +47,8 @@ export function isAppReturnUrl(
   ) {
     return false;
   }
-  const expoGo =
-    opts.allowDevApps && (opts.allowExpoGo ?? true) && isLocalExpoGoUrl(url);
-  const allowedScheme =
-    url.startsWith('frapp://') ||
-    (opts.allowDevApps && url.startsWith('frapp-staging://')) ||
-    expoGo;
-  if (!allowedScheme) return false;
+  const expoGo = opts.allowExpoGo && isLocalExpoGoUrl(url);
+  if (!url.startsWith('frapp://') && !expoGo) return false;
   if (!opts.routes) return true;
   const route = appRoute(url, expoGo);
   return route !== null && opts.routes.includes(route);

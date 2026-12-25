@@ -39,6 +39,7 @@ import { SessionMore, TakeOffStudyDialog } from "../profile/study-list";
 import { chatAddress } from "../shell/open-channel";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face, type FaceSize } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -340,17 +341,13 @@ function OwedWeek({
   if (rows === null) return <ReadState query={week.query} />;
   if (rows.total === 0) {
     return week.current ? (
-      <EmptyLine
-        action={
-          chatOnly ? null : (
-            <Button size="small" unmet={hold} onClick={onAdd}>
-              {WORDS.add}
-            </Button>
-          )
-        }
-      >
-        {WORDS.nobodyOwes}
-      </EmptyLine>
+      <Group>
+        <EmptyPlace
+          place="owedHours"
+          onAdd={chatOnly ? undefined : onAdd}
+          unmet={hold}
+        />
+      </Group>
     ) : (
       <EmptyLine>{WORDS.nobodyOwed}</EmptyLine>
     );

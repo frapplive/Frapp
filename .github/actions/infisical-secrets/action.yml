@@ -8,7 +8,7 @@ description: >
 inputs:
   env-slug:
     description: >
-      The Infisical environment SLUG to inject: `staging` or `prod`.
+      The Infisical environment SLUG to inject: `prod`.
 
       THE NAME OF THIS INPUT IS LOAD-BEARING and must stay `env-slug`.
       `scripts/check-env-slugs.mjs` § 3 is what stops this repo naming an

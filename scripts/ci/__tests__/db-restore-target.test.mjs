@@ -13,16 +13,15 @@ import {
 } from "../lib/db-restore-target.mjs";
 
 const production = getEnvironment("production");
-const staging = getEnvironment("staging");
 const PROD_REF = production.supabaseProjectRef;
-const STAGING_REF = staging.supabaseProjectRef;
+const OTHER_REF = "abcdefghijklmnopqrst";
 
 const repoRoot = join(import.meta.dirname, "..", "..", "..");
 const SCRIPT = join(repoRoot, "scripts", "db-restore.sh");
 
 const prodDirect = `postgresql://postgres:secret@db.${PROD_REF}.supabase.co:5432/postgres`;
 const prodPooler = `postgresql://postgres.${PROD_REF}:secret@aws-0-us-east-1.pooler.supabase.com:6543/postgres`;
-const stagingDirect = `postgresql://postgres:secret@db.${STAGING_REF}.supabase.co:5432/postgres`;
+const otherDirect = `postgresql://postgres:secret@db.${OTHER_REF}.supabase.co:5432/postgres`;
 const localUrl = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
 test("redactDbUrl strips a URI password and leaves the user and host", () => {
@@ -31,8 +30,8 @@ test("redactDbUrl strips a URI password and leaves the user and host", () => {
     `postgresql://postgres.${PROD_REF}:***@aws-0-us-east-1.pooler.supabase.com:6543/postgres`,
   );
   assert.equal(
-    redactDbUrl(`host=db.${STAGING_REF}.supabase.co password=untouched-looking user=postgres`),
-    `host=db.${STAGING_REF}.supabase.co password=*** user=postgres`,
+    redactDbUrl(`host=db.${OTHER_REF}.supabase.co password=untouched-looking user=postgres`),
+    `host=db.${OTHER_REF}.supabase.co password=*** user=postgres`,
   );
   assert.equal(
     redactDbUrl(
@@ -42,8 +41,8 @@ test("redactDbUrl strips a URI password and leaves the user and host", () => {
   );
 });
 
-test("a staging URL whose password is the production ref is not a production target", () => {
-  const bait = `postgresql://postgres:${PROD_REF}@db.${STAGING_REF}.supabase.co:5432/postgres`;
+test("another project's URL whose password is the production ref is not a production target", () => {
+  const bait = `postgresql://postgres:${PROD_REF}@db.${OTHER_REF}.supabase.co:5432/postgres`;
   assert.equal(dbUrlNamesProduction(bait, PROD_REF), false);
   assert.equal(assertDbRestoreTarget({ dbUrl: bait }).productionTarget, false);
 });
@@ -84,11 +83,11 @@ test("an uppercased production host or tunnel user is still refused", () => {
   );
 });
 
-test("local and staging URLs are not production targets", () => {
+test("local and other projects' URLs are not production targets", () => {
   assert.equal(dbUrlNamesProduction(localUrl, PROD_REF), false);
-  assert.equal(dbUrlNamesProduction(stagingDirect, PROD_REF), false);
+  assert.equal(dbUrlNamesProduction(otherDirect, PROD_REF), false);
   assert.equal(assertDbRestoreTarget({ dbUrl: localUrl }).productionTarget, false);
-  assert.equal(assertDbRestoreTarget({ dbUrl: stagingDirect }).productionTarget, false);
+  assert.equal(assertDbRestoreTarget({ dbUrl: otherDirect }).productionTarget, false);
 });
 
 test("a production URL is refused unless the override is set", () => {
@@ -161,8 +160,8 @@ test("db-restore.sh refuses a production URL before it looks for psql", () => {
   }
 });
 
-test("db-restore.sh does not treat a staging URL as production", () => {
-  const result = runRestore(stagingDirect, { DB_RESTORE_ALLOW_PRODUCTION: "" });
+test("db-restore.sh does not treat another project's URL as production", () => {
+  const result = runRestore(otherDirect, { DB_RESTORE_ALLOW_PRODUCTION: "" });
   assert.doesNotMatch(result.stderr, /refusing to restore into production/);
 });
 

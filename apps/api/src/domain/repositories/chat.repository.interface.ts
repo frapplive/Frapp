@@ -11,6 +11,7 @@ import {
   ChannelUnreadCount,
   ChannelLatestMessage,
 } from '../entities/chat.entity';
+import type { ImportantMessageRow } from '../entities/chat-important.entity';
 
 export const CHAT_CHANNEL_REPOSITORY = 'CHAT_CHANNEL_REPOSITORY';
 export const CHAT_CATEGORY_REPOSITORY = 'CHAT_CATEGORY_REPOSITORY';
@@ -291,7 +292,7 @@ export interface IChatMessageRepository {
     channelId: string,
     flaggedSince: string,
     page: { offset: number; limit: number },
-  ): Promise<ChatMessage[]>;
+  ): Promise<ImportantMessageRow[]>;
   /**
    * Activity's chat cards in one round trip (`activity_card_reads`, #6061
    * step 2): the chapter's `limit` newest poll cards, the caller's own

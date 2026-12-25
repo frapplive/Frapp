@@ -124,10 +124,8 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # to it, so this is not a regression, but nothing here catches it either.
 #
 # ── The shipping job ────────────────────────────────────────────────────────
-# Migrate + deploy + verify are one job, `_deploy.yml`'s, the one staging runs
-# too (epic #2802, #2805): frapp-internal/releases/staging-deploy.mdx has the order and the trust split, and
-# production's layers are its steps named `inputs.environment ==
-# 'production'`.
+# Migrate + deploy + verify are one job, `_deploy.yml`'s (epic #2802, #2805):
+# frapp-internal/releases/production-deploy.mdx has the order, and releases/deploy-job-trust.mdx the trust split.
 #
 # The SHA's trim and `validate-deploy-sha.mjs` run in a *prior*
 # unscoped job. Run 34234768094 sat on the reviewer gate for 20 minutes, then
@@ -138,8 +136,7 @@ run-name: "${{ inputs.dry_run_only == true && 'DRY RUN · ' || '' }}${{ inputs.s
 # ── Names other things depend on ────────────────────────────────────────────
 # The `download-migration-snapshot` action reads this FILE's runs and finds the
 # `deploy` job by its `name:`, and `deploy-on-merge.mjs` finds `next-deploy` by
-# its. The `deploy-outcome` job selects `ALERT_CONFIG: deploy-production` in
-# `scripts/ci/deploy-alert.mjs`, which keys on the job name `deploy`.
+# its. `scripts/ci/deploy-alert.mjs` names this file and reads the job `deploy`.
 # Renaming any of them breaks those silently.
 
 on:
@@ -401,14 +398,11 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/owner-click.mjs check
 
-  # The shipping work is `_deploy.yml`'s one job, the job staging runs too,
-  # with production's layers switched on by `environment: production`: the
-  # provider preflight, the migration rehearsal and its fence, the dry-run
-  # stop, the post-apply `config.toml` assert and `scope: migrations-only` (#2805). That
-  # job names the environment itself, which Google Cloud's sign-in checks, and
+  # The shipping work is `_deploy.yml`'s one job (#2805). That job names the
+  # `production` environment itself, which Google Cloud's sign-in checks, and
   # holds `db-migrate-production`. It gets production's secrets only because
-  # this call passes `secrets: inherit` (as staging's does; run 36479856561
-  # read them empty without it, #2804). The call names no environment (a job
+  # this call passes `secrets: inherit` (run 36479856561 read a
+  # called job's empty without it, #2804). The call names no environment (a job
   # that calls a workflow can't) and no secret of its own.
   #
   # A caller's `env:` does not reach a called workflow, which is why this file
@@ -427,7 +421,6 @@ jobs:
       id-token: write
     secrets: inherit
     with:
-      environment: production
       sha: ${{ needs.validate.outputs.sha }}
       dry_run: ${{ inputs.dry_run_only }}
       scope: ${{ inputs.scope }}
@@ -781,7 +774,7 @@ jobs:
     if: ${{ needs.mobile-plan.result == 'success' && (needs.mobile-plan.outputs.build == 'ios' || needs.mobile-plan.outputs.build == 'all') }}
     runs-on: ubuntu-latest
     # `deployment: false`: the environment's secrets, but no deployment record,
-    # which Console Health would read as the commit production runs.
+    # which would read as a release.
     environment:
       name: production
       deployment: false
@@ -881,7 +874,7 @@ jobs:
     environment:
       name: production
       deployment: false
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write
@@ -998,7 +991,6 @@ jobs:
         if: ${{ !cancelled() && !inputs.dry_run_only && (inputs.scope != 'migrations-only' || needs.deploy.result != 'success') }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ALERT_CONFIG: deploy-production
           DEPLOY_NEEDS: ${{ toJSON(needs) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RUN_ID: ${{ github.run_id }}
@@ -1019,8 +1011,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           # From this job's context, not the deploy job's output, which may
-          # carry neither (see the verifier's header).
-          TARGET_ENVIRONMENT: production
+          # not carry it (see the verifier's header).
           DEPLOY_SHA: ${{ needs.validate.outputs.sha }}
           SOURCEMAPS: ${{ needs.deploy.outputs.sourcemaps }}
           SOURCEMAPS_CHECKED: ${{ needs.deploy.outputs.sourcemaps-checked }}

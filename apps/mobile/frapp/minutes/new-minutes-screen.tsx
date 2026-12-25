@@ -12,7 +12,7 @@ import {
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { RadioGroup, RadioRow } from "../ui/row";
@@ -104,6 +104,7 @@ export function NewMinutesScreen() {
         <Header
           lead="back"
           title={WORDS.heading}
+          titleBelow
           action={
             <Button
               variant="main"

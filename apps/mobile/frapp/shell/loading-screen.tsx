@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { LOADING_WORDS } from "@repo/validation";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";

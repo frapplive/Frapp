@@ -31,9 +31,8 @@ import { SupabaseRecordingRulesRepository } from '../../infrastructure/supabase/
 import { RECORDING_RULES_REPOSITORY } from '#domain/repositories/recording-rules.repository.interface';
 
 /**
- * The `environment` every PostHog event carries. Staging and
- * production share one project (Paul, 2026-12-02), so this is how they are
- * told apart; a laptop or CI run is `development`.
+ * The `environment` every PostHog event carries: `production`, or
+ * `development` for a laptop or CI run.
  */
 export function posthogEnvironment(
   env: { NODE_ENV?: string; SUPABASE_URL?: string } = process.env,

@@ -84,7 +84,7 @@ export class StripeWebhookConsistencyService implements OnModuleInit {
         `Stripe webhook consistency check skipped: API_URL is ${
           apiUrl ? `"${apiUrl}"` : 'unset'
         }, which is not a public https origin Stripe could deliver to. ` +
-          'Expected in staging and production.',
+          'Expected in production.',
       );
       return;
     }

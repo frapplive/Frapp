@@ -71,7 +71,7 @@ Held by: a spec per model; the bans, by review.
 - Server state lives in TanStack Query and nowhere else.
 - UI state lives in the component, a context for a subtree, or a small store module when it must outlive one screen.
 - Navigable state (a tab, a filter, a selected row) lives in the URL or route params, so it survives a reload and a share.
-- Saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds sign-in secrets and the one approved profile cache ([`caching.md`](ui/resilience/caching.md#cache-layers)), never a preference. `apps/mobile/frapp/shape.ts` breaks this today; don't copy it.
+- Saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds sign-in secrets and the one approved profile cache ([`caching.md`](ui/resilience/caching.md#cache-layers)), never a preference. `packages/theme/src/phone/density.ts` breaks this today; don't copy it.
 
 Held by: review.
 
@@ -102,7 +102,7 @@ Held by: `reported-cron.decorator.spec.ts`; the row claim, by review.
 ### 12. Logging and tracing
 
 - The API logs through Nest's `Logger`. A caught failure that is swallowed goes to `reportCaughtFailure`, so it still reaches Sentry.
-- No `console.*` in API, app or console server code, except command-line scripts and `RequestContextLogger`, which is the sink.
+- No `console.*` in API or app code, except command-line scripts and `RequestContextLogger`, which is the sink.
 - No member text in a log line. Where each signal goes: [`observability.md`](behavior/observability.md).
 
 Held by: `caught-failure-coverage.spec.ts` (error-level logs in the API); `console.*` and member text, by review.

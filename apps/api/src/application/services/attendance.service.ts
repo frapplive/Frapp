@@ -101,7 +101,7 @@ export const CHECK_IN_TOO_FAR =
  * The dashboard origin the QR's check-in link names: `APP_URL`, as the invite
  * email reads it (`infrastructure/email/invite-link.util.ts`), else production.
  * The web serves the same path as the fallback for a phone without the app,
- * so a staging host screen links to staging. Read from the environment, as
+ * so a host screen links to its own deployment. Read from the environment, as
  * this service reads its signing key (`checkInTokenSecret`); `checkInLinkUrl`
  * trims a trailing slash.
  */

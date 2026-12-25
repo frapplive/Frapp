@@ -1,4 +1,4 @@
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * What the phone draws straight on the wash at the top of a screen, in one

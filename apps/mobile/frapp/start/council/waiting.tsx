@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, space } from "../../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Symbol } from "../../ui/symbol";
 import { AppAhead } from "../app-ahead";

@@ -345,6 +345,22 @@ describe("dexieOutboxStore", () => {
     });
   });
 
+  it("posts a held message once when both of a queue's stores flush it at the same time (#9094)", async () => {
+    await createDexieOutboxStore(ALICE).enqueue({
+      clientId: "alice-1",
+      channelId: "chan-1",
+      body: "typed offline",
+    });
+
+    // The chat page's store and the open channel's, both asked on a reconnect.
+    const page = flushContext(ALICE, createDexieOutboxStore(ALICE));
+    const channel = flushContext(ALICE, createDexieOutboxStore(ALICE));
+    await Promise.all([flushOutbox(page.ctx), flushOutbox(channel.ctx)]);
+
+    expect([...page.posts, ...channel.posts]).toHaveLength(1);
+    expect(await createDexieOutboxStore(ALICE).listQueued()).toEqual([]);
+  });
+
   describe("drafts", () => {
     it("round-trips and clears a draft for its own member", async () => {
       await saveDraft(ALICE, "chan-1", "half-written");

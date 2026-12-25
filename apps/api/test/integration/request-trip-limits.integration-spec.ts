@@ -142,6 +142,16 @@ describeIntegration('Calls per request on the busy routes', () => {
       content: 'hello',
       type: 'TEXT',
     });
+    // One the Important strip counts, so an open asks which were seen (#8804).
+    await seed('chat_messages', {
+      channel_id: channelId,
+      sender_id: null,
+      author_name: 'Someone',
+      content: 'read this',
+      type: 'TEXT',
+      flag: 'important',
+      flagged_at: new Date().toISOString(),
+    });
 
     process.env.LOG_REQUEST_TRIPS = '1';
     const module = await Test.createTestingModule({

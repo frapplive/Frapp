@@ -31,11 +31,7 @@ import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 //   B. Every job that references a secret names one of CREDENTIAL_ENVIRONMENTS
 //      as a literal. A computed name could select an unprotected environment,
 //      and a workflow that names an environment that doesn't exist makes GitHub
-//      create it with no rules. One exception, for the shared deploy job
-//      (`_deploy.yml`, #2804): `${{ inputs.environment }}` in a workflow whose
-//      only trigger is `workflow_call`, when every caller in this repo passes
-//      a literal CREDENTIAL_ENVIRONMENTS name, so the name is still a literal,
-//      one call away.
+//      create it with no rules.
 //   C. No secret is referenced outside a job. A workflow-level `env:` may read
 //      `secrets` and hands the value to every job, and no environment can gate
 //      it, because environment secrets exist only inside a job that named one.
@@ -182,18 +178,6 @@ function reusableCallOf(body) {
   return null;
 }
 
-/** The value a calling job passes for `key` under its `with:`, or null. */
-function withValueOf(body, key) {
-  const at = body.findIndex((l) => /^ {4}with:\s*$/.test(l));
-  if (at === -1) return null;
-  for (const line of body.slice(at + 1)) {
-    if (/^ {0,5}\S/.test(line)) break;
-    const m = line.replace(TRAILING_COMMENT, "").match(new RegExp(`^ {6}${key}:\\s*(.*)$`));
-    if (m) return m[1].trim().replace(/^["']|["']$/g, "");
-  }
-  return null;
-}
-
 /** Every job in the repo that calls `file`, as `{ at, body, triggers }`. */
 function callersOf(file) {
   return workflows.flatMap((other) =>
@@ -201,30 +185,6 @@ function callersOf(file) {
       .filter((j) => reusableCallOf(j.body) === file)
       .map((j) => ({ at: `${other.name} / ${j.id}`, body: j.body, triggers: other.triggers })),
   );
-}
-
-/**
- * Why a called workflow's `${{ inputs.environment }}` is NOT held to a literal
- * main-only environment, or [] when it is: it must be callable only, and every
- * caller in this repo must pass a literal from CREDENTIAL_ENVIRONMENTS and run
- * on no pull-request trigger (rule A's reach, one call away).
- */
-function inputEnvironmentProblems(wf) {
-  const problems = [];
-  if (wf.triggers.join(",") !== "workflow_call") {
-    problems.push(`its triggers are ${wf.triggers.join(", ")}, not workflow_call alone`);
-  }
-  const callers = callersOf(wf.name);
-  if (callers.length === 0) problems.push("no workflow in this repo calls it");
-  for (const { at, body, triggers } of callers) {
-    const pr = triggers.filter((t) => PR_TRIGGERS.includes(t));
-    if (pr.length > 0) problems.push(`${at} runs on ${pr.join(", ")}`);
-    const passed = withValueOf(body, "environment");
-    if (!passed || passed.includes("${{") || !CREDENTIAL_ENVIRONMENTS.includes(passed)) {
-      problems.push(`${at} passes environment ${passed ? `"${passed}"` : "(none)"}, not a literal main-only environment`);
-    }
-  }
-  return problems;
 }
 
 /**
@@ -332,21 +292,17 @@ describe("workflow secrets scope (#2518)", () => {
       ["migration-order", "migration-replay"],
     );
 
-    // The one expression-named environment rule B admits, and its
-    // caller. Production's deploy job has been this call since #2805: it
-    // reads no secret itself and names no environment.
+    // Production's deploy job is a call since #2805: the caller reads no
+    // secret itself and names no environment; the called job names it.
     const shared = byName.get("_deploy.yml")?.jobs.find((j) => j.id === "deploy");
     assert.ok(shared, "_deploy.yml's deploy job must be parsed");
     assert.ok(secretsOf(shared.body).includes("VERCEL_API_KEY"));
-    assert.deepEqual(environmentOf(shared.body), { name: "${{ inputs.environment }}", literal: false });
-    for (const [file, environment] of [["deploy-production.yml", "production"]]) {
-      const caller = byName.get(file)?.jobs.find((j) => j.id === "deploy");
-      assert.ok(caller, `${file}'s deploy job must be parsed`);
-      assert.equal(reusableCallOf(caller.body), "_deploy.yml", file);
-      assert.equal(withValueOf(caller.body, "environment"), environment, file);
-      // Rule E requires it: without it the called job reads its secrets empty.
-      assert.deepEqual(secretsOf(caller.body), ["(inherit)"], `${file} passes secrets: inherit and names none`);
-    }
+    assert.deepEqual(environmentOf(shared.body), { name: "production", literal: true });
+    const caller = byName.get("deploy-production.yml")?.jobs.find((j) => j.id === "deploy");
+    assert.ok(caller, "deploy-production.yml's deploy job must be parsed");
+    assert.equal(reusableCallOf(caller.body), "_deploy.yml");
+    // Rule E requires it: without it the called job reads its secrets empty.
+    assert.deepEqual(secretsOf(caller.body), ["(inherit)"], "it passes secrets: inherit and names none");
     assert.deepEqual(
       callersOf("_deploy.yml").map((c) => c.at).sort(),
       ["deploy-production.yml / deploy"],
@@ -414,12 +370,9 @@ describe("workflow secrets scope (#2518)", () => {
             offenders.push(`${wf.name} / ${job.id}: names ${named.join(", ")} for ${called}, which only a repository secret could fill`);
           }
           const target = byName.get(called);
-          // `_deploy.yml`'s `${{ inputs.environment }}` passes on the same
-          // terms as below: callable only, every caller literal and off PRs.
           const unscoped = (target?.jobs ?? []).filter((j) => {
             const env = environmentOf(j.body);
-            if (env?.literal) return !CREDENTIAL_ENVIRONMENTS.includes(env.name);
-            return !(env?.name === "${{ inputs.environment }}" && inputEnvironmentProblems(target).length === 0);
+            return !env?.literal || !CREDENTIAL_ENVIRONMENTS.includes(env.name);
           });
           if (!target || unscoped.length > 0) {
             offenders.push(`${wf.name} / ${job.id}: passes ${secrets.join(", ")} to ${called}, whose jobs do not all name a main-only environment`);
@@ -431,8 +384,7 @@ describe("workflow secrets scope (#2518)", () => {
         if (!env) {
           offenders.push(`${wf.name} / ${job.id}: ${secrets.join(", ")} with no environment`);
         } else if (!env.literal) {
-          const problems = env.name === "${{ inputs.environment }}" ? inputEnvironmentProblems(wf) : ["is not inputs.environment"];
-          for (const problem of problems) offenders.push(`${wf.name} / ${job.id}: environment name is an expression, and ${problem}`);
+          offenders.push(`${wf.name} / ${job.id}: environment name is an expression, ${env.name}`);
         } else if (!CREDENTIAL_ENVIRONMENTS.includes(env.name)) {
           offenders.push(`${wf.name} / ${job.id}: environment "${env.name}" is not one of ${CREDENTIAL_ENVIRONMENTS.join(", ")}`);
         }
@@ -448,8 +400,8 @@ describe("workflow secrets scope (#2518)", () => {
     );
   });
 
-  // Run 36479856561: the staging secrets read empty in `_deploy.yml`'s called
-  // job, which names `environment: staging`, because the caller passed no
+  // Run 36479856561: a called job's environment secrets read empty in
+  // `_deploy.yml`, although it named its environment, because the caller passed no
   // `secrets:`. GitHub releases an environment's secrets to a called job only
   // when the caller passes `secrets: inherit` (actions/runner#4453), and
   // v1.3.0's tag shows `release.yml` had lost its PAT the same way. It fails
@@ -614,7 +566,6 @@ describe("workflow secrets scope (#2518)", () => {
       assert.equal(reusableCallOf([`    uses: ${uses}`]), "_deploy.yml", uses);
     }
     assert.equal(reusableCallOf(["    uses: actions/checkout@v4"]), null);
-    assert.equal(withValueOf(["    with:", "      environment: staging # the one", "      sha: x"], "environment"), "staging");
     assert.deepEqual(triggersOf(codeLines("on: [push, pull_request]\njobs:\n")), ["push", "pull_request"]);
     const withEnv = codeLines("on: push\nenv:\n  T: ${{ secrets.WORKFLOW_LEVEL }}\njobs:\n  a:\n    runs-on: x\n");
     assert.deepEqual(secretsOf(preambleOf(withEnv)), ["WORKFLOW_LEVEL"]);

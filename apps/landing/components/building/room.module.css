@@ -1,7 +1,7 @@
 /*
  * What every room shares. Each sets its own --paint, --floor, --lamp and --floor-height, and
- * --room-head and --room-foot where its padding differs: properties, because which of two class
- * files comes last is up to the bundler.
+ * --room-head, --room-foot and --room-edge where its padding or the wall over it differs: properties,
+ * because which of two class files comes last is up to the bundler.
  */
 
 .room {
@@ -10,7 +10,7 @@
   overflow: clip;
   padding: var(--room-head, clamp(92px, 9vw, 130px)) var(--site-gutter)
     var(--room-foot, 0);
-  border-top: 14px solid #15121b;
+  border-top: var(--room-edge, 14px) solid #15121b;
   background: var(--paint);
 }
 .room::before {
@@ -92,7 +92,7 @@
 @media (max-width: 899px) {
   .room {
     padding: var(--room-head, 72px) var(--site-gutter) var(--room-foot, 0);
-    border-top-width: 10px;
+    border-top-width: var(--room-edge, 10px);
   }
   .heading {
     display: block;

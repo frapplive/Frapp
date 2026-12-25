@@ -10,12 +10,12 @@ import { AccessibilityInfo } from "react-native";
 import { type ChapterAccentRoles, useChapterAccent } from "@repo/hooks";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
-import { accent as houseAccent } from "../theme";
+import { accent as houseAccent } from "@repo/theme/phone";
 import { LayerHost } from "./layer";
 
 /**
  * What the new Frapp's components read at runtime, beside the fixed tokens
- * in `../theme` (#6446).
+ * in `@repo/theme/phone` (#6446).
  *
  * - `accent`: the chapter's colour by role. The active chapter's stored
  *   palette, or the tokens' default (the house gold run through the same

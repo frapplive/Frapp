@@ -19,8 +19,7 @@ export const POSTHOG_EXCEPTION_AUTOCAPTURE = false;
 
 /**
  * Production PostHog session replay stays off until Paul approves disclosure,
- * consent, and retention. Staging may record only after masking/blocklist and
- * opt-out gates exist in code.
+ * consent, and retention.
  */
 export const POSTHOG_PRODUCTION_REPLAY_ENABLED = false;
 

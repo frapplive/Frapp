@@ -24,6 +24,10 @@ describe("isMovingKey (#7604)", () => {
     expect(isMovingKey(key({ key: "a" }, button))).toBe(false);
   });
 
+  it("takes Enter in one line of text, which sends it", () => {
+    expect(isMovingKey(key({ key: "Enter" }, field))).toBe(true);
+  });
+
   it("takes a shortcut", () => {
     expect(isMovingKey(key({ key: "k", metaKey: true }, field))).toBe(true);
   });

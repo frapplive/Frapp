@@ -10,7 +10,7 @@ import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
-import { color, size } from "../theme";
+import { color, size } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import { NoteComposer, RecorderBar } from "./recorder-bar";
 import { flatStyle } from "@/test/flat-style";

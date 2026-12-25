@@ -20,16 +20,17 @@ import {
   type AskHistoryMade,
 } from "@repo/validation";
 import { TABS, askThreadPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Field, SearchField, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { useMayAsk } from "./ask-access";
@@ -144,10 +145,7 @@ export function AskThreadsScreen({ showing }: { showing: string | null }) {
           onRetry={list.refetch}
         />
       ) : rows.length === 0 ? (
-        <View style={styles.nothing}>
-          <Text style={styles.nothingTitle}>{ASK_THREADS_COPY.empty}</Text>
-          <Text style={styles.kept}>{ASK_THREADS_COPY.kept}</Text>
-        </View>
+        <EmptyPlace place="askThreads" onAdd={() => show(startThread())} />
       ) : (
         <View style={styles.groups}>
           {searching ? (
@@ -160,7 +158,7 @@ export function AskThreadsScreen({ showing }: { showing: string | null }) {
             </View>
           ) : null}
           {days.length === 0 ? (
-            <EmptyLine line={ASK_THREADS_COPY.noMatch} />
+            <NothingFound query={query} onClear={() => setQuery("")} />
           ) : (
             days.map((day) => (
               <View key={day.key}>
@@ -343,13 +341,6 @@ const styles = StyleSheet.create({
   groups: { gap: space[4], paddingBottom: space[6] },
   search: { paddingHorizontal: size.screenInset },
   made: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  nothing: {
-    alignItems: "center",
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[8],
-  },
-  nothingTitle: { ...text("body", "semibold"), color: color.text },
   kept: {
     ...text("meta"),
     color: color.textMuted,

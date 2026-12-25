@@ -22,10 +22,11 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -133,7 +134,9 @@ function SemesterOverview({
             retrying={archives.retrying}
           />
         ) : list.length === 0 ? (
-          <EmptyLine>{COPY.noArchives}</EmptyLine>
+          <Group>
+            <EmptyPlace place="records" />
+          </Group>
         ) : (
           <Group>
             {list.map((archive) => (

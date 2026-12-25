@@ -57,7 +57,7 @@ import {
   newEventPath,
   taskPath,
 } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";

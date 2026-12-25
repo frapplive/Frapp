@@ -6,8 +6,8 @@ import {
   TextInput,
   type TextInputProps,
 } from "react-native";
-import { color, entryText, radius, size, space, text } from "../theme";
-import { entryPaint } from "./field";
+import { color, entryText, radius, size, space, text } from "@repo/theme/phone";
+import { entryPaint, onKeyboardButton } from "./field";
 import { useAccent } from "./provider";
 
 /**
@@ -68,6 +68,7 @@ export function ToField({
           }
           input.onKeyPress?.(event);
         }}
+        onSubmitEditing={onKeyboardButton(input.onSubmitEditing)}
         onFocus={(event) => {
           setFocused(true);
           onFocus?.(event);

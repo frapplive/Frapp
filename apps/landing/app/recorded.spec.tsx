@@ -15,6 +15,7 @@ import ChaptersPage from "./chapters/page";
 import ChatPage from "./chat/page";
 import CompareDiscordPage from "./compare/discord/page";
 import CompareGroupMePage from "./compare/groupme/page";
+import CouncilsPage from "./councils/page";
 import DocumentsPage from "./documents/page";
 import EventsPage from "./events/page";
 import NotFound from "./not-found";
@@ -42,6 +43,7 @@ const PAGES: [string, () => React.ReactNode][] = [
   ["/documents", DocumentsPage],
   ["/ask", AskPage],
   ["/pricing", PricingPage],
+  ["/councils", CouncilsPage],
   ["/chapters", ChaptersPage],
   ["/apps", AppsPage],
   ["/about", AboutPage],
@@ -118,23 +120,30 @@ describe("every press leaves a trace (#8871)", () => {
   });
 });
 
-it("sends your treasurer to Pricing, not to Home", async () => {
+it.each([
+  [
+    "/pricing",
+    PricingPage,
+    ["Send it to your treasurer", "Share with your exec board"],
+  ],
+  [
+    "/councils",
+    CouncilsPage,
+    ["Send it to your council", "Send it to your council"],
+  ],
+  ["/chat", ChatPage, ["Share with your exec board"]],
+  ["/events", EventsPage, ["Share with your exec board"]],
+  ["/minutes", MinutesPage, ["Share with your exec board"]],
+] as const)("%s sends itself, not Home", async (route, Page, labels) => {
   const copied: string[] = [];
   vi.stubGlobal("navigator", {
     clipboard: { writeText: async (url: string) => void copied.push(url) },
   });
-  await act(async () => root.render(<PricingPage />));
-  for (const label of [
-    "Send it to your treasurer",
-    "Share with your exec board",
-  ])
-    await act(async () =>
-      [...document.querySelectorAll("button")]
-        .find((b) => b.textContent!.includes(label))!
-        .click(),
-    );
-  expect(copied).toEqual([
-    `${window.location.origin}/pricing`,
-    `${window.location.origin}/pricing`,
-  ]);
+  await act(async () => root.render(<Page />));
+  const shares = [...document.querySelectorAll("button")].filter((b) =>
+    labels.some((label) => b.textContent!.includes(label)),
+  );
+  expect(shares).toHaveLength(labels.length);
+  for (const share of shares) await act(async () => share.click());
+  expect(copied).toEqual(labels.map(() => window.location.origin + route));
 });

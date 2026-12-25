@@ -127,7 +127,7 @@ import {
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { ProgressBar } from "@/frapp/ui/progress";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
@@ -444,6 +444,22 @@ describe("the sign-up card", () => {
         slot_ids: ["going"],
         note: "bringing a date",
       });
+    });
+
+    it("leaves the note as it was on Cancel", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+          actions: [answer("going", "late")],
+        } as Partial<ChatMessage>),
+      );
+      press(only("link", MORE_CARD_WORDS.editNote));
+      act(() => noteField().props.onChangeText("bringing a date"));
+      press(only("link", MORE_CARD_WORDS.cancel));
+      expect(answerCard).not.toHaveBeenCalled();
+      press(only("link", MORE_CARD_WORDS.editNote));
+      expect(noteField().props.value).toBe("late");
     });
 
     it("offers no note, and takes no answer, where the viewer can't answer", () => {
@@ -1012,7 +1028,9 @@ describe("the audit log's line", () => {
     expect(line).toBeDefined();
     expect(text()).toContain("Person u1 updated the chapter profile");
     expect(text()).toContain("accent color");
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toEqual([]);
+    expect(tree!.root.findAllByProps({ testID: "chat-card.frame" })).toEqual(
+      [],
+    );
   });
 
   const AUDIT = {

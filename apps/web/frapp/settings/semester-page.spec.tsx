@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { SemesterArchive as Archive } from "@repo/hooks/use-semesters";
 
 const state = vi.hoisted(() => ({
@@ -100,7 +101,7 @@ describe("Semester", () => {
     state.data = [];
     renderPage();
     expect(screen.getByText("Since the chapter joined")).toBeInTheDocument();
-    expect(screen.getByText("None yet")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.records.line)).toBeInTheDocument();
   });
 
   it("shows the Start row only to who can start one", () => {

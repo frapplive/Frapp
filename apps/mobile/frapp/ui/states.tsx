@@ -4,15 +4,16 @@ import { StyleSheet, Text, View } from "react-native";
 import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { useOwnInset } from "./edge";
 import { Symbol } from "./symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one
- * quiet action after it. A search that matched nothing, a quiet week, a
- * list with nothing in it yet. Never a card, never a picture, never a
+ * quiet action after it. For what is gone, off, offline or not this person's,
+ * a picker with nothing to pick, and one quiet section among others. A screen
+ * or a list with nothing in it yet is an `EmptyPlace`. Never a card, never a
  * paragraph. Inside a `Group` it reads as the group's only row.
  *
  * `waiting`: whether there is nothing isn't known yet, so a bar stands in the

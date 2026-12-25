@@ -1,10 +1,7 @@
 import {
-  callWallAt,
   countedTrip,
   countTrips,
   currentTrips,
-  markChecksDone,
-  noteHeldLookup,
   recordTrip,
   tripAttributes,
   tripKindOf,
@@ -79,80 +76,8 @@ describe('request trips (#7606)', () => {
       'other.calls': 0,
     });
   });
-});
 
-describe("request trips: the speed recorder's time split (#7512)", () => {
-  // The recorder reads `performance.now()`. Fake timers move that clock and
-  // the waits together, so these times are exact and a busy runner's late
-  // timers can't fail them (#7944).
-  beforeEach(() => {
-    jest.useFakeTimers();
-  });
-  afterEach(() => {
-    jest.useRealTimers();
-  });
-
-  const wait = (ms: number) =>
-    new Promise((resolve) => setTimeout(resolve, ms));
-
-  /** Runs `body` in a count while the fake clock moves `ms` forward. */
-  async function timed<T>(ms: number, body: () => Promise<T>) {
-    const run = countTrips(body);
-    await jest.advanceTimersByTimeAsync(ms);
-    return run;
-  }
-
-  it("counts overlapping calls' wall time once, by side of the checks", async () => {
-    const { trips } = await timed(70, async () => {
-      await Promise.all([
-        countedTrip('db', () => wait(30)),
-        countedTrip('auth', () => wait(30)),
-      ]);
-      markChecksDone();
-      await countedTrip('db', () => wait(20));
-      await countedTrip('storage', () => wait(20));
-    });
-    // Two 30 ms calls side by side are 30 ms of wall time, not 60.
-    expect(trips.callWallMs.checks).toBe(30);
-    expect(trips.callWallMs.handler).toBe(40);
-    expect(trips.dbMs).toBe(50);
-    expect(trips.checksDoneAt).toBeDefined();
-  });
-
-  it('splits a call that is in flight when the checks end', async () => {
-    const { trips } = await timed(40, async () => {
-      const slow = countedTrip('db', () => wait(40));
-      await wait(15);
-      markChecksDone();
-      markChecksDone(); // only the first mark counts
-      await slow;
-    });
-    expect(trips.callWallMs.checks).toBe(15);
-    expect(trips.callWallMs.handler).toBe(25);
-  });
-
-  it('reads a stretch still open when asked', async () => {
-    const { trips } = await timed(30, async () => {
-      const open = countedTrip('db', () => wait(30));
-      await wait(10);
-      const live = currentTrips();
-      expect(live && callWallAt(live, performance.now()).checks).toBe(10);
-      await open;
-    });
-    expect(trips.inFlight).toBe(0);
-  });
-
-  it('counts held lookups inside a count and nothing outside one', async () => {
-    noteHeldLookup(true);
-    const { trips } = await countTrips(async () => {
-      noteHeldLookup(true);
-      noteHeldLookup(false);
-      noteHeldLookup(true);
-    });
-    expect(trips).toMatchObject({ heldHits: 2, heldMisses: 1 });
-  });
-
-  it('keeps its count right when a call throws before it starts', async () => {
+  it('counts a call that throws before it starts', async () => {
     const { trips } = await countTrips(async () => {
       expect(() =>
         countedTrip('db', () => {
@@ -160,6 +85,6 @@ describe("request trips: the speed recorder's time split (#7512)", () => {
         }),
       ).toThrow('bad input');
     });
-    expect(trips).toMatchObject({ db: 1, inFlight: 0 });
+    expect(trips).toMatchObject({ db: 1 });
   });
 });

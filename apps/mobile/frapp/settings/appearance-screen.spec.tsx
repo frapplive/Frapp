@@ -37,11 +37,13 @@ vi.mock("@/frapp/ui/toast", () => ({
   toast: state.toast,
   errorToast: (said: object) => state.toast({ ...said, tone: "error" }),
 }));
-vi.mock("@/frapp/shape", () => ({
+vi.mock("@repo/theme/phone-density", () => ({
   readShape: () => state.kept,
   get SHAPE_IN_FORCE() {
     return state.inForce;
   },
+}));
+vi.mock("@/frapp/shape", () => ({
   chooseShape: async (set: string, save: (set: string) => Promise<unknown>) => {
     state.choose(set);
     if (state.hold) await state.hold;

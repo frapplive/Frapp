@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { suggestionsEmptyLine } from "@repo/hooks/suggestions-board";
 import {
   useSuggestion,
   useSuggestionBoard,
@@ -25,13 +24,13 @@ import { useReturnTo } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { MoreSentinel } from "../ui/more-sentinel";
 import { PaneHeaderFoldContext } from "../ui/narrow";
 import { Pane, PaneBody, usePaneEdge } from "../ui/pane";
 import { NewButton, PANE_TIGHT_WIDTH, PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
-import { LinkButton } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
@@ -257,16 +256,13 @@ function Board({
             onRetry={() => void read.refetch()}
           />
         ) : items.length === 0 ? (
-          <EmptyLine
-            className={bare ? "fr:px-0" : undefined}
-            action={
-              total === 0 ? (
-                <LinkButton onClick={onAdd}>{WORDS.first}</LinkButton>
-              ) : undefined
-            }
-          >
-            {suggestionsEmptyLine(view, query)}
-          </EmptyLine>
+          query ? (
+            <NothingFound query={query} onClear={() => onType("")} />
+          ) : view === "unanswered" && !bare ? (
+            <EmptyLine>{WORDS.noneUnanswered}</EmptyLine>
+          ) : (
+            <EmptyPlace place="suggestions" onAdd={onAdd} />
+          )
         ) : (
           <>
             <Group>

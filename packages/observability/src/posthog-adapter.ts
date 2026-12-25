@@ -119,6 +119,8 @@ let testAdapter: PostHogAdapter | null = null;
 let liveAdapter: PostHogAdapter | null = null;
 let liveInitialized = false;
 let optedOut = false;
+/** What `whenCaptureOpens` was handed before the chapter's answer. */
+let waiting: (() => void)[] = [];
 
 export function bindPostHogAdapterForTests(
   adapter: PostHogAdapter | null,
@@ -127,6 +129,7 @@ export function bindPostHogAdapterForTests(
   liveInitialized = false;
   liveAdapter = null;
   optedOut = false;
+  waiting = [];
 }
 
 /**
@@ -161,13 +164,26 @@ export function isAnalyticsCaptureOptedOut(): boolean {
 export function applyAnalyticsOptOut(next: boolean): void {
   optedOut = next;
   const adapter = currentAdapter();
-  if (!adapter) return;
   if (next) {
-    adapter.optOutCapturing();
-    adapter.stopSessionRecording();
+    adapter?.optOutCapturing();
+    adapter?.stopSessionRecording();
     return;
   }
-  adapter.optInCapturing();
+  adapter?.optInCapturing();
+  const due = waiting;
+  waiting = [];
+  for (const send of due) send();
+}
+
+/**
+ * Runs `send` once an event can be sent: now, or when the chapter's answer
+ * opts in. An event sent before that answer is dropped, so one that is known
+ * at the app's first moment waits here. It never runs for a chapter that
+ * opted out.
+ */
+export function whenCaptureOpens(send: () => void): void {
+  if (optedOut) waiting.push(send);
+  else send();
 }
 
 /**
@@ -383,14 +399,16 @@ function capturePicked(
 /**
  * One interface event: a sheet, a toast, a copy. The recorder hears it before
  * PostHog has a say, because it has its own rule for an opted-out chapter and
- * goes on working where PostHog was never set up.
+ * goes on working where PostHog was never set up. Only the recorder is handed
+ * the `error` a file failed with, to know it by and never to keep.
  */
 export function captureUiEvent(
   event: UiEventName,
   properties: UiEventProperties = {},
+  error?: object,
 ): void {
   const picked = pickUiEventProperties(event, properties);
-  getRecorder()?.uiEvent(event, picked);
+  getRecorder()?.uiEvent(event, picked, error);
   capturePicked(event, picked);
 }
 
@@ -420,11 +438,12 @@ export function recordCall(
   outcome: Outcome;
   status: number | null;
   code: string | null;
+  error?: unknown;
 }) => void {
   const end = getRecorder()?.call(call);
-  return ({ outcome, status, code }) => {
+  return ({ outcome, status, code, error }) => {
     const refusal = status !== null && status >= 400 ? `${status}` : undefined;
-    end?.({ outcome, code: code ?? refusal });
+    end?.({ outcome, code: code ?? refusal, error });
     if (outcome === "ok" || outcome === "abandoned") return;
     // The reads of a batch that failed go out by themselves, and each says so
     // then. The recorder's own post never records that it failed.
