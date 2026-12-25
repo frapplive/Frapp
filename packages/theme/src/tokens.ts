@@ -1484,6 +1484,11 @@ export const timing = {
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */
   hoverWordDetailShown: 4000,
+  /**
+   * The phone: how long a chat's sizes rest (the keyboard or a sheet has
+   * closed) before one that all fits is brought back to its start (#9180).
+   */
+  chatFitsAgain: 100,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */
