@@ -22,7 +22,7 @@ regexes = [
   '''3q2-7wLx9Vb0mH1e8nYkC4oPq5rS6tU7vW8xY9zA0bC''',
   # the sha256 of apps/console/migrations/0031_provider_keys.sql in that
   # folder's migrations.lock.json: a checksum of a public file, not a secret
-  # (exact value only; JSON takes no inline gitleaks:allow).
+  # (exact value only). The folder is gone, but a full scan reads history.
   '''138a6a4e67d9a1d9882a07792d9a79e6707469e7f1aac662e3d99cfcdc11951b''',
   # the same for apps/console/migrations/0055_api_speed.sql (#7512), and the
   # file's earlier sha256 in an earlier commit of that PR (CI scans each commit).

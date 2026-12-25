@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { useClientScopeIfAny, useFrappClient } from "./use-frapp-client";
 
@@ -14,9 +14,14 @@ import { useClientScopeIfAny, useFrappClient } from "./use-frapp-client";
 export function useRecorder(optedOut: boolean): void {
   const client = useFrappClient();
   const { userId, chapterId } = useClientScopeIfAny();
+  // Nobody has signed out where nobody was: it is what an app says until it has
+  // read the session. Web reads it again under each of its roots, which one
+  // page load goes through from sign-in or an invite into the app.
+  const known = useRef(false);
   useLayoutEffect(() => {
+    if (userId) known.current = true;
     getRecorder()?.connect({
-      account: userId,
+      account: userId ?? (known.current ? null : undefined),
       chapter: chapterId,
       optedOut,
       post: async (body) =>

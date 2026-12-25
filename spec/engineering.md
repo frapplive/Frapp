@@ -102,7 +102,7 @@ Held by: `reported-cron.decorator.spec.ts`; the row claim, by review.
 ### 12. Logging and tracing
 
 - The API logs through Nest's `Logger`. A caught failure that is swallowed goes to `reportCaughtFailure`, so it still reaches Sentry.
-- No `console.*` in API, app or console server code, except command-line scripts and `RequestContextLogger`, which is the sink.
+- No `console.*` in API or app code, except command-line scripts and `RequestContextLogger`, which is the sink.
 - No member text in a log line. Where each signal goes: [`observability.md`](behavior/observability.md).
 
 Held by: `caught-failure-coverage.spec.ts` (error-level logs in the API); `console.*` and member text, by review.

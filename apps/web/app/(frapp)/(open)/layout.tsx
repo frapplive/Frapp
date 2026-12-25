@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { StandaloneGate } from "@/frapp/gate/standalone-gate";
+import { MoveTiming } from "@/frapp/shell/content-marker";
 
 /**
  * The pages an emailed link opens: the Frapp team's `/council-review` (#8756)
@@ -15,5 +16,11 @@ export default function NewFrappOpenLayout({
 }: {
   children: ReactNode;
 }) {
-  return <StandaloneGate>{children}</StandaloneGate>;
+  return (
+    <StandaloneGate>
+      {/* Click to content (#7604). */}
+      <MoveTiming />
+      {children}
+    </StandaloneGate>
+  );
 }

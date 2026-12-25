@@ -44,7 +44,7 @@ FROM UNNEST([
   ('line-2', 60, 'save', 61, 'request', 'person-a'),    -- Google can deliver a line twice
   ('line-3', 59, 'unknown', 2880, 'new-kind', 'person-a'), -- a kind the lake does not know, two days late
   ('line-12', 59, 'proof', 59, 'proof', 'person-a'),    -- a test line, which is no record
-  ('line-4', 58, 'late', 1440, 'fact', 'person-b'),     -- a phone that was offline for a day
+  ('line-4', 58, 'late', 1440, 'check', 'person-b'),    -- a phone that was offline for a day
   ('line-5', 57, 'ahead', -60, 'fact', 'person-b'),     -- a phone with its clock an hour ahead
   ('line-6', 56, 'behind', 525600, 'fact', 'person-b')  -- and one a year behind
 ]);

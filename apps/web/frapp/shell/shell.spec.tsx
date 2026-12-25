@@ -7,8 +7,9 @@ import {
   notificationLook,
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
+import type { NotificationRow } from "@repo/hooks/use-notification-list";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
-import { entryAddress } from "./bell";
+import { openEntry } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
 import {
@@ -301,6 +302,11 @@ describe("the notifications panel's pages, by kind", () => {
     other: null,
   };
 
+  const entryAddress = (row: NotificationRow) => {
+    const go = vi.fn<(address: string) => void>();
+    openEntry(row, "open", go);
+    return go.mock.lastCall?.[0] ?? null;
+  };
   /** A notice of each kind that names nothing finer than its page. */
   const screen = (name: string) => ({ target: { screen: name } });
   const notices: Record<NotificationKind, Record<string, unknown>> = {

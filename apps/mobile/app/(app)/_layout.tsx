@@ -23,8 +23,10 @@ import {
   frappStackScreenLayout,
 } from "@/frapp/root/frapp-error";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
-import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
-import { LANDING_THEN_PARAM } from "@/frapp/shell/land-in-app";
+import {
+  LANDING_THEN_PARAM,
+  RESOURCES_FOLDER_PARAM,
+} from "@/frapp/shell/places";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";

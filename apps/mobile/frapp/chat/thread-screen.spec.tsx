@@ -352,6 +352,8 @@ import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider } from "@repo/hooks";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { JumpLine } from "@/frapp/chat/timeline";
@@ -1085,16 +1087,29 @@ describe("a thread on the phone", () => {
           ([{ attributes }]) => attributes?.["notification_open.outcome"],
         );
       span.mockClear();
-      startTapTiming("m2", { launchedApp: false, inThread: true });
+      recordRows();
+      const tapped = () =>
+        startTapTiming(
+          "push",
+          () => ({
+            id: "push",
+            category: "chat",
+            was: "open",
+            promises: null,
+          }),
+          { messageId: "m2", inThread: true },
+        );
+      tapped();
       await draw("m1", "m2");
       expect(ended()).toEqual(["shown"]);
 
       await act(async () => tree!.unmount());
       state.thread = { ...state.thread, messages: [], isLoading: true };
-      startTapTiming("m2", { launchedApp: false, inThread: true });
+      tapped();
       await draw("m1", "m2");
       await act(async () => tree!.unmount());
       expect(ended()).toEqual(["shown", "left"]);
+      setRecorder(null);
     });
 
     it("still follows the newest reply when the landing had nowhere to scroll", async () => {

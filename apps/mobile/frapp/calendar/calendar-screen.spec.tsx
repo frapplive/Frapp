@@ -69,6 +69,7 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },
   useRouter: () => ({ push: (path: string) => state.pushed.push(path) }),
+  useFocusEffect: () => undefined,
 }));
 // Tasks (#7004): the real sections, over the reads set per case.
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {

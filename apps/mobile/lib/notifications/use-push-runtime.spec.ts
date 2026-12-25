@@ -1,8 +1,16 @@
 /** @vitest-environment jsdom */
-import { act, renderHook, waitFor } from "@testing-library/react";
-import { useEffect } from "react";
+import { act, render, renderHook, waitFor } from "@testing-library/react";
+import { NavigationContainerRefContext } from "expo-router/react-navigation";
+import { type ComponentProps, createElement, useEffect } from "react";
 import type React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as Sentry from "@sentry/react-native";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { moveScreenFor } from "@/frapp/shell/move-screen";
+import { isLayerOpen, Layer } from "@/frapp/ui/layer";
+import { useOpenedAgain } from "@/frapp/ui/opened-again";
+import { fakePages } from "@/test/fake-screen";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
 import type { PushTokenRow } from "./push-registration";
 
 const mockRegisterCategories = vi.hoisted(() => vi.fn());
@@ -26,9 +34,7 @@ const mockState = vi.hoisted(() => ({
   responseListeners: [] as Array<(response: unknown) => void>,
   markRead: vi.fn(),
   readTappedChat: vi.fn<(...args: unknown[]) => boolean>(() => false),
-  startTapTiming: vi.fn(),
-  endTapTiming: vi.fn(),
-  noteTapHeldBefore: vi.fn(),
+  queryClient: { refetchQueries: vi.fn(async () => undefined) },
   decide: vi.fn<(vars: unknown) => Promise<unknown>>(async () => ({})),
   dismissed: [] as string[],
   activeChapterId: "chap-1" as string | null,
@@ -63,6 +69,8 @@ vi.mock("expo-router", () => ({
   useRouter: () => mockState.router,
   usePathname: () => mockState.pathname,
   useGlobalSearchParams: () => mockState.searchParams,
+  useFocusEffect: (effect: () => undefined | (() => void)) =>
+    useEffect(effect, [effect]),
 }));
 
 vi.mock("../auth-session", () => ({
@@ -82,17 +90,11 @@ vi.mock("../use-is-api-authenticated", () => ({
 
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQueryClient: () => "query-client",
+  useQueryClient: () => mockState.queryClient,
 }));
 
 vi.mock("@/lib/chat/tapped-chat", () => ({
   readTappedChat: mockState.readTappedChat,
-}));
-
-vi.mock("./tap-timing", () => ({
-  startTapTiming: mockState.startTapTiming,
-  endTapTiming: mockState.endTapTiming,
-  noteTapHeldBefore: mockState.noteTapHeldBefore,
 }));
 
 vi.mock("@repo/hooks", async () => ({
@@ -172,6 +174,7 @@ vi.mock("./push-registration", async (importOriginal) => {
 });
 
 const { usePushRuntime } = await import("./use-push-runtime");
+const { useTapTiming } = await import("./tap-timing");
 const { Alert, AppState } = await import("react-native");
 const { notifyPushPermissionGranted } = await import("./push-token-lifecycle");
 const { claimLaunchJump, resetChatLaunchForTests } =
@@ -444,7 +447,7 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
 
     expect(mockState.readTappedChat.mock.calls).toEqual([
       [
-        "query-client",
+        mockState.queryClient,
         "api-client",
         { channelId: "c1", threadRootId: null, messageId: "m9" },
       ],
@@ -483,10 +486,9 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     renderHook(() => usePushRuntime());
     deliver(tap({ screen: "events", eventId: "e1" }, { messageId: "m9" }));
     expect(reads()).toEqual([]);
-    expect(mockState.startTapTiming).not.toHaveBeenCalled();
   });
 
-  it("reads the thread a reply is in, and says when that thread is already on screen", () => {
+  it("reads the thread a reply is in, that thread on screen already or not", () => {
     const { rerender } = renderHook(() => usePushRuntime());
     const replyTap = tap(
       { screen: "chat", channelId: "c1", threadRootId: "r1" },
@@ -495,64 +497,17 @@ describe("usePushRuntime starts reading the tapped chat (#8982)", () => {
     const thread = { channelId: "c1", threadRootId: "r1", messageId: "m9" };
     deliver(replyTap);
     expect(reads()).toEqual([thread]);
-    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
-      launchedApp: false,
-      inThread: true,
-      onScreen: false,
-    });
 
     mockState.searchParams = { thread: "r1" };
     rerender();
     deliver(replyTap);
     expect(reads()).toEqual([thread, thread]);
-    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
-      launchedApp: false,
-      inThread: true,
-      onScreen: true,
-    });
   });
 
   const deliver = (response: unknown) =>
     act(() => {
       for (const listener of mockState.responseListeners) listener(response);
     });
-
-  it("times the wait from the tap, before the session is back, and says whether it started the app", () => {
-    mockState.status = "hydrating";
-    mockState.launchResponse = chatTap;
-    const { rerender } = renderHook(() => usePushRuntime());
-    expect(mockState.startTapTiming.mock.calls).toEqual([
-      ["m9", { launchedApp: true, inThread: false, onScreen: false }],
-    ]);
-    mockState.readTappedChat.mockReturnValue(true);
-    mockState.status = "authenticated";
-    rerender();
-    expect(mockState.noteTapHeldBefore).toHaveBeenCalledWith("m9");
-
-    deliver(chatTap);
-    expect(mockState.startTapTiming).toHaveBeenLastCalledWith("m9", {
-      launchedApp: false,
-      inThread: false,
-      onScreen: false,
-    });
-  });
-
-  it("ends the timing when the app is put away, and when another screen is tapped for", () => {
-    renderHook(() => usePushRuntime());
-    const change = (next: string) =>
-      act(() => {
-        for (const [, listener] of vi.mocked(AppState.addEventListener).mock
-          .calls) {
-          listener(next as never);
-        }
-      });
-    change("inactive");
-    expect(mockState.endTapTiming).not.toHaveBeenCalled();
-    change("background");
-    expect(mockState.endTapTiming.mock.calls).toEqual([["left"]]);
-    deliver(tap({ screen: "events", eventId: "e1" }));
-    expect(mockState.endTapTiming).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe("usePushRuntime opens a tapped thread reply (#4054)", () => {
@@ -615,13 +570,16 @@ describe("usePushRuntime opens a tapped thread reply (#4054)", () => {
  * then marks the row read and opens the target in that chapter.
  */
 describe("usePushRuntime opens a push from another chapter (#3805)", () => {
-  const tap = (chapterId: string | undefined) => ({
+  const tap = (
+    chapterId: string | undefined,
+    target: Record<string, string> = { screen: "chat", channelId: "c-x" },
+  ) => ({
     notification: {
       request: {
         content: {
           data: {
             notificationId: "notif-x",
-            target: { screen: "chat", channelId: "c-x" },
+            target,
             ...(chapterId ? { chapterId } : {}),
           },
         },
@@ -729,6 +687,26 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     expect(mockState.markRead).not.toHaveBeenCalled();
   });
 
+  it("stays on the notification list when the switch fails with it in front", async () => {
+    mockState.pathname = "/notifications";
+    mockState.selectChapter.mockResolvedValue(false);
+    mockState.launchResponse = tap("chap-x");
+    renderHook(() => usePushRuntime());
+
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledTimes(2),
+    );
+    await act(async () => {});
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    // The tap is done with: the next one opens.
+    act(() => {
+      for (const listener of mockState.responseListeners) {
+        listener(tap("chap-y", { screen: "members" }));
+      }
+    });
+    expect(mockState.router.push).toHaveBeenCalledWith("/directory");
+  });
+
   it("sends the receipt only once the provider points requests at the new chapter", async () => {
     // FrappProvider is the parent: on the commit that changes the chapter its
     // effect runs after this hook's, so a receipt sent on that commit would
@@ -779,6 +757,22 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     expect(mockState.router.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(
       mockState.router.push.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it("opens the target the switch took away, though its address was in front", async () => {
+    mockState.pathname = "/directory";
+    mockState.launchResponse = tap("chap-x", { screen: "members" });
+    const { rerender } = renderHook(() => usePushRuntime());
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledTimes(1),
+    );
+    mockState.activeChapterId = "chap-x";
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.router.push).toHaveBeenCalledWith("/directory"),
+    );
+    expect(mockState.router.dismissTo).toHaveBeenCalledWith("/chat");
   });
 
   it("holds a newer tap from the active chapter until the switch out has answered", async () => {
@@ -1087,6 +1081,209 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     ]);
   });
 
+  it("stays on the screen it names when that is in front, and reads it again", () => {
+    mockState.pathname = "/event";
+    mockState.searchParams = { id: "e1" };
+    renderHook(() => usePushRuntime());
+    const deliver = (response: unknown) =>
+      act(() => {
+        for (const listener of mockState.responseListeners) listener(response);
+      });
+    deliver(tapOf({ screen: "events", eventId: "e1" }));
+    expect(mockState.router.push).not.toHaveBeenCalled();
+    expect(mockState.markRead).toHaveBeenCalledWith("n1");
+    // Every read on screen, one already out joined rather than sent again.
+    expect(mockState.queryClient.refetchQueries.mock.calls).toEqual([
+      [{ type: "active" }, { cancelRefetch: false }],
+    ]);
+
+    // Another record of the same screen is another place.
+    deliver(tapOf({ screen: "events", eventId: "e2" }));
+    expect(mockState.router.push.mock.calls).toEqual([["/event?id=e2"]]);
+    expect(mockState.queryClient.refetchQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, Record<string, string>, Record<string, string>]>([
+    [
+      "Plan and billing, opened in its list's place",
+      { page: "billing", straight: "1" },
+      { screen: "billing" },
+    ],
+    [
+      "the report queue, opened from Chat's row",
+      { page: "chapter-chat", view: "reports" },
+      { screen: "chat_reports" },
+    ],
+    [
+      "Waiting for review, opened from its row",
+      { page: "points-and-hours", view: "service-review" },
+      { screen: "activity", view: "hours", entryId: "h1" },
+    ],
+    [
+      "an event, opened on People",
+      { id: "e1", tab: "people" },
+      { screen: "events", eventId: "e1" },
+    ],
+    [
+      "an event, opened to ask to be excused",
+      { id: "e1", excuse: "1" },
+      { screen: "events", eventId: "e1" },
+    ],
+    [
+      "a suggestion, opened to edit",
+      { id: "s1", edit: "1" },
+      { screen: "suggestions", suggestionId: "s1" },
+    ],
+  ])(
+    "stacks no copy of %s, and has it go back to what it first shows",
+    (_what, params, target) => {
+      mockState.pathname =
+        "page" in params
+          ? "/settings-page"
+          : target.screen === "events"
+            ? "/event"
+            : "/suggestion";
+      mockState.searchParams = params;
+      const again = vi.fn();
+      renderHook(() => useOpenedAgain(again));
+      mockState.launchResponse = tapOf(target);
+      renderHook(() => usePushRuntime());
+      expect(mockState.router.push).not.toHaveBeenCalled();
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(mockState.queryClient.refetchQueries).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("opens the channel in front at its newest messages, in its place", () => {
+    mockState.pathname = "/channel";
+    mockState.searchParams = { channel: "c1" };
+    mockState.launchResponse = tapOf({ screen: "chat", channelId: "c1" });
+    renderHook(() => usePushRuntime());
+    expect(mockState.router.replace.mock.calls).toEqual([
+      ["/channel?channel=c1"],
+    ]);
+    expect(mockState.router.push).not.toHaveBeenCalled();
+  });
+
+  describe("with a sheet open over the page in front (#9064)", () => {
+    const deliver = (response: unknown) =>
+      act(() => {
+        for (const listener of mockState.responseListeners) listener(response);
+      });
+    type LayerProps = ComponentProps<typeof Layer>;
+    const empty: LayerProps = { children: null };
+    const sheet = (props: Partial<LayerProps>) =>
+      createElement(Layer, { ...empty, onBack: vi.fn(), ...props });
+
+    it.each<[string, string, Record<string, string>, object, string[]]>([
+      [
+        "that page over itself",
+        "/event",
+        { id: "e1" },
+        tapOf({ screen: "events", eventId: "e1" }),
+        ["/event?id=e1"],
+      ],
+      [
+        "the channel in front over itself",
+        "/channel",
+        { channel: "c1" },
+        tapOf({ screen: "chat", channelId: "c1" }, { messageId: "m9" }),
+        ["/channel?channel=c1&message=m9"],
+      ],
+      [
+        "another channel over the one in front",
+        "/channel",
+        { channel: "c1" },
+        tapOf({ screen: "chat", channelId: "c2" }),
+        ["/channel?channel=c2"],
+      ],
+      [
+        "a thread over its channel, which is there",
+        "/channel",
+        { channel: "c1" },
+        tapOf({ screen: "chat", channelId: "c1", threadRootId: "r1" }),
+        ["/thread?channel=c1&thread=r1"],
+      ],
+      [
+        "the open thread over itself",
+        "/thread",
+        { channel: "c1", thread: "r1" },
+        tapOf(
+          { screen: "chat", channelId: "c1", threadRootId: "r1" },
+          { messageId: "m9" },
+        ),
+        ["/thread?channel=c1&thread=r1&message=m9"],
+      ],
+      [
+        "another channel's thread over that channel",
+        "/channel",
+        { channel: "c1" },
+        tapOf({ screen: "chat", channelId: "c2", threadRootId: "r2" }),
+        ["/channel?channel=c2", "/thread?channel=c2&thread=r2"],
+      ],
+    ])("opens %s, and swaps nothing away", (_what, path, params, tap, to) => {
+      mockState.pathname = path;
+      mockState.searchParams = params;
+      const again = vi.fn();
+      renderHook(() => useOpenedAgain(again));
+      renderHook(() => usePushRuntime());
+      render(sheet({}));
+      deliver(tap);
+      expect(mockState.router.push.mock.calls).toEqual(to.map((at) => [at]));
+      expect(mockState.router.replace).not.toHaveBeenCalled();
+      // Its first tab may not hold what the sheet stands on.
+      expect(again).not.toHaveBeenCalled();
+    });
+
+    it("piles up no copies: the next one finds the first in front", () => {
+      const pages = fakePages("event-1");
+      mockState.pathname = "/event";
+      mockState.searchParams = { id: "e1" };
+      mockState.router.push.mockImplementationOnce(() => pages.push("event-2"));
+      renderHook(() => usePushRuntime());
+      const closed = vi.fn();
+      render(
+        createElement(
+          NavigationContainerRefContext.Provider,
+          { value: pages.container as never },
+          sheet({ onBack: closed }),
+        ),
+      );
+      deliver(tapOf({ screen: "events", eventId: "e1" }));
+      deliver(tapOf({ screen: "events", eventId: "e1" }));
+      expect(mockState.router.push.mock.calls).toEqual([["/event?id=e1"]]);
+      // Each reads it again.
+      expect(mockState.queryClient.refetchQueries).toHaveBeenCalledTimes(2);
+
+      act(() => pages.back());
+      expect(closed).not.toHaveBeenCalled();
+      expect(isLayerOpen()).toBe(true);
+    });
+
+    it.each([
+      ["a toast", { passive: true }],
+      ["the app's own question", { stays: true }],
+    ])("stays on it under %s, which no page comes up over", (_what, props) => {
+      mockState.pathname = "/event";
+      mockState.searchParams = { id: "e1" };
+      renderHook(() => usePushRuntime());
+      render(sheet(props));
+      deliver(tapOf({ screen: "events", eventId: "e1" }));
+      expect(mockState.router.push).not.toHaveBeenCalled();
+    });
+
+    it("stays on a tab, which is never pushed", () => {
+      mockState.pathname = "/profile";
+      mockState.searchParams = { open: "points" };
+      renderHook(() => usePushRuntime());
+      render(sheet({}));
+      deliver(tapOf({ screen: "points" }));
+      expect(mockState.router.push).not.toHaveBeenCalled();
+      expect(mockState.router.dismissTo).not.toHaveBeenCalled();
+      expect(mockState.queryClient.refetchQueries).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("goes down to a tab, rather than stacking it", () => {
     mockState.pathname = "/channel";
     mockState.launchResponse = tapOf({ screen: "points" });
@@ -1112,6 +1309,10 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     [{ screen: "tasks", taskId: "t1" }, "/task?id=t1"],
     [{ screen: "tasks", taskId: "t1", view: "review" }, "/task?id=t1"],
     [{ screen: "tasks", taskId: "t1", view: "extension" }, "/task?id=t1"],
+    // These name the new screen already, so the flip map has no line for them.
+    [{ screen: "billing" }, "/settings-page?page=billing"],
+    [{ screen: "suggestions", suggestionId: "s1" }, "/suggestion?id=s1"],
+    [{ screen: "bid_vote", voteId: "v1" }, "/bid-vote?vote=v1"],
   ])(
     "opens %o straight on the new screen, never today's first (#8046)",
     (target, path) => {
@@ -1235,5 +1436,404 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     renderHook(() => usePushRuntime());
     expect(mockState.router.push).not.toHaveBeenCalled();
     expect(mockState.router.replace).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * What the recorder hears of a push (#8969), by the app's own recorder: the
+ * screens are the ones the runtime sent the router to, and only the router
+ * itself is a stand-in.
+ */
+describe("usePushRuntime tells what became of each push", () => {
+  let rows: ReturnType<typeof recordRows>;
+  const spans = vi.mocked(Sentry.startInactiveSpan);
+  /** What the router was sent to since, the last of which is in front. */
+  let sentTo: string[] = [];
+  /** The app comes to where the router was sent, and has its content. */
+  const arrive = () => {
+    const path = sentTo.splice(0).pop();
+    if (path === undefined) return;
+    const [pathname = "", query] = path.split("?");
+    const params = Object.fromEntries(new URLSearchParams(query));
+    const { screen } = moveScreenFor([pathname.slice(1)], pathname, params);
+    vi.advanceTimersByTime(300);
+    rows.recorder.screenOpened(screen, 0);
+    rows.recorder.screenShown();
+  };
+  const opened = async () => {
+    const found = await rows.rows();
+    expect(rows.broke).not.toHaveBeenCalled();
+    return found
+      .filter((row) => row.name === "notification-opened")
+      .map(({ facts, outcome, code, screen, ms }) => ({
+        ...facts,
+        outcome,
+        ...(code && { code }),
+        ...(screen && { screen }),
+        ms,
+      }));
+  };
+  let pushes = 0;
+  const push = (
+    category: string | null,
+    target: Record<string, string> | null,
+    extra: Record<string, string> = {},
+  ) => ({
+    notification: {
+      request: {
+        identifier: `push-${(pushes += 1)}`,
+        content: {
+          title: "Chapter meeting tonight",
+          body: "7:00 PM",
+          data: {
+            notificationId: "n1",
+            ...(category && { category }),
+            ...(target && { target }),
+            ...extra,
+          },
+        },
+      },
+    },
+  });
+  const deliver = (response: unknown) =>
+    act(() => {
+      for (const listener of mockState.responseListeners) listener(response);
+    });
+  const appState = (next: string) =>
+    act(() => {
+      for (const [, listener] of vi.mocked(AppState.addEventListener).mock
+        .calls) {
+        listener(next as never);
+      }
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(60_000);
+    rows = recordRows();
+    rows.recorder.screenOpened("chat", 0);
+    rows.recorder.screenShown();
+    sentTo = [];
+    for (const go of ["push", "replace", "dismissTo"] as const) {
+      mockState.router[go].mockImplementation((path: string) => {
+        sentTo.push(path);
+      });
+    }
+    mockState.isAuthenticated = true;
+    mockState.status = "authenticated";
+  });
+  afterEach(() => {
+    setRecorder(null);
+    vi.useRealTimers();
+    for (const go of ["push", "replace", "dismissTo"] as const) {
+      mockState.router[go].mockReset();
+    }
+  });
+
+  it.each<
+    [string | null, Record<string, string> | null, string | undefined, object?]
+  >([
+    ["announcements", { screen: "chat", channelId: "c1" }, "channel"],
+    [
+      "chat",
+      { screen: "chat", channelId: "c1", threadRootId: "r1" },
+      "thread/channel",
+    ],
+    ["events", { screen: "events", eventId: "e1" }, "event/id"],
+    // "Minutes drafted" opens their editor, not the event it also names.
+    [
+      "events",
+      { screen: "events", eventId: "e1", meetingId: "m1" },
+      "minutes/id",
+      { event_id: "e1", status: "draft" },
+    ],
+    [
+      "events",
+      { screen: "events", eventId: "e1", meetingId: "m1" },
+      "event/id",
+      { event_id: "e1", status: "posted" },
+    ],
+    // They didn't read: their own screen reads them again.
+    ["events", { screen: "events", meetingId: "m1" }, "meeting/id"],
+    ["tasks", { screen: "tasks", taskId: "t1" }, "task/id"],
+    ["tasks", { screen: "tasks", taskId: "t1", view: "review" }, "task/id"],
+    [
+      "tasks",
+      { screen: "ai_suggestions", sourceType: "meeting", sourceId: "m1" },
+      "event/id",
+      { event_id: "e1", status: "posted" },
+    ],
+    [
+      "tasks",
+      { screen: "ai_suggestions", sourceType: "event", sourceId: "e0" },
+      "calendar/view",
+    ],
+    ["points", { screen: "points" }, "profile/open"],
+    ["service", { screen: "service" }, "profile/open"],
+    ["service", { screen: "service", view: "study" }, "profile/open"],
+    ["members", { screen: "members" }, "directory"],
+    // An approver's review of hours is in Settings.
+    [
+      "service",
+      { screen: "activity", view: "hours", entryId: "h1" },
+      "settings-page/points-and-hours/view",
+    ],
+    ["billing", { screen: "billing" }, "settings-page/billing"],
+    [
+      "council",
+      { screen: "council_link" },
+      "settings-page/chapter-profile/view",
+    ],
+    ["council", { screen: "council_chapters" }, "council-chapters"],
+    [
+      "suggestions",
+      { screen: "suggestions", suggestionId: "s1" },
+      "suggestion/id",
+    ],
+    // It promises no screen, and opens Calendar's Tasks.
+    ["recap", { screen: "activity" }, "calendar/view"],
+    // From before they said their category.
+    [null, { screen: "events", eventId: "e1" }, "event/id"],
+  ])(
+    "opened what %s %o promised, %s",
+    async (category, target, screen, minutes) => {
+      if (minutes) {
+        mockState.meeting = { fetchStatus: "idle", data: minutes as never };
+      }
+      renderHook(() => usePushRuntime());
+      deliver(push(category, target));
+      // Minutes are read before they open.
+      await act(async () => {});
+      arrive();
+      expect(await opened()).toEqual([
+        {
+          category: category ?? "unknown",
+          was: "open",
+          outcome: "ok",
+          screen,
+          ms: 300,
+        },
+      ]);
+    },
+  );
+
+  it("opened the wrong screen for a push a later version names", async () => {
+    renderHook(() => usePushRuntime());
+    deliver(push("events", { screen: "something-new" }));
+    arrive();
+    expect(await opened()).toEqual([
+      expect.objectContaining({
+        category: "events",
+        outcome: "failed",
+        code: "wrong-screen",
+        screen: "chat",
+      }),
+    ]);
+  });
+
+  it("opened the wrong screen when the router comes out somewhere else", async () => {
+    renderHook(() => usePushRuntime());
+    deliver(push("events", { screen: "events", eventId: "e1" }));
+    rows.recorder.screenOpened("home", 0);
+    rows.recorder.screenShown();
+    expect(await opened()).toEqual([
+      expect.objectContaining({ code: "wrong-screen", screen: "home" }),
+    ]);
+  });
+
+  it("names nobody on a quiet feature's", async () => {
+    renderHook(() => usePushRuntime());
+    deliver(push("admin", { screen: "chat_reports" }));
+    arrive();
+    deliver(push("rush", { screen: "rush", candidateId: "p1" }));
+    arrive();
+    deliver(push("rush", { screen: "bid_vote", voteId: "v1" }));
+    arrive();
+    // Muted in chat, or no longer: it names nothing, and opens nothing.
+    deliver(push("moderation", null));
+    const found = (await rows.rows()).filter(
+      (row) => row.name === "notification-opened",
+    );
+    expect(found).toHaveLength(4);
+    for (const row of found) {
+      expect(row).toMatchObject({
+        quiet: true,
+        outcome: "ok",
+        screen: undefined,
+        facts: undefined,
+      });
+    }
+  });
+
+  it("takes the address in front for the one it opens, and an open thread for its reply", async () => {
+    mockState.pathname = "/event";
+    mockState.searchParams = { id: "e1" };
+    const { rerender } = renderHook(() => usePushRuntime());
+    rows.recorder.screenOpened("event/id", 0);
+    rows.recorder.screenShown();
+    deliver(push("events", { screen: "events", eventId: "e1" }));
+
+    mockState.pathname = "/thread";
+    mockState.searchParams = { channel: "c1", thread: "r1" };
+    rerender();
+    rows.recorder.screenOpened("thread/channel", 0);
+    rows.recorder.screenShown();
+    deliver(
+      push(
+        "chat",
+        { screen: "chat", channelId: "c1", threadRootId: "r1" },
+        { messageId: "m9" },
+      ),
+    );
+    expect(await opened()).toEqual([
+      {
+        category: "events",
+        was: "open",
+        outcome: "ok",
+        screen: "event/id",
+        ms: 0,
+      },
+      {
+        category: "chat",
+        was: "open",
+        outcome: "ok",
+        screen: "thread/channel",
+        ms: 0,
+      },
+    ]);
+    expect(spans).not.toHaveBeenCalled();
+    expect(sentTo).toEqual([]);
+  });
+
+  it("follows one push once, however often the phone hands it over, from the first", async () => {
+    mockState.status = "hydrating";
+    const response = push("events", { screen: "events", eventId: "e1" });
+    mockState.launchResponse = response;
+    const { rerender } = renderHook(() => usePushRuntime());
+    vi.advanceTimersByTime(700);
+    deliver(response);
+    mockState.status = "authenticated";
+    rerender();
+    arrive();
+    expect(await opened()).toEqual([
+      {
+        category: "events",
+        was: "closed",
+        outcome: "ok",
+        screen: "event/id",
+        ms: 1_000,
+      },
+    ]);
+  });
+
+  it("says whether the app was behind another, by how soon after it came back", async () => {
+    renderHook(() => usePushRuntime());
+    const open = (state: string | null, waits: number) => {
+      if (state) appState(state);
+      vi.advanceTimersByTime(waits);
+      deliver(push("events", { screen: "events", eventId: "e1" }));
+      arrive();
+    };
+    // The tap is heard before the app is said to be back, or just after.
+    open("background", 5_000);
+    appState("active");
+    vi.advanceTimersByTime(5_000);
+    appState("background");
+    open("active", 40);
+    // Control Center, or the shade, is no other app.
+    vi.advanceTimersByTime(5_000);
+    appState("inactive");
+    open("active", 40);
+    expect(await opened()).toMatchObject([
+      { was: "behind" },
+      { was: "behind" },
+      { was: "open" },
+    ]);
+  });
+
+  it("was left when the member signs out before it opens", async () => {
+    mockState.status = "hydrating";
+    const { rerender } = renderHook(() => usePushRuntime());
+    deliver(push("events", { screen: "events", eventId: "e1" }));
+    vi.advanceTimersByTime(400);
+    mockState.status = "unauthenticated";
+    rerender();
+    expect(await opened()).toEqual([
+      expect.objectContaining({ outcome: "abandoned", ms: 400 }),
+    ]);
+  });
+
+  it("couldn't be reached when their chapter's switch is refused", async () => {
+    mockState.selectChapter.mockImplementation(async (_id, options) => {
+      options?.onRefused?.();
+      return false;
+    });
+    renderHook(() => usePushRuntime());
+    deliver(
+      push(
+        "events",
+        { screen: "events", eventId: "e1" },
+        { chapterId: "chap-left" },
+      ),
+    );
+    await act(async () => {});
+    expect(sentTo).toEqual(["/notifications"]);
+    expect(await opened()).toEqual([
+      expect.objectContaining({ outcome: "refused", screen: "chat" }),
+    ]);
+  });
+
+  it("times a chat's until its message, and sends that wait as its span too", async () => {
+    mockState.readTappedChat.mockReturnValue(true);
+    spans.mockClear();
+    renderHook(() => usePushRuntime());
+    deliver(
+      push("chat", { screen: "chat", channelId: "c1" }, { messageId: "m9" }),
+    );
+    // The conversation is there from the last visit, without the message yet.
+    arrive();
+    const conversation = renderHook(() =>
+      useTapTiming(
+        "m9",
+        { landing: null, notice: null, sought: "m9" },
+        new Set(),
+      ),
+    );
+    vi.advanceTimersByTime(900);
+    conversation.unmount();
+    renderHook(() =>
+      useTapTiming(
+        "m9",
+        { landing: { id: "m9", key: 1 }, notice: null, sought: "m9" },
+        new Set(["m9"]),
+      ),
+    );
+    expect(await opened()).toEqual([
+      {
+        category: "chat",
+        was: "open",
+        outcome: "ok",
+        screen: "channel/message",
+        ms: 1_200,
+      },
+    ]);
+    expect(spans.mock.calls.map(([span]) => span.attributes)).toEqual([
+      {
+        "notification_open.outcome": "shown",
+        "notification_open.wait_ms": 1_200,
+        "notification_open.held_before": true,
+        "notification_open.launched_app": false,
+        "notification_open.in_thread": false,
+      },
+    ]);
+  });
+
+  it("opens a push as ever where no recorder runs", () => {
+    setRecorder(null);
+    renderHook(() => usePushRuntime());
+    deliver(
+      push("chat", { screen: "chat", channelId: "c1" }, { messageId: "m9" }),
+    );
+    expect(sentTo).toEqual(["/channel?channel=c1&message=m9"]);
   });
 });

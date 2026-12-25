@@ -51,6 +51,11 @@ export const metadata: Metadata = {
   // header in next.config.js. robots.txt lets the search engines in to read
   // it, and turns every other crawler away.
   robots: searchRobotsMetadata("web"),
+  // Chrome on an iPhone turns any address in a page's text into its own link,
+  // and reads a label and the value beside it as one word: "School email" by
+  // "sam@school.edu" linked to "emailsam@school.edu" (#9091). A link to an
+  // address is always ours.
+  formatDetection: { email: false },
 };
 
 /*

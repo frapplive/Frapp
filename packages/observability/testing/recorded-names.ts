@@ -53,21 +53,23 @@ const TELLING =
 const OPEN_SCREENS: ReadonlySet<string> = new Set(
   `access account album appearance arrange-channels ask ask-threads attend
   backwork billing calendar channel channel-create channel-details
-  channel-links channel-pinned channel-search chapter chapter-council-event
-  chapter-settings chapters chat check-in class confirm council council-calendar
+  channel-links channel-pinned channel-search chapter chapter-chat
+  chapter-council-event chapter-intelligence chapter-profile chapter-settings
+  chapters chat check-in class confirm council council-calendar
   council-chapters council-check-in council-event council-event-chapter
   council-event-new council-events council-review day desktop-sign-in devices
   directory document documents duplicate edit edit-profile event event-code
-  event-edit event-new events extension field focus folder form found from full
-  gallery glass-test group groups hours id index intelligence item join kind
-  linked-apps list logs meeting meetings member members message messages
+  event-edit event-new events extension field focus folder form found from
+  full gallery glass-test group groups hours id index intelligence item join
+  kind linked-apps list logs meeting meetings member members message messages
   minutes minutes-new minutes-part missing module new new-message notes
-  notifications open page pane panel part photo-album photos points posting
-  profile reports resource-access resource-file resource-upload resources
-  review role roles search season section semester service-entry setting
-  settings settings-page setup sign-in sort start-council suggestion
-  suggestions tab task task-edit task-new terms thread tier tool transcript
-  type upload view vote welcome welcome-back whats-new who whose`.split(/\s+/),
+  notifications open page pane panel part photo-album photos points
+  points-and-hours posting profile reports resource-access resource-file
+  resource-upload resources review role roles search season section semester
+  service-entry setting settings settings-page setup sign-in sort
+  start-council suggestion suggestions tab task task-edit task-new terms
+  thread tier tool transcript type upload view vote welcome whats-new who
+  whose`.split(/\s+/),
 );
 
 const PACKAGES = join(dirname(fileURLToPath(import.meta.url)), "../..");

@@ -503,16 +503,10 @@ export class StripeBillingService implements IBillingProvider {
   }: NonNullable<CreateCustomerPortalParams['flow']>): Promise<
     Pick<
       Stripe.BillingPortal.SessionCreateParams.FlowData,
-      'type' | 'subscription_cancel' | 'subscription_update_confirm'
+      'type' | 'subscription_update_confirm'
     >
   > {
     if (kind === 'update_card') return { type: 'payment_method_update' };
-    if (kind === 'cancel') {
-      return {
-        type: 'subscription_cancel',
-        subscription_cancel: { subscription },
-      };
-    }
     const [current, yearly] = await Promise.all([
       this.stripe.subscriptions.retrieve(subscription),
       this.price(plan, 'year'),

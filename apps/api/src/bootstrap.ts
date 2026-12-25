@@ -19,7 +19,6 @@ import { bodyParserErrorMiddleware } from './interface/middleware/body-parser-er
 import { requestIdMiddleware } from './interface/middleware/request-id.middleware';
 import { requestReadsMiddleware } from './interface/middleware/request-reads.middleware';
 import { requestTripsMiddleware } from './interface/middleware/request-trips.middleware';
-import { ChecksDoneInterceptor } from './interface/interceptors/checks-done.interceptor';
 import { RequestReadsInterceptor } from './interface/interceptors/request-reads.interceptor';
 import { VALIDATION_PIPE_OPTIONS } from './interface/pipes/validation-pipe.options';
 import { RequestContextLogger } from './infrastructure/observability/request-context-logger';
@@ -203,9 +202,8 @@ export function configureApp(
 ): void {
   // First of all, so every request is counted and timed from its start:
   // its Supabase calls (the guards' with the handler's: database, Auth and
-  // Storage apart, on the request's span, #7606), and for the speed recorder
-  // (#7512) the CORS preflights and refusals the middleware below answers
-  // itself, as Cloud Run counts them.
+  // Storage apart, on the request's span, #7606), and a refusal the middleware
+  // below answers itself has its row too.
   app.use(requestTripsMiddleware);
 
   // Before Helmet, matching the previous main.ts order: CORS preflight
@@ -275,11 +273,7 @@ export function configureApp(
   // 500 or the parser's own text (#4404).
   app.use(bodyParserErrorMiddleware);
 
-  app.useGlobalInterceptors(
-    // First: it marks where the checks end for the speed recorder (#7512).
-    new ChecksDoneInterceptor(),
-    new RequestReadsInterceptor(app.get(Reflector)),
-  );
+  app.useGlobalInterceptors(new RequestReadsInterceptor(app.get(Reflector)));
 
   app.useGlobalFilters(new AllExceptionsFilter());
 

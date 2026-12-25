@@ -16,7 +16,7 @@ import {
   reportedMessageSubject,
 } from "./chat-report-copy";
 import {
-  memberFallbackLabel,
+  memberLabel,
   resolveAuthorLabel,
   type NameResolver,
 } from "./display-names";
@@ -116,7 +116,7 @@ export function reportQueueRows(
       null,
     ),
     resolvedBy: report.resolved_by
-      ? (nameFor(report.resolved_by) ?? memberFallbackLabel(report.resolved_by))
+      ? memberLabel(nameFor(report.resolved_by), report.resolved_by)
       : null,
   }));
 }

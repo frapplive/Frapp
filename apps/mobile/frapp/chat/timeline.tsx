@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
@@ -59,8 +60,16 @@ import {
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
+import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
-import { placedOffset, placeInSeen, useHeldInView } from "./held-in-view";
+import {
+  frameOf,
+  placedOffset,
+  placeInSeen,
+  seenFrame,
+  useHeldInView,
+} from "./held-in-view";
+import { MOVING_MS } from "@repo/hooks/chat-checks";
 import type { JumpLanding, JumpNotice } from "@repo/hooks/message-jump";
 import { ShowFromTopProvider } from "./show-from-top";
 import type { AlbumOfferKit } from "./album-offer";
@@ -129,12 +138,15 @@ export function Timeline({
   follow,
   landing = null,
   jumping = false,
+  endJump,
   resume = false,
   movedIn,
   onVisibleMessages,
   dayHidden = false,
   albumOffer = null,
   typing = null,
+  inFront,
+  checks,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -159,8 +171,8 @@ export function Timeline({
   olderError: boolean;
   loadOlder: () => void;
   /**
-   * Changes each time the member sends: the list goes to the newest first,
-   * so their own message never lands out of sight, as today's chat does.
+   * Goes up each time the member sends, from 0: the list goes to the newest
+   * first, so their own message never lands out of sight, and stays there.
    */
   follow: number;
   /**
@@ -173,6 +185,8 @@ export function Timeline({
    * the "New" line isn't scrolled to over it.
    */
   jumping?: boolean;
+  /** Ends a jump still looking for its message: the member has sent one. */
+  endJump: () => void;
   /** Brought back by the swipe: opens at the member's place, if one is kept. */
   resume?: boolean;
   /**
@@ -199,6 +213,10 @@ export function Timeline({
   albumOffer?: { anchorId: string; kit: AlbumOfferKit } | null;
   /** Under the last message, in the list's foot: who is typing. */
   typing?: ReactNode;
+  /** False while another screen is over the conversation: back is a new visit. */
+  inFront: boolean;
+  /** Told what this list does, for what the conversation checks about it. */
+  checks: ConversationChecks;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -276,14 +294,16 @@ export function Timeline({
     offsetOfRow,
   );
   const jumpToMessage = useCallback(
-    (messageId: string, placement?: JumpPlacement) =>
-      jumpInList(
+    (messageId: string, placement?: JumpPlacement) => {
+      checks.letGo();
+      return jumpInList(
         messageId,
         placement
           ? { ...placement, ...placeInSeen(placement, chromeRef.current) }
           : placeInSeen({ viewPosition: 0.5 }, chromeRef.current),
-      ),
-    [jumpInList],
+      );
+    },
+    [jumpInList, checks],
   );
 
   // Where the member left the conversation: the message at the top of the
@@ -355,6 +375,7 @@ export function Timeline({
     loadOlder,
     onMarkRead,
     holdLanding: jumping || place.holdLanding,
+    inFront,
   });
 
   // A jump's landing: once for each jump, to the row in the middle of the
@@ -439,6 +460,45 @@ export function Timeline({
     chromeRef,
   );
 
+  // What the conversation's checks ask of the list, about a second after it
+  // changes or the member sends. Never while it scrolls, which only leaves
+  // the time.
+  const rowViews = useRef(new Map<string, View>());
+  const movedAt = useRef(-Infinity);
+  const onScroll = useCallback(() => {
+    movedAt.current = performance.now();
+    moved();
+  }, [moved]);
+  const { setList } = checks;
+  useImperativeHandle(
+    setList,
+    () => ({
+      rows: () => itemsRef.current.map(({ row }) => row).reverse(),
+      placeOf: async (id) => {
+        const view = rowViews.current.get(id) ?? null;
+        const [list, row] = await Promise.all([
+          frameOf(wrap.current),
+          frameOf(view),
+        ]);
+        // Drawn, and the phone can't say where: all 0 is how it says so.
+        if (!list || (view && !row?.height)) return null;
+        return {
+          row,
+          seen: seenFrame(list, chromeRef.current),
+          last: itemsRef.current[0]?.row.message.client_message_id === id,
+        };
+      },
+      scrolling: () => performance.now() - movedAt.current < MOVING_MS,
+    }),
+    [wrap],
+  );
+  const newestRow = items[0]?.row.message.client_message_id;
+  const oldestRow = items.at(-1)?.row.message.client_message_id;
+  useEffect(
+    () => checks.changed(),
+    [checks, newestRow, oldestRow, items.length],
+  );
+
   // Each tile under its own day: before the row's day line when it moved
   // in on the day above, with a day line of its own when its day is new.
   // `index` is oldest-first, as `placeMovedIn` places them.
@@ -482,7 +542,14 @@ export function Timeline({
         // a cell's own children out from the bottom, so as siblings the day
         // line drew under its row.
         <View
-          ref={held ? heldRow : undefined}
+          ref={(view) => {
+            if (view) rowViews.current.set(key, view);
+            if (held) heldRow.current = view;
+            return () => {
+              rowViews.current.delete(key);
+              if (held) heldRow.current = null;
+            };
+          }}
           collapsable={false}
           onLayout={(event) => {
             drawn.current.rows.set(key, event.nativeEvent.layout.height);
@@ -533,30 +600,44 @@ export function Timeline({
     ],
   );
 
+  const { userScrolled, sent } = unread;
+  const { onScrollBeginDrag: placeScrollBeginDrag } = place;
   // The member sent: back to the newest, at once, before their message
   // lands (`maintainVisibleContentPosition` would otherwise hold them
-  // where they were reading).
-  const followed = useRef(follow);
+  // where they were reading). Whatever was still to take the list elsewhere
+  // is over first: the "New" line, a jump, the place the swipe brings back.
+  // From 0, since they can send before the first rows are here to draw.
+  const followed = useRef(0);
   useEffect(() => {
     if (followed.current === follow) return;
     followed.current = follow;
+    sent();
+    endJump();
+    letGo();
+    placeScrollBeginDrag();
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [follow, listRef]);
+  }, [follow, listRef, sent, endJump, letGo, placeScrollBeginDrag]);
 
   // The member's own drag ends the place's wait as well as the "New" line's,
   // and a jump's wait to be placed from the drawn rows.
-  const { userScrolled } = unread;
-  const { onScrollBeginDrag: placeScrollBeginDrag } = place;
   // A drag here is what may pull the keyboard down (`useKeyboardDrag`).
   const keyboardDrag = useKeyboardDrag();
   const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
     take();
+    checks.letGo();
     keyboardDragBegins();
     letGo();
     userScrolled();
     placeScrollBeginDrag();
-  }, [take, keyboardDragBegins, letGo, userScrolled, placeScrollBeginDrag]);
+  }, [
+    take,
+    checks,
+    keyboardDragBegins,
+    letGo,
+    userScrolled,
+    placeScrollBeginDrag,
+  ]);
   const { onScrollEndDrag: keyboardDragEnds } = keyboardDrag;
   const onScrollEndDrag = useCallback(() => {
     letGoOfList();
@@ -635,7 +716,7 @@ export function Timeline({
             }}
             onEndReached={onEndReached}
             onEndReachedThreshold={0.5}
-            onScroll={moved}
+            onScroll={onScroll}
             onScrollBeginDrag={onScrollBeginDrag}
             onScrollEndDrag={onScrollEndDrag}
             onScrollToIndexFailed={onScrollToIndexFailed}

@@ -59,6 +59,10 @@ export type NotificationItem = {
   label: string;
   /** What a press opens; `null` for nowhere. */
   destination: NotificationDestination | null;
+  /** It is about a place this member's shell doesn't have, so it opens nothing. */
+  placeOff: boolean;
+  /** What the API sent with it, for what it promises (`notificationPromise`). */
+  data: unknown;
   /** Marks what is unread in it read. */
   read: () => void;
 };
@@ -118,6 +122,9 @@ export function useNotificationList({
     const title = notificationTitle(row.title);
     const body = row.body ?? null;
     const time = notificationWhen(row.created_at, now)?.time ?? null;
+    // A new member's notice opens their page only once the roster holds them.
+    const isMember = (userId: string) => Object.hasOwn(names.byId, userId);
+    const destination = notificationDestination(row, { isMember, hasPlace });
     return {
       key: entry.key,
       unread,
@@ -142,12 +149,11 @@ export function useNotificationList({
       ]
         .filter(Boolean)
         .join(", "),
-      destination: notificationDestination(row, {
-        // A new member's notice opens their page only once the roster holds
-        // them.
-        isMember: (userId) => Object.hasOwn(names.byId, userId),
-        hasPlace,
-      }),
+      destination,
+      placeOff:
+        destination === null &&
+        notificationDestination(row, { isMember }) !== null,
+      data: row.data,
       read: () => read(entry),
     };
   };

@@ -1302,7 +1302,7 @@ export class ChatPushWorkerService
     const senderName = pushSender?.name ?? null;
     const shared = {
       title: this.titleFor(channel, isAnnouncement, senderName),
-      category: isAnnouncement ? 'announcements' : 'chat',
+      category: isAnnouncement ? ('announcements' as const) : ('chat' as const),
       priority: isAnnouncement ? ('URGENT' as const) : ('NORMAL' as const),
       // One iOS stack per conversation. A DM is its own channel, so this is
       // also one stack per person; the app clears a stack once it is read.

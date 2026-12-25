@@ -609,6 +609,7 @@ export function ThreadPane({
             typingUsers={thread.typingUsers}
             blockState={blockState}
             viewerId={viewerId}
+            onTypists={null}
           />
         </div>
       </div>

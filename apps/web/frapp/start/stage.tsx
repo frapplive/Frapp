@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Children,
   createContext,
   useCallback,
   useContext,
@@ -18,6 +19,7 @@ import { START_WORDS } from "@repo/validation";
 import type { HouseFrame, HouseView } from "@repo/house-scene/view";
 import { useHouse, useHouseStage, useWordsBefore } from "../house/house";
 import { cn } from "../ui/cn";
+import { useHoldContent } from "../ui/content-ready";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "../ui/on-house";
@@ -136,6 +138,8 @@ export function Stage({
     free,
   );
   const shown = away === "no" && !outside && (!inside || arrived);
+  // Its content is its words: a house with none yet is still loading.
+  useHoldContent(!shown || Children.toArray(children).length === 0);
   const fadeClass = useWordsBefore(shown) ? FADE_CLASS : FIRST_FADE_CLASS;
   const main = useStepFocus(step, shown);
   useBrowserBack(browserBack);

@@ -23,13 +23,19 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("expo-router", () => ({
-  useRouter: () => ({
-    back: vi.fn(),
-    push: state.push,
-    replace: state.replace,
-  }),
-}));
+vi.mock("expo-router", async () => {
+  const { useEffect } = await import("react");
+  return {
+    // In front for as long as it is drawn.
+    useFocusEffect: (effect: () => undefined | (() => void)) =>
+      useEffect(effect, [effect]),
+    useRouter: () => ({
+      back: vi.fn(),
+      push: state.push,
+      replace: state.replace,
+    }),
+  };
+});
 vi.mock("@repo/hooks/event-minutes", () => ({
   useMeetingMinutes: () => state.view,
 }));
@@ -93,6 +99,7 @@ vi.mock("@/frapp/events/minutes-tabs", async () => {
 });
 
 import { MeetingMinutesScreen } from "@/frapp/events/meeting-minutes";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -153,6 +160,20 @@ describe("posted minutes with no event on the phone (#7809)", () => {
     expect(state.panels).toHaveBeenCalledWith(
       expect.objectContaining({ people: null }),
     );
+  });
+
+  it("goes back to Summary when a notice opens them where they are", async () => {
+    state.view = posted();
+    await draw();
+    const notes = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "tab" &&
+        node.props.accessibilityLabel === "Notes",
+    );
+    await act(async () => notes.props.onPress());
+    expect(screenText(tree!)).toContain("Notes body");
+    act(() => tellOpenedAgain());
+    expect(screenText(tree!)).toContain("In short");
   });
 
   it("offers Link a meeting to who can edit them, and its Undo comes back here", async () => {

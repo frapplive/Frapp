@@ -3,7 +3,7 @@ import "@/frapp/frapp.css";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { NewFrappPrefetch } from "@/frapp/new-frapp-prefetch";
 import { FrappRoot } from "@/frapp/root/frapp-root";
-import { entryAddress } from "@/frapp/shell/bell";
+import { openEntry } from "@/frapp/shell/bell";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { frameCopyScript } from "@/lib/shell-cache/frame-copy";
 import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
@@ -30,7 +30,7 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
  * account gate, not under it, as it sits beside today's gates: it keeps
  * counting and notifying while the Terms page or the chapter picker is up,
  * and stays mounted through a chapter switch's hold. Its clicks open what the
- * new bell's entry opens (`entryAddress`), never today's addresses. It runs
+ * new bell's entry opens (`openEntry`), never today's addresses. It runs
  * nothing in a browser.
  */
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
@@ -40,7 +40,7 @@ export default function NewFrappLayout({ children }: { children: ReactNode }) {
           rows, colour and density (`frame-copy.ts`). */}
       <script dangerouslySetInnerHTML={{ __html: frameCopyScript() }} />
       <NewFrappPrefetch />
-      <DesktopRuntime linkFor={entryAddress} />
+      <DesktopRuntime openRow={openEntry} />
       <AppGate>
         <FrappShell>{children}</FrappShell>
       </AppGate>

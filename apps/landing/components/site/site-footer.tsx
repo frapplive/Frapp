@@ -43,6 +43,7 @@ export function SiteFooter() {
     { name: "About", href: ROUTES.about },
     { name: "Chapters", href: ROUTES.chapters },
     { name: "Pricing", href: ROUTES.pricing },
+    { name: "Councils", href: ROUTES.councils },
     { name: "What's new", href: ROUTES.changelog },
     { name: "Compare", href: ROUTES.compare },
     {

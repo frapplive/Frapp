@@ -1,3 +1,4 @@
+import type { SentNotificationCategory } from '@repo/validation';
 import type { EnabledModules } from './module-gate';
 import type {
   ChangeFieldSpec,
@@ -99,7 +100,7 @@ export interface AiSuggestionKindHandler {
   /** How long it waits before it expires. */
   readonly expiresAfterDays: number;
   /** The notification category its batch push is sent under. */
-  readonly pushCategory: string;
+  readonly pushCategory: SentNotificationCategory;
   /** "3 suggested tasks to review": the body of a batch's push. */
   describeBatch(count: number): string;
   /**

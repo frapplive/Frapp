@@ -1,0 +1,393 @@
+.tent {
+  --paint: #2f6f58;
+  --floor: #1f3a37;
+  --floor-height: 120px;
+  --lamp:
+    radial-gradient(56% 60% at 60% 34%, rgba(150, 226, 170, 0.34), transparent),
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.16) 0,
+      transparent 46px 74px,
+      rgba(255, 255, 255, 0.05) 112px,
+      rgba(0, 0, 0, 0.16) 160px
+    );
+  --room-edge: 0;
+  --room-head: clamp(120px, 11vw, 164px);
+  --room-foot: 34px;
+  --pipes-layer: 3;
+}
+
+/* The front of the tent: a straight strip with a row of half circles hanging off it. */
+.awning {
+  --stripe: 72px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 64px;
+  filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.34));
+}
+.awning::before {
+  --cut:
+    linear-gradient(#000 0 0) top / 100% 29px no-repeat,
+    radial-gradient(
+        circle at 50% 0,
+        #000 calc(var(--stripe) / 2 - 0.5px),
+        transparent calc(var(--stripe) / 2)
+      )
+      0 28px / var(--stripe) calc(var(--stripe) / 2) repeat-x;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    #f3e9d6 0 var(--stripe),
+    #3f9070 0 calc(var(--stripe) * 2)
+  );
+  -webkit-mask: var(--cut);
+  mask: var(--cut);
+}
+
+.tables {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 300px) auto minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(26px, 3vw, 44px);
+  margin-top: clamp(44px, 4.6vw, 66px);
+}
+/* A tablecloth's folds, over its own colour. */
+.cloth,
+.chapters li {
+  --folds: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.2),
+    transparent 12% 30%,
+    rgba(0, 0, 0, 0.13) 46%,
+    transparent 64% 82%,
+    rgba(0, 0, 0, 0.24)
+  );
+  --hem: color-mix(in srgb, var(--cloth) 58%, #fff);
+}
+.cloth {
+  position: relative;
+  display: block;
+  height: 118px;
+  padding: 36px 10px 0;
+  border-top: 9px solid var(--hem);
+  border-radius: 3px 3px 0 0;
+  background: var(--folds), var(--cloth);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+}
+.person {
+  display: block;
+  width: 112px;
+  height: auto;
+}
+
+.behind {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+}
+.behind .person {
+  flex: none;
+  width: 104px;
+}
+.sign {
+  width: 164px;
+  margin-bottom: 4px;
+  padding: 13px 12px 12px;
+  border-radius: 7px;
+  background: #fbf5ea;
+  box-shadow:
+    0 0 0 4px #cfc6d8,
+    0 14px 26px rgba(0, 0, 0, 0.3);
+  color: #1b1613;
+  text-align: center;
+}
+.sign b {
+  display: block;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.sign svg {
+  width: 112px;
+  height: 112px;
+  margin: 10px auto;
+}
+.sign span {
+  display: block;
+  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.25;
+}
+.phone {
+  --phone-height: 660px;
+  z-index: 2;
+}
+
+.chapters {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  align-self: stretch;
+  gap: 16px;
+}
+.chapters li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+/* On a laptop the name is on the cloth. */
+.chapters h3 {
+  display: none;
+  margin: 0 3px 11px;
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+.chapters .person {
+  margin: auto auto 0;
+}
+.got {
+  position: relative;
+  z-index: 2;
+  padding: 13px 15px 15px;
+  border: 1px solid rgba(255, 255, 255, 0.17);
+  border-radius: 20px;
+  background: #1b1a20;
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.34);
+  font-size: 15.5px;
+  line-height: 1.36;
+}
+.got b {
+  display: block;
+  font-weight: 600;
+}
+.from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  color: #c4c1cb;
+  font-size: 13.5px;
+}
+.from > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: #0b0a0d;
+}
+.from > span:last-child {
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .got,
+  .tables > svg circle {
+    opacity: 0;
+    transition: opacity 0.35s 1.3s;
+  }
+  .chapters li:nth-child(2) .got,
+  .tables > svg g:nth-child(2) circle {
+    transition-delay: 1.52s;
+  }
+  .chapters li:nth-child(3) .got,
+  .tables > svg g:nth-child(3) circle {
+    transition-delay: 1.74s;
+  }
+  .tables > svg circle:first-of-type {
+    transition-delay: 0.5s;
+  }
+  .tent[data-lit] :is(.got, .tables > svg circle) {
+    opacity: 1;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .tables {
+    grid-template-columns: minmax(0, 236px) auto minmax(0, 1fr);
+    gap: 26px;
+  }
+  .phone {
+    --phone-height: 590px;
+  }
+  .cloth {
+    height: 100px;
+    padding-top: 28px;
+  }
+  .behind {
+    padding: 0 4px;
+  }
+  .behind .person {
+    width: 78px;
+  }
+  .sign {
+    width: 146px;
+    padding: 11px 9px 10px;
+  }
+  .sign b {
+    font-size: 15.5px;
+  }
+  .sign svg {
+    width: 100px;
+    height: 100px;
+    margin: 8px auto;
+  }
+  .sign span {
+    font-size: 13px;
+  }
+  .chapters {
+    gap: 10px;
+  }
+  .chapters .person {
+    width: 88px;
+  }
+  .chapters .cloth {
+    font-size: 15px;
+  }
+  .got {
+    padding: 11px 12px 13px;
+    border-radius: 17px;
+    font-size: 14.5px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .tables {
+    grid-template-columns: 172px auto minmax(0, 1fr);
+    gap: 22px;
+  }
+  .phone {
+    --phone-height: 540px;
+  }
+  .behind {
+    justify-content: center;
+  }
+  .behind .person {
+    display: none;
+  }
+  .council .cloth {
+    font-size: 14.5px;
+  }
+  .got {
+    padding: 10px 10px 12px;
+    font-size: 14px;
+  }
+}
+@media (min-width: 900px) and (max-width: 949px) {
+  .tables {
+    grid-template-columns: 150px auto minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sign {
+    width: 136px;
+  }
+  .chapters {
+    gap: 8px;
+  }
+  .got {
+    padding: 9px 8px 10px;
+    font-size: 13.5px;
+  }
+}
+
+/* On a phone the council's table is over the form, and the chapters' are under it, first pick last so the pipes don't cross. */
+@media (max-width: 899px) {
+  .tent {
+    --floor-height: 0px;
+    --room-head: 112px;
+    --room-foot: 30px;
+  }
+  .awning {
+    --stripe: 52px;
+    height: 55px;
+  }
+  .tables {
+    display: block;
+    margin-top: 34px;
+  }
+  .council {
+    max-width: 340px;
+    margin: 0 auto;
+  }
+  .council::after {
+    content: "";
+    display: block;
+    height: 14px;
+    margin: 0 -10px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.24);
+  }
+  .council .cloth {
+    height: 62px;
+    padding-top: 15px;
+  }
+  .behind {
+    justify-content: space-around;
+    padding: 0 18px;
+  }
+  .behind .person {
+    width: 96px;
+  }
+  .phone {
+    --phone-height: 640px;
+    margin: 34px auto 0;
+  }
+  .chapters {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 18px;
+    max-width: 560px;
+    margin: 44px auto 0;
+    padding-right: 46px;
+  }
+  .chapters li {
+    display: block;
+    height: auto;
+    padding: 15px 13px 14px;
+    border-top: 8px solid var(--hem);
+    border-radius: 5px 5px 12px 12px;
+    background: var(--folds), var(--cloth);
+  }
+  .chapters h3 {
+    display: block;
+  }
+  .chapters .person,
+  .chapters .cloth {
+    display: none;
+  }
+  .got {
+    border-radius: 17px;
+    box-shadow: 0 8px 18px rgba(0, 0, 0, 0.26);
+  }
+}
+@media (max-width: 430px) {
+  .phone {
+    --phone-height: 560px;
+    margin-left: 0;
+  }
+}
+@media (max-width: 359px) {
+  .phone {
+    --phone-height: 500px;
+  }
+  .chapters {
+    padding-right: 38px;
+  }
+}

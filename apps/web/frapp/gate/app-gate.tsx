@@ -25,6 +25,7 @@ import {
 import { useKeptShell } from "@repo/hooks/kept-shell";
 import { APP_GATE_WORDS, isTenantKind, owesRealName } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
+import { goOnTo } from "@/lib/go-on";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { useKeptCopy } from "@/lib/shell-cache/use-kept-copy";
@@ -37,8 +38,10 @@ import {
   WELCOME_QUIET_ROUTES,
 } from "../routes";
 import { AppFrame } from "../shell/app-frame";
+import { MoveTimerHost } from "../shell/move-timer";
 import { ChaptersPage } from "../start/gate/chapters-page";
 import { TermsPage } from "../start/gate/terms-page";
+import { useContentReady } from "../ui/content-ready";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
@@ -57,6 +60,27 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   welcome: WELCOME_PATH,
   "real-name": `${WELCOME_PATH}?${NAME_ONLY_PARAM}=${NAME_ONLY_VALUE}`,
 };
+
+/**
+ * A page the gate draws in place of the app, timed as the app's own pages are.
+ * They sit outside the shell's `MoveTiming` and at the address of the page
+ * asked for, so each says its own name: a start that meets one is told as it.
+ */
+function GatePage({
+  screen,
+  children,
+}: {
+  screen: "terms" | "choose-chapter" | "no-access";
+  children: ReactNode;
+}) {
+  useContentReady(screen, screen);
+  return (
+    <>
+      <MoveTimerHost />
+      {children}
+    </>
+  );
+}
 
 /**
  * The new Frapp's gate (#6447): no page under it draws until the account is
@@ -178,7 +202,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!leavesTo || leaving.current) return;
     leaving.current = true;
-    window.location.replace(leavesTo);
+    goOnTo(leavesTo);
   }, [leavesTo]);
 
   // A page this space doesn't serve: the app's first page, inside the app.
@@ -199,14 +223,28 @@ export function AppGate({ children }: { children: ReactNode }) {
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
-  if (verdict === "terms") return <TermsPage />;
-  if (choosing || atTheDoor) return <ChaptersPage />;
+  if (verdict === "terms") {
+    return (
+      <GatePage screen="terms">
+        <TermsPage />
+      </GatePage>
+    );
+  }
+  if (choosing || atTheDoor) {
+    return (
+      <GatePage screen="choose-chapter">
+        <ChaptersPage />
+      </GatePage>
+    );
+  }
   if (verdict === "no-access") {
     return (
-      <NoAccessPage
-        checking={permissions.isFetching}
-        onCheckAgain={() => void permissions.refetch()}
-      />
+      <GatePage screen="no-access">
+        <NoAccessPage
+          checking={permissions.isFetching}
+          onCheckAgain={() => void permissions.refetch()}
+        />
+      </GatePage>
     );
   }
   if (verdict === "failed") {

@@ -32,19 +32,11 @@ export const CLIENT_APP_HEADER = "x-client-app";
 
 /**
  * The web app's build, the first characters of the commit it was built from
- * (`NEXT_PUBLIC_SENTRY_RELEASE`), so the API's speed recorder (#7512) can
+ * (`NEXT_PUBLIC_SENTRY_RELEASE`), so the API's row of a call can
  * tell which build of the dashboard is calling. The phone and the desktop
  * app say theirs in {@link CLIENT_VERSION_HEADER}.
  */
 export const CLIENT_BUILD_HEADER = "x-client-build";
-
-/**
- * Sent by a browser tab on every call, `1` while it is hidden and `0` while
- * it is seen, so the speed recorder (#7512) can show which clients keep
- * calling while nobody is looking at them (#7463's tab that read
- * `/v1/bootstrap` all night).
- */
-export const CLIENT_HIDDEN_HEADER = "x-client-hidden";
 
 /**
  * The phone's model, as the system names it ("iPhone 17", "Pixel 9"), sent

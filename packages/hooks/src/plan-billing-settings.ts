@@ -751,10 +751,14 @@ export function usePlanBilling(isOffline: boolean, priced: boolean) {
       PLAN_BILLING_WORDS.payChoice(planOf(terms), interval),
     /** What the cancel screen says. */
     cancel: cancelPlanLines(terms),
-    /** Nothing to cancel until there is a card to charge. */
+    /**
+     * Nothing to cancel until there is a card to charge or it has been
+     * charged. One that has can lose its card and still owe a bill.
+     */
     canCancel:
       (status === "active" || status === "past_due") &&
-      Boolean(terms?.subscription_id && !terms.ends_on && terms.card_on_file),
+      Boolean(terms?.subscription_id && !terms.ends_on) &&
+      Boolean(terms?.card_on_file || terms?.first_charge_pending === false),
   };
 }
 

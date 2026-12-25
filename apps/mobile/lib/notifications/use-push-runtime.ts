@@ -61,6 +61,16 @@ import { AccessibilityInfo, AppState } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  notificationDestination,
+  notificationPromise,
+  type NotificationDestination,
+} from "@repo/hooks/notification-rows";
+import {
+  getRecorder,
+  type NotificationPress,
+  type PressedNotification,
+} from "@repo/observability/identified-posthog";
+import {
   useActiveChapterId,
   useDecideEventExcuse,
   useFrappClient,
@@ -69,6 +79,7 @@ import {
   useRegisterPushToken,
   useRemovePushToken,
 } from "@repo/hooks";
+import { CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import { useAuthSession } from "../auth-session";
 import { useIsApiAuthenticated } from "../use-is-api-authenticated";
 import { useSelectChapter } from "../select-chapter";
@@ -131,21 +142,37 @@ async function readNotificationsEnabled(): Promise<boolean | undefined> {
 }
 import {
   NOTIFICATION_FALLBACK_PATHNAME,
+  notificationHref,
   notificationIdFrom,
   pushChapterIdFrom,
   replaceablePathname,
   resolveNotificationTarget,
   tappedChat,
 } from "./targets";
-import { endTapTiming, noteTapHeldBefore, startTapTiming } from "./tap-timing";
+import { noteTapHeldBefore, startTapTiming } from "./tap-timing";
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
 import { openArrival } from "./open-arrival";
 import { arrivalOf, minutesIdOf } from "@/frapp/flip-map";
-import { HOME_PATH, SHELL_PATHS } from "@/frapp/shell/places";
+import { moveScreenFor } from "@/frapp/shell/move-screen";
+import { screensOf } from "@/frapp/shell/notification-path";
+import { isLayerOpen } from "@/frapp/ui/layer";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
+import {
+  HOME_PATH,
+  isTabPath,
+  OPENING_PARAMS,
+  SHELL_PATHS,
+} from "@/frapp/shell/places";
 import { appAlert } from "@/lib/ask";
 
 let handlerConfigured = false;
+
+/**
+ * A tap on a push brings the app back, and the phone may say that it is back
+ * before it hands over the tap: one this soon after was made outside the app.
+ */
+const BROUGHT_BACK_WITHIN_MS = 1_000;
 
 /** Tells one held tap from the next, so a switch answer finds its own. */
 let tapSequence = 0;
@@ -177,6 +204,51 @@ interface ChapterFlight {
   outcome: PushChapterSwitch | null;
 }
 
+/** A tapped push as the recorder follows it. */
+function pressedPush(
+  { notification: { request } }: PushNotificationResponse,
+  target: NotificationTarget,
+  was: PressedNotification["was"],
+): PressedNotification {
+  const { title, body, data } = request.content;
+  // Minutes come first, as they do in `resolveNotificationTarget`.
+  const meetingId = minutesIdOf(target);
+  // No roster is read here, and a push names who joined and who only asked for
+  // an invite the same way: either promises the Directory, not their card.
+  const destination: NotificationDestination | null = meetingId
+    ? { to: "minutes", meetingId, suggested: false }
+    : notificationDestination({ title: title ?? "", body, data });
+  return {
+    id: request.identifier,
+    was,
+    ...notificationPromise({ data }, destination, screensOf),
+  };
+}
+
+type Address = {
+  pathname: string;
+  params: Readonly<Record<string, unknown>>;
+};
+
+/**
+ * Whether `path` is the screen in front, as `moveScreenFor` tells one address
+ * from another. However that one was opened (`OPENING_PARAMS`), unless the path
+ * asks for as much.
+ */
+function isInFront(path: string, front: Address): boolean {
+  const [pathname = "", query] = path.split("?");
+  const asked = Object.fromEntries(new URLSearchParams(query));
+  const params = Object.fromEntries(
+    Object.entries(front.params).filter(
+      ([name]) => name in asked || !OPENING_PARAMS.has(name),
+    ),
+  );
+  return (
+    moveScreenFor([], pathname, asked).of ===
+    moveScreenFor([], front.pathname, params).of
+  );
+}
+
 export function usePushRuntime(): void {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -185,22 +257,31 @@ export function usePushRuntime(): void {
   // replaces it rather than stacking a second (`openArrival`). A thread
   // reply's tap opens its channel the same way, then the thread over it
   // (#4054).
-  const { threadRootId, thread } = useGlobalSearchParams<{
+  const params = useGlobalSearchParams<{
     threadRootId?: string | string[];
     /** The thread screen names its root `thread` (`threadPath`). */
     thread?: string | string[];
   }>();
-  const pathname = replaceablePathname(usePathname(), threadRootId);
+  const { threadRootId, thread } = params;
+  const openPathname = usePathname();
+  const pathname = replaceablePathname(openPathname, threadRootId);
   const pathnameRef = useRef(pathname);
   // The open thread's root, so a tap for a reply in the thread already on
   // screen stays put rather than stacking its channel and itself again.
   const openRoot = threadRootId ?? thread;
   const openRootId = Array.isArray(openRoot) ? openRoot[0] : openRoot;
   const openRootIdRef = useRef(openRootId);
+  // The whole address, for a tap that opens the one already in front.
+  const addressRef = useRef<Address>({ pathname: openPathname, params });
   useLayoutEffect(() => {
     pathnameRef.current = pathname;
     openRootIdRef.current = openRootId;
-  }, [pathname, openRootId]);
+    addressRef.current = { pathname: openPathname, params };
+  }, [pathname, openRootId, openPathname, params]);
+  /** When the app last came to the front from behind another, null while behind. */
+  const inFrontSince = useRef<number | null>(
+    AppState.currentState === "background" ? null : 0,
+  );
   const isAuthenticated = useIsApiAuthenticated();
   const { isChapterResolving, status } = useAuthSession();
   const registerToken = useRegisterPushToken();
@@ -229,6 +310,8 @@ export function usePushRuntime(): void {
     chapterId: string | null;
     chapterSwitch: ChapterSwitch;
     seq: number;
+    /** What the recorder follows it by. */
+    press: NotificationPress | undefined;
   } | null>(null);
   // The held tap's `seq`, so a switch that answers after a newer tap (or a
   // sign-out) replaced it changes nothing.
@@ -311,8 +394,8 @@ export function usePushRuntime(): void {
       // A tap decides where the member goes, so the launch jump to the last
       // channel stands aside (`lib/chat/last-channel.ts`).
       standAsideForTap();
-      const data = response.notification.request.content.data;
-      const identifier = response.notification.request.identifier;
+      const { identifier, content } = response.notification.request;
+      const { data } = content;
       const decision = excuseDecisionFrom(response);
       if (decision) {
         // The launch read and the listener can both hand over the same press.
@@ -325,15 +408,21 @@ export function usePushRuntime(): void {
       }
       const target = resolveNotificationTarget(data);
       const chat = tappedChat(target);
-      const threadRootId = chat?.threadRootId ?? null;
-      if (chat?.messageId) {
-        startTapTiming(chat.messageId, {
-          launchedApp,
-          inThread: threadRootId !== null,
-          onScreen:
-            threadRootId !== null && threadRootId === openRootIdRef.current,
-        });
-      } else endTapTiming("left");
+      const messageId = chat?.messageId;
+      const root = chat?.threadRootId ?? null;
+      const since = inFrontSince.current;
+      const broughtBack =
+        since === null || performance.now() - since < BROUGHT_BACK_WITHIN_MS;
+      const was = launchedApp ? "closed" : broughtBack ? "behind" : "open";
+      const tell = () => pressedPush(response, target, was);
+      const press =
+        // A thread that is open already is what they get, drawn or not.
+        messageId && (root === null || root !== openRootIdRef.current)
+          ? startTapTiming(identifier, tell, {
+              messageId,
+              inThread: root !== null,
+            })
+          : getRecorder()?.notificationPressed(tell);
       setPendingTap({
         target,
         notificationId: notificationIdFrom(data),
@@ -341,6 +430,7 @@ export function usePushRuntime(): void {
         chapterId: pushChapterIdFrom(data),
         chapterSwitch: "none",
         seq: ++tapSequence,
+        press,
       });
     },
     [],
@@ -376,7 +466,6 @@ export function usePushRuntime(): void {
   useEffect(() => {
     const response = takeLastNotificationResponse();
     if (response) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- cold-start notification tap; takeLastNotificationResponse is a one-shot external event
       handleResponse(response, true);
     }
   }, [handleResponse]);
@@ -399,7 +488,7 @@ export function usePushRuntime(): void {
       // A switch they'd started waits on a chapter this session will never
       // carry, and must not hold the next session's taps.
       flightRef.current = null;
-      endTapTiming("left");
+      pendingTap.press?.ended("left");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a held tap after sign-out so it cannot navigate a later session
       setPendingTap(null);
       return;
@@ -415,7 +504,8 @@ export function usePushRuntime(): void {
     if (status === "hydrating" || isChapterResolving || !isAuthenticated)
       return;
 
-    const { target, notificationId, decision, chapterSwitch, seq } = pendingTap;
+    const { target, notificationId, decision, chapterSwitch, seq, press } =
+      pendingTap;
 
     // A switch still out holds every tap. One that took is out until the
     // refreshed token has made its chapter the active one.
@@ -429,7 +519,7 @@ export function usePushRuntime(): void {
         // Refused (they left that chapter) or not answered twice: the row
         // can't be read from here and its target won't open, so nothing is
         // marked and the member lands on their notification list.
-        endTapTiming("unreachable");
+        press?.ended("unreachable");
         setPendingTap(null);
         if (decision) {
           const notice =
@@ -438,11 +528,10 @@ export function usePushRuntime(): void {
               : EXCUSE_OTHER_CHAPTER_NOTICE;
           appAlert(notice.title, notice.body);
         }
-        openArrival(
-          router,
-          { path: SHELL_PATHS.notifications },
-          pathnameRef.current,
-        );
+        // Already on it, they stay: a push would stack the list on itself.
+        if (pathnameRef.current !== SHELL_PATHS.notifications) {
+          router.push(asRoute(SHELL_PATHS.notifications));
+        }
         return;
       }
     }
@@ -510,28 +599,67 @@ export function usePushRuntime(): void {
           appAlert(notice.title, notice.body);
         });
     }
-    // The same fallback check `app/(app)/notifications.tsx` makes: an
-    // unrecognized payload resolves to the notification list, and pushing that
-    // from a tap that arrived *as* a notification stacks the list on itself.
-    const rootId = target.params?.threadRootId;
-    if (rootId && rootId === openRootIdRef.current) return;
-    if (switched) router.dismissTo(asRoute(HOME_PATH));
-    // A push this build can't place resolves to the bare notification list:
-    // opening that from a tap that arrived *as* a notification would stack
-    // the list on itself, so the member stays where they are.
-    if (target.pathname === NOTIFICATION_FALLBACK_PATHNAME && !target.params) {
-      return;
-    }
     // The screen the push names, by the flip map's rules for the route the
     // payload names (`frapp/flip-map.ts`): minutes where they stand once
-    // read, every other target straight.
+    // read, every other target straight. A target that names a new screen
+    // (Plan and billing, a suggestion, a vote) opens it as it is.
     const arrival = arrivalOf(
       target,
       minutesIdOf(target) === tapMinutesId ? tapMinutes.data : undefined,
-    );
-    if (arrival) {
-      openArrival(router, arrival, switched ? HOME_PATH : pathnameRef.current);
+    ) ?? { path: notificationHref(target) };
+    // With a sheet, a menu or a photo over the page in front, the screen is
+    // pushed over both, even where it is that page. Staying would leave it
+    // hidden, and swapping the page would close the sheet and lose what was
+    // typed there. Back returns to the sheet as it was left (`ui/layer.tsx`).
+    // No tab is pushed, so one that is in front stays under its sheet.
+    const overLayer = !switched && isLayerOpen() && !isTabPath(arrival.path);
+    const rootId = target.params?.threadRootId;
+    if (rootId && rootId === openRootIdRef.current && !overLayer) {
+      press?.stayed();
+      return;
     }
+    if (switched) router.dismissTo(asRoute(HOME_PATH));
+    // The same fallback check `app/(app)/notifications.tsx` makes: a push this
+    // build can't place resolves to the bare notification list. Opening that
+    // from a tap that arrived *as* a notification would stack the list on
+    // itself, so the member stays where they are.
+    if (target.pathname === NOTIFICATION_FALLBACK_PATHNAME && !target.params) {
+      press?.stayed();
+      return;
+    }
+    const inFront = isInFront(arrival.path, addressRef.current);
+    if (inFront) press?.stayed();
+    else press?.went();
+    // Already in front, it isn't opened again: a push would stack a second
+    // copy of it. It goes back to what it first shows, and that is read again,
+    // since the tap says something there changed. After a switch it still
+    // opens, because that took the member home. A channel does too: it is
+    // swapped, not stacked, and comes up at its newest messages.
+    const opened =
+      inFront && !switched && pathnameRef.current !== SHELL_PATHS.channel;
+    if (opened) {
+      void queryClient.refetchQueries(
+        { type: "active" },
+        { cancelRefetch: false },
+      );
+    }
+    if (overLayer) {
+      const { params: front } = addressRef.current;
+      // A thread's channel goes under it only where it isn't there yet.
+      if (
+        arrival.under &&
+        front[CHAT_LINK_CHANNEL_PARAM] !== target.params?.channelId
+      ) {
+        router.push(asRoute(arrival.under));
+      }
+      router.push(asRoute(arrival.path));
+      return;
+    }
+    if (opened) {
+      tellOpenedAgain();
+      return;
+    }
+    openArrival(router, arrival, switched ? HOME_PATH : pathnameRef.current);
   }, [
     pendingTap,
     status,
@@ -639,8 +767,9 @@ export function usePushRuntime(): void {
     // answer differs from the one last sent, so an ordinary app switch posts
     // nothing.
     const appState = AppState.addEventListener("change", (next) => {
-      if (next === "background") endTapTiming("left");
+      if (next === "background") inFrontSince.current = null;
       if (next !== "active") return;
+      inFrontSince.current ??= performance.now();
       void readNotificationsEnabled().then((enabled) => {
         if (shouldReportOnForeground(enabled)) reregister();
       });

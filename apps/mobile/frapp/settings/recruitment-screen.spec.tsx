@@ -224,6 +224,7 @@ import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
 import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
 import { AboutMark } from "@/frapp/ui/about-mark";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
 import { SkeletonControl } from "@/frapp/ui/states";
@@ -298,12 +299,16 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
       enabled: true,
     });
+    // Another notice, with it in front, takes them there again.
+    act(() => tellOpenedAgain());
+    expect(state.scrollTo).toHaveBeenCalledTimes(2);
 
     // Opened from the list of pages, it stays at its top.
     act(() => tree!.unmount());
     await draw(<RecruitmentScreen />);
     layOut();
-    expect(state.scrollTo).toHaveBeenCalledTimes(1);
+    act(() => tellOpenedAgain());
+    expect(state.scrollTo).toHaveBeenCalledTimes(2);
   });
 
   it("shows only the switch while Recruitment is off", async () => {

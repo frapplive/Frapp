@@ -1,0 +1,138 @@
+.list {
+  --paint: #4a3a86;
+  --floor: #231b38;
+  --floor-height: 70px;
+  --lamp: radial-gradient(
+    60% 50% at 50% 34%,
+    rgba(190, 174, 255, 0.42),
+    transparent
+  );
+  --room-foot: 36px;
+}
+.screen {
+  width: min(100%, 1112px);
+  margin: clamp(40px, 4.2vw, 60px) auto 0;
+  padding: 11px;
+  border-radius: 16px;
+  background: #0b0a0d;
+  box-shadow:
+    0 0 0 1.5px #7a6f92,
+    0 30px 60px rgba(14, 6, 40, 0.46);
+}
+.screen img {
+  width: 100%;
+  border-radius: 7px;
+}
+.screen .narrow {
+  display: none;
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 52px;
+  padding: 14px;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(#b87a4c, #8d5735);
+  box-shadow:
+    inset 0 3px 0 #dba679,
+    0 22px 40px rgba(0, 0, 0, 0.34);
+}
+.shelf li {
+  display: flex;
+  flex-direction: column;
+}
+.shelf svg {
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  background: linear-gradient(#2b1710, #4a2b1c);
+  box-shadow: inset 0 10px 14px rgba(0, 0, 0, 0.45);
+}
+.shelf p {
+  flex: 1;
+  padding: 9px 6px 10px;
+  border-radius: 0 0 3px 3px;
+  background: linear-gradient(#e0b27f, #c8925f);
+  color: #2a1609;
+  line-height: 1.25;
+  text-align: center;
+}
+.shelf b {
+  display: block;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.shelf span {
+  font-weight: 500;
+  font-size: 14px;
+}
+.more {
+  display: none;
+  margin-top: 14px;
+  font-weight: 500;
+  font-size: 16px;
+  text-align: center;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .shelf {
+    gap: 9px;
+    padding: 11px;
+  }
+  .shelf b {
+    font-size: 13.5px;
+  }
+  .shelf span {
+    font-size: 13px;
+  }
+}
+@media (max-width: 899px) {
+  .list {
+    --floor-height: 52px;
+    --room-foot: 20px;
+  }
+  .screen {
+    max-width: 480px;
+    margin-top: 30px;
+    padding: 8px;
+    border-radius: 18px;
+  }
+  .screen .wide {
+    display: none;
+  }
+  .screen .narrow {
+    display: block;
+    border-radius: 11px;
+  }
+  .shelf {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 36px;
+    padding: 11px;
+  }
+  .shelf li:nth-child(n + 9) {
+    display: none;
+  }
+  .shelf b {
+    font-size: 14px;
+  }
+  .more {
+    display: block;
+  }
+}
+@media (max-width: 599px) {
+  .shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .shelf b {
+    font-size: 15px;
+  }
+}
+@media (max-width: 359px) {
+  .shelf b {
+    font-size: 13.5px;
+  }
+}

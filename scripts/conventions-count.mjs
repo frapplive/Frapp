@@ -14,7 +14,6 @@
 //   leg  the rest of apps/web and apps/mobile (legacy UI, frozen)
 //   api  apps/api/src
 //   pkg  packages/*/src
-//   con  apps/console/src
 // A metric lists only the scopes it means; the others print as "-".
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -84,7 +83,6 @@ function corpus() {
   add("apps/web", ui);
   add("apps/mobile", ui);
   add("apps/api/src", () => "api");
-  add("apps/console/src", () => "con");
   for (const pkg of readdirSync(path.join(ROOT, "packages"), { withFileTypes: true })) {
     if (!pkg.isDirectory()) continue;
     if (!existsSync(path.join(ROOT, "packages", pkg.name, "src"))) continue;
@@ -93,9 +91,9 @@ function corpus() {
   return files;
 }
 
-const SCOPES = ["new", "leg", "api", "pkg", "con"];
+const SCOPES = ["new", "leg", "api", "pkg"];
 const ALL = SCOPES;
-const UI = ["new", "leg", "con"];
+const UI = ["new", "leg"];
 
 // Each metric: the concern's number in the guide, a label, the regex a file
 // must match, and the scopes it is counted in. `extra` narrows the files
@@ -157,7 +155,7 @@ const METRICS = [
   // 11 Background jobs
   [11, "@ReportedCron handlers (occurrences)", /@ReportedCron\(/g, ["api"], null, true],
   [11, "bare @Cron(", /@Cron\(/, ["api"], (r) => !/reported-cron/.test(r)],
-  [11, "setInterval", /\bsetInterval\(/, ["api", "con"]],
+  [11, "setInterval", /\bsetInterval\(/, ["api"]],
   // 12 Logging and tracing
   [12, "Nest Logger", /new Logger\(/, ["api"]],
   [12, "reportCaughtFailure", /reportCaughtFailure\(/, ["api"]],
@@ -170,7 +168,6 @@ function countSpecs() {
     leg: ["apps/web", "apps/mobile"],
     api: ["apps/api/src", "apps/api/test"],
     pkg: ["packages"],
-    con: ["apps/console"],
   };
   const out = {};
   for (const [scope, list] of Object.entries(dirs)) {
@@ -226,8 +223,8 @@ if (process.argv.includes("--json")) {
   );
 } else {
   const cell = (v) => (v === null ? "-" : String(v));
-  console.log("| # | Metric | new | leg | api | pkg | con |");
-  console.log("|---|---|---|---|---|---|---|");
+  console.log("| # | Metric | new | leg | api | pkg |");
+  console.log("|---|---|---|---|---|---|");
   for (const r of rows) {
     console.log(
       `| ${r.concern} | ${r.label} | ${SCOPES.map((s) => cell(r.counts[s])).join(" | ")} |`,
