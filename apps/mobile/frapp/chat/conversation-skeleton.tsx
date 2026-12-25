@@ -7,7 +7,8 @@ import { Skeleton, SkeletonLine } from "../ui/states";
 
 /**
  * A conversation while its messages load: the whole message area, filled
- * from the bottom up as messages are (Paul, 2026-12-08). Three list rows at
+ * from the bottom up as a full conversation is (Paul, 2026-12-08), so a short
+ * one's first message lands inside it too. Three list rows at
  * the top read as a list that loads downward, which no conversation does.
  *
  * Each shape is a run's first row in the channel's density, from the shapes web

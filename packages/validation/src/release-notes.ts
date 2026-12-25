@@ -69,6 +69,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Events on your Calendar are tickets now, with the next one up front.",
       "Calendar and attendance filters have shorter names, such as All, Absent and Unmarked.",
       "Tasks up for grabs have a Claim button, and notes and tickets are plainer.",
+      "Setting a nickname on your profile now works.",
+      "A new chat starts at the top of the screen and fills down as people write.",
     ],
     web: [
       "A chat message's More list now stays on the screen.",
