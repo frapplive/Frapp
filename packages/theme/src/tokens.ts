@@ -1359,10 +1359,9 @@ export const startShade = {
 /**
  * The ground laid over an album's cover, so its name reads on any photo, a
  * white one too: how dark it is, from the shade's top (0) to its foot (1).
- * `tile` is an album on Photos; `pane` the cover across the top of an album on
- * web, gone into the pane at its foot; `header` what stays behind that pane's
- * header, twice its height, while the cover slides up under it. The phone's is
- * the poster your Profile has (`ui/poster.tsx`).
+ * `tile` is an album on Photos; `poster` the cover an album opens with, gone
+ * into the page at its foot; `header` what stays behind the header on web,
+ * twice its height, while the cover slides up under it.
  */
 export const coverShade = {
   tile: [
@@ -1370,7 +1369,7 @@ export const coverShade = {
     { at: 0.76, dark: 0.62 },
     { at: 1, dark: 0.86 },
   ],
-  pane: [
+  poster: [
     { at: 0.4, dark: 0 },
     { at: 0.7, dark: 0.64 },
     { at: 1, dark: 1 },

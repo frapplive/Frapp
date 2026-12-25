@@ -165,6 +165,18 @@ export function usePhotoAlbums(options?: { enabled?: boolean }) {
 }
 
 /**
+ * An album as Photos lists it, where that was read: its name stands when the
+ * album's own read fails.
+ */
+export function useListedAlbum(
+  albumId: string | null | undefined,
+): PhotoAlbumSummary | undefined {
+  return usePhotoAlbums({ enabled: false }).data?.find(
+    (album) => album.id === albumId,
+  );
+}
+
+/**
  * An album as Photos lists it, to open on while its photos are read: its
  * name, its cover and how many photos it has, and none of them yet.
  */
@@ -191,15 +203,13 @@ export function usePhotoAlbum(
   options?: { enabled?: boolean },
 ) {
   const client = useFrappClient();
-  const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const listed = useListedAlbum(albumId);
   return useInfiniteQuery({
     ...photoAlbumQuery(client, chapterId, albumId ?? ""),
-    placeholderData: (): AlbumPages | undefined => {
-      const listed = queryClient
-        .getQueryData<PhotoAlbumSummary[]>(photoAlbumKeys.list(chapterId ?? ""))
-        ?.find((album) => album.id === albumId);
-      return listed && { pages: [albumFromList(listed)], pageParams: [null] };
+    placeholderData: listed && {
+      pages: [albumFromList(listed)],
+      pageParams: [null],
     },
     select: wholeAlbum,
     enabled: (options?.enabled ?? true) && !!chapterId && !!albumId,
@@ -213,6 +223,8 @@ export type AlbumRead = Pick<
   | "dataUpdatedAt"
   | "hasNextPage"
   | "isFetchingNextPage"
+  | "isFetchNextPageError"
+  | "error"
   | "fetchNextPage"
 >;
 
@@ -359,7 +371,7 @@ export function useSetChannelAlbum() {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const refresh = useRefreshAlbums();
-  const refreshChannels = useRefreshChannelAlbumIds();
+  const refreshChannels = useRefreshChannelList();
   return useMutation({
     mutationKey: ["photo-albums", "channel-album"],
     mutationFn: async (input: { channelId: string; following: boolean }) => {
@@ -448,10 +460,10 @@ export function useChannelAlbumRow(
 }
 
 /**
- * Re-read the channel list, which says which album each channel keeps: after
- * one is made or deleted. Nothing waits for it.
+ * Re-read the channel list, which says which album each channel keeps and who
+ * the channel is for. Nothing waits for it.
  */
-function useRefreshChannelAlbumIds() {
+function useRefreshChannelList() {
   const queryClient = useQueryClient();
   return () =>
     void queryClient.invalidateQueries({
@@ -552,7 +564,7 @@ export function useUpdatePhotoAlbum() {
 export function useDeletePhotoAlbum() {
   const client = useFrappClient();
   const refresh = useRefreshAlbums();
-  const refreshChannels = useRefreshChannelAlbumIds();
+  const refreshChannels = useRefreshChannelList();
   return useMutation({
     mutationKey: ["photo-albums", "delete"],
     mutationFn: async (id: string) => {
@@ -594,6 +606,7 @@ export function useAddAlbumPhotos() {
   const chapterId = useActiveChapterId();
   const keep = useKeepAlbumAnswer();
   const refresh = useRefreshAlbums();
+  const refreshChannels = useRefreshChannelList();
   return useMutation({
     mutationKey: ["photo-albums", "add-photos"],
     mutationFn: async ({
@@ -613,16 +626,17 @@ export function useAddAlbumPhotos() {
       return refresh();
     },
     // Who sees it changed while the member was picking: that is on the album,
-    // and on the channels they picked from.
-    onError: (error, { albumId }) =>
-      statusOf(error) === 409
-        ? Promise.all([
-            refresh(albumId),
-            queryClient.invalidateQueries({
-              queryKey: channelsKey(chapterId ?? ""),
-            }),
-          ])
-        : undefined,
+    // on the channels they picked from, and on the channel a burst was sent in.
+    onError: (error, { albumId }) => {
+      if (statusOf(error) !== 409) return;
+      refreshChannels();
+      return Promise.all([
+        refresh(albumId),
+        queryClient.invalidateQueries({
+          queryKey: channelsKey(chapterId ?? ""),
+        }),
+      ]);
+    },
   });
 }
 

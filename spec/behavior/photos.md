@@ -20,7 +20,7 @@ A locked channel is one the whole chapter can't read: role-gated or private. Its
 
 - An empty album whose maker's first photos come from a locked channel is limited to that channel's readers. Later uploads stay with the same people. It is decided once, with the first photos, and nobody can widen it by hand.
 - In any other album only the photos pulled from the locked channel stay with its readers. The rest show to everyone the album does.
-- The member is told who will see the album before they add, and the app sends what it said. When the two no longer agree, such as someone else adding first, the add is refused and nothing is written.
+- The member is told who will see the album before they add, and the app sends what it said. When the two no longer agree, such as someone else's photos limiting the album first, the add is refused and nothing is written.
 - An album limited to a channel, like one a channel keeps, has exactly the channel's readers, decided by chat's own rule on every request (#6439). To anyone else it is a 404. If the channel opens to the chapter, so does the album.
 - A photo link someone already opened works until it expires, even after they lose the channel. Chat accepts the same risk.
 - Deleting a locked channel hides the album it kept and those limited to it from everyone, and deletes nothing, because leaving them would open them to the chapter. What becomes of such an album is Paul's call (#6508).

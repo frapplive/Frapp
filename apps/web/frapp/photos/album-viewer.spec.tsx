@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AlbumRead } from "@repo/hooks";
+import { ERROR_CARD_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { albumPhotos, openedAlbum } from "@/tests/photo-albums";
 import { AlbumViewer } from "./album-viewer";
 
@@ -20,7 +21,16 @@ const COUNT = 120;
 const fetchNextPage = vi.fn();
 const onReadFailed = vi.fn();
 
-function Harness({ from, read = 90 }: { from: number; read?: number }) {
+function Harness({
+  from,
+  read = 90,
+  failed = null,
+}: {
+  from: number;
+  read?: number;
+  /** Why the next page couldn't be read. */
+  failed?: unknown;
+}) {
   const [index, setIndex] = useState<number | null>(from);
   const more = read < COUNT;
   return (
@@ -34,6 +44,8 @@ function Harness({ from, read = 90 }: { from: number; read?: number }) {
           }),
           hasNextPage: more,
           isFetchingNextPage: false,
+          isFetchNextPageError: failed !== null,
+          error: failed,
           fetchNextPage,
         } as unknown as AlbumRead
       }
@@ -65,8 +77,11 @@ describe("an album's photos opened large", () => {
     await userEvent.keyboard("{ArrowLeft}");
     expect(within(viewer()).getByText("120 of 120")).toBeInTheDocument();
     expect(fetchNextPage).toHaveBeenCalledOnce();
-    // Nothing to draw or save until it is read.
+    // Nothing to draw or save until it is read, and its place says so.
     expect(photo()).toBeNull();
+    expect(
+      within(viewer()).getByRole("status", { name: PHOTOS_COPY.loadingPhoto }),
+    ).toHaveAttribute("aria-busy", "true");
     expect(
       within(viewer()).queryByRole("link", { name: "Download" }),
     ).toBeNull();
@@ -91,11 +106,28 @@ describe("an album's photos opened large", () => {
     expect(fetchNextPage).toHaveBeenCalledOnce();
   });
 
-  it("says a page that couldn't be read", async () => {
+  it("says a page that couldn't be read over the photo that is open", async () => {
     const error = new TypeError("Failed to fetch");
     fetchNextPage.mockResolvedValue({ isFetchNextPageError: true, error });
-    render(<Harness from={0} />);
-    await userEvent.keyboard("{ArrowLeft}");
+    render(<Harness from={85} />);
     await waitFor(() => expect(onReadFailed).toHaveBeenCalledWith(error));
+  });
+
+  it("says it in the place of a photo that couldn't be read, once, with a way to try again", async () => {
+    const error = new TypeError("Failed to fetch");
+    fetchNextPage.mockResolvedValue({ isFetchNextPageError: true, error });
+    const view = render(<Harness from={119} />);
+    await waitFor(() => expect(fetchNextPage).toHaveBeenCalledOnce());
+    view.rerender(<Harness from={119} failed={error} />);
+    expect(
+      within(viewer()).getByText(PHOTOS_COPY.morePhotosFailed),
+    ).toBeInTheDocument();
+    expect(within(viewer()).queryByRole("status")).toBeNull();
+    await fetchNextPage.mock.results[0]!.value;
+    expect(onReadFailed).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(viewer()).getByRole("button", { name: ERROR_CARD_WORDS.retry }),
+    );
+    expect(fetchNextPage).toHaveBeenCalledTimes(2);
   });
 });

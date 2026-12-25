@@ -203,7 +203,7 @@ describe('ChatChannelListService', () => {
         ]);
       });
 
-      it('lists every channel without its album, and says so once, when the album lookup fails', async () => {
+      it('lists every channel with no word on its album, never "keeps none", when the album lookup fails', async () => {
         mockChannelRepo.findByChapter.mockResolvedValue(everything);
         mockReadReceiptRepo.findHiddenChannelIds.mockResolvedValue(
           new Set(['ch-dm-mine']),
@@ -221,12 +221,12 @@ describe('ChatChannelListService', () => {
           result.map((channel) => [
             channel.id,
             channel.hidden,
-            channel.photo_album_id,
+            'photo_album_id' in channel,
           ]),
         ).toEqual([
-          ['ch-chan-1', false, null],
-          ['ch-dm-mine', true, null],
-          ['ch-priv-mine', false, null],
+          ['ch-chan-1', false, false],
+          ['ch-dm-mine', true, false],
+          ['ch-priv-mine', false, false],
         ]);
         expect(reported).toHaveBeenCalledTimes(1);
         expect(reported).toHaveBeenCalledWith(

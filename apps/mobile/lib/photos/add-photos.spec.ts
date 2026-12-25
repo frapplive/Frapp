@@ -77,7 +77,7 @@ describe("sending photos to an album", () => {
         albumId: "a-formal",
         images: [picked("one.jpg"), picked("small.jpg")],
         chatAttachmentIds: ["att-9"],
-        limitToChannelId: null,
+        limitedToChannelId: null,
       },
       { requestTickets, add, upload, describe: describePhoto },
     );
@@ -121,7 +121,7 @@ describe("sending photos to an album", () => {
         },
       ],
       chat_attachment_ids: ["att-9"],
-      limit_to_channel_id: null,
+      limited_to_channel_id: null,
     });
   });
 
@@ -133,7 +133,7 @@ describe("sending photos to an album", () => {
         albumId: "a",
         images: [],
         chatAttachmentIds: ["att-1", "att-2"],
-        limitToChannelId: null,
+        limitedToChannelId: null,
       },
       { requestTickets, add, describe: describePhoto },
     );
@@ -141,7 +141,7 @@ describe("sending photos to an album", () => {
     expect(add).toHaveBeenCalledWith({
       albumId: "a",
       chat_attachment_ids: ["att-1", "att-2"],
-      limit_to_channel_id: null,
+      limited_to_channel_id: null,
     });
     expect(result).toEqual({ status: "added", count: 2 });
   });
@@ -153,14 +153,14 @@ describe("sending photos to an album", () => {
         albumId: "a",
         images: [],
         chatAttachmentIds: ["att-1"],
-        limitToChannelId: "ch-officers",
+        limitedToChannelId: "ch-officers",
       },
       { requestTickets: vi.fn(), add, describe: describePhoto },
     );
     expect(add).toHaveBeenCalledWith({
       albumId: "a",
       chat_attachment_ids: ["att-1"],
-      limit_to_channel_id: "ch-officers",
+      limited_to_channel_id: "ch-officers",
     });
   });
 
@@ -188,7 +188,7 @@ describe("sending photos to an album", () => {
         albumId: "a",
         images: [picked("good.jpg"), picked("bad.jpg")],
         chatAttachmentIds: [],
-        limitToChannelId: null,
+        limitedToChannelId: null,
       },
       {
         requestTickets: async (files) => files.map((_, n) => ticket(n)),
@@ -200,7 +200,7 @@ describe("sending photos to an album", () => {
     expect(add).toHaveBeenCalledWith({
       albumId: "a",
       uploads: [expect.objectContaining({ storage_path: "p/good.jpg" })],
-      limit_to_channel_id: null,
+      limited_to_channel_id: null,
     });
     expect(result).toEqual({
       status: "partial",
@@ -218,7 +218,7 @@ describe("sending photos to an album", () => {
         albumId: "a",
         images: [picked("bad.jpg")],
         chatAttachmentIds: [],
-        limitToChannelId: null,
+        limitedToChannelId: null,
       },
       {
         requestTickets: async () => [ticket(0)],
@@ -243,7 +243,7 @@ describe("sending photos to an album", () => {
           albumId: "a",
           images: [picked("one.jpg")],
           chatAttachmentIds: [],
-          limitToChannelId: null,
+          limitedToChannelId: null,
         },
         {
           requestTickets: async () => {

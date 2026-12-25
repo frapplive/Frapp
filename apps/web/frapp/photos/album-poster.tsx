@@ -12,8 +12,9 @@ import {
 import { AboutMark } from "../ui/about-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
-import { Face } from "../ui/face";
+import { Face, FaceStack } from "../ui/face";
 import { PhotoFade } from "../ui/photo-fade";
+import { SkeletonWords } from "../ui/states";
 import { AlbumImage } from "./photo-square";
 
 /** Faces of who added the photos, before "+30", and in a narrow pane. */
@@ -34,6 +35,7 @@ const HEADER_SHADE = size.paneHeader * 2;
  * too: the pane slides it up with the body (`ref`), and the dark behind the
  * header stays, so its words read whatever part of the photo is under them. A
  * new cover being dragged into place is drawn here in its stead (`children`).
+ * An album not read yet has its cover's place.
  */
 export function AlbumCover({
   ref,
@@ -41,7 +43,7 @@ export function AlbumCover({
   children,
 }: {
   ref: Ref<HTMLDivElement>;
-  album: PhotoAlbum;
+  album: PhotoAlbum | undefined;
   children?: ReactNode;
 }) {
   return (
@@ -52,15 +54,17 @@ export function AlbumCover({
       >
         {children ? (
           children
-        ) : album.cover ? (
+        ) : album?.cover ? (
           <AlbumImage
             key={album.cover_photo_id}
             photo={album.cover}
             focus={album.cover_focus}
             full
           />
-        ) : null}
-        <PhotoFade stops={coverShade.pane} into={color.pane} />
+        ) : (
+          <div className="fr:size-full fr:bg-fill-active" />
+        )}
+        <PhotoFade stops={coverShade.poster} into={color.pane} />
       </div>
       <div
         className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-0"
@@ -98,6 +102,22 @@ export function AlbumName({
   );
 }
 
+const WORDS_CLASS =
+  "fr:@container fr:mb-4 fr:flex fr:shrink-0 fr:items-end fr:justify-between fr:gap-4";
+const WORDS_HEIGHT = size.albumCover - size.paneHeader - BODY_TOP - UNDER_NAME;
+
+/** The place of an album's words while it is read. */
+export function AlbumWordsSkeleton() {
+  return (
+    <div className={WORDS_CLASS} style={{ height: WORDS_HEIGHT }}>
+      <div className="fr:flex fr:flex-1 fr:flex-col fr:gap-1">
+        <SkeletonWords size="displayLarge" width="short" />
+        <SkeletonWords size="label" width="short" />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The album's name on its cover's foot, how many photos it has and when, and
  * who added them. While a new cover is dragged into place they step back.
@@ -115,13 +135,8 @@ export function AlbumWords({
 }) {
   return (
     <div
-      className={cn(
-        "fr:@container fr:mb-4 fr:flex fr:shrink-0 fr:items-end fr:justify-between fr:gap-4",
-        placing && "fr:opacity-framed-name",
-      )}
-      style={{
-        height: size.albumCover - size.paneHeader - BODY_TOP - UNDER_NAME,
-      }}
+      className={cn(WORDS_CLASS, placing && "fr:opacity-framed-name")}
+      style={{ height: WORDS_HEIGHT }}
     >
       <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
         <AlbumName album={album} />
@@ -150,25 +165,19 @@ function People({ album }: { album: PhotoAlbum }) {
       aria-label={albumPeopleLabel(album.contributors.count)}
       className="fr:flex fr:shrink-0 fr:items-center fr:gap-1.5"
     >
-      <span className="fr:flex">
+      <FaceStack ringed>
         {ids.map((id, index) => (
-          // The pane's own ground round each, so it stands off the photo.
-          <span
+          <Face
             key={id}
-            className={cn(
-              "fr:rounded-full fr:bg-pane fr:p-0.5",
-              index > 0 && "fr:-ml-2",
-              index >= FACES_NARROW && "fr:@max-photos-wide:hidden",
-            )}
-          >
-            <Face
-              name={names.nameFor(id)}
-              src={names.avatarFor(id)}
-              tint={names.avatarTintFor(id)}
-            />
-          </span>
+            name={names.nameFor(id)}
+            src={names.avatarFor(id)}
+            tint={names.avatarTintFor(id)}
+            className={
+              index >= FACES_NARROW ? "fr:@max-photos-wide:hidden" : undefined
+            }
+          />
         ))}
-      </span>
+      </FaceStack>
       {more > 0 ? (
         <span className={cn(MORE_CLASS, "fr:@max-photos-wide:hidden")}>
           +{more}

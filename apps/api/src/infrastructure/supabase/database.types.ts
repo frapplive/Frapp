@@ -608,8 +608,8 @@ export interface Database {
         Returns: ActivityTaskReads;
       };
       /**
-       * `20261225205807`. Adds photos to an album in order, limiting it to a
-       * locked channel's readers in the same write when asked. Writes nothing
+       * `20261225205807`. Adds photos to an album in order; its maker's first
+       * ones from a locked channel limit it to that channel. Writes nothing
        * unless it returns 'added'; raises 23505 for a photo already filed.
        * Service role only.
        */
@@ -620,7 +620,9 @@ export interface Database {
           p_user_id: string;
           p_photos: Json;
           p_max: number;
-          p_limit_to_channel_id: string | null;
+          p_locked_channel_id: string | null;
+          p_told: boolean;
+          p_told_channel_id: string | null;
         };
         Returns: AddPhotosOutcome;
       };

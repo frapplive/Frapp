@@ -16926,6 +16926,8 @@ export interface components {
             cover_photo_id: string | null;
             /** @description The point of the cover to hold in view when it is cropped. Null is the middle. */
             cover_focus: components["schemas"]["CoverFocusDto"] | null;
+            /** @description Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it. */
+            cover_first: boolean;
             /** @description The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it. */
             limited_to: components["schemas"]["AlbumLimitDto"] | null;
             /** Format: uuid */
@@ -16998,6 +17000,8 @@ export interface components {
             cover_photo_id: string | null;
             /** @description The point of the cover to hold in view when it is cropped. Null is the middle. */
             cover_focus: components["schemas"]["CoverFocusDto"] | null;
+            /** @description Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it. */
+            cover_first: boolean;
             /** @description The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it. */
             limited_to: components["schemas"]["AlbumLimitDto"] | null;
             /** Format: uuid */
@@ -17137,9 +17141,9 @@ export interface components {
             chat_attachment_ids?: string[];
             /**
              * Format: uuid
-             * @description The locked channel whose readers the caller was told will be the album's (`can_limit`), or null when they were told of none. If that isn't what adding these photos would do, nothing is added and the answer is 409. Left out, nothing is checked.
+             * @description The locked channel whose readers the caller was told are the only ones who see the album once these photos are in it, or null when they were told of none. If that isn't who would see it, nothing is added and the answer is 409. Left out, nothing is checked.
              */
-            limit_to_channel_id?: string | null;
+            limited_to_channel_id?: string | null;
         };
         MyChatModerationDto: {
             /**

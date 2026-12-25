@@ -228,6 +228,7 @@ function darkAt(
   const along = (place - from.at) / (to.at - from.at);
   return from.dark + (to.dark - from.dark) * along;
 }
+// eslint-disable-next-line no-restricted-syntax -- A member's photo, not a colour of ours: the lightest one can be.
 const WHITE_PHOTO = "#ffffff";
 const shaded = (
   shade: keyof typeof coverShade,
@@ -239,8 +240,10 @@ const shaded = (
 ];
 add("An album's name on Photos", "text", color.text, "a white photo, shaded", shaded("tile", color.ground, 0.75));
 add("How many photos it has", "text-on-photo", color.textOnPhoto, "a white photo, shaded", shaded("tile", color.ground, 0.88));
-add("An album's name on its own cover", "text", color.text, "a white photo, shaded into the pane", shaded("pane", color.pane, 0.71));
-add("How many photos, when, and who added them", "text-on-photo", color.textOnPhoto, "a white photo, shaded into the pane", shaded("pane", color.pane, 0.79));
+add("An album's name on its own cover", "text", color.text, "a white photo, shaded into the pane", shaded("poster", color.pane, 0.71));
+add("How many photos, when, and who added them", "text-on-photo", color.textOnPhoto, "a white photo, shaded into the pane", shaded("poster", color.pane, 0.79));
+add("An album's name on its own cover, two lines of it on a phone", "text", color.text, "a white photo, shaded into the ground", shaded("poster", color.ground, 0.69));
+add("When an album was, on a phone", "text-muted", color.textMuted, "a white photo, shaded into the ground", shaded("poster", color.ground, 0.91));
 add("The way back, over an album's cover", "text-muted", color.textMuted, "a white photo, behind the header", shaded("header", color.pane, 0.3));
 
 export const CONTRAST_PAIRS: readonly ContrastPair[] = pairs;

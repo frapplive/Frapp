@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type {
+  AddPhotosOptions,
   AlbumUploadObject,
   IPhotoAlbumRepository,
   NewAlbumPhoto,
@@ -219,7 +220,7 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     albumId: string,
     addedBy: string,
     photos: readonly NewAlbumPhoto[],
-    options: { max: number; limitToChannelId: string | null },
+    options: AddPhotosOptions,
   ): Promise<AddPhotosOutcome | 'duplicate'> {
     const { data, error } = await this.supabase.rpc('add_photo_album_photos', {
       p_chapter_id: chapterId,
@@ -227,7 +228,9 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
       p_user_id: addedBy,
       p_photos: [...photos],
       p_max: options.max,
-      p_limit_to_channel_id: options.limitToChannelId,
+      p_locked_channel_id: options.lockedChannelId,
+      p_told: options.toldChannelId !== undefined,
+      p_told_channel_id: options.toldChannelId ?? null,
     });
     if (error) {
       if (error.code === PG_UNIQUE_VIOLATION) return 'duplicate';

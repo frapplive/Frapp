@@ -124,6 +124,12 @@ export class PhotoAlbumSummaryDto {
   cover_focus: CoverFocusDto | null;
 
   @ApiProperty({
+    description:
+      "Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it.",
+  })
+  cover_first: boolean;
+
+  @ApiProperty({
     type: AlbumLimitDto,
     nullable: true,
     description:
@@ -572,9 +578,9 @@ export class AddAlbumPhotosDto {
     format: 'uuid',
     nullable: true,
     description:
-      "The locked channel whose readers the caller was told will be the album's (`can_limit`), or null when they were told of none. If that isn't what adding these photos would do, nothing is added and the answer is 409. Left out, nothing is checked.",
+      "The locked channel whose readers the caller was told are the only ones who see the album once these photos are in it, or null when they were told of none. If that isn't who would see it, nothing is added and the answer is 409. Left out, nothing is checked.",
   })
   @IsOptional()
   @IsUUID()
-  limit_to_channel_id?: string | null;
+  limited_to_channel_id?: string | null;
 }

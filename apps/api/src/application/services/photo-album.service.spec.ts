@@ -96,6 +96,7 @@ function summary(extra: Partial<PhotoAlbumSummary> = {}): PhotoAlbumSummary {
     cover_height: null,
     cover_thumbhash: null,
     cover_chosen: false,
+    cover_first: false,
     cover_focus_x: null,
     cover_focus_y: null,
     limited_to_id: null,
@@ -470,6 +471,7 @@ describe('PhotoAlbumService (#6263)', () => {
           cover_bucket: 'photos',
           cover_storage_path: `${PREFIX}${U2}/a.jpg`,
           cover_chosen: true,
+          cover_first: true,
           // The left edge: a zero is a place, not "none set".
           cover_focus_x: 0,
           cover_focus_y: 20,
@@ -491,6 +493,7 @@ describe('PhotoAlbumService (#6263)', () => {
         cover: { url: `https://signed/photos/${PREFIX}${U2}/a.jpg` },
         cover_photo_id: 'p2',
         cover_chosen: true,
+        cover_first: true,
         cover_focus: { x: 0, y: 20 },
         limited_to: { id: LOCKED, name: 'officers' },
         first_posted_at: '2026-10-02T00:00:00Z',
@@ -505,6 +508,7 @@ describe('PhotoAlbumService (#6263)', () => {
         cover: null,
         cover_photo_id: null,
         cover_chosen: false,
+        cover_first: false,
         cover_focus: null,
         limited_to: null,
         first_posted_at: null,
@@ -799,7 +803,11 @@ describe('PhotoAlbumService (#6263)', () => {
           },
           { chat_attachment_id: 'att-1' },
         ],
-        { max: ALBUM_PHOTOS_MAX, limitToChannelId: null },
+        {
+          max: ALBUM_PHOTOS_MAX,
+          lockedChannelId: null,
+          toldChannelId: undefined,
+        },
       );
     });
 
@@ -1035,7 +1043,7 @@ describe('PhotoAlbumService (#6263)', () => {
         service.addPhotos(ALBUM, CHAPTER, MEMBER, {
           uploads: [],
           chat_attachment_ids: [],
-          limit_to_channel_id: LOCKED,
+          limited_to_channel_id: LOCKED,
         }),
       ).rejects.toThrow(InvalidInputError);
       expect(repo.addPhotos).not.toHaveBeenCalled();
@@ -1046,9 +1054,9 @@ describe('PhotoAlbumService (#6263)', () => {
     const fromLocked = (id: string) =>
       pullable(id, { channel: LOCKED_CHANNEL });
     const UPLOADS = [{ storage_path: `${PREFIX}${U1}/a.jpg` }];
-    /** The channel each write so far was asked to limit the album to. */
-    const limits = () =>
-      repo.addPhotos.mock.calls.map((call) => call[4].limitToChannelId);
+    /** The locked channel each write so far said its photos come from. */
+    const lockedFrom = () =>
+      repo.addPhotos.mock.calls.map((call) => call[4].lockedChannelId);
 
     beforeEach(() => {
       repo.findPullableAttachments.mockResolvedValue([fromLocked('att-1')]);
@@ -1068,14 +1076,14 @@ describe('PhotoAlbumService (#6263)', () => {
       const view = await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
         uploads: UPLOADS,
         chat_attachment_ids: ['att-1'],
-        limit_to_channel_id: LOCKED,
+        limited_to_channel_id: LOCKED,
       });
 
-      // One write carries both and the limit, so the upload is never in an
+      // One write carries both and their channel, so the upload is never in an
       // album the whole chapter sees.
       expect(repo.addPhotos).toHaveBeenCalledTimes(1);
       expect(repo.addPhotos.mock.calls[0][3]).toHaveLength(2);
-      expect(limits()).toEqual([LOCKED]);
+      expect(lockedFrom()).toEqual([LOCKED]);
       // Read with the channel the photos brought, which the album didn't name
       // before the write.
       expect(repo.findPhotoPage.mock.calls[0][3]).toEqual([LOCKED]);
@@ -1087,7 +1095,7 @@ describe('PhotoAlbumService (#6263)', () => {
       await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
         chat_attachment_ids: ['att-1'],
       });
-      expect(limits()).toEqual([LOCKED]);
+      expect(lockedFrom()).toEqual([LOCKED]);
     });
 
     it('limits it when an open photo is picked first, and to the first locked channel of two', async () => {
@@ -1102,7 +1110,7 @@ describe('PhotoAlbumService (#6263)', () => {
       await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
         chat_attachment_ids: ['att-1', 'att-2', 'att-3'],
       });
-      expect(limits()).toEqual([LOCKED]);
+      expect(lockedFrom()).toEqual([LOCKED]);
     });
 
     it('leaves it to the whole chapter when no photo is from a locked channel', async () => {
@@ -1112,76 +1120,43 @@ describe('PhotoAlbumService (#6263)', () => {
         uploads: UPLOADS,
         chat_attachment_ids: ['att-1'],
       });
-      expect(limits()).toEqual([null]);
+      expect(lockedFrom()).toEqual([null]);
     });
 
-    it("adds without limiting it when someone else adds, when it already holds a photo, or when it's kept or limited already", async () => {
-      const add = (userId: string) =>
-        service.addPhotos(ALBUM, CHAPTER, userId, {
-          chat_attachment_ids: ['att-1'],
-        });
-      repo.findAlbumChannelIds.mockResolvedValue([LOCKED]);
-
-      await add(MEMBER);
-
-      repo.countPhotos.mockResolvedValue(1);
-      await add(CREATOR);
-
-      repo.countPhotos.mockResolvedValue(0);
-      repo.findById.mockResolvedValue(album({ channel_id: LOCKED }));
-      await add(CREATOR);
-      repo.findById.mockResolvedValue(album({ limited_to_channel_id: LOCKED }));
-      await add(CREATOR);
-
-      expect(limits()).toEqual([null, null, null, null]);
-    });
-
-    it("adds nothing when the channel the maker was told isn't the one it would be limited to", async () => {
-      const told = (limit_to_channel_id: string | null) =>
+    it('hands the write what the member was told, for it to refuse when that is not so', async () => {
+      repo.addPhotos.mockResolvedValue('changed');
+      const add = (told: { limited_to_channel_id?: string | null }) =>
         service.addPhotos(ALBUM, CHAPTER, CREATOR, {
-          uploads: UPLOADS,
           chat_attachment_ids: ['att-1'],
-          limit_to_channel_id,
+          ...told,
         });
 
-      await expect(told('chan-other')).rejects.toThrow(ConflictError);
-      // Told of no limit: the album or the channel wasn't read yet, or changed.
-      await expect(told(null)).rejects.toThrow(ConflictError);
+      await expect(add({ limited_to_channel_id: LOCKED })).rejects.toThrow(
+        ConflictError,
+      );
+      await expect(add({ limited_to_channel_id: null })).rejects.toThrow(
+        ConflictError,
+      );
+      await expect(add({})).rejects.toThrow(ConflictError);
 
-      // Someone else's photo got there first, so the chapter would see these.
-      repo.countPhotos.mockResolvedValue(1);
-      await expect(told(LOCKED)).rejects.toThrow(ConflictError);
-
-      // The channel opened to the chapter while they picked.
-      repo.countPhotos.mockResolvedValue(0);
-      repo.findPullableAttachments.mockResolvedValue([
-        pullable('att-1', { channel: { ...OPEN_CHANNEL, id: LOCKED } }),
-      ]);
-      await expect(told(LOCKED)).rejects.toThrow(ConflictError);
-
-      expect(repo.addPhotos).not.toHaveBeenCalled();
+      expect(
+        repo.addPhotos.mock.calls.map((call) => call[4].toldChannelId),
+      ).toEqual([LOCKED, null, undefined]);
     });
 
-    it('adds when the maker was told of no limit and there is none', async () => {
+    it('answers with the album when an add is sent again, its first answer lost', async () => {
+      repo.findById.mockResolvedValue(album({ limited_to_channel_id: LOCKED }));
+      repo.findAlbumChannelIds.mockResolvedValue([LOCKED]);
       repo.countPhotos.mockResolvedValue(1);
-      await service.addPhotos(ALBUM, CHAPTER, CREATOR, {
-        chat_attachment_ids: ['att-1'],
-        limit_to_channel_id: null,
-      });
-      expect(limits()).toEqual([null]);
-    });
-
-    it('rewrites no photo when the add is refused first (#6470)', async () => {
-      storage.downloadFile = downloadsGeotaggedPhoto();
+      repo.findPulledAttachmentIds.mockResolvedValue(['att-1']);
 
       await expect(
         service.addPhotos(ALBUM, CHAPTER, CREATOR, {
-          uploads: UPLOADS,
           chat_attachment_ids: ['att-1'],
-          limit_to_channel_id: 'chan-other',
+          limited_to_channel_id: LOCKED,
         }),
-      ).rejects.toThrow(ConflictError);
-      expect(storage.uploadFile).not.toHaveBeenCalled();
+      ).resolves.toMatchObject({ id: ALBUM });
+      expect(repo.addPhotos).not.toHaveBeenCalled();
     });
   });
 

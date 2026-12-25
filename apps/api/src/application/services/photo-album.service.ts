@@ -172,6 +172,7 @@ export interface AlbumSummaryView {
   cover: AlbumPhotoImage | null;
   cover_photo_id: string | null;
   cover_focus: CoverFocus | null;
+  cover_first: boolean;
   limited_to: ChannelRef | null;
   created_by: string | null;
   can_edit: boolean;
@@ -456,6 +457,7 @@ export class PhotoAlbumService {
       cover: null,
       cover_photo_id: null,
       cover_focus: null,
+      cover_first: false,
       cover_chosen: false,
       limited_to: null,
       created_by: album.created_by,
@@ -604,10 +606,10 @@ export class PhotoAlbumService {
    * album. A chat photo already in it is skipped.
    *
    * An empty album whose maker's first photos come from a locked channel is
-   * limited to that channel's readers in the same write ({@link canLimit}), so
-   * what is uploaded to it, now or later, stays with the same people.
-   * `limit_to_channel_id` is the channel the member was told would see it, and
-   * null when they were told of none: if that isn't what would happen, nothing
+   * limited to that channel's readers in the same write, so what is uploaded
+   * to it, now or later, stays with the same people. `limited_to_channel_id`
+   * is the locked channel whose readers the member was told see the album, and
+   * null when they were told of none: if that isn't who would see it, nothing
    * is added. An app from before locked channels had albums leaves it out.
    */
   async addPhotos(
@@ -617,10 +619,10 @@ export class PhotoAlbumService {
     input: {
       uploads?: UploadedPhotoInput[];
       chat_attachment_ids?: string[];
-      limit_to_channel_id?: string | null;
+      limited_to_channel_id?: string | null;
     },
   ): Promise<AlbumView> {
-    const { album } = await this.readableAlbum(albumId, chapterId, userId);
+    await this.readableAlbum(albumId, chapterId, userId);
     const uploads = input.uploads ?? [];
     const attachmentIds = [...new Set(input.chat_attachment_ids ?? [])];
     if (uploads.length + attachmentIds.length === 0) {
@@ -639,14 +641,6 @@ export class PhotoAlbumService {
       userId,
       attachmentIds,
     );
-    const limitTo =
-      pulled.lockedChannelId !== null && (await this.canLimit(album, userId))
-        ? pulled.lockedChannelId
-        : null;
-    const told = input.limit_to_channel_id;
-    if (told !== undefined && told !== limitTo) {
-      throw new ConflictError(ALBUM_CHANGED);
-    }
     const rows: NewAlbumPhoto[] = [
       ...uploadRows,
       ...pulled.ids.map((id) => ({ chat_attachment_id: id })),
@@ -675,7 +669,11 @@ export class PhotoAlbumService {
         albumId,
         userId,
         rows,
-        { max: ALBUM_PHOTOS_MAX, limitToChannelId: limitTo },
+        {
+          max: ALBUM_PHOTOS_MAX,
+          lockedChannelId: pulled.lockedChannelId,
+          toldChannelId: input.limited_to_channel_id,
+        },
       );
       switch (outcome) {
         case 'added':
@@ -814,8 +812,9 @@ export class PhotoAlbumService {
 
   /**
    * Whether this member's next photos can limit the album to a channel: it is
-   * theirs, holds nothing yet, and no channel decides who sees it already. The
-   * database checks it again as it writes (`add_photo_album_photos`).
+   * theirs, holds nothing yet, and no channel decides who sees it already. This
+   * is for drawing the screen: the database decides it as it writes
+   * (`add_photo_album_photos`).
    */
   private async canLimit(album: PhotoAlbum, userId: string): Promise<boolean> {
     return (
@@ -1017,6 +1016,7 @@ export class PhotoAlbumService {
         summary.cover_focus_x !== null && summary.cover_focus_y !== null
           ? { x: summary.cover_focus_x, y: summary.cover_focus_y }
           : null,
+      cover_first: summary.cover_first,
       limited_to:
         summary.limited_to_id !== null
           ? { id: summary.limited_to_id, name: summary.limited_to_name ?? '' }

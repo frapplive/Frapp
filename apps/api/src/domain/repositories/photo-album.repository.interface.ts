@@ -36,6 +36,17 @@ export interface AlbumUploadObject {
   preview_storage_path: string | null;
 }
 
+export interface AddPhotosOptions {
+  max: number;
+  /** The first locked channel the photos come from. */
+  lockedChannelId: string | null;
+  /**
+   * The locked channel whose readers the member was told see the album; null
+   * for the whole chapter, and undefined when they were told nothing.
+   */
+  toldChannelId: string | null | undefined;
+}
+
 /** `photo_albums` and `photo_album_photos` (#6263). */
 export interface IPhotoAlbumRepository {
   /**
@@ -102,19 +113,20 @@ export interface IPhotoAlbumRepository {
     attachmentIds: readonly string[],
   ): Promise<string[]>;
   /**
-   * Adds photos in the order given, and with `limitToChannelId` limits the
-   * album to that channel's readers in the same write. Nothing is written
-   * unless it answers `'added'`: `'gone'` (no such album), `'changed'` (it
-   * can't be limited any more), `'full'` (past `max`, for an album no channel
-   * keeps), or `'duplicate'` (one is already filed: an object in another
-   * album, or a chat photo added by a racing write).
+   * Adds photos in the order given, and limits the album to
+   * `lockedChannelId`'s readers in the same write when they are its maker's
+   * first. Nothing is written unless it answers `'added'`: `'gone'` (no such
+   * album), `'changed'` (who would see it isn't `toldChannelId`'s readers),
+   * `'full'` (past `max`, for an album no channel keeps), or `'duplicate'`
+   * (one is already filed: an object in another album, or a chat photo added
+   * by a racing write).
    */
   addPhotos(
     chapterId: string,
     albumId: string,
     addedBy: string,
     photos: readonly NewAlbumPhoto[],
-    options: { max: number; limitToChannelId: string | null },
+    options: AddPhotosOptions,
   ): Promise<AddPhotosOutcome | 'duplicate'>;
   /** Removes one photo; resolves to the row removed, or `null`. */
   deletePhoto(

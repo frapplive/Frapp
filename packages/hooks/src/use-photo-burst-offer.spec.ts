@@ -158,7 +158,7 @@ describe("useMakeAlbumForm", () => {
     expect(api.add).toHaveBeenCalledWith({
       albumId: "album-1",
       chat_attachment_ids: ["p1", "p2", "p3", "p4"],
-      limit_to_channel_id: null,
+      limited_to_channel_id: null,
     });
     expect(onMade).toHaveBeenCalledWith({
       id: "album-1",
@@ -251,7 +251,7 @@ describe("useMakeAlbumForm", () => {
     expect(api.add).toHaveBeenCalledWith({
       albumId: "album-1",
       chat_attachment_ids: ["p1", "p2", "p3", "p4"],
-      limit_to_channel_id: "c1",
+      limited_to_channel_id: "c1",
     });
   });
 
@@ -266,7 +266,7 @@ describe("useMakeAlbumForm", () => {
     await press(result);
     await press(result);
     expect(
-      api.add.mock.calls.map(([sent]) => sent.limit_to_channel_id),
+      api.add.mock.calls.map(([sent]) => sent.limited_to_channel_id),
     ).toEqual(["c1", "c1"]);
   });
 
@@ -276,7 +276,7 @@ describe("useMakeAlbumForm", () => {
     type(result, "Spring formal");
     await press(result);
     expect(api.add.mock.calls[0]?.[0]).toMatchObject({
-      limit_to_channel_id: null,
+      limited_to_channel_id: null,
     });
   });
 });

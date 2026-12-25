@@ -7,15 +7,16 @@ import {
   everyAlbumPhoto,
   useAlbumReadTo,
   useDeletePhotoAlbum,
+  useListedAlbum,
   usePhotoAlbum,
   useRemoveAlbumPhoto,
-  useUpdatePhotoAlbum,
   type AlbumPhoto,
   type AlbumRead,
   type PhotoAlbum,
 } from "@repo/hooks";
-import { ALBUM_GRIDS, COVER_MIDDLE, wholeFocus } from "@repo/hooks/album-look";
+import { ALBUM_GRIDS } from "@repo/hooks/album-look";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useChangeCover } from "@repo/hooks/use-change-cover";
 import {
   MESSAGE_WORDS,
   OFFLINE_WORD,
@@ -26,9 +27,19 @@ import {
   removeAlbumPhotoConfirm,
   type PhotosWrite,
 } from "@repo/validation";
+import { useHoldSwipeBack } from "@/lib/back-target";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import {
+  color,
+  coverShade,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
+import { useAndroidBack } from "../ui/android-back";
 import type { BarAsks } from "../ui/bar-asks";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { EmptyPlace } from "../ui/empty-place";
@@ -48,18 +59,11 @@ import {
   type ConfirmAsk,
 } from "./album-dialogs";
 import { AlbumGrid, type AlbumGridHandle } from "./album-grid";
-import { AlbumLock, AlbumPoster, type CoverInHand } from "./album-poster";
+import { AlbumLock, AlbumPoster } from "./album-poster";
 import { albumPhotoSources, PhotoSquare } from "./photo-square";
 
 /** How many photos before the last one read a member can swipe to, the next are read. */
 const READ_AHEAD = 10;
-
-/**
- * Change cover's two steps: a photo is picked, then dragged into place. A
- * photo's own Make cover starts at the second.
- */
-type CoverStep =
-  { step: "pick" } | ({ step: "place"; picked: boolean } & CoverInHand);
 
 /** "Photo 3 of 21": a photo's name to a screen reader, the same words as web's. */
 function photoName(index: number, total: number): string {
@@ -79,11 +83,10 @@ function photoName(index: number, total: number): string {
  * the album's maker or an `albums:manage` holder (`can_edit`) Rename, Change
  * cover and Delete album, red, last and confirmed. A photo's long press
  * holds Copy Image (#8634) and Save to Photos, and for `can_edit` Make cover
- * and Remove from album (confirmed, saying whether it stays in chat). Change
- * cover is a pick, as Google Photos' "Set album cover" is, and then the photo
- * is dragged to the part of it to hold in view; the bar's Cancel is a step
- * back, and Make cover keeps it. Offline, the edits stay in the menus and say
- * why they can't be done.
+ * and Remove from album (confirmed, saying whether it stays in chat). While
+ * the cover is changed (`useChangeCover`) the bar's Cancel and the phone's own
+ * back are a step back. Offline, the edits stay in the menus and say why they
+ * can't be done.
  *
  * Photos' New album pushes here with `add=1`: the album opens into Add
  * photos once, and the mark is cleared, so coming back doesn't open it
@@ -101,6 +104,7 @@ export function AlbumScreen({
   // Only a 404 means the album is gone. A 403 is a failure like any other,
   // in its own words: saying "deleted" would be false.
   const gone = query.isError && statusOf(query.error) === 404;
+  const listed = useListedAlbum(albumId);
 
   if (query.data && !gone) {
     return (
@@ -113,7 +117,9 @@ export function AlbumScreen({
       bar={{ backTo: PHOTOS_COPY.title }}
       refreshable
       bleed={!failed}
-      header={failed ? <Header /> : undefined}
+      header={
+        failed ? <Header title={gone ? undefined : listed?.title} /> : undefined
+      }
     >
       {gone ? (
         <EmptyLine line={PHOTOS_COPY.albumGone} />
@@ -141,7 +147,6 @@ function AlbumPage({
   addOnArrival: boolean;
 }) {
   const router = useRouter();
-  const update = useUpdatePhotoAlbum();
   const removePhoto = useRemoveAlbumPhoto();
   const deleteAlbum = useDeletePhotoAlbum();
   const { writeBlockedReason } = useConnection();
@@ -149,7 +154,6 @@ function AlbumPage({
   const [adding, setAdding] = useState(false);
   const [asking, setAsking] = useState<AlbumTitleAsk | null>(null);
   const [confirming, setConfirming] = useState<ConfirmAsk | null>(null);
-  const [cover, setCover] = useState<CoverStep | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   // The photo a write is running on, dimmed in place.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
@@ -188,44 +192,23 @@ function AlbumPage({
     });
   };
 
-  // Where the page was before a cover came up at its top, for Back.
   const scroller = useRef<ScrollView | null>(null);
   const grid = useRef<AlbumGridHandle | null>(null);
   const scrolledTo = useRef(0);
-  const pickedFrom = useRef(0);
 
-  function placeCover(photo: AlbumPhoto, picked: boolean) {
-    pickedFrom.current = scrolledTo.current;
-    scroller.current?.scrollTo({ y: 0, animated: false });
-    setCover({
-      step: "place",
-      picked,
-      photo,
-      // The cover there is starts where it is held.
-      focus:
-        (photo.id === album.cover_photo_id ? album.cover_focus : null) ??
-        COVER_MIDDLE,
-    });
-  }
-
-  function stepBack() {
-    if (cover?.step !== "place") return setCover(null);
-    setCover(cover.picked ? { step: "pick" } : null);
-    scroller.current?.scrollTo({ y: pickedFrom.current, animated: false });
-  }
-
-  async function makeCover({ photo, focus }: CoverInHand) {
-    try {
-      await update.mutateAsync({
-        id: album.id,
-        cover_photo_id: photo.id,
-        cover_focus: wholeFocus(focus),
-      });
-      setCover(null);
-    } catch (error) {
-      failed("cover", error);
-    }
-  }
+  const cover = useChangeCover({
+    album,
+    scroll: {
+      at: () => scrolledTo.current,
+      to: (y) => scroller.current?.scrollTo({ y, animated: false }),
+    },
+    onFailed: (error) => failed("cover", error),
+  });
+  const { step, placing } = cover;
+  // The phone's own back is the bar's: the page it would pop holds the cover
+  // in hand. The swipe from the edge would take a cover dragged sideways.
+  useAndroidBack(step ? cover.back : undefined);
+  useHoldSwipeBack(step !== null);
 
   async function saveAll() {
     try {
@@ -301,7 +284,7 @@ function AlbumPage({
                 edit({
                   label: PHOTOS_COPY.changeCover,
                   icon: "addPhoto",
-                  onSelect: () => setCover({ step: "pick" }),
+                  onSelect: cover.pick,
                 }),
               ]
             : []),
@@ -317,7 +300,7 @@ function AlbumPage({
   ];
 
   const photoEntries = (photo: AlbumPhoto): MenuEntry[] => {
-    if (cover) return [];
+    if (step) return [];
     const keep: MenuEntry[] = [
       {
         label: PHOTOS_COPY.copyImage,
@@ -343,7 +326,7 @@ function AlbumPage({
             edit({
               label: PHOTOS_COPY.makeCover,
               icon: "addPhoto",
-              onSelect: () => placeCover(photo, false),
+              onSelect: () => cover.place(photo),
             }),
           ]),
       "separator",
@@ -357,17 +340,17 @@ function AlbumPage({
   };
 
   let bar: BarAsks = { backTo: PHOTOS_COPY.title };
-  if (cover?.step === "pick") {
-    bar = { onBack: stepBack, fact: { title: PHOTOS_COPY.pickCover } };
-  } else if (cover) {
+  if (step === "pick") {
+    bar = { onBack: cover.back, fact: { title: PHOTOS_COPY.pickCover } };
+  } else if (placing) {
     bar = {
-      onCancel: stepBack,
+      onCancel: cover.back,
       main: {
         label: PHOTOS_COPY.makeCover,
         symbol: "addPhoto",
         unmet: writeBlockedReason ? OFFLINE_WORD : null,
-        pending: update.isPending,
-        onPress: () => void makeCover(cover),
+        pending: cover.saving,
+        onPress: () => void cover.save(),
       },
     };
   } else if (count > 0) {
@@ -383,7 +366,6 @@ function AlbumPage({
     };
   }
 
-  const placing = cover?.step === "place" ? cover : null;
   return (
     <Screen
       refreshable
@@ -411,13 +393,9 @@ function AlbumPage({
         <>
           <AlbumPoster
             album={album}
-            more={cover ? [] : more}
+            more={step ? [] : more}
             inHand={placing}
-            onMoved={(focus) =>
-              setCover((now) =>
-                now?.step === "place" ? { ...now, focus } : now,
-              )
-            }
+            onMoved={cover.move}
           />
           <View
             pointerEvents={placing ? "none" : "auto"}
@@ -439,7 +417,7 @@ function AlbumPage({
                     label={name}
                     head={<Text style={styles.head}>{name}</Text>}
                     onPress={() =>
-                      cover ? placeCover(photo, true) : setViewing(photo.id)
+                      step ? cover.place(photo) : setViewing(photo.id)
                     }
                     style={busyPhoto === photo.id && styles.busy}
                   >
@@ -539,6 +517,7 @@ function AlbumSkeleton() {
   return (
     <Skeleton label={PHOTOS_COPY.loadingAlbum}>
       <Poster
+        shade={coverShade.poster}
         over={
           <View style={styles.name}>
             <SkeletonWords size="pageName" width="medium" />

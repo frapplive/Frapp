@@ -246,7 +246,7 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
     expect(ids).toEqual([ATTACHMENT_B]);
   });
 
-  it('addPhotos passes the chapter, the photos in order and the limit, and hands back what came of it', async () => {
+  it('addPhotos passes the chapter, the photos in order and what the member was told, and hands back what came of it', async () => {
     build({ add_photo_album_photos: { data: 'changed' } });
     const photos = [
       {
@@ -263,7 +263,8 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       harness.expectTenantScoped(CHAPTER_B, () =>
         repo.addPhotos(CHAPTER_B, ALBUM_B, USER_SHARED, photos, {
           max: 500,
-          limitToChannelId: CHANNEL_B,
+          lockedChannelId: CHANNEL_B,
+          toldChannelId: null,
         }),
       ),
     ).resolves.toBe('changed');
@@ -273,7 +274,9 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       p_user_id: USER_SHARED,
       p_photos: photos,
       p_max: 500,
-      p_limit_to_channel_id: CHANNEL_B,
+      p_locked_channel_id: CHANNEL_B,
+      p_told: true,
+      p_told_channel_id: null,
     });
   });
 
@@ -284,7 +287,7 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
         ALBUM_B,
         USER_SHARED,
         [{ chat_attachment_id: ATTACHMENT_B }],
-        { max: 500, limitToChannelId: null },
+        { max: 500, lockedChannelId: null, toldChannelId: undefined },
       );
 
     build({
@@ -293,6 +296,8 @@ describe('SupabasePhotoAlbumRepository — tenant scope', () => {
       },
     });
     await expect(add()).resolves.toBe('duplicate');
+    // An app that said nothing of who sees the album isn't held to it.
+    expect(harness.rpcCalls.at(-1)!.args).toMatchObject({ p_told: false });
 
     build({
       add_photo_album_photos: { error: { code: '57014', message: 'timeout' } },

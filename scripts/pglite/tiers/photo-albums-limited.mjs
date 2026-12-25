@@ -35,11 +35,11 @@ console.log(
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const add = async (album, photos, limitTo = null) =>
+  const add = async (album, photos, locked = null) =>
     (
       await db.query(
         `select add_photo_album_photos($1, $2, $3, $4::jsonb, 500, $5) as outcome`,
-        [CH, album, U1, JSON.stringify(photos), limitTo],
+        [CH, album, U1, JSON.stringify(photos), locked],
       )
     ).rows[0].outcome;
   // The album as a reader of `readable` finds it: its row in the list (null

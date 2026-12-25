@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { ALBUM_FIRST_PAGE, ALBUM_NEXT_PAGE } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_LIST_KEY } from "./channel-list-key";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
   albumAfterEdit,
@@ -100,6 +101,7 @@ const listed = (over: Partial<PhotoAlbumSummary> = {}): PhotoAlbumSummary => ({
   cover: photo("p1"),
   cover_photo_id: "p1",
   cover_focus: { x: 50, y: 20 },
+  cover_first: true,
   limited_to: null,
   created_by: "u1",
   can_edit: true,
@@ -460,12 +462,12 @@ describe("a write to an album read a page at a time", () => {
       result.current.mutateAsync({
         albumId: "album-1",
         chat_attachment_ids: ["p7"],
-        limit_to_channel_id: "c1",
+        limited_to_channel_id: "c1",
       }),
     );
     expect(POST).toHaveBeenCalledWith("/v1/albums/{id}/photos", {
       params: { path: { id: "album-1" } },
-      body: { chat_attachment_ids: ["p7"], limit_to_channel_id: "c1" },
+      body: { chat_attachment_ids: ["p7"], limited_to_channel_id: "c1" },
     });
     expect(cached()).toEqual({ pages: [answered], pageParams: [null] });
   });
@@ -518,10 +520,11 @@ describe("a write to an album read a page at a time", () => {
   );
 
   it("reads who sees the album and the channels again when an add meets a change to them", async () => {
-    const channels = ["photo-albums", "ch-1", "channels"];
-    queryClient.setQueryData(channels, []);
+    // The channels photos are picked from, and the list chat reads.
+    const lists = [["photo-albums", "ch-1", "channels"], CHANNEL_LIST_KEY];
+    for (const key of lists) queryClient.setQueryData(key, []);
     const channelsAgain = () =>
-      queryClient.getQueryState(channels)?.isInvalidated;
+      lists.map((key) => queryClient.getQueryState(key)?.isInvalidated);
     const add = async (statusCode: number) => {
       const { result } = renderHook(() => useAddAlbumPhotos(), {
         wrapper: wrapperFor({
@@ -535,9 +538,9 @@ describe("a write to an album read a page at a time", () => {
       );
     };
     await add(500);
-    expect([readAgain(), channelsAgain()]).toEqual([false, false]);
+    expect([readAgain(), channelsAgain()]).toEqual([false, [false, false]]);
     await add(409);
-    expect([readAgain(), channelsAgain()]).toEqual([true, true]);
+    expect([readAgain(), channelsAgain()]).toEqual([true, [true, true]]);
     // What was read stays on screen while it is.
     expect(ids(wholeAlbum(cached()!))).toHaveLength(6);
   });

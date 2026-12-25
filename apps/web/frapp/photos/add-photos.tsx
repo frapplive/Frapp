@@ -11,7 +11,6 @@ import {
   useAlbumSourceChannels,
   useChannelPhotos,
   usePhotoAlbum,
-  type AlbumSourceChannel,
   type ChannelPhoto,
 } from "@repo/hooks";
 import { albumAudience } from "@repo/hooks/album-audience";
@@ -105,19 +104,23 @@ export function AddPhotosPane({
   const [source, setSource] = useState<Source>("upload");
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   // Each picked channel photo, with the channel it was picked from.
-  const [picks, setPicks] = useState<ReadonlyMap<string, AlbumSourceChannel>>(
+  const [picks, setPicks] = useState<ReadonlyMap<string, string>>(
     () => new Map(),
   );
-  const [channel, setChannel] = useState<AlbumSourceChannel | null>(null);
+  const [channelId, setChannelId] = useState<string | null>(null);
+  const channels = useAlbumSourceChannels({
+    enabled: source === "channel" || picks.size > 0,
+  });
   const [failure, setFailure] = useState<ActionFailure | null>(null);
   const adder = useAddToAlbum();
   const count = uploads.length + picks.size;
   const busy = adder.pending;
   const audience = albumAudience({
     album: usePhotoAlbum(albumId).data,
+    channels: channels.data,
     picks: [...picks.values()],
     uploads: uploads.length,
-    showing: source === "channel" ? channel : null,
+    showing: source === "channel" ? channelId : null,
   });
 
   // Each local URL is let go when its photo is, and all of them on close.
@@ -176,7 +179,7 @@ export function AddPhotosPane({
     );
   }
 
-  function togglePick(photo: ChannelPhoto, from: AlbumSourceChannel) {
+  function togglePick(photo: ChannelPhoto, from: string) {
     if (busy) return;
     setFailure(null);
     if (!picks.has(photo.attachment_id) && count >= ALBUM_ADD_MAX) {
@@ -200,7 +203,7 @@ export function AddPhotosPane({
         albumId,
         uploads,
         chatAttachmentIds: [...picks.keys()],
-        limitToChannelId: audience?.limitToChannelId ?? null,
+        limitedToChannelId: audience.limitedToChannelId,
       });
       onDone();
     } catch (error) {
@@ -265,7 +268,9 @@ export function AddPhotosPane({
         >
           {source === "upload" ? (
             <div className="fr:flex fr:flex-col fr:gap-3">
-              {audience ? <AudienceLine>{audience.line}</AudienceLine> : null}
+              {audience.line ? (
+                <AudienceLine>{audience.line}</AudienceLine>
+              ) : null}
               <UploadPicks
                 uploads={uploads}
                 onFiles={addFiles}
@@ -275,11 +280,12 @@ export function AddPhotosPane({
             </div>
           ) : (
             <ChannelPicks
-              channel={channel}
-              onChannel={setChannel}
+              channels={channels}
+              channelId={channelId}
+              onChannel={setChannelId}
               picks={picks}
               onToggle={togglePick}
-              audience={audience?.line ?? null}
+              audience={audience.line}
             />
           )}
         </div>
@@ -347,20 +353,21 @@ function UploadPicks({
 
 /** Channel: the channel, then its photos to press, a page at a time. */
 function ChannelPicks({
-  channel,
+  channels,
+  channelId,
   onChannel,
   picks,
   onToggle,
   audience,
 }: {
-  channel: AlbumSourceChannel | null;
-  onChannel: (channel: AlbumSourceChannel) => void;
-  picks: ReadonlyMap<string, AlbumSourceChannel>;
-  onToggle: (photo: ChannelPhoto, from: AlbumSourceChannel) => void;
+  channels: ReturnType<typeof useAlbumSourceChannels>;
+  channelId: string | null;
+  onChannel: (channelId: string) => void;
+  picks: ReadonlyMap<string, string>;
+  onToggle: (photo: ChannelPhoto, from: string) => void;
   /** Who will see what is picked from a locked channel. */
   audience: string | null;
 }) {
-  const channels = useAlbumSourceChannels();
   if (channels.isError && !channels.data) {
     return <EmptyLine>{describeLoadFailure(channels.error)}</EmptyLine>;
   }
@@ -374,6 +381,7 @@ function ChannelPicks({
   const listed = channels.data;
   if (listed.length === 0)
     return <EmptyLine>{PHOTOS_COPY.noChannels}</EmptyLine>;
+  const channel = listed.find((each) => each.id === channelId);
   const options = [...listed]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((each) => {
@@ -397,9 +405,7 @@ function ChannelPicks({
           placeholder={PHOTOS_COPY.pickChannel}
           options={options}
           value={channel?.id ?? null}
-          onChange={(id) =>
-            onChannel(listed.find((each) => each.id === id) ?? listed[0]!)
-          }
+          onChange={onChannel}
         />
         {audience ? (
           <AudienceLine lock={!channel?.locked}>{audience}</AudienceLine>
@@ -410,7 +416,7 @@ function ChannelPicks({
           key={channel.id}
           channelId={channel.id}
           picks={picks}
-          onToggle={(photo) => onToggle(photo, channel)}
+          onToggle={(photo) => onToggle(photo, channel.id)}
         />
       ) : null}
     </div>
@@ -423,7 +429,7 @@ function ChannelPhotoGrid({
   onToggle,
 }: {
   channelId: string;
-  picks: ReadonlyMap<string, AlbumSourceChannel>;
+  picks: ReadonlyMap<string, string>;
   onToggle: (photo: ChannelPhoto) => void;
 }) {
   const photosQuery = useChannelPhotos(channelId);

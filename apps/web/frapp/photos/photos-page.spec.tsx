@@ -37,17 +37,17 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  usePhotoAlbums: (options?: { enabled?: boolean }) =>
-    options?.enabled === false
-      ? { data: undefined, isPending: true, isError: false, error: null }
-      : {
-          ...state.albums,
-          isFetching: false,
-          fetchStatus: "idle",
-          refetch: state.refetch,
-        },
+// Where the album reads live, so the shared Change cover gets these too.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  usePhotoAlbums: ({ enabled = true }: { enabled?: boolean } = {}) => ({
+    ...state.albums,
+    ...(enabled ? null : { data: undefined, isPending: true }),
+    isFetching: false,
+    fetchStatus: "idle",
+    refetch: state.refetch,
+  }),
+  useListedAlbum: () => undefined,
   useDeletePhotoAlbum: () => ({ mutateAsync: state.deleteAlbum }),
   useCreatePhotoAlbum: () => ({ mutateAsync: state.create, isPending: false }),
   useUpdatePhotoAlbum: () => ({ mutateAsync: state.update, isPending: false }),
@@ -59,6 +59,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isFetchingNextPage: false,
     fetchNextPage: vi.fn(),
   }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: () => ({
     nameFor: () => null,
     avatarFor: () => null,

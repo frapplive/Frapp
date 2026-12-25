@@ -20,16 +20,22 @@ import { albumPhoto, openedAlbum } from "@/tests/photo-albums";
  */
 const state = vi.hoisted(() => ({
   read: {} as Record<string, unknown>,
+  listed: undefined as { title: string } | undefined,
   update: vi.fn(),
   remove: vi.fn(),
   said: vi.fn(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// Where the album reads live, so the shared Change cover gets these too.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
   usePhotoAlbum: () => state.read,
+  useListedAlbum: () => state.listed,
   useUpdatePhotoAlbum: () => ({ mutateAsync: state.update, isPending: false }),
   useRemoveAlbumPhoto: () => ({ mutateAsync: state.remove }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => `Member ${id}`,
     avatarFor: () => null,
@@ -48,6 +54,20 @@ import { AlbumPane } from "./album-pane";
 const WIDE = 800;
 const onGone = vi.fn();
 
+const pane = (props: { onClose?: () => void } = {}) => (
+  <Pane>
+    <AlbumPane
+      albumId="a"
+      back={{ to: "Photos", onBack: vi.fn() }}
+      onAdd={vi.fn()}
+      onRename={vi.fn()}
+      onDelete={vi.fn()}
+      onGone={onGone}
+      {...props}
+    />
+  </Pane>
+);
+
 function open(
   extra: Partial<PhotoAlbum> = {},
   props: { onClose?: () => void } = {},
@@ -57,19 +77,7 @@ function open(
     data: openedAlbum({ can_edit: true, ...extra }),
   };
   onGone.mockReset();
-  return render(
-    <Pane>
-      <AlbumPane
-        albumId="a"
-        back={{ to: "Photos", onBack: vi.fn() }}
-        onAdd={vi.fn()}
-        onRename={vi.fn()}
-        onDelete={vi.fn()}
-        onGone={onGone}
-        {...props}
-      />
-    </Pane>,
-  );
+  return render(pane(props));
 }
 
 const button = (name: string) => screen.getByRole("button", { name });
@@ -101,6 +109,7 @@ beforeEach(() => {
   state.update.mockReset().mockResolvedValue({});
   state.remove.mockReset().mockResolvedValue({});
   state.said.mockReset();
+  state.listed = undefined;
   state.read = {
     isPending: false,
     isError: false,
@@ -229,6 +238,42 @@ describe("an album's cover and the words on it", () => {
   });
 });
 
+describe("an album not read yet", () => {
+  it("holds its cover's place, with its name and its photos under it, so nothing moves when it is read", () => {
+    Object.assign(state.read, { isPending: true, data: undefined });
+    render(pane());
+    const loading = screen.getByRole("status", {
+      name: PHOTOS_COPY.loadingAlbum,
+    });
+    expect(loading).toHaveAttribute("aria-busy", "true");
+    expect(document.querySelector(".fr\\:h-album-cover")).not.toBeNull();
+    cleanup();
+    // The cover's own place, once it is read.
+    Object.assign(state.read, { isPending: false });
+    open();
+    expect(document.querySelector(".fr\\:h-album-cover")).not.toBeNull();
+  });
+
+  it("keeps the name Photos listed when it can't be read, and not when it is gone", () => {
+    state.listed = { title: "Spring formal" };
+    Object.assign(state.read, {
+      isError: true,
+      error: { statusCode: 500 },
+      data: undefined,
+    });
+    render(pane());
+    expect(
+      screen.getByRole("heading", { name: "Spring formal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(PHOTOS_COPY.albumLoadFailed)).toBeInTheDocument();
+    cleanup();
+    Object.assign(state.read, { error: { statusCode: 404 } });
+    render(pane());
+    expect(screen.queryByText("Spring formal")).toBeNull();
+    expect(screen.getByText(PHOTOS_COPY.albumGone)).toBeInTheDocument();
+  });
+});
+
 describe("an album read a page at a time", () => {
   const failed = new TypeError("Failed to fetch");
   const half = { photo_count: 2432, next_after: "more" };
@@ -277,6 +322,26 @@ describe("an album read a page at a time", () => {
     expect(document.querySelector("img")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Photo \d/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Add photos" })).toBeNull();
+  });
+
+  it("keeps the photo that is open when one posted since moves it down", async () => {
+    const view = open({
+      photos: ["p1", "p2", "p3"].map((id) => albumPhoto(id)),
+    });
+    await press("Photo 2 of 3");
+    const viewer = () => screen.getByRole("dialog", { name: "Spring formal" });
+    const shown = () => within(viewer()).getByRole("img").getAttribute("src");
+    const before = shown();
+    expect(within(viewer()).getByText("2 of 3")).toBeInTheDocument();
+    state.read = {
+      ...state.read,
+      data: openedAlbum({
+        photos: ["new", "p1", "p2", "p3"].map((id) => albumPhoto(id)),
+      }),
+    };
+    view.rerender(pane());
+    expect(shown()).toBe(before);
+    expect(within(viewer()).getByText("3 of 4")).toBeInTheDocument();
   });
 
   it("opens a photo among all of them", async () => {

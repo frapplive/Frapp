@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   pending: false,
   album: undefined as unknown,
+  /** The channels that are locked. */
+  locked: ["c9"],
   channelPhotos: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
@@ -25,10 +27,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAlbumSourceChannels: () => ({
     data: [
-      { id: "c2", name: "pictures", locked: false },
-      { id: "c1", name: "general", locked: false },
-      { id: "c9", name: "exec", locked: true },
-    ],
+      { id: "c2", name: "pictures" },
+      { id: "c1", name: "general" },
+      { id: "c9", name: "exec" },
+    ].map((each) => ({ ...each, locked: state.locked.includes(each.id) })),
     isError: false,
   }),
   usePhotoAlbum: () => ({ data: state.album }),
@@ -59,21 +61,21 @@ const channelPhoto = (id: string) => ({
 const onDone = vi.fn();
 const onBack = vi.fn();
 
-function draw() {
-  return render(
-    <AddPhotosPane
-      albumId="a"
-      albumTitle="Spring formal"
-      onBack={onBack}
-      onDone={onDone}
-    />,
-  );
-}
+const pane = () => (
+  <AddPhotosPane
+    albumId="a"
+    albumTitle="Spring formal"
+    onBack={onBack}
+    onDone={onDone}
+  />
+);
+const draw = () => render(pane());
 
 beforeEach(() => {
   state.run.mockReset().mockResolvedValue({});
   state.pending = false;
   state.album = openedAlbum();
+  state.locked = ["c9"];
   state.channelPhotos = [channelPhoto("x1"), channelPhoto("x2")];
   state.hasNextPage = false;
   state.fetchNextPage.mockReset();
@@ -276,7 +278,7 @@ describe("who will see photos from a locked channel", () => {
     await userEvent.click(screen.getByRole("button", { name: label }));
     return state.run.mock.lastCall?.[0] as {
       chatAttachmentIds: string[];
-      limitToChannelId: string | null;
+      limitedToChannelId: string | null;
     };
   };
 
@@ -289,7 +291,7 @@ describe("who will see photos from a locked channel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 2" }));
     expect(await add("Add 1 photo")).toMatchObject({
       chatAttachmentIds: ["x1"],
-      limitToChannelId: "c9",
+      limitedToChannelId: "c9",
     });
   });
 
@@ -306,7 +308,9 @@ describe("who will see photos from a locked channel", () => {
     await userEvent.upload(screen.getByTestId("album-upload-input"), [
       jpeg("one.jpg"),
     ]);
-    expect(await add("Add 2 photos")).toMatchObject({ limitToChannelId: "c9" });
+    expect(await add("Add 2 photos")).toMatchObject({
+      limitedToChannelId: "c9",
+    });
   });
 
   it("says the photos alone stay with the channel in an album more people see, and sends no limit", async () => {
@@ -322,7 +326,7 @@ describe("who will see photos from a locked channel", () => {
     expect(audience()).toBe("Only people in exec will see its photos.");
     expect(await add("Add 2 photos")).toMatchObject({
       chatAttachmentIds: ["x1", "x2"],
-      limitToChannelId: null,
+      limitedToChannelId: null,
     });
   });
 
@@ -331,12 +335,39 @@ describe("who will see photos from a locked channel", () => {
     const first = draw();
     await pickChannelPhoto("Photo 1 of 2");
     expect(audience()).toBeNull();
-    expect(await add("Add 1 photo")).toMatchObject({ limitToChannelId: null });
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: null,
+    });
     first.unmount();
     state.album = openedAlbum({ limited_to: { id: "c9", name: "exec" } });
     draw();
     await pickChannelPhoto("Photo 1 of 2", "exec");
     expect(audience()).toBeNull();
+  });
+
+  it("sends an album's own lock with photos of the member's own, so one limited since is refused", async () => {
+    state.album = openedAlbum({ limited_to: { id: "c9", name: "exec" } });
+    draw();
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    expect(audience()).toBeNull();
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: "c9",
+    });
+  });
+
+  it("goes by a channel locked since its photos were picked", async () => {
+    state.album = empty();
+    const view = draw();
+    await pickChannelPhoto("Photo 1 of 2");
+    expect(audience()).toBeNull();
+    state.locked = ["c2", "c9"];
+    view.rerender(pane());
+    expect(audience()).toBe("Only people in pictures will see this album.");
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: "c2",
+    });
   });
 
   it("takes the line down with the last pick from it", async () => {

@@ -95,7 +95,7 @@ export class ChatChannelListService {
     return views.map((view) => ({
       ...view,
       hidden: hidden.has(view.id),
-      photo_album_id: albums.get(view.id) ?? null,
+      ...(albums && { photo_album_id: albums.get(view.id) ?? null }),
     }));
   }
 
@@ -144,10 +144,13 @@ export class ChatChannelListService {
 
   /**
    * The album each of the chapter's channels keeps, by channel. An album's
-   * readers are its channel's, so a row the caller sees may name it. None when
-   * the lookup fails: a menu row short is better than no channel list.
+   * readers are its channel's, so a row the caller sees may name it. `null`
+   * when the lookup fails: a menu row short is better than no channel list,
+   * and "keeps none" would offer to make an album the channel already has.
    */
-  private async findAlbumIds(chapterId: string): Promise<Map<string, string>> {
+  private async findAlbumIds(
+    chapterId: string,
+  ): Promise<Map<string, string> | null> {
     try {
       const albums = await this.photoAlbumRepo.findChannelAlbumIds(chapterId);
       return new Map(albums.map((album) => [album.channel_id, album.id]));
@@ -158,7 +161,7 @@ export class ChatChannelListService {
         message: `Could not read the channels' photo albums for chapter ${chapterId}; listing the channels without them`,
         error,
       });
-      return new Map();
+      return null;
     }
   }
 

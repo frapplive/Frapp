@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 const h = vi.hoisted(() => ({
   albums: undefined as unknown,
+  listed: undefined as unknown,
   albumsError: null as unknown,
   album: undefined as unknown,
   albumError: null as unknown,
@@ -71,30 +72,32 @@ const mutation = (mutateAsync: (input: never) => Promise<unknown>) => ({
   isPending: false,
 });
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChapterAccent: () => null,
-  useCurrentChapter: () => ({ data: { name: "Northfield", kind: "chapter" } }),
-  useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
-  usePhotoAlbums: (options?: { enabled?: boolean }) =>
-    options?.enabled === false
-      ? query(undefined)
-      : query(h.albums, h.albumsError),
+// Where the album reads live, so the shared Change cover gets these too.
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  usePhotoAlbums: () => query(h.albums, h.albumsError),
+  useListedAlbum: () => h.listed,
   usePhotoAlbum: () => ({
     ...query(h.album, h.albumError),
     hasNextPage: h.hasMore,
     isFetchingNextPage: false,
     fetchNextPage: h.readMore,
   }),
+  useCreatePhotoAlbum: () => mutation(h.create),
+  useUpdatePhotoAlbum: () => mutation(h.update),
+  useDeletePhotoAlbum: () => mutation(h.deleteAlbum),
+  useRemoveAlbumPhoto: () => mutation(h.removePhoto),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: { name: "Northfield", kind: "chapter" } }),
+  useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useCreatePhotoAlbum: () => mutation(h.create),
-  useUpdatePhotoAlbum: () => mutation(h.update),
-  useDeletePhotoAlbum: () => mutation(h.deleteAlbum),
-  useRemoveAlbumPhoto: () => mutation(h.removePhoto),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({
@@ -124,6 +127,7 @@ vi.mock("@/frapp/photos/add-photos-sheet", () => ({
 }));
 
 import { useRouter } from "expo-router";
+import { NavigationContext } from "expo-router/react-navigation";
 import { albumFromList } from "@repo/hooks";
 import {
   CONTROL_WORDS,
@@ -140,6 +144,8 @@ import { PhotosScreen } from "@/frapp/photos/photos-screen";
 import { Face } from "@/frapp/ui/face";
 import { Poster } from "@/frapp/ui/poster";
 import { FrappUi } from "@/frapp/ui/provider";
+import { androidBack } from "@/test/android-back";
+import { fakeScreen } from "@/test/fake-screen";
 import { flatStyle } from "@/test/flat-style";
 import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
@@ -162,6 +168,7 @@ const summary = (over: Record<string, unknown> = {}) => ({
   cover: image,
   cover_photo_id: "p-1",
   cover_focus: null,
+  cover_first: true,
   limited_to: null,
   created_by: "u-me",
   can_edit: false,
@@ -200,6 +207,7 @@ const emptyAlbum = (over: Record<string, unknown> = {}) =>
     photos: [],
     cover: null,
     cover_photo_id: null,
+    cover_first: false,
     can_limit: true,
     first_posted_at: null,
     last_posted_at: null,
@@ -262,6 +270,7 @@ beforeEach(() => {
   h.albumsError = null;
   h.album = album();
   h.albumError = null;
+  h.listed = undefined;
   h.hasMore = false;
   h.offline = null;
   h.saveAvailable = true;
@@ -643,11 +652,13 @@ describe("An album on the phone", () => {
     expect(text()).not.toContain(PHOTOS_COPY.albumGone);
   });
 
-  it("says another failure in its own words, never that the album isn't available", async () => {
+  it("says another failure in its own words under the album's name, never that the album isn't available", async () => {
     h.album = undefined;
+    h.listed = summary();
     h.albumError = { statusCode: 500 };
     await drawAlbum();
     expect(text()).toContain(PHOTOS_COPY.albumLoadFailed);
+    expect(text()).toContain("Spring formal");
     expect(text()).not.toContain(PHOTOS_COPY.albumGone);
   });
 
@@ -957,6 +968,31 @@ describe("Change cover on the phone", () => {
     expect(find(/^More for/)).not.toHaveLength(0);
     expect(router().back).not.toHaveBeenCalled();
     expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it("goes back a step with the phone's own back too, and holds the swipe from its edge", async () => {
+    const phone = androidBack();
+    const setOptions = vi.fn();
+    h.album = album({ can_edit: true });
+    await draw(
+      <NavigationContext
+        value={{ ...fakeScreen().navigation, setOptions } as never}
+      >
+        <AlbumScreen albumId="a-formal" addOnArrival={false} />
+      </NavigationContext>,
+    );
+    // Nothing in hand yet: the press and the swipe pop the page.
+    expect(phone.press()).toBe(false);
+    expect(setOptions).not.toHaveBeenCalled();
+    await startPicking();
+    await press("Photo 3 of 3");
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+    expect(phone.press()).toBe(true);
+    expect(text()).toContain(PHOTOS_COPY.pickCover);
+    expect(phone.press()).toBe(true);
+    expect(text()).not.toContain(PHOTOS_COPY.pickCover);
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
+    expect(phone.press()).toBe(false);
   });
 
   it("makes the picked photo the cover, held in its middle until it is moved", async () => {

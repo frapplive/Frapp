@@ -69,13 +69,13 @@ describe('AlbumPageQueryDto', () => {
 /** `POST /v1/albums/:id/photos`: the channel the maker was told would see it. */
 describe('AddAlbumPhotosDto', () => {
   it('takes no channel, or one by its id', async () => {
-    const errors = (limit_to_channel_id: unknown) =>
-      refused(AddAlbumPhotosDto, { limit_to_channel_id });
+    const errors = (limited_to_channel_id: unknown) =>
+      refused(AddAlbumPhotosDto, { limited_to_channel_id });
 
     expect(await errors(undefined)).toEqual([]);
     expect(await errors(null)).toEqual([]);
     expect(await errors('0a000000-0000-4000-8000-000000000001')).toEqual([]);
-    expect(await errors('officers')).toEqual(['limit_to_channel_id']);
-    expect(await errors('')).toEqual(['limit_to_channel_id']);
+    expect(await errors('officers')).toEqual(['limited_to_channel_id']);
+    expect(await errors('')).toEqual(['limited_to_channel_id']);
   });
 });

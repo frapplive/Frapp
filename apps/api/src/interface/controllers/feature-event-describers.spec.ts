@@ -736,7 +736,7 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       [
         "a new album's first photos, from a locked channel",
         {
-          body: { chat_attachment_ids: ['c'], limit_to_channel_id: 'chan' },
+          body: { chat_attachment_ids: ['c'], limited_to_channel_id: 'chan' },
         },
         { upload_count: 0, chat_count: 1, limited: true },
       ],

@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -188,7 +193,7 @@ describe("Add photos on the phone", () => {
         albumId: "a-formal",
         images: [image(1), image(2)],
         chatAttachmentIds: ["att-2"],
-        limitToChannelId: null,
+        limitedToChannelId: null,
       },
       expect.anything(),
     );
@@ -305,6 +310,13 @@ describe("Add photos from a locked channel", () => {
   const audience = () =>
     tree!.root
       .findAllByType(AudienceLine)
+      .filter((line) => !line.props.unsaid)
+      .map((line) => line.props.children as string);
+  /** The line whose room is held for the pick that would bring it. */
+  const heldFor = () =>
+    tree!.root
+      .findAllByType(AudienceLine)
+      .filter((line) => line.props.unsaid)
       .map((line) => line.props.children as string);
   const symbolOf = (name: string) =>
     drawnSymbols(find(name)[0]!).map((symbol) => symbol.name)[0];
@@ -346,7 +358,7 @@ describe("Add photos from a locked channel", () => {
         albumId: "a-formal",
         images: [],
         chatAttachmentIds: ["att-1"],
-        limitToChannelId: "ch-officers",
+        limitedToChannelId: "ch-officers",
       },
       expect.anything(),
     );
@@ -366,7 +378,7 @@ describe("Add photos from a locked channel", () => {
     expect(h.send).toHaveBeenCalledWith(
       expect.objectContaining({
         chatAttachmentIds: ["att-1", "att-7"],
-        limitToChannelId: "ch-officers",
+        limitedToChannelId: "ch-officers",
       }),
       expect.anything(),
     );
@@ -381,7 +393,7 @@ describe("Add photos from a locked channel", () => {
     expect(audience()).toEqual([ALBUM_AUDIENCE_LINES.its("officers")]);
     await add();
     expect(h.send).toHaveBeenCalledWith(
-      expect.objectContaining({ limitToChannelId: null }),
+      expect.objectContaining({ limitedToChannelId: null }),
       expect.anything(),
     );
   });
@@ -398,6 +410,34 @@ describe("Add photos from a locked channel", () => {
     await showChannel("general");
     await pickPhoto(0);
     expect(audience()).toEqual([]);
+  });
+
+  it("sends an album's own lock with photos of the member's own, so one limited since is refused", async () => {
+    h.album = { can_limit: false, limited_to: OFFICERS };
+    await draw();
+    await press(PHOTOS_COPY.upload);
+    expect(audience()).toEqual([]);
+    await add();
+    expect(h.send).toHaveBeenCalledWith(
+      expect.objectContaining({ limitedToChannelId: "ch-officers" }),
+      expect.anything(),
+    );
+  });
+
+  it("holds the line's room before the pick that brings it, unread, so the photos stay where they are", async () => {
+    await draw();
+    await press(PHOTOS_COPY.upload);
+    await showChannel("officers");
+    const line = ALBUM_AUDIENCE_LINES.its("officers");
+    expect(audience()).toEqual([]);
+    expect(heldFor()).toEqual([line]);
+    const [room] = tree!.root.findAllByType(AudienceLine)[0]!
+      .children as ReactTestInstance[];
+    expect(room!.props.accessibilityElementsHidden).toBe(true);
+    expect(room!.props.importantForAccessibility).toBe("no-hide-descendants");
+    await pickPhoto(1);
+    expect(audience()).toEqual([line]);
+    expect(heldFor()).toEqual([]);
   });
 
   it("says the album changed under the add, in the server's words, and keeps the picks", async () => {

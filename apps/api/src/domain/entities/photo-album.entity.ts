@@ -105,6 +105,8 @@ export interface PhotoAlbumSummary {
   cover_thumbhash: string | null;
   /** The cover is one somebody chose, not the first photo. */
   cover_chosen: boolean;
+  /** The cover is the album's first photo, as the album reads. */
+  cover_first: boolean;
   cover_focus_x: number | null;
   cover_focus_y: number | null;
   /** The locked channel whose readers are the album's; `null` when everyone sees it. */

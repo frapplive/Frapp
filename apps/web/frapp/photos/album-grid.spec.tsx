@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { AlbumRead } from "@repo/hooks";
+import type { AlbumPhoto, AlbumRead } from "@repo/hooks";
 import { albumPhotos, openedAlbum } from "@/tests/photo-albums";
 import { AlbumGrid } from "./album-grid";
 
@@ -23,12 +23,20 @@ const RUN = 3 * 138;
 const TALL = 133 * RUN + 138;
 const fetchNextPage = vi.fn();
 const onReadFailed = vi.fn();
+const cell = vi.fn(
+  (photo: AlbumPhoto, index: number, roomClass: string | undefined) => (
+    <li className={roomClass} data-place={index + 1}>
+      {photo.id}
+    </li>
+  ),
+);
 
 beforeEach(() => {
   box.wide = 822;
   box.at = 0;
   fetchNextPage.mockReset().mockResolvedValue({ isFetchNextPageError: false });
   onReadFailed.mockReset();
+  cell.mockClear();
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -87,11 +95,7 @@ function Harness({
         count={count}
         onReadFailed={onReadFailed}
       >
-        {(photo, index, roomClass) => (
-          <li key={photo.id} className={roomClass} data-place={index + 1}>
-            {photo.id}
-          </li>
-        )}
+        {cell}
       </AlbumGrid>
     </div>
   );
@@ -135,6 +139,17 @@ describe("an album's grid", () => {
     scrollTo(TALL - 600);
     expect(drawn().at(-1)).toBe(2000);
     expect(room().below).toBe(0);
+  });
+
+  it("draws only the photos a scroll brings in, and leaves those already there alone", () => {
+    render(<Harness count={2000} read={2000} />);
+    expect(drawn()).toEqual(places(1, 45));
+    cell.mockClear();
+    scrollTo(RUN);
+    expect(drawn()).toEqual(places(1, 60));
+    expect(cell.mock.calls.map(([, index]) => index + 1)).toEqual(
+      places(46, 60),
+    );
   });
 
   it("draws a grey square for each photo not read yet", () => {

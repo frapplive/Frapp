@@ -67,6 +67,15 @@ describe("Poster", () => {
     // The dark reaches further down under a taller status bar.
     expect(stops()[1]![0]).toBeGreaterThan(clear![0]!);
   });
+
+  it("fades as it is told to when more than one line stands on it", () => {
+    draw(<Poster shade={coverShade.poster}>{null}</Poster>);
+    expect(stops()).toEqual([
+      [0, 0.45],
+      [expect.any(Number), 0],
+      ...coverShade.poster.map(({ at, dark }) => [at, dark]),
+    ]);
+  });
 });
 
 describe("PhotoFade", () => {

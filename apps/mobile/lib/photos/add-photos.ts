@@ -127,13 +127,13 @@ async function sendAlbumPhotosUntracked(
     albumId,
     images,
     chatAttachmentIds,
-    limitToChannelId,
+    limitedToChannelId,
   }: {
     albumId: string;
     images: readonly PickedImage[];
     chatAttachmentIds: readonly string[];
-    /** The locked channel the member was told the album becomes, if any. */
-    limitToChannelId: string | null;
+    /** The locked channel whose readers the member was told see the album. */
+    limitedToChannelId: string | null;
   },
   deps: AddPhotosDeps,
 ): Promise<AddPhotosResult> {
@@ -190,8 +190,8 @@ async function sendAlbumPhotosUntracked(
       ...(chatAttachmentIds.length > 0
         ? { chat_attachment_ids: [...chatAttachmentIds] }
         : {}),
-      // Null too: it says the member was told of no limit.
-      limit_to_channel_id: limitToChannelId,
+      // Null too: the member was told of no locked channel.
+      limited_to_channel_id: limitedToChannelId,
     });
   }
   return failed.length === 0

@@ -1,16 +1,23 @@
 import { StyleSheet, Text, View } from "react-native";
 import {
   useMemberDisplayNames,
-  type AlbumPhoto,
   type CoverFocus,
   type PhotoAlbum,
 } from "@repo/hooks";
 import { albumFaces, albumWhen } from "@repo/hooks/album-look";
+import type { CoverInHand } from "@repo/hooks/use-change-cover";
 import { albumLockWord, albumPeopleLabel, moreLabel } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
+import {
+  color,
+  coverShade,
+  opacity,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { emojiText } from "../ui/emoji";
-import { Face } from "../ui/face";
+import { Face, FaceStack } from "../ui/face";
 import { HeaderMenu } from "../ui/header-menu";
 import type { MenuEntry } from "../ui/menu";
 import { Poster } from "../ui/poster";
@@ -19,9 +26,6 @@ import { AlbumImage } from "./photo-square";
 
 /** Faces of who added the photos, before "+32". */
 const FACES_SHOWN = 4;
-
-/** The next cover, while it is dragged into place. */
-export type CoverInHand = { photo: AlbumPhoto; focus: CoverFocus };
 
 /** The lock beside an album only a locked channel's people see. */
 export function AlbumLock({ album }: { album: PhotoAlbum }) {
@@ -55,6 +59,7 @@ export function AlbumPoster({
   const when = albumWhen(album);
   return (
     <Poster
+      shade={coverShade.poster}
       over={
         <View
           pointerEvents={inHand ? "none" : "box-none"}
@@ -116,27 +121,21 @@ function People({ album }: { album: PhotoAlbum }) {
       accessibilityLabel={albumPeopleLabel(album.contributors.count)}
       style={styles.people}
     >
-      <View style={styles.faces}>
+      <FaceStack ringed>
         {ids.map((id) => (
-          <View key={id} style={styles.ring}>
-            <Face
-              size="small"
-              name={names.nameFor(id)}
-              src={names.avatarFor(id)}
-              tint={names.avatarTintFor(id)}
-            />
-          </View>
+          <Face
+            key={id}
+            size="small"
+            name={names.nameFor(id)}
+            src={names.avatarFor(id)}
+            tint={names.avatarTintFor(id)}
+          />
         ))}
-      </View>
+      </FaceStack>
       {more > 0 ? <Text style={styles.when}>{`+${more}`}</Text> : null}
     </View>
   );
 }
-
-/** The ring round a face, in the ground it stands on. */
-const RING = space[0.5];
-/** How far a face goes under the next: its initials stay whole. */
-const OVERLAP = space[1];
 
 const styles = StyleSheet.create({
   words: {
@@ -166,11 +165,4 @@ const styles = StyleSheet.create({
   },
   when: { ...text("label"), color: color.textMuted, flexShrink: 1 },
   people: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
-  faces: { flexDirection: "row", marginLeft: -RING, paddingRight: OVERLAP },
-  ring: {
-    borderWidth: RING,
-    borderRadius: radius.full,
-    borderColor: color.ground,
-    marginRight: -OVERLAP,
-  },
 });

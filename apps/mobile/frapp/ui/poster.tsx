@@ -2,10 +2,16 @@ import type { ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { space } from "@repo/theme/phone";
-import { PhotoFade } from "./photo-fade";
+import { PhotoFade, type FadeStop } from "./photo-fade";
 
 /** How dark the poster is under the clock, so the time stays readable. */
 const CLOCK_SHADE = 0.45;
+
+/** How the photo goes into the ground at its foot, for one line of a name. */
+const FOOT_SHADE: readonly FadeStop[] = [
+  { at: 0.55, dark: 0 },
+  { at: 1, dark: 1 },
+];
 
 /** How tall the poster is against the screen's width. */
 const POSTER_RATIO = 1.1;
@@ -20,15 +26,17 @@ export function usePosterSize(): { width: number; height: number } {
  * A photo as the top of a screen (Paul, 2026-12-14, for your Profile; an
  * album's cover too): it fills the screen's width from its very top, under
  * the status bar, and fades into the ground where the name sits on it. The
- * screen asks for `bleed`. `children` is the photo, and `over` what stands
- * on it.
+ * screen asks for `bleed`. `children` is the photo, `over` what stands on it,
+ * and `shade` how it fades when more than one line does.
  */
 export function Poster({
   children,
   over,
+  shade = FOOT_SHADE,
 }: {
   children: ReactNode;
   over?: ReactNode;
+  shade?: readonly FadeStop[];
 }) {
   const { height } = usePosterSize();
   const { top } = useSafeAreaInsets();
@@ -39,12 +47,7 @@ export function Poster({
     <View style={{ height }}>
       {children}
       <PhotoFade
-        stops={[
-          { at: 0, dark: CLOCK_SHADE },
-          { at: head, dark: 0 },
-          { at: 0.55, dark: 0 },
-          { at: 1, dark: 1 },
-        ]}
+        stops={[{ at: 0, dark: CLOCK_SHADE }, { at: head, dark: 0 }, ...shade]}
       />
       {over}
     </View>

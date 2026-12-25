@@ -241,7 +241,7 @@ export class PhotoAlbumController {
     ({ body }: FeatureEventInput<AddAlbumPhotosDto>) => ({
       upload_count: body?.uploads?.length ?? 0,
       chat_count: body?.chat_attachment_ids?.length ?? 0,
-      limited: Boolean(body?.limit_to_channel_id),
+      limited: Boolean(body?.limited_to_channel_id),
     }),
   )
   @ApiOperation({

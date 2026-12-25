@@ -8,6 +8,8 @@ import { db, miss } from "../harness.mjs";
 //   - the point of the cover to hold in view (`cover_focus_x/y`): kept within
 //     0 to 100, and given back only with the cover it was chosen for, never
 //     with the photo that stands in for it;
+//   - whether the cover is the first photo as the album reads (`cover_first`):
+//     the oldest in one filled by hand, the newest in one a channel keeps;
 //   - the days its photos are from: when a chat photo was posted, not when it
 //     was pulled, and when an upload was added;
 //   - who added them: at most six, most photos first, out of everyone but
@@ -27,8 +29,8 @@ console.log(
   const U = Array.from({ length: 7 }, (_, i) => id(10 + i));
   const [M_PRIV, M_OPEN] = [id(21), id(22)];
   const [A_PRIV, A_OPEN] = [id(31), id(32)];
-  const [ALBUM, EMPTY, CROWD, PULLED] = [id(41), id(42), id(43), id(44)];
-  const [UPLOAD, P_PRIV, P_OPEN] = [id(51), id(52), id(53)];
+  const [ALBUM, EMPTY, CROWD, PULLED, KEPT] = [41, 42, 43, 44, 45].map(id);
+  const [UPLOAD, P_PRIV, P_OPEN, OLDER, NEWER] = [51, 52, 53, 54, 55].map(id);
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -46,6 +48,7 @@ console.log(
   const cover = (row) => ({
     id: row.cover_id,
     chosen: row.cover_chosen,
+    first: row.cover_first,
     x: row.cover_focus_x,
     y: row.cover_focus_y,
   });
@@ -89,6 +92,11 @@ console.log(
         ('${P_OPEN}', '${ALBUM}', '${CH}', '${U[1]}', null, '${A_OPEN}', '2026-12-01 12:00+00'),
         ('${UPLOAD}', '${ALBUM}', '${CH}', '${U[2]}', 'chapters/${CH}/photos/u/a.jpg', null, '2026-12-02 12:00+00'),
         ('${P_PRIV}', '${ALBUM}', '${CH}', '${U[0]}', null, '${A_PRIV}', '2026-12-03 12:00+00');
+      insert into photo_albums (id, chapter_id, title, created_by, channel_id, follows_channel) values
+        ('${KEPT}', '${CH}', 'Kept', '${U[0]}', '${OPEN}', true);
+      insert into photo_album_photos (id, album_id, chapter_id, added_by, storage_path, created_at) values
+        ('${OLDER}', '${KEPT}', '${CH}', '${U[0]}', 'chapters/${CH}/photos/k/1.jpg', '2026-12-04 12:00+00'),
+        ('${NEWER}', '${KEPT}', '${CH}', '${U[0]}', 'chapters/${CH}/photos/k/2.jpg', '2026-12-05 12:00+00');
       -- One member's photo, pulled from chat by another.
       insert into photo_album_photos (album_id, chapter_id, added_by, chat_attachment_id) values
         ('${PULLED}', '${CH}', '${U[3]}', '${A_OPEN}');
@@ -129,7 +137,7 @@ console.log(
     const chosen = cover(await summary(ALBUM));
     check(
       "the chosen cover comes back with the point of it to hold in view",
-      same(chosen, { id: UPLOAD, chosen: true, x: 20, y: 75 }),
+      same(chosen, { id: UPLOAD, chosen: true, first: false, x: 20, y: 75 }),
       chosen,
     );
     await db.exec(
@@ -142,8 +150,8 @@ console.log(
     check(
       "a reader who can't see the chosen cover gets the first photo added, not marked chosen and without its focus",
       same(lockedCover, [
-        { id: P_PRIV, chosen: true, x: 20, y: 75 },
-        { id: P_OPEN, chosen: false, x: null, y: null },
+        { id: P_PRIV, chosen: true, first: false, x: 20, y: 75 },
+        { id: P_OPEN, chosen: false, first: true, x: null, y: null },
       ]),
       lockedCover,
     );
@@ -151,13 +159,36 @@ console.log(
     const unchosen = cover(await summary(ALBUM, { readable: [PRIV] }));
     check(
       "once the chosen cover is taken out its focus is not given to the next one",
-      same(unchosen, { id: P_OPEN, chosen: false, x: null, y: null }),
+      same(unchosen, {
+        id: P_OPEN,
+        chosen: false,
+        first: true,
+        x: null,
+        y: null,
+      }),
       unchosen,
     );
     await db.exec(`
       insert into photo_album_photos (id, album_id, chapter_id, added_by, chat_attachment_id, created_at) values
         ('${P_PRIV}', '${ALBUM}', '${CH}', '${U[0]}', '${A_PRIV}', '2026-12-03 12:00+00');
     `);
+
+    const kept = [cover(await summary(KEPT))];
+    await db.exec(
+      `update photo_albums set cover_photo_id = '${NEWER}' where id = '${KEPT}';`,
+    );
+    kept.push(cover(await summary(KEPT)));
+    check(
+      "an album a channel keeps reads newest first, so its cover is its first photo only when it is the newest",
+      same(
+        kept.map(({ id: photo, first }) => [photo, first]),
+        [
+          [OLDER, false],
+          [NEWER, true],
+        ],
+      ),
+      kept,
+    );
 
     // The days its photos are from.
     const days = (row) => [row.first_day, row.last_day];
@@ -219,7 +250,13 @@ console.log(
     check(
       "an album with no photos is listed with no cover, days or contributors",
       empty?.photo_count === 0 &&
-        same(cover(empty), { id: null, chosen: false, x: null, y: null }) &&
+        same(cover(empty), {
+          id: null,
+          chosen: false,
+          first: false,
+          x: null,
+          y: null,
+        }) &&
         same(days(empty), [null, null]) &&
         same(empty.contributor_ids, []) &&
         empty.contributor_count === 0,

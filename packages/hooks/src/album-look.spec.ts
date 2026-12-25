@@ -126,21 +126,15 @@ describe("albumBlocks", () => {
 });
 
 describe("firstLargeSide", () => {
-  const album = (cover_photo_id: string | null, ...ids: string[]) =>
-    firstLargeSide({
-      cover_photo_id,
-      photos: ids.map((id) => ({ id })) as PhotoAlbum["photos"],
-    });
-
   it("keeps the cover from being drawn large twice: right when it is the first photo", () => {
-    expect(album("p1", "p1", "p2")).toBe("right");
-    const [block] = albumBlocks(9, web, album("p1", "p1", "p2"));
+    const side = firstLargeSide({ cover_first: true });
+    expect(side).toBe("right");
+    const [block] = albumBlocks(9, web, side);
     expect(largePhotoAt(block!, web)).not.toBe(0);
   });
 
-  it("is the left for any other cover, and with no album or nothing in it", () => {
-    expect(album("p2", "p1", "p2")).toBe("left");
-    expect(album(null)).toBe("left");
+  it("is the left for any other cover, and with no album", () => {
+    expect(firstLargeSide({ cover_first: false })).toBe("left");
     expect(firstLargeSide(undefined)).toBe("left");
   });
 });

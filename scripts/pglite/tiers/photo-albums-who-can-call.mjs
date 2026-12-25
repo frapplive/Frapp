@@ -26,7 +26,7 @@ console.log(
     "photo_album_summaries(uuid,uuid[],uuid[],uuid)",
     "photo_album_page(uuid,uuid,uuid[],uuid[],timestamp with time zone,uuid,integer)",
     "channel_photo_attachments(uuid,uuid,timestamp with time zone,uuid,integer,uuid[])",
-    "add_photo_album_photos(uuid,uuid,uuid,jsonb,integer,uuid)",
+    "add_photo_album_photos(uuid,uuid,uuid,jsonb,integer,uuid,boolean,uuid)",
     "set_channel_photo_album(uuid,uuid,boolean,text,uuid)",
   ];
   const results = [];

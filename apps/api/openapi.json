@@ -50908,6 +50908,10 @@
               }
             ]
           },
+          "cover_first": {
+            "type": "boolean",
+            "description": "Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it."
+          },
           "limited_to": {
             "nullable": true,
             "description": "The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it.",
@@ -50943,6 +50947,7 @@
           "cover",
           "cover_photo_id",
           "cover_focus",
+          "cover_first",
           "limited_to",
           "created_by",
           "can_edit",
@@ -51098,6 +51103,10 @@
               }
             ]
           },
+          "cover_first": {
+            "type": "boolean",
+            "description": "Whether the cover is also the album's first photo, as the album reads: a client then draws the photos around it."
+          },
           "limited_to": {
             "nullable": true,
             "description": "The locked channel whose readers are the only ones who see this album: one a channel keeps, or one made from its photos. Null when the whole chapter sees it.",
@@ -51168,6 +51177,7 @@
           "cover",
           "cover_photo_id",
           "cover_focus",
+          "cover_first",
           "limited_to",
           "created_by",
           "can_edit",
@@ -51496,11 +51506,11 @@
               "type": "string"
             }
           },
-          "limit_to_channel_id": {
+          "limited_to_channel_id": {
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "The locked channel whose readers the caller was told will be the album's (`can_limit`), or null when they were told of none. If that isn't what adding these photos would do, nothing is added and the answer is 409. Left out, nothing is checked."
+            "description": "The locked channel whose readers the caller was told are the only ones who see the album once these photos are in it, or null when they were told of none. If that isn't who would see it, nothing is added and the answer is 409. Left out, nothing is checked."
           }
         }
       },

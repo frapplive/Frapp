@@ -69,6 +69,7 @@ export const PHOTOS_COPY = {
   /** What a screen reader hears while the albums, or one album, load. */
   loadingAlbums: "Loading albums",
   loadingAlbum: "Loading album",
+  loadingPhoto: "Loading photo",
   albumLoadFailed: "Couldn't load this album",
   /** Further down an album than has been read. */
   morePhotosFailed: "Couldn't load more photos.",

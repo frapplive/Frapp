@@ -40,6 +40,7 @@ export const listedAlbum = (
   cover: image(`${id}-p1`),
   cover_photo_id: `${id}-p1`,
   cover_focus: null,
+  cover_first: true,
   limited_to: null,
   created_by: "u1",
   can_edit: false,
@@ -52,11 +53,13 @@ export const listedAlbum = (
 export function openedAlbum(extra: Partial<PhotoAlbum> = {}): PhotoAlbum {
   const photos = extra.photos ?? albumPhotos(3);
   const [first] = photos;
+  const coverId = extra.cover_photo_id ?? first?.id ?? null;
   return {
     ...listedAlbum("a", "Spring formal"),
     photo_count: photos.length,
     cover: first ? image(first.id) : null,
-    cover_photo_id: first?.id ?? null,
+    cover_photo_id: coverId,
+    cover_first: coverId !== null && coverId === first?.id,
     cover_chosen: false,
     can_limit: false,
     first_posted_at: "2026-11-29T12:00:00Z",

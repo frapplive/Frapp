@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useLayoutEffect,
   useMemo,
   useState,
@@ -30,6 +31,39 @@ const FIRST_BLOCKS = 8;
 /** The room of a photo drawn large: two of the others, each way. */
 const LARGE_CLASS = "fr:col-span-2 fr:row-span-2";
 
+/** One photo's own cell, an `li` that takes the room its class says. */
+type DrawPhoto = (
+  photo: AlbumPhoto,
+  index: number,
+  roomClass: string | undefined,
+) => ReactNode;
+
+/** Drawn once: a scroll brings lines in and out, and leaves the rest alone. */
+const Cell = memo(function Cell({
+  photo,
+  index,
+  roomClass,
+  draw,
+}: {
+  photo: AlbumPhoto | undefined;
+  index: number;
+  roomClass: string | undefined;
+  draw: DrawPhoto;
+}) {
+  return photo ? (
+    draw(photo, index, roomClass)
+  ) : (
+    <li
+      aria-hidden="true"
+      className={cn(
+        "fr:aspect-square fr:bg-fill-active",
+        PHOTO_CORNER_CLASS,
+        roomClass,
+      )}
+    />
+  );
+});
+
 /**
  * An album's photos, six to a line with a large one every few (`albumBlocks`),
  * or as the phone draws them in a narrow pane. Only the lines near the window
@@ -50,12 +84,7 @@ export function AlbumGrid({
   /** Every photo of it, read or not (`albumLength`). */
   count: number;
   onReadFailed: (error: unknown) => void;
-  /** One photo's own cell, an `li` that takes the room its class says. */
-  children: (
-    photo: AlbumPhoto,
-    index: number,
-    roomClass: string | undefined,
-  ) => ReactNode;
+  children: DrawPhoto;
 }) {
   const { ref, width } = useElementWidth<HTMLUListElement>();
   const narrow = width !== null && width < container.photosWide;
@@ -123,18 +152,13 @@ export function AlbumGrid({
         return Array.from({ length: block.end - block.start }, (_, step) => {
           const index = block.start + step;
           const photo = read.data?.photos[index];
-          const roomClass = index === large ? LARGE_CLASS : undefined;
-          return photo ? (
-            children(photo, index, roomClass)
-          ) : (
-            <li
-              key={index}
-              aria-hidden="true"
-              className={cn(
-                "fr:aspect-square fr:bg-fill-active",
-                PHOTO_CORNER_CLASS,
-                roomClass,
-              )}
+          return (
+            <Cell
+              key={photo?.id ?? index}
+              photo={photo}
+              index={index}
+              roomClass={index === large ? LARGE_CLASS : undefined}
+              draw={children}
             />
           );
         });

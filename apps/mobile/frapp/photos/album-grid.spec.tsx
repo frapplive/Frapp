@@ -41,9 +41,12 @@ const readOf = (held: number, of: number, isFetchingNextPage = false) =>
 
 let tree: ReactTestRenderer | undefined;
 const grid = createRef<AlbumGridHandle>();
+const cell = vi.fn((photo: AlbumPhoto, index: number) => (
+  <Text>{`${index + 1}:${photo.id}`}</Text>
+));
 const ui = (read: AlbumRead, count: number) => (
   <AlbumGrid ref={grid} read={read} count={count} onReadFailed={onReadFailed}>
-    {(photo, index) => <Text>{`${index + 1}:${photo.id}`}</Text>}
+    {cell}
   </AlbumGrid>
 );
 const draw = (read: AlbumRead, count: number) =>
@@ -85,12 +88,15 @@ const squares = () => squaresIn(tree!.root);
 const photosDrawn = () => screenText(tree!).split("\n").filter(Boolean);
 /** The photos drawn two lines tall, and the side of their lines each is on. */
 const largePhotos = () =>
-  squares()
-    .filter((square) => styleOf(square).width === CELL * 2 + GAP)
-    .map((square) => [
-      square.findByType("Text" as never).children.join(""),
-      square.parent!.children.indexOf(square) === 0 ? "left" : "right",
-    ]);
+  views((style) => style.position === "absolute").flatMap((line) => {
+    const inLine = squaresIn(line);
+    return inLine
+      .filter((square) => styleOf(square).width === CELL * 2 + GAP)
+      .map((square) => [
+        square.findByType("Text" as never).children.join(""),
+        square === inLine[0] ? "left" : "right",
+      ]);
+  });
 const greySquares = () =>
   squares().filter(
     (square) => styleOf(square).backgroundColor === color.fillActive,
@@ -120,12 +126,22 @@ describe("AlbumGrid", () => {
 
   it("starts with a large one at the right when the first photo is the cover, which is already large above it", async () => {
     const read = readOf(20, 20);
-    Object.assign(read.data!, { cover_photo_id: "p-1" });
+    Object.assign(read.data!, { cover_first: true });
     await draw(read, 20);
     expect(largePhotos()).toEqual([
       ["2:p-2", "right"],
       ["10:p-10", "left"],
     ]);
+  });
+
+  it("draws a photo once while it is near the screen, however far the page moves", async () => {
+    await draw(readOf(2000, 2000), 2000);
+    for (let y = 0; y <= VIEWPORT; y += 40) await scrollTo(y);
+    const drawnOf = cell.mock.calls.map(([photo]) => photo.id);
+    // The first is still near a screen down, and more came in under it.
+    expect(photosDrawn()).toContain("1:p-1");
+    expect(drawnOf.length).toBeGreaterThan(30);
+    expect(new Set(drawnOf).size).toBe(drawnOf.length);
   });
 
   it("draws only the lines near the screen of a 2,000-photo album, on a page of its whole length", async () => {

@@ -209,7 +209,7 @@ export type ChatChannelView = ChatChannel & { can_post: boolean };
  */
 export type ChatChannelListItem = ChatChannelView & {
   hidden: boolean;
-  photo_album_id: string | null;
+  photo_album_id?: string | null;
 };
 
 export interface ChatMessage {

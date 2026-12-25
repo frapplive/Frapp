@@ -44,6 +44,7 @@ import { Layer } from "@/frapp/ui/layer";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
 import { PHONE_WORDS } from "@/frapp/ui/words";
+import { androidBack } from "@/test/android-back";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbol } from "@/test/symbols";
@@ -93,27 +94,6 @@ afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
 });
-
-/** Android's back button: the handler added last is asked first. */
-const androidBack = () => {
-  const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
-  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
-    held.push(handler);
-    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
-  });
-  return {
-    /** Whether something took the press, so the page doesn't go back. */
-    press: () => {
-      let taken = false;
-      act(() => {
-        taken = [...held]
-          .reverse()
-          .some((handler) => handler({} as never) === true);
-      });
-      return taken;
-    },
-  };
-};
 
 /** The phone's keyboard, brought up and put away by hand. */
 const phoneKeyboard = () => {

@@ -234,13 +234,16 @@ export function SkeletonWords({
       <SkeletonLine
         width={width}
         size={size === "meta" || size === "label" ? "meta" : "title"}
-        className={size === "display" ? "fr:h-5" : undefined}
+        className={
+          size === "display" || size === "displayLarge" ? "fr:h-5" : undefined
+        }
       />
     </span>
   );
 }
 
 const SKELETON_WORDS_CLASSES = {
+  displayLarge: "fr:text-display-large",
   display: "fr:text-display",
   heading: "fr:text-title",
   title: "fr:text-body",

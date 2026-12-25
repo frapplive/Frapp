@@ -354,7 +354,7 @@ export function useMakeAlbumForm({
           albumId: album.id,
           chat_attachment_ids: sent.map((photo) => photo.id),
           // So who sees the album is what the form said, or nothing is added.
-          limit_to_channel_id: locked ? channelId : null,
+          limited_to_channel_id: locked ? channelId : null,
         });
       } catch (error) {
         setFailure(

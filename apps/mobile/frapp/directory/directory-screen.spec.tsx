@@ -133,7 +133,6 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
-import { BackHandler } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -141,6 +140,7 @@ import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
 import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { androidBack } from "@/test/android-back";
 import { keptList } from "@/test/kept-list";
 import { screenText, treeJson } from "@/test/screen-text";
 
@@ -249,25 +249,11 @@ const press = async (label: string | RegExp) => {
   );
 };
 
-/** Android's back button: the handler added last is asked first. */
-const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
-const phoneBack = () => {
-  let taken = false;
-  act(() => {
-    taken = [...held]
-      .reverse()
-      .some((handler) => handler({} as never) === true);
-  });
-  return taken;
-};
+let phone: ReturnType<typeof androidBack>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  held.length = 0;
-  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
-    held.push(handler);
-    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
-  });
+  phone = androidBack();
   state.dir = directory();
   state.classes = [];
   state.myLink = null;
@@ -741,16 +727,16 @@ describe("giving a role to several on the phone", () => {
       </NavigationContext>,
     );
     // Nothing to leave yet: the press and the swipe pop the page.
-    expect(phoneBack()).toBe(false);
+    expect(phone.press()).toBe(false);
     expect(setOptions).not.toHaveBeenCalled();
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
     expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
-    expect(phoneBack()).toBe(true);
+    expect(phone.press()).toBe(true);
     expect(text()).toContain(WORDS.title);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
-    expect(phoneBack()).toBe(false);
+    expect(phone.press()).toBe(false);
   });
 });
 
@@ -843,7 +829,7 @@ describe("the Directory's fraternal order on the phone", () => {
     state.dir = ordered();
     await draw();
     await press("Edit order");
-    expect(phoneBack()).toBe(true);
+    expect(phone.press()).toBe(true);
     expect(grips()).toHaveLength(0);
   });
 

@@ -32,13 +32,13 @@ export interface AlbumBlock {
 /**
  * The side of an album's first large photo. The left is its first photo, so
  * when that one is the cover it starts at the right: the cover is already
- * across the top, and isn't drawn large twice.
+ * across the top, and isn't drawn large twice. The album says so itself, so
+ * the squares stand where the photos will before any is read.
  */
 export function firstLargeSide(
-  album: Pick<PhotoAlbum, "photos" | "cover_photo_id"> | undefined,
+  album: Pick<PhotoAlbum, "cover_first"> | undefined,
 ): "left" | "right" {
-  const first = album?.photos[0]?.id;
-  return first && first === album.cover_photo_id ? "right" : "left";
+  return album?.cover_first ? "right" : "left";
 }
 
 /**

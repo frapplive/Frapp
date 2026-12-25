@@ -6,7 +6,6 @@ import {
   useAlbumUploadTickets,
   useChannelPhotos,
   usePhotoAlbum,
-  type AlbumSourceChannel,
   type ChannelPhoto,
 } from "@repo/hooks";
 import { albumAudience } from "@repo/hooks/album-audience";
@@ -47,7 +46,7 @@ import { gridRows, LocalSquare, PhotoSquare } from "./photo-square";
 const COLUMNS = 3;
 
 /** A channel photo picked, with the channel it was picked from. */
-type ChannelPick = { photo: ChannelPhoto; channel: AlbumSourceChannel };
+type ChannelPick = { photo: ChannelPhoto; channelId: string };
 
 /** One cell of the pick grid: a photo the member added, or a channel's. */
 type Cell =
@@ -109,12 +108,24 @@ export function AddPhotosSheet({
     a.name.localeCompare(b.name),
   );
   const channel = channelList.find((each) => each.id === channelId) ?? null;
-  const audience = albumAudience({
-    album: usePhotoAlbum(open ? albumId : null).data,
-    picks: chatPicks.map((pick) => pick.channel),
-    uploads: picked.length,
-    showing: channel,
-  });
+  const album = usePhotoAlbum(open ? albumId : null).data;
+  const audienceOf = (picks: readonly string[]) =>
+    albumAudience({
+      album,
+      channels: channels.data,
+      picks,
+      uploads: picked.length,
+      showing: channelId,
+    });
+  const pickedFrom = chatPicks.map((pick) => pick.channelId);
+  const audience = audienceOf(pickedFrom);
+  // Room for the line a pick from this channel would bring, so the grid stays
+  // where it is when the pick is made.
+  const coming =
+    audience.line === null && channel
+      ? audienceOf([...pickedFrom, channel.id]).line
+      : null;
+  const audienceLine = audience.line ?? coming;
   const fromChannel = channelId
     ? (channelPhotos.data?.pages.flatMap((page) => page.photos) ?? [])
     : [];
@@ -149,7 +160,7 @@ export function AddPhotosSheet({
     }
   }
 
-  function toggle({ photo, channel: from }: ChannelPick) {
+  function toggle({ photo, channelId: from }: ChannelPick) {
     if (sending) return;
     setFailure(null);
     if (!chosen.has(photo.attachment_id) && room === 0) {
@@ -160,7 +171,7 @@ export function AddPhotosSheet({
     setChatPicks((held) =>
       held.some((one) => one.photo.attachment_id === photo.attachment_id)
         ? held.filter((one) => one.photo.attachment_id !== photo.attachment_id)
-        : [...held, { photo, channel: from }],
+        : [...held, { photo, channelId: from }],
     );
   }
 
@@ -175,7 +186,7 @@ export function AddPhotosSheet({
           albumId,
           images: picked,
           chatAttachmentIds: chatPicks.map(({ photo }) => photo.attachment_id),
-          limitToChannelId: audience?.limitToChannelId ?? null,
+          limitedToChannelId: audience.limitedToChannelId,
         },
         { requestTickets: tickets.mutateAsync, add: add.mutateAsync },
       );
@@ -228,7 +239,7 @@ export function AddPhotosSheet({
       ? fromChannel.map((photo) => ({
           kind: "channel" as const,
           photo,
-          channel,
+          channelId: channel.id,
         }))
       : []),
   ];
@@ -275,9 +286,11 @@ export function AddPhotosSheet({
           onOpen={noChannels || sending ? undefined : () => setChoosing(true)}
         />
       </Group>
-      {audience ? (
+      {audienceLine ? (
         <View style={styles.audience}>
-          <AudienceLine>{audience.line}</AudienceLine>
+          <AudienceLine unsaid={audience.line === null}>
+            {audienceLine}
+          </AudienceLine>
         </View>
       ) : null}
       {/* At the limit the unpicked photos dim; this line says why. */}

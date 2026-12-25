@@ -1,4 +1,5 @@
 import {
+  memo,
   type ReactNode,
   type Ref,
   useImperativeHandle,
@@ -25,6 +26,28 @@ const GAP = space[1];
 
 export type AlbumGridHandle = { scrolled: (scroll: ScreenScroll) => void };
 
+/** One photo's own cell. */
+type DrawPhoto = (photo: AlbumPhoto, index: number) => ReactNode;
+
+/** Drawn once: a scroll brings lines in and out, and leaves the rest alone. */
+const Cell = memo(function Cell({
+  photo,
+  index,
+  side,
+  draw,
+}: {
+  photo: AlbumPhoto | undefined;
+  index: number;
+  side: number;
+  draw: DrawPhoto;
+}) {
+  return (
+    <View style={[{ width: side, height: side }, !photo && styles.coming]}>
+      {photo ? draw(photo, index) : null}
+    </View>
+  );
+});
+
 /**
  * An album's photos on the phone, three to a line with a large one every few
  * (`albumBlocks`), and only the lines near the screen drawn: an album a
@@ -47,8 +70,7 @@ export function AlbumGrid({
   /** Every photo of it, read or not (`albumLength`). */
   count: number;
   onReadFailed: (error: unknown) => void;
-  /** One photo's own cell. */
-  children: (photo: AlbumPhoto, index: number) => ReactNode;
+  children: DrawPhoto;
 }) {
   const window = useWindowDimensions();
   const { columns } = GRID;
@@ -88,12 +110,13 @@ export function AlbumGrid({
   const draw = (index: number, side: number) => {
     const photo = read.data?.photos[index];
     return (
-      <View
+      <Cell
         key={photo?.id ?? index}
-        style={[{ width: side, height: side }, !photo && styles.coming]}
-      >
-        {photo ? children(photo, index) : null}
-      </View>
+        photo={photo}
+        index={index}
+        side={side}
+        draw={children}
+      />
     );
   };
   return (

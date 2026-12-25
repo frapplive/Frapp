@@ -21,7 +21,8 @@
 --     nothing is deleted, and nothing turns chapter-wide (#6508 owns what
 --     becomes of either);
 --   - an album a channel keeps holds every photo in it: the 500 cap is for
---     albums filled by hand.
+--     albums filled by hand. No album had reached it, so there is nothing here
+--     to fill in; one that had is filled by turning its switch off and on.
 --
 -- As before, the API decides who reads a channel with chat's own predicate and
 -- passes the channels the reader may read as `p_readable_channel_ids`; a
@@ -47,6 +48,12 @@
 -- photo rows itself, so it never makes a limited album. Three nullable columns
 -- and one index are added; the two reads that return more columns now are
 -- dropped and made again, which Postgres needs for a new return type.
+--
+-- Rollback: put the previous API back first, then a forward migration. An album
+-- with a `limited_to_channel_id` is marked `channel_deleted_at`, which hides
+-- it, because the older reads would show its uploads to the whole chapter.
+-- Then 20261201193846's and 20261203105420's functions, in that order, and
+-- drop what is new here: three columns, an index and four functions.
 
 -- ---------------------------------------------------------------------------
 -- 1. The channel an album filled by hand is limited to.
@@ -276,6 +283,7 @@ returns table (
   cover_height integer,
   cover_thumbhash text,
   cover_chosen boolean,
+  cover_first boolean,
   cover_focus_x smallint,
   cover_focus_y smallint,
   limited_to_id uuid,
@@ -296,7 +304,7 @@ as $$
      where p_album_id is null or al.id = p_album_id
   ),
   visible as materialized (
-    select v.*, al.cover_photo_id
+    select v.*, al.cover_photo_id, al.channel_id is not null as newest_first
       from public.visible_photo_album_photos(
              p_chapter_id, p_album_id, p_hidden_user_ids,
              p_readable_channel_ids) v
@@ -331,12 +339,22 @@ as $$
       from visible v
      order by v.album_id, (v.id = v.cover_photo_id) desc nulls last,
               v.created_at, v.id
+  ),
+  -- The first as the album reads (`photo_album_page`).
+  firsts as (
+    select distinct on (v.album_id) v.album_id, v.id
+      from visible v
+     order by v.album_id,
+              case when v.newest_first then v.created_at end desc,
+              case when v.newest_first then v.id end desc,
+              v.created_at, v.id
   )
   select al.id, al.title, al.created_by, al.created_at, al.updated_at,
          coalesce(n.photo_count, 0),
          cv.id, cv.bucket, cv.storage_path, cv.preview_storage_path,
          cv.width, cv.height, cv.thumbhash,
          coalesce(cv.id = al.cover_photo_id, false),
+         coalesce(cv.id = f.id, false),
          case when cv.id = al.cover_photo_id then al.cover_focus_x end,
          case when cv.id = al.cover_photo_id then al.cover_focus_y end,
          lim.id, lim.name,
@@ -345,6 +363,7 @@ as $$
     from albums al
     left join counts n on n.album_id = al.id
     left join covers cv on cv.album_id = al.id
+    left join firsts f on f.album_id = al.id
     left join contributors w on w.album_id = al.id
     left join public.chat_channels lim
       on lim.id = coalesce(al.channel_id, al.limited_to_channel_id)
@@ -462,15 +481,17 @@ $$;
 --
 -- `p_photos` is an array of `{storage_path, preview_storage_path, width,
 -- height, thumbhash}` or `{chat_attachment_id}`, in the order to add them; the
--- API has checked each. `p_limit_to_channel_id` limits the album to that
--- channel's readers in the same write, which only its maker's first photos can
--- do. Answers:
+-- API has checked each. `p_locked_channel_id` is the first locked channel they
+-- come from: when they are the maker's first photos, the album is limited to
+-- its readers in the same write. `p_told_channel_id` is the locked channel
+-- whose readers the member was told see the album, null for the whole chapter,
+-- and is compared when `p_told` says they were told. Answers:
 --   'added';
 --   'gone'     no such album, or its channel was deleted;
---   'changed'  it can't be limited any more: it already holds a photo, is
---              limited or kept already, isn't theirs, or the channel opened or
---              went. Nothing is written, so an upload never lands in an album
---              more people see than its maker was told;
+--   'changed'  who would see the album isn't what the member was told: someone
+--              else limited it or added to it first, or its channel opened or
+--              closed. Nothing is written, so no photo lands in front of
+--              people, or out of sight of people, its member wasn't told of;
 --   'full'     more than `p_max`, for an album filled by hand.
 -- A photo already filed raises 23505 and writes nothing.
 
@@ -480,7 +501,9 @@ create or replace function public.add_photo_album_photos(
   p_user_id uuid,
   p_photos jsonb,
   p_max integer,
-  p_limit_to_channel_id uuid default null
+  p_locked_channel_id uuid default null,
+  p_told boolean default false,
+  p_told_channel_id uuid default null
 )
 returns text
 language plpgsql
@@ -490,6 +513,7 @@ as $$
 declare
   v_album public.photo_albums;
   v_held integer;
+  v_limited_to uuid;
 begin
   -- Not `for update`: a photo posted in a kept channel takes a key share on
   -- the album, and must not wait on an add.
@@ -507,19 +531,20 @@ begin
     from public.photo_album_photos
    where album_id = p_album_id;
 
-  if p_limit_to_channel_id is not null and (
-       v_held > 0
-       or v_album.channel_id is not null
-       or v_album.limited_to_channel_id is not null
-       or v_album.created_by is distinct from p_user_id
-       or not exists (
-         select 1 from public.chat_channels c
-          where c.id = p_limit_to_channel_id
-            and c.chapter_id = p_chapter_id
-            and public.chat_channel_can_keep_album(c)
-            and not public.chat_channel_open_to_chapter(c)
-       )
-     ) then
+  -- The locked channel whose readers the album has once these are in it: the
+  -- one it is tied to already, or the one its maker's first photos come from.
+  select c.id into v_limited_to
+    from public.chat_channels c
+   where c.id = coalesce(
+           v_album.channel_id,
+           v_album.limited_to_channel_id,
+           case when v_held = 0 and v_album.created_by = p_user_id
+                then p_locked_channel_id end)
+     and c.chapter_id = p_chapter_id
+     and public.chat_channel_can_keep_album(c)
+     and not public.chat_channel_open_to_chapter(c);
+
+  if p_told and p_told_channel_id is distinct from v_limited_to then
     return 'changed';
   end if;
 
@@ -528,9 +553,11 @@ begin
     return 'full';
   end if;
 
-  if p_limit_to_channel_id is not null then
+  if v_limited_to is not null
+     and v_album.channel_id is null
+     and v_album.limited_to_channel_id is null then
     update public.photo_albums
-       set limited_to_channel_id = p_limit_to_channel_id
+       set limited_to_channel_id = v_limited_to
      where id = p_album_id;
   end if;
 
@@ -656,34 +683,6 @@ begin
 end;
 $$;
 
--- Albums the cap cut short. One that reached 500 left out the photos older
--- than those it took, and any posted once it was full. The rest between them
--- were taken out by hand, and stay out.
-insert into public.photo_album_photos
-  (album_id, chapter_id, added_by, chat_attachment_id, created_at)
-select full_album.id, full_album.chapter_id, m.sender_id, a.id, a.created_at
-  from (
-    select al.id, al.chapter_id, al.channel_id,
-           min(held.created_at) as oldest, max(held.created_at) as newest
-      from public.photo_albums al
-      join public.photo_album_photos p on p.album_id = al.id
-      left join public.chat_message_attachments held
-        on held.id = p.chat_attachment_id
-     where al.follows_channel
-       and al.channel_id is not null
-       and al.channel_deleted_at is null
-     group by al.id
-    having count(*) >= 500
-  ) full_album
-  join public.chat_message_attachments a
-    on a.channel_id = full_album.channel_id
-   and (a.created_at < full_album.oldest or a.created_at > full_album.newest)
-  join public.chat_messages m on m.id = a.message_id
- where not m.is_deleted
-   and a.content_type like 'image/%'
-   and a.external_url is null
-on conflict do nothing;
-
 -- ---------------------------------------------------------------------------
 -- 8. Deleting a locked channel hides the albums limited to it, too.
 -- ---------------------------------------------------------------------------
@@ -721,7 +720,7 @@ begin
     'public.visible_photo_album_photos(uuid, uuid, uuid[], uuid[])',
     'public.photo_album_summaries(uuid, uuid[], uuid[], uuid)',
     'public.photo_album_page(uuid, uuid, uuid[], uuid[], timestamptz, uuid, integer)',
-    'public.add_photo_album_photos(uuid, uuid, uuid, jsonb, integer, uuid)'
+    'public.add_photo_album_photos(uuid, uuid, uuid, jsonb, integer, uuid, boolean, uuid)'
   ] loop
     execute format('revoke execute on function %s from public', v_fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

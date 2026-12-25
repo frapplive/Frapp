@@ -157,8 +157,26 @@ export function Face({
 
 /**
  * Faces side by side, each over the last: who has a task for several, at a
- * row's end (R2Tasks, R3EventPast). Pass small `Face`s.
+ * row's end (R2Tasks, R3EventPast). Pass small `Face`s. `ringed` puts the
+ * pane's own ground round each, so they stand off a photo.
  */
-export function FaceStack({ children }: { children: ReactNode }) {
-  return <span className="fr:flex fr:-space-x-1">{children}</span>;
+export function FaceStack({
+  ringed = false,
+  children,
+}: {
+  ringed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "fr:flex",
+        ringed
+          ? "fr:*:not-first:-ml-2 fr:*:box-content fr:*:border-2 fr:*:border-pane"
+          : "fr:-space-x-1",
+      )}
+    >
+      {children}
+    </span>
+  );
 }

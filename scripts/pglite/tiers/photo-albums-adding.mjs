@@ -8,10 +8,11 @@ import { db, miss } from "../harness.mjs";
 // 'added' wrote nothing, the limit included:
 //
 //   - 'added': the photos, in the order they were sent, with what each carried,
-//     and the limit when one was asked for;
-//   - 'changed': the album can't be limited any more. If it were limited or
-//     filled anyway, a photo would land in front of people its maker wasn't
-//     told about;
+//     and the limit when they are its maker's first and from a locked channel;
+//   - 'changed': who would see the album isn't who the member was told. If the
+//     photos went in anyway, they would land in front of people the member
+//     wasn't told about, or where the chapter can't see them. An app that says
+//     nothing of who sees it isn't checked;
 //   - 'full': past `p_max`, for an album filled by hand and never for one a
 //     channel keeps;
 //   - 'gone': no such album in the chapter, or its channel was deleted;
@@ -38,17 +39,10 @@ console.log(
     id(11),
   ];
   const M1 = id(12);
+  const SECOND = id(13);
   const [A1, A2] = [id(21), id(22)];
-  const [FRESH, HELD, THEIRS, KEPT, LIMITED, HIDDEN, SMALL, DUPLICATE] = [
-    id(31),
-    id(32),
-    id(33),
-    id(34),
-    id(35),
-    id(36),
-    id(37),
-    id(38),
-  ];
+  const [FRESH, HELD, THEIRS, KEPT, LIMITED, HIDDEN, SMALL, DUPLICATE, OPENED] =
+    [id(31), id(32), id(33), id(34), id(35), id(36), id(37), id(38), id(39)];
   const path = (name) => `chapters/${CH}/photos/${name}/a.jpg`;
   const uploads = (...names) => names.map((n) => ({ storage_path: path(n) }));
   const results = [];
@@ -57,12 +51,21 @@ console.log(
   const add = async (
     album,
     photos,
-    { limitTo = null, max = 500, chapter = CH } = {},
+    { locked = null, told, max = 500, chapter = CH } = {},
   ) =>
     (
       await db.query(
-        `select add_photo_album_photos($1, $2, $3, $4::jsonb, $5, $6) as outcome`,
-        [chapter, album, U1, JSON.stringify(photos), max, limitTo],
+        `select add_photo_album_photos($1, $2, $3, $4::jsonb, $5, $6, $7, $8) as outcome`,
+        [
+          chapter,
+          album,
+          U1,
+          JSON.stringify(photos),
+          max,
+          locked,
+          told !== undefined,
+          told ?? null,
+        ],
       )
     ).rows[0].outcome;
   const stored = async (album) =>
@@ -94,6 +97,7 @@ console.log(
         ('${U2}', gen_random_uuid(), 'c22502b@x.test');
       insert into chat_channels (id, chapter_id, name, type, member_ids) values
         ('${PRIV}', '${CH}', 'inner circle', 'PRIVATE', array['${U1}']::uuid[]),
+        ('${SECOND}', '${CH}', 'officers', 'PRIVATE', array['${U1}']::uuid[]),
         ('${DOOMED}', '${CH}', 'short-lived', 'PRIVATE', array['${U1}']::uuid[]),
         ('${OPEN}', '${CH}', 'general', 'PUBLIC', '{}'::uuid[]),
         ('${KEPT_CH}', '${CH}', 'flicks', 'PUBLIC', '{}'::uuid[]),
@@ -113,6 +117,7 @@ console.log(
         ('${KEPT}', '${CH}', 'flicks', '${U1}', '${KEPT_CH}', null),
         ('${LIMITED}', '${CH}', 'Limited', '${U1}', null, '${PRIV}'),
         ('${HIDDEN}', '${CH}', 'Hidden', '${U1}', null, '${DOOMED}'),
+        ('${OPENED}', '${CH}', 'Opened', '${U1}', null, '${OPEN}'),
         ('${SMALL}', '${CH}', 'Small', '${U1}', null, null),
         ('${DUPLICATE}', '${CH}', 'Duplicate', '${U1}', null, null);
       insert into photo_album_photos (album_id, chapter_id, added_by, storage_path) values
@@ -120,27 +125,71 @@ console.log(
       delete from chat_channels where id = '${DOOMED}';
     `);
 
-    // 'changed', one reason at a time: an album in each state against a
-    // channel that would do, then a channel in each state against an album
-    // that would do.
-    for (const [why, album, limitTo] of [
-      ["an album that already holds a photo", HELD, PRIV],
-      ["an album someone else made", THEIRS, PRIV],
-      ["an album a channel keeps", KEPT, PRIV],
-      ["an album that is limited already", LIMITED, PRIV],
-      ["an album to a channel the whole chapter reads", FRESH, OPEN],
-      ["an album to a DM", FRESH, DM],
-      ["an album to the audit log", FRESH, AUDIT],
-      ["an album to another chapter's channel", FRESH, ELSEWHERE],
-      ["an album to a channel that is gone", FRESH, DOOMED],
+    // 'changed'. First the maker's own photos from a locked channel, told it
+    // would be that channel's: an album in each state that says otherwise
+    // against a channel that would do, then a channel in each state against an
+    // album that would do.
+    for (const [why, album, locked, told = locked] of [
+      ["that already holds a photo", HELD, PRIV],
+      ["someone else made", THEIRS, PRIV],
+      ["a channel keeps", KEPT, PRIV],
+      ["that is limited to another channel", LIMITED, SECOND],
+      ["from a channel the whole chapter reads by now", FRESH, OPEN],
+      ["from a DM", FRESH, DM],
+      ["from the audit log", FRESH, AUDIT],
+      ["from another chapter's channel", FRESH, ELSEWHERE],
+      ["from a channel that is gone", FRESH, DOOMED],
+      // Then a member who was told something else, or nothing of a lock.
+      [
+        "whose first photos would limit it, told of no limit",
+        FRESH,
+        PRIV,
+        null,
+      ],
+      ["someone just limited, told of no limit", LIMITED, null, null],
+      ["limited to one channel, told another", LIMITED, null, SECOND],
+      ["everyone sees, told it is a channel's", HELD, null, PRIV],
+      ["whose channel opened, told it is that channel's", OPENED, null, OPEN],
     ]) {
-      const got = await refused(album, uploads("changed"), { limitTo });
+      const got = await refused(album, uploads("changed"), { locked, told });
       check(
-        `limiting ${why} answers 'changed' and writes nothing`,
+        `adding to an album ${why} answers 'changed' and writes nothing`,
         got.outcome === "changed" && got.untouched,
         got,
       );
     }
+    // The same adds, told right, or by an app that says nothing.
+    const agreed = [];
+    await db.exec("savepoint agreed;");
+    for (const [album, options] of [
+      [LIMITED, { told: PRIV }],
+      [LIMITED, { locked: SECOND, told: PRIV }],
+      [LIMITED, {}],
+      [HELD, { locked: PRIV, told: null }],
+      [HELD, { locked: PRIV }],
+      [THEIRS, { locked: PRIV, told: null }],
+      [OPENED, { told: null }],
+      [KEPT, { told: null }],
+    ]) {
+      const before = await stored(album);
+      const outcome = await add(
+        album,
+        uploads(`agreed-${agreed.length}`),
+        options,
+      );
+      const after = await stored(album);
+      agreed.push(
+        outcome === "added" &&
+          after.photos === before.photos + 1 &&
+          after.limitedTo === before.limitedTo,
+      );
+    }
+    await db.exec("rollback to savepoint agreed;");
+    check(
+      "an add told who sees the album goes in, as does one that says nothing, and neither changes who does",
+      agreed.every(Boolean),
+      agreed,
+    );
 
     // 'gone'.
     const gone = [
@@ -154,7 +203,7 @@ console.log(
     );
     const hidden = [
       await refused(HIDDEN, uploads("gone")),
-      await refused(HIDDEN, uploads("gone"), { limitTo: PRIV }),
+      await refused(HIDDEN, uploads("gone"), { locked: PRIV, told: PRIV }),
     ];
     check(
       "adding to an album hidden with its deleted channel answers 'gone' and writes nothing",
@@ -178,7 +227,7 @@ console.log(
       { chat_attachment_id: A1 },
       ...uploads("m"),
     ];
-    const outcome = await add(FRESH, sent, { limitTo: PRIV });
+    const outcome = await add(FRESH, sent, { locked: PRIV, told: PRIV });
     const written = (
       await db.query(
         `select storage_path, preview_storage_path, chat_attachment_id, width,
@@ -226,7 +275,7 @@ console.log(
     // 'full'.
     const tooMany = await refused(SMALL, uploads("1", "2", "3", "4"), {
       max: 3,
-      limitTo: PRIV,
+      locked: PRIV,
     });
     check(
       "first photos past the most an album holds answer 'full' and leave it empty and unlimited",
@@ -265,7 +314,7 @@ console.log(
     ]) {
       await db.exec("savepoint duplicate;");
       try {
-        raised.push(await add(DUPLICATE, photos, { limitTo: PRIV }));
+        raised.push(await add(DUPLICATE, photos, { locked: PRIV }));
       } catch (e) {
         raised.push(e?.code ?? String(e));
       }
