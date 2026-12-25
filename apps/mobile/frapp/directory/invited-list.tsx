@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks/use-join-requests";
 import { JOIN_REQUEST_WORDS } from "@repo/validation";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";

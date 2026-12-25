@@ -113,7 +113,7 @@ import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText, textHeadings } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
-import { opacity, timing } from "../../theme";
+import { opacity, timing } from "@repo/theme/phone";
 import { MoreMenu } from "../../ui/menu";
 import { FrappUi } from "../../ui/provider";
 import {

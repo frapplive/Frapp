@@ -17,7 +17,7 @@ import {
   radius,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import {
   DictationControl,
   DictationHeard,

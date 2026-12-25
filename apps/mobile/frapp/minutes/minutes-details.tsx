@@ -10,7 +10,7 @@ import {
   MINUTES_READ_COPY,
   STANDARDS_MEETING_NOTE,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { DateField, TimeField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextField } from "../ui/field";

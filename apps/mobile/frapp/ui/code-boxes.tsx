@@ -14,7 +14,15 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { typedCode } from "@repo/validation";
-import { color, motion, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
 import { useOnHouse } from "./on-house";
 import { useAccent, useUi } from "./provider";

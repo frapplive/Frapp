@@ -32,7 +32,7 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";

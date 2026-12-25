@@ -7,7 +7,7 @@ The components drawn from these tokens are in [`frapp-ui.md`](frapp-ui.md). [`fo
 
 ## Where they live
 
-- A value is written once, in `tokens.ts`. The phone reads it through `apps/mobile/frapp/theme.ts`.
+- A value is written once, in `tokens.ts`. The phone reads it through `@repo/theme/phone`.
 - Web reads `packages/theme/src/frapp.css`, which is generated. Never edit it. After changing a token, run `npm run tokens:write -w packages/theme`.
 - Neither app gets a token file of its own. When each had one, they disagreed on five values within a day.
 

@@ -1,9 +1,11 @@
 import type {
   color,
   eventTypeColor,
+  FontWeightToken,
   radius,
   size,
   space,
+  TypeRoleName,
 } from "@repo/theme/tokens";
 
 /**
@@ -48,6 +50,12 @@ export type Style = {
   borderWidth?: "hair";
   borderRadius?: Radius;
   overflow?: "hidden";
+  /** A part of words: the type role they are set in, whole. */
+  text?: TypeRoleName;
+  /** A weight over the role's own, where one line has two states. */
+  textWeight?: FontWeightToken;
+  /** Words take no colour from what holds them, so a part of words names one. */
+  color?: Colour;
 };
 
 /** What can differ from one of these to the next, each with its options. */
@@ -79,6 +87,10 @@ export function look<
 >(it: Look<N, V, P>): Look<N, V, P> {
   return it;
 }
+
+/** Whether a part holds words, which each side lays out as words. */
+export const isWords = (it: Look, part: string) =>
+  rulesOf(it, part).some(({ style }) => style.text !== undefined);
 
 /** One style, and the option it is for; no option is the part's own. */
 export type Rule = {

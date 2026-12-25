@@ -50,7 +50,7 @@ import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useTapLeft, useTapTiming } from "@/lib/notifications/tap-timing";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "../ui/button";

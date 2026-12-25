@@ -20,7 +20,7 @@ import { COUNCIL_CHECK_IN_NAME_MAX } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { SIGN_IN_FLOW_PATH } from "../start/paths";
 import { councilCheckInPath, HOME_PATH } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";

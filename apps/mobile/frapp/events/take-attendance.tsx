@@ -26,7 +26,7 @@ import {
 } from "@repo/hooks/take-attendance-view";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";

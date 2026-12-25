@@ -61,7 +61,7 @@ import {
   channelPath,
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, scrollbar, size, space } from "../theme";
+import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { useMayAsk } from "./ask-access";

@@ -24,7 +24,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { CouncilAskDialog } from "../council/council-ask-dialog";
 import { ReadNotices } from "../shell/read-notices";
-import { space, timing } from "../theme";
+import { space, timing } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { TextField } from "../ui/field";

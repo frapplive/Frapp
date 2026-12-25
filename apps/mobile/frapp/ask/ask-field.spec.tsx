@@ -13,7 +13,7 @@ vi.mock("./ask-photos", () => ({
 }));
 
 import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
-import { color, radius, sendCorner, size, text } from "../theme";
+import { color, radius, sendCorner, size, text } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import type { AskAttachments } from "./ask-attach";
 import { AskField } from "./ask-field";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { Wash } from "../ui/wash";
 
 /**

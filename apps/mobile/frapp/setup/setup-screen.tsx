@@ -18,7 +18,7 @@ import {
 } from "../shell/places";
 import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { useInFront } from "../ui/in-front";
 import { ProgressParts } from "../ui/progress";

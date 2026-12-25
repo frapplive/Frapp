@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 

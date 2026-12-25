@@ -14,7 +14,7 @@ import { RUSH_BOARD_WORDS, rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import { useInterestFormSettings } from "@repo/hooks/use-interest-form";
 import { useRushPipeline } from "@repo/hooks/use-rush-pipeline";
 import { HOME_PATH, prospectPath } from "../shell/places";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";

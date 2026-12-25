@@ -27,7 +27,7 @@ import {
   withActionItemWho,
 } from "@repo/validation";
 import { PLACE_PATHS, eventPath } from "../shell/places";
-import { color, size, space, text, useEntryPad } from "../theme";
+import { color, size, space, text, useEntryPad } from "@repo/theme/phone";
 import { type EventRecorder, useEventRecorder } from "../events/event-recorder";
 import { ActionBar } from "../ui/action-bar";
 import { BulletBox } from "../ui/bullet-box";

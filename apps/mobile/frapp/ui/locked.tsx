@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { LOCKED_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
 import { Symbol } from "./symbol";
 

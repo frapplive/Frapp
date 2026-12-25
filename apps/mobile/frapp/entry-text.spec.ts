@@ -17,7 +17,7 @@ import {
   text,
   useEntryPad,
   useOneEntryLine,
-} from "./theme";
+} from "@repo/theme/phone";
 
 /**
  * Typed words sit in the middle of their box (Paul, 2026-12-19: "Text is NOT

@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 
 /**

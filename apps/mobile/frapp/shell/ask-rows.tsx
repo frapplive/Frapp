@@ -7,7 +7,7 @@ import { useMayAsk, useMayAskReads } from "../ask/ask-access";
 import { FrappIntelligenceMark } from "../ask/wordmark";
 import { HomePlace } from "../chat/home-place";
 import { ElbowRow } from "../chat/thread-rows";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { pressTag } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { Symbol } from "../ui/symbol";

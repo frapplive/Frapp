@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Field, TextArea } from "../../ui/field";
 import { Aside, Stage } from "../stage";

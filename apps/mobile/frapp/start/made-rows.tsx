@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { MadeRow } from "@repo/hooks/use-made-rows";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { useSays } from "../ui/says";
 import { Spinner } from "../ui/spinner";
 import { Symbol } from "../ui/symbol";

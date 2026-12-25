@@ -9,7 +9,7 @@ import {
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
 import type { RushBidVoteAnswer } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { AnswerPills } from "../ui/answer-pills";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";

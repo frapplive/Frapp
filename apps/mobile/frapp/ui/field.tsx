@@ -25,7 +25,7 @@ import {
   space,
   text,
   useEntryPad,
-} from "../theme";
+} from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
 import { useOnHouse } from "./on-house";

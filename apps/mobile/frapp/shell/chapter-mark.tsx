@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 
 /**

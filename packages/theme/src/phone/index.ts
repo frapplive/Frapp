@@ -4,13 +4,6 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { Figtree_300Light } from "@expo-google-fonts/figtree/300Light";
-import { Figtree_400Regular } from "@expo-google-fonts/figtree/400Regular";
-import { Figtree_400Regular_Italic } from "@expo-google-fonts/figtree/400Regular_Italic";
-import { Figtree_500Medium } from "@expo-google-fonts/figtree/500Medium";
-import { Figtree_600SemiBold } from "@expo-google-fonts/figtree/600SemiBold";
-import { Figtree_700Bold } from "@expo-google-fonts/figtree/700Bold";
-import { Figtree_700Bold_Italic } from "@expo-google-fonts/figtree/700Bold_Italic";
 import {
   fontFaceLine,
   lift,
@@ -25,22 +18,22 @@ import {
   type LiftLevel,
   type ShadowToken,
   type TypeRoleName,
-} from "@repo/theme/tokens";
-import { composerAnatomy } from "@repo/theme/tokens";
-import { SHAPE_IN_FORCE } from "./shape";
+  composerAnatomy,
+} from "../tokens";
+import { SHAPE_IN_FORCE } from "./density";
 
 /**
  * The new Frapp's tokens on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
  *
- * The tokens live once, in `@repo/theme/tokens`, the same source web's
+ * The tokens live once, in `../tokens.ts`, the same source web's
  * stylesheet is generated from, so a colour, a size or a type role is the
  * same value by the same name on both apps (#6444). This module re-exports
  * them and adds only what React Native needs and CSS does not: one font
- * family per weight, tracking in points, and a shadow as a style.
+ * family per weight, tracking in points, and a shadow as a style. It sits
+ * here, not in the app, so a component in `packages/ui` draws from it too.
  *
  * No value is written here. A value a board needs and no token names is
- * added to `packages/theme/src/tokens.ts`; lint rejects a raw colour or a
- * bare size anywhere in the new tree, this file included.
+ * added to `../tokens.ts`.
  */
 export {
   accent,
@@ -65,12 +58,12 @@ export {
   timing,
   typingDots,
   wash,
-} from "@repo/theme/tokens";
+} from "../tokens";
 
 /**
  * The sizes, with the member's density written over them (#7947; #6720).
  * Read once, here, before any component builds its styles; the tokens as
- * they are (Soft) unless the member picked another set (`./shape`). Corners
+ * they are (Soft) unless the member picked another set (`./density`). Corners
  * are everyone's: a set changes none.
  */
 const shape = shapeOverrides(SHAPE_IN_FORCE);
@@ -94,42 +87,29 @@ export function sendCorner(side: number): number {
 }
 
 /**
- * The Figtree faces the new tree draws with, keyed by the family name a style
- * names. Android can't pick a static font's weight from `fontWeight`, so
- * every text style carries the family for its weight: set type with
- * {@link text}, never `fontWeight`.
- *
- * The root layout registers them before anything mounts. The light face is
- * what a display title is set in; it ships like any other JavaScript asset,
- * over the air (#6444).
+ * The Figtree face for each weight, by the family name a style carries.
+ * Android can't pick a static font's weight from `fontWeight`, so every text
+ * style names the family for its weight: set type with {@link text}, never
+ * `fontWeight`. The app registers them before anything mounts
+ * (`apps/mobile/frapp/font-faces.ts`).
  */
-export const fontFaces = {
-  Figtree_300Light,
-  Figtree_400Regular,
-  Figtree_500Medium,
-  Figtree_600SemiBold,
-  Figtree_700Bold,
-  Figtree_400Regular_Italic,
-  Figtree_700Bold_Italic,
-};
-
-export const font: Record<FontWeightToken, keyof typeof fontFaces> = {
+export const font = {
   light: "Figtree_300Light",
   regular: "Figtree_400Regular",
   medium: "Figtree_500Medium",
   semibold: "Figtree_600SemiBold",
   bold: "Figtree_700Bold",
-};
+} as const satisfies Record<FontWeightToken, string>;
 
 /**
  * The italic faces, for emphasis typed into a message: a static face has no
  * slant to switch on, so italic is a family of its own, as a weight is.
  * Two weights, the ones a message's words are set in.
  */
-export const italicFont: Record<"regular" | "bold", keyof typeof fontFaces> = {
+export const italicFont = {
   regular: "Figtree_400Regular_Italic",
   bold: "Figtree_700Bold_Italic",
-};
+} as const satisfies Partial<Record<FontWeightToken, string>>;
 
 /** Code in a message: the platform's own monospace (`monoFontFace`). */
 export const monoFont: string =

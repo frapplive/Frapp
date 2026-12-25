@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { RUSH_RATING_MAX } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Symbol } from "./symbol";
 
 /**

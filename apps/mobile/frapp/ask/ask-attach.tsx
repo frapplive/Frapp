@@ -11,7 +11,7 @@ import {
   type AskAttachedShown,
 } from "@repo/validation";
 import { ComposerUploads } from "../chat/composer-uploads";
-import { color, composerAnatomy, radius, space } from "../theme";
+import { color, composerAnatomy, radius, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import {
   FieldPlus,

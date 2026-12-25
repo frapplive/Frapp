@@ -12,7 +12,7 @@ vi.mock("expo-router", () => ({
 }));
 
 import { Gallery } from "@/frapp/gallery/gallery";
-import { scrollbar } from "@/frapp/theme";
+import { scrollbar } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 
 /**

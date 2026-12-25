@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { CALENDAR_WORDS } from "@repo/hooks";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import { Skeleton, SkeletonHeading, SkeletonRow } from "../ui/states";
 

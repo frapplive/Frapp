@@ -22,7 +22,7 @@ import {
   type MuteTarget,
 } from "@repo/hooks/moderation-forms";
 import { CONTROL_WORDS } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";

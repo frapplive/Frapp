@@ -45,7 +45,7 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import {
   OpenName,
   membersStyles as styles,

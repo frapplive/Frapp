@@ -12,7 +12,7 @@ import {
   readSavedQuickActions,
   resolveQuickActions,
 } from "@/lib/quick-actions";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { QuickActions, Sheet } from "../ui/sheet";
 import { pressTag } from "../ui/press-name";
 import { useMayAsk } from "../ask/ask-access";

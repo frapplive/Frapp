@@ -40,7 +40,7 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";

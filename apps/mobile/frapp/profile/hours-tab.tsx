@@ -24,7 +24,7 @@ import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { can } from "@repo/validation";
 import { serviceEntryPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";

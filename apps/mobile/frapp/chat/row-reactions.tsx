@@ -6,7 +6,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { usePickReaction, type PickReaction } from "@/lib/chat/pick-reaction";
 import { useSeeReactions, type SeeReactions } from "@/lib/chat/see-reactions";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";

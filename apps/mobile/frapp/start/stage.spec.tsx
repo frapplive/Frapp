@@ -59,7 +59,7 @@ import { flatStyle } from "@/test/flat-style";
 import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { size, space, timing } from "../theme";
+import { size, space, timing } from "@repo/theme/phone";
 import { useContentReady } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { AwayProvider, type Away } from "./away";

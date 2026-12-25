@@ -30,7 +30,7 @@ import {
   MESSAGE_WORDS,
   recordMentionToken,
 } from "@repo/validation";
-import { color, font, italicFont, monoFont, text } from "../theme";
+import { color, font, italicFont, monoFont, text } from "@repo/theme/phone";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { OnAccentContext } from "./on-accent";

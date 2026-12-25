@@ -6,7 +6,7 @@ import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
 import type { RushSignupsCardPayload } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { CardLine, CardTitle } from "../ui/message-card";

@@ -12,7 +12,7 @@ import {
   CONTROL_WORDS,
   TASK_EXTENSION_REASON_MAX_LENGTH,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";

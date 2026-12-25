@@ -18,7 +18,7 @@ import {
 import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "../ui/chip";

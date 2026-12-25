@@ -20,7 +20,7 @@ import {
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
 import { editMentionPicks } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";

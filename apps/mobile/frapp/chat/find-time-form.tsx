@@ -23,7 +23,7 @@ import {
 } from "@repo/chat-core/find-times";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";

@@ -46,7 +46,7 @@ import {
 import { useShellAccess } from "../shell/use-shell-access";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";

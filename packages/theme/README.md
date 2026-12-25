@@ -14,8 +14,9 @@ theme to prove it is a closed set, and measures every text colour's contrast. Af
 npm run tokens:write -w packages/theme
 ```
 
-Web loads the stylesheet through `apps/web/frapp/frapp.css`; the phone reads the module through
-`apps/mobile/frapp/theme.ts`. What each group is for, the rules, and where the reference boards were
+Web loads the stylesheet through `apps/web/frapp/frapp.css`; the phone reads the same
+values as React Native styles through `src/phone/` (`@repo/theme/phone`), as a component's phone
+drawing in `packages/ui` does. What each group is for, the rules, and where the reference boards were
 rounded: [`spec/ui/design-system/tokens.md`](../../spec/ui/design-system/tokens.md). Everything below
 this section is the legacy theme, which the new tree may not import and the cutover's sweep deletes.
 

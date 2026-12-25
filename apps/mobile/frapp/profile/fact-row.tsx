@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 
 /**

@@ -23,7 +23,7 @@ import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { useGoogleCalendarConnection } from "@/lib/events/google-calendar-connect";
 import { useDiscordLinkConnection } from "@/lib/settings/discord-link-connect";
 import { settingsPageRoute } from "../shell/places";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { useCopying } from "../ui/copy";

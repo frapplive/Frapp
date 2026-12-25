@@ -17,7 +17,7 @@ import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import { signInProviderLayout } from "@/lib/auth-providers";
 import { useAuthSession } from "@/lib/auth-session";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CodeBoxes } from "../ui/code-boxes";
 import { useFailureToast } from "../ui/failure-toast";

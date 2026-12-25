@@ -19,7 +19,7 @@ import { fileKind } from "@repo/hooks/document-library";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { asRoute } from "@/lib/href";
 import { eventPath, minutesPath } from "../shell/places";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";

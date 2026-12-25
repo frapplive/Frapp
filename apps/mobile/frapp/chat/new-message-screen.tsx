@@ -24,7 +24,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { channelPath } from "../shell/places";
-import { scrollbar, size, space } from "../theme";
+import { scrollbar, size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { ToField } from "../ui/to-field";
 import { Face } from "../ui/face";

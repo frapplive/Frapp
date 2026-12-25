@@ -16,7 +16,7 @@ import {
   viewerHtml,
 } from "@/lib/pdf-viewer/viewer-html";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Glass } from "../ui/glass";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 

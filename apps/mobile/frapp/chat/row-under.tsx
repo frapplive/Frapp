@@ -4,7 +4,7 @@ import { isOwnMessage } from "@repo/chat-core/message-actions";
 import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";

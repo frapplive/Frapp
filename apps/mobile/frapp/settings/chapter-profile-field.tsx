@@ -4,7 +4,7 @@ import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
-import { color, size } from "../theme";
+import { color, size } from "@repo/theme/phone";
 import { useOwnInset } from "../ui/edge";
 import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";

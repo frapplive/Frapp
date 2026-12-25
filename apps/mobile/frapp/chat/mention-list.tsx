@@ -15,7 +15,7 @@ import {
   roleColorOrNull,
 } from "@repo/validation";
 import { FrappIntelligenceMark } from "../ask/wordmark";
-import { color, size, text } from "../theme";
+import { color, size, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";

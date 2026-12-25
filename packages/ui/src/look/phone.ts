@@ -1,5 +1,13 @@
-import { color, eventTypeColor, radius, size, space } from "@repo/theme/tokens";
-import { StyleSheet, type ViewStyle } from "react-native";
+import {
+  color,
+  eventTypeColor,
+  font,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
+import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import {
   rulesOf,
   type Colour,
@@ -18,10 +26,15 @@ const colour = (key: Colour) =>
   key.startsWith("event.")
     ? eventTypeColor[key.slice("event.".length) as keyof typeof eventTypeColor]
     : color[key as keyof typeof color];
+/** A part is a view or words, and either takes what the other ignores. */
+type PartStyle = ViewStyle & TextStyle;
 const asIs = <T>(value: T) => value;
 
+/** What each key becomes, by its own name but for a role and a weight. */
 const RESOLVE: {
-  [K in keyof Style]-?: (value: NonNullable<Style[K]>) => ViewStyle[K];
+  [K in Exclude<keyof Style, "text" | "textWeight">]-?: (
+    value: NonNullable<Style[K]>,
+  ) => PartStyle[K];
 } = {
   position: asIs,
   top: step,
@@ -38,15 +51,22 @@ const RESOLVE: {
   borderWidth: () => StyleSheet.hairlineWidth,
   borderRadius: (key) => radius[key],
   overflow: asIs,
+  color: colour,
 };
 
-const resolve = (style: Style): ViewStyle =>
-  Object.fromEntries(
+const resolve = ({ text: role, textWeight, ...style }: Style): PartStyle => ({
+  ...(role && text(role)),
+  // Android picks a static face by its family, never by a weight.
+  ...(textWeight && { fontFamily: font[textWeight] }),
+  ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,
-      (RESOLVE[key as keyof Style] as (value: unknown) => unknown)(value),
+      (RESOLVE[key as keyof typeof RESOLVE] as (value: unknown) => unknown)(
+        value,
+      ),
     ]),
-  );
+  ),
+});
 
 /**
  * A look on the phone: the props a part's view takes, which are its styles and
@@ -68,7 +88,7 @@ export function phoneLook<
       return [part, rules.map(({ of }, at) => ({ of, style: sheet[at]! }))];
     }),
   );
-  const drawn = new Map<string, { testID: string; style: ViewStyle[] }>();
+  const drawn = new Map<string, { testID: string; style: PartStyle[] }>();
   const variants = Object.keys(it.variants);
   return (part: P, picks: Picks<V> = {}) => {
     const key = [part, ...variants.map((name) => picks[name] ?? "")].join("|");

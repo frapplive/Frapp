@@ -19,7 +19,7 @@ import {
   type ZoomState,
 } from "@/lib/chat/image-zoom";
 import { selectionHaptic } from "@/lib/haptics";
-import { motion } from "../theme";
+import { motion } from "@repo/theme/phone";
 
 /**
  * How a photo in a viewer of photos is left: the viewer's own drag, which

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { LOCKED_WORDS } from "@repo/validation";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { useOwnInset } from "../ui/edge";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField, type TextFieldProps } from "../ui/field";

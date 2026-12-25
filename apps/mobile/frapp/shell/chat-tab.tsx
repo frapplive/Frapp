@@ -17,7 +17,7 @@ import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
 import { SetupRow } from "../setup/setup-row";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";

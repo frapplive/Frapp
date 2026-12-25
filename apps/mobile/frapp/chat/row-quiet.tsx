@@ -4,7 +4,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import { useLocalDay } from "@repo/hooks/use-now";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { accessibilityActionProps, messageActionsAction } from "./row-actions";
 import type { RowKit } from "./row-kit";

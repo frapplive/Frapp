@@ -7,7 +7,7 @@ import {
 } from "@repo/chat-core/message-menu";
 import { CHAT_PICKER_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
 import { useQuickReactions } from "@/lib/chat/emoji-choices";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Emoji } from "../ui/emoji";
 import { type MenuEntry, MenuSheet } from "../ui/menu";
 import { useAccent } from "../ui/provider";

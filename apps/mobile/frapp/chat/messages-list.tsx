@@ -38,7 +38,7 @@ import {
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";

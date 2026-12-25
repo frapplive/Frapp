@@ -16,7 +16,15 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "./beside";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";

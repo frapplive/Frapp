@@ -8,7 +8,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";

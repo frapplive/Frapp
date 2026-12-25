@@ -3,7 +3,7 @@ import { useFinishJoining } from "@repo/hooks/use-welcome-flow";
 import type { HouseView } from "@repo/house-scene/view";
 import { START_WORDS } from "@repo/validation";
 import type { usePushPrimer } from "@/lib/notifications/use-push-primer";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "../../ui/android-back";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";

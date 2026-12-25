@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router";
 import { frappTabScreenLayout } from "@/frapp/root/frapp-error";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { TAB_KEYS } from "@/frapp/shell/places";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 

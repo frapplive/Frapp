@@ -2,7 +2,7 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it } from "vitest";
 import { composerAnatomy } from "@repo/theme/tokens";
 import { SYMBOLS, type SymbolName } from "@repo/theme/symbols";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { Symbol } from "@/frapp/ui/symbol";
 
 /** Lucide's component name for a kebab-case icon: `undo-2` is `Undo2`. */

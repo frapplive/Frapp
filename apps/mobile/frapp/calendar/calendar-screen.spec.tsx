@@ -210,7 +210,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";

@@ -44,7 +44,7 @@ import {
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { CardBars, ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "../ui/android-back";
 import { Header } from "../ui/header";

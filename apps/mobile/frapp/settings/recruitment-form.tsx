@@ -34,7 +34,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";

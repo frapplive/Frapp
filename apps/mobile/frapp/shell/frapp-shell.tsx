@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { MoveTiming } from "./move-timer";
 import { StyleSheet, View } from "react-native";
 import { useShapeFollow } from "../shape";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Toaster } from "../ui/toast";
 import { ChannelAskBridge } from "../ask/ask-in-channel";
 import { usePhotoNotices } from "../chat/photo-notices";

@@ -33,7 +33,7 @@ import {
   useChatDensity,
 } from "@/lib/chat/chat-density";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";

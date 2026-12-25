@@ -3,7 +3,7 @@ import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
