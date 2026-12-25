@@ -891,7 +891,10 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
       'export const A = () => <View><CopyWordsButton value="a" /><Button label="b" onPress={f} /></View>;',
       'function Resend() { const f = useF(); return <Button size="small" label="a" onPress={f} />; }\nexport const A = () => <View><Resend /><Button label="b" onPress={f} /></View>;',
     ]) {
-      assert.ok(has(await sizeHits("mobile", file, code), SHARE), `${file}: ${code}`);
+      assert.ok(
+        has(await sizeHits("mobile", file, code), SHARE),
+        `${file}: ${code}`,
+      );
     }
   }
   await expectNone(
@@ -915,7 +918,9 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
   await expectNone(
     "mobile",
     MOBILE_FILE,
-    ['export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;'],
+    [
+      'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;',
+    ],
     sizeHits,
   );
 });
@@ -949,7 +954,9 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
   await expectNone(
     "web",
     "frapp/gallery/x.tsx",
-    ['export const A = () => <div className="fr:flex"><Button>a</Button><Picker label="b" /></div>;'],
+    [
+      'export const A = () => <div className="fr:flex"><Button>a</Button><Picker label="b" /></div>;',
+    ],
     sizeHits,
   );
 });
