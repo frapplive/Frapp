@@ -42,8 +42,11 @@ export const START_NOTES_CSS = [
     ({ note }) =>
       `[${START_ATTRIBUTE}="${note}"] [${START_NOTE_ATTRIBUTE}="${note}"]{display:contents}`,
   ),
-  // The sidebar beside a card (`SidebarFrame`, `watchStart`).
-  `nav[inert] :is([${FRAME_ROW_ATTRIBUTE}],button){color:var(--fr-color-text-off)}`,
+  // The sidebar beside a card (`SidebarFrame`, `watchStart`), and beside a
+  // slow start what in it needs the app, for it isn't a moment any more.
+  `nav[inert] :is([${FRAME_ROW_ATTRIBUTE}],button),`,
+  `[${START_ATTRIBUTE}="slow"] nav :is([${FRAME_ROW_ATTRIBUTE}="more"],button)`,
+  `{color:var(--fr-color-text-off)}`,
   `[${START_TRYING_ATTRIBUTE}] [${START_RETRY_ATTRIBUTE}]{color:var(--fr-color-text-faint)}`,
 ].join("");
 

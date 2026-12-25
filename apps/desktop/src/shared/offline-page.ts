@@ -49,12 +49,12 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
   h1 { font: 600 ${sized(type.title)} system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0 0 ${space[1]}px; }
   p { margin: 0 0 ${space[4]}px; color: ${color.textMuted}; }
   button {
-    font: inherit; font-weight: 700; color: inherit; background: transparent; cursor: pointer;
+    font: inherit; font-weight: 700; color: inherit; background: ${color.fillControl}; cursor: pointer;
     height: ${size.control}px; padding: 0 ${space[4]}px;
-    border: 1px solid ${color.controlEdge}; border-radius: ${radius.full}px;
+    border: 0; border-radius: ${radius.full}px;
   }
-  button:hover { background: ${color.fillHover}; }
-  button:active { background: ${color.fillActive}; }
+  button:hover { background: ${color.fillControlHover}; }
+  button:active { background: ${color.fillControlPressed}; }
   button:focus-visible { outline: 3px solid ${color.focus}; outline-offset: 2px; }
 </style>
 </head>

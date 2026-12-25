@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { CSSProperties } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { timing } from "@repo/theme/tokens";
@@ -33,6 +34,8 @@ function isShown(node: Element | null): boolean {
   return true;
 }
 const shape = () => isShown(document.querySelector("[data-frame-members]"));
+
+const GREY = "rgb(1, 2, 3)";
 
 /** What the frame says in the page's place, by the attribute alone. */
 describe("the frame's notes", () => {
@@ -76,6 +79,24 @@ describe("the frame's notes", () => {
     const used = Array.from(START_NOTES_CSS.matchAll(/var\(--fr-([\w-]+)\)/g));
     expect(used).toHaveLength(START_NOTES_CSS.split("var(").length - 1);
     for (const [, name] of used) expect(THEME).toContain(`--${name}:`);
+  });
+
+  it("greys beside a slow start only what needs the app", () => {
+    render(
+      <div style={{ "--fr-color-text-off": GREY } as CSSProperties}>
+        <AppFrame />
+      </div>,
+    );
+    const grey = (selector: string) =>
+      Array.from(
+        document.querySelectorAll(`nav ${selector}`),
+        (control) => getComputedStyle(control).color === GREY,
+      );
+    expect(grey("button")).not.toContain(true);
+    say("slow");
+    expect(grey("button")).not.toContain(false);
+    expect(grey('[data-frame-row="more"]')).toEqual([true, true]);
+    expect(grey("a")).not.toContain(true);
   });
 
   it("says it is slow when the app itself keeps the frame up for long", () => {
