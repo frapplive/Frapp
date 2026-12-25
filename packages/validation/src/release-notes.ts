@@ -66,6 +66,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Frapp opens by itself when your connection comes back.",
+      "Events on your Calendar are tickets now, with the next one up front.",
     ],
     phone: [
       "In a chat sign-up, you can cancel a note you started writing on your answer.",
