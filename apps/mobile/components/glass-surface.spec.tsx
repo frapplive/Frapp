@@ -11,6 +11,7 @@ import {
   GlassSurface,
   resolveGlassMode,
 } from "./glass-surface";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The glass layer's platform rules (owner pick 2026-11-05): real Liquid Glass
@@ -63,12 +64,7 @@ function render(mode: GlassMode): ReactTestRenderer {
 }
 
 const frame = (tree: ReactTestRenderer) =>
-  Object.assign(
-    {},
-    ...[tree.root.findByProps({ testID: "glass-surface" }).props.style].flat(
-      Infinity,
-    ),
-  );
+  flatStyle(tree.root.findByProps({ testID: "glass-surface" }).props.style);
 const has = (tree: ReactTestRenderer, type: string) =>
   tree.root.findAll((node) => (node.type as unknown) === type).length > 0;
 

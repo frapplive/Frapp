@@ -3,6 +3,7 @@ import { Text } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WhoChoice } from "@repo/hooks/event-who-choices";
 import { WhoFinder } from "./who-finder";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The phone finder's lines (2026-12-17, Paul: "adding photos or role colors
@@ -32,9 +33,6 @@ afterEach(() => {
   tree = null;
 });
 
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
-
 describe("the phone WhoFinder's lines", () => {
   it("names a person in their colour with their title, and ticks on a press of the line", () => {
     const onToggle = vi.fn();
@@ -54,7 +52,9 @@ describe("the phone WhoFinder's lines", () => {
         node.props.accessibilityRole === "checkbox" &&
         typeof node.props.onPress === "function",
     );
-    const sam = lines.find((node) => node.props.accessibilityLabel === "Sam Lee")!;
+    const sam = lines.find(
+      (node) => node.props.accessibilityLabel === "Sam Lee",
+    )!;
     const rush = lines.find(
       (node) => node.props.accessibilityLabel === "Rush Chair",
     )!;
@@ -62,7 +62,7 @@ describe("the phone WhoFinder's lines", () => {
     expect(sam.props.accessibilityState).toEqual({ checked: false });
     const texts = sam.findAllByType(Text).map((node) => node.props);
     const name = texts.find((props) => props.children === "Sam Lee")!;
-    expect(flat(name.style).color).toBe("#ef4444");
+    expect(flatStyle(name.style).color).toBe("#ef4444");
     expect(texts.some((props) => props.children === "Treasurer")).toBe(true);
     act(() => sam.props.onPress());
     expect(onToggle).toHaveBeenCalledWith(CHOICES[1], true);

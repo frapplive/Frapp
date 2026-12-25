@@ -82,6 +82,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { recordRows } from "@repo/observability/testing/recorded-rows";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 const NOW = new Date("2026-12-03T15:00:00");
 const today = (hour: number) => new Date(2026, 11, 3, hour, 0, 0).toISOString();
@@ -419,9 +420,7 @@ describe("the phone's notifications", () => {
     const card = tree!.root.findAllByProps({ name: "billing" })[0]!;
     let tile = card.parent;
     while (tile && tile.props.accessibilityRole !== "image") tile = tile.parent;
-    const flat = [tile!.props.style].flat(Infinity).filter(Boolean);
-    const radius = Object.assign({}, ...flat).borderRadius;
-    expect(radius).toBeGreaterThan(100);
+    expect(flatStyle(tile!.props.style).borderRadius).toBeGreaterThan(100);
   });
 
   it("draws each badge glyph and the announcement tile the shared rule names (#6672)", async () => {

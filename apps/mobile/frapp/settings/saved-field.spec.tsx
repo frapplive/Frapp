@@ -1,4 +1,3 @@
-import { StyleSheet } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +16,7 @@ import { size } from "@repo/theme/phone";
 import { EdgeTaken } from "@/frapp/ui/edge";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 /** A promise this spec settles when it chooses. */
 function held<T>() {
@@ -82,7 +82,7 @@ describe("the phone's SavedField", () => {
       const insets = () =>
         tree!.root
           .findAll((node) => typeof node.type === "string")
-          .map((node) => StyleSheet.flatten(node.props.style))
+          .map((node) => flatStyle(node.props.style))
           .filter((style) => style?.paddingHorizontal === size.screenInset);
       await draw(field);
       expect(insets()).not.toHaveLength(0);

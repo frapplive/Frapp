@@ -847,7 +847,7 @@ import {
   NavigationRouteContext,
 } from "expo-router/react-navigation";
 import * as Sentry from "@sentry/react-native";
-import { FlatList, Platform, StyleSheet } from "react-native";
+import { FlatList, Platform } from "react-native";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -920,6 +920,7 @@ import {
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
 import { keyboardDismissFor, Timeline } from "./timeline";
+import { flatStyle } from "@/test/flat-style";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -1408,10 +1409,10 @@ describe("a channel on the phone", () => {
       (node) =>
         node.props.inverted === true && node.props.contentContainerStyle,
     )[0]!;
-    const padded = Object.assign(
-      {},
-      ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
-    ) as { paddingTop?: number; paddingBottom?: number };
+    const padded = flatStyle(list.props.contentContainerStyle) as {
+      paddingTop?: number;
+      paddingBottom?: number;
+    };
     // Flipped, as the list is: its top is the foot, the composer's room.
     expect(padded.paddingTop).toBe(90);
     // The head: the header's height and the gap under it.
@@ -1430,20 +1431,14 @@ describe("a channel on the phone", () => {
           node.props.inverted === true && node.props.contentContainerStyle,
       )[0]!;
       return (
-        Object.assign(
-          {},
-          ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
-        ) as { paddingTop?: number }
+        flatStyle(list.props.contentContainerStyle) as { paddingTop?: number }
       ).paddingTop;
     };
     const blur = () =>
       (
-        Object.assign(
-          {},
-          ...[byTestId("edge-blur-bottom").props.style]
-            .flat(Infinity)
-            .filter(Boolean),
-        ) as { height?: number }
+        flatStyle(byTestId("edge-blur-bottom").props.style) as {
+          height?: number;
+        }
       ).height;
     // The list opens: the foot grows by it, and the list says how much of
     // that is its own.
@@ -1484,7 +1479,7 @@ describe("a channel on the phone", () => {
     });
     const [head, ...others] = byTestId("edge-blur");
     expect(others).toHaveLength(0);
-    const headBlur = StyleSheet.flatten(head!.props.style).height as number;
+    const headBlur = flatStyle(head!.props.style).height as number;
     expect(headBlur).toBeGreaterThan(111);
     expect(headBlur).toBeLessThanOrEqual(111 + space[6]);
     await act(async () => {
@@ -1493,10 +1488,10 @@ describe("a channel on the phone", () => {
       });
     });
     const [foot] = byTestId("edge-blur-bottom");
-    const drawn = Object.assign(
-      {},
-      ...[foot!.props.style].flat(Infinity).filter(Boolean),
-    ) as { bottom?: number; height?: number };
+    const drawn = flatStyle(foot!.props.style) as {
+      bottom?: number;
+      height?: number;
+    };
     // Full under the foot, fading out by its top, where the newest message
     // rests: it never reaches into the message.
     expect(drawn.bottom).toBe(0);
@@ -1513,10 +1508,7 @@ describe("a channel on the phone", () => {
     // Drawn under the foot: the foot sits over the blur's zIndex.
     const zOf = (node: { props: Record<string, unknown> }) =>
       (
-        Object.assign(
-          {},
-          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-        ) as {
+        flatStyle(node.props.style) as {
           zIndex?: number;
         }
       ).zIndex ?? 0;
@@ -1671,10 +1663,7 @@ describe("a channel on the phone", () => {
           node.children[0] === words,
       );
     const flat = (words: string) =>
-      Object.assign(
-        {},
-        ...[drawn(words)[0]!.props.style].flat(Infinity).filter(Boolean),
-      ) as Record<string, unknown>;
+      flatStyle(drawn(words)[0]!.props.style) as Record<string, unknown>;
     expect(flat("Jordan Ellis").color).toBe("role-colour");
     expect(flat("Sam Rivera").color).not.toBe("role-colour");
     // The role's name is known to the conversation, so its `@` word is a chip.
@@ -2214,7 +2203,7 @@ describe("a channel on the phone", () => {
       expect(
         row().findAll((node) => node.props.testID === "typing-dot"),
       ).toHaveLength(0);
-      const empty = StyleSheet.flatten(row().props.style);
+      const empty = flatStyle(row().props.style);
       for (const takes of [
         "height",
         "minHeight",
@@ -2233,7 +2222,7 @@ describe("a channel on the phone", () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
       const row = tree!.root.find((node) => node.props.testID === "typing-row");
-      expect(StyleSheet.flatten(row.props.style).minHeight).toBeGreaterThan(0);
+      expect(flatStyle(row.props.style).minHeight).toBeGreaterThan(0);
       // It opens inside the list, at its foot, so the list itself keeps the
       // newest message in sight for a member who is there. Native does that
       // from this prop alone; there is no other code to follow the row.
@@ -2355,10 +2344,7 @@ describe("a channel on the phone", () => {
           typeof node.props.onLongPress === "function" &&
           String(node.props.accessibilityLabel).includes("Who's driving"),
       );
-      const flat = Object.assign(
-        {},
-        ...(held!.props.style as unknown[]).flat(Infinity).filter(Boolean),
-      ) as { backgroundColor?: string };
+      const flat = flatStyle(held!.props.style) as { backgroundColor?: string };
       expect(flat.backgroundColor).toBe(color.held);
     });
 
@@ -3710,12 +3696,7 @@ describe("a channel on the phone", () => {
           each.children[0] === words,
       );
       if (!node) throw new Error(`nothing draws "${words}"`);
-      return (
-        Object.assign(
-          {},
-          ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-        ) as { color?: string }
-      ).color;
+      return (flatStyle(node.props.style) as { color?: string }).color;
     };
     const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
 
@@ -3815,10 +3796,7 @@ describe("a channel on the phone", () => {
     // one, and Sam's is its own: a face beside each.
     expect(tree!.root.findAllByType(Face)).toHaveLength(3);
     const corners = byTestID("bubble-theirs").map((node) =>
-      Object.assign(
-        {},
-        ...[node.props.style as unknown].flat(Infinity).filter(Boolean),
-      ),
+      flatStyle(node.props.style),
     );
     for (const each of corners) {
       expect(each.borderBottomLeftRadius).toBe(radius.bubble);
