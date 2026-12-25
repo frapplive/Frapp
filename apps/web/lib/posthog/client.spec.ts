@@ -94,17 +94,16 @@ describe("initWebPostHog", () => {
     expect(options.disable_session_recording).toBe(true);
   });
 
-  // Staging and production share one PostHog project (Paul, 2026-12-02).
   // `reset()` clears super properties, so the tag is registered again.
   it("tags every event with the environment, again after a reset", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "production");
     await initWebPostHog(now);
-    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
+    expect(posthogRegister).toHaveBeenCalledWith({ environment: "production" });
     posthogRegister.mockClear();
     resetPostHog();
     expect(posthogReset).toHaveBeenCalledTimes(1);
-    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
+    expect(posthogRegister).toHaveBeenCalledWith({ environment: "production" });
     expect(posthogReset.mock.invocationCallOrder[0]).toBeLessThan(
       posthogRegister.mock.invocationCallOrder[0] ?? 0,
     );

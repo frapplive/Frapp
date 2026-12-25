@@ -22,7 +22,7 @@ import { readRecentChannels } from "@/lib/chat/last-channel";
 import { useMayAsk } from "../ask/ask-access";
 import { WithMark } from "../ask/wordmark";
 import { openNewSetting } from "../settings/settings-list";
-import { color, size, space, text, timing } from "../theme";
+import { color, size, space, text, timing } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";

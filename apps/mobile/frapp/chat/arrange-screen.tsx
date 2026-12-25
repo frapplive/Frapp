@@ -19,7 +19,7 @@ import {
 import { can } from "@repo/validation";
 import { selectCategories, selectChannels } from "@/lib/chat/channel-list";
 import { useConnection } from "@/lib/connection/use-connection";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";

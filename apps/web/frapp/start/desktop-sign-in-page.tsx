@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   IDENTITY_COLLISION_COPY,
@@ -9,7 +9,6 @@ import {
 import { FRAPP_HOUSE } from "@repo/house-scene/view";
 import {
   DESKTOP_AUTH_ERROR_PARAM,
-  desktopAppName,
   desktopAuthLink,
 } from "@/lib/desktop/bridge";
 import { Button } from "../ui/button";
@@ -18,10 +17,10 @@ import { Says } from "./words";
 
 /** What the browser page says while it hands the sign-in to the desktop app. */
 export const DESKTOP_SIGN_IN_WORDS = {
-  opening: (app: string) => `Opening ${app}.`,
-  open: (app: string) => `Open ${app}`,
+  opening: "Opening Frapp.",
+  open: "Open Frapp",
   failedTitle: "Sign-in didn't finish.",
-  tryAgain: (app: string) => `Try again from the ${app} app.`,
+  tryAgain: "Try again from the Frapp app.",
 } as const;
 
 /**
@@ -32,9 +31,7 @@ export const DESKTOP_SIGN_IN_WORDS = {
  *
  * The session belongs in the desktop app, not this browser: this page
  * exchanges nothing. It opens the app with the code
- * (`frapp-desktop://auth/callback`, or Frapp Staging's
- * `frapp-desktop-staging://` on the staging origin), and the app finishes
- * the exchange against the verifier it has held since the member pressed
+ * (`frapp-desktop://auth/callback`), and the app finishes the exchange against the verifier it has held since the member pressed
  * the button. The browser asks before it opens another app and may refuse
  * a launch no tap started, so the main button is the same link to press.
  * Slack, Zoom and Linear land on the same kind of page.
@@ -43,9 +40,7 @@ export const DESKTOP_SIGN_IN_WORDS = {
  */
 export function DesktopSignInPage() {
   return (
-    <Suspense
-      fallback={<DesktopSignInFrame link={undefined} appName="Frapp" />}
-    >
+    <Suspense fallback={<DesktopSignInFrame link={undefined} />}>
       <DesktopSignInFromAddress />
     </Suspense>
   );
@@ -53,15 +48,7 @@ export function DesktopSignInPage() {
 
 function DesktopSignInFromAddress() {
   const params = useSearchParams();
-  // Read in the browser only (`useSearchParams` puts this under Suspense,
-  // which the browser draws): the host picks which desktop app the link
-  // opens, and the page names that app, since a member may have both
-  // installed.
-  const [hostname] = useState(() =>
-    typeof window === "undefined" ? "" : window.location.hostname,
-  );
-  const link = desktopAuthLink(params, hostname);
-  const appName = desktopAppName(hostname);
+  const link = desktopAuthLink(params);
   const authError = params.get(DESKTOP_AUTH_ERROR_PARAM);
 
   useEffect(() => {
@@ -71,13 +58,12 @@ function DesktopSignInFromAddress() {
   return (
     <DesktopSignInFrame
       link={link}
-      appName={appName}
       advice={
         // The one failure with its own advice: the email already belongs
         // to another sign-in method.
         authError && isIdentityCollisionError({ code: authError })
           ? IDENTITY_COLLISION_COPY
-          : DESKTOP_SIGN_IN_WORDS.tryAgain(appName)
+          : DESKTOP_SIGN_IN_WORDS.tryAgain
       }
     />
   );
@@ -89,7 +75,6 @@ function DesktopSignInFromAddress() {
  */
 export function DesktopSignInFrame({
   link,
-  appName,
   advice,
 }: {
   /**
@@ -97,20 +82,19 @@ export function DesktopSignInFrame({
    * undefined while the address is still being read (the title alone).
    */
   link: string | null | undefined;
-  appName: string;
   /** What to do when there is no code; unused while the link opens. */
   advice?: string;
 }) {
   const title =
     link === null
       ? DESKTOP_SIGN_IN_WORDS.failedTitle
-      : DESKTOP_SIGN_IN_WORDS.opening(appName);
+      : DESKTOP_SIGN_IN_WORDS.opening;
   return (
     <Stage step={title} label={title} view={FRAPP_HOUSE} brand>
       <Says title={title} line={link === null ? advice : null} />
       {link ? (
         <Button asChild variant="main" className="fr:w-full">
-          <a href={link}>{DESKTOP_SIGN_IN_WORDS.open(appName)}</a>
+          <a href={link}>{DESKTOP_SIGN_IN_WORDS.open}</a>
         </Button>
       ) : null}
     </Stage>

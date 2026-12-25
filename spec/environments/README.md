@@ -7,18 +7,17 @@ How each platform is run: `frapp-internal/releases/overview.mdx`. Which checks b
 
 ## 1. Environment Matrix
 
-| | Local | Staging | Production |
-| --- | --- | --- | --- |
-| Landing | `localhost:3002` | `staging.frapp.live` | `frapp.live` |
-| Web app | `localhost:3000` | `app.staging.frapp.live` | `app.frapp.live` |
-| API (Cloud Run) | `localhost:3001` | `api-staging.frapp.live` | `api.frapp.live` |
-| Phone app | Expo Go | Frapp Staging and EAS internal builds | App Store and Google Play |
-| Stripe | test mode | test mode | live |
+| | Local | Production |
+| --- | --- | --- |
+| Landing | `localhost:3002` | `frapp.live` |
+| Web app | `localhost:3000` | `app.frapp.live` |
+| API (Cloud Run) | `localhost:3001` | `api.frapp.live` |
+| Phone app | Expo Go | App Store and Google Play |
+| Stripe | test mode | live |
 
-Each environment has its own Supabase project, and nothing is shared between them. Never copy production members' data into staging.
+There is no staging. A merge reaches the chapters on beta first, on production, and everyone else at Promote (Paul, 2026-12-21, #7643): [release rings](../behavior/release-rings.md). Never copy members' data out of production to test with.
 
-- Staging: nothing deploys to it any more. It is being deleted, and the beta ring replaces it (Paul, 2026-12-21, #7643).
-- Production: `deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it, from the GitHub phone app too, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
+`deploy-production.yml` ships one commit, and refuses one that isn't on `main` with green CI. While the repository variable `PRODUCTION_AUTO_DEPLOY` is `on`, each merge starts it and merging is the approval. A person can also start it, from the GitHub phone app too, and that run waits for the owner's click in the `promote` environment (Paul, 2026-12-21, #7341).
 
 There is no `production` branch.
 
@@ -36,7 +35,7 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 
 ### Environment identity
 
-[`.github/environments.json`](../../.github/environments.json) is the one place that says which Supabase, Vercel and Google Cloud projects are staging and which are production. Workflows read it through `scripts/ci/provider-ids.mjs`. The ids aren't secrets.
+[`.github/environments.json`](../../.github/environments.json) is the one place that says which Supabase, Vercel and Google Cloud projects are production's. Workflows read it through `scripts/ci/provider-ids.mjs`. The ids aren't secrets.
 
 - Never write one of those ids into a workflow or an action. A test fails on it.
 - `scripts/run-migration.mjs` refuses to run when the project it was handed isn't the one this file names for that environment.
@@ -50,11 +49,10 @@ Required checks are the arrays in [`required-checks.mjs`](../../scripts/ci/lib/r
 
 ## 6. Continuous Deployment (CD)
 
-Both deploys run `_deploy.yml`. The order of the steps: `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated. How to check one: § Deploy verification (`frapp-internal/releases/deploy-checks.mdx`).
+Deploy production runs `_deploy.yml`. The order of the steps: `frapp-internal/releases/production-deploy.mdx`. How to check one: § Deploy verification (`frapp-internal/releases/deploy-checks.mdx`).
 
 - To rehearse a production deploy, dispatch it with `dry_run_only`. `scope: migrations-only` applies the migrations and stops.
 - The Vercel projects are not linked to Git, so only a workflow deploys the web app and landing. Keep `git.deploymentEnabled` and `ignoreCommand` in both `vercel.json` files. They do nothing while the projects are unlinked, but without them a relinked project follows dashboard settings nobody reviews.
-- Production is built again, not promoted from staging, because `NEXT_PUBLIC_*` values are baked in when it builds.
 - A build reads its values from Infisical, never from Vercel's own environment variables.
 
 ### Mobile (EAS)
@@ -67,7 +65,7 @@ Steps for building, submitting and updating: `frapp-internal/releases/phone-buil
 - **Native changes:** raise `expo.version` in `apps/mobile/app.json` in the same change when you touch `app.json`, `app.config.js`, `apps/mobile/targets/`, `apps/mobile/modules/` or a native package's version, and a store build of the current version already exists. Over-the-air updates go to every build with the same version, so an update made for new native code would crash an older build. `npm run check:mobile-native-version` holds this, but it knows only the builds in `apps/mobile/store/shipped-builds.json`, so merge the pull request that records a build before a native change.
 - Don't switch `runtimeVersion` to `fingerprint`. The app's config carries values that differ in every build, so updates would silently match nothing.
 - Publish an update only with `npm run eas -- update --channel <channel>`, never a bare `eas update`, which skips our guard. If two builds of one version differ natively, raise `MOBILE_MIN_VERSION_*` first. Undo one with [Roll back](../behavior/release-rings.md#going-back).
-- To put staging on a phone, use the `staging` profile. It installs Frapp Staging beside the real app. The `preview` profile replaces the store app.
+- The `preview` profile's app replaces the store app on a phone.
 - Every profile names an exact iOS build image, never an alias like `latest`. An app built with Xcode 27 crashes when it opens unless it supports scenes, which ours doesn't yet ([#2477](https://github.com/frapplive/Frapp/issues/2477)). Move the image only together with that support, and before Apple requires Xcode 27.
 - An upload releases nothing. It goes to TestFlight or Google Play's internal track, and a person sends it to review and releases it.
 - The EAS project id is permanent, and so are the bundle ids. Never run `eas init`: a new project cuts off updates and push for every installed app.
@@ -99,7 +97,7 @@ Steps: [`SECRETS_MANAGEMENT.md`](../../docs/internal/environment/SECRETS_MANAGEM
 
 How to write one: [`CONTRIBUTING.md` § Database Migrations](../../CONTRIBUTING.md#database-migrations).
 
-- Never push a migration to staging or production by hand. Staging's run with the merge, production's with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only (`frapp-internal/database/include-all.mdx`).
+- Never push a migration to production by hand. Migrations run with Deploy production. `scripts/run-migration.mjs` by hand is for recovery only (`frapp-internal/database/include-all.mdx`).
 - Migrations have no approval of their own (Paul, 2026-12-10). They go with the deploy.
 - The migrated database serves the old API until the new one is live, so a migration must work with both. The deploy stops if the running API can't start on it.
 - Before any migration, the deploy takes a fresh offsite dump, and stops if the dump fails (#8663).

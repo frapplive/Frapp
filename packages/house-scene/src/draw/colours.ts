@@ -1,4 +1,5 @@
 import { mixHex, parseHex, relativeLuminance } from "@repo/color";
+import { INK, INK_LIGHT } from "@repo/theme/ink";
 
 /** Frapp's gold and the evening round the house, as paper. */
 export const PAPER = {
@@ -10,8 +11,8 @@ export const PAPER = {
   warmLow: "#e2a04a",
   cream: "#efe0c4",
   card: "#f3e7cf",
-  ink: "#1c140c",
-  inkLight: "#fff5e2",
+  ink: INK,
+  inkLight: INK_LIGHT,
   night: "#120818",
   shadow: "#07040d",
   trim: "#c3b4d0",

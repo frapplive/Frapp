@@ -10,7 +10,7 @@ import {
   moveResourceTitle,
   useMoveResource,
 } from "@repo/hooks/use-resource-dialogs";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { SearchField } from "../ui/field";

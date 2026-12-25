@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-// Write one environment's provider ids to `$GITHUB_OUTPUT`, for the workflow
+// Write an environment's provider ids to `$GITHUB_OUTPUT`, for the workflow
 // steps that deploy to or assert against Cloud Run (#5228) and Vercel (#2806).
 //
 // The ids live in `.github/environments.json`, next to the Supabase project
 // refs, and nowhere else: workflows used to carry them as literals in several
 // files, with comments asking humans to keep the copies in step. A step runs
-// this with `TARGET_ENVIRONMENT` (`staging` or `production`) and the steps
+// this with `TARGET_ENVIRONMENT` (`production`) and the steps
 // after it read `${{ steps.<id>.outputs.gcp_project_id }}` and the rest.
 // `_deploy.yml` runs it at the trusted ref, so a rollback to an older commit
 // still deploys to the services the config names today.
@@ -15,7 +15,7 @@
 // The values are printed so a run log says which services it touched.
 //
 // Env inputs:
-//   TARGET_ENVIRONMENT — required; staging or production
+//   TARGET_ENVIRONMENT — required; production
 //   GITHUB_OUTPUT      — required; the step's output file
 //
 // Unit tests: `scripts/ci/__tests__/provider-ids.test.mjs`.

@@ -32,6 +32,7 @@ vi.mock("@repo/hooks", async (actual) => ({
 import { AppFrame } from "./app-frame";
 import { KeepFrame } from "./keep-frame";
 import { frameCopyCss } from "./frame-copy-css";
+import { COUNCIL_ROWS } from "./sidebar-look";
 
 /** The page's own script, run as the browser runs it. */
 const runScript = () => (0, eval)(frameCopyScript()) as void;
@@ -57,11 +58,27 @@ describe("the frame's copy", () => {
     document.cookie = "frapp_chat_members_hidden=; Path=/; Max-Age=0";
   });
 
-  it("draws a chapter's rows, and no council's Chapters, before anything is kept", () => {
+  it("draws a chapter's rows, and none of a council's, before anything is kept", () => {
     runScript();
     render(<AppFrame />);
     expect(shows("calendar")).toBe(true);
-    expect(shows("chapters")).toBe(false);
+    for (const { key } of COUNCIL_ROWS) expect(shows(key)).toBe(false);
+  });
+
+  // Calendar stood twice on a chapter's start: the copy was kept before a
+  // council had a Calendar of its own, so it said nothing of that row.
+  it("hides a council's row that an older build's copy doesn't name", () => {
+    keepFrameCopy(
+      frameCopyCss(MEMBER).replace(
+        '[data-app-frame] [data-frame-row="council-calendar"]{display:none}',
+        "",
+      ),
+    );
+    runScript();
+    expect(document.head.textContent).not.toContain("council-calendar");
+    render(<AppFrame />);
+    expect(shows("calendar")).toBe(true);
+    expect(shows("council-calendar")).toBe(false);
   });
 
   it("is kept by the running shell, so a council's next load has its own rows", () => {

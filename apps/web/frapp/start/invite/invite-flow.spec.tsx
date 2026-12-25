@@ -18,7 +18,6 @@ const state = vi.hoisted(() => ({
   session: {} as Record<string, unknown>,
   recheck: vi.fn(),
   phone: null as null | "ios" | "android",
-  installUrl: null as string | null,
   details: {} as Record<string, unknown>,
   me: {} as Record<string, unknown>,
   chapters: {} as Record<string, unknown>,
@@ -132,10 +131,7 @@ vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,
 }));
 vi.mock("@/lib/app-install", () => ({
-  useAppInstall: () => ({
-    app: { name: "Frapp", scheme: "frapp", id: "live.frapp" },
-    installUrl: state.installUrl,
-  }),
+  appInstallUrl: () => "https://apps.apple.com/frapp",
 }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: state.oauth,
@@ -218,7 +214,6 @@ beforeEach(() => {
   state.params = new URLSearchParams(`token=${TOKEN}`);
   state.session = { state: "signed-out", userId: null, asking: false };
   state.phone = null;
-  state.installUrl = "https://apps.apple.com/frapp";
   state.details = read(card());
   state.me = read({ id: "u-rusty", display_name: "Rusty Cartwright" });
   state.chapters = read(undefined);
@@ -565,15 +560,6 @@ describe("an invite on the web", () => {
         screen.getByRole("link", { name: START_WORDS.getFrapp }),
       ).toHaveAttribute("href", "https://apps.apple.com/frapp");
       expect(ways.some(here)).toBe(false);
-    });
-
-    it("offers only what there is to get", () => {
-      state.phone = "android";
-      state.installUrl = null;
-      open();
-      expect(
-        screen.queryByRole("link", { name: START_WORDS.getFrapp }),
-      ).toBeNull();
     });
   });
 });

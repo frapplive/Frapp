@@ -40,7 +40,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { type MenuEntry, MoreMenu, useThingMenu } from "./menu";
 import { entryPaint } from "./field";
 import { useAccent, useUi } from "./provider";

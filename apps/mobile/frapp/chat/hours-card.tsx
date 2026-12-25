@@ -16,9 +16,10 @@ import { serviceReviewPath } from "../shell/places";
 import { LinkButton } from "../ui/section-header";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { MORE_CARD_WORDS } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { ChatCard } from "@repo/ui/phone/chat-card";
+import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { CardShell, CardType } from "../ui/message-card";
+import { CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";
 import type { RowKit } from "./row-kit";
 
@@ -56,7 +57,7 @@ export function HoursCard({
   );
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>
         {MORE_CARD_WORDS.hours}
         {live ? (
@@ -84,7 +85,7 @@ export function HoursCard({
       {live?.status === "PENDING" && payload.user_id !== kit.viewerId ? (
         <ReviewLink loggedBy={payload.user_id} viewerId={kit.viewerId} />
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

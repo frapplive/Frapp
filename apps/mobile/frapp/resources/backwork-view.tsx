@@ -17,7 +17,7 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";

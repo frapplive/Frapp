@@ -31,7 +31,7 @@ import type { PointCategory } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextArea, TextField } from "../ui/field";

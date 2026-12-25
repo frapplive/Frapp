@@ -18,7 +18,7 @@ import {
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
 import { asRoute } from "@/lib/href";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { EmptyPlace } from "../ui/empty-place";

@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks/use-conversation-search";
 import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import { channelPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { emojiText } from "../ui/emoji";

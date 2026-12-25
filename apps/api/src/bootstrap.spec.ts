@@ -325,10 +325,9 @@ describe('configureApp', () => {
       };
 
       expect(instance.get('trust proxy')).toBe(TRUST_PROXY_HOPS.local);
-      // Measured per service: staging's chain behind Google's balancer is two
-      // entries (#5269), production's on Render two (#2972). `local` carries
-      // staging's figure.
-      expect(TRUST_PROXY_HOPS).toEqual({ production: 2, staging: 2, local: 2 });
+      // Measured: the chain behind Google's balancer is two entries (#5269).
+      // `local` carries production's figure.
+      expect(TRUST_PROXY_HOPS).toEqual({ production: 2, local: 2 });
     });
 
     // The whole point of a hop *count*: entries beyond the trusted ones are the
@@ -367,8 +366,8 @@ describe('configureApp', () => {
     // trusts N entries whether or not N proxies appended them, so where the real
     // chain is shorter than TRUST_PROXY_HOPS — local dev, or any route that
     // bypasses the deployed proxies — the leftmost entry wins and a client can set its
-    // own `req.ip`. That is exactly what production ran into under staging's
-    // count (#2972). If this ever starts failing, the trust model changed and
+    // own `req.ip`. That is exactly what production ran into under another
+    // host's count (#2972). If this ever starts failing, the trust model changed and
     // #864 needs re-reading before the number is touched.
     it('over-trusts a chain shorter than the hop count (known boundary)', async () => {
       const res = await get('1.2.3.4').expect(200);
@@ -399,7 +398,7 @@ describe('configureApp', () => {
 
     beforeEach(() => jest.mocked(createProxyChainTripwire).mockClear());
 
-    // Production's proxies append two entries. Under Render staging's old three
+    // Production's proxies append two entries. Under a count of three
     // the forged value below was `req.ip`, and each rotation a fresh
     // rate-limit bucket.
     it('resolves the real client behind a forged prefix on production’s two-hop chain', async () => {
@@ -415,21 +414,15 @@ describe('configureApp', () => {
       expect(res.body.ips[0]).toBe('198.51.100.5');
     });
 
-    it.each([
-      ['production', 2],
-      ['staging', 2],
-    ] as const)(
-      'arms the chain tripwire on %s with its own count',
-      async (environment, hops) => {
-        const configured = await appFor(environment);
+    it('arms the chain tripwire on production with its count', async () => {
+      const configured = await appFor('production');
 
-        const instance = configured.getHttpAdapter().getInstance() as {
-          get: (setting: string) => unknown;
-        };
-        expect(instance.get('trust proxy')).toBe(hops);
-        expect(createProxyChainTripwire).toHaveBeenCalledWith(hops);
-      },
-    );
+      const instance = configured.getHttpAdapter().getInstance() as {
+        get: (setting: string) => unknown;
+      };
+      expect(instance.get('trust proxy')).toBe(2);
+      expect(createProxyChainTripwire).toHaveBeenCalledWith(2);
+    });
 
     // `main.ts` calls `configureApp(app)` with no environment, so the process's
     // own NODE_ENV has to reach the hop count, the tripwire and CORS. Every
@@ -477,7 +470,7 @@ describe('configureApp', () => {
     const apps = new Map<DeploymentEnvironment, INestApplication>();
 
     beforeAll(async () => {
-      for (const environment of ['production', 'staging', 'local'] as const) {
+      for (const environment of ['production', 'local'] as const) {
         apps.set(environment, await createConfiguredEchoApp(environment));
       }
     });
@@ -505,35 +498,27 @@ describe('configureApp', () => {
       ['production', 'https://app.frapp.live'],
       // The marketing site's waitlist form (#7520).
       ['production', 'https://www.frapp.live'],
-      ['staging', 'https://app.staging.frapp.live'],
-      ['staging', 'https://staging.frapp.live'],
-      ['staging', 'http://localhost:3000'],
       ['local', 'http://localhost:3000'],
       ['local', 'http://localhost:3002'],
     ] as const)('%s admits %s', async (environment, origin) => {
       expect(await allowOrigin(environment, origin)).toBe(origin);
     });
 
-    // The acceptance criterion: production stops trusting the staging
-    // dashboard, and every other `*.frapp.live` host the old pattern let in.
+    // The acceptance criterion: production stops trusting every other
+    // `*.frapp.live` host the old pattern let in.
     it.each([
-      ['production', 'https://app.staging.frapp.live'],
-      ['production', 'https://staging.frapp.live'],
       ['production', 'https://docs.frapp.live'],
       // The apex only redirects to www, so no page ever calls from it.
       ['production', 'https://frapp.live'],
       ['production', 'http://localhost:3000'],
-      ['staging', 'https://www.frapp.live'],
-      ['staging', 'https://app.frapp.live'],
       ['local', 'https://app.frapp.live'],
-      ['local', 'https://app.staging.frapp.live'],
     ] as const)('%s refuses %s', async (environment, origin) => {
       expect(await allowOrigin(environment, origin)).toBeUndefined();
     });
 
     // Without it Chrome reuses a preflight for five seconds, and an open
     // after that paid an extra round trip before every first read (#6121).
-    it.each(['production', 'staging', 'local'] as const)(
+    it.each(['production', 'local'] as const)(
       '%s lets a browser keep a preflight answer for two hours',
       async (environment) => {
         const configured = apps.get(environment) as INestApplication;

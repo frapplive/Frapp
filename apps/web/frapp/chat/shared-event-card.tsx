@@ -2,8 +2,9 @@
 
 import type { SharedRecordPayload } from "@repo/chat-core/card-lines";
 import { useSharedEvent } from "@repo/hooks/shared-event";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { cn } from "../ui/cn";
-import { CardLine, CardShell } from "../ui/message-card";
+import { CardLine } from "../ui/message-card";
 import { S } from "../ui/symbol";
 import { EventCard } from "./event-card";
 import type { RowKit } from "./row-kit";
@@ -28,7 +29,7 @@ export function SharedEventCard({
   if (shown.event) return <EventCard payload={shown.event} kit={kit} />;
   const Mark = shown.state === "hidden" ? S.lock : S.event;
   return (
-    <CardShell>
+    <ChatCard>
       <div
         data-shared-event={shown.state}
         className="fr:flex fr:items-start fr:gap-2.5"
@@ -51,6 +52,6 @@ export function SharedEventCard({
           {shown.line ? <CardLine>{shown.line}</CardLine> : null}
         </div>
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }

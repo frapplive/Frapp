@@ -5,7 +5,7 @@ import {
   councilCount,
   type CouncilEventStanding,
 } from "@repo/hooks/council-events";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ProgressBar } from "../ui/progress";
 import { StatusSymbol } from "../ui/status-symbol";
 

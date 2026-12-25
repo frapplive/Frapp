@@ -55,18 +55,11 @@ export interface ClientPolicy {
   updateRequired: boolean;
   /** The https link the update screen opens, or null when there is none to trust. */
   updateUrl: string | null;
-  /**
-   * The chapter moved from staging to production (#7334): the block is the
-   * "Your chapter has moved" notice, which lists how to get the real app on
-   * each device. Only ever true alongside `updateRequired`.
-   */
-  moved: boolean;
 }
 
 const SUPPORTED: ClientPolicy = {
   updateRequired: false,
   updateUrl: null,
-  moved: false,
 };
 
 /**
@@ -77,11 +70,8 @@ const SUPPORTED: ClientPolicy = {
  */
 export function readClientPolicy(data: unknown): ClientPolicy | null {
   if (typeof data !== "object" || data === null) return null;
-  const {
-    update_required: updateRequired,
-    update_url: updateUrl,
-    moved,
-  } = data as Record<string, unknown>;
+  const { update_required: updateRequired, update_url: updateUrl } =
+    data as Record<string, unknown>;
   if (typeof updateRequired !== "boolean") return null;
   if (!updateRequired) return SUPPORTED;
   return {
@@ -90,9 +80,6 @@ export function readClientPolicy(data: unknown): ClientPolicy | null {
       typeof updateUrl === "string" && /^https:\/\//i.test(updateUrl)
         ? updateUrl
         : null,
-    // Anything but a literal true is the ordinary update screen, which is
-    // what an API that predates `moved` means.
-    moved: moved === true,
   };
 }
 
@@ -126,7 +113,8 @@ export function useClientPolicy(
         // (`lib/sentry/query-errors.ts`).
         throwUnlessOk(result);
         const policy = readClientPolicy(result.data);
-        if (!policy) throw new Error("client-policy answered in an unknown shape");
+        if (!policy)
+          throw new Error("client-policy answered in an unknown shape");
         return policy;
       },
     },

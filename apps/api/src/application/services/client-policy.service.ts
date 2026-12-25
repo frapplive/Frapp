@@ -6,7 +6,7 @@ import {
   parseClientVersionHeader,
   parseVersionWithBuild,
 } from '#domain/constants/client-version';
-import { type NativeApp, PRODUCTION_NATIVE_APP } from '@repo/validation';
+import { STORE_LISTING_URLS } from '@repo/validation';
 import { type Env, envValue } from '#domain/utils/env-value';
 
 /**
@@ -31,13 +31,9 @@ export const MINIMUM_VERSION_ENV: Readonly<Record<ClientPlatform, string>> = {
 };
 
 /**
- * Where the blocking update screen sends the member. In production an
- * override: the store app's own links (`installUrls` in `@repo/validation`'s
- * `native-app.ts`, the store listings) are the default. Staging sets both,
- * because Frapp Staging's TestFlight and Play tester links stay out of this
- * public repository (2026-12-07); unset there, a hand-set minimum blocks
- * nobody. The binary cannot learn a new link
- * any other way, which is why it is never baked into it.
+ * Where the blocking update screen sends the member, when it isn't the store
+ * listing (`STORE_LISTING_URLS`). The binary cannot learn a new link any other
+ * way, which is why it is never baked into it.
  */
 const UPDATE_URL_ENV: Readonly<Record<ClientPlatform, string>> = {
   ios: 'MOBILE_UPDATE_URL_IOS',
@@ -46,6 +42,7 @@ const UPDATE_URL_ENV: Readonly<Record<ClientPlatform, string>> = {
 
 export interface ClientPolicy {
   updateRequired: boolean;
+  /** Null only when the caller names no known platform. */
   updateUrl: string | null;
 }
 
@@ -83,7 +80,7 @@ export function validateClientPolicyEnv(env: Env): string[] {
     const url = envValue(env, urlName);
     if (url !== undefined && !isHttpsUrl(url)) {
       problems.push(
-        `${urlName} must be an https:// URL, or unset for the app's own link (the store listing; none for Frapp Staging).`,
+        `${urlName} must be an https:// URL, or unset for the store listing.`,
       );
     }
   }
@@ -92,51 +89,29 @@ export function validateClientPolicyEnv(env: Env): string[] {
 
 /**
  * The policy for one request. Pure over `env` so the spec needs no process
- * state; the service reads `process.env` at call time. `app` is the one this
- * deployment serves (Frapp Staging talks only to staging), and its links are
- * the default update link.
+ * state; the service reads `process.env` at call time.
  *
  * Every doubt resolves to "supported": a missing or malformed header, an
  * unknown platform, an unset or (past boot, impossible) malformed minimum. A
  * wrong "update required" strands a member on a screen they cannot leave;
  * a wrong "supported" costs one more session on an old build.
- *
- * `movedTo` is the app a moved staging sends its members to (the store app),
- * or null; see `movedToProduction`.
  */
 export function resolveClientPolicy(
   header: string | string[] | undefined,
   env: Env,
-  app: NativeApp = PRODUCTION_NATIVE_APP,
-  movedTo: NativeApp | null = null,
 ): ClientPolicy {
   const client = parseClientVersionHeader(header);
   if (!client) return { updateRequired: false, updateUrl: null };
-
-  // A staging whose chapter moved to production (#7334) blocks every build of
-  // the app it served, whatever its version, and sends the member to the app
-  // the chapter moved to. A build that predates `moved` still reads this as
-  // its own update screen, so even a phone that never took the over-the-air
-  // update is sent to the real app.
-  if (movedTo !== null) {
-    const movedUrl = movedTo.installUrls[client.platform];
-    if (movedUrl !== null) return { updateRequired: true, updateUrl: movedUrl };
-  }
 
   const configuredUrl = envValue(env, UPDATE_URL_ENV[client.platform]);
   const updateUrl =
     configuredUrl !== undefined && isHttpsUrl(configuredUrl)
       ? configuredUrl
-      : app.installUrls[client.platform];
+      : STORE_LISTING_URLS[client.platform];
 
   const rawMinimum = envValue(env, MINIMUM_VERSION_ENV[client.platform]);
   const minimum =
     rawMinimum === undefined ? null : parseVersionWithBuild(rawMinimum);
-
-  // A block with nowhere to send the member would leave them on a screen with
-  // no way out, so the minimum doesn't block without a link (Frapp Staging with
-  // its staging settings unset; the store app always has its listing).
-  if (updateUrl === null) return { updateRequired: false, updateUrl: null };
 
   return {
     updateRequired: minimum !== null && isBelowMinimum(client, minimum),
@@ -146,11 +121,7 @@ export function resolveClientPolicy(
 
 @Injectable()
 export class ClientPolicyService {
-  resolve(
-    header: string | string[] | undefined,
-    app: NativeApp = PRODUCTION_NATIVE_APP,
-    movedTo: NativeApp | null = null,
-  ): ClientPolicy {
-    return resolveClientPolicy(header, process.env, app, movedTo);
+  resolve(header: string | string[] | undefined): ClientPolicy {
+    return resolveClientPolicy(header, process.env);
   }
 }

@@ -28,9 +28,9 @@ import { appendFileSync } from "node:fs";
 import { contractBreaks } from "../check-api-breaking-changes.mjs";
 import { unfinishedDeploys } from "./check-next-deploy.mjs";
 import { requireEnv } from "./lib/env.mjs";
+import { resilientFetch } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { HOSTS, STABLE_TAGS, isAncestor, releases, releasesBefore, servedCommit, takenBack } from "./lib/release-rings.mjs";
-import { readServedCommit } from "./plan-staging-deploy.mjs";
 import { DEFAULT_HEALTH_URL } from "./production-release-pin.mjs";
 import { SENTRY_ORG } from "./verify-sentry-sourcemaps.mjs";
 
@@ -40,6 +40,18 @@ const MAIN = "origin/main";
 
 /** How many other releases to look at for one without a break. Each takes a second or two, and a rollback waits for it. */
 const LOOK_AT = 10;
+
+/** The commit `/health` reports, or null when it can't be read. `/health` answers even when degraded. */
+export async function readServedCommit(healthUrl, { fetchImpl = resilientFetch } = {}) {
+  try {
+    const response = await fetchImpl(healthUrl, { headers: { Accept: "application/json" } });
+    if (!response.ok) return null;
+    const body = await response.json();
+    return typeof body?.commit === "string" ? body.commit : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * `breaks`: what the apps of `target` may call that the API dropped or changed. `instead`: the first

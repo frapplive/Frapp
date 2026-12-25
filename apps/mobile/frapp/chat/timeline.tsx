@@ -56,7 +56,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";

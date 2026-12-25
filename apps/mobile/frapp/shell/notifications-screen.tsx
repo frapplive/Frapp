@@ -16,7 +16,7 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";

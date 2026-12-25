@@ -49,7 +49,7 @@
  * news, so it shows nothing. Deploy production warns when a release ships with
  * neither a new entry nor new lines, or when the day's entry got shorter
  * (`scripts/ci/release-notes-freshness.mjs`, which reads this file as text at
- * the deployed commit, as does the Dev log's update post, so keep `date:`, `changes: [...]`, `web: [...]` and
+ * the deployed commit, so keep `date:`, `changes: [...]`, `web: [...]` and
  * `phone: [...]` literal, one string per line). A line's count is across all
  * three lists (`releaseNoteLineCount`), so moving a line between them
  * is a reword, not news.
@@ -61,6 +61,16 @@
 import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
+  {
+    date: "2026-12-25",
+    title: "New in this update",
+    changes: [
+      "Frapp opens by itself when your connection comes back.",
+    ],
+    phone: [
+      "In a chat sign-up, you can cancel a note you started writing on your answer.",
+    ],
+  },
   {
     date: "2026-12-24",
     title: "New in this update",
@@ -89,6 +99,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Start a council on the web or your phone.",
       "Councils can invite a chapter that isn't on Frapp yet, by an officer's email.",
       "You can paste your sign in code on iPhone.",
+      "Empty pages have their own drawings now, with a button to add the first thing.",
+      "Search finds people and events before you finish typing the name.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
@@ -113,6 +125,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A push about billing, hours to approve, your suggestion or a vote on bids opens it when you tap it.",
       "Resources and New minutes now show their full name at the top of the page.",
       "The restart button for a new update now fits inside its box.",
+      "On iPhone, a sent message keeps autocorrect's fix and no longer comes back to the box.",
     ],
   },
   {

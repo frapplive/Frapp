@@ -81,9 +81,7 @@ function DesktopWindow() {
   );
 }
 
-// Dates match the feature pages: the Events scene's meeting is Sunday,
-// November 29, and the minutes keep grad dinner on April 18. Only a
-// state the app shows: events are required or not, with no RSVP.
+// Only a state the app shows: events are required or not, with no RSVP.
 const EVENTS = [
   {
     month: "Nov",

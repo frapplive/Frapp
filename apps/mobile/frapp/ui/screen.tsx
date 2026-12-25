@@ -21,7 +21,7 @@ import { MainActionPlace } from "@repo/hooks/main-action";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, scrollbar, size, space } from "../theme";
+import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarBottom, useFloatingBarRoom } from "./glass-tab-bar";
 import { PullToRefresh } from "./pull-to-refresh";

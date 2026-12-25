@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
 import { MEETING_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet } from "./minutes-not-yet";
 import {

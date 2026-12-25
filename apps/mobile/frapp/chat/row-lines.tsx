@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type { ChatDensity } from "@repo/chat-core/density";
-import { replyAnatomy, size, space } from "../theme";
+import { replyAnatomy, size, space } from "@repo/theme/phone";
 import { ReplyLine } from "./reply-quote";
 import { CompactLead, RowByline, RowFace } from "./row-author";
 import { RowCard } from "./row-card";

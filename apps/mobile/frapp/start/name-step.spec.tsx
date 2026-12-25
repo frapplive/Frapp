@@ -40,7 +40,7 @@ import { NICKNAME_COPY, REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
-import { radius, size, space } from "../theme";
+import { radius, size, space } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import type { HeldPhoto } from "./held-photo";
 import { NameStep } from "./name-step";

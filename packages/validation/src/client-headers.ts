@@ -22,15 +22,6 @@ export const TIME_ZONE_HEADER = "x-time-zone";
 export const CLIENT_VERSION_HEADER = "x-client-version";
 
 /**
- * Which app the mobile binary is, by its application id: `live.frapp.mobile`
- * or `live.frapp.mobile.staging` (#6487). Store-identity test builds (the
- * `e2e` and `preview` profiles) talk to staging too, so a staging whose chapter
- * moved to production sends only Frapp Staging to the store app, and binaries
- * older than this header, which don't say.
- */
-export const CLIENT_APP_HEADER = "x-client-app";
-
-/**
  * The web app's build, the first characters of the commit it was built from
  * (`NEXT_PUBLIC_SENTRY_RELEASE`), so the API's row of a call can
  * tell which build of the dashboard is calling. The phone and the desktop

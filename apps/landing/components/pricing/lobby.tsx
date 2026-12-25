@@ -31,7 +31,9 @@ export function Lobby({ startUrl }: { startUrl: string }) {
             Intelligence, writes up your meetings and answers questions from
             your minutes, files and calendar.
           </p>
-          <div className={`${buttons.pair} ${styles.buttons}`}>
+          <div
+            className={`${buttons.pair} ${buttons.stacked} ${styles.buttons}`}
+          >
             <StartLink href={startUrl} surface="hero" />
             <ShareButton surface="hero" to="treasurer" path={ROUTES.pricing} />
           </div>

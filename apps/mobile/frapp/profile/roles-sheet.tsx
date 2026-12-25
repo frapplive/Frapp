@@ -1,5 +1,5 @@
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";

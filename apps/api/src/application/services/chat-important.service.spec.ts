@@ -1,9 +1,9 @@
 import {
   ChatImportantService,
   IMPORTANT_LIST_LIMIT,
-  IMPORTANT_PAGE_SIZE,
   IMPORTANT_READ_CEILING,
 } from './chat-important.service';
+import { IMPORTANT_PAGE_SIZE } from '#domain/constants/chat';
 import type { ChannelAccessService } from './channel-access.service';
 import type { ChatBlockService } from './chat-block.service';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';

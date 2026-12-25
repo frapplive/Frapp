@@ -29,7 +29,7 @@ vi.mock("electron", () => ({
   app: {
     getPath: () => fake.userData,
     getVersion: () => fake.version,
-    getName: () => "Frapp Staging",
+    getName: () => "Frapp",
     get isPackaged() {
       return fake.isPackaged;
     },

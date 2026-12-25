@@ -15,7 +15,7 @@ import {
 } from "@repo/hooks/signed-in-devices";
 import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";

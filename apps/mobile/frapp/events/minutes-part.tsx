@@ -19,7 +19,7 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";

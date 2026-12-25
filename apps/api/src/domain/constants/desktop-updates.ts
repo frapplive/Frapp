@@ -1,30 +1,11 @@
 /**
- * Where the desktop apps' releases are kept (#4843). There are two apps, Frapp
- * and Frapp Staging (since 2026-11-30), and each environment keeps its own app's releases in its own private Google
- * Cloud Storage bucket, in its own project: the `Desktop release` workflow
- * writes it (`scripts/ci/desktop-publish.mjs`, which names the same buckets
- * and prefix) and it is read only through that environment's
- * `GET /v1/desktop/updates/:file`. So the staging API can hand out nothing
- * from production's bucket, and the reverse.
+ * Where the desktop app's releases are kept (#4843): one private Google Cloud
+ * Storage bucket, in production's project. The `Desktop release` workflow
+ * writes it (`scripts/ci/desktop-publish.mjs`, which names the same bucket
+ * and prefix) and it is read only through `GET /v1/desktop/updates/:file` on
+ * production.
  */
-const DESKTOP_RELEASES_BUCKETS = {
-  production: 'frapp-live-downloads',
-  staging: 'frapp-live-downloads-staging',
-} as const;
-
-/**
- * The bucket this deployment serves. Anything that isn't production reads
- * staging's: a laptop or a CI runner has no Google identity, so it reaches
- * neither bucket and the route answers 503 there, and the one name it must
- * never hold is production's.
- */
-export function desktopReleasesBucket(
-  environment: 'production' | 'staging' | 'local',
-): string {
-  return environment === 'production'
-    ? DESKTOP_RELEASES_BUCKETS.production
-    : DESKTOP_RELEASES_BUCKETS.staging;
-}
+export const DESKTOP_RELEASES_BUCKET = 'frapp-live-downloads';
 
 export const DESKTOP_RELEASES_PREFIX = 'desktop';
 
@@ -33,9 +14,7 @@ const FEED = /^(latest|beta)(-mac|-linux)?\.yml$/;
 /**
  * A release's own files, as the packaging files in `apps/desktop` name them:
  * `Frapp-Setup-0.2.0.exe`, `Frapp-0.2.0-universal.dmg` and
- * `Frapp-0.2.0-universal-mac.zip`, and Frapp Staging's
- * `Frapp-Staging-Setup-0.2.0.exe` and the like. Linux (#6550) is one
- * AppImage, `Frapp-0.2.0.AppImage`. A release whose files are named otherwise
+ * `Frapp-0.2.0-universal-mac.zip`. Linux (#6550) is one AppImage, `Frapp-0.2.0.AppImage`. A release whose files are named otherwise
  * is refused before it uploads (`SERVED_FILE` in
  * `scripts/ci/desktop-publish.mjs`, which a test holds equal to this).
  */

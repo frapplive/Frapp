@@ -24,7 +24,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { ReadNotices } from "../shell/read-notices";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { MultiPicker, Picker } from "../ui/picker";

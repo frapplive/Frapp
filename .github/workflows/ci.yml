@@ -332,6 +332,7 @@ jobs:
               - '!packages/chat-core/**'
               - '!packages/hooks/**'
               - '!packages/theme/**'
+              - '!packages/ui/**'
             outside_docs:
               - '**'
               - '!docs/**'
@@ -483,13 +484,11 @@ jobs:
       - name: Desktop shell tests
         run: npm run test -w apps/desktop
 
-      # The shell's real build for both apps: tsc with emit, then the
-      # esbuild bundle that bakes in the variant. check-types runs tsc with
-      # --noEmit and can't see either; packaging stays in desktop-build.yml.
-      - name: Desktop shell builds (Frapp and Frapp Staging)
-        run: |
-          npm run build -w apps/desktop
-          npm run build:staging -w apps/desktop
+      # The shell's real build: tsc with emit, then the esbuild bundle.
+      # check-types runs tsc with --noEmit and can't see either; packaging
+      # stays in desktop-build.yml.
+      - name: Desktop shell build
+        run: npm run build -w apps/desktop
 
       # Consumed by API, web and mobile; had no suite until #687.
       - name: Shared validation package tests
@@ -520,6 +519,10 @@ jobs:
       # Compares every token value with spec/ui/design-system/foundations.md (#1144).
       - name: Theme package tests
         run: npm run test -w @repo/theme
+
+      # The components both apps draw: each look on web and the phone, every state, and the generated CSS.
+      - name: Shared component package tests
+        run: npm run test -w @repo/ui
 
       # The house web and the phone sign in at: where you stand, the walk between, and what a slow phone gets.
       - name: House drawing package tests

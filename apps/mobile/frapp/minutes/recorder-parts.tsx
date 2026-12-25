@@ -4,7 +4,15 @@ import { RECORDING_SCREEN_WORDS } from "@repo/hooks/meeting-capture";
 import { MEETING_RECORDER_COPY } from "@repo/validation";
 import type { RecordingStatus } from "@repo/hooks/recorder-row-view";
 import { RECORDER_LEVEL_SAMPLES } from "@repo/hooks/recorder-row";
-import { color, motion, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { useUi } from "../ui/provider";
 import { Sheet } from "../ui/sheet";

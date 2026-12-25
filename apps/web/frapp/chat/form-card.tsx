@@ -15,9 +15,10 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { S } from "../ui/symbol";
 import type { RowKit } from "./row-kit";
 
@@ -62,7 +63,7 @@ export function FormCard({
   });
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.form}</CardType>
       <CardTitle text={payload.title} />
       {description ? (
@@ -104,6 +105,6 @@ export function FormCard({
           ) : null}
         </div>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }

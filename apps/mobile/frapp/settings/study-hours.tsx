@@ -30,7 +30,7 @@ import { useMessageMember } from "../directory/message-member";
 import { TakeOffStudyDialog } from "../profile/take-off-study";
 import { eventPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";

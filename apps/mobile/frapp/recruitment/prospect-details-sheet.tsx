@@ -26,7 +26,7 @@ import {
   type RushSignUpReferrer,
 } from "@repo/hooks/rush-prospect-side";
 import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";

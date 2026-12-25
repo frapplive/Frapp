@@ -17,16 +17,15 @@ import {
 import { getHeaderValue } from '../types/request-context.types';
 import type { RequestContext } from '../types/request-context.types';
 import type { AnalyticsAppVersion } from '../../application/services/analytics.service';
-import { DASHBOARD_DEV_ORIGIN, STAGING_APP_ORIGIN } from './cors.options';
+import { DASHBOARD_DEV_ORIGIN } from './cors.options';
 
 /**
- * Browser origins of the web dashboard: production, staging, and its local
- * dev server, as the CORS allowlist names them (`cors.options.ts`). Not the
+ * Browser origins of the web dashboard: production and its local dev
+ * server, as the CORS allowlist names them (`cors.options.ts`). Not the
  * allowlist's Expo web origin, which is the mobile codebase in a browser.
  */
 const DASHBOARD_ORIGINS: ReadonlySet<string> = new Set([
   PRODUCTION_APP_ORIGIN,
-  STAGING_APP_ORIGIN,
   DASHBOARD_DEV_ORIGIN,
 ]);
 

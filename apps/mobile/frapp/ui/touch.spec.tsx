@@ -14,7 +14,7 @@ vi.mock("expo-router", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 import { CONTROL_WORDS } from "@repo/validation";
 import { Gallery } from "@/frapp/gallery/gallery";
-import { size } from "@/frapp/theme";
+import { size } from "@repo/theme/phone";
 import { Button, IconButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { SearchField } from "@/frapp/ui/field";

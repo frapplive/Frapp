@@ -18,7 +18,7 @@ describe('corsOptionsFor', () => {
         BAGGAGE_HEADER,
       ]),
     );
-    for (const environment of ['production', 'staging', 'local'] as const) {
+    for (const environment of ['production', 'local'] as const) {
       expect(corsOptionsFor(environment).exposedHeaders).toEqual([
         ...CORS_EXPOSED_HEADERS,
       ]);
@@ -44,19 +44,13 @@ describe('corsOptionsFor', () => {
   });
 
   // Exact strings only (#2507): a pattern is how production came to admit
-  // the staging dashboard and every other `*.frapp.live` host.
+  // every `*.frapp.live` host.
   it('allowlists exact origins per deployment, with credentials', () => {
     expect(CORS_ALLOWED_ORIGINS).toEqual({
       production: ['https://app.frapp.live', 'https://www.frapp.live'],
-      staging: [
-        'https://app.staging.frapp.live',
-        'http://localhost:3000',
-        'http://localhost:3002',
-        'https://staging.frapp.live',
-      ],
       local: ['http://localhost:3000', 'http://localhost:3002'],
     });
-    for (const environment of ['production', 'staging', 'local'] as const) {
+    for (const environment of ['production', 'local'] as const) {
       const options = corsOptionsFor(environment);
       expect(options.credentials).toBe(true);
       expect(options.origin).toEqual(CORS_ALLOWED_ORIGINS[environment]);

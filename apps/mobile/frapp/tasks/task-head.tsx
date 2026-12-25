@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { TaskPageFact } from "@repo/hooks/use-task-page";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { FactSymbol } from "../ui/fact-symbol";
 import type { SymbolName } from "../ui/symbol";
 

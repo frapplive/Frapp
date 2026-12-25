@@ -22,7 +22,7 @@ import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, space, text } from "../theme";
+import { color, motion, opacity, space, text } from "@repo/theme/phone";
 import { FloatingBar } from "./action-bar";
 import { IconButton } from "./button";
 import { Header } from "./header";

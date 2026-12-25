@@ -12,7 +12,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
@@ -330,12 +330,23 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 ### DayList
 
-`DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+`DaySection`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
 
-- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
-- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
-- An event on now (the event page's own live rule, `eventPagePhase`; a calendar-only event while it runs) is outlined in the "here" green with its wash; one starting within the hour gets a plain `lineStrong` outline. No words are added on screen: a screen reader hears "on now" or "starting soon" after the name (`scheduleNow`, `CALENDAR_WORDS.rowNow`; Paul, 2026-12-14: "indicators over words").
+- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour. On the phone, and on web in a list narrower than `dayBeside` (Schedule beside an open event on a small laptop), they share one line over the rows.
+- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are rows of one `Group`, each led by its circle (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
+
+### Ticket
+
+An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
+
+- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
+- One ticket on Schedule, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it, and Month's day list draws none bigger.
+- The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line, on Schedule and in Month's day list). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
+- One that is over is dark all through, its picture faded.
+- What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### MonthGrid
 
@@ -346,12 +357,12 @@ Today's number sits on the chapter's colour. The phone draws `MonthDots` instead
 ### MessageCard
 
 A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
-`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
+`ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
 Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task, Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
-Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+Web and the phone draw the same frame from one look, and the same lines and words inside it (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ## Choosing
 
@@ -469,7 +480,7 @@ An event's name, when, where and details change on its page, where they are read
 - An error shows on leaving the field or on submit, never while typing.
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
-- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
+- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
 - A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
@@ -558,7 +569,7 @@ One muted line where the rows would be, with at most one link after it, for what
 
 ### ErrorCard
 
-The only state that is a card.
+The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 

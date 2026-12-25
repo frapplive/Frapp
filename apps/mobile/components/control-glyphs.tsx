@@ -2,19 +2,10 @@ import { Path } from "react-native-svg";
 import { Frame, paint } from "@/components/glyph-recipe";
 
 /**
- * The verbs an icon-only control draws in the old look: close or
- * dismiss, edit, mark all read, try again, share, back, and List / Grid's two
- * layouts. Control furniture,
- * so they draw only the stroke recipe's detail strokes, with no silhouette
- * fill, from `glyph-recipe.tsx`'s `Frame` and `paint`, so a change to the
- * recipe reaches them too. Back keeps the recipe but draws a heavier stroke.
- *
- * One file, so every dismiss on mobile is the same ×: the network banner, the
- * thread's error banner, the composer's chips, the image viewer and
- * the service-hours proof row.
- *
- * 20px by default, an icon button's size. The image viewer passes 24.
- * Decorative: the control that holds the glyph carries the label.
+ * The back arrow the old look's `BackRow` draws. It takes only the stroke
+ * recipe's detail stroke, with no silhouette fill, from `glyph-recipe.tsx`'s
+ * `Frame` and `paint`, so a change to the recipe reaches it too. Decorative:
+ * the control that holds it carries the label.
  */
 
 interface ControlGlyphProps {
@@ -23,33 +14,6 @@ interface ControlGlyphProps {
 }
 
 const DEFAULT_SIZE = 20;
-
-/** A chevron pointing right, shared by the two glyphs that draw one. */
-const RIGHT_CHEVRON = "M9.5 6l6 6-6 6";
-
-/**
- * A disclosure chevron, for something that opens in place: down while what
- * it opens is shown, right while it is hidden, as a "More options" row and a
- * collapsed channel section draw it.
- */
-export function DisclosureGlyph({
-  color,
-  size = DEFAULT_SIZE,
-  direction,
-}: ControlGlyphProps & { direction: "right" | "down" | "up" }) {
-  const { detail } = paint({ color });
-  const d =
-    direction === "right"
-      ? RIGHT_CHEVRON
-      : direction === "down"
-        ? "M6 9.5l6 6 6-6"
-        : "M6 14.5l6-6 6 6";
-  return (
-    <Frame size={size}>
-      <Path d={d} {...detail} />
-    </Frame>
-  );
-}
 
 /**
  * The back arrow's stroke: heavier than the recipe's 1.6, the weight the

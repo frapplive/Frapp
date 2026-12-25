@@ -49,7 +49,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import type { MainAction } from "./action-bar";
 import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";

@@ -204,7 +204,7 @@ jobs:
           overwrite: true
 
   # Packages and signs without the workspace install: the app ships no
-  # node_modules (electron-builder.base.yml), so packaging needs only the compiled
+  # node_modules (electron-builder.yml), so packaging needs only the compiled
   # shell and electron-builder itself.
   sign:
     name: package and sign (${{ matrix.os }})
@@ -226,7 +226,7 @@ jobs:
     env:
       # Where a released app asks for updates: the API's route in front of the
       # bucket. Only this workflow gives a build the address
-      # (electron-builder.base.yml sets `publish: null`), so only a signed
+      # (electron-builder.yml sets `publish: null`), so only a signed
       # build ever updates itself.
       DESKTOP_UPDATE_URL: https://api.frapp.live/v1/desktop/updates
       # The packaging file, and the names it gives the app and its installer.
@@ -306,12 +306,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name desktop-dist --dir apps/desktop/dist
-
-      # The compiled shell says which app it is (scripts/bundle.mjs). A
-      # shell that opens anything but production stops here.
-      - name: Check the compiled shell is the app this run packages
-        shell: bash
-        run: test "$(node -p "require('./apps/desktop/dist/variant.json').name")" = production
 
       # electron-builder and its whole dependency tree, at the versions and
       # checksums tools/desktop-release/package-lock.json pins, with no

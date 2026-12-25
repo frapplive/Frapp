@@ -7,10 +7,11 @@ import {
   WEB_ADDRESS_PARAMS,
   type RushSignupsCardPayload,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
-import { CardLine, CardShell, CardTitle } from "../ui/message-card";
+import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
@@ -57,7 +58,7 @@ export function RushSignupsCard({
   }, [open]);
 
   return (
-    <CardShell flush>
+    <ChatCard flush>
       <div
         ref={head}
         className="fr:flex fr:items-center fr:gap-2.5 fr:px-control-inset fr:py-3"
@@ -131,6 +132,6 @@ export function RushSignupsCard({
           </LinkButton>
         </div>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }

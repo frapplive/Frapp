@@ -4,7 +4,7 @@ import {
   SUGGESTION_WORDS as WORDS,
   type SuggestionCard,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";

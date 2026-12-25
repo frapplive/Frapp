@@ -4,7 +4,7 @@ import { useSignedInCard } from "@repo/hooks/signed-in-card";
 import { SIGNED_IN_CARD_WORDS } from "@repo/validation";
 import { usePushReminder } from "@/lib/notifications/use-push-primer";
 import { useKeyboardUp } from "@/lib/use-keyboard-up";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { pressState, pressTag } from "../ui/press-name";

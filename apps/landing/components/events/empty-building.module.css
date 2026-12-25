@@ -1,0 +1,24 @@
+/* The sky between the words and the lawn, with the building at its foot. */
+.behind {
+  position: relative;
+  z-index: 1;
+  height: clamp(330px, 26vw, 366px);
+}
+.behind svg {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  width: clamp(521px, 42.15vw, 599px);
+  max-width: none;
+  height: auto;
+  translate: -50%;
+}
+
+@media (max-width: 899px) {
+  .behind {
+    height: min(286px, 76vw);
+  }
+  .behind svg {
+    width: min(488px, calc(111% + 27px));
+  }
+}

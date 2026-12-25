@@ -10,7 +10,7 @@ import {
   ASK_SOURCE_OPEN_FAILED,
 } from "@repo/validation";
 import { askSourceOpening } from "@/lib/ask/source-route";
-import { color, font, radius, size, space, text } from "../theme";
+import { color, font, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { usePointWords } from "@repo/hooks/use-point-words";

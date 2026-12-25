@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { unreadJumpLabel } from "@repo/hooks/unread-jump";
 import { UNREAD_JUMP_WORDS } from "@repo/validation";
-import { color, elevation, radius, size, space, text } from "../theme";
+import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol } from "../ui/symbol";
 
 /**

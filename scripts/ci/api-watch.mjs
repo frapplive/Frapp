@@ -31,17 +31,15 @@
 // is read with SENTRY_AUTH_TOKEN, the org:ci token the builds upload with.
 // Whether that token reads this endpoint could not be checked where this was
 // written (sentry.io is outside the agent sandbox), so any answer it can't
-// judge is `unverifiable`, logged, and never rolls back. The count is this
-// environment's: staging and production run the same commits and report to one
-// project, and an error only staging hit must not roll production back. No
-// release in the answer is one with no event in this environment yet: zero.
+// judge is `unverifiable`, logged, and never rolls back. The count is
+// production's alone: local runs report to the same project. No release in the
+// answer is one with no event in production yet: zero.
 //
 // What it cannot see, by construction: member routes the probes don't call
 // (only real traffic reaching Sentry covers them), reminders, pushes and
 // nightly jobs that don't run in the window, realtime (Supabase's, not the
 // API's), a wrong answer with a 200, and issues first seen between the traffic
-// move and the watch's first Sentry read. An issue staging saw first isn't new
-// when production hits it (until staging is retired, #7643). A refactor
+// move and the watch's first Sentry read. A refactor
 // that moves an old error to a new grouping is a new issue to Sentry.
 //
 // ── Rollback, and never fighting anyone ─────────────────────────────────────
@@ -489,7 +487,7 @@ async function main() {
       revision,
       minutes,
       readService,
-      probe: makeProbe({ healthUrl, sha, env: { ...process.env, TARGET_ENVIRONMENT: environment }, label }),
+      probe: makeProbe({ healthUrl, sha, env: process.env, label }),
       readSentry: () => readNewIssues({ token: process.env.SENTRY_AUTH_TOKEN, sha, environment, baseUrl: process.env.SENTRY_URL || DEFAULT_SENTRY_URL }),
       writeTraffic: ({ traffic, etag, what }) =>
         writeService({ name, body: { traffic, etag }, token, what, updateMask: "traffic", fetchImpl: fetch, clock: createClock(), logger: console }),

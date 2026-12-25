@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import {
   Skeleton,

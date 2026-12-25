@@ -262,7 +262,7 @@ describe("Calendar for a 50-member chapter (3A10)", () => {
     expect(
       screen.getByRole("tab", { name: "Schedule", selected: true }),
     ).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Event 6.7" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Event 6\.7,/ })).toBeTruthy();
     expect(took).toBeLessThan(BUDGET_MS);
   });
 

@@ -17,7 +17,7 @@ import {
   type AskOpeners,
   sayCantOpenSource,
 } from "../ask/ask-sources";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { CardQuote } from "./card-quote";
 import type { RowKit } from "./row-kit";
 

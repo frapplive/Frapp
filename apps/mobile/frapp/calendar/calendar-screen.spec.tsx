@@ -210,7 +210,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";
@@ -347,6 +347,10 @@ describe("the phone's Calendar", () => {
     pressables().find((node) =>
       (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
     );
+  const ending = (end: string) =>
+    pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.endsWith(end),
+    );
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
@@ -368,8 +372,8 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Power Point Night");
     expect(text).not.toContain("Open game night");
-    // Required is a fact on the row: its symbol, its word on a tap (#7897).
-    expect(named("Required")).toBeTruthy();
+    // Required of the viewer is stamped on its ticket.
+    expect(ending(", Required")).toBeTruthy();
   });
 
   it("opens an event's own menu on a long press (#7897)", async () => {
@@ -814,7 +818,7 @@ describe("the phone's Calendar", () => {
     );
     await draw();
     expect(screenText(tree!)).toContain("Earlier this semester");
-    expect(named("Missed")).toBeDefined();
+    expect(ending(", Missed")).toBeDefined();
     expect(screenText(tree!)).not.toContain("overdue");
     await press("Clear Required");
     expect(screenText(tree!)).toContain("1 overdue task");

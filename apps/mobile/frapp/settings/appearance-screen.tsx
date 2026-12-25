@@ -8,8 +8,9 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
-import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
-import { color, radius, space } from "../theme";
+import { readShape, SHAPE_IN_FORCE } from "@repo/theme/phone-density";
+import { chooseShape } from "../shape";
+import { color, radius, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { RadioGroup, RadioRow, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";

@@ -26,7 +26,7 @@ import {
   WithConversationRoom,
 } from "../chat/screen-channel";
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
-import { color, radius, scrollbar, size, space, text } from "../theme";
+import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";

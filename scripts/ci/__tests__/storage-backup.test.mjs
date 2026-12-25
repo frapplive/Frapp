@@ -2,16 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import {
   DEFAULT_BUDGET_MINUTES,
   DEFAULT_RETENTION_DAYS,
-  REHEARSAL_BUCKET,
-  REHEARSAL_CONTENT_TYPE,
-  REHEARSAL_PREFIX,
   STORAGE_BACKUP_PREFIXES,
   assertManifestDestination,
   assertSafeObjectPath,
@@ -23,7 +20,6 @@ import {
   checkDeletionSanity,
   downloadObject,
   isMissingObjectError,
-  isRehearsalCanary,
   isTransientError,
   isUnchanged,
   knownGapIds,
@@ -474,28 +470,6 @@ test("a mirror that has never held an object passes: production before launch", 
   assert.equal(verdict.live, 0);
 });
 
-test("a rehearsal canary vanishing from an otherwise empty corpus is not a wipe", () => {
-  // The rehearsal backs its canary up and deletes it, so the next nightly on
-  // staging (which holds nothing else) sees its only live object go.
-  const canary = recorded(REHEARSAL_BUCKET, `${REHEARSAL_PREFIX}/canary-1.txt`);
-  assert.equal(isRehearsalCanary(canary), true);
-  const verdict = checkDeletionSanity({ manifest: manifestOf([canary]), tombstone: [canary] });
-  assert.equal(verdict.ok, true);
-});
-
-test("a canary does not keep a real wipe from counting as one", () => {
-  const canary = recorded(REHEARSAL_BUCKET, `${REHEARSAL_PREFIX}/canary-1.txt`);
-  const real = recorded("profiles", "u1/avatar.png");
-  const verdict = checkDeletionSanity({ manifest: manifestOf([canary, real]), tombstone: [canary, real] });
-  assert.equal(verdict.ok, false);
-  assert.equal(verdict.live, 1);
-});
-
-test("only the rehearsal folder of the rehearsal bucket is a canary", () => {
-  assert.equal(isRehearsalCanary(recorded(REHEARSAL_BUCKET, "chapter-1/bylaws.pdf")), false);
-  assert.equal(isRehearsalCanary(recorded("profiles", `${REHEARSAL_PREFIX}/x.txt`)), false);
-});
-
 // -- assertManifestDestination ----------------------------------------------
 
 const DEST = mirrorDestination({
@@ -533,7 +507,7 @@ test("a manifest recording another bucket, prefix or project is refused", () => 
     ["bucket", "other-bucket"],
     ["prefix", "storage"],
     ["supabase_project_ref", "hnoyzpidbmizhbqaiity"],
-    ["environment", "staging"],
+    ["environment", "preview"],
   ]) {
     const manifest = { ...manifestOf([]), destination: { ...DEST, [key]: value } };
     assert.throws(
@@ -739,32 +713,6 @@ test("a record from before backed_up_bytes is checked for existence only", () =>
   assert.deepEqual(verifyOffsiteMirror({ manifest, prefix: "storage", listing }), []);
 });
 
-// -- The rehearsal canary must be writable into the bucket it targets ---------
-
-test("the rehearsal bucket actually permits the canary's content type", () => {
-  // This caught a real bug before it shipped. The rehearsal first targeted
-  // `reports`, whose allowed_mime_types is exactly ['application/pdf'] -- so a
-  // text/plain canary was rejected with a 400 and the drill failed every single
-  // time, for a reason with nothing to do with the backup. Every bucket in this
-  // project pins allowed_mime_types, so the pairing has to be checked, not
-  // assumed. Reads the migrations rather than a hand-copied list, because a
-  // hand-copied list is the thing that goes stale.
-  const dir = "supabase/migrations";
-  const declaration = readdirSync(dir)
-    .filter((f) => f.endsWith(".sql"))
-    .map((f) => readFileSync(`${dir}/${f}`, "utf8"))
-    .join("\n")
-    // The bucket's tuple: its quoted id, then everything up to the closing
-    // bracket of its allowed_mime_types array.
-    .match(new RegExp(`'${REHEARSAL_BUCKET}',\\s*'${REHEARSAL_BUCKET}',[^\\]]*\\]`));
-
-  assert.ok(declaration, `no storage.buckets declaration found for '${REHEARSAL_BUCKET}'`);
-  assert.ok(
-    declaration[0].includes(`'${REHEARSAL_CONTENT_TYPE}'`),
-    `bucket '${REHEARSAL_BUCKET}' does not allow '${REHEARSAL_CONTENT_TYPE}', so the rehearsal canary would be rejected`,
-  );
-});
-
 // -- assertSafeObjectPath ----------------------------------------------------
 
 test("a restore refuses an object path that would escape the directory", () => {
@@ -782,41 +730,38 @@ test("ordinary object paths are accepted unchanged", () => {
 
 // -- assertStorageBackupTarget ----------------------------------------------
 
-const STAGING_REF = "stagingrefaaaaaa";
+const OTHER_REF = "otherprojectaaa";
 const PRODUCTION_REF = "productionrefbbb";
 const lookupEnvironment = (name) => {
-  if (name === "staging") {
-    return { name, supabaseProjectRef: STAGING_REF, supabaseProjectName: "frapp-staging" };
-  }
   if (name === "production") {
     return { name, supabaseProjectRef: PRODUCTION_REF, supabaseProjectName: "frapp-prod" };
   }
   throw new Error(`Unknown environment "${name}"`);
 };
-const stagingUrl = `https://${STAGING_REF}.supabase.co`;
+const otherUrl = `https://${OTHER_REF}.supabase.co`;
 const productionUrl = `https://${PRODUCTION_REF}.supabase.co`;
 const fence = (over = {}) =>
   assertStorageBackupTarget({
-    supabaseUrl: stagingUrl,
-    prefix: "storage",
+    supabaseUrl: productionUrl,
+    prefix: "storage-production",
     mode: "backup",
     lookupEnvironment,
-    allowProductionRehearsal: false,
     allowProductionRestore: false,
     ...over,
   });
 
-test("prefix storage is staging and storage-production is production", () => {
-  assert.equal(environmentForStoragePrefix("storage"), "staging");
+test("prefix storage-production is production, and storage, staging's last mirror, is no run's", () => {
+  assert.equal(environmentForStoragePrefix("storage"), null);
+  assert.throws(() => fence({ prefix: "storage" }), /Unknown Storage backup prefix 'storage'/);
   assert.equal(environmentForStoragePrefix("storage-production"), "production");
   assert.equal(environmentForStoragePrefix("tmp"), null);
-  assert.equal(STORAGE_BACKUP_PREFIXES.staging, "storage");
+  assert.deepEqual(Object.keys(STORAGE_BACKUP_PREFIXES), ["production"]);
   assert.equal(STORAGE_BACKUP_PREFIXES.production, "storage-production");
 });
 
 test("projectRefFromSupabaseUrl reads the first label of a hosted host", () => {
-  assert.equal(projectRefFromSupabaseUrl(stagingUrl), STAGING_REF);
-  assert.equal(projectRefFromSupabaseUrl(`${stagingUrl}/`), STAGING_REF);
+  assert.equal(projectRefFromSupabaseUrl(otherUrl), OTHER_REF);
+  assert.equal(projectRefFromSupabaseUrl(`${otherUrl}/`), OTHER_REF);
 });
 
 test("a local stack URL is refused, not parsed as a truncated ref", () => {
@@ -836,29 +781,21 @@ test("a hosted http URL is refused so the service-role key is not sent in the cl
   // Host check passes (`<ref>.supabase.co`); protocol must still be https.
   // Local-stack http URLs fail the host check first — that assertion is above.
   assert.throws(
-    () => projectRefFromSupabaseUrl(`http://${STAGING_REF}.supabase.co`),
+    () => projectRefFromSupabaseUrl(`http://${OTHER_REF}.supabase.co`),
     /uses http: rather than https:/,
   );
 });
 
-test("THE POINT: a staging prefix against the production URL is refused", () => {
-  // The failure the CLI used to permit: a local `rehearse --prefix storage`
-  // with production SUPABASE_URL would write a canary into production Storage.
+test("THE POINT: production's prefix against another project's URL is refused", () => {
+  // The failure the CLI used to permit: a run by hand mirroring one project
+  // under another's prefix.
   assert.throws(
-    () => fence({ supabaseUrl: productionUrl, prefix: "storage", mode: "rehearse" }),
-    /names project productionrefbbb[\s\S]*staging project/,
-  );
-});
-
-test("a production prefix against the staging URL is refused", () => {
-  assert.throws(
-    () => fence({ prefix: "storage-production" }),
-    /names project stagingrefaaaaaa[\s\S]*production project/,
+    () => fence({ supabaseUrl: otherUrl }),
+    /names project otherprojectaaa[\s\S]*production project/,
   );
 });
 
 test("matching prefix and URL is accepted for backup; restore of production needs the override", () => {
-  assert.deepEqual(fence(), { environment: "staging", projectRef: STAGING_REF });
   assert.deepEqual(
     fence({ supabaseUrl: productionUrl, prefix: "storage-production", mode: "backup" }),
     { environment: "production", projectRef: PRODUCTION_REF },
@@ -876,64 +813,6 @@ test("matching prefix and URL is accepted for backup; restore of production need
     }),
     { environment: "production", projectRef: PRODUCTION_REF },
   );
-});
-
-test("a staging rehearsal against the staging URL is accepted", () => {
-  assert.equal(fence({ mode: "rehearse" }).environment, "staging");
-});
-
-test("a production rehearsal is refused unless the override is set", () => {
-  assert.throws(
-    () =>
-      fence({
-        supabaseUrl: productionUrl,
-        prefix: "storage-production",
-        mode: "rehearse",
-        allowProductionRehearsal: false,
-      }),
-    /Refusing a Storage rehearsal against production/,
-  );
-  assert.equal(
-    fence({
-      supabaseUrl: productionUrl,
-      prefix: "storage-production",
-      mode: "rehearse",
-      allowProductionRehearsal: true,
-    }).environment,
-    "production",
-  );
-});
-
-test("the production rehearsal override can come from the environment", () => {
-  // The CLI omits allowProductionRehearsal; the env var is the path a real
-  // local rehearsal takes. Passing false above never executes the ?? fallback.
-  const prev = process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL;
-  try {
-    delete process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL;
-    assert.throws(
-      () =>
-        fence({
-          supabaseUrl: productionUrl,
-          prefix: "storage-production",
-          mode: "rehearse",
-          allowProductionRehearsal: undefined,
-        }),
-      /Refusing a Storage rehearsal against production/,
-    );
-    process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL = "true";
-    assert.equal(
-      fence({
-        supabaseUrl: productionUrl,
-        prefix: "storage-production",
-        mode: "rehearse",
-        allowProductionRehearsal: undefined,
-      }).environment,
-      "production",
-    );
-  } finally {
-    if (prev === undefined) delete process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL;
-    else process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL = prev;
-  }
 });
 
 test("the production restore override can come from the environment", () => {
@@ -972,25 +851,23 @@ test("an unknown prefix is refused rather than treated as a scratch namespace", 
 
 test("BACKUP_ENVIRONMENT must match the prefix when set", () => {
   assert.throws(
-    () => fence({ expectedEnvironment: "production" }),
-    /prefix 'storage' belongs to staging/,
+    () => fence({ expectedEnvironment: "preview" }),
+    /prefix 'storage-production' belongs to production/,
   );
-  assert.deepEqual(fence({ expectedEnvironment: "staging" }), {
-    environment: "staging",
-    projectRef: STAGING_REF,
+  assert.deepEqual(fence({ expectedEnvironment: "production" }), {
+    environment: "production",
+    projectRef: PRODUCTION_REF,
   });
 });
 
-test("the committed staging URL is accepted by the default lookup", () => {
-  // No injected lookup — this is the fence a local rehearsal actually hits.
+test("the committed production URL is accepted by the default lookup", () => {
+  // No injected lookup: this is the fence a run by hand actually hits.
   const got = assertStorageBackupTarget({
-    supabaseUrl: "https://hnoyzpidbmizhbqaiity.supabase.co",
-    prefix: "storage",
-    mode: "rehearse",
-    allowProductionRehearsal: false,
+    supabaseUrl: "https://unttyvyfezddlyafcydh.supabase.co",
+    prefix: "storage-production",
+    mode: "backup",
   });
-  assert.equal(got.environment, "staging");
-  assert.equal(got.projectRef, "hnoyzpidbmizhbqaiity");
+  assert.deepEqual(got, { environment: "production", projectRef: "unttyvyfezddlyafcydh" });
 });
 
 test("the GHA action uses the same assertStorageBackupTarget fence as the CLI", () => {
@@ -1195,6 +1072,7 @@ test("an earlier run's loss is carried forward untouched by a deferral", () => {
   assert.deepEqual(settle(plan, previous, { uploaded: [] }).last_offsite_loss, earlier);
 });
 
+/** The Storage job's text in db-backup.yml. */
 function storageJob() {
   const workflow = readFileSync(".github/workflows/db-backup.yml", "utf8");
   const start = workflow.indexOf("\n  backup-production-storage:\n");
@@ -1231,16 +1109,14 @@ test("the backup checks the destination before listing, and the offsite mirror a
   assert.equal((callers.match(/AWS_EXEC_OPTIONS/g) || []).length, 2, "aws and awsAsync both pass AWS_EXEC_OPTIONS");
 });
 
-test("the backup uploads in uploadOrder, no refusal inside any mode exits the process, and the rehearsal always cleans up", () => {
+test("the backup uploads in uploadOrder, and no refusal inside any mode exits the process", () => {
   const src = readFileSync("scripts/storage-backup-run.mjs", "utf8");
   const backup = src.slice(src.indexOf("async function runBackup"), src.indexOf("async function runRestore"));
   assert.match(backup, /runPool\(uploadOrder\(plan\), pool\(\)/);
-  // The rehearsal deletes its canary in a `finally`; process.exit would skip it.
+  // Each mode cleans up in a `finally`; process.exit would skip it.
   const modes = src.slice(src.indexOf("async function runBackup"), src.indexOf("const opts = parseArgs"));
   assert.doesNotMatch(modes, /process\.exit/);
   assert.doesNotMatch(src.slice(src.indexOf("function requireEnv"), src.indexOf("function awsFailure")), /process\.exit/);
-  const rehearsal = src.slice(src.indexOf("async function runRehearsal"), src.indexOf("async function runVerify"));
-  assert.match(rehearsal, /try \{[\s\S]*await runBackup\(opts, \{ requireComplete: true \}\)[\s\S]*5\/5 verifying[\s\S]*\} finally \{[\s\S]*deleteCanary\(\)/);
 });
 
 test("a failed manifest read is a failure; only a missing key is 'no manifest'", () => {
@@ -1281,7 +1157,7 @@ function e2eSandbox() {
   writeFileSync(join(bin, "aws"), `#!/bin/sh\nexec "${process.execPath}" "${join(FIXTURES, "fake-aws.mjs")}" "$@"\n`);
   chmodSync(join(bin, "aws"), 0o755);
   const storageFile = join(dir, "storage.json");
-  const run = (mode, storage, env = {}, args = ["--prefix", "storage"]) => {
+  const run = (mode, storage, env = {}, args = ["--prefix", "storage-production"]) => {
     writeFileSync(storageFile, JSON.stringify(storage));
     const res = spawnSync(
       process.execPath,
@@ -1290,7 +1166,7 @@ function e2eSandbox() {
         encoding: "utf8",
         env: {
           PATH: `${bin}:${process.env.PATH}`,
-          SUPABASE_URL: "https://hnoyzpidbmizhbqaiity.supabase.co",
+          SUPABASE_URL: "https://unttyvyfezddlyafcydh.supabase.co",
           SUPABASE_SERVICE_ROLE_KEY: "test-key",
           BACKUP_S3_BUCKET: "bk",
           BACKUP_S3_ENDPOINT: "https://r2.example",
@@ -1315,12 +1191,12 @@ test("e2e: a first backup is refused without the new-destination override, then 
   t.after(box.cleanup);
   const refused = box.run("backup", TWO);
   assert.equal(refused.status, 1, refused.out);
-  assert.match(refused.out, /No manifest at storage\/manifest\.json/);
-  assert.equal(existsSync(box.offsite("storage/manifest.json")), false, "nothing written");
+  assert.match(refused.out, /No manifest at storage-production\/manifest\.json/);
+  assert.equal(existsSync(box.offsite("storage-production/manifest.json")), false, "nothing written");
 
   const started = box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" });
   assert.equal(started.status, 0, started.out);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.equal(manifest.object_count, 2);
   assert.equal(manifest.destination.bucket, "bk");
   assert.equal(manifest.objects.find((o) => o.path === "b.txt").backed_up_bytes, 5);
@@ -1328,15 +1204,57 @@ test("e2e: a first backup is refused without the new-destination override, then 
   assert.equal(box.run("verify", TWO).status, 0);
 });
 
+test("e2e: a restore puts back what Storage lost, deleted objects included, and skips what offsite lost", (t) => {
+  const box = e2eSandbox();
+  t.after(box.cleanup);
+  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
+  // a.txt is deleted from Storage, so the next backup tombstones it.
+  const left = { documents: { "b.txt": "world" }, profiles: {} };
+  assert.equal(box.run("backup", left).status, 0);
+  const manifestFile = box.offsite("storage-production/manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestFile, "utf8"));
+  assert.ok(manifest.objects.find((o) => o.path === "chapter-1/a.txt").deleted_at, "tombstoned");
+
+  const allowed = { STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE: "true" };
+  const empty = { documents: {}, profiles: {} };
+  // No --prefix: the default is the one mirror there is.
+  const refused = box.run("restore", empty, {}, []);
+  assert.equal(refused.status, 1, refused.out);
+  assert.match(refused.out, /Refusing a Storage restore/);
+  assert.deepEqual(box.storage(), empty, "a refused restore writes nothing");
+
+  const dry = box.run("restore", empty, allowed, ["--dry-run"]);
+  assert.equal(dry.status, 0, dry.out);
+  assert.match(dry.out, /would restore documents\/chapter-1\/a\.txt/);
+  assert.deepEqual(box.storage(), empty, "a dry run writes nothing");
+
+  const all = box.run("restore", empty, allowed, []);
+  assert.equal(all.status, 0, all.out);
+  assert.deepEqual(box.storage(), TWO);
+
+  const one = box.run("restore", empty, allowed, ["--bucket", "documents", "--path", "chapter-1/a.txt"]);
+  assert.equal(one.status, 0, one.out);
+  assert.deepEqual(box.storage(), { documents: { "chapter-1/a.txt": "hello" }, profiles: {} });
+
+  // A record marked lost has no bytes offsite, and must not stop the rest.
+  manifest.objects.find((o) => o.path === "chapter-1/a.txt").lost_offsite_at = "2026-12-01T00:00:00Z";
+  writeFileSync(manifestFile, JSON.stringify(manifest));
+  unlinkSync(box.offsite("storage-production/documents/chapter-1/a.txt"));
+  const rest = box.run("restore", empty, allowed, []);
+  assert.equal(rest.status, 0, rest.out);
+  assert.match(rest.out, /skipping documents\/chapter-1\/a\.txt: lost offsite/);
+  assert.deepEqual(box.storage(), left);
+});
+
 test("e2e: a listing that comes back empty is refused, and the mirror is left intact", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  const before = readFileSync(box.offsite("storage/manifest.json"), "utf8");
+  const before = readFileSync(box.offsite("storage-production/manifest.json"), "utf8");
   const empty = box.run("backup", { documents: {}, profiles: {} });
   assert.equal(empty.status, 1, empty.out);
   assert.match(empty.out, /all 2 of 2/);
-  assert.equal(readFileSync(box.offsite("storage/manifest.json"), "utf8"), before);
+  assert.equal(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"), before);
 });
 
 test("e2e: a typo'd bucket is refused rather than started as a fresh mirror", (t) => {
@@ -1352,12 +1270,12 @@ test("e2e: an object R2 lost is re-uploaded, that run fails once, and the next p
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const found = box.run("backup", TWO);
   assert.equal(found.status, 1, found.out);
   assert.match(found.out, /not offsite as written/);
   assert.match(found.out, /documents\/b\.txt: not offsite; re-uploaded from Storage/);
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "world");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "world");
   assert.equal(box.run("backup", TWO).status, 0, found.out);
 });
 
@@ -1365,7 +1283,7 @@ test("e2e: in CI a loss is reported by bucket, never by object path", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/chapter-1/a.txt"));
+  unlinkSync(box.offsite("storage-production/documents/chapter-1/a.txt"));
   const found = box.run("backup", TWO, { GITHUB_ACTIONS: "true" });
   assert.equal(found.status, 1, found.out);
   assert.match(found.out, /1 object\(s\) in documents: not offsite/);
@@ -1376,20 +1294,20 @@ test("e2e: verify reports an object missing offsite without writing anything", (
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
-  const before = readFileSync(box.offsite("storage/manifest.json"), "utf8");
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
+  const before = readFileSync(box.offsite("storage-production/manifest.json"), "utf8");
   const res = box.run("verify", TWO);
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /documents\/b\.txt: not offsite/);
-  assert.equal(readFileSync(box.offsite("storage/manifest.json"), "utf8"), before);
-  assert.equal(existsSync(box.offsite("storage/documents/b.txt")), false);
+  assert.equal(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"), before);
+  assert.equal(existsSync(box.offsite("storage-production/documents/b.txt")), false);
 });
 
 test("e2e: a corrupt manifest is refused, and no override gets past it", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  writeFileSync(box.offsite("storage/manifest.json"), "{nope");
+  writeFileSync(box.offsite("storage-production/manifest.json"), "{nope");
   const res = box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" });
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /is unreadable/);
@@ -1399,11 +1317,11 @@ test("e2e: a truncated offsite copy is re-uploaded and reported as a size proble
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  writeFileSync(box.offsite("storage/documents/b.txt"), "");
+  writeFileSync(box.offsite("storage-production/documents/b.txt"), "");
   const found = box.run("backup", TWO);
   assert.equal(found.status, 1, found.out);
   assert.match(found.out, /documents\/b\.txt: offsite at a different size than was written; re-uploaded from Storage/);
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "world");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "world");
   assert.equal(box.run("backup", TWO).status, 0);
 });
 
@@ -1411,7 +1329,7 @@ test("e2e: after a loss, a local verify names what was hit", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   assert.equal(box.run("backup", TWO, { GITHUB_ACTIONS: "true" }).status, 1);
   const res = box.run("verify", TWO);
   assert.equal(res.status, 0, res.out);
@@ -1435,7 +1353,7 @@ test("e2e: a genuine wipe goes through with the override, then empty runs pass w
   const EMPTY = { documents: {}, profiles: {} };
   const allowed = box.run("backup", EMPTY, { STORAGE_BACKUP_ALLOW_MASS_DELETE: "true" });
   assert.equal(allowed.status, 0, allowed.out);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.equal(manifest.object_count, 0);
   assert.equal(manifest.tombstone_count, 2);
   const after = box.run("backup", EMPTY);
@@ -1470,17 +1388,17 @@ test("e2e (#2916): a run out of budget keeps what it wrote, fails, and the next 
   const out = box.run("backup", MORE, { STORAGE_BACKUP_BUDGET_MINUTES: "0" });
   assert.equal(out.status, 1, out.out);
   assert.match(out.out, /budget \(STORAGE_BACKUP_BUDGET_MINUTES\) ran out: uploaded 0 of 2 object\(s\)/);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.deepEqual(manifest.objects.map((o) => o.path).sort(), ["b.txt", "chapter-1/a.txt"], "the new object is not claimed");
   assert.equal(manifest.objects.find((o) => o.path === "b.txt").backed_up_bytes, 5, "the changed one keeps its old record");
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "world", "and its old bytes");
-  assert.equal(existsSync(box.offsite("storage/documents/c.txt")), false);
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "world", "and its old bytes");
+  assert.equal(existsSync(box.offsite("storage-production/documents/c.txt")), false);
 
   const rest = box.run("backup", MORE);
   assert.equal(rest.status, 0, rest.out);
   assert.match(rest.out, /Plan: 2 to upload, 1 unchanged/);
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "WORLD!");
-  assert.equal(readFileSync(box.offsite("storage/documents/c.txt"), "utf8"), "new");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "WORLD!");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/c.txt"), "utf8"), "new");
   assert.equal(box.run("verify", MORE).status, 0);
 });
 
@@ -1490,7 +1408,7 @@ test("e2e: a first mirror out of budget starts empty rather than claiming what i
   const out = box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true", STORAGE_BACKUP_BUDGET_MINUTES: "0" });
   assert.equal(out.status, 1, out.out);
   assert.doesNotMatch(out.out, /::warning::The mirror holds no live objects/);
-  assert.equal(JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8")).object_count, 0);
+  assert.equal(JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8")).object_count, 0);
   const rest = box.run("backup", TWO);
   assert.equal(rest.status, 0, rest.out);
   assert.match(rest.out, /Uploaded 2 object\(s\)/);
@@ -1502,14 +1420,14 @@ test("e2e: a budget that isn't a number is refused before anything is written", 
   const out = box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true", STORAGE_BACKUP_BUDGET_MINUTES: "forty" });
   assert.equal(out.status, 1, out.out);
   assert.match(out.out, /STORAGE_BACKUP_BUDGET_MINUTES must be a non-negative number, got 'forty'/);
-  assert.equal(existsSync(box.offsite("storage/manifest.json")), false);
+  assert.equal(existsSync(box.offsite("storage-production/manifest.json")), false);
 });
 
 test("e2e (#2916 review): a deferred re-upload of lost bytes is named, alongside the budget, not as a broken mirror", (t) => {
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const MORE = { documents: { ...TWO.documents, "c.txt": "new" }, profiles: {} };
 
   const cut = box.run("backup", MORE, { STORAGE_BACKUP_BUDGET_MINUTES: "0" });
@@ -1523,7 +1441,7 @@ test("e2e (#2916 review): a deferred re-upload of lost bytes is named, alongside
   const repair = box.run("backup", MORE);
   assert.equal(repair.status, 1, repair.out);
   assert.match(repair.out, /documents\/b\.txt: not offsite; re-uploaded from Storage/);
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "world");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "world");
   assert.equal(box.run("backup", MORE).status, 0);
 });
 
@@ -1540,7 +1458,7 @@ test("e2e (#2916 review): a failed download keeps the rest of the run, and the n
   assert.match(res.out, /1 transfer\(s\) failed\. The rest of the run went ahead\. The next run retries them/);
   assert.match(res.out, /Downloading documents\/0-broken\.txt failed: HTTP 500/);
   assert.doesNotMatch(res.out, /never started|Re-run the workflow|ran out/, "a failure is not a deferral");
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.deepEqual(manifest.objects.map((o) => o.path).sort(), Object.keys(rest), "every other object uploaded and is recorded");
 
   const retried = box.run("backup", { documents: { "0-broken.txt": "fixed", ...rest }, profiles: {} });
@@ -1552,19 +1470,19 @@ test("e2e (#2916 review): prunes stop at the budget too, and an unpruned tombsto
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const ONE = { documents: { "chapter-1/a.txt": "hello" }, profiles: {} };
 
   const cut = box.run("backup", ONE, { STORAGE_BACKUP_BUDGET_MINUTES: "0", BACKUP_RETENTION_DAYS: "0" });
   assert.equal(cut.status, 1, cut.out);
   assert.doesNotMatch(cut.out, /does not hold what its manifest lists/);
   assert.match(cut.out, /pruned 0 of 1/);
-  const tomb = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8")).objects.find((o) => o.path === "b.txt");
+  const tomb = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8")).objects.find((o) => o.path === "b.txt");
   assert.ok(tomb?.deleted_at, "the unpruned record stays as a tombstone");
 
   const pruned = box.run("backup", ONE, { BACKUP_RETENTION_DAYS: "0" });
   assert.equal(pruned.status, 0, pruned.out);
-  const after = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const after = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.deepEqual(after.objects.map((o) => o.path), ["chapter-1/a.txt"]);
 });
 
@@ -1582,7 +1500,7 @@ test("e2e (#2916 review): an object deleted after the listing is skipped, not a 
   const res = box.run("backup", { documents: { "a.txt": "one", "gone.txt": null }, profiles: {} }, { STORAGE_BACKUP_NEW_DESTINATION: "true" });
   assert.equal(res.status, 0, res.out);
   assert.match(res.out, /1 object\(s\) were deleted from Storage after the listing/);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.deepEqual(manifest.objects.map((o) => o.path), ["a.txt"]);
 });
 
@@ -1599,7 +1517,7 @@ test("e2e (#2916 review): MAX_TRANSFER_FAILURES stops the run, prunes included, 
   assert.match(res.out, /The run reached MAX_TRANSFER_FAILURES and stopped: uploaded 0 of \d+ object\(s\) and pruned 0 of 1/);
   const failed = Number(res.out.match(/(\d+) transfer\(s\) failed/)[1]);
   assert.ok(failed >= MAX_TRANSFER_FAILURES && failed < total, `${failed} of ${total} attempted`);
-  assert.ok(existsSync(box.offsite("storage/documents/b.txt")), "the prune never ran");
+  assert.ok(existsSync(box.offsite("storage-production/documents/b.txt")), "the prune never ran");
 });
 
 test("e2e (#2916 review): a failed prune keeps its tombstone and fails the run", (t) => {
@@ -1610,7 +1528,7 @@ test("e2e (#2916 review): a failed prune keeps its tombstone and fails the run",
   const res = box.run("backup", ONE, { BACKUP_RETENTION_DAYS: "0", FAKE_AWS_FAIL_RM: "1" });
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /1 transfer\(s\) failed/);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.ok(manifest.objects.find((o) => o.path === "b.txt")?.deleted_at, "the tombstone stays for the next run to prune");
   assert.equal(box.run("backup", ONE, { BACKUP_RETENTION_DAYS: "0" }).status, 0);
 });
@@ -1619,34 +1537,12 @@ test("e2e (#2916 review): a deferred changed object whose old bytes R2 lost is s
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const EDITED = { documents: { "chapter-1/a.txt": "hello", "b.txt": "edited" }, profiles: {} };
   const res = box.run("backup", EDITED, { STORAGE_BACKUP_BUDGET_MINUTES: "0" });
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /does not hold what its manifest lists[\s\S]*documents\/b\.txt: not offsite/);
   assert.match(res.out, /budget \(STORAGE_BACKUP_BUDGET_MINUTES\) ran out/, "and the budget is still reported");
-});
-
-test("e2e: a rehearsal writes, backs up, deletes, restores and cleans up its canary", (t) => {
-  const box = e2eSandbox();
-  t.after(box.cleanup);
-  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  const res = box.run("rehearse", TWO);
-  assert.equal(res.status, 0, res.out);
-  assert.match(res.out, /5\/5 verifying the bytes/);
-  assert.deepEqual(Object.keys(box.storage()[REHEARSAL_BUCKET]).sort(), Object.keys(TWO.documents).sort(), "no canary left behind");
-});
-
-test("e2e (#2916 review): a rehearsal whose backup refuses still deletes its canary", (t) => {
-  const box = e2eSandbox();
-  t.after(box.cleanup);
-  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  const res = box.run("rehearse", TWO, { STORAGE_BACKUP_BUDGET_MINUTES: "forty" });
-  assert.equal(res.status, 1, res.out);
-  assert.match(res.out, /1\/5 writing canary/);
-  assert.match(res.out, /STORAGE_BACKUP_BUDGET_MINUTES must be a non-negative number/);
-  const left = Object.keys(box.storage()[REHEARSAL_BUCKET]).filter((p) => p.startsWith(REHEARSAL_PREFIX));
-  assert.deepEqual(left, [], "the canary was deleted");
 });
 
 test("e2e (#2916 review): an object still listed but not downloadable is a failure, not a deletion", (t) => {
@@ -1663,7 +1559,7 @@ test("e2e (#2916 review): a lost object whose re-upload fails is reported as fai
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const BROKEN = { documents: { "chapter-1/a.txt": "hello", "b.txt": { bytes: "world", download: 500 } }, profiles: {} };
   const res = box.run("backup", BROKEN);
   assert.equal(res.status, 1, res.out);
@@ -1678,11 +1574,11 @@ test("e2e (#2916 review): a lost object deleted before its re-upload is marked l
   const box = e2eSandbox();
   t.after(box.cleanup);
   assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  unlinkSync(box.offsite("storage/documents/b.txt"));
+  unlinkSync(box.offsite("storage-production/documents/b.txt"));
   const res = box.run("backup", { documents: { "chapter-1/a.txt": "hello", "b.txt": { bytes: "world", download: "vanish" } }, profiles: {} });
   assert.equal(res.status, 1, res.out);
   assert.match(res.out, /documents\/b\.txt: not offsite; deleted from Storage too, so it is unrecoverable/);
-  const b = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8")).objects.find((o) => o.path === "b.txt");
+  const b = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8")).objects.find((o) => o.path === "b.txt");
   assert.ok(b.lost_offsite_at, "marked lost by this run");
   const ONE = { documents: { "chapter-1/a.txt": "hello" }, profiles: {} };
   const next = box.run("backup", ONE);
@@ -1740,18 +1636,16 @@ test("growth in one bucket never covers a short listing of another (#3099)", () 
   assert.match(both.reason, /40 of 60/);
 });
 
-test("listedByBucket counts every listed bucket, empty ones too, and leaves rehearsal canaries out (#3099)", () => {
-  const canary = recorded(REHEARSAL_BUCKET, `${REHEARSAL_PREFIX}/canary-1.txt`);
-  const remote = [canary, recorded(REHEARSAL_BUCKET, "chapter-1/bylaws.pdf"), recorded("chat", "a.png")];
-  assert.deepEqual(listedByBucket(remote, [REHEARSAL_BUCKET, "chat", "reports"]), { [REHEARSAL_BUCKET]: 1, chat: 1, reports: 0 });
+test("listedByBucket counts every listed bucket, empty ones too (#3099)", () => {
+  const remote = [recorded("documents", "chapter-1/bylaws.pdf"), recorded("chat", "a.png")];
+  assert.deepEqual(listedByBucket(remote, ["documents", "chat", "reports"]), { documents: 1, chat: 1, reports: 0 });
 });
 
-test("uploadOrder puts lost re-uploads first, then rehearsal canaries, then the rest (#3099)", () => {
-  const canary = recorded(REHEARSAL_BUCKET, `${REHEARSAL_PREFIX}/canary-1.txt`);
+test("uploadOrder puts lost re-uploads first, then the rest (#3099)", () => {
   const lost = recorded("chat", "lost.png");
   const rest = inBucket("chat-archive", 3);
-  const plan = { upload: [...rest, canary, lost], missingOffsite: [{ record: lost, recovered: true }] };
-  assert.deepEqual(uploadOrder(plan), [lost, canary, ...rest]);
+  const plan = { upload: [...rest, lost], missingOffsite: [{ record: lost, recovered: true }] };
+  assert.deepEqual(uploadOrder(plan), [lost, ...rest]);
 });
 
 test("withRetry retries a transient error and nothing else, then gives up (#3099)", async () => {
@@ -1835,11 +1729,11 @@ test("e2e (#3099): an import replaced wholesale is backed up without the mass-de
   assert.equal(res.status, 0, res.out);
   assert.match(res.out, /Plan: 40 to upload, 0 unchanged, 30 newly deleted/);
   assert.match(res.out, /::warning::30 of the 30 object\(s\) backed up from documents left Storage.*not a short listing/);
-  const manifest = JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8"));
   assert.equal(manifest.object_count, 40);
   assert.equal(manifest.tombstone_count, 30, "the old import stays offsite as tombstones");
   assert.deepEqual(manifest.listed_by_bucket, { documents: 40, profiles: 0 });
-  assert.equal(readFileSync(box.offsite("storage/documents/import-1/f0.txt"), "utf8"), "old0");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/import-1/f0.txt"), "utf8"), "old0");
 
   // A short listing is still refused: most of the new import vanishing with nothing in its place.
   const short = Object.fromEntries(Object.entries(replaced).slice(0, 10));
@@ -1858,7 +1752,7 @@ test("e2e (#3099): a download that answers 503 twice is retried and the run pass
   );
   assert.equal(res.status, 0, res.out);
   assert.match(res.out, /Uploaded 2 object\(s\)/);
-  assert.equal(readFileSync(box.offsite("storage/documents/b.txt"), "utf8"), "eventually");
+  assert.equal(readFileSync(box.offsite("storage-production/documents/b.txt"), "utf8"), "eventually");
 });
 
 test("e2e: a listing that answers 503 is asked again, and a Storage that stays down still fails the run", (t) => {
@@ -1889,7 +1783,7 @@ test("e2e (#3099): budget stops that copy something pass as catching up, carry b
   t.after(box.cleanup);
   const outputs = join(mkdtempSync(join(tmpdir(), "storage-backup-output-")), "out");
   t.after(() => rmSync(dirname(outputs), { recursive: true, force: true }));
-  const behindOf = () => JSON.parse(readFileSync(box.offsite("storage/manifest.json"), "utf8")).behind;
+  const behindOf = () => JSON.parse(readFileSync(box.offsite("storage-production/manifest.json"), "utf8")).behind;
   const lastOutput = () => readFileSync(outputs, "utf8").trim().split("\n").at(-1);
   // Every download takes 4 s and the budget is 3 s: TRANSFER_CONCURRENCY
   // start inside it and finish after it, and the rest wait for the next run.
@@ -1917,15 +1811,4 @@ test("e2e (#3099): budget stops that copy something pass as catching up, carry b
   assert.match(rest.out, new RegExp(`Plan: ${n - 2 * TRANSFER_CONCURRENCY} to upload, ${2 * TRANSFER_CONCURRENCY} unchanged`));
   assert.equal(behindOf(), null, "a finished run clears it");
   assert.equal(lastOutput(), "behind=false");
-});
-
-test("e2e (#3099): a rehearsal refuses to go on while its backup is catching up", (t) => {
-  const box = e2eSandbox();
-  t.after(box.cleanup);
-  const slow = Object.fromEntries(Array.from({ length: TRANSFER_CONCURRENCY + 1 }, (_, i) => [`f${i}.txt`, { bytes: `n${i}`, slow: 4000 }]));
-  assert.equal(box.run("backup", TWO, { STORAGE_BACKUP_NEW_DESTINATION: "true" }).status, 0);
-  const res = box.run("rehearse", { documents: { ...TWO.documents, ...slow }, profiles: {} }, { STORAGE_BACKUP_BUDGET_MINUTES: "0.05" });
-  assert.equal(res.status, 1, res.out);
-  assert.match(res.out, /The mirror is catching up; run this once it has caught up/);
-  assert.doesNotMatch(res.out, /Nothing in the manifest matches/);
 });

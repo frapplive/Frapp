@@ -11,16 +11,11 @@ import {
 } from "@repo/hooks";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
 
 /**
@@ -54,7 +49,7 @@ export function RushCard({ payload }: { payload: RushPayload }) {
   const router = useRouter();
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>
         {live ? CHAT_CARD_WORDS.typed(word, rushCardBadgeLabel(live)) : word}
       </CardType>
@@ -70,7 +65,7 @@ export function RushCard({ payload }: { payload: RushPayload }) {
           />
         </View>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

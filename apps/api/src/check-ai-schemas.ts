@@ -22,7 +22,7 @@ import {
  * models `ai-structured-schemas.spec.ts` checks. The key comes from Infisical,
  * never typed on the command line:
  *
- *   npm run infisical -- run --env=staging --path=/ -- npm run check:ai-schemas -w apps/api
+ *   npm run infisical -- run --env=dev --path=/ -- npm run check:ai-schemas -w apps/api
  */
 async function main(): Promise<void> {
   const apiKey = process.env.ANTHROPIC_API_KEY;

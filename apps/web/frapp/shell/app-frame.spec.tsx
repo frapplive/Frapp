@@ -53,7 +53,7 @@ describe("AppFrame", () => {
   it("lights the row of the page being opened", () => {
     state.pathname = "/events";
     render(<AppFrame />);
-    // The frame draws a council's Calendar too, until it knows which it is.
+    // A council's own Calendar is in the frame too, hidden.
     const lit = screen
       .getAllByRole("link", { name: "Calendar" })
       .filter((link) => link.getAttribute("href") === "/events")

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Where a desktop app's releases are kept (#4843): one private bucket in each
-# environment's project, Frapp Staging's in staging and Frapp's in production. The `Desktop release` workflow writes to it, and
-# installed apps read it only through that environment's API,
-# `GET /v1/desktop/updates/:file`, which redirects to a time-limited link.
+# Where the desktop app's releases are kept (#4843): one private bucket in the
+# API's project. The `Desktop release` workflow writes to it, and installed apps
+# read it only through the API, `GET /v1/desktop/updates/:file`, which redirects
+# to a time-limited link.
 #
-# Run it once per environment in Cloud Shell, signed in as an owner of the
+# Run it once in Cloud Shell, signed in as an owner of the
 # frapp.live organization, after scripts/gcp/bootstrap.sh:
 #
-#   bash scripts/gcp/desktop-downloads.sh <staging|production> <project-id>
+#   bash scripts/gcp/desktop-downloads.sh production <project-id>
 #
 # It is safe to run again: every step looks for what it would create first.
 #
@@ -30,7 +30,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 usage() {
-  echo "usage: bash scripts/gcp/desktop-downloads.sh <staging|production> <project-id>" >&2
+  echo "usage: bash scripts/gcp/desktop-downloads.sh production <project-id>" >&2
   exit 2
 }
 
@@ -38,10 +38,6 @@ usage() {
 ENVIRONMENT="$1"
 PROJECT_ID="$2"
 case "$ENVIRONMENT" in
-  staging)
-    REGION="$GCP_STAGING_REGION"
-    BUCKET="gs://$DESKTOP_RELEASES_BUCKET_STAGING"
-    ;;
   production)
     REGION="$GCP_PRODUCTION_REGION"
     BUCKET="gs://$DESKTOP_RELEASES_BUCKET_PRODUCTION"

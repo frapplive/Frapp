@@ -21,7 +21,7 @@ import {
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button, NewButton } from "../ui/button";

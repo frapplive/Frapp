@@ -962,3 +962,33 @@ test("cs_docker_login_if_creds records why the login failed, and the hint uses i
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the production check names every host that answers, and only those", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "cs-production-"));
+  try {
+    // Any answer, a 404 included, is exit 0. A refused CONNECT is 56, a timeout 28.
+    writeFileSync(
+      path.join(dir, "curl"),
+      '#!/bin/sh\nfor url in "$@"; do :; done\ncase "$url" in $OPEN) exit 0 ;; *api.frapp.live*) exit 28 ;; *) exit 56 ;; esac\n',
+    );
+    chmodSync(path.join(dir, "curl"), 0o755);
+    const open = (pattern) =>
+      bash("cs_production_hosts_open", { PATH: `${dir}:${process.env.PATH}`, OPEN: pattern }).stdout.trim();
+    assert.equal(open("nothing"), "");
+    assert.equal(open("*supabase.co*"), "unttyvyfezddlyafcydh.supabase.co");
+    assert.equal(open("*frapp.live*"), "api.frapp.live app.frapp.live");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(bash("PATH=/nonexistent; cs_production_hosts_open").stdout.trim(), "", "no curl is not an open host");
+});
+
+test("bringup says a reachable production host in both sentinels, and checks before anything can fail", () => {
+  const up = readFileSync(fileURLToPath(new URL("../../cloud-sandbox-up.sh", import.meta.url)), "utf8");
+  assert.match(up, /"\$production_warn" >>"\$FAILED_SENTINEL"/);
+  assert.match(up, /"\$production_warn" >>"\$DONE_SENTINEL"/);
+  const check = up.indexOf('production_open="$(cs_production_hosts_open)"');
+  assert.ok(check > up.indexOf("\nfail() {"));
+  assert.ok(check < up.indexOf('ensure_node_toolchain "$ROOT"'));
+  assert.ok(check < up.indexOf("|| fail "));
+});

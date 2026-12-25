@@ -29,8 +29,8 @@
 //
 // Taking that route would have blocked this work behind a new human-provisioned
 // credential. The Storage REST API needs none: SUPABASE_SERVICE_ROLE_KEY is
-// already an Infisical staging secret, already injected into the backup
-// workflow, and it bypasses RLS. It is the same interface the API itself uses
+// already an Infisical secret, already injected into the backup workflow, and it
+// bypasses RLS. It is the same interface the API itself uses
 // (apps/api/src/infrastructure/storage/supabase-storage.service.ts).
 //
 // -- Mirror, not snapshots ---------------------------------------------------
@@ -52,13 +52,7 @@
 //   SUPABASE_SERVICE_ROLE_KEY     required, bypasses RLS -- never log it
 //   BACKUP_RETENTION_DAYS         optional, default 30
 //   BACKUP_ENVIRONMENT            optional; when set, must match the prefix
-//                                 (`staging` ↔ `storage`, `production` ↔
-//                                 `storage-production`)
-//   STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL
-//                                 optional; a rehearsal against production is
-//                                 refused without this. The nightly production
-//                                 job hard-codes rehearsal: false because it
-//                                 has no reviewer and the rehearsal writes.
+//                                 (`production` ↔ `storage-production`)
 //   STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE
 //                                 optional; a restore against production is
 //                                 refused without this. Backup is not: the
@@ -79,11 +73,9 @@ import { createHash } from "node:crypto";
 import { getEnvironment, SUPABASE_PROJECT_REF_PATTERN } from "./ci/lib/environments.mjs";
 
 /** R2 prefix each environment's Storage mirror lives under. The inverse of
- *  `environmentForStoragePrefix`. Staging keeps the pre-existing `storage` so
- *  its history stays continuous; production uses a sibling so neither
- *  environment's manifest can overwrite the other's. */
+ *  `environmentForStoragePrefix`. `storage`, without a suffix, holds staging's
+ *  last mirror (#7643): it isn't listed, so no run can write over it. */
 export const STORAGE_BACKUP_PREFIXES = {
-  staging: "storage",
   production: "storage-production",
 };
 
@@ -268,15 +260,13 @@ function recoveringIds(plan) {
 
 /**
  * The order a run uploads in: re-uploads of what R2 lost first, since those are
- * a known gap in the mirror, then rehearsal canaries, so a rehearsal on a
- * mirror that is catching up isn't stuck behind a backlog (#3099), then
- * everything else in listing order. A run that stops early leaves new objects
+ * a known gap in the mirror, then everything else in listing order. A run that stops early leaves new objects
  * for the next one before it leaves a gap.
  */
 export function uploadOrder(plan) {
   const recovering = recoveringIds(plan);
-  const rank = (o) => (recovering.has(objectId(o)) ? 0 : isRehearsalCanary(o) ? 1 : 2);
-  return [0, 1, 2].flatMap((r) => plan.upload.filter((o) => rank(o) === r));
+  const lost = (o) => recovering.has(objectId(o));
+  return [...plan.upload.filter(lost), ...plan.upload.filter((o) => !lost(o))];
 }
 
 /**
@@ -361,18 +351,6 @@ export function settleManifest({ plan, previous, uploaded, pruned, deferred = ne
     objects,
   };
 }
-
-// The rehearsal writes a canary object. Both constants are load-bearing and are
-// exported so a test can hold them against the bucket's real declaration.
-//
-// `documents` rather than `reports` because every bucket in this project pins
-// `allowed_mime_types`, and `reports` permits ONLY application/pdf -- a
-// text/plain canary there is rejected with a 400 and the rehearsal fails every
-// time, for a reason that has nothing to do with the backup. `documents` is the
-// one bucket whose list carries text/plain. Do not "tidy" this back to reports.
-export const REHEARSAL_BUCKET = "documents";
-export const REHEARSAL_CONTENT_TYPE = "text/plain";
-export const REHEARSAL_PREFIX = "_backup-rehearsal";
 
 /**
  * Reject an object path that would escape its directory when written locally
@@ -572,10 +550,6 @@ export function planSync({ remote, manifest, nowMs, retentionMs, destination = n
  * whatever the corpus size. A first run has no manifest and so cannot trip
  * this at all.
  *
- * Rehearsal canaries are left out of both counts. The rehearsal writes one,
- * backs it up and deletes it, so the next nightly on an otherwise empty corpus
- * sees its only live object vanish. That is the drill working, not a wipe.
- *
  * A bucket's TURNOVER is not a short listing either (#3099). That is what a
  * Discord import deleted and run again looks like (staging, 2026-09-30: 9,241
  * attachments gone from `chat-archive`, 11,653 new), and refusing it froze
@@ -592,21 +566,20 @@ export function planSync({ remote, manifest, nowMs, retentionMs, destination = n
  * bucket is judged.
  */
 export function checkDeletionSanity({ manifest, tombstone, listedByBucket = null, maxRatio = 0.5, minCorpus = 20 }) {
-  const liveRecords = (manifest?.objects ?? []).filter((o) => !o.deleted_at && !isRehearsalCanary(o));
-  const departing = tombstone.filter((o) => !isRehearsalCanary(o));
-  const turnover = [];
+  const liveRecords = (manifest?.objects ?? []).filter((o) => !o.deleted_at);
+    const turnover = [];
   if (listedByBucket) {
-    for (const bucket of new Set(departing.map((o) => o.bucket))) {
+    for (const bucket of new Set(tombstone.map((o) => o.bucket))) {
       const count = (list) => list.filter((o) => o.bucket === bucket).length;
       const listed = listedByBucket[bucket] ?? 0;
       const previous = manifest?.listed_by_bucket?.[bucket] ?? 0;
       const bucketLive = count(liveRecords);
-      if (listed >= Math.max(bucketLive, previous)) turnover.push({ bucket, deleting: count(departing), live: bucketLive, listed });
+      if (listed >= Math.max(bucketLive, previous)) turnover.push({ bucket, deleting: count(tombstone), live: bucketLive, listed });
     }
   }
   const replaced = new Set(turnover.map((t) => t.bucket));
   const live = liveRecords.filter((o) => !replaced.has(o.bucket)).length;
-  const deleting = departing.filter((o) => !replaced.has(o.bucket)).length;
+  const deleting = tombstone.filter((o) => !replaced.has(o.bucket)).length;
   const refuse = (ratio, what) => ({
     ok: false,
     live,
@@ -630,16 +603,11 @@ export function checkDeletionSanity({ manifest, tombstone, listedByBucket = null
   return refuse(ratio, `${deleting} of ${live}`);
 }
 
-/** Objects Storage listed, per bucket, rehearsal canaries left out: `checkDeletionSanity`'s `listedByBucket`. */
+/** Objects Storage listed, per bucket: `checkDeletionSanity`'s `listedByBucket`. */
 export function listedByBucket(remote, buckets = []) {
   const counts = Object.fromEntries(buckets.map((b) => [b, 0]));
-  for (const o of remote) if (!isRehearsalCanary(o)) counts[o.bucket] = (counts[o.bucket] ?? 0) + 1;
+  for (const o of remote) counts[o.bucket] = (counts[o.bucket] ?? 0) + 1;
   return counts;
-}
-
-/** A rehearsal canary (`REHEARSAL_BUCKET/REHEARSAL_PREFIX/...`), not chapter content. */
-export function isRehearsalCanary(o) {
-  return o.bucket === REHEARSAL_BUCKET && String(o.path).startsWith(`${REHEARSAL_PREFIX}/`);
 }
 
 // -- Proving the mirror is where we think, and holds what it says ------------
@@ -765,9 +733,9 @@ export function offsiteProblem(record, prefix, listing) {
 /**
  * Which environment a Storage backup prefix claims to hold.
  *
- * `storage` is staging; `storage-production` is production. Anything else is
- * unknown — a local `--prefix tmp` would otherwise write a canary into whichever
- * project `SUPABASE_URL` names and label the mirror as if it were staging.
+ * `storage-production` is production. Anything else is unknown: a local
+ * `--prefix tmp` would otherwise mirror whichever project `SUPABASE_URL` names
+ * under a label nothing can check.
  */
 export function environmentForStoragePrefix(prefix) {
   for (const [name, known] of Object.entries(STORAGE_BACKUP_PREFIXES)) {
@@ -805,7 +773,7 @@ export function projectRefFromSupabaseUrl(supabaseUrl) {
   if (!host.endsWith(".supabase.co") && !host.endsWith(".supabase.net")) {
     throw new Error(
       `SUPABASE_URL host '${host}' is not a hosted Supabase project. ` +
-        `Storage backup refuses local and unknown hosts so a rehearsal cannot write a canary to the wrong place.`,
+        `Storage backup refuses local and unknown hosts, so a mirror is never taken from the wrong place.`,
     );
   }
   // Hosted projects only over TLS. The service-role key travels on this origin;
@@ -832,18 +800,14 @@ export function projectRefFromSupabaseUrl(supabaseUrl) {
  * Fail closed before any Storage or R2 write.
  *
  * The GHA action used to parse the hostname in bash and compare it to
- * `inputs.environment`. The CLI did not, so a local
- * `rehearse --prefix storage` against production `SUPABASE_URL` would write a
- * canary into production Storage. One function now is that fence for both.
+ * `inputs.environment`. The CLI did not, so a run by hand could mirror one
+ * project under another's prefix. One function now is that fence for both.
  *
  * Invariants:
- *   - prefix `storage` ↔ staging ref in `.github/environments.json`
- *   - prefix `storage-production` ↔ production ref
+ *   - prefix `storage-production` ↔ production's ref in `.github/environments.json`
  *   - an unknown prefix is refused, not treated as a scratch namespace
  *   - `expectedEnvironment` (GHA `inputs.environment` / `BACKUP_ENVIRONMENT`)
  *     must match the prefix when set
- *   - `rehearse` against production is refused unless
- *     `STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL=true`
  *   - `restore` against production is refused unless
  *     `STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE=true` (backup stays allowed:
  *     the nightly job must read production Storage)
@@ -853,7 +817,6 @@ export function assertStorageBackupTarget({
   prefix,
   mode,
   expectedEnvironment,
-  allowProductionRehearsal,
   allowProductionRestore,
   lookupEnvironment = getEnvironment,
 } = {}) {
@@ -871,8 +834,7 @@ export function assertStorageBackupTarget({
   if (expectedEnvironment && expectedEnvironment !== envFromPrefix) {
     throw new Error(
       `Storage prefix '${prefix}' belongs to ${envFromPrefix}, but this run named environment ` +
-        `'${expectedEnvironment}'. Refusing so a staging job cannot write the production prefix ` +
-        `(or the reverse).`,
+        `'${expectedEnvironment}'. Refusing so one environment's job cannot write another's prefix.`,
     );
   }
 
@@ -887,23 +849,13 @@ export function assertStorageBackupTarget({
     );
   }
 
-  const allowRehearsal =
-    allowProductionRehearsal ?? process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL === "true";
-  if (mode === "rehearse" && envName === "production" && !allowRehearsal) {
-    throw new Error(
-      "Refusing a Storage rehearsal against production. The rehearsal writes and deletes a canary. " +
-        "The production nightly job hard-codes rehearsal: false for this reason (no reviewer). " +
-        "If you meant to, set STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL=true.",
-    );
-  }
-
   const allowRestore =
     allowProductionRestore ?? process.env.STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE === "true";
   if (mode === "restore" && envName === "production" && !allowRestore) {
     throw new Error(
       "Refusing a Storage restore against production. Restoring overwrites live objects. " +
         "`--prefix storage-production` plus a production SUPABASE_URL is a real incident-response " +
-        "action, not a rehearsal. If you meant to, set STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE=true.",
+        "action. If you meant to, set STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE=true.",
     );
   }
 

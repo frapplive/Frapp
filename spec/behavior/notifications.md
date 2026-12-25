@@ -125,4 +125,4 @@ What someone changing a push, the notification list or a notification setting ha
 - The push says how long is really left, not the planned 30 minutes, because a late tick would otherwise make someone miss a required check-in.
 - There is no catch-up. If every tick in the window is missed, the reminder is dropped, because "starting soon" about something already started is worse than nothing.
 - Claim the reminder before working out who gets it, so two servers can't both send it. Moving the event releases the claim, so the new time is reminded again.
-- The database's wake-up check copies this window to wake a sleeping staging API. Change both together.
+- The database's wake-up check (`api_work_due`) copies this window. It was built to wake staging's sleeping API, and production's API never sleeps. Until it is removed, change both together.

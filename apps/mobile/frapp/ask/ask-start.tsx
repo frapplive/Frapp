@@ -7,7 +7,7 @@ import {
   askGreeting,
   type AskSuggestion,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol } from "../ui/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 

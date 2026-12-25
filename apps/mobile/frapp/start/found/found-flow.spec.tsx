@@ -151,7 +151,7 @@ import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { channelPath, HOME_PATH } from "../../shell/places";
 import { landingThenPath } from "../../shell/land-in-app";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { FrappUi } from "../../ui/provider";
 import { FoundFlow } from "./found-flow";
 

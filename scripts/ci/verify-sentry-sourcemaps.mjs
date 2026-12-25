@@ -23,23 +23,14 @@
 // landing pass `release.name` = `VERCEL_GIT_COMMIT_SHA`, both the deployed SHA.
 //
 // ── Whose bundle counts ─────────────────────────────────────────────────────
-// Staging and production upload to the same Sentry projects under the same
-// release name, so a bundle for the SHA may be the other environment's. Only
-// a bundle uploaded since this run's builds began (`SOURCEMAPS_SINCE`, noted
-// by the `builds-start` step before them) counts, for every project:
-//   * Web and landing inline each environment's `NEXT_PUBLIC_*` values, so
-//     staging's chunks, and the debug IDs derived from them, are not
-//     production's, and staging's maps can't symbolicate a production frame.
-//   * The API's dist is the same in both environments, but its debug IDs
-//     exist only if that environment's image build (the deploy job's
-//     `Build the API image`) ran `sentry-cli sourcemaps inject`. A build
-//     without the token or with a failed inject ships JS with none, which no
-//     bundle can symbolicate, while staging's bundle for the same commit
-//     would still be there to count (#2489 review).
-// Known limit, loud rather than silent: a staging deploy of the same commit
-// that uploads while this run builds would count. (Render's build cache
-// could also hide a same-commit upload until #5228; the runner's build
-// starts with no cache.)
+// A release name is only a commit SHA, so a bundle for the SHA may be an earlier
+// deploy's of the same commit. Only a bundle uploaded since this run's builds
+// began (`SOURCEMAPS_SINCE`, noted by the `builds-start` step before them)
+// counts, for every project. The debug IDs are why: the API's exist only if
+// this run's image build (the deploy job's `Build the API image`) ran
+// `sentry-cli sourcemaps inject`. A build without the token or with a failed
+// inject ships JS with none, which no bundle can symbolicate, while an earlier
+// bundle for the same commit would still be there to count (#2489 review).
 //
 // ── The question it asks ────────────────────────────────────────────────────
 //   GET <SENTRY_URL>/api/0/projects/<org>/<project>/files/artifact-bundles/?query=<sha>
@@ -75,7 +66,7 @@
 // The verdicts leave this job as the output `verdicts`: one word per project,
 // in `SOURCEMAP_PROJECTS` order, e.g. `present missing unbuilt`. Nothing else
 // may go in it. The Infisical injection registers every value it sets as a
-// masked secret, and those include `NODE_ENV` (`staging`, `production`) and a
+// masked secret, and those include `NODE_ENV` (`production`) and a
 // `PORT` a SHA can contain. The runner drops any job output that contains a
 // masked value ("Skip output … since it may contain secret"), so an output
 // carrying the environment name, the SHA or free text would reach

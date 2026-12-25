@@ -13,7 +13,7 @@ import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useOpenedAgain } from "../ui/opened-again";

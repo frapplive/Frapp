@@ -25,8 +25,8 @@ function tree(overrides = {}) {
   const files = {
     "apps/desktop/package.json": JSON.stringify({ name: "desktop", version: "0.1.0", devDependencies: { electron: "45.4.1" } }),
     "apps/desktop/src/main/index.ts": "export const a = 1;\n",
-    "apps/desktop/src/shared/variant.spec.ts": "test\n",
-    "apps/desktop/electron-builder.base.yml": "icon: ../../packages/brand-assets/assets/e.png\n",
+    "apps/desktop/src/shared/identity.spec.ts": "test\n",
+    "apps/desktop/electron-builder.yml": "icon: ../../packages/brand-assets/assets/e.png\n",
     "tools/desktop-release/package-lock.json": "{}",
     "packages/brand-assets/assets/e.png": "png",
     "packages/typescript-config/base.json": "{}",
@@ -51,7 +51,7 @@ const BASE = tree();
 test("the version in package.json and the unit tests don't move the fingerprint", () => {
   assert.match(BASE, /^[0-9a-f]{16}$/);
   assert.equal(tree({ "apps/desktop/package.json": JSON.stringify({ name: "desktop", version: "0.1.1", devDependencies: { electron: "45.4.1" } }) }), BASE);
-  assert.equal(tree({ "apps/desktop/src/shared/variant.spec.ts": "other\n" }), BASE);
+  assert.equal(tree({ "apps/desktop/src/shared/identity.spec.ts": "other\n" }), BASE);
   assert.equal(packageWithoutVersion('{"version":"1.0.0","name":"d"}'), '{"name":"d"}');
 });
 
@@ -59,7 +59,7 @@ test("the shell's code, Electron, packaging, images, tokens, tools and this work
   for (const change of [
     { "apps/desktop/src/main/index.ts": "export const a = 2;\n" },
     { "apps/desktop/package.json": JSON.stringify({ name: "desktop", version: "0.1.0", devDependencies: { electron: "45.4.2" } }) },
-    { "apps/desktop/electron-builder.base.yml": "icon: ../../packages/brand-assets/assets/e.png\nasar: false\n" },
+    { "apps/desktop/electron-builder.yml": "icon: ../../packages/brand-assets/assets/e.png\nasar: false\n" },
     { "packages/brand-assets/assets/e.png": "other png" },
     { "tools/desktop-release/package-lock.json": '{"v":2}' },
     { "packages/typescript-config/base.json": '{"strict":true}' },

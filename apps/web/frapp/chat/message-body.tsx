@@ -167,7 +167,7 @@ export const MessageBody = memo(function MessageBody({
         [remarkDepthCap, { content, flatten }],
         [remarkMessageTitles, { content }],
         // This dashboard's own address counts as well as production's, so a
-        // staging link draws as its record on staging (#7609).
+        // link copied here draws as its record (#7609).
         [remarkRecordMentions, { origins: ownOrigins() }],
         [remarkBareUrls, { content }],
         remarkBreaks,

@@ -32,7 +32,7 @@ Infisical, which holds the app's secrets.
 **Vercel and Supabase go through their MCP connectors, not a key.** A session reads
 them with the `mcp__Vercel__*` and `mcp__Supabase__*` tools, which don't pass
 through the sandbox allowlist. A key would buy nothing, because the sandbox blocks both
-providers' APIs ([`CLOUD_SANDBOX.md` § What this does not unlock](./CLOUD_SANDBOX.md#what-this-does-not-unlock)).
+providers' APIs ([`CLOUD_SANDBOX.md` § Never allow production](./CLOUD_SANDBOX.md#never-allow-production)).
 The API runs on Google Cloud Run ([#5228](https://github.com/frapplive/Frapp/issues/5228)), which a
 session has no connector or key for: its logs and revisions are read by Paul in the console or Cloud
 Shell (`frapp-internal/services/api-server.mdx`). The Render connector may still be

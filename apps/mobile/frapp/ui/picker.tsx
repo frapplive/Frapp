@@ -3,7 +3,15 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import type { ControlSize } from "./control-size";
 import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";

@@ -9,7 +9,7 @@ import type { RawChatMessage } from "@repo/chat-core/types";
 import { CHANNEL_LIST_WORDS } from "@repo/validation";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { openArrival } from "@/lib/notifications/open-arrival";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { pressTag } from "../ui/press-name";
 import { channelPath, threadPath } from "../shell/places";

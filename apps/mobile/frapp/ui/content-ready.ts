@@ -58,10 +58,8 @@ function send(move: MoveRecord): void {
 /** The one timer the new phone look runs. */
 export const phoneMoveTimer = createMoveTimer({ now, onMove: send });
 
-/** The next frame, or the next turn where there are no frames (tests). */
 function nextFrame(run: () => void): void {
-  if (typeof requestAnimationFrame === "undefined") setTimeout(run, 0);
-  else requestAnimationFrame(() => run());
+  requestAnimationFrame(() => run());
 }
 
 /** A stalled screen, told to Sentry (#8053). */

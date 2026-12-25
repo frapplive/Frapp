@@ -59,6 +59,12 @@ afterEach(() => {
   dropAllKeptDrafts();
 });
 
+// A phone always has frames; Vitest's Node environment has none. The timer is
+// looked up at the call, so a spec's fake timers run these too.
+globalThis.requestAnimationFrame = (run) =>
+  Number(setTimeout(() => run(performance.now()), 0));
+globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+
 // Mock global variables for Expo
 globalThis.expo = globalThis.expo || {};
 // @ts-expect-error mocking
@@ -719,7 +725,7 @@ vi.mock("@expo-google-fonts/figtree", () => ({
 }));
 
 // The new tree imports one face per file, so only the faces it uses reach
-// its bundle (`frapp/theme.ts`); each file `require`s a TTF Node can't load.
+// its bundle (`frapp/font-faces.ts`); each file `require`s a TTF Node can't load.
 vi.mock("@expo-google-fonts/figtree/300Light", () => ({
   Figtree_300Light: "Figtree_300Light",
 }));

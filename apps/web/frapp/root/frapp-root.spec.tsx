@@ -53,6 +53,14 @@ describe("the new Frapp's root", () => {
     placeInThisTab.write(null);
   });
 
+  // Or its page is reloaded as one whose app never came (`useStarted`).
+  it("says it runs", () => {
+    window.__frappStarted = vi.fn();
+    render(page);
+    expect(window.__frappStarted).toHaveBeenCalledTimes(1);
+    delete window.__frappStarted;
+  });
+
   it.each([
     ["signs out", null],
     ["becomes another account's", "u-rebecca"],

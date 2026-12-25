@@ -3,15 +3,12 @@
 // Before this existed, "which Supabase project is production?" was answered by
 // whatever `SUPABASE_PROJECT_REF` happened to hold in the job's environment —
 // which is to say, by an Infisical folder and a workflow's `env-slug:` line,
-// neither of which the repo could check. `run-migration.mjs` took an `--env`
-// argument, validated it, printed it, and then ignored it entirely: `--env
-// staging` and `--env production` were the same program, and a misconfigured
-// ref would have applied to the wrong database under the right label.
+// neither of which the repo could check. A misconfigured ref would have applied
+// migrations to the wrong database under the right label.
 //
 // So the ref belongs somewhere the repo can assert against. A project ref is
-// not a secret — it is already published in frapp-internal/database/backups.mdx,
-// CLOUD_SANDBOX.md and the live-verification skill, and on its own it grants
-// nothing without `SUPABASE_ACCESS_TOKEN`. Naming it here costs no secrecy and
+// not a secret — it is already published in frapp-internal/database/backups.mdx
+// and CLOUD_SANDBOX.md, and on its own it grants nothing without `SUPABASE_ACCESS_TOKEN`. Naming it here costs no secrecy and
 // buys the fence in `run-migration.mjs`.
 //
 // Resolution is from THIS FILE's location, not `process.cwd()`, so a script
@@ -23,15 +20,8 @@ import { fileURLToPath } from "node:url";
 
 const CONFIG_PATH = fileURLToPath(new URL("../../../.github/environments.json", import.meta.url));
 
-/** Environment names this repo deploys. Order is deliberate: staging first. */
-export const ENVIRONMENTS = ["staging", "production"];
-
-/**
- * The environments a deploy migrates, whose applied migrations the gates read.
- * Staging is in the config only until its database is deleted (#7643): nothing
- * deploys to it, so what it holds says nothing about a new migration.
- */
-export const MIGRATED_ENVIRONMENTS = ["production"];
+/** The environments this repo deploys and migrates, and whose applied migrations the gates read. */
+export const ENVIRONMENTS = ["production"];
 
 /**
  * The same shape the Supabase Management API and the CLI both accept. Matching
@@ -44,7 +34,7 @@ export const SUPABASE_PROJECT_REF_PATTERN = /^[a-z0-9]{15,20}$/;
  * Parse and validate the config.
  *
  * Fails LOUDLY rather than falling back to a built-in default. A default would
- * make a missing or truncated config file read as "staging is whatever the
+ * make a missing or truncated config file read as "production is whatever the
  * environment says", which is precisely the unverifiable state this module was
  * added to remove — and it would do so silently, on the one code path that
  * writes to a production database.
@@ -80,23 +70,12 @@ export function parseEnvironments(text, { source = CONFIG_PATH } = {}) {
       supabaseProjectName: entry.supabaseProjectName ?? name,
       infisicalEnvSlug: entry.infisicalEnvSlug ?? null,
       // Opt-out for `check-migration-order.mjs`, which otherwise reads an empty
-      // migration history as "unreadable" rather than "clean" — both real
-      // projects permanently hold `00000000000000_initial_schema`, so empty is
+      // migration history as "unreadable" rather than "clean" — production
+      // permanently holds `00000000000000_initial_schema`, so empty is
       // a wrong ref or a mis-scoped token, not a fresh database. A genuinely new
       // project sets this until its first migration lands.
       allowEmptyMigrationHistory: entry.allowEmptyMigrationHistory === true,
     };
-  }
-
-  // Two environments pointing at one database would make the fence in
-  // `run-migration.mjs` assert nothing while looking like it asserted
-  // something — the worst of the available failures, since it reads green.
-  const refs = new Set(ENVIRONMENTS.map((n) => resolved[n].supabaseProjectRef));
-  if (refs.size !== ENVIRONMENTS.length) {
-    throw new Error(
-      `${source}: two environments share a supabaseProjectRef. Each environment must name a ` +
-        `distinct project, or the environment fence asserts nothing.`,
-    );
   }
 
   return resolved;
@@ -149,9 +128,8 @@ export function loadEnvironments(options = {}) {
 }
 
 // ── Provider ids (#2806) ─────────────────────────────────────────────────────
-// The Google Cloud project the API runs in per environment (#5228), and the
-// Vercel team and the two projects both environments deploy to (preview for
-// staging, production for production). Workflows used to carry these as
+// The Google Cloud project the API runs in (#5228), and the Vercel team and the
+// two projects the web app and the landing site deploy to. Workflows used to carry these as
 // literals, in several files, with comments asking humans to keep them in
 // step. They live here now, and a workflow reads them through
 // `scripts/ci/provider-ids.mjs`.
@@ -194,15 +172,14 @@ function cloudRunIds(block, name, source) {
     throw new Error(`${source}: "${name}".cloudRun.minInstances is above maxInstances.`);
   }
   // How long api-watch.mjs watches a new revision once it takes traffic
-  // (#7641), or 0 for a service nothing watches, whose deploys then keep no
-  // `known-good` revision (deploy-cloud-run.mjs). Only production's deploy has
-  // a watch step, so 0 there would fail that step rather than skip it.
+  // (#7641). Never 0: a deploy nothing watches keeps no `known-good` revision
+  // (deploy-cloud-run.mjs), and the deploy's watch step would fail.
   // At most MAX_WATCH_MINUTES: the watch step's `timeout-minutes` (20,
   // _deploy.yml) is sized for it, plus a settling round and the 5-minute wait
   // to move the tag. Raise that with it.
   const { watchMinutes } = block;
-  if (!Number.isInteger(watchMinutes) || watchMinutes < 0 || watchMinutes > MAX_WATCH_MINUTES) {
-    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 0 (not watched) to ${MAX_WATCH_MINUTES}.`);
+  if (!Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > MAX_WATCH_MINUTES) {
+    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 1 to ${MAX_WATCH_MINUTES}.`);
   }
   return {
     gcpProjectId: projectId,
@@ -234,12 +211,6 @@ export function parseProviderIds(text, name, { source = CONFIG_PATH } = {}) {
   const parsed = JSON.parse(text);
   const check = checker(source, "");
   const cloudRun = cloudRunIds(parsed.environments[name].cloudRun, name, source);
-  // Two environments in one project would let a staging deploy replace
-  // production's service.
-  const projects = ENVIRONMENTS.map((env) => parsed.environments[env].cloudRun?.projectId);
-  if (new Set(projects).size !== projects.length) {
-    throw new Error(`${source}: two environments share a cloudRun.projectId.`);
-  }
   const vercel = parsed.vercel ?? {};
   const web = check(vercel.webProjectId, VERCEL_PROJECT_ID_PATTERN, "vercel.webProjectId");
   const landing = check(vercel.landingProjectId, VERCEL_PROJECT_ID_PATTERN, "vercel.landingProjectId");
@@ -262,10 +233,9 @@ export function providerIdsFor(name, { path = CONFIG_PATH, readFile = readFileSy
 /**
  * The Supabase Management API token for one environment.
  *
- * Each Infisical environment holds a token that reads only its own project
- * (#2583). A job that reads both projects injects both environments, and the
- * second injection overwrites the first, so it keeps each token under its own
- * name first: `SUPABASE_ACCESS_TOKEN_STAGING`, `SUPABASE_ACCESS_TOKEN_PRODUCTION`.
+ * Production's Infisical environment holds a token that reads only its own
+ * project (#2583). A workflow keeps it as `SUPABASE_ACCESS_TOKEN_PRODUCTION`,
+ * so a later injection of another environment can't replace it.
  * `SUPABASE_ACCESS_TOKEN` is the fallback, for one token that reads every
  * project, such as a person's own when running a script by hand.
  */

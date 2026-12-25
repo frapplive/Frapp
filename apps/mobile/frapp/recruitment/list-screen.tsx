@@ -33,7 +33,7 @@ import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { NewButton } from "../ui/button";

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Image, Platform, StyleSheet, useWindowDimensions } from "react-native";
 import Animated, { FadeOut } from "react-native-reanimated";
-import { layer, motion, opacity, timing } from "../theme";
+import { layer, motion, opacity, timing } from "@repo/theme/phone";
 import { houseStill, stillPlace } from "./house-still";
 
 /**

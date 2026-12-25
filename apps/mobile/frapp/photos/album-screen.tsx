@@ -24,7 +24,7 @@ import {
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { EmptyPlace } from "../ui/empty-place";

@@ -3,7 +3,6 @@ import { AUTH_LINK_WINDOW_MS, createAuthLinkGate, findAuthLink, parseAuthLink, r
 
 const ORIGIN = "https://app.frapp.live";
 const SCHEME = "frapp-desktop";
-const STAGING_SCHEME = "frapp-desktop-staging";
 const FLOW = "3f2c9a1e-aaaa-4bbb-8ccc-1234567890ab";
 const OTHER_FLOW = "99999999-aaaa-4bbb-8ccc-1234567890ab";
 
@@ -24,8 +23,8 @@ describe("parseAuthLink", () => {
 
   it("loads the origin the shell is showing, never one the link names", () => {
     expect(
-      parseAuthLink(`frapp-desktop://auth/callback?code=abc&flow=${FLOW}`, "https://app.staging.frapp.live", SCHEME)?.target,
-    ).toBe("https://app.staging.frapp.live/auth/callback?code=abc");
+      parseAuthLink(`frapp-desktop://auth/callback?code=abc&flow=${FLOW}`, "http://localhost:3000", SCHEME)?.target,
+    ).toBe("http://localhost:3000/auth/callback?code=abc");
   });
 
   it("drops every parameter the callback route doesn't need", () => {
@@ -77,7 +76,7 @@ describe("readAuthFlow", () => {
   it("is null for a sign-in that returns anywhere else, or names no flow", () => {
     for (const redirectTo of [
       `${ORIGIN}/auth/callback?next=%2Fchat&flow=${FLOW}`,
-      `https://app.staging.frapp.live/auth/desktop?flow=${FLOW}`,
+      `http://localhost:3000/auth/desktop?flow=${FLOW}`,
       `https://evil.example/auth/desktop?flow=${FLOW}`,
       `${ORIGIN}/auth/desktop?next=%2Fchat`,
       `${ORIGIN}/auth/desktop?flow=short`,
@@ -154,32 +153,19 @@ describe("findAuthLink", () => {
   });
 });
 
-// Frapp and Frapp Staging install side by side; each answers only its own
-// scheme, so a staging sign-in can never land in the production app.
-describe("each app takes only its own scheme", () => {
-  const STAGING_ORIGIN = "https://app.staging.frapp.live";
-  const prodLink = `frapp-desktop://auth/callback?code=abc&flow=${FLOW}`;
-  const stagingLink = `frapp-desktop-staging://auth/callback?code=abc&flow=${FLOW}`;
+// Another app's link (the phone's, say) can reach this one through a launch
+// argument or a mistaken registration, and must not sign it in.
+describe("only the app's own scheme is a sign-in", () => {
+  const own = `frapp-desktop://auth/callback?code=abc&flow=${FLOW}`;
 
-  it("parses its own and ignores the other's", () => {
-    expect(parseAuthLink(stagingLink, STAGING_ORIGIN, STAGING_SCHEME)?.target).toBe(
-      "https://app.staging.frapp.live/auth/callback?code=abc",
-    );
-    expect(parseAuthLink(prodLink, STAGING_ORIGIN, STAGING_SCHEME)).toBeNull();
-    expect(parseAuthLink(stagingLink, ORIGIN, SCHEME)).toBeNull();
-  });
-
-  it("finds only its own among a launch's arguments", () => {
-    expect(findAuthLink(["Frapp Staging.exe", stagingLink], STAGING_SCHEME)).toBe(stagingLink);
-    expect(findAuthLink(["Frapp Staging.exe", prodLink], STAGING_SCHEME)).toBeNull();
-    // A prefix match would hand the staging link to the production app.
-    expect(findAuthLink(["Frapp.exe", stagingLink], SCHEME)).toBeNull();
-  });
-
-  it("the gate accepts only its own scheme", () => {
-    const gate = createAuthLinkGate(STAGING_SCHEME);
-    gate.arm(authorize(`${STAGING_ORIGIN}/auth/desktop?flow=${FLOW}`), STAGING_ORIGIN);
-    expect(gate.accept(prodLink, STAGING_ORIGIN)).toBeNull();
-    expect(gate.accept(stagingLink, STAGING_ORIGIN)).toBe("https://app.staging.frapp.live/auth/callback?code=abc");
+  it.each(["frapp", "frapp-desktop-old"])("ignores %s://", (scheme) => {
+    const link = `${scheme}://auth/callback?code=abc&flow=${FLOW}`;
+    expect(parseAuthLink(link, ORIGIN, SCHEME)).toBeNull();
+    // A prefix match would take the longer one.
+    expect(findAuthLink(["Frapp.exe", link], SCHEME)).toBeNull();
+    const gate = createAuthLinkGate(SCHEME);
+    gate.arm(authorize(`${ORIGIN}/auth/desktop?flow=${FLOW}`), ORIGIN);
+    expect(gate.accept(link, ORIGIN)).toBeNull();
+    expect(gate.accept(own, ORIGIN)).toBe(`${ORIGIN}/auth/callback?code=abc`);
   });
 });

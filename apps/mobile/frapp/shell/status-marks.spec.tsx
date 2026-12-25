@@ -86,7 +86,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";

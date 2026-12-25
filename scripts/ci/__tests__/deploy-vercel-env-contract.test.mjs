@@ -2,13 +2,9 @@
 // environment that script's phase requires.
 //
 // ── Why this file exists rather than one more assertion in the fence test ───
-// `deploy-vercel.mjs` is invoked four times from one workflow, `_deploy.yml`
-// (the job both deploy workflows call, since #2804 and #2805): a `build` phase
-// and an `upload` phase for each of preview and production. It used to be two
-// workflows, and the guard that came out of #2265 lived in
-// `deploy-production-fence.test.mjs` and was production-only and
-// `DEPLOY_SHA`-only; the same class of bug in the staging caller had nothing
-// looking at it at all.
+// `deploy-vercel.mjs` is invoked twice from one workflow, `_deploy.yml`: a
+// `build` phase and an `upload` phase. The guard that came out of #2265 lived in
+// `deploy-production-fence.test.mjs` and covered `DEPLOY_SHA` only.
 //
 // ── The bug class ──────────────────────────────────────────────────────────
 // Run 34892839657: the Vercel BUILD step had never carried `DEPLOY_SHA`, and
@@ -24,19 +20,15 @@
 //      anywhere. The required set is now read from
 //      `requiredEnvFor`, the same table `main()` reads, so a `requireEnv`
 //      added to the script tightens this guard in the same commit. Since #2673
-//      every call site, production and staging alike, also needs
-//      `VERCEL_BUILD_ENV_BASELINE`.
+//      every call site also needs `VERCEL_BUILD_ENV_BASELINE`.
 //   3. No rehearsal reached the step, because the dry run skipped it by `if:`.
 //      That half is fixed in the workflow, not here.
 //
 // ── Why the env lookup walks three scopes ──────────────────────────────────
 // A per-step guard that only reads the step's own `env:` block would be wrong,
-// not merely strict. `deploy-production.yml` used to declare
-// `VERCEL_WEB_PROJECT_ID`, `VERCEL_LANDING_PROJECT_ID` and `VERCEL_TEAM_ID` at
-// WORKFLOW level (until #2805: a caller's `env:` doesn't reach a called
-// workflow, so `_deploy.yml` passes them per step), and the staging caller
-// `deploy-vercel-staging.yml` declared them at JOB level (until #2803). Both
-// are how Actions resolves `env` — workflow, then job, then step, innermost
+// not merely strict. `deploy-production.yml` declared `VERCEL_TEAM_ID` and the
+// project ids at WORKFLOW level until #2805. That is how Actions resolves `env`:
+// workflow, then job, then step, innermost
 // winning. A guard that
 // ignored the outer two would fail a caller for a bug it does not have, and
 // the fix for a false failure is usually to delete the guard.
@@ -51,22 +43,19 @@ import {
   DEPLOY_PHASE_UPLOAD,
   REQUIRED_ENV_ALWAYS,
   parseDeployPhase,
-  parseDeployTarget,
   requiredEnvFor,
 } from "../deploy-vercel.mjs";
-import { VERCEL_TARGET_PREVIEW, VERCEL_TARGET_PRODUCTION } from "../lib/vercel-cli.mjs";
 
 const SCRIPT = "scripts/ci/deploy-vercel.mjs";
 
 /**
  * Every step across every workflow whose `run:` invokes `script`, with the env
- * Actions would give it and the DEPLOY_PHASE and DEPLOY_TARGET it runs with.
+ * Actions would give it and the DEPLOY_PHASE it runs with.
  */
 function allCallSites(script) {
   return stepsRunning(script).map((step) => ({
     ...step,
     phase: parseDeployPhase(step.env.get("DEPLOY_PHASE")),
-    target: parseDeployTarget(step.env.get("DEPLOY_TARGET")),
   }));
 }
 
@@ -85,36 +74,22 @@ describe("every deploy-vercel.mjs call site satisfies the script's env contract"
   // file green rather than red. That is the same fail-open shape #2265 was
   // about, one level up, so it gets an explicit floor.
   it("finds the call sites it is supposed to be guarding", () => {
-    assert.ok(
-      sites().length >= 4,
-      `expected at least 4 deploy-vercel.mjs call sites (production build, production ` +
-        `upload, staging build, staging upload), found ${sites().length}: ` +
-        `${sites().map((s) => s.name).join(", ") || "none"}`,
+    // A deploy missing its build ships whatever `.vercel` holds; one missing its
+    // upload builds and ships nothing.
+    assert.deepEqual(
+      sites().map((s) => `${s.workflowFile} ${s.phase}`),
+      [`_deploy.yml ${DEPLOY_PHASE_BUILD}`, `_deploy.yml ${DEPLOY_PHASE_UPLOAD}`],
     );
-
-    // Both channels run both phases, one call site each. A channel missing its
-    // build ships whatever `.vercel` holds; one missing its upload builds and
-    // ships nothing.
-    assert.deepEqual([...new Set(sites().map((s) => s.workflowFile))], ["_deploy.yml"]);
-    for (const target of [VERCEL_TARGET_PREVIEW, VERCEL_TARGET_PRODUCTION]) {
-      const callSites = sites().filter((s) => s.target === target);
-      assert.deepEqual(
-        callSites.map((s) => s.phase).sort(),
-        [DEPLOY_PHASE_BUILD, DEPLOY_PHASE_UPLOAD],
-        `the ${target} call sites should be one build phase and one upload phase`,
-      );
-    }
   });
 
-  // The generalisation of the #2265 guard: not `DEPLOY_SHA` alone, and not
-  // production alone.
+  // The generalisation of the #2265 guard: not `DEPLOY_SHA` alone.
   it("supplies every variable the call site's phase requires", () => {
     for (const site of sites()) {
       for (const name of requiredEnvFor(site)) {
         assert.ok(
           site.env.has(name),
           `${site.workflowFile} step "${site.name}" (job ${site.jobId}) runs ${SCRIPT} in ` +
-            `phase '${site.phase}' for '${site.target}' without ${name}. requireEnv("${name}") would kill the run.`,
+            `phase '${site.phase}' without ${name}. requireEnv("${name}") would kill the run.`,
         );
       }
     }
@@ -139,9 +114,7 @@ describe("every deploy-vercel.mjs call site satisfies the script's env contract"
   // The specific regression #2265 fixed, pinned by name so a future refactor of
   // the loops above cannot quietly stop covering it.
   it("still covers the exact #2265 case: the production build step passes DEPLOY_SHA", () => {
-    const build = sites().find(
-      (s) => s.target === VERCEL_TARGET_PRODUCTION && s.phase === DEPLOY_PHASE_BUILD,
-    );
+    const build = sites().find((s) => s.phase === DEPLOY_PHASE_BUILD);
     assert.ok(build, "no production build-phase call site found");
     assert.equal(build.env.get("DEPLOY_SHA"), "${{ inputs.sha }}");
   });
@@ -171,24 +144,16 @@ describe("every deploy-vercel.mjs call site satisfies the script's env contract"
 
 
 describe("the env contract table", () => {
-  const forPhase = (phase) => requiredEnvFor({ phase, target: VERCEL_TARGET_PRODUCTION });
+  const forPhase = (phase) => requiredEnvFor({ phase });
 
   it("covers every phase parseDeployPhase can return", () => {
     for (const phase of [DEPLOY_PHASE_BUILD, DEPLOY_PHASE_UPLOAD]) {
-      for (const target of [VERCEL_TARGET_PRODUCTION, VERCEL_TARGET_PREVIEW]) {
-        assert.doesNotThrow(() => requiredEnvFor({ phase, target }));
-      }
+      assert.doesNotThrow(() => forPhase(phase));
     }
   });
 
   it("refuses an unrecorded phase rather than requiring nothing", () => {
     assert.throws(() => forPhase("rehearse"), /No environment contract recorded/);
-  });
-
-  it("refuses an unrecognised target rather than holding it to production's set", () => {
-    for (const phase of [DEPLOY_PHASE_BUILD, DEPLOY_PHASE_UPLOAD]) {
-      assert.throws(() => requiredEnvFor({ phase, target: "staging" }), /DEPLOY_TARGET/);
-    }
   });
 
   it("requires the stash directory in both phases", () => {
@@ -212,14 +177,11 @@ describe("the env contract table", () => {
 
   // Without the baseline a run would have no way to keep the rest of the
   // injected Infisical store out of the CLI processes, so its absence must stop
-  // the run, not fall back to the ambient environment: staging since #2672,
-  // production since #2673.
-  it("requires the env baseline for every target, in every phase", () => {
+  // the run, not fall back to the ambient environment (#2673).
+  it("requires the env baseline in every phase", () => {
     assert.ok(REQUIRED_ENV_ALWAYS.includes("VERCEL_BUILD_ENV_BASELINE"));
     for (const phase of [DEPLOY_PHASE_BUILD, DEPLOY_PHASE_UPLOAD]) {
-      for (const target of [VERCEL_TARGET_PRODUCTION, VERCEL_TARGET_PREVIEW]) {
-        assert.ok(requiredEnvFor({ phase, target }).includes("VERCEL_BUILD_ENV_BASELINE"));
-      }
+      assert.ok(forPhase(phase).includes("VERCEL_BUILD_ENV_BASELINE"));
     }
   });
 });

@@ -7,5 +7,6 @@ export {
   CHANNEL_OPEN_HEADER,
   CHANNEL_OPEN_HOLD_MS,
   CHANNEL_OPEN_PAGE_LIMIT,
+  CHANNEL_OPEN_REREAD,
   takeChannelOpenActions,
 } from "./channel-open-batch";

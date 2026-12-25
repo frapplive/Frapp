@@ -92,33 +92,67 @@ export function ErrorCard({
   const line = body ?? (error === undefined ? null : errorCopy(error));
   const retry = onRetry && (error === undefined || canTryAgain(error));
   return (
+    <StateCard
+      problem
+      title={title}
+      line={line}
+      className={className}
+      action={
+        retry ? (
+          <Button
+            track="states: retry label"
+            size="small"
+            pending={retrying}
+            onClick={onRetry}
+          >
+            {retryLabel}
+          </Button>
+        ) : null
+      }
+    />
+  );
+}
+
+/**
+ * The card alone, with nothing recorded: `ErrorCard` draws it, and so does
+ * the page's frame, which the server sends with its cards hidden
+ * (`frapp/shell/start-notes.tsx`).
+ */
+export function StateCard({
+  problem = false,
+  title,
+  line,
+  action,
+  className,
+}: {
+  /** Something went wrong: the symbol, and said at once by a screen reader. */
+  problem?: boolean;
+  title: string;
+  line?: string | null;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
     <div
-      role="alert"
+      role={problem ? "alert" : "status"}
       className={cn(
         "fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3",
         className,
       )}
     >
-      <S.problem
-        aria-hidden="true"
-        className="fr:size-icon fr:shrink-0 fr:text-bad"
-      />
+      {problem ? (
+        <S.problem
+          aria-hidden="true"
+          className="fr:size-icon fr:shrink-0 fr:text-bad"
+        />
+      ) : null}
       <div className="fr:min-w-0 fr:flex-1">
         <div className="fr:text-body fr:font-medium fr:text-text">{title}</div>
         {line ? (
           <div className="fr:text-meta fr:text-text-muted">{line}</div>
         ) : null}
       </div>
-      {retry ? (
-        <Button
-          track="states: retry label"
-          size="small"
-          pending={retrying}
-          onClick={onRetry}
-        >
-          {retryLabel}
-        </Button>
-      ) : null}
+      {action}
     </div>
   );
 }
@@ -264,8 +298,8 @@ export function SkeletonRow({
   meta = size === "base",
   width = "medium",
 }: {
-  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
-  lead?: "person" | "thing" | "time" | "circle" | "none";
+  /** `circle` is a task's row. */
+  lead?: "person" | "thing" | "circle" | "none";
   size?: "base" | "compact";
   /** Whether that row has a line under its title. */
   meta?: boolean;
@@ -284,10 +318,6 @@ export function SkeletonRow({
     >
       {lead === "none" ? null : lead === "person" ? (
         <SkeletonFace />
-      ) : lead === "time" ? (
-        <span className="fr:block fr:w-time-column fr:shrink-0">
-          <SkeletonLine width="long" />
-        </span>
       ) : lead === "circle" ? (
         <span className="fr:block fr:size-icon fr:shrink-0 fr:rounded-full fr:border-2 fr:border-fill-active" />
       ) : (
@@ -298,6 +328,19 @@ export function SkeletonRow({
         {meta ? <SkeletonWords width="short" size="meta" /> : null}
       </div>
     </div>
+  );
+}
+
+/** An event's ticket that is loading, or the bigger one of the next event. */
+export function SkeletonTicket({ next = false }: { next?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:block fr:rounded-control fr:bg-fill-hover",
+        next ? "fr:h-ticket-next" : "fr:h-ticket",
+      )}
+    />
   );
 }
 

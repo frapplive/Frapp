@@ -19,7 +19,7 @@
 // The backup waits between retries (TRANSFER_RETRY_DELAYS_MS); this preload
 // cuts every timer to zero so a test of a 500 doesn't spend 12 seconds waiting.
 // "Not found" is HTTP 400 with "404" only in the body, as storage-api answers
-// it. Uploads (POST) and deletes (DELETE), which the rehearsal and restore make,
+// it. Uploads (POST) and deletes (DELETE), which a restore makes,
 // are written back to FAKE_STORAGE so a test can see what the run left.
 import fs from "node:fs";
 

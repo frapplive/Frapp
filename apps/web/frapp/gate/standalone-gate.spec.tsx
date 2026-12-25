@@ -39,6 +39,14 @@ const { StandaloneGate } = await import("./standalone-gate");
 afterEach(cleanup);
 
 describe("StandaloneGate", () => {
+  // Or its page is reloaded as one whose app never came (`useStarted`).
+  it("says it runs before it knows who is signed in", () => {
+    window.__frappStarted = vi.fn();
+    render(<StandaloneGate>page</StandaloneGate>);
+    expect(window.__frappStarted).toHaveBeenCalledTimes(1);
+    delete window.__frappStarted;
+  });
+
   it("draws a signed-out visit with no account read", async () => {
     state.session = null;
     render(<StandaloneGate>page</StandaloneGate>);

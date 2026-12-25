@@ -56,10 +56,9 @@ import { runsOnCloudRun } from './config/runtime-platform';
 /**
  * Express `trust proxy` hop count, per deployment.
  *
- * **Measured, not assumed, and measured per service**, because services on
- * different hosts do not have the same chain:
+ * **Measured, not assumed**, because hosts do not have the same chain:
  *
- * - **Staging: 2** (#5269). Cloud Run behind Google's global external
+ * - **Production: 2** (#5228). Cloud Run behind Google's global external
  *   Application Load Balancer (the service's ingress is
  *   internal-and-cloud-load-balancing, so `run.app` refuses the internet).
  *   Google documents the balancer's header as `[SUPPLIED_VALUE,] CLIENT_IP,
@@ -67,20 +66,13 @@ import { runsOnCloudRun } from './config/runtime-platform';
  *   `frapp-internal/services/api-address.mdx` measured exactly that on
  *   2026-11-17: a request with no `X-Forwarded-For` logged `xffCount` 2 and
  *   one with a single forged entry logged 3, so the balancer appends two
- *   entries and the forged one stays untrusted. Before the move, on Render
- *   behind Cloudflare, staging was 3 (#864: probes on 2026-08-28 with 0, 1
- *   and 2 forged entries returned 3, 4 and 5).
- * - **Production: 2** (#2972). `frapp-api-prod` on Render logs `xffCount` 2
- *   for callers that send no chain of their own (Stripe's webhook deliveries,
- *   a scanner; Render logs, 2026-09-29 and 30). This value used to be the
- *   staging figure applied to production unobserved, which left one entry of
- *   production's chain client-supplied: a single forged `X-Forwarded-For`
- *   value set `req.ip` and with it the caller's own rate-limit bucket.
- *   Production moved to Cloud Run behind its own balancer of the same shape
- *   on 2026-11-17 (#5228), which documents the same two entries. To
- *   measure again, call a member's route without signing in and read
- *   `xffCount` on its `security_event`. A chain shorter than the count
- *   reports itself (`proxy-chain-tripwire`).
+ *   entries and the forged one stays untrusted. To measure again,
+ *   call a member's route without signing in and read `xffCount` on its
+ *   `security_event`; a chain shorter than the count reports itself
+ *   (`proxy-chain-tripwire`). A count that is one too high is not harmless: production once ran
+ *   with another host's figure (#2972), which left one entry of its chain
+ *   client-supplied, so a single forged `X-Forwarded-For` value set `req.ip`
+ *   and with it the caller's own rate-limit bucket.
  *
  * Why a count rather than `true`: `true` trusts the entire chain, so any client
  * can prepend a forged address and rotate it to evade the very rate limit this
@@ -90,12 +82,10 @@ import { runsOnCloudRun } from './config/runtime-platform';
  * Cloudflare's), which keeps every unauthenticated caller in one shared bucket
  * while looking like a fix.
  *
- * Each environment must have one public path, or the shorter chain
- * over-trusts. Staging's Cloud Run service has one, the balancer, with both
- * of its hosts (`api-staging.frapp.live` and the deploy's `candidate.` host)
- * the same chain. Production's balancer is built the same way (#5228). The
- * Render services each environment used before are suspended and being
- * deleted; the tripwire below covers any shorter chain that appears.
+ * The API must have one public path, or the shorter chain over-trusts. It
+ * has one, the balancer, and both of its hosts (`api.frapp.live` and the
+ * deploy's `candidate.` host) have the same chain. The tripwire below covers
+ * any shorter chain that appears.
  *
  * **The limit of a hop count, stated rather than left sharp:** it trusts N
  * entries whether or not N proxies actually appended them. Where the real
@@ -109,13 +99,12 @@ import { runsOnCloudRun } from './config/runtime-platform';
  * `createProxyChainTripwire` reports the first deployed request whose chain is
  * shorter than the count, which is how a stale count shows itself.
  *
- * `local` has no proxy, so any count over-trusts there. It carries staging's
- * figure so the suite exercises the resolution staging runs.
+ * `local` has no proxy, so any count over-trusts there. It carries
+ * production's figure so the suite exercises the resolution production runs.
  */
 export const TRUST_PROXY_HOPS: Readonly<Record<DeploymentEnvironment, number>> =
   {
     production: 2,
-    staging: 2,
     local: 2,
   };
 

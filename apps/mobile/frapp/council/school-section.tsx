@@ -31,7 +31,7 @@ import {
 } from "@repo/hooks/use-council-school";
 import { ChapterMark } from "../shell/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";

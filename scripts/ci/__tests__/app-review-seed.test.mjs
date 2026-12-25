@@ -144,7 +144,7 @@ describe("app-review-seed.sh", () => {
   });
 
   it("refuses a project that isn't production's before it links anything", () => {
-    const { code, calls } = run({ ref: getEnvironment("staging").supabaseProjectRef });
+    const { code, calls } = run({ ref: "abcdefghijklmnopqrst" });
     assert.notEqual(code, 0);
     assert.deepEqual(calls, []);
   });

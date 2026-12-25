@@ -18,6 +18,17 @@ The old text is in Git history at `d12b766`.
 - Presence follows the link, not this state, because it rides a different service. An API outage must not make every member look offline.
 - Each app has one monitor, and chat's outbox reads the same one. Two monitors have disagreed on one screen before.
 
+## Starting on a bad network
+
+- The web page can arrive while one of its files doesn't. None of the app runs then, so nothing in the app can retry or say so. A script inside the page itself does both (`apps/web/frapp/root/watch-start.ts`): it fetches what is missing, then puts it back into the page, which goes on from there.
+- That script stops only when the app runs and every file of the page is here. The app running isn't enough, because React runs with a file missing and stops at the first thing that needs it.
+- It reloads only a page that putting files back can't mend, such as one that was cut short, and never one whose app has opened, because someone may be typing in it.
+- It reloads for as long as the network is the cause. With every file here it reloads twice at most, because a page that can't start would otherwise reload for good.
+- What a slow or failed start says stands in the page's place, and the sidebar stays (Paul, 2026-12-25). The app's own gate says a failed check in the same place. The sidebar's rows are held while a card is up, because a row pressed with no connection trades Frapp for the browser's own error page.
+- A failed check at the gate is asked again by itself on both apps, and the card stays up until one answers, because it would otherwise blink on every try.
+- The desktop app's offline page asks whether the app answers before it goes there. On a bad network the computer never says it was offline, so its `online` event can't be waited for.
+- A stuck start is reported once the app runs (`start-stuck`), because a stuck page has nothing to report with. The report waits until the chapter's settings say it may be sent.
+
 ## UI Indicators
 
 - A write with a queue behind it is never blocked offline. The chat composer stays live and keeps the message, because blocking it defeats the queue. The indicator says it will go out later.

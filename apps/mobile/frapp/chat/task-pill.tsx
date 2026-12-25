@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { StyleSheet, Text } from "react-native";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { recordMentionToken } from "@repo/validation";
-import { color, font } from "../theme";
+import { color, font } from "@repo/theme/phone";
 import { openBodyLink } from "./open-link";
 import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";

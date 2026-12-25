@@ -7,7 +7,6 @@ import {
   DASHBOARD_APP_LINK_PATHS,
   PRODUCTION_API_ORIGIN as SHARED_PRODUCTION_API_ORIGIN,
   PRODUCTION_APP_ORIGIN as SHARED_PRODUCTION_APP_ORIGIN,
-  STAGING_NATIVE_APP,
 } from "@repo/validation";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -103,12 +102,12 @@ const easProductionApiUrl = (
 ).build.production.env.EXPO_PUBLIC_API_URL;
 const environmentsJson = requireConfig("../../.github/environments.json") as {
   environments: {
-    staging: { supabaseProjectRef: string };
     production: { supabaseProjectRef: string };
   };
 };
 const easProductionSupabaseOrigin = `https://${environmentsJson.environments.production.supabaseProjectRef}.supabase.co`;
-const easStagingSupabaseOrigin = `https://${environmentsJson.environments.staging.supabaseProjectRef}.supabase.co`;
+// A Supabase project that isn't production's, made up: staging's own is deleted.
+const easStagingSupabaseOrigin = "https://aaaaaaaaaaaaaaaaaaaa.supabase.co";
 // Fixtures shaped like each kind of Supabase key, so the prefix fence sees
 // the real shapes. None is a key.
 const LEGACY_ANON_JWT_FIXTURE =
@@ -628,7 +627,10 @@ describe("the staging variant (#2511)", () => {
     const result = applyMobileConfig(withStoreClients, {
       env: stagingBuildEnv,
       existsSync: missing,
-    }) as { extra: { googleSignIn: Record<string, string> }; plugins: unknown[] };
+    }) as {
+      extra: { googleSignIn: Record<string, string> };
+      plugins: unknown[];
+    };
     expect(result.extra.googleSignIn).toEqual(STAGING_GOOGLE_SIGN_IN);
     expect(result.extra.googleSignIn).not.toEqual(storeClients);
     expect(STAGING_GOOGLE_SIGN_IN.webClientId).toMatch(
@@ -647,9 +649,9 @@ describe("the staging variant (#2511)", () => {
         .infoPlist.LSApplicationQueriesSchemes,
     ).toContain(scheme);
     // The rest of extra (the EAS project) is kept.
-    expect(
-      (result.extra as unknown as { eas: unknown }).eas,
-    ).toEqual((appJson.extra as { eas: unknown }).eas);
+    expect((result.extra as unknown as { eas: unknown }).eas).toEqual(
+      (appJson.extra as { eas: unknown }).eas,
+    );
   });
 
   it("claims no links when its dashboard is not an https origin of its own", () => {
@@ -666,15 +668,6 @@ describe("the staging variant (#2511)", () => {
       expect(result.ios).not.toHaveProperty("associatedDomains");
       expect(result.android).not.toHaveProperty("intentFilters");
     }
-  });
-
-  it("names the same app @repo/validation hands the staging web off to", () => {
-    const { STAGING_IDENTITY } = loadConfig();
-    expect(STAGING_NATIVE_APP).toMatchObject({
-      id: STAGING_IDENTITY.applicationId,
-      scheme: STAGING_IDENTITY.scheme,
-      name: STAGING_IDENTITY.name,
-    });
   });
 
   it("takes its runtime version from the native-input hash, for a build and a guarded update", () => {
@@ -1032,17 +1025,38 @@ describe("assertNoSupabaseSecretKey (#2526)", () => {
     // Pasted onto the end of a real key: the allowlist patterns accept key
     // characters to the end, so this check is the one that sees it, and a
     // production build would otherwise ship it.
-    ["a secret key appended to a publishable key", `${PUBLISHABLE_KEY_FIXTURE}${SECRET_KEY_FIXTURE}`],
-    ["an access token appended to a publishable key", `${PUBLISHABLE_KEY_FIXTURE}${ACCESS_TOKEN_FIXTURE}`],
-    ["a secret key appended to an anon JWT", `${LEGACY_ANON_JWT_FIXTURE}${SECRET_KEY_FIXTURE}`],
+    [
+      "a secret key appended to a publishable key",
+      `${PUBLISHABLE_KEY_FIXTURE}${SECRET_KEY_FIXTURE}`,
+    ],
+    [
+      "an access token appended to a publishable key",
+      `${PUBLISHABLE_KEY_FIXTURE}${ACCESS_TOKEN_FIXTURE}`,
+    ],
+    [
+      "a secret key appended to an anon JWT",
+      `${LEGACY_ANON_JWT_FIXTURE}${SECRET_KEY_FIXTURE}`,
+    ],
     ["a URL-encoded secret key", `%22${SECRET_KEY_FIXTURE}%22`],
     // A JWT among other dotted text doesn't split into three parts, so its
     // claims are found as an `eyJ` segment after a dot instead; one that
     // looks like a header (an `alg` and no `role`) is skipped.
-    ["a service_role JWT appended to an anon JWT", `${LEGACY_ANON_JWT_FIXTURE}${SERVICE_ROLE_JWT_FIXTURE}`],
-    ["a service_role JWT after an anon JWT and a space", `${LEGACY_ANON_JWT_FIXTURE} ${SERVICE_ROLE_JWT_FIXTURE}`],
-    ["a service_role JWT with a trailing period", `${SERVICE_ROLE_JWT_FIXTURE}.`],
-    ["a service_role JWT after the project URL", `https://ref.supabase.co ${SERVICE_ROLE_JWT_FIXTURE}`],
+    [
+      "a service_role JWT appended to an anon JWT",
+      `${LEGACY_ANON_JWT_FIXTURE}${SERVICE_ROLE_JWT_FIXTURE}`,
+    ],
+    [
+      "a service_role JWT after an anon JWT and a space",
+      `${LEGACY_ANON_JWT_FIXTURE} ${SERVICE_ROLE_JWT_FIXTURE}`,
+    ],
+    [
+      "a service_role JWT with a trailing period",
+      `${SERVICE_ROLE_JWT_FIXTURE}.`,
+    ],
+    [
+      "a service_role JWT after the project URL",
+      `https://ref.supabase.co ${SERVICE_ROLE_JWT_FIXTURE}`,
+    ],
     // Claims with no role aren't anon either, wherever they sit.
     [
       "a JWT with no role after the project URL",
@@ -1099,7 +1113,9 @@ describe("assertNoSupabaseSecretKey (#2526)", () => {
       `${LEGACY_ANON_JWT_FIXTURE}.${LEGACY_ANON_JWT_FIXTURE}`,
       undefined,
     ]) {
-      expect(() => assertNoSupabaseSecretKey({ supabaseAnonKey })).not.toThrow();
+      expect(() =>
+        assertNoSupabaseSecretKey({ supabaseAnonKey }),
+      ).not.toThrow();
     }
   });
 });
@@ -1112,12 +1128,18 @@ describe("assertEasSupabaseClientKey (#2526)", () => {
     ["the legacy JWT secret", JWT_SECRET_FIXTURE],
     ["an unresolved reference", "${SUPABASE_ANON_KEY}"],
     // Expo inlines the value verbatim and lib/supabase.ts doesn't trim it.
-    ["a publishable key with a trailing newline", `${PUBLISHABLE_KEY_FIXTURE}\n`],
+    [
+      "a publishable key with a trailing newline",
+      `${PUBLISHABLE_KEY_FIXTURE}\n`,
+    ],
     ["an anon JWT with a leading space", ` ${LEGACY_ANON_JWT_FIXTURE}`],
     ["only whitespace", "   "],
     // Nor anything else a paste leaves around a key, which trim() can't see.
     ["an anon JWT in quotes", `"${LEGACY_ANON_JWT_FIXTURE}"`],
-    ["an anon JWT behind a zero-width space", `\u200b${LEGACY_ANON_JWT_FIXTURE}`],
+    [
+      "an anon JWT behind a zero-width space",
+      `\u200b${LEGACY_ANON_JWT_FIXTURE}`,
+    ],
     ["a publishable key with a trailing quote", `${PUBLISHABLE_KEY_FIXTURE}"`],
     [
       "anon claims between segments that aren't a JWT",
@@ -1177,7 +1199,9 @@ describe("assertEasSupabaseClientKey (#2526)", () => {
   it("leaves a run with no EAS profile to the denylist", () => {
     const { applyMobileConfig, assertEasSupabaseClientKey } = loadConfig();
     for (const supabaseAnonKey of ["test-anon-key", JWT_SECRET_FIXTURE]) {
-      expect(() => assertEasSupabaseClientKey({ supabaseAnonKey })).not.toThrow();
+      expect(() =>
+        assertEasSupabaseClientKey({ supabaseAnonKey }),
+      ).not.toThrow();
       expect(() =>
         applyMobileConfig(androidConfig, {
           env: {
@@ -1288,24 +1312,34 @@ describe("an OTA update through the guard (#3472)", () => {
   });
 
   it("runs the production Supabase fences", () => {
-    const { applyMobileConfig, PRODUCTION_SUPABASE_URL_ERROR, PRODUCTION_SUPABASE_KEY_ERROR } =
-      loadConfig();
+    const {
+      applyMobileConfig,
+      PRODUCTION_SUPABASE_URL_ERROR,
+      PRODUCTION_SUPABASE_KEY_ERROR,
+    } = loadConfig();
     expect(() =>
       applyMobileConfig(androidConfig, {
-        env: { ...productionUpdateEnv, EXPO_PUBLIC_SUPABASE_URL: easStagingSupabaseOrigin },
+        env: {
+          ...productionUpdateEnv,
+          EXPO_PUBLIC_SUPABASE_URL: easStagingSupabaseOrigin,
+        },
         existsSync: missing,
       }),
     ).toThrow(PRODUCTION_SUPABASE_URL_ERROR);
     expect(() =>
       applyMobileConfig(androidConfig, {
-        env: { ...productionUpdateEnv, EXPO_PUBLIC_SUPABASE_ANON_KEY: LEGACY_ANON_JWT_FIXTURE },
+        env: {
+          ...productionUpdateEnv,
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: LEGACY_ANON_JWT_FIXTURE,
+        },
         existsSync: missing,
       }),
     ).toThrow(PRODUCTION_SUPABASE_KEY_ERROR);
   });
 
   it("refuses a production update with no Sentry DSN, which a Secret EAS variable never supplies locally", () => {
-    const { applyMobileConfig, PRODUCTION_UPDATE_SENTRY_DSN_ERROR } = loadConfig();
+    const { applyMobileConfig, PRODUCTION_UPDATE_SENTRY_DSN_ERROR } =
+      loadConfig();
     expect(() =>
       applyMobileConfig(androidConfig, {
         env: { ...productionUpdateEnv, EXPO_PUBLIC_SENTRY_DSN: undefined },
@@ -1331,13 +1365,19 @@ describe("an OTA update through the guard (#3472)", () => {
     const { applyMobileConfig, EAS_SUPABASE_CLIENT_KEY_ERROR } = loadConfig();
     expect(() =>
       applyMobileConfig(androidConfig, {
-        env: { FRAPP_EAS_UPDATE_PROFILE: "preview", EXPO_PUBLIC_API_URL: "https://api-staging.frapp.live" },
+        env: {
+          FRAPP_EAS_UPDATE_PROFILE: "preview",
+          EXPO_PUBLIC_API_URL: "https://api-staging.frapp.live",
+        },
         existsSync: missing,
       }),
     ).not.toThrow();
     expect(() =>
       applyMobileConfig(androidConfig, {
-        env: { FRAPP_EAS_UPDATE_PROFILE: "preview", EXPO_PUBLIC_SUPABASE_ANON_KEY: JWT_SECRET_FIXTURE },
+        env: {
+          FRAPP_EAS_UPDATE_PROFILE: "preview",
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: JWT_SECRET_FIXTURE,
+        },
         existsSync: missing,
       }),
     ).toThrow(EAS_SUPABASE_CLIENT_KEY_ERROR);
@@ -1569,7 +1609,8 @@ describe("iOS privacy manifest (#2294)", () => {
           NSPrivacyAccessedAPITypeReasons: ["C617.1", "3B52.1"],
         },
         {
-          NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategorySystemBootTime",
+          NSPrivacyAccessedAPIType:
+            "NSPrivacyAccessedAPICategorySystemBootTime",
           NSPrivacyAccessedAPITypeReasons: ["35F9.1"],
         },
         {

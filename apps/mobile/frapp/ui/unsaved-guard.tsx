@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useLeaveGuard } from "@repo/hooks/unsaved-guard";
 import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { Dialog } from "./dialog";
 import { LinkButton } from "./section-header";

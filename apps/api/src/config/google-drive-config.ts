@@ -14,8 +14,6 @@ const PROOF_SECRET_MIN = 32;
  * Google Drive (#5157; `spec/behavior/chapter-docs.md` § Google Drive
  * folder). A chapter shares a folder or file with `clientEmail`, and the API
  * reads only what was shared with it, or what anyone with the link can open.
- * Each environment has its own account, so a staging chapter can never read
- * something shared with production.
  *
  * It signs in one of two ways:
  *
@@ -24,7 +22,7 @@ const PROOF_SECRET_MIN = 32;
  *   identity, asks Google for a token that acts as it (the runtime identity
  *   holds Service Account Token Creator on that one account). The frapp.live
  *   organization blocks service account key files (#5323), so this is the
- *   way staging and production sign in. `GOOGLE_DRIVE_PROOF_SECRET` then keys
+ *   way production signs in. `GOOGLE_DRIVE_PROOF_SECRET` then keys
  *   the connect codes (#5185), since there is no private key to key them.
  * - **With a key file**, anywhere: `GOOGLE_DRIVE_CREDENTIALS_JSON`, the key
  *   file as JSON. Kept for a laptop or a project the policy doesn't cover.

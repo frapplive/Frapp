@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { useRouter } from "expo-router";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -372,6 +373,50 @@ describe("a prospect on the phone", () => {
       candidateId: "p1",
       body: "Great at the cookout",
     });
+  });
+
+  // An iPhone's correction comes just behind the tap that makes it (#9105).
+  it("keeps the correction made as a note is added, or an edited one saved", async () => {
+    state.notes = [
+      {
+        id: "n1",
+        candidate_id: "p1",
+        author_id: "me",
+        author_name: "Finn Gallagher",
+        body: "Met him",
+        created_at: "2026-12-09T12:00:00.000Z",
+        updated_at: "2026-12-09T12:00:00.000Z",
+      },
+    ];
+    state.entry = entry([...MEMBER, "rush:notes", "rush:read_notes"]);
+    await draw();
+    await press(WORDS.noteMenu("Finn Gallagher"));
+    await press(WORDS.editNote);
+    vi.useFakeTimers();
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    const tapWithCorrection = async (box: string, button: string) => {
+      await type(box, "Met at mcdonalds");
+      await press(button);
+      await type(box, "Met at McDonald’s");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+    };
+    try {
+      await tapWithCorrection(WORDS.editNote, WORDS.save);
+      expect(state.calls.editNote).toHaveBeenCalledExactlyOnceWith(
+        { candidateId: "p1", noteId: "n1", body: "Met at McDonald’s" },
+        expect.anything(),
+      );
+      await tapWithCorrection(WORDS.noteLabel("Owen Bradley"), WORDS.addNote);
+      expect(state.calls.addNoteAsync).toHaveBeenCalledExactlyOnceWith({
+        candidateId: "p1",
+        body: "Met at McDonald’s",
+      });
+    } finally {
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      vi.useRealTimers();
+    }
   });
 
   it("says a role that writes notes but can't read them can't see the others", async () => {

@@ -1,0 +1,71 @@
+import { look } from "../look/look";
+
+/**
+ * The frame of a card someone posted in a conversation (R6Cards): a raised
+ * surface with a hairline edge, no wider than a dialog, under the sender's
+ * name. A card in chat is the board's own design, not a list row, so "Rows,
+ * not cards" doesn't apply to it.
+ */
+export const chatCardLook = look({
+  name: "chat-card",
+  variants: {
+    holds: ["words", "striped", "rows"],
+    stripe: [
+      "plain",
+      "amber",
+      "coral",
+      "sky",
+      "pink",
+      "sand",
+      "lime",
+      "teal",
+      "green",
+    ],
+  },
+  parts: {
+    frame: {
+      base: {
+        marginTop: 1.5,
+        width: "full",
+        maxWidth: "dialog",
+        borderRadius: "group",
+        borderWidth: "hair",
+        borderColor: "line",
+        backgroundColor: "raised",
+      },
+      when: {
+        holds: {
+          words: { paddingVertical: 3, paddingLeft: 3.5, paddingRight: 3.5 },
+          // Room on the left for the stripe.
+          striped: { paddingVertical: 3, paddingLeft: 6, paddingRight: 3.5 },
+          // Rows run edge to edge, clipped to the corners as a `Group`'s are.
+          rows: { overflow: "hidden" },
+        },
+      },
+    },
+    stripe: {
+      base: {
+        position: "absolute",
+        top: 3,
+        bottom: 3,
+        left: 2,
+        width: 1,
+        borderRadius: "bar",
+      },
+      when: {
+        stripe: {
+          plain: { backgroundColor: "lineStrong" },
+          amber: { backgroundColor: "event.amber" },
+          coral: { backgroundColor: "event.coral" },
+          sky: { backgroundColor: "event.sky" },
+          pink: { backgroundColor: "event.pink" },
+          sand: { backgroundColor: "event.sand" },
+          lime: { backgroundColor: "event.lime" },
+          teal: { backgroundColor: "event.teal" },
+          green: { backgroundColor: "event.green" },
+        },
+      },
+    },
+  },
+});
+export type ChatCardLook = typeof chatCardLook;

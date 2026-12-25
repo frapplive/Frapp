@@ -40,7 +40,7 @@ import { SchoolSection } from "../council/school-section";
 import { MEMBER_PARAM } from "../shell/places";
 import { useOpenMember } from "./member-sheet";
 import { firstParam } from "@/lib/route-params";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";

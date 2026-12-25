@@ -77,7 +77,6 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     const order = [
       "Checkout the commit to deploy",
       MIRROR_STEP,
-      "Inject staging secrets from Infisical",
       "Inject production secrets from Infisical",
       LIST,
       "Check out the commit being deployed",
@@ -111,9 +110,9 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     assert.match(list.body, /run: node "\$TRUSTED_CI\/list-pending-migrations\.mjs"/);
   });
 
-  it("boots whenever something is pending, both environments, dry runs included", () => {
+  it("boots whenever something is pending, dry runs included", () => {
     for (const name of [BOOT_NEW, BOOT_PREVIOUS]) assert.equal(step(name).if, PENDING, name);
-    assert.equal(step("Start disposable Supabase stack").if, `inputs.environment == 'production' || ${PENDING}`);
+    assert.equal(step("Start disposable Supabase stack").if ?? null, null, "the stack the boots run on starts on every run");
   });
 
   it("hands the boots no secret by name", () => {
@@ -123,9 +122,9 @@ describe("where the deploy job rehearses, boots and backs up", () => {
     }
   });
 
-  it("rehearses staging against staging's own applied state", () => {
+  it("rehearses against production's own applied state", () => {
     const replay = step("Rehearse the migration against the environment's applied state");
-    assert.equal(replay.env.get("TARGET_ENVIRONMENT"), "${{ inputs.environment }}");
+    assert.equal(replay.env.get("TARGET_ENVIRONMENT"), "production");
     assert.match(replay.body, /check-migration-replay\.mjs --label "\$TARGET_ENVIRONMENT"/);
   });
 
@@ -137,7 +136,7 @@ describe("where the deploy job rehearses, boots and backs up", () => {
 });
 
 describe("the boot steps, run", () => {
-  const base = { TARGET_ENVIRONMENT: "staging", DEPLOY_SHA: NEW_SHA, PENDING_FILES: "a.sql", TRUSTED_SHA: NEW_SHA, TRUSTED_CI: "/trusted" };
+  const base = { TARGET_ENVIRONMENT: "production", DEPLOY_SHA: NEW_SHA, PENDING_FILES: "a.sql", TRUSTED_SHA: NEW_SHA, TRUSTED_CI: "/trusted" };
 
   it("the new build: boots the image this run built", () => {
     const run = runStep(BOOT_NEW, { ...base, API_IMAGE_BUILT: "true", CLOUD_RUN_IMAGE: "reg/api" });
@@ -197,16 +196,16 @@ describe("the backup before the apply, run", () => {
   const backupStub = 'echo "BUCKET=${BACKUP_S3_BUCKET:-} DB_BACKUP_SH=${DB_BACKUP_SH:-} ENVIRONMENTS_JSON=${ENVIRONMENTS_JSON:-}" >> "$RUNNER_TEMP/backup.env.log"';
 
   it("dumps to the destination in the job's own environment, named by the time, and links the dump in the summary", () => {
-    const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "staging", TRUSTED_CI: "/trusted", BACKUP_S3_BUCKET: "b" }, { bash: backupStub });
+    const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "production", TRUSTED_CI: "/trusted", BACKUP_S3_BUCKET: "b" }, { bash: backupStub });
     assert.equal(run.code, 0, run.out);
     const [call] = run.calls;
-    assert.match(call, /^bash \/trusted\/db-offsite-backup\.sh dump staging \d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z /);
+    assert.match(call, /^bash \/trusted\/db-offsite-backup\.sh dump production \d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z /);
     assert.match(readFileSync(join(run.dir, "backup.env.log"), "utf8"), /BUCKET=b DB_BACKUP_SH=\/trusted\/db-backup\.sh ENVIRONMENTS_JSON=\/trusted\/environments\.json/);
-    assert.match(run.summary, /`staging\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\/` in the offsite bucket/);
+    assert.match(run.summary, /`production\/\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\/` in the offsite bucket/);
   });
 
   it("stops the run when the dump fails", () => {
-    const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "staging", TRUSTED_CI: "/trusted" }, { bash: "exit 1" });
+    const run = runStep(BACKUP, { TARGET_ENVIRONMENT: "production", TRUSTED_CI: "/trusted" }, { bash: "exit 1" });
     assert.equal(run.code, 1);
     assert.equal(run.summary, "");
   });
@@ -229,7 +228,7 @@ describe("the Docker daemon mirror and API image build step", () => {
   });
 
   const buildEnv = {
-    DEPLOY_ENVIRONMENT: "staging",
+    DEPLOY_ENVIRONMENT: "production",
     DRY_RUN: "true",
     DEPLOY_SHA: NEW_SHA,
     CLOUD_RUN_IMAGE: "us-central1-docker.pkg.dev/frapp/frapp/api",

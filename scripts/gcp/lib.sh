@@ -1,22 +1,18 @@
 # Shared by the scripts in scripts/gcp (#5228); source it, don't run it.
 #
-# Each environment's region also appears in .github/environments.json
-# (cloudRun.region), which the deploy reads. Change both together.
+# The region also appears in .github/environments.json (cloudRun.region),
+# which the deploy reads. Change both together.
 
-GCP_STAGING_REGION="us-east4"
 GCP_PRODUCTION_REGION="us-east5"
 CLOUD_RUN_SERVICE="frapp-api"
-# The API's public host in each environment: the balancer's certificate and
-# the uptime check both use it.
-GCP_STAGING_HOST="api-staging.frapp.live"
+# The API's public host: the balancer's certificate and the uptime check both
+# use it.
 GCP_PRODUCTION_HOST="api.frapp.live"
-# The desktop apps' releases, one bucket per environment: Frapp's in
-# production, Frapp Staging's in staging (scripts/gcp/desktop-downloads.sh).
-# The same names are in .github/workflows/desktop-release.yml and
+# The desktop app's releases (scripts/gcp/desktop-downloads.sh). The same name
+# is in .github/workflows/desktop-release.yml and
 # apps/api/src/domain/constants/desktop-updates.ts; a test in
 # scripts/ci/__tests__/desktop-publish.test.mjs holds them together.
 DESKTOP_RELEASES_BUCKET_PRODUCTION="frapp-live-downloads"
-DESKTOP_RELEASES_BUCKET_STAGING="frapp-live-downloads-staging"
 
 step() { printf '\n==> %s\n' "$*"; }
 
@@ -24,24 +20,24 @@ step() { printf '\n==> %s\n' "$*"; }
 gc() { gcloud --project="$PROJECT_ID" --quiet "$@"; }
 exists() { gc "$@" >/dev/null 2>&1; }
 
-# The environment argument decides what a script wires to the project, so a
-# project named for the other environment is refused rather than used.
-# Usage: require_project_for_environment <staging|production> <project-id> <project-name>
+# These scripts change the project they are given, so a project that isn't named
+# for production is refused rather than used.
+# Usage: require_project_for_environment production <project-id> <project-name>
 require_project_for_environment() {
   local environment="$1" project_id="$2" project_name="$3" lower
   lower="$(printf '%s %s' "$project_name" "$project_id" | tr '[:upper:]' '[:lower:]')"
-  if [[ "$environment" == "staging" && "$lower" != *nonprod* && "$lower" != *staging* ]]; then
-    echo "Project $project_id is named \"$project_name\", which doesn't look like the nonprod project. Refusing to use it for staging." >&2
+  if [[ "$environment" != "production" ]]; then
+    echo "\"$environment\" is not an environment these scripts know." >&2
     exit 1
   fi
-  if [[ "$environment" == "production" && ( "$lower" == *nonprod* || "$lower" == *staging* || "$lower" != *prod* ) ]]; then
+  if [[ "$lower" == *nonprod* || "$lower" == *staging* || "$lower" != *prod* ]]; then
     echo "Project $project_id is named \"$project_name\", which doesn't look like the prod project. Refusing to use it for production." >&2
     exit 1
   fi
 }
 
 # Checks $PROJECT_ID is the environment's project and sets PROJECT_NAME.
-# Usage: require_project <staging|production>
+# Usage: require_project production
 require_project() {
   step "Checking project $PROJECT_ID"
   PROJECT_NAME="$(gcloud projects describe "$PROJECT_ID" --format='value(name)')"
@@ -49,7 +45,7 @@ require_project() {
 }
 
 # Checks $PROJECT_ID belongs to the environment and already runs the API, then
-# sets PROJECT_NAME. Usage: require_project_with_service <staging|production> <region> <host>
+# sets PROJECT_NAME. Usage: require_project_with_service production <region> <host>
 require_project_with_service() {
   local environment="$1" region="$2" host="$3"
   require_project "$environment"

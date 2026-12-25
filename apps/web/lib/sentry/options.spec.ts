@@ -43,7 +43,6 @@ describe("web-only runtime", () => {
     expect(buildWebSentryOptions(DSN).tracePropagationTargets).toEqual(
       expect.arrayContaining([
         "http://localhost:3001",
-        "https://api-staging.frapp.live",
         "https://api.frapp.live",
       ]),
     );
@@ -63,17 +62,15 @@ describe("web-only runtime", () => {
     expect(nextConfig).not.toContain("frapp-landing");
   });
 
-  it("tags staging `staging`: the environment goes through the shared VERCEL_ENV mapping", async () => {
+  it("takes the environment from Vercel, and calls a build outside it development", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const nextConfig = readFileSync(
       join(process.cwd(), "next.config.js"),
       "utf8",
     );
-    // Vercel's `preview` is staging; passing VERCEL_ENV straight through tags
-    // it `preview` while the API and mobile say `staging` (#2505).
     expect(nextConfig).toMatch(
-      /NEXT_PUBLIC_SENTRY_ENVIRONMENT: sentryEnvironmentForVercelEnv\(\s*process\.env\.VERCEL_ENV,?\s*\)/,
+      /NEXT_PUBLIC_SENTRY_ENVIRONMENT:\s*process\.env\.VERCEL_ENV \|\| "development"/,
     );
   });
 });
