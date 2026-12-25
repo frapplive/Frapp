@@ -841,8 +841,7 @@ export const radius = {
    * Send, and any round button flush in the composer's corner: concentric
    * with the box it sits in (#7599). Read through `sendRadius`, so a set
    * that changes `composer` changes this with it. A circle on Soft (19 on a
-   * 32 or 36 button: web's CSS draws a corner over half the side as half;
-   * the phone clamps it with `sendCorner`).
+   * 32 or 36 button: web's CSS draws a corner over half the side as half).
    */
   send: sendRadius(size.composer / 2 + 1),
   full: 9999,
@@ -1076,11 +1075,12 @@ export type TypeRoleName = keyof typeof type;
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *
- * The one-line box is `height` inside its edge: the plus and Send, each
+ * Web's one-line box is `height` inside its edge: the plus and Send, each
  * `control` square, sit `inset` from the edge (36 + 2 × 6 = 48), so they
  * are flush in its corners and Send's corner is concentric with it
- * (`radius.send`, #7599). A line of words is centred in a control's height
- * by `fieldPad` above and below it.
+ * (`radius.send`, #7599). The phone's box is its bar (#9140), in the bar's
+ * sizes; a phone's Send is the bar's main button. A line of words is
+ * centred in a control's height by `fieldPad` above and below it.
  */
 /** How many lines the composer's field grows to before it scrolls (#7627). */
 const COMPOSER_MAX_LINES = 6;
@@ -1112,11 +1112,10 @@ export const composerAnatomy = {
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
   /**
-   * Web's box puts its tools under the words, as the phone's does, while it
-   * is narrower than this (#8151): in one row the plus, emoji, Send later and
-   * Send leave the words about 200 less than the box. A box this narrow is a
-   * phone-width window's, a thread's pane, or a conversation squeezed beside
-   * one.
+   * Web's box puts its tools under the words while it is narrower than this
+   * (#8151): in one row the plus, emoji, Send later and Send leave the words
+   * about 200 less than the box. A box this narrow is a phone-width window's,
+   * a thread's pane, or a conversation squeezed beside one.
    */
   stackBelow: 480,
   /**
@@ -1128,11 +1127,10 @@ export const composerAnatomy = {
   /** Between the lines over the box. */
   lines: space[2],
   /**
-   * What is replied to, changed or forwarded, at the box's top (#8755): its
-   * corner by radius name, from its edge to its words (the field's own
-   * start, where the words have a row to themselves), and above and below.
+   * What is replied to, changed or forwarded, at the box's top (#8755): from
+   * its edge to its words (the field's own start, where the words have a row
+   * to themselves), and above and below.
    */
-  quoteCorner: "group",
   quoteX: space[3.5],
   quoteY: space[1],
   /**
@@ -1168,12 +1166,6 @@ export const composerAnatomy = {
    * Web's panes set the space around their composer themselves.
    */
   above: space[2.5],
-  /**
-   * The phone's: from the box to the keyboard while it is up, and the least
-   * from the box to the screen's bottom edge while it is down (the home
-   * bar's inset is used where it is larger).
-   */
-  edge: space[2],
   /** The box's corner and Send's, by radius name, so a shape set reaches both. */
   corner: "composer",
   sendCorner: "send",
@@ -1197,13 +1189,10 @@ export const composerAnatomy = {
     stop: "close",
     /** Taking something back off the composer: a reply, an edit, a staged file. */
     remove: "close",
-    /** The phone's camera beside the mic while the field is empty (#6503). */
-    camera: "camera",
   },
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
   corner: keyof typeof radius;
-  quoteCorner: keyof typeof radius;
   sendCorner: keyof typeof radius;
   send: Record<string, ColorToken>;
 };

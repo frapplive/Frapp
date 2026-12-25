@@ -257,6 +257,11 @@ export function moreControlsLabel(title: string): string {
   return `${CONTROL_WORDS.more} controls for ${title}`;
 }
 
+/** Leaves a list a menu shows in its own place: "Back from More". */
+export function menuBackLabel(list: string): string {
+  return `${CONTROL_WORDS.back} from ${list}`;
+}
+
 /** The back of a page's header, named for where it goes: "Back to Calendar". */
 export function backLabel(to: string): string {
   return `${CONTROL_WORDS.back} to ${to}`;

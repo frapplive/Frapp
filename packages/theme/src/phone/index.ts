@@ -18,7 +18,6 @@ import {
   type LiftLevel,
   type ShadowToken,
   type TypeRoleName,
-  composerAnatomy,
 } from "../tokens";
 import { SHAPE_IN_FORCE } from "./density";
 
@@ -75,16 +74,6 @@ export const size: { readonly [K in keyof typeof tokenSize]: number } = {
   ...tokenSize,
   ...shape.size,
 };
-
-/**
- * The corner of a button `side` across that sits flush in a rounded box
- * (Send, the composer's plus): concentric with the box (`radius.send`,
- * #7599), and never more than half its side, so on Soft it is a circle
- * however each platform treats a corner larger than that.
- */
-export function sendCorner(side: number): number {
-  return Math.min(radius[composerAnatomy.sendCorner], side / 2);
-}
 
 /**
  * The Figtree face for each weight, by the family name a style carries.

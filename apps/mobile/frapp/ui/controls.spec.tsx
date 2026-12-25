@@ -13,11 +13,12 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { color } from "@repo/theme/phone";
+import { color, size } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import {
   LongPress,
   type MenuEntry,
+  Menu,
   menuPosition,
   MoreMenu,
 } from "@/frapp/ui/menu";
@@ -295,6 +296,28 @@ describe("the menu", () => {
     expect(menuPosition({ x: 2, y: 5 }, menu, frame, inset)).toEqual({
       left: 14,
       top: 60,
+    });
+  });
+
+  // It hung from the finger, so under a name in the middle of the top it ran
+  // to the screen's edge.
+  it("stands under the middle of a page's name, wherever it was pressed", async () => {
+    await draw(
+      <Menu
+        centered
+        at={{ x: 250, y: 40, thing: { x: 150, y: 20, width: 102, height: 32 } }}
+        entries={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
+        onClose={vi.fn()}
+      />,
+    );
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    expect(flat(menu.props.style)).toMatchObject({
+      left: 201 - size.menu / 2,
+      top: 20 + 32 + 8,
     });
   });
 

@@ -1,10 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  type LayoutChangeEvent,
-  StyleSheet,
-  type TextInput,
-  View,
-} from "react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type LayoutChangeEvent, type TextInput, View } from "react-native";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   composerTargetKey,
@@ -29,7 +24,7 @@ import {
   type MentionRolePick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
-import { composerAnatomy as anatomy } from "@repo/theme/phone";
+import { useSettle } from "../ui/one-press";
 import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
@@ -44,6 +39,7 @@ import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import type { ComposerAttach } from "./composer-attach";
 import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
+import { DropWords } from "../ui/drop-words";
 import { MentionList } from "./mention-list";
 import { useFieldChips } from "./field-chips";
 import { useFootFloat } from "./screen-channel";
@@ -59,11 +55,9 @@ import {
 } from "@repo/chat-core/composer-card";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { ComposerBox, ComposerFoot } from "./composer-box";
-import { ComposerField, useFieldShape } from "./composer-field";
+import { ComposerBox } from "./composer-box";
 import { ComposerOver } from "./composer-strips";
 import {
-  CameraTool,
   CancelTool,
   MicTool,
   SendTool,
@@ -120,10 +114,11 @@ export type ComposerCardControls = {
 };
 
 /**
- * The one-row composer on the phone (#6851, the phone's half of
- * R6Composer): the field, growing to a few lines, and Send, greyed while
- * there is nothing to send. The draft is the channel's own
- * (`useChatChannel().draft`), so it survives leaving and coming back.
+ * The composer on the phone: the bar, holding the words (#9140; `DropFoot`).
+ * Back, then the well with the plus, the field, growing to a few lines, and
+ * the mic, which gives way to Send with the first word, as Messages and
+ * WhatsApp do. The draft is the channel's own (`useChatChannel().draft`), so
+ * it survives leaving and coming back.
  *
  * Offline it stays open: a message goes to the outbox and is sent when the
  * connection is back (realtime-resilience rule 6). A thread's reply has no
@@ -131,8 +126,8 @@ export type ComposerCardControls = {
  * waits while the field still takes words (web's `hold`).
  *
  * The plus at the field's start (#6995, step 4g; R6Phones, "The plus,
- * pressed") opens a small menu over it, not a sheet: Photo and GIF, in
- * web's order and words. Photos wait inside the box over the words (#8179;
+ * pressed") opens a small menu over it, not a sheet: Photo, Take a photo
+ * (#6503) and GIF, in web's order and words. Photos wait inside the box over the words (#8179;
  * Paul, 2026-12-17), each going up at once, grey with a ring that fills
  * as it goes, and Send waits for them, as on web; a GIF opens its own
  * sheet and sends as its own message. Poll, Event and Task follow (#7037 and #7090,
@@ -142,7 +137,7 @@ export type ComposerCardControls = {
  * plus opens the picker itself rather than a menu of one, as web's does.
  *
  * `@` mentions a person or a role and `+` links an event, task or document
- * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
+ * (#6996, step 4h), in a list at the top of the bar (`MentionList`); the
  * picks live in the channel's draft with its words (#6844).
  *
  * A message picked to forward here (#7028, web's #6524) waits inside
@@ -168,26 +163,20 @@ export type ComposerCardControls = {
  * field holds and what a send does is `@repo/hooks/use-composer`, web's too.
  * This file joins them to the phone's parts; what is drawn is in
  * files of its own (#8655): the box and its place over the keyboard
- * (`composer-box.tsx`), the field (`composer-field.tsx`), the plus, camera,
- * mic and Send (`composer-tools.tsx`), and what is read over the box
+ * (`composer-box.tsx`, on `DropFoot`), the field (`DropWords`), the plus, mic
+ * and Send (`composer-tools.tsx`), and what is read over the words
  * (`composer-strips.tsx`). A grey Send takes a press and says why over the
- * box (nothing written, a photo still going up), as web's does.
+ * words (a photo still going up), as web's does.
  *
- * One row at rest, two while writing (#7627, Paul's shape C of
- * 2026-12-10, after Slack's phone composer): the field on top and, under
- * it, the plus at the start and the camera, the mic and Send at the end.
- * The model decides the shape (focus, more than one line, or a reply,
- * edit, forward, photos or a card waiting in the box). The
- * change is not animated, so the box never leaves its place over the
- * keyboard (#8369); the timeline is inverted, so a taller box lifts it from
- * the foot and the newest message stays where it was.
+ * It is one row whatever is written, growing up from its foot. The timeline
+ * is inverted, so a taller box lifts it from the foot and the newest message
+ * stays where it was.
  *
- * The mic (#7628) is today's app's dictation, on the same hook
- * (`useFieldDictation`): while it listens the box is cancel, the words as
- * heard and Done; Done puts them in the field where the cursor was, tidied
- * where the screen allows (never in a direct conversation). The camera (#6503) sits beside it while
- * nothing is written and takes one photo into the box, which waits there
- * to be sent like a picked one.
+ * The mic (#7628) is there while nothing is written, and once something is,
+ * a row in the plus says more on to it, where the cursor was
+ * (`useFieldDictation`). While it listens the words heard stand over a row of
+ * cancel, the voice, stop and Send; stop puts them in the field, tidied where
+ * the screen allows (never in a direct conversation).
  *
  * A new message's composer (#6989) says what its send still `needs`
  * (someone to send it to) once Send is pressed without it, and waits
@@ -232,6 +221,7 @@ export function Composer({
   askPost = null,
   sendLater = null,
   card = null,
+  over = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -301,6 +291,8 @@ export function Composer({
    * card and the words.
    */
   card?: ComposerCardControls | null;
+  /** What the conversation says over the words: what is scheduled here. */
+  over?: ReactNode;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -386,8 +378,6 @@ export function Composer({
   useEffect(() => {
     recoverShot?.();
   }, [recoverShot]);
-  // The box's shape follows the field (#7627).
-  const shape = useFieldShape(text, dictating);
   // The list floats over the messages (`useFootFloat`).
   const listOpen = list.open && !dictating;
   const floatOver = useFootFloat();
@@ -440,13 +430,12 @@ export function Composer({
       gif: attach?.gif?.off === null,
       forms: formRows.length,
     },
-    focused: shape.focused && !dictating,
-    multiline: shape.multiline,
-    stacks: true,
-    offers: {
-      mic: dictation !== null && voice.dictation.available,
-      camera: Boolean(attach?.takePhoto),
-    },
+    // One row whatever is written, so neither is asked for.
+    focused: false,
+    multiline: false,
+    stacks: false,
+    restsWithoutSend: true,
+    offers: { mic: dictation !== null && voice.dictation.available },
     dictation:
       phase === "listening"
         ? "listening"
@@ -477,11 +466,22 @@ export function Composer({
   useEffect(() => {
     if (started) field.current?.focus();
   }, [started]);
+  const dictate = () => {
+    // The field lets go first, so its blur reaches what follows its focus
+    // (the `@` list), whether or not dictation then starts (a refused
+    // microphone doesn't).
+    field.current?.blur();
+    voice.start();
+  };
   const plus = useComposerPlus({
     model,
     attach,
     forms: formRows,
     cardWaiting,
+    dictate:
+      dictation !== null && voice.dictation.available && voice.roomLeft > 0
+        ? dictate
+        : null,
     onGif: () => composer.say(null),
   });
 
@@ -493,6 +493,7 @@ export function Composer({
     target: dictationTarget,
     send: () => send(),
   });
+  const afterSend = useSettle();
   const { send, laterShown, scheduleAt } = useComposerSend(composer, {
     model,
     picks: list,
@@ -521,6 +522,7 @@ export function Composer({
     holdsLongEdit: true,
     onHeldPress: dictating ? heardSend.hold : null,
     onGo: () => {
+      afterSend.start();
       voice.sent();
       markSent();
     },
@@ -538,71 +540,52 @@ export function Composer({
   // Its times go with it (the box was sent or emptied meanwhile), except
   // the day and time while a schedule from it is out.
   if (!laterShown && later === "times") setLater(null);
-  const takePhoto = attach?.takePhoto ?? null;
   const boxParts = {
     plus: plus.button,
     field: (
-      <ComposerField
-        key="field"
+      <DropWords
+        testID="composer-field"
         field={field}
-        words={text}
-        drawn={fieldWords}
-        label={placeholder}
+        empty={text.length === 0}
+        accessibilityLabel={placeholder}
         placeholder={
           cardWaiting ? COMPOSER_CARD_WORDS.placeholder : placeholder
         }
-        list={list.fieldProps}
-        shape={shape}
-        stacked={model.shape === "stacked"}
+        {...fieldWords}
+        {...list.fieldProps}
         locked={model.fieldLocked}
         busy={busy}
-        isStaleEcho={isStaleEcho}
-        onWords={(body) => {
-          if (body && !editing) onTyping?.();
+        onChangeText={(next) => {
+          if (isStaleEcho(next)) return;
+          list.fieldProps.onChangeText(next);
+          if (next && !editing) onTyping?.();
         }}
-        onSelection={voice.noteSelection}
+        onSelectionChange={(event) => {
+          list.fieldProps.onSelectionChange(event);
+          voice.noteSelection(event.nativeEvent.selection);
+        }}
       />
     ),
-    camera: takePhoto ? (
-      <CameraTool
-        key="camera"
-        off={attach?.cameraOff ?? null}
-        onPress={takePhoto}
-      />
-    ) : null,
     mic: (
       <MicTool
-        key="mic"
         onPress={() => {
-          // The field lets go first, so its blur reaches everything that
-          // follows its focus (the box's shape, the `@` list), whether or
-          // not dictation then starts (a refused microphone doesn't).
-          field.current?.blur();
-          voice.start();
+          if (afterSend.settled()) dictate();
         }}
       />
     ),
-    cancel: <CancelTool key="cancel" onPress={heardSend.cancel} />,
+    cancel: <CancelTool onPress={heardSend.cancel} />,
     heard: (
       <DictationHeard
-        key="heard"
         live={voice.dictation.live}
         before={voice.around.before}
         after={voice.around.after}
         tidying={phase === "cleaning"}
       />
     ),
-    level: <DictationLevel key="level" live={voice.dictation.live} />,
-    stop: (
-      <DictationStop
-        key="stop"
-        label={DICTATION_COPY.stop}
-        onPress={voice.dictation.finish}
-      />
-    ),
+    level: <DictationLevel live={voice.dictation.live} />,
+    stop: <DictationStop onPress={voice.dictation.finish} />,
     send: (
       <SendTool
-        key="send"
         send={model.send}
         onPress={send}
         onHold={
@@ -664,57 +647,56 @@ export function Composer({
         key="uploads"
         photos={photos}
         pending={picking && !model.wordsOnly}
-        edge={waitingCard || quote ? "box" : "box-top"}
         onRemove={attach.removePhoto}
         onRetry={attach.retryPhoto}
       />
     ) : null;
   return (
-    <ComposerFoot testID="composer">
-      <View pointerEvents="box-none" style={styles.stack}>
-        <ComposerOver
-          model={model}
-          dictated={{
-            notice: dictating ? null : voice.dictation.notice,
-            fullText:
-              voice.fullBy === "cap"
-                ? DICTATION_COPY.notice.fullDictation
-                : DICTATION_COPY.notice.fullMessage,
-            onDismiss: voice.dictation.dismiss,
-          }}
-        />
-        {/* The @ and + list stands on the box, in the foot's flow so it
-            stays inside the foot's bounds (a list drawn outside them can't
-            be scrolled on Android), but it floats over the messages: the
-            conversation leaves it out of their room, so its rows coming and
-            going never move them, and the box never moves (#8369). */}
-        {/* Always there, so its height reaches the conversation in the same
-            layout pass as the foot's when the list opens or closes: closed,
-            it is empty and gives back the gap the stack puts under it. */}
-        <View
-          onLayout={(event: LayoutChangeEvent) => {
-            const height = Math.ceil(event.nativeEvent.layout.height);
-            floatOver(height > 0 ? height + anatomy.lines : 0);
-          }}
-          style={listOpen ? undefined : styles.listShut}
-          testID="composer-list-over"
-        >
-          {listOpen ? (
-            <MentionList
-              rows={list.rows}
-              mentions={mentions}
-              onPick={list.pick}
+    <>
+      <ComposerBox
+        model={model}
+        parts={boxParts}
+        over={
+          <>
+            {/* The @ and + list is in the bar, so it stays inside the foot's
+                bounds (a list drawn outside them can't be scrolled on
+                Android), but it floats over the messages: the conversation
+                leaves it out of their room, so its rows coming and going
+                never move them, and the words never move (#8369). Always
+                there, so its height reaches the conversation in the same
+                layout pass as the foot's when the list opens or closes. */}
+            <View
+              onLayout={(event: LayoutChangeEvent) =>
+                floatOver(Math.ceil(event.nativeEvent.layout.height))
+              }
+              testID="composer-list-over"
+            >
+              {listOpen ? (
+                <MentionList
+                  rows={list.rows}
+                  mentions={mentions}
+                  onPick={list.pick}
+                />
+              ) : null}
+            </View>
+            {over}
+            <ComposerOver
+              model={model}
+              dictated={{
+                notice: dictating ? null : voice.dictation.notice,
+                fullText:
+                  voice.fullBy === "cap"
+                    ? DICTATION_COPY.notice.fullDictation
+                    : DICTATION_COPY.notice.fullMessage,
+                onDismiss: voice.dictation.dismiss,
+              }}
             />
-          ) : null}
-        </View>
-        <ComposerBox
-          model={model}
-          parts={boxParts}
-          quote={quote}
-          card={waitingCard}
-          uploads={uploads}
-        />
-      </View>
+            {quote}
+            {waitingCard}
+            {uploads}
+          </>
+        }
+      />
       {plus.opened}
       {sendLater ? (
         <WhenMenu
@@ -725,7 +707,7 @@ export function Composer({
           onPick={scheduleAt}
         />
       ) : null}
-    </ComposerFoot>
+    </>
   );
 }
 
@@ -735,9 +717,3 @@ const COMPOSER_TOASTS: ComposerToasts = {
   schedule: (line, { lasting }) =>
     errorToast({ line, track: "composer: schedule failed", lasting }),
 };
-
-const styles = StyleSheet.create({
-  stack: { gap: anatomy.lines },
-  // The closed list takes no room: it gives back the gap above the box.
-  listShut: { marginBottom: -anatomy.lines },
-});

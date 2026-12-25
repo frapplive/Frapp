@@ -46,8 +46,10 @@ import {
 } from "@repo/validation";
 import { SuggestionScreen } from "@/frapp/suggestions/suggestion-screen";
 import { SuggestionsScreen } from "@/frapp/suggestions/suggestions-screen";
+import { MoreMenu } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { dismissToast, Toaster } from "@/frapp/ui/toast";
+import { TopPlace } from "@/frapp/ui/top-name";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
@@ -297,6 +299,15 @@ describe("one suggestion", () => {
     expect(text()).toContain("same here");
     expect(text()).toContain("Another chapter");
     expect(text()).toContain("Frapp");
+  });
+
+  // Its menu stood in the page, under the status mark in the corner.
+  it("holds its menu at the top of the page, clear of the status mark", async () => {
+    await draw(board(), <SuggestionScreen id="1" />);
+    const top = tree!.root.findByType(TopPlace);
+    expect(top.props.place).toBe(WORDS.one);
+    expect(top.props.entries.length).toBeGreaterThan(0);
+    expect(tree!.root.findAllByType(MoreMenu)).toHaveLength(1);
   });
 
   it("sends a comment, and keeps the words when it fails", async () => {

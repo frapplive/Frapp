@@ -215,17 +215,16 @@ describe("every field in the new tree", () => {
     const files = new Set(fields.map((field) => field.file));
     expect([...files].sort()).toEqual([
       "calendar/form-rows.tsx",
-      "chat/composer-field.tsx",
       "minutes/minutes-editor.tsx",
       "tasks/task-form-screen.tsx",
       "ui/bar-middle.tsx",
       "ui/bar-panel.tsx",
       "ui/bullet-box.tsx",
+      "ui/drop-words.tsx",
       "ui/field.tsx",
       "ui/number-field.tsx",
       "ui/sortable.tsx",
       "ui/to-field.tsx",
-      "ui/write-box.tsx",
     ]);
     for (const field of fields) {
       expect(field.styles.length, named(field)).toBeGreaterThan(0);

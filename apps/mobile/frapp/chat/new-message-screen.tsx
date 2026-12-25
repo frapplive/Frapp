@@ -28,7 +28,7 @@ import { scrollbar, size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { ToField } from "../ui/to-field";
 import { Face } from "../ui/face";
-import { FloatingHeader, TitleMark } from "../ui/floating-header";
+import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
@@ -116,17 +116,10 @@ export function NewMessageScreen() {
     channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
 
   return (
-    <ConversationFrame
-      header={
-        <FloatingHeader
-          title={NEW_MESSAGE_TITLE}
-          titleIcon={<TitleMark symbol="compose" />}
-        />
-      }
-    >
+    <ConversationFrame header={<Header title={NEW_MESSAGE_TITLE} />}>
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-        {/* Under the glass header (#7834): the form starts below it, and its
-            composer stays at the foot, under the list of people. */}
+        {/* The form starts under the title, and its composer stays at the
+            foot, under the list of people. */}
         <InRoom>
           <View style={styles.toWrap}>
             <ToField

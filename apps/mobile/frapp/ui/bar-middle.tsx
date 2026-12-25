@@ -344,22 +344,29 @@ export function Round({
   symbol,
   label,
   track = label,
+  testID,
+  busy = false,
   onPress,
 }: {
   symbol: SymbolName;
   label: string;
   track?: string;
+  testID?: string;
+  /** What it did is still going: greyed in place, and a press does nothing. */
+  busy?: boolean;
   onPress: () => void;
 }) {
   return (
     <Pressable
-      {...pressTag(track)}
+      {...pressTag(track, pressState(false, busy))}
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      accessibilityState={{ busy, disabled: busy }}
+      onPress={busy ? undefined : onPress}
       style={({ pressed }) => [styles.round, pressed && styles.optionPressed]}
     >
-      <Symbol name={symbol} tint={color.text} />
+      <Symbol name={symbol} tint={busy ? color.textMuted : color.text} />
     </Pressable>
   );
 }

@@ -4,6 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 const askPick = vi.hoisted(() => ({ landed: 0 }));
+vi.mock("@/lib/dictation/use-dictation", () => ({
+  useDictation: () => ({
+    available: true,
+    phase: "idle",
+    notice: null,
+    live: { subscribe: () => () => undefined, read: () => null },
+    start: () => undefined,
+    finish: () => undefined,
+    cancel: () => undefined,
+    dismiss: () => undefined,
+  }),
+}));
 vi.mock("./ask-photos", () => ({
   useAskPhotoPick: () => ({
     pick: async () => null,
@@ -13,11 +25,9 @@ vi.mock("./ask-photos", () => ({
 }));
 
 import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
-import { color, radius, sendCorner, size, text } from "@repo/theme/phone";
 import { FrappUi } from "../ui/provider";
 import type { AskAttachments } from "./ask-attach";
 import { AskField } from "./ask-field";
-import { flatStyle } from "@/test/flat-style";
 
 /** A field with nothing attached. */
 const NO_ATTACHMENTS: AskAttachments = {
@@ -48,17 +58,24 @@ afterEach(() => {
   tree = undefined;
 });
 
-// #7560: Ask's one-row box grows with its words as the composer does, so it
-// keeps one line's pill but stops its corner there instead of stretching into
-// a capsule.
+/** The names of what is drawn in the bar, in order. */
+const drawnIds = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        ["ask-mic", "send-button"].includes(String(node.props.testID)),
+    )
+    .map((node) => node.props.testID as string);
+
 describe("Ask's field on the phone", () => {
-  it("rounds its one-row box with the composer's corner", () => {
+  const draw = (value: string) =>
     act(() => {
       tree = create(
         <FrappUi>
           <AskField
             field={createRef()}
-            value=""
+            value={value}
             onChange={() => undefined}
             onSend={() => undefined}
             unmet={null}
@@ -68,90 +85,29 @@ describe("Ask's field on the phone", () => {
         </FrappUi>,
       );
     });
-    const boxes = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        flatStyle(node.props.style).minHeight === size.composer &&
-        flatStyle(node.props.style).flexDirection === "row",
-    );
-    expect(boxes).toHaveLength(1);
-    expect(flatStyle(boxes[0]!.props.style).borderRadius).toBe(radius.composer);
-    // Its own corner, not a search field's (squared to the control corner in #7573).
-    expect(radius.composer).not.toBe(radius.field);
-  });
 
-  // #7599: Send is concentric with the box, one shape.
-  it("draws Send with the composer's Send corner", () => {
-    act(() => {
-      tree = create(
-        <FrappUi>
-          <AskField
-            field={createRef()}
-            value=""
-            onChange={() => undefined}
-            onSend={() => undefined}
-            unmet={null}
-            attach={NO_ATTACHMENTS}
-            attachKinds={[]}
-          />
-        </FrappUi>,
-      );
-    });
-    const [send] = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.accessibilityLabel === ASK_COPY.send,
-    );
-    const style: unknown = send!.props.style;
+  it("is the bar every chat is written in (#9140)", () => {
+    draw("");
     expect(
-      flatStyle(typeof style === "function" ? style({ pressed: false }) : style)
-        .borderRadius,
-    ).toBe(sendCorner(size.control));
-  });
-
-  // #7739: one muted line under the box says answers can be wrong, centred
-  // and outside the box.
-  it("says under the box that it can make mistakes", () => {
-    act(() => {
-      tree = create(
-        <FrappUi>
-          <AskField
-            field={createRef()}
-            value=""
-            onChange={() => undefined}
-            onSend={() => undefined}
-            unmet={null}
-            attach={NO_ATTACHMENTS}
-            attachKinds={[]}
-          />
-        </FrappUi>,
-      );
-    });
-    const lines = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        node.props.children === ASK_COPY.disclaimer,
-    );
-    expect(lines).toHaveLength(1);
-    const style = flatStyle(lines[0]!.props.style);
-    expect(style.color).toBe(color.textMuted);
-    expect(style.textAlign).toBe("center");
-    expect(style.fontSize).toBe(text("meta").fontSize);
-    const box = tree!.root.findAll(
-      (node) =>
-        typeof node.type === "string" &&
-        flatStyle(node.props.style).borderColor === color.clear &&
-        flatStyle(node.props.style).backgroundColor === color.fillControl &&
-        flatStyle(node.props.style).borderWidth === 1,
-    );
-    expect(box).toHaveLength(1);
+      tree!.root
+        .findAll(
+          (node) =>
+            typeof node.type === "string" && node.props.testID === "drop-well",
+        )[0]!
+        .findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toHaveLength(1);
+    // What answers can get wrong is said under the answer, not here.
     expect(
-      box[0]!.findAll((node) => node.props.children === ASK_COPY.disclaimer),
+      tree!.root.findAll((node) => node.props.children === ASK_COPY.disclaimer),
     ).toHaveLength(0);
-    // After the box, not before it, in the order the field draws them.
-    const drawn = tree!.root.findAll((node) => typeof node.type === "string");
-    expect(drawn.indexOf(box[0]!)).toBeGreaterThanOrEqual(0);
-    expect(drawn.indexOf(box[0]!)).toBeLessThan(drawn.indexOf(lines[0]!));
+  });
+
+  it("offers the mic while nothing is written, and Send once something is", () => {
+    draw("");
+    expect(drawnIds()).toEqual(["ask-mic"]);
+    act(() => tree!.unmount());
+    draw("When is formal?");
+    expect(drawnIds()).toEqual(["send-button"]);
   });
 });
 
