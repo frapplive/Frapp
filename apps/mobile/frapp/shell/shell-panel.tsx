@@ -1,0 +1,269 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  useAskSuggestions,
+  useAskThreads,
+  useCurrentUser,
+  useFind,
+} from "@repo/hooks";
+import { useWarmPlace } from "@repo/hooks/place-reads";
+import {
+  BAR_WORDS,
+  NEW_ACTION_LABELS,
+  SHELL_WORDS,
+  type ShellPlace,
+} from "@repo/validation";
+import { useAuthSession } from "@/lib/auth-session";
+import { readRecentChannels } from "@/lib/chat/last-channel";
+import {
+  color,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+  timing,
+} from "@repo/theme/phone";
+import { AskSuggestions } from "../ask/ask-start";
+import { FrappIntelligenceMark, WithMark } from "../ask/wordmark";
+import { BarPanel } from "../ui/bar-panel";
+import { pressTag } from "../ui/press-name";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { Symbol, type SymbolName } from "../ui/symbol";
+import { useChapterDoors } from "./chapter-doors";
+import { FindResults } from "./find-results";
+import { newActionPath, useNewActionKeys } from "./new-actions";
+import {
+  NEW_ACTION_SYMBOLS,
+  SHELL_PATHS,
+  askThreadPath,
+  askThreadsPath,
+} from "./places";
+import { useShellAccess } from "./use-shell-access";
+
+/** The channels opened last on this phone, for a search with nothing typed. */
+function useRecentChannelIds(): string[] {
+  const { chapterId } = useAuthSession();
+  const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!userId) return;
+    let live = true;
+    void readRecentChannels(userId, chapterId).then((read) => {
+      if (live) setIds(read);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId, chapterId]);
+  return ids;
+}
+
+/**
+ * The bar, open (#9140): one place to ask, find and start anything, from any
+ * tab. Before anything is typed it holds what this member could ask right
+ * now, the chapter's places and Settings, and what they can start that the
+ * bar's own button doesn't. With words typed it is what a search finds, and
+ * the arrow beside them asks Frapp Intelligence.
+ *
+ * Nothing is drawn that a member can't use. One without Frapp Intelligence
+ * sees the channels opened last, where the questions would be.
+ */
+export function ShellPanel({
+  from,
+  mayAsk,
+  main,
+  onClose,
+  onOpen,
+}: {
+  /** The bar's height as it opened. */
+  from: number;
+  mayAsk: boolean;
+  /** The words on the bar's own button, which Start doesn't repeat. */
+  main: string | null;
+  onClose: () => void;
+  /** Opens a path, by the shell's rule (`useShellNav`). */
+  onOpen: (path: string) => void;
+}) {
+  const { access, council } = useShellAccess();
+  const { startThread } = useAskThreads();
+  const { suggestions } = useAskSuggestions({ enabled: mayAsk });
+  const doors = useChapterDoors();
+  const warmPlace = useWarmPlace();
+  const find = useFind({
+    app: "phone",
+    access,
+    recentIds: useRecentChannelIds(),
+    debounceMs: timing.searchDebounce,
+  });
+  const starts = useNewActionKeys().filter(
+    (key) => NEW_ACTION_LABELS[key] !== main,
+  );
+
+  const go = (path: string) => {
+    onClose();
+    onOpen(path);
+  };
+  const ask = (words: string, suggested: boolean) =>
+    go(askThreadPath(startThread({ question: { words, suggested } })));
+  const asking = () => ask(find.typed.trim(), false);
+
+  return (
+    <BarPanel
+      label={mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search}
+      from={from}
+      onClose={onClose}
+      field={{
+        value: find.typed,
+        onChange: find.setTyped,
+        placeholder: mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search,
+        symbol: mayAsk ? undefined : "search",
+        send: mayAsk ? { label: BAR_WORDS.ask, onPress: asking } : null,
+      }}
+    >
+      {find.idle ? (
+        <View style={styles.groups}>
+          {mayAsk ? (
+            <View>
+              <View style={styles.askHead}>
+                <FrappIntelligenceMark size="title" />
+                <LinkButton
+                  label={BAR_WORDS.threads}
+                  onPress={() => go(askThreadsPath(startThread()))}
+                />
+              </View>
+              <View style={styles.asks}>
+                <AskSuggestions
+                  suggestions={suggestions}
+                  onPick={(suggestion) =>
+                    // A question can name a record someone else wrote, so it is
+                    // sent as a suggestion; the one request holds none.
+                    ask(suggestion.text, !suggestion.request)
+                  }
+                />
+              </View>
+            </View>
+          ) : (
+            <FindResults find={find} open={go} />
+          )}
+          <Tiles
+            title={BAR_WORDS.goTo}
+            tiles={[
+              ...doors.places,
+              ...(doors.settings ? [doors.settings] : []),
+              {
+                key: "settings",
+                label: SHELL_WORDS.settings,
+                symbol: "settings",
+                path: SHELL_PATHS.settings,
+              },
+            ]}
+            onPress={(tile) => go(tile.path)}
+            onPressIn={(tile) => {
+              if (tile.place) warmPlace(tile.place);
+            }}
+          />
+          <Tiles
+            title={BAR_WORDS.start}
+            tiles={starts.map((key) => ({
+              key,
+              label: NEW_ACTION_LABELS[key],
+              symbol: NEW_ACTION_SYMBOLS[key],
+              path: newActionPath(key, council),
+            }))}
+            onPress={(tile) => go(tile.path)}
+          />
+        </View>
+      ) : (
+        <View style={styles.groups}>
+          {mayAsk ? (
+            <Group>
+              <Row
+                size="base"
+                title={BAR_WORDS.ask}
+                titleMark={<WithMark words={BAR_WORDS.ask} size="title" />}
+                track="Ask about a search"
+                trailing={
+                  <Symbol name="open" size="small" tint={color.textFaint} />
+                }
+                onOpen={asking}
+              />
+            </Group>
+          ) : null}
+          <FindResults find={find} open={go} />
+        </View>
+      )}
+    </BarPanel>
+  );
+}
+
+type Tile = {
+  key: string;
+  label: string;
+  symbol: SymbolName;
+  path: string;
+  place?: ShellPlace;
+};
+
+/** Places to go or things to start, two to a line. */
+function Tiles({
+  title,
+  tiles,
+  onPress,
+  onPressIn,
+}: {
+  title: string;
+  tiles: readonly Tile[];
+  onPress: (tile: Tile) => void;
+  /** A finger has landed on it (`Row`'s `onPressIn`). */
+  onPressIn?: (tile: Tile) => void;
+}) {
+  if (tiles.length === 0) return null;
+  return (
+    <View>
+      <SectionHeader title={title} />
+      <View style={styles.tiles}>
+        {tiles.map((tile) => (
+          <Pressable
+            key={tile.key}
+            {...pressTag(`${title}: ${tile.key}`)}
+            accessibilityRole="button"
+            accessibilityLabel={tile.label}
+            onPress={() => onPress(tile)}
+            onPressIn={onPressIn ? () => onPressIn(tile) : undefined}
+            style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+          >
+            <Symbol name={tile.symbol} tint={color.textMuted} />
+            <Text style={styles.tileWord}>{tile.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  groups: { gap: space[4] },
+  askHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: size.controlLarge,
+  },
+  // A row pads itself, so its words start at the panel's edge.
+  asks: { marginHorizontal: -space[2] },
+  tiles: { flexDirection: "row", flexWrap: "wrap" },
+  tile: {
+    width: "50%",
+    minHeight: size.controlLarge,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingVertical: space[1],
+    paddingRight: space[2],
+    borderRadius: radius.control,
+  },
+  pressed: { opacity: opacity.pressed },
+  tileWord: { flex: 1, ...text("label", "semibold"), color: color.text },
+});

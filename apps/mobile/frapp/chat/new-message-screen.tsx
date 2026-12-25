@@ -56,9 +56,8 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  * Who is offered, what a name finds, starting the conversation and the draft
  * a close keeps are `useNewMessage`'s, shared with web. The conversation
  * opens in this screen's place, so Back from it leads where New message was
- * opened from (Messages under its pencil; whichever tab the plus sheet's
- * Message tile was pressed on). Starting one needs the connection: offline,
- * Send waits and the line says why.
+ * opened from. Starting one needs the connection: offline, Send waits and
+ * the line says why.
  */
 export function NewMessageScreen() {
   const router = useRouter();

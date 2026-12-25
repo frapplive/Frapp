@@ -1312,9 +1312,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     // People open a meeting that is over to read it (Paul, 2026-12-14): its
     // foot has no bar, and Edit attendance is a row in its ⋯.
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(tree!.root.findAll((node) => node.props.main)).toHaveLength(0);
     // Who came stays on the page as a plain line, and People marks it:
     // there is no Edit attendance row or screen.
     expect(screenText(tree!)).toContain("9 of 11 came");
@@ -1343,8 +1341,7 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
     } as const;
-    const bars = () =>
-      tree!.root.findAll((node) => node.props.main !== undefined).length;
+    const bars = () => tree!.root.findAll((node) => node.props.main).length;
     state.page = ready({ ...live, liveReading: true });
     await draw();
     expect(bars()).toBe(0);
@@ -1857,7 +1854,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe("Take attendance");
     expect(bar.props.options).toBeUndefined();
     expect(
@@ -1882,7 +1879,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
     const [menu] = barMenus();
     expect(
@@ -1899,7 +1896,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.recorder = { ...state.recorder, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
     state.recorder = { ...state.recorder, underWay: false };
   });
@@ -1913,9 +1910,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(tree!.root.findAll((node) => node.props.main)).toHaveLength(0);
     state.minutesBar = null;
   });
 
@@ -1925,7 +1920,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: null, draftId: null };
     state.recorder = { ...state.recorder, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe("Take attendance");
     const text = screenText(tree!);
     expect(text).not.toContain(MINUTES_BAR_WORDS.start);
@@ -1938,7 +1933,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: null, draftId: null };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     expect(bar.props.main.symbol).toBe("mic");
     expect(bar.props.options.props.label).toBe("Take attendance");
@@ -2027,7 +2022,7 @@ describe("an event's screen on the phone", () => {
     });
     state.minutesBar = { line: null, draftId: null };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     expect(bar.props.options).toBeUndefined();
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
@@ -2045,9 +2040,7 @@ describe("an event's screen on the phone", () => {
       attendanceComplete: true,
     });
     await draw();
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(tree!.root.findAll((node) => node.props.main)).toHaveLength(0);
   });
 
   it("gives the bar to the recorder while it holds it, the header keeping the event's name, its notes in a Notes tab (#8045)", async () => {
@@ -2069,9 +2062,7 @@ describe("an event's screen on the phone", () => {
     const text = screenText(tree!);
     expect(text).toContain("Recorder here");
     // Nothing else holds the foot meanwhile.
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(tree!.root.findAll((node) => node.props.main)).toHaveLength(0);
     expect(text).not.toContain(MINUTES_BAR_WORDS.open);
     // The head says so, to this officer as to everyone.
     expect(
@@ -2099,7 +2090,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.recorder = { ...state.recorder, holding: true, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe("Take attendance");
     expect(bar.props.options).toBeUndefined();
     expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.open);
@@ -2149,7 +2140,7 @@ describe("an event's screen on the phone", () => {
     ];
     await draw();
     expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     // No microphone on it, and no Record behind it: Own notes only and
     // Upload a transcript stay (Paul, 2026-12-15).
@@ -2166,7 +2157,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe("Take attendance");
     expect(screenText(tree!)).not.toContain(MINUTES_DRAFT_COPY.post);
   });
@@ -2177,7 +2168,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [{ event_id: "other", user_id: "u2" }];
     await draw();
     expect(screenText(tree!)).not.toContain(RECORDING_SCREEN_WORDS.recording);
-    let bar = tree!.root.find((node) => node.props.main !== undefined);
+    let bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
     expect(bar.props.main.symbol).toBe("mic");
 
@@ -2185,7 +2176,7 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
     await draw();
     expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
-    bar = tree!.root.find((node) => node.props.main !== undefined);
+    bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.symbol).toBeUndefined();
   });
 
@@ -2236,7 +2227,7 @@ describe("an event's screen on the phone", () => {
     });
     state.minutes = draftMinutes();
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
+    const bar = tree!.root.find((node) => node.props.main);
     expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
     expect(bar.props.options).toBeUndefined();
   });

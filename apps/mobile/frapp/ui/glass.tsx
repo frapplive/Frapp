@@ -32,7 +32,7 @@ import { useUi } from "./provider";
  *   wherever the glass has a target to blur ({@link GlassBackdrop}).
  * - `tinted`: nothing blurs, so the fill is near solid, with the edge and
  *   the sheen. Android with the switch off, and Android glass with no
- *   target (the tab bar, which floats over every tab's screen).
+ *   target (the bar, which floats over every tab's screen).
  * - `solid`: an opaque floating surface and its line, nothing see-through.
  *   Whenever the member has Reduce Transparency on, on any phone.
  */
@@ -106,7 +106,7 @@ type GlassProps = {
 };
 
 /**
- * Glass, for chrome only: bars, headers' buttons, the tab bar.
+ * Glass, for chrome only: bars, headers' buttons, the bar at the foot.
  * Anything that is read sits on a solid pane, and a menu, a sheet or a
  * dialog is solid too. This is the only component that draws with the glass
  * tokens.

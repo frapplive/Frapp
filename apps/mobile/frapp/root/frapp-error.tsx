@@ -7,6 +7,7 @@ import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
 import { size } from "@repo/theme/phone";
+import { BarPlaceContext } from "../ui/bar-host";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
@@ -20,7 +21,7 @@ import { ErrorCard } from "../ui/states";
  * Its rules (#3378): each screen
  * of the new stack and each of its tabs sits in its own boundary
  * (`frappStackScreenLayout`, `frappTabScreenLayout`), so the rest of the app
- * keeps working; a pushed screen keeps a way back, a tab has the tab bar;
+ * keeps working; a pushed screen keeps a way back, a tab has the bar;
  * each error object reaches Sentry once, tagged with the boundary and the
  * route; the fallback clears when the screen is opened for something else
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
@@ -112,9 +113,13 @@ export function frappStackScreenLayout(props: ScreenLayoutProps): ReactElement {
   return boundaryFor(props, "frapp-screen");
 }
 
-/** The new tabs' `screenLayout`: the tab bar under it is the way out. */
+/** The new tabs' `screenLayout`: the bar under it is the way out. */
 export function frappTabScreenLayout(props: ScreenLayoutProps): ReactElement {
-  return boundaryFor(props, "frapp-tab");
+  return (
+    <BarPlaceContext value={props.route.name}>
+      {boundaryFor(props, "frapp-tab")}
+    </BarPlaceContext>
+  );
 }
 
 function boundaryFor(

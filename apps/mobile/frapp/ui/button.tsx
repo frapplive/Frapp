@@ -300,10 +300,9 @@ type IconButtonProps = {
   disabled?: boolean;
   /**
    * `large` is the touch size, 44. `small` is 32, for a row's own control;
-   * its touch area still reaches 44. `bar` is the tab bar's plus, the size
-   * of the bar it sits beside.
+   * its touch area still reaches 44.
    */
-  size?: ControlSize | "bar";
+  size?: ControlSize;
 };
 
 /** A round button that is only a symbol everyone reads the same. */
@@ -324,12 +323,7 @@ export function IconButton({
   // A slide that starts on the button, inside a screen-wide swipe (the Chat
   // list's), is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const press = useGuardedBySwipe(onPress) ?? undefined;
-  const shape =
-    step === "bar"
-      ? styles.iconBar
-      : step === "small"
-        ? styles.iconSmall
-        : styles.icon;
+  const shape = step === "small" ? styles.iconSmall : styles.icon;
   const tint = disabled
     ? color.textOff
     : tone === "on"
@@ -359,11 +353,7 @@ export function IconButton({
           (surface === "filled" ? styles.iconFilledHeld : styles.iconHeld),
       ]}
     >
-      <Symbol
-        name={symbol}
-        size={step === "bar" ? "large" : "regular"}
-        tint={tint}
-      />
+      <Symbol name={symbol} tint={tint} />
     </Pressable>
   );
   return surface === "glass" ? <Glass style={shape}>{face}</Glass> : face;
@@ -407,11 +397,6 @@ const styles = StyleSheet.create({
     width: size.controlSmall,
     height: size.controlSmall,
     borderRadius: radius.button,
-  },
-  iconBar: {
-    width: size.floatingBar,
-    height: size.floatingBar,
-    borderRadius: radius.full,
   },
   iconCentre: { alignItems: "center", justifyContent: "center" },
   iconHeld: { backgroundColor: color.fillActive },

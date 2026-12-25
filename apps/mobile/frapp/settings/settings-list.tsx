@@ -67,7 +67,7 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
  * Opens a setting from the new tree: its page here once that page is built
  * (`isSettingsPageBuilt`, 3F2 #7444 onward), else where it lives today, lit
  * at it (`openSetting`). The lists' search and the
- * Search screen's Settings group all open a setting here.
+ * bar's Settings results all open a setting here.
  */
 export function openNewSetting(
   router: ReturnType<typeof useRouter>,

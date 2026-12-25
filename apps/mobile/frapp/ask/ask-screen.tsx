@@ -3,6 +3,7 @@ import {
   isValidElement,
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -188,12 +189,6 @@ function AskThread({ threadKey }: { threadKey: string }) {
   // composer's does: iOS can put the question back after the clear.
   const { markSent, isStaleEcho } = useClearedOnSend(field, draft, "ask");
   const blank = title === null;
-  // Only a new thread opens to be typed in: one with an answer in it opens
-  // to be read, with no keyboard over it.
-  const opensBlank = useRef(blank);
-  useEffect(() => {
-    if (opensBlank.current) field.current?.focus();
-  }, []);
 
   // A source the new tree has a screen for opens it by the shell's own
   // navigation, so a tab (Calendar) is gone down to, never pushed over Ask.
@@ -278,6 +273,17 @@ function AskThread({ threadKey }: { threadKey: string }) {
     attach.sent();
     void ask(suggestion.text, sending);
   }
+
+  // A question asked in the bar (#9140) is asked here as this opens. Only a
+  // new thread opens to be typed in: one with an answer in it opens to be
+  // read, with no keyboard over it.
+  const opened = useEffectEvent(() => {
+    const first = thread.takeQuestion();
+    if (first)
+      void ask(first.words, { ...options(), suggested: first.suggested });
+    else if (blank) field.current?.focus();
+  });
+  useEffect(() => opened(), []);
 
   const foot = (
     // Clear of the home bar, or a gap over the keyboard, following it frame

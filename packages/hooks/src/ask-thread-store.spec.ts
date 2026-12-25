@@ -102,6 +102,23 @@ describe("a blank thread", () => {
     expect(store.start({ words: "  " })).toBe(second);
   });
 
+  it("started with a question hands it to its screen once, and never to its field", () => {
+    const store = createAskThreadStore();
+    const first = store.start();
+    const asked = store.start({
+      question: { words: "Who owes dues?", suggested: false },
+    });
+    // Never the blank one, whose screen may be open already.
+    expect(asked).not.toBe(first);
+    expect(store.draft(asked)).toBe("");
+    expect(store.takeQuestion(asked)).toEqual({
+      words: "Who owes dues?",
+      suggested: false,
+    });
+    expect(store.takeQuestion(asked)).toBeNull();
+    expect(store.takeQuestion("nothing-here")).toBeNull();
+  });
+
   // Search looks across the chapter, so the page's record isn't the question's.
   it("says it came from Search while Search's words are in it, and after they are asked", () => {
     const store = createAskThreadStore();

@@ -416,11 +416,18 @@ export const SHAPE_WORDS = {
 } as const;
 
 /**
- * The phone's plus sheet (R10Phones, "The plus"): the line that starts a
- * thread with Frapp Intelligence, above the things a member starts most.
+ * The phone's one bar (#9140): the line that opens it, and what it holds
+ * open. The first of each pair is for a member with Frapp Intelligence.
  */
-export const PLUS_SHEET_WORDS = {
-  title: SHELL_WORDS.new,
+export const BAR_WORDS = {
+  ask: `Ask ${ASK_COPY.name}`,
+  /** Where the whole of it doesn't fit. */
+  askShort: "Ask",
+  search: SHELL_WORDS.search,
+  askOrSearch: "Ask or search",
+  threads: "Threads",
+  goTo: "Go to",
+  start: "Start",
 } as const;
 
 /** The chapter's page on the phone, for a screen reader: "Northfield, the chapter's page". */

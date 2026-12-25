@@ -58,7 +58,7 @@ describe("click to content covers the new phone (#7604)", () => {
   it("the shell and the screens before it are timed", () => {
     expect(
       readFileSync(join(FRAPP, "shell", "frapp-shell.tsx"), "utf8"),
-    ).toMatch(/<MoveTiming>\{children\}<\/MoveTiming>/);
+    ).toMatch(/<MoveTiming>\s*<BarHost[^{]*\{.*\}>\{children\}<\/BarHost>/);
     expect(
       readFileSync(join(FRAPP, "start", "start-layout.tsx"), "utf8"),
     ).toMatch(/<MoveTiming>\s*<Routes\b/);

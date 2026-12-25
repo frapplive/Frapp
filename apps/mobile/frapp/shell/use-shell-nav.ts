@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { isTabPath } from "./places";
 
@@ -14,15 +14,30 @@ import { isTabPath } from "./places";
  * released when the screen has focus again.
  */
 export function useShellNav(): (path: string) => void {
+  const { open, release } = useLatchedNav();
+  useFocusEffect(release);
+  return open;
+}
+
+/**
+ * The same for the bar, which is over every screen and in none of them: its
+ * latch is released when it is back (`shown`).
+ */
+export function useBarNav(shown: boolean): (path: string) => void {
+  const { open, release } = useLatchedNav();
+  useEffect(() => {
+    if (shown) release();
+  }, [shown, release]);
+  return open;
+}
+
+function useLatchedNav() {
   const router = useRouter();
   const pushed = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      pushed.current = false;
-      return undefined;
-    }, []),
-  );
-  return useCallback(
+  const release = useCallback(() => {
+    pushed.current = false;
+  }, []);
+  const open = useCallback(
     (path: string) => {
       if (isTabPath(path)) {
         router.dismissTo(path);
@@ -34,4 +49,5 @@ export function useShellNav(): (path: string) => void {
     },
     [router],
   );
+  return { open, release };
 }

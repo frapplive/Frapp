@@ -69,7 +69,7 @@ So the phone has two heights, controls side by side share one, and every control
   A chip that toggles, and a picked chip, is a control and is 32; a chip that only states something stays `chip` 26.
   The phone's 36 and 26 control sizes are gone, since four heights let any row of three components draw three.
   Web keeps its desktop scale: a control is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
-  The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by either scale.
+  The composer (48) and the controls in the phone's bar (46) are sized by what they sit in, not by either scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
   On web a field and a search box are 44, or 36 in a dialog or beside a list's buttons, and a field in a create form's row is 32, the height of the pills in the rows around it; a picker's pill is 32, 36 beside a `base` button or field, or 26 in a dense row.
   **Controls side by side are one height.**
@@ -97,9 +97,9 @@ So the phone has two heights, controls side by side share one, and every control
 
 Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315), with [§ Edges and heights](#edges-and-heights); Revolut Business's Team screen, which draws every control as one grey pill, was the comparable).
 
-- **The white fill** is the screen's one main action (`main-button`, § Button).
+- **The white fill** is the screen's one main action (`main-button`, § Button). In the phone's bar that button is filled with the chapter's colour instead (§ Bar).
 - **The grey fill** is every other control: a quiet button, a picker's pill, the search box, a text field and a number field, a segmented control's track, a chip that toggles and a picked chip. It is `fillControl` (white at 9%), `fillControlPressed` while pressed or open and, on web, `fillControlHover` under the pointer. It has no outline at rest: a focus or an error draws the edge, which is always there and `clear`, so drawing one moves nothing. A field doesn't change under the pointer, because an empty one's faint words clear 4.5:1 only on the resting fill. A quiet button held back (greyed or pending) keeps the fill with faint words.
-- **Glass** is chrome (§ Glass). Among controls it is only the round buttons of a phone screen's header (its way back, close and "...") and the tab bar.
+- **Glass** is chrome (§ Glass). Among controls it is only the round buttons of a phone screen's header (its way back, close and "...").
 
 A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
 A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
@@ -139,7 +139,7 @@ Its narrow width is the page beside chat.
 
 ### Glass
 
-Chrome only: the sidebar, bars, headers, the phone's tab bar, and the phone's composer box.
+Chrome only: the sidebar, headers, the phone's bars, and the phone's composer box.
 Never under something that is read, and never inside content: what is read over the composer (a status line) sits on a solid card above its glass.
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
@@ -199,7 +199,7 @@ On web, `IconLink` is the same control as a link, for a symbol that saves a file
 
 The one create control: the main button, worded "New" and the thing.
 Every page that creates something uses it, so no two pages word or draw creating differently.
-On the phone it is a `NewButton` or a plus in the header, or the tab bar's plus.
+On the phone it is the bar's own button on the four tabs (§ Bar), and a `NewButton` or a plus in the header of a pushed screen.
 
 ### FilterButton
 
@@ -642,7 +642,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 ### Screen
 
 The frame of one phone screen: its header, its content, and the bar at its foot.
-Content never sits under the notch, the home indicator or the tab bar.
+Content never sits under the notch, the home indicator or the bar.
 A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
@@ -659,14 +659,26 @@ A conversation's header (a channel, a direct conversation, a thread, New message
 _Changed 2026-12-14 (Paul's device test of #7834 and his pick "one round ··· on the right"): until then the header was one glass capsule holding every button (R6Phones' `.vtop`), with no blur under it, and Search was its own button._
 _Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence's header has the two-button pill instead of More._
 
-### GlassTabBar
+### Bar
 
-The four tabs and the plus, on glass at the foot of the screen.
-Every tab keeps its word under its symbol, and Profile shows your own face over its word.
-The current tab sits on a lens of the solid held grey that fills its slot, an even margin inside the bar, so the chapter's colour on it keeps AA whatever the glass is over, and its symbol and word take the chapter's colour; nothing else on the bar does (Paul's picks of 2026-12-03, [#6707](https://github.com/frapplive/Frapp/issues/6707)).
-The plus is its own glass circle beside the bar.
-Web's sidebar marks its current place the same way: the row on the same lens, its symbol and word in the chapter's colour.
-It stays where it is from tab to tab.
+The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.com/frapplive/Frapp/issues/9140)): one piece of glass with the line to ask or find anything and the screen's own button, over the four places.
+
+- **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit. It is never cut.
+- **The screen's button** is the one thing most visits to that screen come to do (`Screen`'s `main`): New message on Chat and Messages, New event or New task on Calendar, Log hours on Profile, each only for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture.
+- **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
+
+Reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
+It stays where it is from tab to tab, and slides below the edge while a pushed screen is in front.
+It is one height at any text size: its words stop growing at 1.3 times.
+`BarHost` draws it once, over the whole stack; a screen only says what its button is.
+
+### BarPanel
+
+What the bar opens into: the bar itself grown upward, solid, its line now a field at the foot with the keyboard up.
+It stands as tall as what is in it, up to a little under the clock.
+With nothing typed its round button is an X; with words typed it becomes the arrow that asks, for someone who may.
+A tap outside, Android's back and a screen reader's escape close it too.
+What it holds is in [`surfaces.md`](../../product/surfaces.md#the-new-apps-shell-ui-cutover-behind-the-preview-switch).
 
 ### ActionBar
 
@@ -678,13 +690,13 @@ Its main action greys the way `Button` does until it can be done.
 
 ### Sheet
 
-For a pick, a short form, a thing's details, or the plus (`QuickActions`), over what is under it.
+For a pick, a short form or a thing's details, over what is under it.
 A sheet that holds a few sections stays a sheet; a profile or a settings page is a pushed screen (Paul, 2026-12-17, #8192: "more screens means more maintenance").
 It fits what is in it, up to 85% of the screen. `height="short"` stands it at 37%, where the keyboard would be, so the thing pressed stays in view above it (a message's press and hold, R6Phones; Paul, 2026-11-29: "if this could be shorter"); `height="tall"` stands it at 85% for a list that fills it (the emoji picker).
 
 `Sheet` draws the three parts every sheet shares, so no sheet lays them out by hand (#8192, the concept "Phone sheets: before and after"):
 
-- **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. On every sheet (form, pick and untitled), the grabber is an accessibility button labelled `Close` (`CONTROL_WORDS.close`) whose `activate` action closes the sheet, with no finger-tap handler so an accidental tap never dismisses it (Material's `BottomSheetDragHandleView` precedent; Paul, 2026-12-19: "The grabber should always allow close"). The title comes first and the way out sits after it, in the same place on every titled sheet. A sheet that isn't a form has a round glass X there: a pick saves as it is tapped, so there is nothing to finish (Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"; carried to every pick sheet on 2026-12-18 with the lift below). A form has a quiet `Cancel` there, a `LinkButton` in the chapter's colour, and its title takes a second line when it needs one, since a form's title often carries a name ("Mute Jordan Whitfield in #brotherhood"). A form that words its own way out beside its commit ("Not now" on the Frapp Intelligence sheet and the recording ask; "Keep it open" on Say no) passes `cancel={false}` and draws none: two ways of saying no on one sheet, one of which saves an answer, read as a choice nobody explained. So does a step inside a form that has its own way back (the invite's role list, Add photos' channel list): a Cancel beside it would read as leaving the step, and closes the whole sheet. A sheet headed by its own thing (a member, a file, the plus) passes `label` for a screen reader instead.
+- **The head**: the centred grabber and the `title`, in the one title style, with an optional `meta` line under it. A drag anywhere on the head pulls the sheet, and a drag that closes it lets it go from where the finger left it. On every sheet (form, pick and untitled), the grabber is an accessibility button labelled `Close` (`CONTROL_WORDS.close`) whose `activate` action closes the sheet, with no finger-tap handler so an accidental tap never dismisses it (Material's `BottomSheetDragHandleView` precedent; Paul, 2026-12-19: "The grabber should always allow close"). The title comes first and the way out sits after it, in the same place on every titled sheet. A sheet that isn't a form has a round glass X there: a pick saves as it is tapped, so there is nothing to finish (Paul, 2026-12-17: "Instead of done on info sheets, just show a glass x"; carried to every pick sheet on 2026-12-18 with the lift below). A form has a quiet `Cancel` there, a `LinkButton` in the chapter's colour, and its title takes a second line when it needs one, since a form's title often carries a name ("Mute Jordan Whitfield in #brotherhood"). A form that words its own way out beside its commit ("Not now" on the Frapp Intelligence sheet and the recording ask; "Keep it open" on Say no) passes `cancel={false}` and draws none: two ways of saying no on one sheet, one of which saves an answer, read as a choice nobody explained. So does a step inside a form that has its own way back (the invite's role list, Add photos' channel list): a Cancel beside it would read as leaving the step, and closes the whole sheet. A sheet headed by its own thing (a member, a file) passes `label` for a screen reader instead.
   _Changed 2026-12-19 (Paul, on #8343's head, which led a form with an outlined Cancel before its title: people read left to right, so they met Cancel before what the sheet is, in a button of a size no other head has; "a quiet chapter accent colored 'Cancel' would be way better", [#8347](https://github.com/frapplive/Frapp/issues/8347))._
   A step inside a sheet (Who can see, over Add to Documents' folders) passes `onStepBack`: a back arrow stands before the title and Android's back takes it, while every other way out still closes the sheet (#8555).
 - **The body**, which scrolls, at the sheet's one 14 pt edge: a field, a line of words, a `Group`, a `SectionHeader` and an `ErrorCard` all start under the title, the last three adding no inset of their own inside it. `edge="flush"` is for rows that reach the sheet's sides and carry the inset inside themselves (a menu's, a picker's, a grid). A long list that scrolls by itself is a `SheetList` in a sheet with `scrolls={false}`: it runs to the sheet's bottom edge and can open at a given row.

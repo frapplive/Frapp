@@ -23,7 +23,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
-import { useFloatingBarBottom, useFloatingBarRoom } from "./glass-tab-bar";
+import type { BarMain } from "./bar";
+import { useFloatingBarBottom, useFloatingBarRoom } from "./bar-foot";
+import { BarPlaceContext, BarTeller, useBarScroll } from "./bar-host";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Wash } from "./wash";
 
@@ -157,6 +159,8 @@ type ScreenProps = {
   header?: ReactNode;
   /** The screen's `ActionBar`, floating at its foot. */
   bar?: ReactNode;
+  /** On a tab's own screen: the button the bar holds for it (`BarHost`). */
+  main?: BarMain | null;
   /**
    * The header's buttons float over the content, which scrolls under them:
    * a record's page, whose title is its first line of content (R3Phones).
@@ -205,8 +209,8 @@ type ScreenProps = {
 /**
  * One phone screen in the new Frapp: the ground, Frapp's wash at the top,
  * the header inside the safe area, the content scrolling, and room at the
- * foot for whichever bar floats there (the tab bar or the screen's own
- * action bar).
+ * foot for whichever bar floats there (the phone's one bar on a tab's own
+ * screen, or the screen's own action bar).
  *
  * It is also where Android's glass gets something to blur: with
  * `ANDROID_GLASS_BLURS` on, the content is the blur's target, and the
@@ -216,6 +220,7 @@ type ScreenProps = {
 export function Screen({
   header,
   bar,
+  main = null,
   headerFloats = false,
   bleed = false,
   scrollRef,
@@ -228,7 +233,9 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const notice = useContext(ScreenNoticeContext);
-  const barRoom = useFloatingBarRoom();
+  const isPlace = useContext(BarPlaceContext) !== null;
+  const barRoom = useFloatingBarRoom(isPlace);
+  const barScroll = useBarScroll();
   const foot = useFloatingBarBottom();
   const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
@@ -242,8 +249,17 @@ export function Screen({
     at.current = { ...was, ...change };
     onScroll?.(at.current);
     kept.moved(was);
+    // A list that only grew hasn't been read down, and one bouncing off its
+    // end isn't being read back up.
+    if (barScroll && at.current.content === was.content) {
+      const { viewport, content } = at.current;
+      const last = Math.max(0, content - viewport);
+      const seen = (y: number) => Math.min(Math.max(0, y), last);
+      barScroll(seen(at.current.y), seen(at.current.y) - seen(was.y));
+    }
   };
-  const followed = onScroll !== undefined || keep !== undefined;
+  const followed =
+    onScroll !== undefined || keep !== undefined || barScroll !== null;
   const report = followed
     ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
         const { contentOffset, layoutMeasurement, contentSize } =
@@ -361,6 +377,7 @@ export function Screen({
           </BlurTarget>
           {headerFloats ? head : null}
           {bar}
+          <BarTeller main={main} />
         </View>
       </GlassBackdrop>
     </MainActionPlace>

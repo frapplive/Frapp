@@ -37,6 +37,8 @@ const state = vi.hoisted(() => ({
   readAgain: vi.fn<() => void>(),
   startThread: vi.fn<() => string>(),
   drafts: new Map<string, string>(),
+  /** What the bar asked before the thread had a screen (#9140). */
+  question: null as { words: string; suggested: boolean } | null,
   field: null as AskFieldStore | null,
   places: new Map<string, { top: number; atEnd: boolean }>(),
   rate: vi.fn<(rating: string) => void>(),
@@ -181,6 +183,11 @@ vi.mock("@repo/hooks", async () => ({
     readAgain: state.readAgain,
     draft: () => state.drafts.get(key) ?? "",
     keepDraft: (words: string) => state.drafts.set(key, words),
+    takeQuestion: () => {
+      const question = state.question;
+      state.question = null;
+      return question;
+    },
     field: state.field,
     place: () => state.places.get(key) ?? null,
     keepPlace: (place: { top: number; atEnd: boolean }) =>
@@ -311,6 +318,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.reading = "ready";
     state.startThread.mockReturnValue("new");
     state.drafts.clear();
+    state.question = null;
     state.field = createAskFieldStore();
     state.places.clear();
     state.permissions = ["ai:use", "events:create", "members:view"];
@@ -429,6 +437,19 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       "When is the next chapter meeting?",
       expect.objectContaining({ suggested: true, actions: false }),
     );
+  });
+
+  it("asks what the bar was asked as it opens, with no keyboard over the answer (#9140)", async () => {
+    state.question = { words: "Who owes dues?", suggested: false };
+    await draw();
+    expect(state.ask.mock.calls).toEqual([
+      ["Who owes dues?", expect.objectContaining({ suggested: false })],
+    ]);
+    expect(focus).not.toHaveBeenCalled();
+    // Once: opened again, it is a thread like any other.
+    unmount();
+    await draw();
+    expect(state.ask).toHaveBeenCalledTimes(1);
   });
 
   it("asks with actions, and says Frapp can do things, for a member who may act (3E7)", async () => {

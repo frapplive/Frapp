@@ -1,50 +1,31 @@
-import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   RESOURCES_WORDS,
   settingEntryById,
-  useAskThreads,
   useCurrentUser,
-  useFind,
   type FindKind,
   type FindResult,
+  type useFind,
 } from "@repo/hooks";
-import {
-  SEARCH_WORDS,
-  SHELL_WORDS,
-  askAboutLabel,
-  newCountLabel,
-  searchPlaceholder,
-} from "@repo/validation";
-import { useAuthSession } from "@/lib/auth-session";
-import { readRecentChannels } from "@/lib/chat/last-channel";
-import { useMayAsk } from "../ask/ask-access";
-import { WithMark } from "../ask/wordmark";
+import { SEARCH_WORDS, newCountLabel } from "@repo/validation";
 import { openNewSetting } from "../settings/settings-list";
-import { color, size, space, text, timing } from "@repo/theme/phone";
+import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
-import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
-import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { asRoute } from "@/lib/href";
 import {
   PLACE_PATHS,
   TABS,
-  askThreadPath,
   channelPath,
   eventPath,
-  isTabPath,
   personPath,
   resourceFilePath,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
-import { useShellNav } from "./use-shell-nav";
 
 /** Each kind's symbol, on its rows. */
 const KIND_SYMBOLS: Record<FindKind["group"], SymbolName> = {
@@ -61,58 +42,34 @@ function Lead({ symbol }: { symbol: SymbolName }) {
 }
 
 /**
- * Search (R10Phones, "Search" and "Search, typed"; R15Shell for nothing
- * found): its own screen, opened from Chat. It is never empty: before
- * anything is typed it lists the channels opened last and the ones with
- * something new. A letter or two narrows the channels; from three letters
- * the chapter is searched, and the chips narrow the results to one kind.
+ * What a search finds, in the bar's open panel (`shell-panel.tsx`): with
+ * nothing typed, the channels opened last and the ones with something new;
+ * after a letter or two the channels that match; from three letters the
+ * chapter, with chips that narrow it to one kind.
  *
  * What it finds, and when it is looking, empty or failed, is `useFind`, the
  * same as web's search. A result opens the channel, message, member, event,
- * setting or file itself (falling back to its tab when an id is absent).
- *
- * A miss repeats the word and says what was looked through, with no
- * advice. Someone who may use Frapp Intelligence is offered the question as
- * the last row, so a search always leads somewhere. The board's Cancel beside
- * the field is the back arrow every pushed screen draws.
+ * setting or file itself (falling back to its tab when an id is absent). A
+ * miss repeats the word and says what was looked through, with no advice.
  */
-export function SearchScreen() {
+export function FindResults({
+  find,
+  open,
+}: {
+  find: ReturnType<typeof useFind>;
+  /** Opens a path, by the shell's rule (`useShellNav`). */
+  open: (path: string) => void;
+}) {
   const router = useRouter();
-  const open = useShellNav();
-  const { chapter, access, council } = useShellAccess();
-  const askAccess = useMayAsk();
-  const { startThread } = useAskThreads();
-  const { chapterId } = useAuthSession();
+  const { council } = useShellAccess();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
-  const [recentIds, setRecentIds] = useState<string[]>([]);
-  useEffect(() => {
-    if (!userId) return;
-    let live = true;
-    void readRecentChannels(userId, chapterId).then((ids) => {
-      if (live) setRecentIds(ids);
-    });
-    return () => {
-      live = false;
-    };
-  }, [userId, chapterId]);
-  const find = useFind({
-    app: "phone",
-    access,
-    recentIds,
-    debounceMs: timing.searchDebounce,
-  });
-
-  // A result opens its screen over the tabs with replace (a tab fallback is
-  // reached by going down to them), so search is not left in the stack under
-  // what it found.
-  const openChannel = (channelId: string | null, messageId?: string | null) => {
-    if (channelId) {
-      router.replace(asRoute(channelPath(channelId, messageId ?? undefined)));
-    } else {
-      open(TABS.chat.path);
-    }
-  };
+  const openChannel = (channelId: string | null, messageId?: string | null) =>
+    open(
+      channelId
+        ? channelPath(channelId, messageId ?? undefined)
+        : TABS.chat.path,
+    );
   const openResult = (result: FindResult) => {
     const target = result.target;
     if (target.type === "setting") {
@@ -125,50 +82,23 @@ export function SearchScreen() {
     } else if (target.type === "message") {
       openChannel(target.channelId, target.messageId);
     } else if (target.type === "member") {
-      // The member's card over the Directory (`memberPath`), taking
-      // Search's place; yours is your Profile tab (#7546), gone down to
-      // instead.
-      const path = target.userId
-        ? personPath(target.userId, userId)
-        : PLACE_PATHS.directory;
-      if (isTabPath(path)) open(path);
-      else router.replace(asRoute(path));
+      // The member's card over the Directory; yours is your Profile tab
+      // (#7546).
+      open(
+        target.userId
+          ? personPath(target.userId, userId)
+          : PLACE_PATHS.directory,
+      );
     } else if (target.type === "event") {
-      if (target.eventId) router.replace(asRoute(eventPath(target.eventId)));
-      else open(PLACE_PATHS.calendar);
+      open(target.eventId ? eventPath(target.eventId) : PLACE_PATHS.calendar);
     } else if (target.type === "document") {
-      router.replace(asRoute(resourceFilePath(target.documentId)));
+      open(resourceFilePath(target.documentId));
     }
   };
 
-  // The same door the Ask page opens by (#7427): the server has AI, the
-  // chapter has it on and the member may use it. A council has none yet.
-  const mayAsk = askAccess === "yes";
-  const askAbout = () => {
-    // The words go into the new thread's field.
-    router.replace(askThreadPath(startThread({ words: find.letters })));
-  };
-
   return (
-    <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_WORDS.chat}
-          thing={SHELL_WORDS.search}
-          field={
-            <SearchField
-              autoFocus
-              onWash
-              value={find.typed}
-              onChange={find.setTyped}
-              placeholder={searchPlaceholder(chapter?.name)}
-            />
-          }
-        />
-      }
-    >
-      {find.kinds.length > 1 ? (
+    <View>
+      {!find.idle && find.kinds.length > 1 ? (
         <View style={styles.chips}>
           <Chip
             label={SEARCH_WORDS.all}
@@ -286,22 +216,6 @@ export function SearchScreen() {
             {SEARCH_WORDS.searching}
           </Text>
         ) : null}
-        {mayAsk && !find.idle ? (
-          <Group>
-            <Row
-              size="base"
-              title={askAboutLabel(find.letters)}
-              titleMark={
-                <WithMark words={askAboutLabel(find.letters)} size="title" />
-              }
-              track="Ask about a search"
-              trailing={
-                <Symbol name="open" size="small" tint={color.textFaint} />
-              }
-              onOpen={askAbout}
-            />
-          </Group>
-        ) : null}
         {find.lookedIn !== null ? (
           <NothingFound
             query={find.letters}
@@ -309,7 +223,7 @@ export function SearchScreen() {
           />
         ) : null}
       </View>
-    </Screen>
+    </View>
   );
 }
 
@@ -318,7 +232,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: space[2],
-    paddingHorizontal: size.screenInset,
     paddingBottom: space[3],
   },
   groups: { gap: space[4] },

@@ -21,7 +21,8 @@ import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
 import { Glass, type GlassMode } from "../ui/glass";
-import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
+import { Bar, type BarPlace } from "../ui/bar";
+import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
@@ -31,7 +32,7 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
-import { type QuickAction, QuickActions, Sheet } from "../ui/sheet";
+import { Sheet } from "../ui/sheet";
 import {
   EmptyLine,
   ErrorCard,
@@ -46,7 +47,6 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { PHONE_WORDS } from "../ui/words";
 import {
   Line,
   Note,
@@ -65,7 +65,7 @@ const GLASS_MODES: readonly {
 }[] = [
   { mode: "system", label: "System", where: "iPhone on iOS 26" },
   { mode: "blur", label: "Blur", where: "Older iPhone, Android 12 chrome" },
-  { mode: "tinted", label: "Near solid", where: "Older Android, the tab bar" },
+  { mode: "tinted", label: "Near solid", where: "Older Android, the bar" },
   { mode: "solid", label: "Solid", where: "Reduce Transparency" },
 ];
 
@@ -1200,7 +1200,7 @@ export function Forms({ say }: { say: Say }) {
   );
 }
 
-const TABS: readonly Tab[] = [
+const PLACES: readonly BarPlace[] = [
   { key: "chat", label: "Chat", symbol: "chat" },
   { key: "calendar", label: "Calendar", symbol: "calendar" },
   { key: "messages", label: "Messages", symbol: "messages" },
@@ -1212,13 +1212,14 @@ const TABS: readonly Tab[] = [
   },
 ];
 
-/** Headers, the menu, the sheet, the dialog, the toast and the tab bar. */
+/** Headers, the menu, the sheet, the dialog, the toast and the bar. */
 export function Layers({ say }: { say: Say }) {
   const [tab, setTab] = useState("chat");
-  const [plus, setPlus] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [asking, setAsking] = useState(false);
   const [headerSearch, setHeaderSearch] = useState("");
-  const stage = useFloatingBarRoom();
+  const stage = useFloatingBarRoom(true);
   const messageMenu: MenuEntry[] = [
     { label: "Reply", icon: "reply", onSelect: () => say("Reply") },
     { label: "Copy text", icon: "copy", onSelect: () => say("Copy text") },
@@ -1255,25 +1256,6 @@ export function Layers({ say }: { say: Say }) {
     "separator",
     { label: "Report", icon: "report", onSelect: () => say("Report") },
   ];
-  const quick: QuickAction[] = (
-    [
-      ["event", "New event", "event"],
-      ["task", "New task", "task"],
-      ["message", "New message", "message"],
-      ["hours", "Log hours", "hours"],
-      ["upload", "Upload", "upload"],
-      ["minutes", "New minutes", "minutes"],
-    ] as const
-  ).map(([key, label, symbol]) => ({
-    key,
-    label,
-    track: "gallery-sections: label",
-    symbol,
-    onPress: () => {
-      setPlus(false);
-      say(label);
-    },
-  }));
   const file = (
     <View style={styles.fileHead}>
       <Face
@@ -1395,7 +1377,7 @@ export function Layers({ say }: { say: Say }) {
 
       <Section title="Sheet, dialog and toast">
         <Line>
-          <Button label="Open the plus sheet" onPress={() => setPlus(true)} />
+          <Button label="Open a sheet" onPress={() => setSheet(true)} />
           <Button label="Ask a question" onPress={() => setAsking(true)} />
           <Button
             label="Delete a file"
@@ -1416,24 +1398,41 @@ export function Layers({ say }: { say: Say }) {
         </Line>
       </Section>
 
-      <Section title="Tab bar">
+      <Section title="The bar">
+        <Line>
+          <Button
+            label="Fold the bar"
+            onPress={() => setFolded((before) => !before)}
+          />
+        </Line>
         <View style={[styles.stage, { height: stage }]}>
-          <GlassTabBar
-            tabs={TABS}
+          <Bar
+            line={{
+              full: <Text style={styles.cellMeta}>Ask Frapp Intelligence</Text>,
+              short: <Text style={styles.cellMeta}>Ask</Text>,
+              label: "Ask or search",
+              onPress: () => say("Ask or search"),
+            }}
+            main={{
+              label: "New event",
+              symbol: "addToCalendar",
+              onPress: () => say("New event"),
+            }}
+            places={PLACES}
             current={tab}
-            onTab={setTab}
-            onPlus={() => setPlus(true)}
+            onPlace={setTab}
+            folded={folded}
+            onUnfold={() => setFolded(false)}
           />
         </View>
       </Section>
 
       <Sheet
-        open={plus}
-        onClose={() => setPlus(false)}
-        label={PHONE_WORDS.plus}
-        edge="flush"
+        open={sheet}
+        onClose={() => setSheet(false)}
+        title="How to Order Letters"
       >
-        <QuickActions actions={quick} />
+        {file}
       </Sheet>
       <Dialog
         open={asking}

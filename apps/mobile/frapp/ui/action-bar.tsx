@@ -8,7 +8,7 @@ import {
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { Glass } from "./glass";
-import { useFloatingBarBottom } from "./glass-tab-bar";
+import { useFloatingBarBottom } from "./bar-foot";
 import type { SymbolName } from "./symbol";
 
 /** A commit: the one main action of a screen, or of a sheet's foot. */
@@ -39,7 +39,7 @@ type ActionBarProps = {
  * The phone's floating glass action bar: where a screen's commit lives
  * (R3Phones). One labelled main button with its options right beside it,
  * never a full-width button at the foot of the page (Paul,
- * 2026-11-20). It sits where the tab bar sits, on a screen that has none.
+ * 2026-11-20). It sits where the bar sits, on a screen that has none.
  *
  * The glass hugs what it holds and sits in the middle, every control close
  * together, as the task bar Paul liked did (Paul, 2026-12-14, #7947): a
