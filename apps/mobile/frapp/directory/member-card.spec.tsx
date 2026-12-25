@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   unblock: vi.fn(),
   toast: vi.fn(),
   permissions: [] as string[],
+  /** The leaderboard read failed. */
+  standingsFailed: false,
   memberPoints: undefined as unknown,
   updateRoles: vi.fn(),
   give: vi.fn(),
@@ -170,14 +172,16 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
     totalOf: () => 212,
     rankOf: () => (metric ? 3 : null),
     tiedOf: () => 1,
+    onBoard: () => true,
+    size: 47,
     figure: (total: number) => `${total}`,
     isLoading: false,
-    isError: false,
+    isError: state.standingsFailed,
     refetch: vi.fn(),
   }),
 }));
 
-import { Linking } from "react-native";
+import { BackHandler, Linking } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
@@ -220,6 +224,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     can: { invite: false, giveRole: false, seesPhoneReach: false },
     modules: { points: true, service: true },
     roles: ROLES,
+    includes: () => true,
     givableRoles: ROLES,
     givableRolesFor: () => ROLES,
     takeableRolesFor: () => ROLES,
@@ -313,6 +318,7 @@ const press = async (label: string | RegExp) => {
 };
 
 beforeEach(() => {
+  state.standingsFailed = false;
   vi.clearAllMocks();
   state.dir = directory();
   state.profile = { ...COLE };
@@ -459,6 +465,7 @@ describe("a member's card on the phone", () => {
       current_company: "Halden Partners",
       current_city: "Chicago",
     };
+    state.dir = directory({ includes: () => false });
     await draw();
     await press(/^Email, /);
     expect(menuRows()).toEqual([WORDS.email, MEMBER_CONTACT_COPY.copyEmail]);
@@ -886,6 +893,19 @@ describe("a member's card on the phone", () => {
       expect(text()).toContain("Adjust");
     });
 
+    it("shows none of it on a member points leave out, who is no alumnus", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      state.dir = directory({
+        includes: (area: string) => area !== "points",
+      });
+      await draw();
+      expect(text()).toContain("Recruitment Chair");
+      expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
+      await press(/^More for/);
+      expect(menuRows().some((row) => row.startsWith("Adjust"))).toBe(false);
+    });
+
     it("comes back from the history to the card", async () => {
       state.permissions = ["points:view_all"];
       state.memberPoints = LEDGER;
@@ -894,6 +914,28 @@ describe("a member's card on the phone", () => {
       await press(CONTROL_WORDS.back);
       expect(text()).not.toContain("Ran the philanthropy table");
       expect(labels()).toContain(WORDS.message);
+    });
+
+    it("steps back from the history on Android's back, then closes (#8216)", async () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      const listen = vi.spyOn(BackHandler, "addEventListener");
+      await draw();
+      const back = listen.mock.calls.at(-1)![1] as () => boolean;
+      await press(/^Points, /);
+      await act(async () => void back());
+      expect(text()).not.toContain("Ran the philanthropy table");
+      expect(labels()).toContain(WORDS.message);
+      listen.mockRestore();
+    });
+
+    it("opens the history when the leaderboard can't be read (#8216)", async () => {
+      state.standingsFailed = true;
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      await draw();
+      await press("Points, History");
+      expect(text()).toContain("Ran the philanthropy table");
     });
 
     it("gives anyone else no way into a ledger", async () => {

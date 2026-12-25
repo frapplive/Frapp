@@ -11,9 +11,9 @@ import { CustomThrottlerGuard } from '../guards/custom-throttler.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { BackworkFillController } from './backwork-fill.controller';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 
@@ -57,7 +57,7 @@ describe('POST /v1/backwork/drafts/:id/fill throttling', () => {
       .compile();
     app = moduleRef.createNestApplication({ logger: false });
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

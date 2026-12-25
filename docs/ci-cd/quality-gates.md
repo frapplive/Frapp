@@ -31,7 +31,7 @@ Before you add or change a required check:
 - A job that a required job `needs:` must be required too, or its failure skips the required one, which then passes.
 - Its workflow has to run on `merge_group`, or the queue waits forever.
 - A file a gated job reads from outside its own folders goes in that job's list in the `changes` job (`web_reads`, `api_reads`, `mobile_reads`, `landing_reads`, `docs_reads`). Without it, a change to that file skips the job. `app-filter-coverage.test.mjs` fails and names the file when an app's job runs, imports or reads one that no list has. It reads paths from the source, so it can't see one put together from variables.
-- What no app's jobs read (docs, `.github/`, the console, CI's own scripts, What's new text) is the `app` list in the same job, and each area's list starts from it. Add a folder there only when nothing in the apps uses it, and prove that by running the suites under `strace -f -e trace=openat`: the first try missed three files that way (#8814). A spec that needs What's new notes writes its own, so a new note can't break it (#8814).
+- What no app's jobs read (docs, `.github/`, CI's own scripts, What's new text) is the `app` list in the same job, and each area's list starts from it. Add a folder there only when nothing in the apps uses it, and prove that by running the suites under `strace -f -e trace=openat`: the first try missed three files that way (#8814). A spec that needs What's new notes writes its own, so a new note can't break it (#8814).
 - A change that touches only `docs/`, `spec/` or `help/` skips every suite except `ci-scripts-tests`, which holds the checks that read docs.
 - A push to `main` that the queue already tested skips the suites too, so read the queue run's results, not the skips. Re-running that push run tests in full.
 
@@ -52,7 +52,7 @@ To run it, start the API on the demo seed (CI uses `scripts/ci/demo-stack.sh`) a
 
 ```bash
 PLAYWRIGHT_BASE_URL=http://localhost:3000 APP_WALK=1 npx playwright test app-walk
-PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width holds-still
+PLAYWRIGHT_BASE_URL=http://localhost:3000 FLOOR_SIGN_IN=1 npx playwright test responsive-floor document-fit nav-fit composer-width menu-floor holds-still
 ```
 
 `holds-still` opens twelve pages with their API reads landing apart and fails when something already drawn moves (#7607). It names what moved. To fix it, hold the place of what landed above.
@@ -118,6 +118,8 @@ Install the pinned binary first: `bash scripts/install-oasdiff.sh`.
 
 - `npm run check:api-breaking:shipped` compares with every build in `apps/mobile/store/shipped-builds.json`, with the release stable runs and with the one Roll back would put it on (`stable/v*` tags), and blocks. An installed phone app keeps the calls it was built with, and stable's web app keeps them until the next Promote. A waiver goes in `apps/mobile/store/api-breaking-ignore.txt`, by the rules in [the store README](../../apps/mobile/store/README.md#shipped-builds-and-the-api-contract).
 - `npm run check:api-breaking -- --base origin/main` compares with the pull request's base, and only reports.
+
+The first can't see a route that goes before stable has a release that calls it. So Promote and Roll back make the same comparison for the release they would give out, with the live API and with `main` (`scripts/ci/plan-release-move.mjs`). Promote stops on a break; Roll back only says so. No waiver counts there, because each was written after looking at other builds.
 
 If you call `oasdiff breaking` yourself, pass `--fail-on ERR`. Without it, it exits 0 on a break.
 

@@ -19,10 +19,8 @@ import { bodyParserErrorMiddleware } from './interface/middleware/body-parser-er
 import { requestIdMiddleware } from './interface/middleware/request-id.middleware';
 import { requestReadsMiddleware } from './interface/middleware/request-reads.middleware';
 import { requestTripsMiddleware } from './interface/middleware/request-trips.middleware';
-import { ChecksDoneInterceptor } from './interface/interceptors/checks-done.interceptor';
 import { RequestReadsInterceptor } from './interface/interceptors/request-reads.interceptor';
 import { VALIDATION_PIPE_OPTIONS } from './interface/pipes/validation-pipe.options';
-import { LoggingInterceptor } from './interface/interceptors/logging.interceptor';
 import { RequestContextLogger } from './infrastructure/observability/request-context-logger';
 import { runsOnCloudRun } from './config/runtime-platform';
 
@@ -68,8 +66,10 @@ import { runsOnCloudRun } from './config/runtime-platform';
  *   `frapp-internal/services/api-address.mdx` measured exactly that on
  *   2026-11-17: a request with no `X-Forwarded-For` logged `xffCount` 2 and
  *   one with a single forged entry logged 3, so the balancer appends two
- *   entries and the forged one stays untrusted. That page's probe re-checks
- *   it. A count that is one too high is not harmless: production once ran
+ *   entries and the forged one stays untrusted. To measure again,
+ *   call a member's route without signing in and read `xffCount` on its
+ *   `security_event`; a chain shorter than the count reports itself
+ *   (`proxy-chain-tripwire`). A count that is one too high is not harmless: production once ran
  *   with another host's figure (#2972), which left one entry of its chain
  *   client-supplied, so a single forged `X-Forwarded-For` value set `req.ip`
  *   and with it the caller's own rate-limit bucket.
@@ -191,9 +191,8 @@ export function configureApp(
 ): void {
   // First of all, so every request is counted and timed from its start:
   // its Supabase calls (the guards' with the handler's: database, Auth and
-  // Storage apart, on the request's span, #7606), and for the speed recorder
-  // (#7512) the CORS preflights and refusals the middleware below answers
-  // itself, as Cloud Run counts them.
+  // Storage apart, on the request's span, #7606), and a refusal the middleware
+  // below answers itself has its row too.
   app.use(requestTripsMiddleware);
 
   // Before Helmet, matching the previous main.ts order: CORS preflight
@@ -263,12 +262,7 @@ export function configureApp(
   // 500 or the parser's own text (#4404).
   app.use(bodyParserErrorMiddleware);
 
-  app.useGlobalInterceptors(
-    // First: it marks where the checks end for the speed recorder (#7512).
-    new ChecksDoneInterceptor(),
-    new LoggingInterceptor(),
-    new RequestReadsInterceptor(app.get(Reflector)),
-  );
+  app.useGlobalInterceptors(new RequestReadsInterceptor(app.get(Reflector)));
 
   app.useGlobalFilters(new AllExceptionsFilter());
 

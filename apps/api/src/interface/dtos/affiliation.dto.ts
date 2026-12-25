@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsUUID } from 'class-validator';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { IsEmail, IsIn, IsUUID, MaxLength } from 'class-validator';
 import {
   COUNCIL_LINK_DECISIONS,
   COUNCIL_LINK_SIDES,
@@ -7,6 +7,7 @@ import {
   COUNCIL_TYPES,
   SCHOOL_LINK_DECISIONS,
   SCHOOL_LINK_STATUSES,
+  type CouncilAsker,
   type CouncilLinkDecision,
   type SchoolLinkDecision,
 } from '@repo/validation';
@@ -43,6 +44,24 @@ export class InviteChapterDto {
   @ApiProperty({ format: 'uuid', description: 'The chapter to invite.' })
   @IsUUID()
   chapter_id: string;
+}
+
+export class InviteDirectoryChapterDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: "The chapter's row in the chapter directory.",
+  })
+  @IsUUID()
+  directory_id: string;
+
+  @ApiProperty({
+    description: 'Somebody in the chapter. Whoever reads it sets it up.',
+    example: 'president@example.com',
+    maxLength: 320,
+  })
+  @IsEmail()
+  @MaxLength(320)
+  email: string;
 }
 
 export class DecideCouncilLinkDto {
@@ -90,6 +109,28 @@ export class SchoolLinkDecisionDto {
   status: (typeof SCHOOL_LINK_STATUSES)[number];
 }
 
+export class CouncilAskerDto implements CouncilAsker {
+  @ApiProperty({ example: 'Morgan Ellis' })
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'President',
+    description:
+      "What they're called in their chapter; null for none, or a council's invite.",
+  })
+  title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The school address they confirmed; null for a council's invite.",
+  })
+  school_email: string | null;
+}
+
 export class CouncilLinkDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
@@ -103,11 +144,22 @@ export class CouncilLinkDto {
   })
   proposed_by_side: (typeof COUNCIL_LINK_SIDES)[number];
 
-  @ApiProperty({ format: 'date-time' })
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When the other side was asked.',
+  })
   created_at: string;
 
   @ApiProperty({ format: 'date-time', nullable: true, type: String })
   decided_at: string | null;
+
+  @ApiProperty({
+    type: CouncilAskerDto,
+    nullable: true,
+    description:
+      'Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side.',
+  })
+  asked_by: CouncilAskerDto | null;
 }
 
 export class AffiliationCouncilSummaryDto {
@@ -125,6 +177,12 @@ export class AffiliationCouncilSummaryDto {
 
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   school_id: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the council would see who fills out the chapter’s interest form, its bids given and who joins.',
+  })
+  recruits: boolean;
 }
 
 export class ChapterCouncilDto {
@@ -190,7 +248,7 @@ export class CouncilChapterDto {
   @ApiProperty({
     type: ChapterListingDto,
     description:
-      "The chapter's public listing only: never its members or data (#4068 decision 11).",
+      "The chapter's public listing only: never its members or data.",
   })
   chapter: ChapterListingDto;
 }
@@ -204,4 +262,85 @@ export class InviteCandidateDto {
       "Whether the council's type is offered this chapter's archetype; offered chapters come first.",
   })
   offered: boolean;
+}
+
+export class DirectoryChapterDto extends OmitType(ChapterListingDto, ['id']) {
+  @ApiProperty({ format: 'uuid' })
+  directory_id: string;
+}
+
+export class CouncilChapterInviteDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ type: DirectoryChapterDto })
+  chapter: DirectoryChapterDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null once that person deleted their account.',
+  })
+  email: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'The chapter on Frapp, once somebody the invite did not go to set it up.',
+  })
+  chapter_id: string | null;
+}
+
+export class WaitingDirectoryRowDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  org_letters: string;
+
+  @ApiProperty({ example: 'Phi Gamma Delta' })
+  org_name: string;
+
+  @ApiProperty({ example: 'ifc' })
+  archetype: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  chapter_designation: string | null;
+
+  @ApiProperty({ example: 'Rensselaer Polytechnic Institute' })
+  university: string;
+
+  @ApiProperty()
+  university_short: string;
+
+  @ApiProperty({ type: Number, nullable: true })
+  founded_year: number | null;
+
+  @ApiProperty({ type: Object })
+  default_colors: Record<string, unknown>;
+
+  @ApiProperty({ type: String, nullable: true })
+  website: string | null;
+
+  @ApiProperty({ description: 'Always false here.' })
+  on_frapp: boolean;
+}
+
+export class WaitingCouncilInviteDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'RPI IFC' })
+  council_name: string;
+
+  @ApiProperty({
+    type: WaitingDirectoryRowDto,
+    description: 'The row, as `GET /v1/chapter-directory/search` answers it.',
+  })
+  chapter: WaitingDirectoryRowDto;
 }

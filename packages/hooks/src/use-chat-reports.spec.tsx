@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import {
@@ -7,12 +7,13 @@ import {
   removalOutcomeUnknown,
   useChatReportAttachments,
   useChatReports,
-  useInvalidateChatReports,
   useRemoveReportedMessage,
+  useReportQueueFollowsNotices,
   useResolveChatReport,
   type ReportedMessageTimeline,
 } from "./use-chat-reports";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+import { invalidateNotificationLists } from "./use-notifications";
 
 const CHAPTER = "chap-1";
 
@@ -225,48 +226,57 @@ describe("useResolveChatReport", () => {
   });
 });
 
-describe("useInvalidateChatReports", () => {
-  it("marks every slice of this chapter's queue stale, and no other chapter's", async () => {
+describe("useReportQueueFollowsNotices", () => {
+  const notice = (id: string, screen: string) => ({
+    id,
+    read_at: null,
+    data: { target: { screen } },
+  });
+
+  it("reads an open queue again for a new report's notice, and for nothing else (#9006)", async () => {
     const queryClient = createTestQueryClient();
-    queryClient.setQueryData(
-      chatReportKeys.list(CHAPTER, { status: "open" }),
-      [],
-    );
-    queryClient.setQueryData(
-      chatReportKeys.list(CHAPTER, { status: "actioned" }),
-      [],
-    );
+    const server = {
+      notices: [notice("n-1", "chat_reports")],
+      reports: 0,
+    };
+    const client = {
+      GET: vi.fn(async (path: string) => {
+        if (path === "/v1/notifications") return { data: server.notices };
+        server.reports += 1;
+        return { data: [] };
+      }),
+    };
     queryClient.setQueryData(
       chatReportKeys.list("chap-2", { status: "open" }),
       [],
     );
-    const { result } = renderHook(() => useInvalidateChatReports(), {
-      wrapper: createWrapper(queryClient, {}),
-    });
-
-    await result.current();
-
-    const stale = (key: readonly unknown[]) =>
-      queryClient.getQueryState(key)?.isInvalidated;
-    expect(stale(chatReportKeys.list(CHAPTER, { status: "open" }))).toBe(true);
-    expect(stale(chatReportKeys.list(CHAPTER, { status: "actioned" }))).toBe(
-      true,
+    renderHook(
+      () => {
+        useChatReports();
+        useReportQueueFollowsNotices();
+      },
+      { wrapper: createWrapper(queryClient, client) },
     );
-    expect(stale(chatReportKeys.list("chap-2", { status: "open" }))).toBe(
-      false,
-    );
-  });
+    const arrives = async (id: string, screen: string) => {
+      server.notices = [notice(id, screen), ...server.notices];
+      await act(() => invalidateNotificationLists(queryClient));
+    };
+    await waitFor(() => expect(server.reports).toBeGreaterThan(0));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    const before = server.reports;
 
-  it("does nothing without an active chapter", async () => {
-    const queryClient = createTestQueryClient();
-    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-    const { result } = renderHook(() => useInvalidateChatReports(), {
-      wrapper: createWrapper(queryClient, {}, null),
-    });
+    await arrives("n-2", "events");
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(server.reports).toBe(before);
 
-    await result.current();
-
-    expect(invalidate).not.toHaveBeenCalled();
+    await arrives("n-3", "chat_reports");
+    await waitFor(() => expect(server.reports).toBe(before + 1));
+    // Another chapter's queue is left alone.
+    expect(
+      queryClient.getQueryState(
+        chatReportKeys.list("chap-2", { status: "open" }),
+      )?.isInvalidated,
+    ).toBe(false);
   });
 });
 

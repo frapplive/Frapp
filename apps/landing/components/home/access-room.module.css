@@ -1,0 +1,184 @@
+.hallway {
+  --paint: #2a3a5c;
+  --floor: #17213a;
+  --lamp: radial-gradient(
+    60% 70% at 34% 62%,
+    rgba(112, 150, 214, 0.34),
+    transparent
+  );
+  --floor-height: 112px;
+  --room-foot: 112px;
+}
+.doors {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 clamp(20px, 2.4vw, 36px);
+  margin-top: clamp(44px, 4.6vw, 64px);
+}
+/* Each door's name and its four things sit on rows all the doors share. */
+.doors li {
+  position: relative;
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  row-gap: 16px;
+}
+.doors h3 {
+  align-self: end;
+  font-weight: 500;
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.door {
+  --light: #3f8c9a;
+  --inside: linear-gradient(170deg, #4a98a6, #2c7480);
+  position: relative;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: 8px;
+  margin: 0 -7px;
+  padding: 12px 12px 16px;
+  border: 7px solid #17213a;
+  border-bottom: 0;
+  border-radius: 33px 33px 0 0;
+  background: var(--inside) padding-box;
+  box-shadow:
+    -1.5px 0 #5d719c,
+    1.5px 0 #5d719c,
+    0 -1.5px #5d719c;
+}
+.doors li:nth-child(2) .door {
+  --light: #6a56c0;
+  --inside: linear-gradient(170deg, #6552b4, #3f3276);
+}
+.doors li:nth-child(3) .door {
+  --light: #b4664c;
+  --inside: linear-gradient(170deg, #ad614a, #713f33);
+}
+.doors li:nth-child(4) .door {
+  --light: transparent;
+  --inside: linear-gradient(#0e1420, #0e1420);
+}
+/* The light each door lets out onto the floor. */
+.door::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  right: -10px;
+  left: -10px;
+  height: 86px;
+  background: linear-gradient(var(--light), transparent);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 100%, 0 100%);
+  opacity: 0.75;
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .door::after {
+    opacity: 0;
+    transition: opacity 0.8s 0.5s;
+  }
+  [data-lit] .door::after {
+    opacity: 0.75;
+  }
+}
+
+.thing {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 66px;
+  padding: 10px 14px;
+  border-radius: 15px;
+  background: rgba(11, 10, 13, 0.42);
+}
+.thing > div {
+  min-width: 0;
+}
+.thing svg {
+  flex: none;
+  color: rgba(255, 255, 255, 0.78);
+}
+.thing b {
+  display: block;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.thing div > span {
+  display: block;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 14px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.locked {
+  background: rgba(5, 5, 7, 0.62);
+}
+.locked b,
+.locked svg,
+.locked div > span {
+  color: rgba(255, 255, 255, 0.62);
+  font-weight: 500;
+}
+
+/* A phone's hallway is two doors wide, with a floor under each pair. */
+@media (max-width: 899px) {
+  .hallway {
+    --floor-height: 44px;
+    --room-foot: 44px;
+  }
+  .doors {
+    grid-template-columns: 1fr 1fr;
+    gap: 30px 18px;
+    margin-top: 40px;
+  }
+  .doors h3 {
+    font-size: 16.5px;
+  }
+  .doors li:nth-child(-n + 2) {
+    margin-bottom: 34px;
+  }
+  .doors li:nth-child(-n + 2)::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: calc(-1 * var(--site-gutter));
+    left: calc(-1 * var(--site-gutter));
+    z-index: -1;
+    height: 34px;
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.2) 0 4px, transparent 4px), #17213a;
+  }
+  .door {
+    row-gap: 6px;
+    margin: 0 -5px;
+    padding: 8px 8px 11px;
+    border-width: 5px 5px 0;
+    border-radius: 25px 25px 0 0;
+  }
+  .door::after {
+    right: -9px;
+    left: -9px;
+    height: 34px;
+    clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%);
+  }
+  .thing {
+    gap: 8px;
+    min-height: 76px;
+    padding: 8px 10px;
+    border-radius: 13px;
+  }
+  .thing svg {
+    width: 16px;
+    height: 16px;
+  }
+  .thing b {
+    font-size: 14.5px;
+  }
+  .thing div > span {
+    font-size: 13px;
+    line-height: 1.3;
+  }
+}

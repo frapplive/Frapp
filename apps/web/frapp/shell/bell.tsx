@@ -6,6 +6,7 @@ import {
   notificationBadgeLook,
   notificationDestination,
   notificationNoticeGlyph,
+  notificationPromise,
   titleAroundName,
   type NotificationBadgeGlyph,
   type NotificationDestination,
@@ -20,13 +21,14 @@ import {
 } from "@repo/hooks/use-notification-list";
 import {
   NOTIFICATIONS_WORDS,
+  ONE_SHOT_ADDRESS_PARAMS,
   SUGGESTION_WORDS,
   eventWebHref,
   minutesWebHref,
   notificationsLabel,
   suggestionPath,
-  type ShellPlace,
 } from "@repo/validation";
+import { getRecorder } from "@repo/observability/identified-posthog";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { FrappFace } from "../suggestions/parts";
 import { cn } from "../ui/cn";
@@ -39,8 +41,10 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { countLabel, UnreadDot } from "./count";
+import { moveScreenFor } from "./move-screen";
 import {
   CHAT_PATH,
+  INVITED_PATH,
   PAGE_PATHS,
   PLACE_PATHS,
   bidVoteAddress,
@@ -71,6 +75,13 @@ const REPORT_QUEUE_PATH = oldSettingsWebPath({
   home: CHAT_REPORTS_HOME,
 });
 
+/** Chapter profile › School and council, where a council's link stands (#8916). */
+const SCHOOL_AND_COUNCIL_PATH = oldSettingsWebPath({
+  to: "page",
+  home: { page: "chapter-profile", view: "type" },
+});
+/** Recruitment in Settings, at the card channel (#8526). */
+const CARD_CHANNEL_PATH = `${settingsPagePath(settingsPageById("recruitment"))}?${ONE_SHOT_ADDRESS_PARAMS.setting}=card-channel`;
 const BILLING_PATH = settingsPagePath(settingsPageById("billing"));
 
 /** The page each of a notification's places opens on web. */
@@ -91,6 +102,10 @@ function destinationAddress(opens: NotificationDestination): string {
       return chatDeepLink(opens);
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "school-and-council":
+      return SCHOOL_AND_COUNCIL_PATH;
+    case "council-chapters":
+      return PAGE_PATHS.chapters;
     case "suggestion":
       return suggestionPath(opens.suggestionId);
     case "event":
@@ -107,12 +122,16 @@ function destinationAddress(opens: NotificationDestination): string {
       return CALENDAR_TASKS_PATH;
     case "member":
       return memberAddress(opens.userId);
+    case "invited":
+      return INVITED_PATH;
     case "profile":
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewWebPath();
     case "billing":
       return BILLING_PATH;
+    case "card-channel":
+      return CARD_CHANNEL_PATH;
     case "bid-vote":
       return bidVoteAddress(opens.voteId);
     case "prospect":
@@ -123,20 +142,101 @@ function destinationAddress(opens: NotificationDestination): string {
 }
 
 /**
- * Where a notification opens on web, or `null` for nowhere: the bell's rows,
- * and the desktop app's system notifications, which don't read the shell and
- * so leave out `places`.
+ * The screens that are what a notice opens, each with those under it
+ * (`moveScreenFor`'s names). Named by what the thing is and not read off
+ * {@link destinationAddress}: an address that leads elsewhere is what the
+ * recorder is there to tell.
  */
-export function entryAddress(
+function screensOf(opens: NotificationDestination): readonly string[] {
+  switch (opens.to) {
+    case "chat":
+      return ["chat/channel", "messages/channel"];
+    case "reports":
+      return ["settings/chapter/chat"];
+    case "school-and-council":
+      return ["settings/chapter/profile"];
+    case "council-chapters":
+      return ["chapters"];
+    case "suggestion":
+      return ["suggestions/suggestion"];
+    case "event":
+      return ["events/event"];
+    case "task":
+      return ["events/task"];
+    case "posting":
+      return ["events/view/posting", "events/view/whose/posting"];
+    case "minutes":
+      // Their event's page, their own, or a draft's editor.
+      return ["events/event", "events/meeting", "events/minutes"];
+    case "tasks":
+      return ["events/view"];
+    case "member":
+      return ["members/member"];
+    case "invited":
+      return ["members/tab"];
+    case "profile":
+      return ["profile/open"];
+    case "service-review":
+      return ["settings/chapter/points"];
+    case "billing":
+      return ["settings/chapter/billing"];
+    case "card-channel":
+      return ["settings/chapter/recruitment"];
+    case "bid-vote":
+      return ["rush/vote"];
+    case "prospect":
+      return ["rush/prospect"];
+    case "place":
+      return [PLACE_SCREEN[opens.place]];
+  }
+}
+
+const PLACE_SCREEN: Record<NotificationPlace, string> = {
+  chat: "chat",
+  messages: "messages",
+  directory: "members",
+  calendar: "events",
+  profile: "profile",
+  recruitment: "rush",
+};
+
+/** One press from another, for the recorder. */
+let presses = 0;
+
+/** Opens a pressed notification by `go`, and tells the recorder of it. */
+function openPressed(
+  row: Parameters<typeof notificationPromise>[0],
+  opens: NotificationDestination | null,
+  was: "behind" | "open",
+  go: (address: string) => void,
+): void {
+  presses += 1;
+  const press = getRecorder()?.notificationPressed(() => ({
+    id: String(presses),
+    was,
+    ...notificationPromise(row, opens, screensOf),
+  }));
+  const address = opens && destinationAddress(opens);
+  const to = address && new URL(address, window.location.href);
+  // One that is in front already draws no other screen.
+  if (to && placeOf(to) !== placeOf(window.location)) press?.went();
+  else press?.stayed();
+  if (address) go(address);
+}
+
+const placeOf = ({ pathname, search }: { pathname: string; search: string }) =>
+  moveScreenFor(pathname, search).of;
+
+/**
+ * Opens a pressed system notification, the desktop app's. It doesn't read the
+ * shell, so none is dropped for a place this member's hasn't.
+ */
+export function openEntry(
   row: NotificationRow,
-  places?: ReadonlySet<ShellPlace>,
-  isMember?: (userId: string) => boolean,
-): string | null {
-  const opens = notificationDestination(row, {
-    isMember,
-    hasPlace: places && ((place) => places.has(place)),
-  });
-  return opens && destinationAddress(opens);
+  was: "behind" | "open",
+  go: (address: string) => void,
+): void {
+  openPressed(row, notificationDestination(row), was, go);
 }
 
 /**
@@ -161,6 +261,7 @@ const NOTICE_SYMBOLS: Record<
   announcement: S.announcement,
   vote: S.vote,
   recruitment: S.recruitment,
+  council: S.council,
   notifications: S.notifications,
 };
 
@@ -234,10 +335,10 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   const openItem = (item: NotificationItem) => {
     if (item.unread) setReadHere((keys) => new Set(keys).add(item.key));
     item.read();
-    if (item.destination) {
+    openPressed(item, item.destination, "open", (address) => {
       openPanel(false);
-      onNavigate(destinationAddress(item.destination));
-    }
+      onNavigate(address);
+    });
   };
 
   const group = (label: string, items: NotificationItem[]) =>

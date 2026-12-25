@@ -6,6 +6,10 @@ import {
   isAllowedUploadMime,
   channelAccessEntry,
   normalizeChannelAccessList,
+  ROLE_AREAS,
+  ROLE_AREA_FIELDS,
+  type RoleArea,
+  type RoleAreaField,
   type TenantKind,
 } from '@repo/validation';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
@@ -106,6 +110,20 @@ export interface TenantSeedRole {
   display_order: number;
   color?: string | null;
   mentionable?: boolean;
+  /** What its holders are left out of (#8816); absent leaves nothing out. */
+  left_out_of?: readonly RoleArea[];
+}
+
+/** A seeded role's four Included in switches (#8816), all written. */
+function seededInclusion(
+  leftOutOf: readonly RoleArea[],
+): Record<RoleAreaField, boolean> {
+  return Object.fromEntries(
+    ROLE_AREAS.map((area) => [
+      ROLE_AREA_FIELDS[area],
+      !leftOutOf.includes(area),
+    ]),
+  ) as Record<RoleAreaField, boolean>;
 }
 
 /** One channel a new tenant is seeded with: `DEFAULT_CHANNELS`' shape. */
@@ -500,6 +518,7 @@ export class ChapterService {
         color: roleDef.color ?? null,
         // Every seeded role is mentionable unless its definition says not.
         mentionable: roleDef.mentionable ?? true,
+        ...seededInclusion(roleDef.left_out_of ?? []),
       };
     });
 
@@ -547,9 +566,15 @@ export class ChapterService {
       }
       return normalizeChannelAccessList(entries);
     };
+    // One insert gives every row the same `created_at`, and the channel list
+    // reads oldest first, so a tie fell to the random id and each new chapter
+    // listed these in its own order (#8752). A millisecond apart, they read
+    // in the seed's order.
+    const seededAt = Date.now();
     const defaultChannels: Partial<ChatChannel>[] = seed.channels.map(
-      (channelDef) => ({
+      (channelDef, index) => ({
         chapter_id: chapter.id,
+        created_at: new Date(seededAt + index).toISOString(),
         name: channelDef.name,
         description: channelDef.description,
         ...channelAccessColumns(

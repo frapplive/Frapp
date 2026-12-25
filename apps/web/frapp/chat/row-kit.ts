@@ -10,7 +10,7 @@ import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 
 /** What the channel's next meeting hands rows that may show an agenda line. */
-export type RowAgendaKit = {
+type RowAgendaKit = {
   meeting: ChannelMeetingEvent;
   onAdd: (message: ChatMessage) => void;
   onOpen: () => void;
@@ -98,6 +98,12 @@ export type RowKit = {
   canReact: boolean;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
+  /**
+   * Sends a `/points` whose answer was lost again, as the same request, so
+   * the points are never given twice (#8592). Settles once it has an answer.
+   * `null` inside a thread, which no command posts to.
+   */
+  replay: ((message: ChatMessage) => Promise<void>) | null;
   /**
    * Opens a message's thread beside the conversation (R6Thread), where the
    * conversation has threads; `null` inside a thread, which holds none.

@@ -15,8 +15,7 @@ One repo, npm workspaces with Turborepo.
 | Web app, `apps/web` | Vercel | Next.js. The whole product for members and officers |
 | Phone app, `apps/mobile` | EAS, the app stores | Expo and React Native |
 | Desktop app, `apps/desktop` | The member's computer | Electron window around the hosted web app |
-| Public site, `apps/landing` | Vercel | Next.js. Marketing pages, legal pages and the waitlist |
-| Developer console, `apps/console` | Its own Google Cloud machine | The team's own tool. It has its own Supabase project and is no part of the member app: `frapp-internal/console/index.mdx` |
+| Public site, `apps/landing` | Vercel | Next.js. Marketing pages and legal pages |
 | Supabase | Supabase, one project per environment | Postgres, Auth, Storage and Realtime |
 
 Outside services: Stripe takes payments, Expo delivers pushes, Sentry gets errors and traces, PostHog gets product events, and Anthropic, Google and AssemblyAI serve the AI features. The app's secret keys for them are on the API alone.

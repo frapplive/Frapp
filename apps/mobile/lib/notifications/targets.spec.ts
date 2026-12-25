@@ -10,6 +10,7 @@ import {
   pushChapterIdFrom,
   replaceablePathname,
   resolveNotificationTarget,
+  tappedChat,
 } from "./targets";
 
 function payload(target: unknown, extra: Record<string, unknown> = {}) {
@@ -44,10 +45,22 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "members" }))).toEqual({
       pathname: "/directory",
     });
+    // "Sam asked to join" a council (#8757): the Invited list.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "members", view: "invited" }),
+      ),
+    ).toEqual({ pathname: "/directory", params: { list: "invited" } });
     // The weekly recap push (#4985).
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",
     });
+    // Hours a member logged, for whoever approves them.
+    expect(
+      resolveNotificationTarget(
+        payload({ screen: "activity", view: "hours", entryId: "h1" }),
+      ),
+    ).toEqual({ pathname: "/activity", params: { view: "hours" } });
     // A recruitment follow-up or interest-form submission (#5934, #5977).
     expect(
       resolveNotificationTarget(payload({ screen: "rush", candidateId: "p1" })),
@@ -144,6 +157,16 @@ describe("resolveNotificationTarget", () => {
     });
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
+
+  it.each(["council_link", "council_chapters", "rush_settings"])(
+    "carries the screen for the new Frapp: %s (#8916, #8526)",
+    (screen) => {
+      expect(resolveNotificationTarget(payload({ screen }))).toEqual({
+        pathname: "/notifications",
+        params: { screen },
+      });
+    },
+  );
 
   it("sends an old Discord import notice to the list (#8715)", () => {
     expect(
@@ -273,6 +296,37 @@ describe("resolveNotificationTarget, thread replies (#4054)", () => {
         payload({ screen: "events", eventId: "e1", threadRootId: "m1" }),
       ),
     ).toEqual({ pathname: "/event-details", params: { id: "e1" } });
+  });
+});
+
+describe("tappedChat (#8982)", () => {
+  const chatOf = (target: Record<string, string>, extra = {}) =>
+    tappedChat(resolveNotificationTarget(payload(target, extra)));
+
+  it("is the channel and the message a chat push is about", () => {
+    expect(
+      chatOf({ screen: "chat", channelId: "c1" }, { messageId: "m9" }),
+    ).toEqual({ channelId: "c1", threadRootId: null, messageId: "m9" });
+    // Several messages in one push name none.
+    expect(chatOf({ screen: "chat", channelId: "c1" })).toEqual({
+      channelId: "c1",
+      threadRootId: null,
+      messageId: null,
+    });
+  });
+
+  it("names the thread a reply is in", () => {
+    expect(
+      chatOf(
+        { screen: "chat", channelId: "c1", threadRootId: "r1" },
+        { messageId: "m9" },
+      ),
+    ).toEqual({ channelId: "c1", threadRootId: "r1", messageId: "m9" });
+  });
+
+  it("is nothing for any other screen", () => {
+    expect(chatOf({ screen: "events", eventId: "e1" })).toBeNull();
+    expect(chatOf({ screen: "a-later-screen" })).toBeNull();
   });
 });
 

@@ -9,8 +9,10 @@ import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   CHECK_IN_LINK_TOKEN_PARAM,
+  COUNCIL_NOTICE_SCREENS,
   COUNCIL_CHECK_IN_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   councilCheckInTarget,
 } from "@repo/validation";
 import {
@@ -22,11 +24,14 @@ import {
   FOUND_FLOW_PATH,
   WELCOME_FLOW_PATH,
   joinFlowPath,
-} from "./onboarding/join/join-paths";
+} from "./start/paths";
 import {
   CALENDAR_TASKS_PATH,
+  CARD_CHANNEL_PATH,
+  HOME_PATH,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
+  SCHOOL_AND_COUNCIL_PATH,
   SHELL_PATHS,
   TABS,
   albumPath,
@@ -45,6 +50,7 @@ import {
   oldSettingsLinkPath,
   profilePath,
   prospectPath,
+  serviceReviewPath,
   settingsPageRoute,
   taskPath,
   threadPath,
@@ -114,8 +120,9 @@ function asItCame(path: string, params: Params): string {
  * to Calendar, first match wins: a posting up for grabs opens Calendar's
  * Tasks on Whole chapter with it held (#7713); a task, its review or its
  * request for more time the task's screen, where they are reviewed and
- * decided; New task Calendar's New task; anything else, a feed item among
- * them, the bare Tasks view.
+ * decided; New task Calendar's New task; hours a member logged Settings'
+ * Waiting for review, where the list opens them (`notificationPath`);
+ * anything else, a feed item among them, the bare Tasks view.
  */
 function activityArrival(params: Params): string {
   const posting = one(params, "posting");
@@ -124,6 +131,7 @@ function activityArrival(params: Params): string {
     one(params, "task") ?? one(params, "review") ?? one(params, "extension");
   if (task) return taskPath(task);
   if (one(params, "new")) return SHELL_PATHS.taskNew;
+  if (one(params, "view") === "hours") return serviceReviewPath();
   return CALENDAR_TASKS_PATH;
 }
 
@@ -306,8 +314,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     one(params, "view") === "tasks"
       ? CALENDAR_TASKS_PATH
       : PLACE_PATHS.calendar,
-  // The welcome's Your room (Cutover 4.2, #6560): the name, the photo and
-  // the class, where joining now asks them.
+  // The welcome, which asks for a name where one was never given.
   "/finish-profile": () => WELCOME_FLOW_PATH,
   "/invite": () => directoryPath("invited"),
   // Before 2026-12-17 the phone had a member page of its own here,
@@ -330,10 +337,22 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   },
   "/minutes-series": () => RESOURCES_MINUTES_PATH,
   // A new report's push opens the report queue (3F10, #7452).
-  "/notifications": (params) =>
-    one(params, FALLBACK_SCREEN_PARAM) === CHAT_REPORTS_SCREEN
-      ? REPORT_QUEUE
-      : SHELL_PATHS.notifications,
+  // A council's link opens where it stands (#8916).
+  "/notifications": (params) => {
+    switch (one(params, FALLBACK_SCREEN_PARAM)) {
+      case CHAT_REPORTS_SCREEN:
+        return REPORT_QUEUE;
+      case COUNCIL_NOTICE_SCREENS.chapter:
+        return SCHOOL_AND_COUNCIL_PATH;
+      case COUNCIL_NOTICE_SCREENS.council:
+        return SHELL_PATHS.councilChapters;
+      // The sign-ups card's channel to pick again (#8526).
+      case RUSH_SETTINGS_NOTIFICATION_SCREEN:
+        return CARD_CHANNEL_PATH;
+      default:
+        return SHELL_PATHS.notifications;
+    }
+  },
   // Photos and one album (3H, #7694); today's album takes the same `id`.
   "/photo-album": (params) => {
     const id = one(params, "id");
@@ -383,13 +402,15 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
 /**
  * Each route of today's app under `app/(auth)` (Cutover 4.6, #6564). The
  * new screens took sign-in's, the Terms prompt's, joining's and the
- * welcome's addresses; the three below had other names.
+ * welcome's addresses; the ones below had other names, or have no screen now.
  */
 export const AUTH_FLIP_MAP: Readonly<Record<string, Opener>> = {
-  // An invite for a member: joining's card offers Open or Join (#4341).
+  // An invite for a member: its own house, which offers Open or Join (#4341).
   "/join-another": (params) => joinFlowPath(one(params, "token")),
   "/chapter-picker": () => CHOOSE_CHAPTER_PATH,
   "/create-chapter": () => FOUND_FLOW_PATH,
+  // What it said is a card over the composer (`chat/signed-in-card.tsx`).
+  "/welcome-back": () => HOME_PATH,
 };
 
 /**
@@ -453,7 +474,10 @@ export const LEGACY_PHONE_ROUTES: readonly string[] = [
   "/whats-new",
 ];
 
-/** Today's `app/(auth)` routes at the flip, as `LEGACY_PHONE_ROUTES`. */
+/**
+ * Today's `app/(auth)` routes at the flip, as `LEGACY_PHONE_ROUTES`, and
+ * Welcome back, which went on 2026-12-23.
+ */
 export const LEGACY_AUTH_ROUTES: readonly string[] = [
   "/chapter-picker",
   "/create-chapter",
@@ -462,6 +486,7 @@ export const LEGACY_AUTH_ROUTES: readonly string[] = [
   "/sign-in",
   "/terms",
   "/welcome",
+  "/welcome-back",
 ];
 
 /** Whether `pathname` is an old route the tables open somewhere. */

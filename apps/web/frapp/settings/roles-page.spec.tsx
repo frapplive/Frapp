@@ -35,10 +35,11 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
 }));
 const push = vi.hoisted(() => vi.fn());
 
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
   usePathname: () => "/settings/chapter/roles",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: (await import("@/tests/address-search-params"))
+    .useAddressSearchParams,
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
@@ -83,11 +84,15 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
 );
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { FrappClientProvider } from "@repo/hooks";
+import { FrappClientProvider, type SettingsPageView } from "@repo/hooks";
 import { PRESIDENCY_CLAIM_WORDS, pickRoleColor } from "@repo/validation";
 import { act, type ReactNode } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
+import {
+  setAddress,
+  useAddressSearchParams,
+} from "@/tests/address-search-params";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
@@ -101,6 +106,24 @@ const render = (ui: ReactNode) =>
       </QueryClientProvider>
     ),
   });
+
+/** The page as the Settings window draws it: whatever the address names. */
+function PageAtAddress() {
+  const params = useAddressSearchParams();
+  return (
+    <RolesPage
+      key={params.toString()}
+      context={context()}
+      view={(params.get("view") ?? undefined) as SettingsPageView | undefined}
+      item={params.get("item") ?? undefined}
+    />
+  );
+}
+
+const renderAt = (query = "") => {
+  setAddress(`/settings/chapter/roles${query}`);
+  return render(<PageAtAddress />);
+};
 
 /** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
 describe("Roles and permissions", () => {
@@ -282,7 +305,7 @@ describe("Roles and permissions", () => {
 
   it("adds a role in its tier and opens it", async () => {
     state.createRole.mockResolvedValue({ id: "r-stew" });
-    render(<RolesPage context={context()} />);
+    renderAt();
     const chairs = screen.getByRole("heading", {
       name: "Chairs",
     }).parentElement!;
@@ -300,6 +323,7 @@ describe("Roles and permissions", () => {
     expect(
       await screen.findByRole("heading", { name: "Stewardship Chair" }),
     ).toBeInTheDocument();
+    expect(window.location.search).toBe("?view=role&item=r-stew");
   });
 
   it("adds a tier", async () => {
@@ -316,7 +340,7 @@ describe("Roles and permissions", () => {
 
   describe("A tier, opened", () => {
     it("opens from its Permissions row and from the address", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       const chairs = screen.getByRole("heading", { name: "Chairs" })
         .parentElement!.parentElement!;
       await userEvent.click(
@@ -330,7 +354,7 @@ describe("Roles and permissions", () => {
         screen.getByRole("button", { name: "Roles and permissions" }),
       );
       expect(
-        screen.getByRole("heading", { name: "Exec board" }),
+        await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
     });
 
@@ -408,7 +432,7 @@ describe("Roles and permissions", () => {
     });
 
     it("says a tier that was deleted, with a way back", async () => {
-      render(<RolesPage context={context()} view="tier" item="t-gone" />);
+      renderAt("?view=tier&item=t-gone");
       expect(screen.getByText(/This tier was deleted/)).toBeInTheDocument();
       const backs = screen.getAllByRole("button", {
         name: "Roles and permissions",
@@ -422,7 +446,7 @@ describe("Roles and permissions", () => {
 
   describe("A role, opened", () => {
     it("opens from its row", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       await userEvent.click(
         screen.getByRole("button", { name: "Recruitment Chair" }),
       );
@@ -552,7 +576,7 @@ describe("Roles and permissions", () => {
     });
 
     it("deletes after asking, and goes back", async () => {
-      render(<RolesPage context={context()} view="role" item="r-stew" />);
+      renderAt("?view=role&item=r-stew");
       await userEvent.click(
         screen.getByRole("button", { name: "More for Stewardship Chair" }),
       );
@@ -568,6 +592,55 @@ describe("Roles and permissions", () => {
       expect(
         await screen.findByRole("heading", { name: "Exec board" }),
       ).toBeInTheDocument();
+    });
+
+    it("has its own address, and Back goes to what opened it", async () => {
+      renderAt("?view=tier&item=t-chairs");
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Roles in this tier/ }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Recruitment Chair" }),
+      );
+      expect(window.location.search).toBe("?view=role&item=r-rec");
+      await userEvent.click(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      );
+      // As it was left: its roles still open.
+      expect(
+        await screen.findByRole("button", { name: "Recruitment Chair" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("?view=tier&item=t-chairs");
+      // The address was a link's, so its own way back is the list.
+      await userEvent.click(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Exec board" }),
+      ).toBeInTheDocument();
+      expect(window.location.search).toBe("");
+    });
+
+    it("leaves a member who has gone elsewhere where they are when the delete ends", async () => {
+      let deleted = () => {};
+      state.deleteRole.mockReturnValue(
+        new Promise<void>((resolve) => (deleted = resolve)),
+      );
+      const { unmount } = renderAt("?view=role&item=r-stew");
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Stewardship Chair" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /Delete role/ }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Delete role" }),
+      );
+      unmount();
+      setAddress("/settings/chapter/members");
+      await act(async () => deleted());
+      expect(window.location.pathname).toBe("/settings/chapter/members");
     });
 
     it("says a role that was deleted", () => {
@@ -741,9 +814,124 @@ describe("Roles and permissions", () => {
     });
   });
 
+  describe("A role's Included in (#8816)", () => {
+    /** A role outside the tiers, opened, with `extra` fields on its row. */
+    const open = (extra: Record<string, unknown> = {}) => {
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-abroad", "Studying abroad", null, 8, extra),
+      ];
+      return render(
+        <RolesPage context={context()} view="role" item="r-abroad" />,
+      );
+    };
+    const group = () =>
+      screen.getByRole("heading", { name: "Included in" }).closest("section")!;
+    const rows = () =>
+      within(group())
+        .getAllByRole("listitem")
+        .map((row) => row.textContent);
+
+    it("draws four switches in order, under the first group and over Channels, on for a new role", () => {
+      open();
+      expect(rows()).toEqual([
+        "Events for everyone",
+        "Tasks for everyone",
+        "Study hours",
+        "Points",
+      ]);
+      for (const toggle of within(group()).getAllByRole("switch")) {
+        expect(toggle).toHaveAttribute("aria-checked", "true");
+      }
+      const after = (node: Element) =>
+        group().compareDocumentPosition(node) &
+        Node.DOCUMENT_POSITION_FOLLOWING;
+      expect(
+        after(screen.getByRole("switch", { name: "Non-chapter business" })),
+      ).toBe(0);
+      expect(
+        after(screen.getByRole("button", { name: /View as Studying abroad/ })),
+      ).toBeTruthy();
+    });
+
+    it.each([
+      ["Events for everyone", "included_in_events"],
+      ["Tasks for everyone", "included_in_tasks"],
+      ["Study hours", "included_in_study_hours"],
+      ["Points", "included_in_points"],
+    ])("saves %s on the flip, and only it", async (title, field) => {
+      open();
+      await userEvent.click(
+        screen.getByRole("switch", { name: `Included in ${title}` }),
+      );
+      expect(state.updateRole).toHaveBeenCalledExactlyOnceWith({
+        id: "r-abroad",
+        body: { [field]: false },
+      });
+    });
+
+    it("says a failed save in a toast and goes back", async () => {
+      state.updateRole.mockRejectedValue(new Error("nope"));
+      open();
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Included in Points" }),
+      );
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringMatching(/^Couldn't update Studying abroad\./),
+        }),
+      );
+      expect(
+        screen.getByRole("switch", { name: "Included in Points" }),
+      ).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("holds offline", () => {
+      state.offline = true;
+      open();
+      for (const toggle of within(group()).getAllByRole("switch")) {
+        expect(toggle).toBeDisabled();
+      }
+    });
+
+    it("reads On or Off with a lock for a viewer who can't change the role", () => {
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      open({ included_in_events: false, included_in_study_hours: false });
+      expect(within(group()).queryAllByRole("switch")).toHaveLength(0);
+      expect(rows()).toEqual([
+        "Events for everyoneOff",
+        "Tasks for everyoneOn",
+        "Study hoursOff",
+        "PointsOn",
+      ]);
+      expect(group().querySelectorAll("[data-locked]")).toHaveLength(4);
+    });
+
+    it("isn't on the Everyone role", () => {
+      open({ system_key: "EVERYONE", is_system: true });
+      expect(screen.queryByText("Included in")).toBeNull();
+    });
+
+    it("isn't on a role members pick themselves", () => {
+      open({ self_assignable: true });
+      expect(screen.queryByText("Included in")).toBeNull();
+    });
+
+    it("greys Non-chapter business, saying why, while one is off", () => {
+      open({ included_in_points: false });
+      expect(
+        screen.getByRole("switch", { name: "Non-chapter business" }),
+      ).toBeDisabled();
+      expect(
+        screen.getByText("Only for roles included in everything."),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe("Groups", () => {
     it("opens from its row and switches who can @mention one", async () => {
-      render(<RolesPage context={context()} />);
+      renderAt();
       await userEvent.click(screen.getByRole("button", { name: "Groups" }));
       expect(screen.getByText("Class of 2027")).toBeInTheDocument();
       expect(screen.getByText("Biology")).toBeInTheDocument();

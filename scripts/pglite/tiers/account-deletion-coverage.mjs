@@ -63,6 +63,7 @@ const KEPT_TABLES = {
       "chapter_interest_forms",
       "chapters",
       "chat_message_links",
+      "council_chapter_invites",
       "council_chapters",
       "council_events",
       "council_reviews",

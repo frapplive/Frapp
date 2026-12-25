@@ -70,7 +70,7 @@ export function AudienceMark({
 }
 
 /** The quiet word at a row's trailing edge: when it changed. */
-export function RowWhen({ children }: { children: ReactNode }) {
+function RowWhen({ children }: { children: ReactNode }) {
   return (
     <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap">
       {children}
@@ -79,7 +79,7 @@ export function RowWhen({ children }: { children: ReactNode }) {
 }
 
 /** A folder's way in: the arrow at its row's edge. */
-export function RowArrow() {
+function RowArrow() {
   return (
     <S.open
       aria-hidden="true"
@@ -168,7 +168,7 @@ export function ResourceRow({
                 className={
                   menuOpen
                     ? "fr:flex"
-                    : "fr:hidden fr:group-hover:flex fr:group-focus-within:flex fr:pointer-coarse:flex"
+                    : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
                 }
               >
                 <MoreMenu

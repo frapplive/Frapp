@@ -1,9 +1,12 @@
 import {
   attendanceFromEvent,
   eventNamesPeople,
+  eventNoBaseRoleAttendance,
+  eventOthersInvited,
   attendanceToWire,
   type EventAttendanceFields,
   type EventAttendanceWire,
+  type EventAttendanceStatus,
 } from "./event-attendance";
 import {
   eventIsDated,
@@ -32,8 +35,8 @@ import type { RepeatEditSeries } from "./repeat-draft";
  * ## Repeating events
  *
  * A series is a parent row that carries the rule plus generated occurrences
- * that carry `parent_event_id` (`spec/behavior/events.md` § Recurrence edit
- * and cancellation scope). Saving an edit to one asks, as Google Calendar,
+ * that carry `parent_event_id` (`spec/behavior/events.md` § Event
+ * Creation). Saving an edit to one asks, as Google Calendar,
  * Apple Calendar and Outlook do, whether it is for this event or every
  * upcoming one. There is no "this and past": the server never rewrites a
  * meeting that already happened. A change to Repeat itself is a series
@@ -68,7 +71,7 @@ export interface EventEditTarget<
    * The series' rule: the event's own on a parent, the parent's on a
    * generated occurrence (whose own column is always empty). `null` for a
    * one-time event. A legacy token or a structured rule
-   * (`spec/behavior/events.md` § Recurring events).
+   * (`spec/behavior/events.md` § Event Creation).
    */
   seriesRule: string | null;
   /**
@@ -262,6 +265,8 @@ export interface EventEditPatch {
   required_user_ids?: string[];
   optional_user_ids?: string[];
   excluded_user_ids?: string[];
+  /** What it asks of members with no base role (#8816). */
+  no_base_role?: EventAttendanceStatus;
   /** `null` ends the series. */
   recurrence_rule?: string | null;
   check_in_opens_minutes?: number;
@@ -332,10 +337,28 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return b.every((id) => set.has(id));
 }
 
-function sameWire(a: EventAttendanceWire, b: EventAttendanceWire): boolean {
+/**
+ * A rule as it compares: a role listed with the answer everyone gets reads as
+ * not listed. Only an editor that knows the chapter's Events switches keeps
+ * such an entry ({@link EventAttendanceDraft.off}), so one that opened before
+ * the roles loaded must not read as a change.
+ */
+function comparable(wire: EventAttendanceWire): EventAttendanceWire {
+  if (!wire.others_invited) {
+    return { ...wire, no_base_role: wire.no_base_role ?? "not_invited" };
+  }
+  return wire.is_mandatory
+    ? { ...wire, required_role_ids: [] }
+    : { ...wire, optional_role_ids: [] };
+}
+
+function sameWire(one: EventAttendanceWire, other: EventAttendanceWire) {
+  const a = comparable(one);
+  const b = comparable(other);
   return (
     a.is_mandatory === b.is_mandatory &&
     a.others_invited === b.others_invited &&
+    a.no_base_role === b.no_base_role &&
     sameIds(a.required_role_ids, b.required_role_ids) &&
     sameIds(a.optional_role_ids, b.optional_role_ids) &&
     sameIds(a.excluded_role_ids, b.excluded_role_ids) &&
@@ -497,9 +520,21 @@ export function eventEditPatch(
       required_user_ids,
       optional_user_ids,
       excluded_user_ids,
+      no_base_role,
       ...roleRule
     } = values.attendance;
     Object.assign(patch, roleRule);
+    // An event that wasn't for everyone never held an answer for members with
+    // no base role, and the API leaves them out when it is opened to everyone,
+    // so leaving them out goes unsaid: an API from before the field refuses it.
+    if (
+      no_base_role &&
+      (no_base_role !== "not_invited" ||
+        eventOthersInvited(stored.attendance) ||
+        eventNoBaseRoleAttendance(stored.attendance) !== null)
+    ) {
+      patch.no_base_role = no_base_role;
+    }
     const people = {
       required_user_ids,
       optional_user_ids,

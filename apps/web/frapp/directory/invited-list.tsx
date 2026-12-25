@@ -11,7 +11,11 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useInvitedList } from "@repo/hooks/invited-list";
-import { mintJoinUrl } from "@repo/validation";
+import {
+  joinRequestName,
+  useJoinRequests,
+} from "@repo/hooks/use-join-requests";
+import { JOIN_REQUEST_WORDS, mintJoinUrl } from "@repo/validation";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
@@ -33,11 +37,13 @@ import { errorToast, tellAs } from "../ui/toast";
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In
  * Directory, as an Invited list"), for people who can invite: Waiting, then
  * who joined or ran out in the last 14 days (`GET /v1/invites/invited`).
+ * A council's has who asked to join it over them (#8757).
  * Waiting, joined and ran out are symbols, the word on hover. What a row's
  * menu does is the phone's too (`@repo/hooks/invited-list`).
  */
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
+  const asks = useJoinRequests(tellAs("Invited list: asked to join"));
   const list = useInvitedList({
     toast: tellAs("Invited list"),
     failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
@@ -67,7 +73,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
       />
     );
   }
-  if (invited.status === "loading") {
+  if (invited.status === "loading" || asks.loading) {
     return (
       <Skeleton label={WORDS.loading} className="fr:flex fr:flex-col fr:gap-2">
         <SkeletonHeading />
@@ -78,7 +84,10 @@ export function InvitedList({ dir }: { dir: Directory }) {
       </Skeleton>
     );
   }
-  if (invited.waiting.length + invited.recent.length === 0) {
+  if (
+    !asks.failed &&
+    asks.rows.length + invited.waiting.length + invited.recent.length === 0
+  ) {
     return <EmptyLine>{WORDS.noInvites}</EmptyLine>;
   }
 
@@ -132,6 +141,57 @@ export function InvitedList({ dir }: { dir: Directory }) {
 
   return (
     <>
+      {asks.failed ? (
+        <ErrorCard
+          title={JOIN_REQUEST_WORDS.loadFailed}
+          error={asks.error}
+          onRetry={asks.retry}
+          retrying={asks.retrying}
+        />
+      ) : null}
+      {asks.rows.length > 0 ? (
+        <section className="fr:flex fr:flex-col fr:gap-2">
+          <SectionHeader
+            title={JOIN_REQUEST_WORDS.section}
+            count={asks.rows.length}
+          />
+          <Group aria-label={JOIN_REQUEST_WORDS.section}>
+            {asks.rows.map((row) => {
+              const name = joinRequestName(row);
+              return (
+                <Row
+                  key={row.id}
+                  title={name}
+                  meta={row.name ? row.school_email : undefined}
+                  trailing={
+                    <span className="fr:flex fr:items-center fr:gap-1">
+                      <Button
+                        size="small"
+                        aria-label={`${JOIN_REQUEST_WORDS.invite} ${name}`}
+                        pending={asks.inviting(row)}
+                        onClick={() => asks.invite(row)}
+                      >
+                        {JOIN_REQUEST_WORDS.invite}
+                      </Button>
+                      <MoreMenu
+                        size="small"
+                        label={JOIN_REQUEST_WORDS.actions(name)}
+                        entries={[
+                          {
+                            label: JOIN_REQUEST_WORDS.dismiss,
+                            icon: <S.close />,
+                            onSelect: () => asks.dismiss(row),
+                          },
+                        ]}
+                      />
+                    </span>
+                  }
+                />
+              );
+            })}
+          </Group>
+        </section>
+      ) : null}
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog

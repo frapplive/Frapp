@@ -31,6 +31,9 @@ import {
   POINTS_CONFIG_DEFAULTS,
 } from './chapter-points-config.service';
 import { memberFixture } from '#test/helpers/entity-fixtures';
+import { BASE_ROLE, chapterInclusions } from '#test/helpers/inclusions.fixture';
+import { inclusionCases } from '#test/helpers/inclusion-cases.fixture';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
 import {
   ConflictError,
   InvalidInputError,
@@ -92,7 +95,7 @@ describe('PointsService', () => {
   let mockMemberRepo: jest.Mocked<
     Pick<IMemberRepository, 'findByUserAndChapter' | 'findByChapter'>
   >;
-  let mockRbacService: jest.Mocked<Pick<RbacService, 'getAlumniRoleId'>>;
+  let mockRbacService: jest.Mocked<Pick<RbacService, 'inclusions'>>;
   let mockChatService: jest.Mocked<Pick<ChatSendService, 'sendMessage'>>;
   let mockChapterPointsConfig: jest.Mocked<
     Pick<ChapterPointsConfigService, 'getConfig'>
@@ -147,7 +150,7 @@ describe('PointsService', () => {
       id: `member-${userId}`,
       user_id: userId,
       chapter_id: chapterId,
-      role_ids: ['role-member'],
+      role_ids: [BASE_ROLE.actives],
       has_completed_onboarding: true,
       created_at: '2026-01-01T00:00:00.000Z',
       updated_at: '2026-01-01T00:00:00.000Z',
@@ -218,7 +221,7 @@ describe('PointsService', () => {
       findByChapter: jest.fn().mockResolvedValue([]),
     };
     mockRbacService = {
-      getAlumniRoleId: jest.fn().mockResolvedValue('role-alumni'),
+      inclusions: jest.fn().mockResolvedValue(chapterInclusions()),
     };
 
     mockChatService = {
@@ -478,8 +481,8 @@ describe('PointsService', () => {
       it('leaves out alumni with nothing on the board, and keeps one who has', async () => {
         seedTransactions([{ ...txn1, user_id: 'user-alum-1' }]);
         mockMemberRepo.findByChapter.mockResolvedValue([
-          memberRow('user-alum-1', 'ch-1', { role_ids: ['role-alumni'] }),
-          memberRow('user-alum-2', 'ch-1', { role_ids: ['role-alumni'] }),
+          memberRow('user-alum-1', 'ch-1', { role_ids: [BASE_ROLE.alumni] }),
+          memberRow('user-alum-2', 'ch-1', { role_ids: [BASE_ROLE.alumni] }),
           memberRow('user-active', 'ch-1'),
         ]);
 
@@ -491,17 +494,28 @@ describe('PointsService', () => {
         ]);
       });
 
-      it('pads every member when the chapter has no Alumni role', async () => {
-        seedTransactions([]);
-        mockRbacService.getAlumniRoleId.mockResolvedValue(null);
-        mockMemberRepo.findByChapter.mockResolvedValue([
-          memberRow('user-x', 'ch-1', { role_ids: ['role-alumni'] }),
-        ]);
+      // The Points switch on a role (#8816), read live.
+      it.each(inclusionCases('points'))(
+        '$who, before and once they have points',
+        async ({ roles, roleIds, included }) => {
+          mockRbacService.inclusions.mockResolvedValue(
+            new RoleInclusions(roles),
+          );
+          mockMemberRepo.findByChapter.mockResolvedValue([
+            memberRow('user-1', 'ch-1', { role_ids: roleIds }),
+          ]);
+          seedTransactions([]);
+          await expect(service.getLeaderboard('ch-1')).resolves.toEqual(
+            included ? [{ user_id: 'user-1', total: 0 }] : [],
+          );
 
-        await expect(service.getLeaderboard('ch-1')).resolves.toEqual([
-          { user_id: 'user-x', total: 0 },
-        ]);
-      });
+          // Points they have count, whoever they are.
+          seedTransactions([txn1]);
+          await expect(service.getLeaderboard('ch-1')).resolves.toEqual([
+            expect.objectContaining({ user_id: 'user-1', total: 10 }),
+          ]);
+        },
+      );
 
       // Today's roster says nothing about who was in the chapter back then.
       it('does not pad an archived semester’s board', async () => {
@@ -747,13 +761,13 @@ describe('PointsService', () => {
         expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
       });
 
-      it('an alumnus is still a member, so they stay adjustable', async () => {
-        // Alumni is a role on a `members` row, not a departure. The alumni
-        // rule restricts what they earn themselves (study, check-in), and the
-        // leaderboard and roster keep them; a wrong grant on someone who just
+      it('someone left out of points is still a member, so they stay adjustable', async () => {
+        // Alumni is a role on a `members` row, not a departure. Its Points
+        // switch keeps a holder off the board only until they have points, so
+        // the leaderboard and roster keep them; a wrong grant on someone who just
         // graduated must stay correctable in an append-only ledger.
         mockMemberRepo.findByUserAndChapter.mockResolvedValue(
-          memberRow('user-2', 'ch-1', { role_ids: ['role-alumni'] }),
+          memberRow('user-2', 'ch-1', { role_ids: [BASE_ROLE.alumni] }),
         );
         mockPointTxnRepo.create.mockResolvedValue(committed);
 
@@ -830,6 +844,43 @@ describe('PointsService', () => {
           category: 'points',
         }),
       );
+    });
+
+    it('stores a fine sent without a minus as points taken away (#8589)', async () => {
+      const fine = {
+        chapterId: 'ch-1',
+        targetUserId: 'user-2',
+        adminUserId: 'admin-1',
+        amount: 10,
+        category: 'FINE' as const,
+        reason: 'Late to meeting',
+        clientMessageId: 'cmid-fine',
+      };
+      const stored: PointTransaction = {
+        id: 'pt-new',
+        chapter_id: 'ch-1',
+        user_id: 'user-2',
+        amount: -10,
+        category: 'FINE',
+        description: 'Late to meeting',
+        metadata: { adjusted_by: 'admin-1', reason: 'Late to meeting' },
+        client_message_id: 'cmid-fine',
+        created_at: '2026-02-26T20:00:00.000Z',
+      };
+      mockPointTxnRepo.create.mockResolvedValue(stored);
+
+      await service.adjustPoints(fine);
+      expect(mockPointTxnRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: -10, category: 'FINE' }),
+      );
+
+      // Its retry, unsigned too, is the same fine and not a conflict.
+      mockPointTxnRepo.create.mockClear();
+      mockPointTxnRepo.findByClientMessageId.mockResolvedValue(stored);
+      await expect(service.adjustPoints(fine)).resolves.toMatchObject({
+        id: 'pt-new',
+      });
+      expect(mockPointTxnRepo.create).not.toHaveBeenCalled();
     });
 
     it('should notify user when points are deducted (fine)', async () => {

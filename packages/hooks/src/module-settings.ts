@@ -23,11 +23,6 @@ import type { TierRow, TieredRole } from "./role-tiers";
 /** The `?page=` prefix of a permission's page, opened from a Who can row. */
 const WHO_CAN_PAGE_PREFIX = "can-";
 
-/** The page a Who can row opens: `can-events:create`. */
-export function whoCanPageId(permission: string): string {
-  return `${WHO_CAN_PAGE_PREFIX}${permission}`;
-}
-
 /** The permission a Who can page is about, or `null` for any other page. */
 export function permissionOfWhoCanPage(
   page: string | null | undefined,
@@ -113,17 +108,10 @@ export function goalTypedMax(metric: GoalMetric): number {
 }
 
 /** The measures each module's Goals group holds, in its rows' order. */
-export const MODULE_GOAL_METRICS: Readonly<
-  Record<string, readonly GoalMetric[]>
-> = {
+const MODULE_GOAL_METRICS: Readonly<Record<string, readonly GoalMetric[]>> = {
   points: ["points"],
   hours: ["service"],
 };
-
-/** The page a Goals row opens: `goal-points`. */
-export function goalPageId(metric: GoalMetric): string {
-  return `goal-${metric}`;
-}
 
 /** The measure a goal page is about, or `null` for any other page. */
 export function goalMetricOfPage(
@@ -265,7 +253,7 @@ export function modulePermissions(
 }
 
 /** A question's own screen under Recruitment's interest form: `question-<id>`. */
-export const INTEREST_QUESTION_PAGE = "question-";
+const INTEREST_QUESTION_PAGE = "question-";
 
 /**
  * What a module's screen is titled on the phone (#6030): the module's name,

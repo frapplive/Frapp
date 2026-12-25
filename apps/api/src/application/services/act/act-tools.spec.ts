@@ -1,8 +1,16 @@
 import { z } from 'zod';
 import {
+  attendanceToWire,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
+  eventAttendanceFor,
+  NO_BASE_ROLE_ENTRY,
+  type EventAttendanceDraft,
 } from '@repo/validation';
+import { RoleInclusions } from '#domain/utils/role-inclusions';
+import { ALL_OFF, inclusionRole } from '#test/helpers/inclusions.fixture';
+import { audienceOfEveryone } from '../event-input';
+import type { RbacService } from '../rbac.service';
 import type { Event } from '#domain/entities/event.entity';
 import type { AttendanceService } from '../attendance.service';
 import type { EventService } from '../event.service';
@@ -1275,7 +1283,6 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
     id,
     name,
     holders: 1,
-    systemKey: null,
   });
   const audience: AudienceOptions = {
     tiers: [
@@ -1292,6 +1299,7 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
     ],
     untiered: [role(MEMBER, 'Actives')],
     groups: [],
+    leftOut: { events: [], tasks: [] },
   };
   const FSL = {
     id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa9',
@@ -1649,6 +1657,196 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
   });
 });
 
+describe('CreateEventActTool: whom an event for everyone leaves out (#8816)', () => {
+  const CABINET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee81';
+  const PRESIDENT = 'ffffffff-ffff-4fff-8fff-ffffffffff81';
+  const ADVISOR = 'ffffffff-ffff-4fff-8fff-ffffffffff82';
+  const ACTIVES = 'ffffffff-ffff-4fff-8fff-ffffffffff83';
+  const ALUMNI = 'ffffffff-ffff-4fff-8fff-ffffffffff84';
+  const role = (id: string, name: string) => ({ id, name, holders: 1 });
+  // Alumni as they start, and an advisor role an officer switched off that
+  // sits in a tier with a role that isn't.
+  const audience: AudienceOptions = {
+    tiers: [
+      {
+        id: CABINET,
+        name: 'Cabinet',
+        roles: [role(PRESIDENT, 'President'), role(ADVISOR, 'Advisor')],
+      },
+    ],
+    untiered: [role(ACTIVES, 'Actives'), role(ALUMNI, 'Alumni')],
+    groups: [],
+    leftOut: { events: [ADVISOR, ALUMNI, NO_BASE_ROLE_ENTRY], tasks: [] },
+  };
+  const officer = toolContext(['events:create', 'events:update']);
+  const cookout = async (
+    overrides: Partial<ActPlan> = {},
+    { events = [] as Event[], context = officer } = {},
+  ) =>
+    (await new CreateEventActTool(
+      {
+        findByChapter: jest.fn().mockResolvedValue(events),
+      } as unknown as EventService,
+      { list: jest.fn().mockResolvedValue([]) } as unknown as EventTypeService,
+      audienceOver(audience),
+      NO_PEOPLE as unknown as ActPeopleResolver,
+    ).draft(
+      plan({
+        title: 'Fall cookout',
+        date: '2026-12-05',
+        start_time: '17:00',
+        ...overrides,
+      }),
+      context,
+    )) as unknown as {
+      payload: {
+        attendance: EventAttendanceDraft;
+        attendance_line: string;
+        attendance_from: unknown;
+      };
+    };
+  const inviting = (invite: Partial<ActInvite>): Partial<ActPlan> => ({
+    invite: {
+      required: [],
+      optional: [],
+      not_invited: [],
+      everyone_else: 'optional',
+      ...invite,
+    },
+  });
+  /** Who the event the card makes invites, by the roles a member holds. */
+  const reaches = (draft: EventAttendanceDraft, roleIds: string[]) => {
+    const wire = attendanceToWire(draft);
+    const tier = (ids: readonly string[]) =>
+      ids.flatMap((id) =>
+        id === `tier:${CABINET}` ? [PRESIDENT, ADVISOR] : id,
+      );
+    const lists = {
+      ...wire,
+      required_role_ids: tier(wire.required_role_ids),
+      optional_role_ids: tier(wire.optional_role_ids),
+      excluded_role_ids: tier(wire.excluded_role_ids),
+    };
+    return eventAttendanceFor(
+      {
+        ...lists,
+        ...audienceOfEveryone(
+          lists,
+          new RoleInclusions([
+            inclusionRole(ACTIVES, { system_key: 'MEMBER' }),
+            inclusionRole(ALUMNI, { system_key: 'ALUMNI', ...ALL_OFF }),
+            inclusionRole(PRESIDENT),
+            inclusionRole(ADVISOR, ALL_OFF),
+          ]),
+        ),
+      },
+      roleIds,
+      null,
+    ).status;
+  };
+
+  it('sets nobody apart on a card for everyone, and the event leaves them out', async () => {
+    const { payload } = await cookout();
+    expect(payload.attendance).toMatchObject({
+      everyone: 'optional',
+      roles: {},
+    });
+    expect(payload.attendance.off).toBeUndefined();
+    expect(payload.attendance_line).toBe('Optional for everyone');
+    expect(reaches(payload.attendance, [ACTIVES])).toBe('optional');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('not_invited');
+    expect(reaches(payload.attendance, [ALUMNI, PRESIDENT])).toBe(
+      'not_invited',
+    );
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('not_invited');
+    expect(reaches(payload.attendance, [])).toBe('not_invited');
+  });
+
+  it('keeps an invitation to one of them, though it matches everyone', async () => {
+    const { payload } = await cookout(inviting({ optional: ['Alumni'] }));
+    expect(payload.attendance).toMatchObject({
+      everyone: 'optional',
+      off: [ALUMNI],
+      roles: { [ALUMNI]: 'optional' },
+    });
+    expect(payload.attendance_line).toBe('Optional for everyone and Alumni');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('optional');
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('not_invited');
+  });
+
+  it('says so on the card beside other answers', async () => {
+    const { payload } = await cookout(
+      inviting({ required: ['President'], optional: ['Alumni'] }),
+    );
+    expect(payload.attendance_line).toBe(
+      'President required, everyone else and Alumni optional',
+    );
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('optional');
+  });
+
+  it('invites one of them through a tier that is required', async () => {
+    const { payload } = await cookout(inviting({ required: ['Cabinet'] }));
+    expect(payload.attendance.roles).toEqual({
+      [`tier:${CABINET}`]: 'required',
+    });
+    expect(payload.attendance_line).toBe(
+      'Cabinet required, everyone else optional',
+    );
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('required');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('not_invited');
+  });
+
+  it('invites one of them through a tier on the same terms as everyone', async () => {
+    const { payload } = await cookout(inviting({ optional: ['Cabinet'] }));
+    expect(payload.attendance_line).toBe('Optional for everyone and Advisor');
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('optional');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('not_invited');
+  });
+
+  it("does so on a card from a member who can't set requirements", async () => {
+    const { payload } = await cookout(inviting({ required: ['Cabinet'] }), {
+      context: toolContext(['events:create']),
+    });
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('optional');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('not_invited');
+  });
+
+  it('does so on an event on the calendar only', async () => {
+    const { payload } = await cookout({
+      ...inviting({ required: ['Cabinet'] }),
+      event_shape: {
+        timing: 'timed',
+        end_date: null,
+        tentative: false,
+        calendar_only: true,
+      },
+    });
+    expect(reaches(payload.attendance, [ACTIVES, ADVISOR])).toBe('optional');
+    expect(reaches(payload.attendance, [ALUMNI])).toBe('not_invited');
+  });
+
+  it("copies nothing from last year's event for everyone", async () => {
+    const lastYear = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddd81',
+      name: 'Fall cookout',
+      start_time: '2025-12-06T22:00:00.000Z',
+      end_time: '2025-12-06T23:00:00.000Z',
+      point_value: 0,
+      is_mandatory: true,
+      required_role_ids: null,
+      optional_role_ids: null,
+      excluded_role_ids: [ADVISOR, ALUMNI],
+      others_invited: true,
+      no_base_role: 'not_invited',
+      base_role_ids: [ACTIVES],
+      unheld_role_ids: [],
+    } as unknown as Event;
+    const { payload } = await cookout({}, { events: [lastYear] });
+    expect(payload.attendance_from).toBeNull();
+    expect(payload.attendance.roles).toEqual({});
+  });
+});
+
 describe('CreateEventActTool: people named one by one (#6359)', () => {
   const CABINET = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee61';
   const HISTORIAN = 'ffffffff-ffff-4fff-8fff-ffffffffff61';
@@ -1662,7 +1860,6 @@ describe('CreateEventActTool: people named one by one (#6359)', () => {
     id,
     name,
     holders: 0,
-    systemKey: null,
   });
   const audience: AudienceOptions = {
     tiers: [
@@ -1674,6 +1871,7 @@ describe('CreateEventActTool: people named one by one (#6359)', () => {
     ],
     untiered: [role(MEMBER, 'Member')],
     groups: [],
+    leftOut: { events: [], tasks: [] },
   };
   // Two members hold Historian: the one meant, and one who wasn't.
   const roster: AudienceMember[] = [
@@ -1925,6 +2123,7 @@ describe('event shapes Ask proposes (#6099)', () => {
   const kind = new NewEventSuggestionKind(
     {} as unknown as EventService,
     {} as unknown as EventTypeService,
+    {} as unknown as RbacService,
   );
 
   /**

@@ -3,7 +3,6 @@ import { CLOSES_AT_CASES, closesAtHasPassed } from "@repo/formatting";
 import { canCloseCard, foldOptionLabel, isCardClosed } from "./card-closing";
 import { formDeadlineLine } from "./forms";
 import { checkPollDraft, DUPLICATE_OPTION_PROBLEM } from "./poll-draft";
-import { pollCardEyebrow } from "./polls";
 import { signupDeadlineLine } from "./signups";
 
 const NOW = Date.parse("2026-11-12T12:00:00.000Z");
@@ -59,9 +58,6 @@ describe("isCardClosed (#4696)", () => {
     // A kind that drifted from the shared rule would read the boundary
     // differently here.
     const due = { closes_at: "2026-11-12T12:00:00.000Z" };
-    const poll = { question: "Q", options: [], ...due };
-    expect(pollCardEyebrow(poll, NOW)).toBe("Poll · Closed");
-    expect(pollCardEyebrow(poll, NOW - 1)).toBe("Poll");
     const form = { title: "T", questions: [], ...due };
     expect(formDeadlineLine(form, NOW)).toBe("Closed");
     expect(formDeadlineLine(form, NOW - 1)).not.toBe("Closed");

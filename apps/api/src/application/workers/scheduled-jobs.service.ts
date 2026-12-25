@@ -41,6 +41,7 @@ import {
   isModuleEnabled,
   rushDaysBetween,
   rushStaleOn,
+  type SentNotificationCategory,
 } from '@repo/validation';
 import { RbacService } from '../services/rbac.service';
 import { SystemPermissions } from '#domain/constants/permissions';
@@ -1515,7 +1516,7 @@ export class ScheduledJobsService {
     resolveFailureLevel?: 'error' | 'warning';
     title: string;
     body: string;
-    category: string;
+    category: SentNotificationCategory;
     target: Record<string, unknown>;
   }): Promise<boolean> {
     const claimed = await this.repository.claimDispatch(

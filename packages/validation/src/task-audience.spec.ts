@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { NO_BASE_ROLE_ENTRY } from "./role-inclusion";
 import {
   sameTaskWho,
   TASK_AUDIENCE_COPY,
   normalizeTaskWho,
   openTaskScopeLabel,
   taskGroupLabel,
+  taskWhoChapter,
   taskWhoOf,
   taskWhoRequest,
   taskWhoSuggestionFields,
@@ -29,14 +31,8 @@ describe("task audience (#4295 step 3)", () => {
     expect(sameTaskWho(null, null)).toBe(true);
   });
 
-  it("words the progress and the hint", () => {
+  it("words the progress", () => {
     expect(TASK_AUDIENCE_COPY.progress(14, 20)).toBe("14 of 20 done");
-    expect(TASK_AUDIENCE_COPY.everyoneHint(20)).toBe(
-      "Each of 20 active members gets their own copy.",
-    );
-    expect(TASK_AUDIENCE_COPY.everyoneHint(null)).toBe(
-      "Each active member gets their own copy.",
-    );
   });
 });
 
@@ -242,12 +238,10 @@ describe("who a task is for (2026-11-18)", () => {
     expect(TASK_AUDIENCE_COPY.peopleNames(["Sam", "Alex", "Jo"])).toBe(
       "Sam, Alex and Jo",
     );
-    expect(TASK_AUDIENCE_COPY.eachHint(6)).toBe(
-      "Each of 6 members gets their own copy.",
-    );
-    expect(TASK_AUDIENCE_COPY.someoneHint(6)).toBe(
-      "One of 6 members takes it. It goes on Up for grabs.",
-    );
+    expect(TASK_AUDIENCE_COPY.eachHint(1)).toBe("1 member");
+    expect(TASK_AUDIENCE_COPY.eachHint(6)).toBe("6 members");
+    expect(TASK_AUDIENCE_COPY.someoneHint(1)).toBe("1 member");
+    expect(TASK_AUDIENCE_COPY.someoneHint(6)).toBe("One of 6 members");
     expect(TASK_AUDIENCE_COPY.people(1)).toBe("1 person");
   });
 });
@@ -354,5 +348,46 @@ describe("a new Who for a task up for grabs (#6302)", () => {
       kind: "assign",
       userId: "alex",
     });
+  });
+});
+
+describe("adding whom Everyone leaves out (#8816)", () => {
+  const added = taskWhoChapter(["grads", NO_BASE_ROLE_ENTRY, "grads"]);
+
+  it("sends them beside everyone, for a copy each and up for grabs", () => {
+    expect(taskWhoRequest({ kind: "each", target: added })).toEqual({
+      endpoint: "/v1/tasks",
+      fields: {
+        audience: "everyone",
+        audience_also_role_ids: ["grads"],
+        audience_also_no_base_role: true,
+      },
+    });
+    expect(taskWhoRequest({ kind: "someone", target: added })).toEqual({
+      endpoint: "/v1/open-tasks",
+      fields: { also_role_ids: ["grads"], also_no_base_role: true },
+    });
+  });
+
+  it("sends a plain everyone as it always was", () => {
+    expect(taskWhoChapter([])).toEqual({ kind: "chapter" });
+    expect(taskWhoRequest({ kind: "each", target: taskWhoChapter() })).toEqual({
+      endpoint: "/v1/tasks",
+      fields: { audience: "everyone" },
+    });
+  });
+
+  it("reads a posting back with whom it adds, and tells a change", () => {
+    const posting = {
+      scope: "chapter",
+      also_role_ids: ["grads"],
+      also_no_base_role: true,
+    };
+    const who = taskWhoOf(posting);
+    expect(who).toEqual({ kind: "someone", target: added });
+    expect(openTaskWhoEdit(posting, who)).toBeNull();
+    expect(
+      openTaskWhoEdit(posting, { kind: "someone", target: taskWhoChapter() }),
+    ).toEqual({ kind: "scope", claimScope: {} });
   });
 });

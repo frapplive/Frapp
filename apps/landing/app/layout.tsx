@@ -22,7 +22,7 @@ const figtree = localFont({
  * The home `<head>`: a title and description that say what Frapp is for, in
  * the words people search with (#7939, `HOME_TITLE` in `lib/site.ts`). The
  * share card still draws the brand tagline (`spec/ui/brand-identity.md` §1),
- * so its alt says it; the page's own headline is the site's (`TAGLINE`).
+ * so its alt says it.
  * Every page's canonical resolves against `metadataBase`, the served host.
  */
 export const metadata: Metadata = {
@@ -59,6 +59,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
+    // The attribute has Next jump to the top of a new page instead of scrolling there.
     <html lang="en" className={figtree.variable}>
       <body>
         <PageviewTracker />

@@ -25,10 +25,10 @@ import {
  * most of it, and the answer is sent on every ask.
  */
 
-export const ASK_REPORT_RECEIPT_VERSION = 1;
+const ASK_REPORT_RECEIPT_VERSION = 1;
 
 /** How long after the answer it may be reported. */
-export const ASK_REPORT_RECEIPT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const ASK_REPORT_RECEIPT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** A plaintext marker, so a later format can be told apart. */
 const PLAINTEXT_PREFIX = 'z1:';
@@ -56,7 +56,7 @@ export type AskGivenRef =
   | { type: 'other' };
 
 /** What the member was shown, from the `done` event. */
-export interface AskReceiptShown {
+interface AskReceiptShown {
   status: string;
   reason: string | null;
   text: string;
@@ -129,10 +129,7 @@ export class AskReportReceiptError extends Error {
 }
 
 /** The context a receipt is bound to: one asker, in one chapter. */
-export function askReportReceiptContext(
-  chapterId: string,
-  userId: string,
-): string {
+function askReportReceiptContext(chapterId: string, userId: string): string {
   return `ask-report-receipt:${chapterId}:${userId}`;
 }
 
@@ -212,7 +209,7 @@ export function openAskReportReceipt(
  * if the member hands it back with a report. Bound to the reader and the
  * chapter, and good for as long as Ask's.
  */
-export const CHAT_SUMMARY_REPORT_RECEIPT_VERSION = 1;
+const CHAT_SUMMARY_REPORT_RECEIPT_VERSION = 1;
 
 export interface ChatSummaryReportReceipt {
   v: typeof CHAT_SUMMARY_REPORT_RECEIPT_VERSION;

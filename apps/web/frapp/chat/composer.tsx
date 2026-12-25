@@ -57,6 +57,7 @@ import {
 import { FieldChips, fieldChipsStyle } from "./field-chips";
 import { S } from "../ui/symbol";
 import {
+  type ComposerSent,
   type ComposerToasts,
   useComposerSend,
   useComposerState,
@@ -215,7 +216,9 @@ export function Composer({
   /**
    * Sends a new message, or a reply to `target`, with the photos and files
    * waiting in the box. Answering `false` says they weren't taken, and
-   * the box keeps them.
+   * the box keeps them. A promise says whether the send could be queued:
+   * when it couldn't, what the box held comes back, unless something was
+   * written, added or sent since.
    */
   onSend: (
     text: string,
@@ -224,7 +227,7 @@ export function Composer({
     mentionPicks: MentionPick[],
     /** The roles picked from the `@` list that the words still name. */
     rolePicks: MentionRolePick[],
-  ) => void | false;
+  ) => void | false | Promise<ComposerSent>;
   /**
    * Saves the change to `target`'s message, with the people picked while
    * editing (the server keeps the ones it was sent with). Rejects to keep
@@ -358,15 +361,12 @@ export function Composer({
     toasts: COMPOSER_TOASTS,
   });
   const { text, targetKey, hold: setHeld, say: setSaid } = composer;
-  const saving = composer.sending !== null;
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
   const answer = target?.kind === "ask" ? target : null;
   const cardWaiting = target?.kind === "card" ? target.card : null;
   // What Send carries with the note: a message to forward.
   const carrying = forwarding;
-  // The words go as a note with what waits: never a command or a question.
-  const noting = carrying !== null || cardWaiting !== null;
   const removeCard = () => {
     card?.onRemove();
     field.current?.focus();
@@ -387,11 +387,14 @@ export function Composer({
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
   // never heard, and words written meanwhile would be emptied with the note.
+  // The field waits even if a reply takes the quote's place meanwhile, since
+  // the words in it are the note (#8849).
   const forwardOut =
-    (saving && carrying !== null) || Boolean(answer && askPost?.posting);
+    composer.sending === "forward" || askPost?.posting === true;
+  const quoteWaits = forwardOut && (carrying !== null || answer !== null);
   // Giving up a reply, an edit or a forward takes its line with it.
   const cancelTarget = () => {
-    if (forwardOut) return;
+    if (quoteWaits) return;
     setHeld(null);
     onCancelTarget();
   };
@@ -418,14 +421,7 @@ export function Composer({
     needsSaid: composer.needsSaid,
     canSend: !composer.scheduleOut,
     busy,
-    sending:
-      answer && askPost?.posting
-        ? "post"
-        : saving
-          ? noting
-            ? "forward"
-            : "edit"
-          : null,
+    sending: askPost?.posting ? "post" : composer.sending,
     asking:
       ask !== null &&
       askAccess === "yes" &&
@@ -561,10 +557,9 @@ export function Composer({
       create?.onOpen(step.form, step.seed ?? undefined);
     },
     onSend: ({ body, mentionPicks, rolePicks }) => {
-      if (onSend(body, staged.ready, mentionPicks, rolePicks) === false) {
-        return false;
-      }
-      onDraftChange("");
+      const sent = onSend(body, staged.ready, mentionPicks, rolePicks);
+      if (sent !== undefined) return sent;
+      composer.emptyDraft();
       staged.clear();
     },
     onSaveEdit,
@@ -678,7 +673,7 @@ export function Composer({
         <ComposerQuote
           quote={composerQuote(target)}
           notes={target.kind === "ask" ? (askPost?.lines ?? []) : []}
-          waits={forwardOut}
+          waits={quoteWaits}
           onRemove={cancelTarget}
         />
       ) : null}
@@ -689,7 +684,7 @@ export function Composer({
             picture={cardWaiting.face.picture}
             popKey={composerCardKey(cardWaiting)}
             picking={pickingGif}
-            sending={saving}
+            sending={composer.sending === "forward"}
             under={insetStart ? "plus" : "words"}
             onChange={takesGif ? () => setPickingGif(true) : null}
             onRemove={removeCard}
@@ -699,7 +694,7 @@ export function Composer({
             card={cardWaiting}
             popKey={composerCardKey(cardWaiting)}
             editing={card?.editing ?? false}
-            sending={saving}
+            sending={composer.sending === "forward"}
             warn={card?.warn ?? null}
             onEdit={() => card?.onEdit()}
             onRemove={removeCard}

@@ -55,6 +55,15 @@ import {
 } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
 import {
+  SPRING_ID,
+  SPRING_LINE,
+  SPRING_TOKEN,
+  eventNamesProviders,
+  eventsRead,
+  spring,
+} from '#test/helpers/chat-event-names.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
+import {
   ChannelCacheService,
   type CachedChannelRow,
 } from '../services/channel-cache.service';
@@ -71,8 +80,10 @@ describe('ChatPushWorkerService', () => {
   let service: ChatPushWorkerService;
   let notifyUser: jest.Mock;
   let notifyMembers: jest.Mock;
+  let timeZonesFor: jest.Mock;
   let delivered: jest.Mock;
   let findByChapter: jest.Mock;
+  let eventRepo: ReturnType<typeof eventsRead>;
   let findForUsers: jest.Mock;
   let getEffectivePermissions: jest.Mock;
   let getChapterMemberAccess: jest.Mock;
@@ -113,6 +124,7 @@ describe('ChatPushWorkerService', () => {
   beforeEach(async () => {
     notifyUser = jest.fn().mockResolvedValue(undefined);
     delivered = jest.fn();
+    timeZonesFor = jest.fn().mockResolvedValue(new Map());
     notifyMembers = jest.fn(
       async (
         chapterId: string,
@@ -143,6 +155,7 @@ describe('ChatPushWorkerService', () => {
         };
       },
     );
+    eventRepo = eventsRead([spring()]);
     taskMentionsStub.remindFrom.mockReset().mockResolvedValue([]);
     findShownNicknames = jest.fn().mockResolvedValue(new Map());
     findDisplayIdentitiesByIds = jest.fn(async (ids: string[]) =>
@@ -225,6 +238,7 @@ describe('ChatPushWorkerService', () => {
         },
       },
       ...profilePhotoProviders(),
+      ...eventNamesProviders(eventRepo),
       { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
       { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
       overrides?.channelCache
@@ -263,7 +277,7 @@ describe('ChatPushWorkerService', () => {
         ...commonWorkerProviders({ openChannel }),
         {
           provide: NotificationService,
-          useValue: { notifyUser, notifyMembers },
+          useValue: { notifyUser, notifyMembers, timeZonesFor },
         },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
@@ -291,6 +305,18 @@ describe('ChatPushWorkerService', () => {
 
   function setMembers(userIds: string[]) {
     findByChapter.mockResolvedValue(userIds.map((id) => ({ user_id: id })));
+  }
+
+  /** Members who hold these roles, for a decision that reads them. */
+  function setReaders(rolesByUser: Record<string, string[]>) {
+    const readers = Object.entries(rolesByUser).map(([user_id, role_ids]) => ({
+      user_id,
+      role_ids,
+      permissions: new Set<string>(),
+      channel_access: MEMBER_ACCESS_HOLDER,
+    }));
+    setMembers(Object.keys(rolesByUser));
+    getChapterMemberAccess.mockResolvedValue(readers);
   }
 
   /**
@@ -358,6 +384,129 @@ describe('ChatPushWorkerService', () => {
       ),
     );
   }
+
+  describe('a message that mentions an event (#8816)', () => {
+    const bodies = () =>
+      Object.fromEntries(
+        delivered.mock.calls.map(([userId, , payload]) => [
+          userId,
+          payload.body,
+        ]),
+      );
+    const post = (over: Record<string, unknown> = {}) =>
+      service.handleMessage({
+        id: 'm1',
+        channel_id: CHANNEL.id,
+        sender_id: 'sender',
+        content: SPRING_TOKEN,
+        kind: 'text',
+        mentions: [],
+        created_at: '',
+        ...over,
+      });
+
+    beforeEach(() => {
+      service.__setChannelForTest(CHANNEL);
+      setReaders({
+        sender: [BASE_ROLE.actives],
+        ana: [BASE_ROLE.actives],
+        lee: [BASE_ROLE.alumni],
+      });
+    });
+
+    it('names it to those it invites and says "an event" to the rest, in one push', async () => {
+      await post();
+      expect(notifyMembers).toHaveBeenCalledTimes(1);
+      expect(notifyMembers.mock.calls[0][2].body).toBe('an event');
+      expect(bodies()).toEqual({ ana: SPRING_LINE, lee: 'an event' });
+    });
+
+    it('says an event card’s time on each reader’s own clock (#8956)', async () => {
+      setReaders({
+        sender: [BASE_ROLE.actives],
+        ana: [BASE_ROLE.actives],
+        bea: [BASE_ROLE.actives],
+      });
+      timeZonesFor.mockResolvedValue(new Map([['ana', 'Europe/London']]));
+      await post({
+        kind: 'event',
+        content:
+          'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+        payload: {
+          event_id: SPRING_ID,
+          name: 'Spring formal',
+        },
+      });
+      expect(timeZonesFor).toHaveBeenCalledWith(['ana', 'bea']);
+      expect(bodies()).toEqual({
+        ana: 'Jane scheduled "Spring formal" — Saturday, March 6, 2027, 7–11 PM at The Lodge',
+        bea: `Jane scheduled ${SPRING_LINE}`,
+      });
+    });
+
+    it('names it inside other words, and keeps a mention’s mark', async () => {
+      await post({
+        content: `who is driving to ${SPRING_TOKEN}?`,
+        mentions: ['ana', 'lee'],
+      });
+      expect(bodies()).toEqual({
+        ana: 'who is driving to Spring formal?',
+        lee: 'who is driving to an event?',
+      });
+      for (const [, , payload] of delivered.mock.calls) {
+        expect(payload.data).toMatchObject({ mentioned: true });
+      }
+    });
+
+    it('still withholds a forward from someone who blocked its author', async () => {
+      setReaders({
+        sender: [BASE_ROLE.actives],
+        ana: [BASE_ROLE.actives],
+        blocker: [BASE_ROLE.actives],
+      });
+      filterOutBlockers.mockImplementation(
+        async (_chapterId: string, author: string | null, ids: string[]) =>
+          author === 'orig-author' ? ids.filter((id) => id !== 'blocker') : ids,
+      );
+      await post({
+        content: '',
+        forwarded_from: { sender_id: 'orig-author', content: SPRING_TOKEN },
+      });
+      expect(bodies()).toEqual({
+        ana: `Forwarded: ${SPRING_LINE}`,
+        blocker: 'Forwarded a message',
+      });
+    });
+
+    it('reads the events once for a full channel, and never a member at a time', async () => {
+      setReaders(
+        Object.fromEntries(
+          Array.from({ length: 200 }, (_, i) => [
+            `u${i}`,
+            [i % 2 ? BASE_ROLE.alumni : BASE_ROLE.actives],
+          ]),
+        ),
+      );
+      await post();
+      expect(delivered).toHaveBeenCalledTimes(200);
+      expect(bodies()).toMatchObject({ u0: SPRING_LINE, u1: 'an event' });
+      expect(eventRepo.findByIds).toHaveBeenCalledTimes(1);
+      expect(getChapterMemberAccess).toHaveBeenCalledTimes(1);
+      expect(getEffectivePermissions).not.toHaveBeenCalled();
+    });
+
+    it('reads no event for a message that mentions none', async () => {
+      await post({ content: 'see you at 6' });
+      expect(bodies()).toEqual({ ana: 'see you at 6', lee: 'see you at 6' });
+      expect(eventRepo.findByIds).not.toHaveBeenCalled();
+    });
+
+    it('still pushes to everyone, naming nothing, when the read fails', async () => {
+      eventRepo.findByIds.mockRejectedValue(new Error('down'));
+      await post();
+      expect(bodies()).toEqual({ ana: 'an event', lee: 'an event' });
+    });
+  });
 
   describe('blocked senders (#2257)', () => {
     /*
@@ -1835,6 +1984,26 @@ describe('ChatPushWorkerService', () => {
       expect(delivered.mock.calls.every((c) => c[0] === 'a')).toBe(true);
     });
 
+    it('says an event card’s time on the reader’s clock, as a live one does (#8956)', async () => {
+      const unclaimedSince = jest.fn().mockResolvedValue([
+        stored('m-1', {
+          kind: 'event',
+          content:
+            'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+          payload: { event_id: SPRING_ID, name: 'Spring formal' } as never,
+        }),
+      ]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setReaders({ sender: [BASE_ROLE.actives], a: [BASE_ROLE.actives] });
+
+      await worker.catchUp(NOW);
+
+      expect(delivered.mock.calls.map((c) => c[2].body)).toEqual([
+        `Jane scheduled ${SPRING_LINE}`,
+      ]);
+    });
+
     it('a message Realtime also delivered is pushed once', async () => {
       // The subscription joins, Realtime delivers the insert, and the
       // catch-up reads the same row before its claim lands: the claim decides.
@@ -3111,6 +3280,12 @@ describe('ChatPushWorkerService', () => {
               },
             },
             ...profilePhotoProviders(),
+            ...eventNamesProviders({
+              findByIds: jest.fn(
+                (_ids: readonly string[], _chapterId: string) =>
+                  traced('events.findByIds', () => [spring()]),
+              ),
+            }),
             {
               provide: CHAT_THREAD_REPOSITORY,
               useValue: {
@@ -3175,7 +3350,12 @@ describe('ChatPushWorkerService', () => {
                 getChapterMemberAccess: jest.fn(() =>
                   traced('rbac.getChapterMemberAccess', () => [
                     { user_id: 'sender', channel_access: MEMBER_ACCESS_HOLDER },
-                    { user_id: 'alice', channel_access: MEMBER_ACCESS_HOLDER },
+                    {
+                      user_id: 'alice',
+                      channel_access: MEMBER_ACCESS_HOLDER,
+                      permissions: new Set<string>(),
+                      role_ids: [BASE_ROLE.actives],
+                    },
                   ]),
                 ),
               },
@@ -3309,6 +3489,26 @@ describe('ChatPushWorkerService', () => {
       )?.wave;
       expect(chapterWave).toBe(2);
       expect(chapterWave).toBe(accessWave);
+
+      // A mentioned event is read in the sender's wave: no hop of its own.
+      const withEvent = await measureHops(
+        CHANNEL,
+        hopMessage(CHANNEL, {
+          id: 'm-hop-event',
+          content: SPRING_TOKEN,
+          thread_root_id: 'root-hop',
+        }),
+      );
+      expect(withEvent.totalHops).toBe(7);
+      expect(
+        withEvent.callWaves.filter((c) => c.label === 'events.findByIds'),
+      ).toEqual([
+        expect.objectContaining({
+          wave: withEvent.callWaves.find(
+            (c) => c.label === 'users.findDisplayIdentitiesByIds',
+          )?.wave,
+        }),
+      ]);
 
       // Warm-cache URGENT announcement = 6 hops (createMany + pushTokens overlap)
       const urgent = await measureHops(

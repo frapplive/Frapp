@@ -5,9 +5,16 @@ import {
 } from '#domain/utils/channel-access';
 import {
   baseChannel,
+  baseMember,
   createChatServiceFixture,
   type ChatServiceFixture,
 } from '#test/helpers/chat-service.fixture';
+import {
+  SPRING_LINE,
+  SPRING_TOKEN,
+  spring,
+} from '#test/helpers/chat-event-names.fixture';
+import { BASE_ROLE } from '#test/helpers/inclusions.fixture';
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { NotAllowedError, NotFoundError } from '#domain/errors/domain-error';
 
@@ -17,6 +24,7 @@ describe('ChatChannelListService', () => {
   let mockReadReceiptRepo: ChatServiceFixture['mockReadReceiptRepo'];
   let mockMemberRepo: ChatServiceFixture['mockMemberRepo'];
   let mockRbac: ChatServiceFixture['mockRbac'];
+  let mockEventRepo: ChatServiceFixture['mockEventRepo'];
   let chatChannelLists: ChatServiceFixture['chatChannelLists'];
   let chatChannels: ChatServiceFixture['chatChannels'];
 
@@ -27,6 +35,7 @@ describe('ChatChannelListService', () => {
       mockReadReceiptRepo,
       mockMemberRepo,
       mockRbac,
+      mockEventRepo,
       chatChannelLists,
       chatChannels,
     } = await createChatServiceFixture());
@@ -392,6 +401,66 @@ describe('ChatChannelListService', () => {
         'ch-1',
         'user-1',
       );
+    });
+
+    describe('a message that mentions an event (#8816)', () => {
+      const second: ChatChannel = { ...baseChannel, id: 'ch-second' };
+      const mentioning = () => [
+        { ...latest(baseChannel.id), content: SPRING_TOKEN },
+        {
+          ...latest(second.id),
+          content: '',
+          forwarded_from: {
+            message_id: 'm-orig',
+            channel_id: baseChannel.id,
+            sender_id: 'user-2',
+            created_at: '2026-11-06T17:00:00Z',
+            author_name: null,
+            content: `rides to ${SPRING_TOKEN}`,
+            gif: null,
+            attachment_count: 0,
+            deleted: false,
+            sender_blocked: false,
+          },
+        },
+      ];
+      const read = async (role: string) => {
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+          ...baseMember,
+          role_ids: [role],
+        });
+        const rows = await chatChannelLists.getLatestMessages('ch-1', 'user-1');
+        return [rows[0].content, rows[1].forwarded_from?.content];
+      };
+
+      beforeEach(() => {
+        mockChannelRepo.findByIds.mockResolvedValue([baseChannel, second]);
+        mockMessageRepo.findLatestPerChannel.mockResolvedValue(mentioning());
+        mockEventRepo.findByIds.mockResolvedValue([spring()]);
+      });
+
+      it('names it to a member it invites, in one read for every channel', async () => {
+        await expect(read(BASE_ROLE.actives)).resolves.toEqual([
+          SPRING_LINE,
+          'rides to Spring formal',
+        ]);
+        expect(mockEventRepo.findByIds).toHaveBeenCalledTimes(1);
+      });
+
+      it('says "an event" to a member it leaves out', async () => {
+        await expect(read(BASE_ROLE.alumni)).resolves.toEqual([
+          'an event',
+          'rides to an event',
+        ]);
+      });
+
+      it('says "an event", and still answers the list, when the events can’t be read', async () => {
+        mockEventRepo.findByIds.mockRejectedValue(new Error('down'));
+        await expect(read(BASE_ROLE.actives)).resolves.toEqual([
+          'an event',
+          'rides to an event',
+        ]);
+      });
     });
 
     it('answers an empty list without an access lookup when no channel has a message', async () => {

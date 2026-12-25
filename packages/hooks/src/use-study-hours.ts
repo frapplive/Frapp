@@ -13,6 +13,7 @@ import {
   compareByLastName,
   eventTypeColorKeyOrNull,
   isActiveRole,
+  leftOutOf,
   NEW_MEMBER_ROLE_SYSTEM_KEY,
   STUDY_REQUIREMENT_MEMBERS_MAX,
   type EventTypeColorKey,
@@ -308,9 +309,11 @@ export function useNextStudySessions(
 // ── Who can be given hours ──────────────────────────────────────────────
 
 /**
- * Everyone in the chapter now, by last name, for the form's list: who is a
+ * Everyone study hours include, by last name, for the form's list: who is a
  * new member (the chip), their number (the search), and what they owe
- * already, from this week's read.
+ * already, from this week's read. Someone their roles leave out isn't offered:
+ * the API turns the whole save away for one of them. So the list waits for
+ * the roles; without them (the read failed) it offers everyone.
  */
 export function useStudyCandidates(
   owing: readonly { userId: string; owed: StudyOwed }[],
@@ -320,8 +323,12 @@ export function useStudyCandidates(
   const roles = useRoles(options);
   const classes = usePledgeClasses(options);
   const people = useMemo((): StudyCandidate[] => {
-    const all = (members.data ?? []).filter((m) => m.is_alumni !== true);
+    const all = members.data ?? [];
     const chapterRoles = parseChapterRoles(roles.data);
+    const included = all.filter(
+      (member) =>
+        leftOutOf(chapterRoles, "study_hours", member.role_ids ?? []) === null,
+    );
     const activeId = chapterRoles.find((role) => isActiveRole(role))?.id;
     const newId = chapterRoles.find(
       (role) => role.system_key === NEW_MEMBER_ROLE_SYSTEM_KEY,
@@ -333,7 +340,7 @@ export function useStudyCandidates(
         ? fraternalRank(all, classes.data)
         : null;
     const owed = new Map(owing.map((row) => [row.userId, row.owed]));
-    return [...all].sort(compareByLastName).map((member) => {
+    return included.sort(compareByLastName).map((member) => {
       const roleIds = member.role_ids ?? [];
       const now = owed.get(member.user_id);
       return {
@@ -347,5 +354,15 @@ export function useStudyCandidates(
       };
     });
   }, [members.data, roles.data, classes.data, owing]);
-  return { read: members, people };
+  const ready = roles.data !== undefined || roles.isError;
+  return {
+    read: {
+      data: ready ? members.data : undefined,
+      error: members.error,
+      isError: members.isError,
+      isFetching: members.isFetching,
+      refetch: members.refetch,
+    },
+    people,
+  };
 }

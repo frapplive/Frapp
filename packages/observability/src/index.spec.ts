@@ -9,12 +9,10 @@ import {
   SENTRY_ERROR_CORRELATED_EVENT,
   SENTRY_ERROR_CORRELATED_PROPERTY_KEYS,
   SENTRY_REPLAY_ENABLED,
-  DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
   createSentryScrubber,
   createNoPseudonymScrubHooks,
   createQueryErrorReporter,
   createReportOnce,
-  parseSampleRate,
   pathOnlyAnalyticsPath,
   pickSentryErrorCorrelatedProperties,
   stripAuthority,
@@ -28,7 +26,6 @@ import * as anonymousNext from "../next";
 describe("public API", () => {
   it("exports the scrubber, parser, and policy constants from the barrel", () => {
     expect(typeof createSentryScrubber).toBe("function");
-    expect(typeof parseSampleRate).toBe("function");
     expect(typeof stripAuthority).toBe("function");
     expect(typeof shouldEnablePostHogReplay).toBe("function");
     expect(typeof createNoPseudonymScrubHooks).toBe("function");
@@ -56,7 +53,6 @@ describe("public API", () => {
       "http://localhost:3001",
       "https://api.frapp.live",
     ]);
-    expect(DEFAULT_POSTHOG_LOGS_SAMPLE_RATE).toBe(1);
     expect(DEFAULT_TRACES_SAMPLE_RATE).toBe(0.1);
   });
 

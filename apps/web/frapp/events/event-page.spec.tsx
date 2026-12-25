@@ -129,6 +129,10 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: state.pushAddress,
   closeAddress: state.push,
   pushAddressHref: state.push,
+  // Off Calendar's own page, so each move is the router's.
+  backToAddress: () => false,
+  backToPage: () => false,
+  goWithinPage: () => false,
 }));
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
@@ -1396,12 +1400,16 @@ describe("beside Calendar's list (#8138)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Back to Sunday" }),
     );
-    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+    expect(state.routerReplace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-06",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
     // Closing keeps the list's day.
-    expect(state.push).toHaveBeenLastCalledWith("/events?day=2026-12-06");
+    expect(state.routerReplace).toHaveBeenLastCalledWith(
+      "/events?day=2026-12-06",
+    );
   });
 
   it("goes back to the page that opened it: its X, and a back arrow that names it (#8669)", async () => {
@@ -1425,7 +1433,7 @@ describe("beside Calendar's list (#8138)", () => {
     render(<EventPage eventId="e1" side narrow />);
     expect(screen.queryByRole("button", { name: "Full page" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /Calendar/ }));
-    expect(state.push).toHaveBeenLastCalledWith("/events");
+    expect(state.routerReplace).toHaveBeenLastCalledWith("/events");
   });
 
   it("stacks the head: who came goes under where, not at its right", () => {

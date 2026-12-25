@@ -1,5 +1,6 @@
 import { HttpException } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import { noteOnRow } from '../../infrastructure/observability/request-trips';
 
 /**
  * The body parsers' refusals, as the client's mistake (#4404).
@@ -16,6 +17,9 @@ import type { NextFunction, Request, Response } from 'express';
  * server-side faults (`stream.encoding.set`, `stream.not.readable`) are not
  * here and stay 500s. The message is fixed here, and neither the parser's
  * message nor its `body` property (the raw text) is read.
+ *
+ * No route has been looked for yet, so the refusal's `type` goes on the
+ * request's row here, or the row could not be told from a scanner's.
  */
 const REFUSALS: Readonly<Record<string, { status: number; message: string }>> =
   {
@@ -63,7 +67,7 @@ function toClientError(error: unknown): HttpException | undefined {
     return undefined;
   }
   const refusal = REFUSALS[type];
-  return status === refusal.status
-    ? new HttpException(refusal.message, refusal.status)
-    : undefined;
+  if (status !== refusal.status) return undefined;
+  noteOnRow({ unread: type });
+  return new HttpException(refusal.message, refusal.status);
 }

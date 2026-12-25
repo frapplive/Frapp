@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FreeMonths } from "@repo/hooks/free-months";
 import type { PlanTerms } from "@repo/hooks/plan-billing-settings";
 
 const state = vi.hoisted(() => ({
@@ -11,6 +12,8 @@ const state = vi.hoisted(() => ({
           past_due_since?: string | null;
           chat_only?: boolean;
           chat_only_since?: string | null;
+          name?: string;
+          kind?: string;
         }
       | undefined,
     isPending: false,
@@ -39,6 +42,12 @@ const state = vi.hoisted(() => ({
   checkout: vi.fn(),
   portal: vi.fn(),
   interval: vi.fn(),
+  change: vi.fn(),
+  free: {
+    data: { link: null, brought: [], credits: [] } as FreeMonths | undefined,
+    isError: false,
+    refetch: vi.fn(),
+  },
   offline: false,
   // The address's query, as `useSearchParams` reads it.
   search: "",
@@ -81,10 +90,15 @@ vi.mock("@repo/hooks/use-billing", () => ({
   useBillingStatus: () => state.billing,
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
+  useChangePlan: () => ({ mutateAsync: state.change, isPending: false }),
   useSetBillingInterval: () => ({
     mutateAsync: state.interval,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/free-months", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/free-months")>()),
+  useFreeMonths: () => state.free,
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -139,6 +153,7 @@ const setChatOnly = (status: string, since: string | null = "2020-10-31") => {
 describe("Plan and billing", () => {
   beforeEach(() => {
     setStatus("active");
+    state.free.data = { link: null, brought: [], credits: [] };
     state.chapter.isPending = false;
     state.chapter.isError = false;
     state.billing.data = { ...MONTHLY };
@@ -157,6 +172,7 @@ describe("Plan and billing", () => {
       state.checkout,
       state.portal,
       state.interval,
+      state.change,
       toast,
       state.chapter.refetch,
       state.billing.refetch,
@@ -242,6 +258,55 @@ describe("Plan and billing", () => {
       screen.getByRole("button", { name: "Bring it back" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio", { name: /Yearly/ })).toBeNull();
+  });
+
+  it("shares the link that brings a chapter in, and lists what it earned", async () => {
+    state.billing.data = MONTHLY;
+    state.free.data = {
+      link: "https://app.example.test/from/alpha",
+      brought: [{ chapter_id: "c2", name: "Beta", up_and_running: false }],
+      credits: [],
+    };
+    const { unmount } = render(<BillingPage />);
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    expect(screen.getByText("You both get 2 free months")).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByText("Getting started")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    });
+    expect(writeText).toHaveBeenCalledWith(
+      "https://app.example.test/from/alpha",
+    );
+    unmount();
+
+    // A council has none to earn.
+    state.chapter.data = { subscription_status: "active", kind: "council" };
+    render(<BillingPage />);
+    expect(screen.queryByText("Bring in a chapter")).toBeNull();
+  });
+
+  it("comes back from a summer off with free months in one press", async () => {
+    state.billing.data = {
+      ...MONTHLY,
+      summer_off: {
+        state: "on",
+        from: "2099-06-01",
+        back_on: "2099-08-01",
+        free_after: true,
+      },
+    };
+    state.change.mockResolvedValue({});
+    render(<BillingPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Come back now" }),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(state.change).toHaveBeenCalledWith({ change: "end_summer_off" });
   });
 
   it("names who hears about the plan first", () => {
@@ -378,7 +443,7 @@ describe("Plan and billing", () => {
     ).toBeInTheDocument();
   });
 
-  it("comes back from receipts and canceling without waiting on a payment", async () => {
+  it("comes back from receipts without waiting on a payment", async () => {
     setStatus("past_due");
     state.billing.data = {
       ...FOUNDING,
@@ -393,16 +458,26 @@ describe("Plan and billing", () => {
       origin: "https://app.test",
     });
     render(<BillingPage />);
-    for (const name of ["Receipts", "Cancel plan"]) {
-      await userEvent.click(screen.getByRole("button", { name }));
-      expect(state.portal).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          return_url: "https://app.test/settings?tab=billing&checkout=changed",
-        }),
-      );
-    }
+    await userEvent.click(screen.getByRole("button", { name: "Receipts" }));
+    expect(state.portal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        return_url: "https://app.test/settings?tab=billing&checkout=changed",
+      }),
+    );
     vi.unstubAllGlobals();
   });
+
+  it.each(["active", "past_due"])(
+    "can still be canceled by a chapter that has paid and lost its card (%s)",
+    (status) => {
+      setStatus(status);
+      state.billing.data = { ...MONTHLY, card_on_file: false };
+      render(<BillingPage />);
+      expect(
+        screen.getByRole("button", { name: "Cancel plan" }),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("says why the way to pay wasn't saved", async () => {
     state.billing.data = { ...FOUNDING };
@@ -416,14 +491,192 @@ describe("Plan and billing", () => {
     );
   });
 
-  it("opens Stripe on the cancel, and on receipts", async () => {
+  describe("canceling", () => {
+    const open = async (terms: PlanTerms) => {
+      state.chapter.data = {
+        subscription_status: "active",
+        name: "Northfield",
+      };
+      state.billing.data = { ...MONTHLY, ...terms };
+      state.change.mockResolvedValue({});
+      render(<BillingPage />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Cancel plan" }),
+      );
+      const dialog = screen.getByRole("dialog", {
+        name: "Cancel Northfield's plan?",
+      });
+      return {
+        dialog,
+        press: (name: string) =>
+          userEvent.click(within(dialog).getByRole("button", { name })),
+      };
+    };
+    const offered: PlanTerms = {
+      offer: "half_off",
+      cancel_ends_on: "2099-10-31",
+    };
+
+    it("cancels in one press, with no reason needed", async () => {
+      const { dialog, press } = await open(offered);
+      expect(dialog).toHaveTextContent("Paid through October 31, 2099.");
+      expect(dialog).toHaveTextContent(
+        "$19.50 on November 1, 2099, then $39 a month",
+      );
+      await press("Cancel plan");
+      expect(state.change).toHaveBeenCalledWith({ change: "cancel" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(state.portal).not.toHaveBeenCalled();
+    });
+
+    it("takes the offer in one press, with the reason picked", async () => {
+      const { press } = await open(offered);
+      await press("Too expensive");
+      await press("Take half off");
+      expect(state.change).toHaveBeenCalledWith({
+        change: "take_offer",
+        offer: "half_off",
+        while_canceling: true,
+        reason: "too_expensive",
+      });
+    });
+
+    it("asks what is missing, and sends it only with that reason", async () => {
+      const { dialog, press } = await open(offered);
+      await press("Missing something");
+      await userEvent.type(
+        within(dialog).getByRole("textbox", { name: "What's missing?" }),
+        "A budget",
+      );
+      await press("Cancel plan");
+      expect(state.change).toHaveBeenLastCalledWith({
+        change: "cancel",
+        reason: "missing_something",
+        comment: "A budget",
+      });
+    });
+
+    it("asks before losing what was typed, and sends it with the offer too", async () => {
+      const { dialog, press } = await open(offered);
+      await press("Missing something");
+      await userEvent.type(
+        within(dialog).getByRole("textbox", { name: "What's missing?" }),
+        "A budget",
+      );
+      await userEvent.keyboard("{Escape}");
+      expect(screen.getByText("Discard your changes?")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Keep editing" }),
+      );
+      await press("Take half off");
+      expect(state.change).toHaveBeenLastCalledWith(
+        expect.objectContaining({ change: "take_offer", comment: "A budget" }),
+      );
+    });
+
+    it("has no offer to show a chapter without one, and a way out", async () => {
+      const { dialog, press } = await open({
+        offer: null,
+        cancel_ends_on: null,
+      });
+      expect(dialog).toHaveTextContent("Ends today.");
+      expect(dialog).not.toHaveTextContent("$");
+      await press("Keep plan");
+      expect(state.change).not.toHaveBeenCalled();
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("stays open and says so when it failed", async () => {
+      const { press } = await open(offered);
+      state.change.mockRejectedValue(new Error("down"));
+      await press("Cancel plan");
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          line: expect.stringContaining("Couldn't cancel the plan"),
+        }),
+      );
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("keeps a canceled plan without Stripe's page", async () => {
+      state.billing.data = {
+        ...MONTHLY,
+        next_charge_on: null,
+        ends_on: "2099-10-31",
+      };
+      state.change.mockResolvedValue({});
+      render(<BillingPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Keep plan" }));
+      expect(state.change).toHaveBeenCalledWith({ change: "keep" });
+    });
+  });
+
+  describe("the summer off", () => {
+    const summer = (status: "open" | "taken" | "on"): PlanTerms => ({
+      ...MONTHLY,
+      next_charge_on: "2099-08-01",
+      summer_off: { state: status, from: "2099-06-01", back_on: "2099-08-01" },
+    });
+
+    it("is taken from its own row, and undone there", async () => {
+      state.change.mockResolvedValue({});
+      state.billing.data = summer("open");
+      const { rerender } = render(<BillingPage />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Take summer off" }),
+      );
+      expect(state.change).toHaveBeenLastCalledWith({
+        change: "take_offer",
+        offer: "summer_off",
+      });
+      state.billing.data = summer("taken");
+      rerender(<BillingPage />);
+      await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+      expect(state.change).toHaveBeenLastCalledWith({
+        change: "end_summer_off",
+      });
+    });
+
+    it("tells an officer who can't change the plan only once it is taken", () => {
+      state.permissions = ["billing:view"];
+      state.billing.data = summer("open");
+      const { rerender } = render(<BillingPage />);
+      expect(screen.queryByText("Summer off")).toBeNull();
+      state.billing.data = summer("taken");
+      rerender(<BillingPage />);
+      expect(
+        screen.getByText("Summer off from June 1, 2099"),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    });
+
+    it("says what coming back early costs before it charges", async () => {
+      setChatOnly("active", "2099-05-31");
+      state.change.mockResolvedValue({});
+      state.billing.data = summer("on");
+      render(<BillingPage />);
+      expect(
+        screen.getByText("Back August 1, 2099 · $39 a month"),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Come back now" }),
+      );
+      expect(screen.getByRole("dialog")).toHaveTextContent(
+        "$39 is charged today.",
+      );
+      expect(state.change).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Pay $39" }));
+      expect(state.change).toHaveBeenCalledWith({
+        change: "end_summer_off",
+        pay_today: true,
+      });
+    });
+  });
+
+  it("opens Stripe on receipts", async () => {
     state.portal.mockResolvedValue({ url: "https://stripe.test/p" });
     vi.stubGlobal("location", { ...window.location, assign: vi.fn() });
     render(<BillingPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Cancel plan" }));
-    expect(state.portal).toHaveBeenLastCalledWith(
-      expect.objectContaining({ flow: "cancel" }),
-    );
     await userEvent.click(screen.getByRole("button", { name: "Receipts" }));
     expect(state.portal.mock.lastCall?.[0]).not.toHaveProperty("flow");
     vi.unstubAllGlobals();
@@ -458,6 +711,27 @@ describe("Plan and billing", () => {
     );
     expect(
       screen.getByText(/To close the chapter for good/),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a council no table of a chapter's modules", () => {
+    state.chapter.data = {
+      subscription_status: "active",
+      past_due_since: null,
+      kind: "council",
+    };
+    state.billing.data = { ...FOUNDING, plan: "council" };
+    render(<BillingPage />);
+    expect(
+      screen.queryByRole("button", { name: "What your plan includes" }),
+    ).toBeNull();
+    // Nor an empty box where its rows would be.
+    const more = screen.getByRole("heading", { name: "More" });
+    expect(
+      within(more.closest("section")!).queryByRole("list"),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/To close the council for good/),
     ).toBeInTheDocument();
   });
 

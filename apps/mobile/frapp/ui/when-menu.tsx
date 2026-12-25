@@ -17,7 +17,7 @@ import { useUnsavedGuard } from "./unsaved-guard";
  * One ready time: "Tomorrow at 9:00 AM". `at` is worked out as the row is
  * pressed, so "In 20 minutes" counts from the press.
  */
-export type WhenPreset = { label: string; at: () => Date };
+type WhenPreset = { label: string; at: () => Date };
 
 /** Which of the two steps is open, if either. */
 export type WhenStep = "times" | "pick" | null;

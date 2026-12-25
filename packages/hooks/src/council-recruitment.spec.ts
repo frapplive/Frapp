@@ -3,6 +3,7 @@ import {
   COUNCIL_DEFAULT_SORT,
   COUNCIL_NO_FILTERS,
   COUNCIL_OWN_FORM,
+  councilChapterLine,
   councilChapterRows,
   councilChapterStats,
   councilChaptersById,
@@ -51,6 +52,7 @@ function chapter(id: string, name: string, interested = 0) {
     chapter_id: id,
     name,
     mark_text: null,
+    invited: false,
     interested,
     bids: 3,
     bids_out: 1,
@@ -284,6 +286,16 @@ describe("finding someone", () => {
       councilChapterStats(CHAPTERS[0]!, ended).map((s) => s.label);
     expect(labels(false)).toContain("bids out");
     expect(labels(true)).toContain("bids");
+  });
+
+  it("counts no bids for a chapter that is only invited (#9071)", () => {
+    const invited = { ...CHAPTERS[0]!, invited: true, interested: 4 };
+    for (const ended of [false, true]) {
+      expect(councilChapterStats(invited, ended)).toEqual([
+        { key: "interested", value: 4, label: "interested" },
+      ]);
+      expect(councilChapterLine(invited, ended)).toBe("4 interested");
+    }
   });
 });
 

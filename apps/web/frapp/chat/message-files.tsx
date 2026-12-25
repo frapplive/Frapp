@@ -10,6 +10,7 @@ import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { PlayMark } from "../ui/play-mark";
+import { VideoLength } from "../ui/video-length";
 import { S } from "../ui/symbol";
 import {
   FILE_ROW_ATTRIBUTE,
@@ -194,14 +195,7 @@ function Photo({
         />
       ) : null}
       {video ? <PlayMark /> : null}
-      {length ? (
-        <span
-          aria-hidden="true"
-          className="fr:absolute fr:right-1.5 fr:bottom-1.5 fr:rounded-chip fr:bg-float fr:px-1.5 fr:text-small fr:text-text fr:tabular-nums"
-        >
-          {length}
-        </span>
-      ) : null}
+      <VideoLength length={length} />
     </button>
   );
 }

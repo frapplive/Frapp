@@ -64,7 +64,7 @@ export const AUTHOR_LINK_RETURN_PATH = '/preferences?section=apps';
  * `exp://` address on a shared network would hand the token to whichever
  * server answers there, run by the member who started it.
  */
-export const AUTHOR_LINK_APP_ROUTES = [
+const AUTHOR_LINK_APP_ROUTES = [
   'preferences',
   'settings-page',
   'x/settings-page',

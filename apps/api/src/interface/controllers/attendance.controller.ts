@@ -152,10 +152,8 @@ export class AttendanceController {
   // id, the clock, and the signing secret. Beyond being the honest verb, it
   // keeps the host screen's requests on the read throttle bucket (100/60s)
   // instead of the write bucket (30/60s), which an officer running check-in
-  // also needs for everything else they are doing. The screen asks about once
-  // per 30s rotation, again each time it regains focus, and every 10s only
-  // while a request is failing in a way that may clear (`useMintCheckInToken`
-  // in `@repo/hooks`).
+  // also needs for everything else they are doing. No screen
+  // in the new look asks for one; phones already shipped do.
   @Get('check-in-token')
   @UseGuards(PermissionsGuard)
   @RequirePermissions(SystemPermissions.EVENTS_UPDATE)
@@ -385,7 +383,7 @@ export class AttendanceController {
   @ApiOperation({
     summary: 'Tick a member off in the roll call',
     description:
-      "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+      "Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
   })
   @ApiCreatedResponse({ type: EventAttendanceDto })
   @FeatureEvent('attendance-roll-call', () => ({ ticked: true }))

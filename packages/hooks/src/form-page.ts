@@ -52,9 +52,7 @@ import { useQueryOnline } from "./use-query-online";
  * A form's two surfaces in the new look (#7590): the form to answer and its
  * creator's Responses, held once here for web's pane and the phone's pushed
  * screen, so the two read, check, save and word a form the same way. The
- * rules are today's (`apps/web/components/chat/form-fill-dialog.tsx`,
- * `apps/mobile/components/chat/form-fill-page.tsx`), whose pieces are
- * `@repo/chat-core/forms`.
+ * rules' pieces are `@repo/chat-core/forms`.
  */
 
 /**
@@ -312,7 +310,7 @@ export function useFormFill(
  * The kept-drafts form name a form's unsent answers are kept under
  * (`useKeptDraftKeys().draft`), one per form message.
  */
-export function formAnswersDraftForm(messageId: string): string {
+function formAnswersDraftForm(messageId: string): string {
   return `form-answers:${messageId}`;
 }
 

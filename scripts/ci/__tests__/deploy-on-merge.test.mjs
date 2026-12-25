@@ -59,6 +59,8 @@ describe("decide", () => {
   it("is blocked, not idle, when the try failed before its deploy job, which no other alert reports", async () => {
     const runs = [run({ display_title: deployTitle(SHA), conclusion: "failure" })];
     assert.equal((await ask({ runs, diedEarly: async () => true })).action, "blocked");
+    // A newer commit still gets its own try, which is what the alert says to wait for.
+    assert.equal((await ask({ runs: [run({ conclusion: "failure" })], diedEarly: async () => true })).action, "deploy");
     const cancelled = [run({ display_title: deployTitle(SHA), conclusion: "cancelled" })];
     assert.equal((await ask({ runs: cancelled, diedEarly: () => assert.fail("asked") })).action, "idle");
   });
@@ -81,7 +83,7 @@ describe("decide", () => {
 describe("shipsSomething", () => {
   const changed = (...paths) => shipsSomething({ from: "a", to: "b", changedPaths: () => paths });
   it("is true for anything production or an installed app runs", () => {
-    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "package-lock.json", ".github/environments.json", "scripts/ci/deploy-cloud-run.mjs"]) {
+    for (const path of ["apps/api/src/main.ts", "apps/web/app/page.tsx", "apps/landing/x.ts", "packages/hooks/src/a.ts", "supabase/migrations/1.sql", "apps/mobile/app.json", "apps/desktop/src/main.ts", "lake/load.sql", "package-lock.json", ".github/environments.json", "scripts/ci/deploy-cloud-run.mjs"]) {
       assert.equal(changed("docs/a.md", path), true, path);
     }
   });
@@ -168,13 +170,28 @@ describe("main", () => {
     }
   });
 
+  it("asks for a deploy by hand only when the next merge can't try again, on a new alert and on one raised before", async () => {
+    const died = { runs: [run({ id: 5, display_title: deployTitle(SHA), conclusion: "failure" })], jobs: [{ name: "Validate the SHA", conclusion: "failure" }] };
+    const before = (state) => [{ number: 7, title: ALERT.title, state, labels: [{ name: "incident" }], body: "What the last cause needed." }];
+    for (const [issues, comment] of [[[], null], [before("closed"), /^\*\*Reopened/], [before("open"), /^\*\*Still blocked/]]) {
+      for (const [cause, resolve, tries] of [[died, picked, true], [{}, refused("rolled-back"), false]]) {
+        const gh = github({ ...cause, issues });
+        await go(gh, { resolve });
+        assert.equal(/The next merge tries again/.test(gh.calls[0].sent.body), tries);
+        assert.doesNotMatch(gh.calls[0].sent.body, /What the last cause needed/);
+        if (comment) assert.match(gh.calls[1].sent.body, comment);
+        assert.equal(gh.calls.length, comment ? 2 : 1);
+      }
+    }
+  });
+
   it("raises one alert while no commit can be picked, stays quiet while it is open, and closes it after", async () => {
     const raised = github();
     await go(raised, { resolve: refused("rolled-back") });
     assert.equal(raised.calls[0].sent.title, ALERT.title);
     assert.match(raised.calls[0].sent.body, /because rolled-back/);
 
-    const open = { issues: [{ number: 7, title: ALERT.title, state: "open", labels: [{ name: "incident" }], body: "" }] };
+    const open = { issues: [{ number: 7, title: ALERT.title, state: "open", labels: [{ name: "incident" }], body: raised.calls[0].sent.body }] };
     const again = github(open);
     await go(again, { resolve: refused("rolled-back") });
     assert.deepEqual(again.calls, []);

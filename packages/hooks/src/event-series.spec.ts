@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   eventSeriesKey,
-  isSeriesEvent,
   seriesCadenceLabel,
   seriesCadenceOf,
   ruleTokenLabel,
@@ -32,7 +31,6 @@ describe("eventSeriesKey", () => {
     const [head, child] = weekly(2, "2026-11-15T23:48:00Z");
     expect(eventSeriesKey(head!)).toBe("head");
     expect(eventSeriesKey(child!)).toBe("head");
-    expect(isSeriesEvent(child!)).toBe(true);
   });
 
   it("has no key for a one-time or detached event", () => {

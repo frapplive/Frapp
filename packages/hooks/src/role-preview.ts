@@ -1,3 +1,5 @@
+import { READ_METHODS } from "@repo/validation";
+
 /**
  * "View as a role" (#4072), the rules both apps keep: what a preview is,
  * whose chapter it belongs to, and which writes it turns away. Each app
@@ -36,7 +38,8 @@ export function activePreview(
  * Writes a preview still lets through: the bookkeeping the app does on its
  * own while the officer reads (marking a channel, a thread, Activity, a
  * nudge or a notification read or seen, registering this device for
- * pushes, the What's new marker, product analytics), the officer's own
+ * pushes, the What's new marker, product analytics, what the app recorded
+ * about its own use), the officer's own
  * work that keeps running underneath the preview (a minutes recording's
  * live marker), and leaving the new Frapp's preview switch. They change
  * nothing a preview is meant to show, and refusing them would leave unread
@@ -52,19 +55,28 @@ const BOOKKEEPING_WRITES = [
   /\/v1\/push-tokens(\/[^/]+)?$/,
   /\/v1\/users\/me\/(whats-new|new-frapp)$/,
   /\/v1\/analytics\/events$/,
+  /\/v1\/rows$/,
   /\/v1\/meetings\/[^/]+\/live-recording$/,
 ];
 
+/**
+ * Reads sent as a POST because their list doesn't fit an address. Refused,
+ * every event card in a conversation stayed a bare "Event" for the whole
+ * preview (#8816).
+ */
+const POSTED_READS = [/\/v1\/frapp-links\/resolve$/];
+
 export function isPreviewBlockedWrite(method: string, url: string): boolean {
-  const verb = method.toUpperCase();
-  if (verb === "GET" || verb === "HEAD" || verb === "OPTIONS") return false;
+  if (READ_METHODS.has(method.toUpperCase())) return false;
   let path: string;
   try {
     path = new URL(url).pathname;
   } catch {
     path = url;
   }
-  return !BOOKKEEPING_WRITES.some((pattern) => pattern.test(path));
+  return ![...BOOKKEEPING_WRITES, ...POSTED_READS].some((pattern) =>
+    pattern.test(path),
+  );
 }
 
 /** The code the refusal carries; `@repo/validation`'s `errorCopy` words it. */

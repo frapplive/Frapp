@@ -29,6 +29,7 @@ import {
   heldRoles,
   isActiveRole,
   isBaseRole,
+  leftOutOf,
   needsBaseRole,
   NEW_MEMBER_ROLE_SYSTEM_KEY,
   PHONE_REACH_FILTER_OPTIONS,
@@ -37,10 +38,11 @@ import {
   tierPositionsOf,
   officeTitle,
   type PhoneReachFilter,
+  type RoleArea,
 } from "@repo/validation";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
-import { directoryEmails } from "./directory-emails";
+import { memberEmailsToCopy } from "./copy-emails";
 import { directoryFilterRows } from "./directory-filter-rows";
 import {
   DIRECTORY_ORDER_SORT,
@@ -90,6 +92,7 @@ import { useChatOnly } from "./chapter-gates";
 import { useCurrentChapter } from "./use-chapters";
 import { pointWordsOf } from "./use-point-words";
 import { useInvitedList } from "./use-invites";
+import { useOpenJoinRequests } from "./use-join-requests";
 import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
 import {
   useAssignPledgeClasses,
@@ -145,7 +148,10 @@ export type DirectoryRow = {
   rank: number | null;
   /** How many share that place, them included. */
   tied: number;
-  /** Their total under a "Most" sort, as the row prints it. */
+  /**
+   * Their total under a "Most" sort, as the row prints it. `null` for a
+   * member the points board leaves out (`Standings.onBoard`).
+   */
   figure: string | null;
   /** The viewer's own row, which a ranking marks. */
   own: boolean;
@@ -216,6 +222,8 @@ export function useDirectory(input: {
   // The chapter's order is outside chat, so a chat only one reads it (#8877).
   const canOrder = !useChatOnly() && can("members:order", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
+  // A council's Invited list leads with who asked to join it.
+  const asksRead = useOpenJoinRequests({ enabled: canInvite });
   // Invited only for someone who can invite: anyone else asking for it
   // (a shared link, or a permission taken away while it is open) gets
   // Actives, with Actives' sorts and filters.
@@ -391,7 +399,10 @@ export function useDirectory(input: {
       pending: member.has_completed_onboarding !== true,
       rank,
       tied: metric ? standings.tiedOf(userId) : 0,
-      figure: metric ? standings.figure(standings.totalOf(userId)) : null,
+      figure:
+        metric === "service" || (metric && standings.onBoard(userId))
+          ? standings.figure(standings.totalOf(userId))
+          : null,
       own: userId === viewerId,
     };
   };
@@ -624,7 +635,7 @@ export function useDirectory(input: {
     typed.length > 0 && (deferred !== typed || searchRead.isPending);
   // Copy emails copies exactly who the page shows: the filtered list, or
   // what the search found (#8922).
-  const emails = directoryEmails(
+  const emails = memberEmailsToCopy(
     typed.length > 0 ? [...found.actives, ...found.alumni] : flat,
   );
 
@@ -791,7 +802,7 @@ export function useDirectory(input: {
       newMembers: newMembers.length,
       alumni: alumni.length,
       all: current.length,
-      invited: invited?.waiting.length ?? 0,
+      invited: (invited?.waiting.length ?? 0) + (asksRead.data?.length ?? 0),
     },
     can: {
       invite: canInvite,
@@ -892,6 +903,13 @@ export function useDirectory(input: {
       return member ? rowOf(member) : null;
     },
     roles,
+    /**
+     * Whether what is for everyone in `area` includes someone holding these
+     * roles (`leftOutOf`, #8816). `false` until the roles are read, so what a
+     * role leaves them out of never shows and then goes.
+     */
+    includes: (area: RoleArea, roleIds: readonly string[]): boolean =>
+      rolesRead.data !== undefined && leftOutOf(roles, area, roleIds) === null,
     givableRoles,
     givableRolesFor,
     takeableRolesFor,

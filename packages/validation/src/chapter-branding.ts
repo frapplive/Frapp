@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { YEAR_MAX } from "./field-limits";
+import { FOUNDED_YEAR_MIN, YEAR_MAX } from "./field-limits";
 
 // ── Chapter branding schema (Chunk 02: chapters.branding jsonb) ──────────────
 
@@ -27,7 +27,7 @@ export const ChapterBrandingSchema = z
     show_greek_letters: z.boolean().optional(),
     designation: z.string().optional(),
     school_short: z.string().optional(),
-    founded_at: z.number().int().min(1776).max(YEAR_MAX).optional(),
+    founded_at: z.number().int().min(FOUNDED_YEAR_MIN).max(YEAR_MAX).optional(),
     colors: z
       .object({
         // One seed. The legacy second colour (`dark`) fed only the

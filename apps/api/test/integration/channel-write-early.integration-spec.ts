@@ -27,6 +27,7 @@ import {
   seedRows,
   signUp,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 describeIntegration('Channel writes from their early read', () => {
   let app: INestApplication;
@@ -100,7 +101,7 @@ describeIntegration('Channel writes from their early read', () => {
     }).compile();
     app = module.createNestApplication({ rawBody: true, logger: false });
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

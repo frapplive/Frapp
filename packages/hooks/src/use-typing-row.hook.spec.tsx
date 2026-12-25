@@ -40,7 +40,7 @@ describe("useTypingRow", () => {
   it("leaves out the viewer and anyone they blocked, before the roster is asked", () => {
     const blocks: BlockState = { ...NO_BLOCKS, ids: new Set(["u2"]) };
     const { result } = renderHook(() =>
-      useTypingRow(["me", "u2", "u1"], blocks, "me"),
+      useTypingRow(["me", "u2", "u1"], blocks, "me", null),
     );
     expect(result.current.line?.spoken).toBe("Jordan Ellis is typing");
     expect(roster.caughtUp.at(-1)).toEqual(["u1"]);
@@ -48,14 +48,14 @@ describe("useTypingRow", () => {
 
   it("keeps a nickname whole among first names", () => {
     const { result } = renderHook(() =>
-      useTypingRow(["u3", "u2"], NO_BLOCKS, "me"),
+      useTypingRow(["u3", "u2"], NO_BLOCKS, "me", null),
     );
     expect(result.current.line?.spoken).toBe("Big Mike and Sam are typing");
   });
 
   it("hands back the first two typists' faces", () => {
     const { result } = renderHook(() =>
-      useTypingRow(["u1", "u2", "u3"], NO_BLOCKS, "me"),
+      useTypingRow(["u1", "u2", "u3"], NO_BLOCKS, "me", null),
     );
     expect(result.current.faces.map((face) => [face.id, face.src])).toEqual([
       ["u1", "https://faces.test/u1.png"],
@@ -64,7 +64,24 @@ describe("useTypingRow", () => {
   });
 
   it("is empty while nobody types", () => {
-    const { result } = renderHook(() => useTypingRow([], NO_BLOCKS, "me"));
+    const { result } = renderHook(() =>
+      useTypingRow([], NO_BLOCKS, "me", null),
+    );
     expect(result.current).toEqual({ line: null, faces: [] });
+  });
+
+  it("says who it draws, by the name it draws, and nobody once it is gone", () => {
+    const told = vi.fn();
+    const view = renderHook(
+      (typing: string[]) => useTypingRow(typing, NO_BLOCKS, "me", told),
+      { initialProps: ["me", "u1"] },
+    );
+    expect(told).toHaveBeenLastCalledWith([{ id: "u1", name: "Jordan Ellis" }]);
+    view.rerender([]);
+    expect(told).toHaveBeenLastCalledWith([]);
+    view.rerender(["u2"]);
+    expect(told).toHaveBeenLastCalledWith([{ id: "u2", name: "Sam Rivera" }]);
+    view.unmount();
+    expect(told).toHaveBeenLastCalledWith([]);
   });
 });

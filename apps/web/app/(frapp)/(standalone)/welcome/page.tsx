@@ -1,13 +1,9 @@
 import type { Metadata } from "next";
-import { WelcomePage } from "@/frapp/onboarding/join/welcome-page";
+import { WelcomePage } from "@/frapp/start/invite/welcome-page";
 
-export const metadata: Metadata = { title: "Your room" };
+export const metadata: Metadata = { title: "Your name" };
 
-/**
- * After joining, in the new Frapp (Cutover 4.2, #6560), served at
- * `/welcome`: Your room, then the
- * front door once.
- */
+/** What is left to do for a member who hasn't finished joining: their name. */
 export default function NewFrappWelcomePage() {
   return <WelcomePage />;
 }

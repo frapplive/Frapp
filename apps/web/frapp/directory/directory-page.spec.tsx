@@ -62,6 +62,8 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => state.pushAddress(changes),
   replaceAddress: (changes: unknown) => state.replaceAddress(changes),
   closeAddress: (names: unknown) => state.closeAddress(names),
+  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
+  backToPage: () => false,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
@@ -73,6 +75,7 @@ vi.mock("../ui/element-width", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
+  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({

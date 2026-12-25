@@ -2053,7 +2053,7 @@ export class MeetingService {
    * The members these minutes' meeting invites who can read them (#7889:
    * the folder's lists too), the poster included: what "everyone" on an
    * action item means when the minutes post (Paul, 2026-12-02, #6449). Who of them can be given a task
-   * is the task rule's to say (`TaskAudienceService.activeAmong`). Empty for minutes
+   * is the task rule's to say (`TaskAudienceService.includedAmong`). Empty for minutes
    * whose event is gone.
    */
   async invitedMemberIds(
@@ -2331,7 +2331,7 @@ function withoutDetails(item: MeetingActionItem): MeetingActionItem {
  * the stored item with the same words, so drafting again never makes a
  * carried matter read as new.
  */
-export function keepTabledOrigins(
+function keepTabledOrigins(
   next: readonly MeetingTabledItem[],
   stored: readonly MeetingTabledItem[],
 ): MeetingTabledItem[] {
@@ -2360,7 +2360,7 @@ export function keepTabledOrigins(
  * Tabled list (#6478, `withAgendaTabled`). Minutes with no event keep
  * theirs as they are.
  */
-export function withEventTabled(
+function withEventTabled(
   content: MeetingContent,
   event: Pick<Event, 'agenda'> | null,
 ): MeetingContent {
@@ -2431,7 +2431,7 @@ function postedMinutesFacts(
 }
 
 /** One group the Readers picker shows (#7889), with how it stands. */
-export interface MinutesReaderGroup {
+interface MinutesReaderGroup {
   /** `role:<id>` or `tier:<id>`, as lists name it. */
   entry: string;
   /** The role's or tier's name; `null` for one this chapter no longer has. */
@@ -2536,7 +2536,7 @@ function closedList(
 }
 
 /** `MinutesLists` over rows and folders already read. */
-export function minutesListsFrom(
+function minutesListsFrom(
   rows: readonly MinutesRowLists[],
   folders: readonly ChapterDocumentFolder[],
 ): MinutesLists {

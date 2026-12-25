@@ -20,7 +20,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { codeOf, randomClientId, statusOf } from "@repo/api-sdk";
 import type { MentionPick, MentionRolePick } from "@repo/validation";
 import type { OutboxAttachment } from "./adapters";
-import { firstName } from "./channel-preview";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
 import {
@@ -32,7 +31,6 @@ import {
   type ChannelCache,
   type MessageGif,
   type OutgoingGif,
-  type ThreadLastReply,
   type RawChatMessage,
   type RawChatMessageAction,
 } from "./types";
@@ -342,11 +340,6 @@ interface FailedReplyHold {
  */
 const failedReplyHold = new Map<string, FailedReplyHold>();
 
-/** Test seam: drops held metadata for failed thread replies. */
-export function resetFailedReplyHoldForTests(): void {
-  failedReplyHold.clear();
-}
-
 export interface SendThreadReplyArgs {
   channelId: string;
   rootId: string;
@@ -502,43 +495,6 @@ export async function markThreadRead(
  */
 export function chatFollowedThreadsKey(channelId: string) {
   return ["chat-followed-threads", channelId] as const;
-}
-
-/**
- * How the thread card names a preview's replier (#4297). Callers bind
- * `@repo/hooks`' helpers to their roster, as for the Chat home preview
- * (`PreviewNames`): `nameOf` is the replier's resolved name or `null`
- * (`resolveAuthorName`), `fallbackLabel` what the timeline prints without one
- * (`resolveAuthorLabel` with no viewer: "Member 2f4a1c").
- */
-export interface ThreadPreviewNames {
-  nameOf: (senderId: string) => string | null;
-  fallbackLabel: (senderId: string) => string;
-}
-
-/**
- * The thread card's preview line (#4297), one rule for web and the phone:
- * the replier's first name ("You" for the viewer's own, the fallback label
- * for someone the roster can't name, none for an unlinked import) and the
- * reply's one-line text (`replyPreviewText`: "Attachment", "2 attachments",
- * a card's kind). `fullName` is for the face's initials.
- */
-export function threadPreviewParts(
-  preview: ThreadLastReply,
-  viewerId: string | null,
-  names: ThreadPreviewNames,
-): { name: string | null; fullName: string | null; text: string } {
-  const sender = preview.sender_id;
-  const fullName = sender ? names.nameOf(sender) : null;
-  const name =
-    sender === null
-      ? null
-      : sender === viewerId
-        ? "You"
-        : fullName
-          ? firstName(fullName)
-          : names.fallbackLabel(sender);
-  return { name, fullName, text: replyPreviewText(preview) };
 }
 
 /**

@@ -90,7 +90,7 @@ async function inPool<T, R>(
 }
 
 /** What the send needs from the screen: its mutations, and the device steps. */
-export interface AddPhotosDeps {
+interface AddPhotosDeps {
   /** `useAlbumUploadTickets().mutateAsync`: one ticket per file, in order. */
   requestTickets: (files: AlbumUploadFile[]) => Promise<AlbumUploadTicket[]>;
   /** `useAddAlbumPhotos().mutateAsync`. */
@@ -99,7 +99,7 @@ export interface AddPhotosDeps {
   upload?: typeof uploadPickedImage;
 }
 
-export type AddPhotosResult =
+type AddPhotosResult =
   /** Everything went in. */
   | { status: "added"; count: number }
   /**
@@ -153,11 +153,9 @@ async function sendAlbumPhotosUntracked(
       : [];
 
   const uploaded = await inPool(images, UPLOADS_AT_ONCE, (image, at) =>
-    upload(
-      image,
-      () => Promise.resolve(tickets[at]),
-      described[at]!.previewUri,
-    ),
+    upload(image, () => Promise.resolve(tickets[at]), {
+      previewUri: described[at]!.previewUri,
+    }),
   );
 
   const uploads: NonNullable<AddAlbumPhotosInput["uploads"]> = [];

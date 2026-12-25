@@ -203,4 +203,16 @@ describe("useJumpToMessage", () => {
     act(() => vi.advanceTimersByTime(JUMP_RETRY_MS));
     expect(list.scrollToIndex).not.toHaveBeenCalled();
   });
+
+  it("cancels a pending retry once the member took the list, or sent something", () => {
+    const { result, list } = setup(rows("a", "b", "c", "d"));
+    act(() => result.current.jumpToMessage("d"));
+    act(() =>
+      result.current.onScrollToIndexFailed({ index: 3, averageItemLength: 80 }),
+    );
+    act(() => result.current.letGo());
+    list.scrollToIndex.mockClear();
+    act(() => vi.advanceTimersByTime(JUMP_RETRY_MS));
+    expect(list.scrollToIndex).not.toHaveBeenCalled();
+  });
 });

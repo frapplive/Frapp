@@ -167,7 +167,7 @@ type Item = {
  * other press opens the states beside the mark, each on its own line with
  * what it offers.
  */
-export function StatusMarkSlot() {
+function StatusMarkSlot() {
   const marks = useMarks();
   const router = useRouter();
   const accent = useAccent();
@@ -268,8 +268,8 @@ export function StatusMarkSlot() {
                   />
                   <Button
                     variant="main"
-                    symbol="restart"
-                    label={RESTART_TO_UPDATE_WORDS.restart}
+                    label={RESTART_TO_UPDATE_WORDS.restartButton}
+                    track={RESTART_TO_UPDATE_WORDS.restart}
                     accessibilityLabel={`${RESTART_TO_UPDATE_WORDS.restart}. ${RESTART_TO_UPDATE_WORDS.restartHint}`}
                     onPress={update.restart}
                   />
@@ -347,7 +347,14 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: opacity.pressed },
   words: { ...text("small"), color: color.text, flexShrink: 1 },
-  choices: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  // Wraps, so large text stacks the buttons rather than pushing one out of
+  // the bubble.
+  choices: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[2],
+  },
   layer: {
     position: "absolute",
     left: 0,

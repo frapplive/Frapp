@@ -13,6 +13,10 @@ const API = "https://api.frapp.live";
 describe("writes during View as a role (#4072)", () => {
   it("lets reads through", () => {
     expect(isPreviewBlockedWrite("GET", `${API}/v1/events`)).toBe(false);
+    // A read with a body: what an event card or a mention in chat names.
+    expect(isPreviewBlockedWrite("POST", `${API}/v1/frapp-links/resolve`)).toBe(
+      false,
+    );
   });
 
   it("refuses what the officer does", () => {
@@ -37,6 +41,7 @@ describe("writes during View as a role (#4072)", () => {
       "/v1/activity/card/seen",
       "/v1/nudges/n1/seen",
       "/v1/analytics/events",
+      "/v1/rows",
     ]) {
       expect(isPreviewBlockedWrite("POST", `${API}${path}`)).toBe(false);
     }

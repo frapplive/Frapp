@@ -4,6 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import { sharedDocumentCard } from "@repo/hooks/composer-form-cards";
 import {
   RESOURCES_WORDS,
+  RESOURCE_MENU_SYMBOLS,
   UPLOAD_WORDS,
   fileMenu,
   folderMenu,
@@ -58,30 +59,18 @@ import { MoveResourceSheet } from "./resource-move";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { useShareOneSheet } from "./share-one-sheet";
 
-/** Each row's symbol (R4Phones2). */
+/**
+ * Each row's symbol, web's but for two that do something else here: a file
+ * opens over the screen, and Download hands it to the share sheet.
+ */
 const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
+  ...RESOURCE_MENU_SYMBOLS,
   open: "open",
-  "open-in-drive": "drive",
   download: "share",
-  "copy-link": "link",
-  "send-in-chat": "message",
-  details: "details",
-  "new-version": "upload",
-  "new-folder": "newFolder",
-  "upload-here": "upload",
-  rename: "edit",
-  "rename-in-drive": "edit",
-  move: "folder",
-  star: "star",
-  unstar: "starred",
-  pin: "pin",
-  unpin: "pin",
-  access: "people",
-  delete: "delete",
 };
 
 /** The shared rows as the kit's entries, a line between groups. */
-export function menuEntries(
+function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {

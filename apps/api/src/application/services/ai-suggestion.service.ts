@@ -547,7 +547,7 @@ export class AiSuggestionService {
       title: input.source.title,
       body: only ? only.describeBatch(count) : `${count} suggestions to review`,
       priority: 'NORMAL',
-      category: only?.pushCategory ?? 'default',
+      category: only?.pushCategory,
       data: {
         target: {
           screen: 'ai_suggestions',

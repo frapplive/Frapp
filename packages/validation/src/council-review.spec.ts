@@ -40,7 +40,8 @@ describe("councilReferenceHref", () => {
     ["@northfieldifc", "https://www.instagram.com/northfieldifc"],
     ["northfieldifc.org", "https://northfieldifc.org/"],
     ["https://northfield.edu/greek", "https://northfield.edu/greek"],
-    ["dana@northfield.edu", "mailto:dana%40northfield.edu"],
+    ["dana@northfield.edu", "mailto:dana@northfield.edu"],
+    ["dana?cc=x@northfield.edu", "mailto:dana%3Fcc%3Dx@northfield.edu"],
   ])("links %s", (typed, href) => {
     expect(councilReferenceHref(typed)).toBe(href);
   });

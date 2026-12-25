@@ -1,4 +1,4 @@
-export type SearchSurface = "landing" | "web";
+type SearchSurface = "landing" | "web";
 export declare const SEARCH_INDEXING: Readonly<Record<SearchSurface, boolean>>;
 export declare function searchRobotsMetadata(
   surface: SearchSurface,

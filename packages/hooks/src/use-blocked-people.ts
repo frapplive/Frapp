@@ -1,5 +1,5 @@
 import { formatChangedDay } from "@repo/formatting";
-import { SUGGESTION_WORDS, memberFallbackLabel } from "@repo/validation";
+import { SUGGESTION_WORDS, memberLabel } from "@repo/validation";
 import { useHeld, useUnblockAsk, type AskFirstWords } from "./ask-first";
 import { useMemberDisplayNames } from "./use-members";
 import { useBlockedUserIds } from "./use-chat-safety";
@@ -40,7 +40,7 @@ export function useBlockedPeople() {
         userId,
         // One the roster can't name (they left) reads "Member 1a2b3c", so
         // two such rows can be told apart.
-        name: nameFor(userId) ?? memberFallbackLabel(userId),
+        name: memberLabel(nameFor(userId), userId),
       }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     ...(others.data ?? []).map((block) => ({

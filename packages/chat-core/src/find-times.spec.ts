@@ -13,7 +13,6 @@ import {
   findTimeLeadLine,
   findTimeNamesLine,
   findTimeClosesAt,
-  findTimeCloseSummary,
   FIND_TIME_CLOSE_CHOICES,
   leadingFindTimeOption,
   nextFindTimeStart,
@@ -318,8 +317,6 @@ describe("form helpers", () => {
       "1w",
       "never",
     ]);
-    expect(findTimeCloseSummary("3d")).toBe("Answers close in 3 days");
-    expect(findTimeCloseSummary("never")).toBe("Answers don't close");
   });
 
   it("starts the first time tomorrow at 7 PM and walks a day on after that", () => {

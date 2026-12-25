@@ -1,7 +1,9 @@
 import {
   BILLING_INTERVALS,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
+  type PlanCancelReason,
 } from '@repo/validation';
 
 export const BILLING_PROVIDER = 'BILLING_PROVIDER';
@@ -25,7 +27,8 @@ export interface CreateCheckoutParams {
   customerEmail: string;
   successUrl: string;
   cancelUrl: string;
-  /** Monthly or yearly, which picks the Price. */
+  /** These two pick the Price. */
+  plan: BillingPlan;
   interval: BillingInterval;
 }
 
@@ -39,8 +42,25 @@ export interface CreateCustomerParams {
 export interface StartSubscriptionParams {
   chapterId: string;
   customerId: string;
+  plan: BillingPlan;
   /** Stripe charges, or pauses a chapter with no card, on this date. */
   activeUntil: Date;
+}
+
+/** One credit, as Stripe is asked to give it. */
+export interface FreeMonthsParams {
+  /** Kept on the subscription, so asking twice gives it once. */
+  creditId: string;
+  until: Date;
+}
+
+export interface RestartSubscriptionParams
+  extends Omit<StartSubscriptionParams, 'activeUntil'>, FreeMonthsParams {
+  interval: BillingInterval;
+  /** It ends on its date instead of being charged. */
+  endsThen: boolean;
+  /** The subscription it takes the place of. */
+  replaces: string;
 }
 
 export interface CreateCustomerPortalParams {
@@ -48,7 +68,11 @@ export interface CreateCustomerPortalParams {
   /** Set on the customer only if it has none. */
   customerEmail?: string;
   returnUrl: string;
-  flow?: { kind: BillingPortalFlow; subscriptionId: string };
+  flow?: {
+    kind: BillingPortalFlow;
+    subscriptionId: string;
+    plan: BillingPlan;
+  };
 }
 
 interface BaseWebhookEvent<TType extends string, TObject> {
@@ -94,6 +118,10 @@ export interface SubscriptionWebhookObject {
   // customer fallback (#1738).
   customer?: string | CustomerWebhookObject | null;
   default_payment_method?: string | { id: string } | null;
+  /** Frapp's own notes on it (`SUBSCRIPTION_NOTES`), as text. */
+  metadata?: Record<string, string> | null;
+  /** The discounts its next bill takes. */
+  discounts?: Array<string | { id: string }> | null;
   start_date?: number;
   trial_start?: number | null;
   // When it ends, once canceled. Stripe sets `cancel_at` for a dated end and
@@ -121,9 +149,26 @@ export interface SubscriptionTerms {
   current_period_end: string | null;
   subscription_ends_at: string | null;
   first_charge_pending: boolean;
+  summer_off_from: string | null;
+  half_off_next: boolean;
   /** Left out where the subscription doesn't say. */
   card_on_file?: boolean;
+  /** Left out by one that never took it: the chapter's earlier one may have. */
+  half_off_at?: string;
 }
+
+/**
+ * What Frapp writes on a Stripe subscription, because Stripe has no word for
+ * it: when a summer off begins and when the half price month was taken, both
+ * in Unix seconds, the last credit that moved its date, and the subscription
+ * it was opened in place of.
+ */
+export const SUBSCRIPTION_NOTES = {
+  summerOffFrom: 'summer_off_from',
+  halfOffAt: 'half_off_at',
+  lastCredit: 'last_credit',
+  replaces: 'replaces',
+} as const;
 
 /**
  * Whether Stripe has a card to charge. A card saved in the portal is the
@@ -158,9 +203,11 @@ export function subscriptionTerms(
   const interval = item.price?.recurring?.interval;
   const periodEnd = iso(item.current_period_end);
   const card = cardOnFile(subscription);
+  const note = (key: string) => iso(Number(subscription.metadata?.[key]));
+  const halfOffAt = note(SUBSCRIPTION_NOTES.halfOffAt);
+  const paidBy = BILLING_INTERVALS.find((known) => known === interval) ?? null;
   return {
-    billing_interval:
-      BILLING_INTERVALS.find((known) => known === interval) ?? null,
+    billing_interval: paidBy,
     current_period_end: periodEnd,
     subscription_ends_at:
       iso(subscription.ended_at) ??
@@ -170,7 +217,14 @@ export function subscriptionTerms(
       (subscription.status === 'trialing' ||
         subscription.status === 'paused') &&
       subscription.trial_start === subscription.start_date,
+    // A year covers every month, so one that went yearly has no summer off.
+    summer_off_from:
+      paidBy === 'month' ? note(SUBSCRIPTION_NOTES.summerOffFrom) : null,
+    // Any other discount is somebody's work in Stripe, not this offer.
+    half_off_next:
+      halfOffAt !== null && (subscription.discounts?.length ?? 0) > 0,
     ...(card === undefined ? {} : { card_on_file: card }),
+    ...(halfOffAt ? { half_off_at: halfOffAt } : {}),
   };
 }
 
@@ -339,6 +393,7 @@ export interface IBillingProvider {
   /** Changes how often it pays, with no charge and the date left alone. */
   setInterval(
     subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
     interval: BillingInterval,
   ): Promise<SubscriptionWebhookObject>;
   /**
@@ -347,6 +402,56 @@ export interface IBillingProvider {
    * next one, which is an answer and not a failure.
    */
   collect(subscriptionId: string): Promise<SubscriptionWebhookObject>;
+  /** Takes half off its next month's bill, once. */
+  takeHalfOff(
+    subscription: SubscriptionWebhookObject,
+    plan: BillingPlan,
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Takes a summer off, charging nothing until `until`; or gives one up, back
+   * to the date it was paid through, or charging the card `now`.
+   */
+  setSummerOff(
+    subscription: SubscriptionWebhookObject,
+    change: { from: Date; until: Date } | { giveUp: Date | 'now' },
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Charges nothing until `until`, once for each credit. The half price month
+   * it holds, or a cancel that waits for its date, moves along.
+   */
+  addFreeMonths(
+    subscription: SubscriptionWebhookObject,
+    params: FreeMonthsParams,
+  ): Promise<SubscriptionWebhookObject>;
+  /**
+   * Opens a new subscription for a chapter whose own is paused, unpaid or
+   * over: Stripe moves no date on one of those. Asked twice for one credit, it
+   * answers with the first.
+   */
+  restartSubscription(
+    params: RestartSubscriptionParams,
+  ): Promise<SubscriptionWebhookObject>;
+  /** The live subscription a restart for this credit opened, by its id. */
+  findRestarted(customerId: string, creditId: string): Promise<string | null>;
+  /** Ends one that was replaced, and voids what it owes. */
+  retireSubscription(subscriptionId: string): Promise<void>;
+  /**
+   * Cancels it: at the end of what is paid for, on `paidThrough` when a summer
+   * off moved that date, or at once.
+   */
+  cancelSubscription(
+    subscription: SubscriptionWebhookObject,
+    params: {
+      at: 'now' | 'period_end' | { paidThrough: Date };
+      reason?: PlanCancelReason;
+    },
+  ): Promise<SubscriptionWebhookObject>;
+  /** Takes back a cancel that hasn't happened yet. */
+  keepSubscription(
+    subscription: SubscriptionWebhookObject,
+  ): Promise<SubscriptionWebhookObject>;
+  /** Voids what an ended subscription still owes, so no card pays it later. */
+  voidOpenBills(subscriptionId: string): Promise<void>;
   /**
    * Makes the card a checkout saved on the subscription the customer's. Stripe
    * charges a subscription's own card first, so one left there would go on

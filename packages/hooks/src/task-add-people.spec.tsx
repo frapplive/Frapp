@@ -20,7 +20,7 @@ vi.mock("./task-who-finder", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./task-who-finder")>()),
   useTaskWhoChoices: () => ({
     loading: state.loading,
-    directory: { activeIds: state.active },
+    directory: { people: state.active.map((userId) => ({ userId })) },
     choices: state.active.map((id) => person(id)),
   }),
 }));
@@ -167,7 +167,7 @@ describe("Add people on a group task (#8303)", () => {
     );
   });
 
-  it("leaves out a pick who is no longer active, so the rest still go", async () => {
+  it("leaves out a pick who has left the chapter, so the rest still go", async () => {
     state.add.mockResolvedValue({ added: ["kai"] });
     const ready = page(["alex"]);
     const { result, rerender } = open(ready);

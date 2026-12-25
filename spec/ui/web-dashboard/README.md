@@ -26,7 +26,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 ## What's new
 - Web and phone decide what to show through one shared function, `decideWhatsNew`, so the two surfaces cannot disagree on which entries are new.
 - "Seen" is kept per browser and on the account. A browser whose account already saw the entry marks the menu row instead of opening the dialog again.
-- A new member is anyone whose account is no older than the newest entry, because a browser cannot tell an old install from a fresh one. Accepted gap: someone older than the entry who reaches the dashboard for the first time without the welcome card is shown the newest entry once.
+- A new member is anyone whose account is no older than the newest entry, because a browser cannot tell an old install from a fresh one. Accepted gap: someone older than the entry who reaches the dashboard for the first time is shown the newest entry once.
 - It never opens over a flow in progress: not before the member has a chapter, not over an open dialog or menu, and not anywhere on Chapter settings, because Plan and billing there is a checkout landing and the shell reads only the pathname.
 
 ## Top bar
@@ -69,7 +69,7 @@ This page replaced a 49,973-word spec of the old look in December 2026 (#8487). 
 - The Service hours panel is always the viewer's alone. An approver's chapter-wide read is filtered to them, which is also what keeps Withdraw, whose `DELETE` an approver may aim at anyone's entry, off other members' rows.
 
 ### Council and school links
-- A council never reads a chapter's data. A chapter shows to a council by its public listing only: its text mark, name, kind and school.
+- A chapter shows to a council by its public listing: its text mark, name, kind and school. The one thing more is who to write to ([`council-officers.md`](../../behavior/council-officers.md)).
 
 ### Two doors: Chapter settings and your Settings
 - Blocked members sit in the chapter group, not the account group the decision named, because `GET /v1/chat/blocks` is the active chapter's list.
@@ -125,7 +125,7 @@ Comparables: Slack web and Discord web keep the open channel and thread in the a
 - **Replace:** moving through days and months, and changing the sort.
 - **Closing.** A back arrow, X or Escape on something opened in this tab goes Back, so Forward reopens it.
   On something that arrived from a link, a notification or a reload, it replaces the address with its parent.
-  A record another page opened is replaced by that page (§ Coming back to a page).
+  A record another page opened goes Back to that page too, past its panel and its full page, or is replaced by it in a browser that can't say what is under it (§ Coming back to a page).
 - **One-shot marks erase themselves** with a replace once acted on: `?new=1`, `&message=` once the jump lands, `&excuse=1`, `?setting=`, and in the new look `&pane=details` on `/chat`, which opens the channel with its details beside it, where an old link to one channel's settings lands (#6450).
 - **A dead or forbidden id** opens the page with a short inline note in place of the record, and its parameter is replaced away.
 
@@ -194,6 +194,8 @@ Each row also names the new-look phone screen (`frapp`, under `/x`) its record a
 - While the module read is in flight nothing is gated, so no row flashes out; once it has failed, module rows hide.
 - A module toggle writes the new `enabled_modules` into the cached chapter payload as well as the config cache, so the sidebar, the slash commands and the Vote on poll cards change at once.
 - A member is sent to `/no-access` only once the permissions read has answered with an empty set, never while it loads or after it failed with nothing cached, and only when this is their only chapter, because `/no-access` has no chapter switcher.
+- A visit with no session goes to `/sign-in` with its address in `redirectTo`, an address the app has no page for included. An invite link and the pages in `apps/web/lib/auth/open-pages.ts` open signed out. A page the browser draws from its own cache follows the same rule.
+- Signing out in one tab takes the others to `/sign-in`. A page that opens signed out stays, and drops what it drew for the account.
 - A `redirectTo` or `next` must start with `/` or it falls back. This open-redirect guard is applied in the proxy, again in `resolveRedirectPath`, and again in the OAuth callback.
 - A refused or failed account link returns to Account with `linkError`, never to `/sign-in`, which would bounce a signed-in member straight back without saying why.
 

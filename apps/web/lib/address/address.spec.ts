@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ADDRESS_FROM_KEY,
   addressWith,
+  backToPage,
   closeAddress,
   closeToAddress,
   consumeAddressParam,
@@ -257,5 +258,69 @@ describe("goWithinPage", () => {
       expect(push).not.toHaveBeenCalled();
       expect(here()).toBe("/settings/chat");
     });
+  });
+});
+
+/** jsdom keeps a history but has no Navigation API to list it, so this does. */
+describe("going Back to another page's entry (#9011)", () => {
+  const origin = window.location.origin;
+  const entries = (...addresses: string[]) =>
+    addresses.map((address, index) => ({
+      index,
+      url: `${origin}${address}`,
+      sameDocument: true,
+    }));
+  const listed = (all: ReturnType<typeof entries>) =>
+    vi.stubGlobal("navigation", {
+      currentEntry: all.at(-1),
+      entries: () => all,
+    });
+  const chat = "/chat?channel=c1";
+  const event = "/events?event=e1";
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("goes past the panel and the full page to the chat, which Back then leaves", async () => {
+    window.history.pushState({}, "", "/home");
+    window.history.pushState({}, "", chat);
+    window.history.pushState({}, "", event);
+    pushAddress({ full: "1" });
+    listed(entries("/home", chat, event, `${event}&full=1`));
+    const landed = () =>
+      new Promise((done) =>
+        window.addEventListener("popstate", done, { once: true }),
+      );
+    const closed = landed();
+    expect(backToPage(chat)).toBe(true);
+    await closed;
+    expect(here()).toBe(chat);
+    const left = landed();
+    window.history.back();
+    await left;
+    expect(here()).toBe("/home");
+  });
+
+  it("goes to the nearest of two", () => {
+    const go = vi.spyOn(window.history, "go").mockImplementation(() => {});
+    listed(entries(chat, "/members", `${chat}#main-content`, event));
+    expect(backToPage(chat)).toBe(true);
+    expect(go).toHaveBeenCalledWith(-1);
+  });
+
+  it("leaves it to the caller when no entry shows it, or one from before a reload", () => {
+    const go = vi.spyOn(window.history, "go");
+    listed(entries("/home", event));
+    expect(backToPage(chat)).toBe(false);
+    const [first, last] = entries(chat, event);
+    listed([{ ...first!, sameDocument: false }, last!]);
+    expect(backToPage(chat)).toBe(false);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("leaves it to the caller in a browser with no Navigation API", () => {
+    expect(backToPage(chat)).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ import { PLUS_MENU_RECONNECT } from "./plus-menu";
  * Its face is what the shells draw, on web and the phone alike: the card's
  * real face, not a one-line strip, so what will be posted is what waits.
  */
-export type ComposerCardKind =
+type ComposerCardKind =
   "poll" | "task" | "event" | "gif" | "document" | "minutes";
 
 /** What a waiting card shows. */
@@ -64,7 +64,7 @@ export type ComposerCardFace = {
 };
 
 /** How a waiting card goes out when Send is pressed. */
-export type ComposerCardSend =
+type ComposerCardSend =
   | {
       via: "poll";
       message: { content: string; payload: PollPayload };
@@ -72,7 +72,16 @@ export type ComposerCardSend =
       closes?: PollCloseChoice;
     }
   | { via: "task"; input: TaskInput }
-  | { via: "event"; input: EventInput }
+  | {
+      via: "event";
+      input: EventInput;
+      /**
+       * Whoever makes it left someone out, so its card goes as private to
+       * them. Not true of an event for everyone, which leaves out only whom
+       * the chapter's Events switches do (#8816).
+       */
+      leavesOut: boolean;
+    }
   | { via: "gif"; gif: OutgoingGif }
   | { via: "shareTask"; taskId: string }
   | { via: "shareEvent"; eventId: string }
@@ -214,6 +223,7 @@ export function eventComposerCard(
     facts: string;
     colour: string | null;
   },
+  leavesOut: boolean,
 ): ComposerCard {
   return {
     kind: "event",
@@ -225,7 +235,7 @@ export function eventComposerCard(
       meta: shown.facts,
       colour: shown.colour,
     },
-    send: { via: "event", input },
+    send: { via: "event", input, leavesOut },
   };
 }
 

@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import {
   type LayoutChangeEvent,
   Pressable,
@@ -184,6 +184,16 @@ export function PickRow({
     setOpened(true);
     openBeside(anchor.current, setAt);
   };
+  // What is picked in the bubble can resize this row or one above it, so the
+  // bubble goes where the row went rather than covering what it changes.
+  const follow = () =>
+    anchor.current?.measureInWindow?.((x, y, width, height) =>
+      setAt((before) =>
+        before && (before.y !== y || before.height !== height)
+          ? { x, y, width, height }
+          : before,
+      ),
+    );
   const close = () => {
     setAt(null);
     onClose?.();
@@ -198,7 +208,8 @@ export function PickRow({
       ref={anchor}
       collapsable={false}
       onLayout={() => {
-        if (startOpen && !opened) open();
+        if (at) follow();
+        else if (startOpen && !opened) open();
       }}
     >
       <Pressable
@@ -304,6 +315,9 @@ export function TypeRow({
   numeric = false,
   long = false,
   autoFocus = false,
+  names = false,
+  fieldRef,
+  onNext,
 }: {
   title: string;
   value: string;
@@ -315,9 +329,16 @@ export function TypeRow({
   /** Several lines: the details. */
   long?: boolean;
   autoFocus?: boolean;
+  /** A name is typed: each word starts with a capital. */
+  names?: boolean;
+  /** The field, for a form whose rows hand the cursor down (`onNext`). */
+  fieldRef?: RefObject<TextInput | null>;
+  /** The keyboard's key reads Next and moves on, instead of closing it. */
+  onNext?: () => void;
 }) {
   const accent = useAccent();
-  const field = useRef<TextInput>(null);
+  const own = useRef<TextInput>(null);
+  const field = fieldRef ?? own;
   const pad = useEntryPad("label");
   return (
     <Pressable
@@ -340,7 +361,10 @@ export function TypeRow({
           selectionColor={accent.text}
           keyboardAppearance="dark"
           keyboardType={numeric ? "number-pad" : "default"}
-          returnKeyType={long ? "default" : "done"}
+          returnKeyType={long ? "default" : onNext ? "next" : "done"}
+          submitBehavior={onNext && !long ? "submit" : undefined}
+          onSubmitEditing={onNext}
+          autoCapitalize={names ? "words" : undefined}
           multiline={long}
           autoFocus={autoFocus}
           style={long ? [styles.typedLong, pad] : styles.typed}

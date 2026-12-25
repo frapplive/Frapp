@@ -214,7 +214,7 @@ export function useHeldInView(
 }
 
 /** Where `view` is drawn in the window, or `null` where it can't say. */
-function frameOf(view: View | null): Promise<Frame | null> {
+export function frameOf(view: View | null): Promise<Frame | null> {
   return new Promise((resolve) => {
     if (!view || typeof view.measureInWindow !== "function") {
       resolve(null);

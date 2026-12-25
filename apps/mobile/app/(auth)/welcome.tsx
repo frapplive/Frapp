@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { isNameOnlyVisit, NAME_ONLY_PARAM } from "@repo/hooks";
-import { WelcomeFlow } from "@/frapp/onboarding/join/welcome-flow";
+import { WelcomeFlow } from "@/frapp/start/invite/welcome-flow";
 
 /**
- * `/welcome`: Your room, Notifications, then the front door once; with
- * `?only=name`, Your room alone (#8209).
+ * `/welcome`: a member's name, where it was never given, and notifications;
+ * with `?only=name`, the name alone (#8209).
  */
 export default function NewFrappWelcome() {
   const params = useLocalSearchParams();

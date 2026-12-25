@@ -23,7 +23,7 @@ import { color } from "../theme";
  * is focused and online again, is the stuck screen a pull is for, so those
  * are cancelled first (`cancelUnloadedReads`).
  */
-export function useRefreshShowing(): () => Promise<unknown> {
+function useRefreshShowing(): () => Promise<unknown> {
   const queryClient = useQueryClient();
   return useCallback(async () => {
     await cancelUnloadedReads(queryClient, ["fetching", "paused"]);
@@ -40,7 +40,7 @@ export function useRefreshShowing(): () => Promise<unknown> {
  * own, and it stays up until every read the pull sent has settled. A read
  * that fails shows its own error state; the pull only waits on it.
  */
-export function usePull(refresh: () => Promise<unknown>): {
+function usePull(refresh: () => Promise<unknown>): {
   refreshing: boolean;
   onRefresh: () => void;
 } {

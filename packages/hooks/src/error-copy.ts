@@ -129,7 +129,7 @@ export function failureLine(
  * study timer's), which wants the specific reason when there is one and its
  * own words otherwise. Never the raw server text.
  */
-export function serverCopyOf(error: unknown): string | null {
+function serverCopyOf(error: unknown): string | null {
   const code = codeOf(error);
   const status = statusOf(error) ?? responseStatusOf(error);
   // A message on something with no status is a client `Error`'s, not the

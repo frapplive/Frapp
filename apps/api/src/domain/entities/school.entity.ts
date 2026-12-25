@@ -107,7 +107,7 @@ export interface SchoolChapter {
 export type SchoolChapterStatus = 'proposed' | 'active' | 'declined' | 'ended';
 
 /**
- * A live chapter at a school, as the no-chapter page lists it (#7767): what a
+ * A live chapter at a school, as Find your chapter lists it (#7767): what a
  * person with no chapter yet may see of it. Never a member's name.
  */
 export interface SchoolChapterListing {
@@ -142,6 +142,13 @@ export interface StartSchoolVerificationResult {
   id?: string;
   expires_at?: string;
   retry_after_seconds?: number;
+}
+
+/** What `hold_school_address` answers. */
+export interface HoldSchoolAddressResult {
+  ok: boolean;
+  reason?: 'address_taken' | 'school_not_verifiable';
+  member_id?: string;
 }
 
 /** What `confirm_school_email_verification` answers. */

@@ -23,7 +23,7 @@ const RUNNING_CHECKS = [
   // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
   // `npm run build -w apps/desktop` (the desktop shell); landing, `apps/desktop`,
-  // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
+  // plus `@repo/validation`, `@repo/color`,
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
   // plus `npm run check:brand-assets`.
@@ -124,9 +124,8 @@ const RUNNING_CHECKS = [
   // Its `changes.pglite` filter must list every file the check reads, or a
   // missed input merges green. ROLLOUT: same caveat as ci-scripts-tests.
   "pglite-migrations",
-  // NOT here on purpose: `console-machine` (path-gated on `changes.console`,
-  // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
-  // on queue-tested `main` pushes only).
+  // NOT here on purpose: `main-caches` (cache-warming on queue-tested `main`
+  // pushes only).
 ];
 
 /**

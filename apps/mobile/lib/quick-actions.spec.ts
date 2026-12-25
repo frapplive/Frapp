@@ -10,14 +10,13 @@ vi.mock("@react-native-async-storage/async-storage", () => ({
   },
 }));
 
+import { availableNewActions } from "@repo/validation";
 import {
-  availableQuickActions,
   QUICK_ACTION_LIMIT,
   QUICK_ACTION_START,
   quickActionsStorageKey,
   readSavedQuickActions,
   resolveQuickActions,
-  writeSavedQuickActions,
 } from "./quick-actions";
 
 const OFFICER = ["*"];
@@ -25,7 +24,7 @@ const OFFICER = ["*"];
 describe("which actions a member can use", () => {
   it("gives an officer every action", () => {
     expect(
-      availableQuickActions({
+      availableNewActions({
         permissions: OFFICER,
         enabledModules: undefined,
       }),
@@ -58,7 +57,7 @@ describe("which actions a member can use", () => {
       documents: false,
     };
     expect(
-      availableQuickActions({
+      availableNewActions({
         permissions: OFFICER,
         enabledModules: councilModules,
         council: true,
@@ -68,13 +67,13 @@ describe("which actions a member can use", () => {
 
   it("offers New minutes first to an officer who records minutes, drafting or not (#5287, #5288)", () => {
     const keys = (permissions: string[]) =>
-      availableQuickActions({ permissions, enabledModules: undefined });
+      availableNewActions({ permissions, enabledModules: undefined });
     expect(keys(OFFICER)[0]).toBe("newMinutes");
     // `POST /v1/meetings` checks meetings:record.
     expect(keys(["members:view"])).not.toContain("newMinutes");
     expect(keys(["meetings:record"])).toContain("newMinutes");
     expect(
-      availableQuickActions({
+      availableNewActions({
         permissions: OFFICER,
         enabledModules: { meetings: false },
       }),
@@ -83,14 +82,14 @@ describe("which actions a member can use", () => {
 
   it("offers Search where GET /v1/search would answer (#5287)", () => {
     const keys = (permissions: string[]) =>
-      availableQuickActions({ permissions, enabledModules: undefined });
+      availableNewActions({ permissions, enabledModules: undefined });
     expect(keys([])).toEqual([]);
     expect(keys(["members:view"])).toContain("search");
   });
 
   it("gives a member only what needs no officer permission", () => {
     expect(
-      availableQuickActions({
+      availableNewActions({
         permissions: ["members:view", "service:log"],
         enabledModules: undefined,
       }),
@@ -99,7 +98,7 @@ describe("which actions a member can use", () => {
 
   it("asks each action for the permission its endpoint does", () => {
     const keys = (permissions: string[]) =>
-      availableQuickActions({
+      availableNewActions({
         permissions,
         enabledModules: undefined,
       });
@@ -113,7 +112,7 @@ describe("which actions a member can use", () => {
   });
 
   it("has no Check in: the phone's camera opens check-in (2026-11-13)", () => {
-    const officer = availableQuickActions({
+    const officer = availableNewActions({
       permissions: ["events:update", "events:create"],
       enabledModules: undefined,
     });
@@ -122,7 +121,7 @@ describe("which actions a member can use", () => {
   });
 
   it("leaves out an action whose module the chapter turned off", () => {
-    const keys = availableQuickActions({
+    const keys = availableNewActions({
       permissions: OFFICER,
       enabledModules: { events: false, hours: false, documents: false },
     });
@@ -135,7 +134,7 @@ describe("which actions a member can use", () => {
       "message",
     ]);
     expect(
-      availableQuickActions({
+      availableNewActions({
         permissions: OFFICER,
         enabledModules: { tasks: false },
       }),
@@ -144,7 +143,7 @@ describe("which actions a member can use", () => {
 
   it("needs hours, and nothing else, for Study", () => {
     const keys = (modules: Record<string, boolean>) =>
-      availableQuickActions({
+      availableNewActions({
         permissions: ["members:view"],
         enabledModules: modules,
       });
@@ -156,7 +155,7 @@ describe("which actions a member can use", () => {
 
   it("offers Invite only to a role that can invite", () => {
     const keys = (permissions: string[]) =>
-      availableQuickActions({
+      availableNewActions({
         permissions,
         enabledModules: undefined,
       });
@@ -166,7 +165,7 @@ describe("which actions a member can use", () => {
 
   it("offers New event only with the sheet's own permissions", () => {
     const keys = (permissions: string[]) =>
-      availableQuickActions({
+      availableNewActions({
         permissions,
         enabledModules: undefined,
       });
@@ -177,7 +176,7 @@ describe("which actions a member can use", () => {
 
 describe("what the panel shows", () => {
   // A chapter that keeps no minutes, so the nine other actions.
-  const officer = availableQuickActions({
+  const officer = availableNewActions({
     permissions: OFFICER,
     enabledModules: { meetings: false },
   });
@@ -197,7 +196,7 @@ describe("what the panel shows", () => {
     expect(
       resolveQuickActions(
         null,
-        availableQuickActions({
+        availableNewActions({
           permissions: OFFICER,
           enabledModules: undefined,
         }),
@@ -213,7 +212,7 @@ describe("what the panel shows", () => {
   });
 
   it("starts a member on the four they can use", () => {
-    const member = availableQuickActions({
+    const member = availableNewActions({
       permissions: ["members:view", "service:log"],
       enabledModules: undefined,
     });
@@ -255,8 +254,8 @@ describe("what the panel shows", () => {
     // Nine without minutes: every one fits.
     expect(officer).toHaveLength(9);
     // Ten with them (#5287): the cap stays nine (Paul, 2026-11-17), so one
-    // waits in the Add row. Recording takes no slot: it starts from New minutes.
-    const all = availableQuickActions({
+    // is left out. Recording takes no slot: it starts from New minutes.
+    const all = availableNewActions({
       permissions: OFFICER,
       enabledModules: undefined,
     });
@@ -269,8 +268,10 @@ describe("where the arrangement is kept", () => {
   beforeEach(() => storage.clear());
 
   it("keeps one per member and chapter", async () => {
-    writeSavedQuickActions("user-1", "chapter-1", ["study", "message"]);
-    await Promise.resolve();
+    storage.set(
+      quickActionsStorageKey("user-1", "chapter-1"),
+      JSON.stringify(["study", "message"]),
+    );
     expect(await readSavedQuickActions("user-1", "chapter-1")).toEqual([
       "study",
       "message",

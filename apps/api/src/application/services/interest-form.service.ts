@@ -78,7 +78,7 @@ import { resolveAppOrigin } from '../../infrastructure/email/invite-link.util';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { EMAIL_SEND_CONCURRENCY, mapWithConcurrency } from './email-send-pool';
 import { NotificationService } from './notification.service';
-import { hashCodeIp, hashSchoolCode } from './school.service';
+import { hashCodeIp, hashSchoolCode } from './affiliation/school.service';
 import { RbacService } from './rbac.service';
 import { RushSignupsCardService } from './rush-signups-card.service';
 import {
@@ -1109,8 +1109,9 @@ export class InterestFormService {
       throw this.submissionRefused(result.reason, council, form);
     }
     const names = new Map(state.chapters.map((c) => [c.id, c.name]));
-    const chapters = result.picks
-      .flatMap((pick) => names.get(pick.chapter_id) ?? [])
+    // Every ticked chapter, one the council only invited so far included.
+    const chapters = sent.chapterIds
+      .flatMap((id) => names.get(id) ?? [])
       .sort((a, b) => a.localeCompare(b));
     const origin = resolveAppOrigin(this.config);
     const at = new Date(result.submitted_at ?? Date.now());

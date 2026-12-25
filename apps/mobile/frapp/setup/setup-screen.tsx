@@ -11,13 +11,16 @@ import {
   DIRECTORY_INVITE_PATH,
   HOME_PATH,
   newEventPath,
+  PLACE_PATHS,
   resourceUploadPath,
   settingsPageRoute,
+  SHELL_PATHS,
 } from "../shell/places";
+import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "../theme";
 import { Header } from "../ui/header";
-import { useInFront } from "../ui/header-marks";
+import { useInFront } from "../ui/in-front";
 import { ProgressParts } from "../ui/progress";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -31,6 +34,11 @@ const OPENS: Readonly<Record<SetupLineKey, string>> = {
   roles: settingsPageRoute(settingsPageById("roles")),
   event: newEventPath(),
   document: resourceUploadPath(null),
+  "council-chapters": SHELL_PATHS.councilChapters,
+  "council-officers": DIRECTORY_INVITE_PATH,
+  "council-season": SHELL_PATHS.councilRecruitment,
+  "council-form": SHELL_PATHS.councilForm,
+  "council-school": PLACE_PATHS.directory,
 };
 
 /**
@@ -60,6 +68,7 @@ export function SetupScreen() {
         />
       }
     >
+      <CouncilNotice />
       <View style={styles.page}>
         <View style={styles.head}>
           <Text accessibilityRole="header" style={styles.title}>

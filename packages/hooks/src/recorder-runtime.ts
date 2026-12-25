@@ -180,8 +180,9 @@ export function useRecorderRuntime({
   useLiveRecordingBeat(!off, host.platform, isOffline);
   // The notes are keyed by `users.id`, not the sign-in's auth uid
   // (`noteDeskId`): read when a gap is written, so a late answer of who
-  // this is never rebinds the recorder.
-  const viewerId = useViewerUserId();
+  // this is never rebinds the recorder. Nobody is asked about signed out: this
+  // runs on every screen, sign-in and an invite among them.
+  const viewerId = useViewerUserId({ enabled: userId !== null });
   const viewer = useRef(viewerId);
   useLayoutEffect(() => {
     viewer.current = viewerId;

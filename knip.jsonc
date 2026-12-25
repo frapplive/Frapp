@@ -14,6 +14,8 @@
         "concurrently",
         // Run as node_modules/.bin/squawk by check-migration-lock-safety.mjs.
         "squawk-cli",
+        // The UI rules' tests run the linter that @repo/eslint-config owns.
+        "eslint",
         // Only hand-run scripts import these: supabase-js is hoisted from the
         // apps, playwright arrives through @playwright/test.
         "@supabase/supabase-js",
@@ -22,9 +24,6 @@
     },
     "apps/api": {
       "entry": [
-        "src/main.ts",
-        // One-off backfills run by hand with ts-node.
-        "src/backfill-*.ts",
         "test/**/*.ts",
         // Compile-time checks: tsc type-checks them, nothing imports them.
         "src/infrastructure/supabase/database.types.insert-check.ts",
@@ -42,19 +41,19 @@
       ],
     },
     "apps/desktop": {
-      // The preload, which Electron loads by path (package.json `main` covers the rest).
-      "entry": ["src/preload/index.ts"],
-      "eslint": { "config": ["eslint.config.mjs"] },
-    },
-    "apps/console": {
-      // The React pages' entry, which scripts/build.mjs hands to esbuild by path, and
-      // their specs' setup file, which vitest.config.ts names inside a project.
-      "entry": ["web/main.tsx", "web/testing/setup.ts"],
+      // The preloads, which Electron loads by path (package.json `main` covers the rest).
+      "entry": ["src/preload/*.ts"],
       "eslint": { "config": ["eslint.config.mjs"] },
     },
     "apps/mobile": {
-      // Metro picks a platform file by suffix, which knip can't follow.
-      "entry": ["**/*.{native,web,ios,android}.{ts,tsx}"],
+      "entry": [
+        // Metro picks a platform file by suffix, which knip can't follow.
+        "**/*.{native,web,ios,android}.{ts,tsx}",
+        // The PDF viewer's page, which scripts/build-pdf-viewer.cjs inlines by path.
+        "scripts/pdf-viewer/page.js",
+        // Read by @bacons/apple-targets, which looks for the file by name.
+        "targets/*/expo-target.config.js",
+      ],
       "ignoreDependencies": [
         // Native modules Expo needs installed though no file imports them.
         "@expo/vector-icons",
@@ -73,6 +72,10 @@
         "@stripe/stripe-react-native",
       ],
     },
+    "apps/web": {
+      // Small suites tests/shared-worker.spec.ts runs in a vitest of their own.
+      "entry": ["tests/shared-worker/**/*.{ts,tsx}"],
+    },
     // The packages are private, so an export nothing imports is dead even
     // when package.json exports the file.
     "packages/*": {
@@ -89,12 +92,29 @@
     // Declarations for search-indexing.mjs: the apps import the .mjs, which
     // these type, so knip never sees a consumer of the .d.mts itself.
     "packages/validation/search-indexing.d.mts": ["exports"],
+    // Both apps' role specs load it inside vi.hoisted with import("..."), which knip doesn't follow.
+    "packages/hooks/src/roles-page-fixtures.ts": ["exports"],
+    // viewer-page.spec.ts loads it with createRequire, which knip doesn't follow.
+    "apps/mobile/scripts/build-pdf-viewer.cjs": ["exports"],
+    // Uploaded minutes: no screen offers it since the new look, spec/behavior/meetings.md
+    // still promises it, and #9001 asks whether it comes back or goes.
+    "packages/hooks/src/use-minutes-file.ts": ["exports", "types"],
   },
   // Every workspace lints through @repo/eslint-config, which owns eslint; the
   // rest are system binaries the scripts expect on PATH (faketime is
-  // libfaketime, which clock-ahead-tests.yml installs with apt; psql is the
-  // client db-restore.sh loads with).
-  "ignoreBinaries": ["eslint", "gitleaks", "jq", "flock", "supabase", "faketime", "psql"],
+  // libfaketime, which clock-ahead-tests.yml installs with apt; the last two
+  // are the Linux desktop's own, which the desktop app registers its links
+  // with).
+  "ignoreBinaries": [
+    "eslint",
+    "gitleaks",
+    "jq",
+    "flock",
+    "supabase",
+    "faketime",
+    "xdg-mime",
+    "update-desktop-database",
+  ],
   // The API's DTO drift guards (apps/api/src/interface/dtos/drift-guard.ts):
   // type aliases tsc checks and nothing imports, exported only so ESLint's
   // no-unused-vars accepts them.

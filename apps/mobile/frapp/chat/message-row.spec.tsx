@@ -1,4 +1,9 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
@@ -145,6 +150,12 @@ function kit(over: Partial<RowKit> = {}): RowKit {
   };
 }
 
+/** What a node is drawn in: its nearest parent on the screen. */
+function drawnParent(node: ReactTestInstance): ReactTestInstance {
+  const parent = node.parent!;
+  return typeof parent.type === "string" ? parent : drawnParent(parent);
+}
+
 /** The flattened style of the one `Text` that draws exactly these words. */
 function styleOf(tree: ReactTestRenderer, words: string) {
   const [node] = tree.root.findAll(
@@ -242,6 +253,23 @@ describe("a message on the phone, in the new look", () => {
     expect(flat).toContain('"Delete"');
   });
 
+  it("says what a form saved when its card didn't post, with no Retry or Delete (#8592)", () => {
+    const line = "Task created. Its card didn't post, so don't send it again.";
+    const flat = JSON.stringify(
+      draw(
+        message("Creating task…", {
+          sender_id: "u2",
+          kind: "loading",
+          _status: "recorded",
+          _error: line,
+        }),
+      ).toJSON(),
+    );
+    expect(flat).toContain(line);
+    expect(flat).not.toContain('"Retry"');
+    expect(flat).not.toContain('"Delete"');
+  });
+
   it("offers Retry and Delete under Not sent on any other failure", () => {
     const flat = JSON.stringify(
       draw(
@@ -275,7 +303,7 @@ describe("a message on the phone, in the new look", () => {
     expect(buttons).toHaveLength(2);
     const gap = Object.assign(
       {},
-      ...[buttons[0]!.parent!.props.style].flat().filter(Boolean),
+      ...[drawnParent(buttons[0]!).props.style].flat().filter(Boolean),
     ).gap as number;
     for (const button of buttons) {
       const words = button.findAll(

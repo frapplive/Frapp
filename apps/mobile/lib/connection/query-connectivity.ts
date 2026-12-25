@@ -4,15 +4,8 @@
  * ## The gap this closes
  *
  * Nothing in this app wired `onlineManager` or `focusManager`, and
- * `lib/frapp-client.tsx` sets `refetchOnWindowFocus: false`. The consequence was
- * written down three separate times, each next to a control added to work
- * around it:
- *
- * - `components/state-block.tsx` — "`ErrorState` takes an explicit `onRetry`
- *   because … nothing wires `onlineManager`. Without a retry control a blip at
- *   launch leaves a screen dead until a force-quit."
- * - `app/(app)/(tabs)/index.tsx` and `app/(app)/events.tsx` — the same reasoning, in
- *   full, above their retry buttons.
+ * `lib/frapp-client.tsx` sets `refetchOnWindowFocus: false`, so a blip at launch
+ * left a screen dead until a force-quit unless it drew a retry control.
  *
  * With both managers wired, `refetchOnReconnect` (a TanStack default) starts
  * firing: stale queries are read again when the network comes back, and when
@@ -101,7 +94,7 @@ import {
  * p95 1.4s, 2026-12-17), and the shortest outage that counts a failure,
  * a `/health` probe's 5s timeout, is no shorter.
  */
-export const STUCK_READ_MS = 5_000;
+const STUCK_READ_MS = 5_000;
 
 /** When each query's current request went out, for `resendStuckReads`. */
 const requestSentAt = new WeakMap<Query, number>();
@@ -123,7 +116,7 @@ function trackRequestStarts(client: QueryClient): () => void {
  * `@repo/api-sdk`'s client). A read whose start was never seen (it went out
  * before the binding) counts as out long enough.
  */
-export async function resendStuckReads(client: QueryClient): Promise<void> {
+async function resendStuckReads(client: QueryClient): Promise<void> {
   const cutoff = Date.now() - STUCK_READ_MS;
   const hung = await cancelUnloadedReads(
     client,

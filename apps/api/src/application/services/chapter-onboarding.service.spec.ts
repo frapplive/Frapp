@@ -86,7 +86,7 @@ import {
 import { ChapterService, type TenantSeed } from './chapter.service';
 import { ActivationService } from './activation.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
-import { SchoolService } from './school.service';
+import { SchoolService } from './affiliation/school.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -94,10 +94,13 @@ import {
 import { CUSTOM_FIELD_REPOSITORY } from '#domain/repositories/custom-field.repository.interface';
 import { CHAPTER_DIRECTORY_REPOSITORY } from '#domain/repositories/chapter-directory.repository.interface';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import { PLAN_CREDIT_REPOSITORY } from '#domain/repositories/plan-credit.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import type { ChapterOnboardingInput } from './chapter-onboarding.service';
+import { AnalyticsService } from './analytics.service';
+import { COUNCIL_CHAPTER_INVITE_REPOSITORY } from '#domain/repositories/council-chapter-invite.repository.interface';
 import { chapterFixture } from '#test/helpers/entity-fixtures';
 import { RateLimitedError } from '#domain/errors/domain-error';
 
@@ -151,7 +154,10 @@ describe('ChapterOnboardingService', () => {
   let requestInsert: jest.Mock;
   let fieldsUpsert: jest.Mock;
   let findStartedByUserSince: jest.Mock;
+  const recordReferral = jest.fn();
   let linkFoundersSchool: jest.Mock;
+  let acceptForFounder: jest.Mock;
+  let trackForChapter: jest.Mock;
   let findByDirectoryId: jest.Mock;
   let wasUsed: jest.Mock;
   let deleteUnopened: jest.Mock;
@@ -169,6 +175,8 @@ describe('ChapterOnboardingService', () => {
     findMembership = jest.fn().mockResolvedValue(null);
     countMembers = jest.fn().mockResolvedValue(1);
     linkFoundersSchool = jest.fn().mockResolvedValue('school-rpi');
+    acceptForFounder = jest.fn().mockResolvedValue([]);
+    trackForChapter = jest.fn().mockResolvedValue(undefined);
     findStartedByUserSince = jest.fn().mockResolvedValue([]);
     chapterService = {
       create: jest.fn(async (_userId, _data, seed: TenantSeed) => {
@@ -182,6 +190,7 @@ describe('ChapterOnboardingService', () => {
       requireOrAccept: jest.fn().mockResolvedValue(undefined),
     };
 
+    recordReferral.mockReset().mockResolvedValue(true);
     findChannelByName = jest.fn().mockResolvedValue({ id: 'chan-general' });
     messageInsert = jest.fn().mockResolvedValue({ id: 'msg-welcome' });
     requestInsert = jest.fn().mockResolvedValue(undefined);
@@ -227,6 +236,12 @@ describe('ChapterOnboardingService', () => {
           },
         },
         { provide: SchoolService, useValue: { linkFoundersSchool } },
+        { provide: PLAN_CREDIT_REPOSITORY, useValue: { recordReferral } },
+        {
+          provide: COUNCIL_CHAPTER_INVITE_REPOSITORY,
+          useValue: { acceptForFounder },
+        },
+        { provide: AnalyticsService, useValue: { trackForChapter } },
       ],
     }).compile();
 
@@ -247,6 +262,54 @@ describe('ChapterOnboardingService', () => {
       colors: { accent: '#C9A56F' },
     },
   };
+
+  describe("a council's invite to the founder (#9071)", () => {
+    it('becomes a link that waits on them, once the school is linked', async () => {
+      acceptForFounder.mockResolvedValue([{ council_id: 'ifc' }]);
+      await service.onboard('user-1', directoryDto, 'founder@example.com');
+      expect(acceptForFounder).toHaveBeenCalledWith(
+        makeChapter().id,
+        'founder@example.com',
+      );
+      expect(linkFoundersSchool.mock.invocationCallOrder[0]).toBeLessThan(
+        acceptForFounder.mock.invocationCallOrder[0],
+      );
+      expect(trackForChapter).toHaveBeenCalledWith(
+        'council_link_changed',
+        'ifc',
+        { side: 'council', status: 'proposed', asked_by: 'council' },
+      );
+    });
+
+    it('is left alone without a verified address or a directory row', async () => {
+      await service.onboard('user-1', directoryDto);
+      await service.onboard(
+        'user-1',
+        { ...directoryDto, directory_id: undefined },
+        'founder@example.com',
+      );
+      expect(acceptForFounder).not.toHaveBeenCalled();
+    });
+
+    it("doesn't undo the chapter when it can't be claimed", async () => {
+      acceptForFounder.mockRejectedValue(new Error('down'));
+      await expect(
+        service.onboard('user-1', directoryDto, 'founder@example.com'),
+      ).resolves.toMatchObject({ id: makeChapter().id });
+    });
+  });
+
+  it('records who brought it in, and opens even when that fails', async () => {
+    recordReferral.mockRejectedValueOnce(new Error('database down'));
+    const opened = await service.onboard('user-1', {
+      ...directoryDto,
+      brought_by: 'alpha-at-state',
+    });
+    expect(recordReferral).toHaveBeenCalledWith(opened.id, 'alpha-at-state');
+
+    await service.onboard('user-2', directoryDto);
+    expect(recordReferral).toHaveBeenCalledTimes(1);
+  });
 
   it('refuses a directory row a chapter on Frapp already links (#6562)', async () => {
     findByDirectoryId.mockResolvedValue(
@@ -371,6 +434,13 @@ describe('ChapterOnboardingService', () => {
         service.onboard('user-1', directoryDto),
       ).resolves.toMatchObject({ name: 'Zeta Beta Zeta' });
       expect(updateChapter).not.toHaveBeenCalled();
+    });
+
+    it('never clears one that was opened, though nobody is in it now (#8895)', async () => {
+      await expect(
+        service.meetStanding('user-1', standing({ minutesOld: 25 * 60 }), true),
+      ).resolves.toBe('taken');
+      expect(deleteUnopened).not.toHaveBeenCalled();
     });
 
     it('is refused as anyone is once the day is over', async () => {
@@ -810,8 +880,7 @@ describe('ChapterOnboardingService', () => {
         channel_id: 'chan-general',
         sender_id: SYSTEM_SENDER_ID,
         kind: 'system_audit',
-        content:
-          'Welcome to the California Eta chapter of Sigma Phi Epsilon. Invite your chapter to get the conversation started.',
+        content: 'Welcome to the California Eta chapter of Sigma Phi Epsilon.',
       }),
     );
   });
@@ -878,7 +947,7 @@ describe('ChapterOnboardingService', () => {
         });
 
         expect(welcomeContent()).toBe(
-          'Welcome to the Tau Nu chapter of Phi Gamma Delta. Invite your chapter to get the conversation started.',
+          'Welcome to the Tau Nu chapter of Phi Gamma Delta.',
         );
         expect(welcomeContent()).not.toContain('ΦΓΔ');
       },
@@ -890,9 +959,7 @@ describe('ChapterOnboardingService', () => {
         branding: { ...fijiDto.branding, short_name: 'FIJI' },
       });
 
-      expect(welcomeContent()).toBe(
-        'Welcome to the Tau Nu chapter of FIJI. Invite your chapter to get the conversation started.',
-      );
+      expect(welcomeContent()).toBe('Welcome to the Tau Nu chapter of FIJI.');
     });
   });
 

@@ -341,8 +341,8 @@ const KNOWN_GROUPS = [
 ];
 /**
  * The `size` keys the page lists as Layout: the window, its panes, the
- * floating layers' widths, the photo viewer's side zones and what a stage
- * keeps under its name. Every other size is a control's, a row's or a
+ * floating layers' and a row's picker's widths, the photo viewer's side zones
+ * and what a stage keeps under its name. Every other size is a control's, a row's or a
  * mark's, and stays in Size.
  */
 const LAYOUT_SIZES = new Set([
@@ -366,6 +366,7 @@ const LAYOUT_SIZES = new Set([
   "searchList",
   "askColumn",
   "menu",
+  "rowPicker",
   "popover",
   "memberCard",
   "hoverWord",
@@ -386,6 +387,10 @@ const LAYOUT_SIZES = new Set([
   "pickerList",
   "viewerSide",
   "stageFoot",
+  "settingsList",
+  "settingsPage",
+  "startWords",
+  "startColumn",
 ]);
 
 /** The glass keys that are colours, and the name `frapp.css` gives each. */

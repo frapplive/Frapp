@@ -10,11 +10,11 @@ export const metadata: Metadata = routeMetadata({
 });
 
 // Owner-approved wording, 2026-09-23 (#2261, #2302, #1562). A material change
-// here also bumps `LEGAL_POLICY_VERSION` in the API, which asks every
-// user to accept again, and moves `lastUpdated` below to match. Any change to
-// the text updates this page's pin in
-// scripts/ci/__tests__/legal-policy-version.test.mjs, which enforces both. The
-// rule: spec/behavior/legal.md § Acceptance record.
+// here moves `lastUpdated` below, and once the page is live moves
+// `LEGAL_POLICY_VERSION` in the API, which asks every user to accept again. Any
+// change to the text updates this page's pin in
+// scripts/ci/__tests__/legal-policy-version.test.mjs. The rule:
+// spec/behavior/legal.md § Changing a page.
 const sections = [
   {
     heading: "1. Agreement to Terms",

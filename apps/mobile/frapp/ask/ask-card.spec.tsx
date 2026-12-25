@@ -113,6 +113,10 @@ vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
     data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
   }),
 }));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useRoles: () => ({ data: [{ id: "cab", name: "Cabinet" }] }),
+}));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => {
   const names: Record<string, string> = {
     [ME]: "Elias Brandt",
@@ -149,8 +153,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("../shell/use-shell-nav", () => ({
   useShellNav: () => state.navigate,
 }));
-vi.mock("../events/report-suggestion-sheet", () => ({
-  ReportSuggestionSheet: () => null,
+vi.mock("./report-answer-sheet", () => ({
+  ReportAnswerSheet: () => null,
 }));
 // The forms are New event's and New task's own (their specs); here, only
 // what the card seeds them with and what their Create and Cancel come to.

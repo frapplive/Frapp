@@ -9,7 +9,7 @@ import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Who's coming by tier (Paul, 2026-11-22; `spec/behavior/events.md`
- * § Attendance by role, Tiers): what the API writes for a list that names a
+ * § Event Creation, Tiers): what the API writes for a list that names a
  * tier, which the database then expands.
  */
 const TIER = '11111111-2222-3333-4444-555555555555';
@@ -140,8 +140,8 @@ describe('normalizePeople (#6304)', () => {
     ).toThrow(InvalidInputError);
   });
 
-  it('keeps a calendar-only event free of Required or Optional people', () => {
-    expect(calendarOnlyRolesProblem({ optional_user_ids: ['a1'] })).toMatch(
+  it('keeps a calendar-only event free of Required people', () => {
+    expect(calendarOnlyRolesProblem({ required_user_ids: ['a1'] })).toMatch(
       /people/,
     );
     expect(calendarOnlyRolesProblem({ required_user_ids: [] })).toBeNull();

@@ -52,7 +52,7 @@ import { useBlockedUserIds } from "./use-chat-safety";
 import type { Directory } from "./use-directory";
 import { useNowDate } from "./use-now";
 import { ledgerAccess, POINTS_LEDGER_WORDS } from "./points-tools";
-import { pointsRecord } from "./profile-records";
+import { pointsRecord, PROFILE_RECORDS_WORDS } from "./profile-records";
 import { usePointWords } from "./use-point-words";
 import { useMemberPoints } from "./use-points";
 import {
@@ -488,7 +488,6 @@ export function useMemberPage<I>(
   const givable = member
     ? dir.givableRolesFor({ userId, roleIds: member.role_ids ?? [] })
     : [];
-  const alumnus = member?.is_alumni === true;
 
   // Restore extension requests (#6096), for whoever manages tasks, while the
   // member is blocked from asking: the list 403s anyone else.
@@ -504,11 +503,10 @@ export function useMemberPage<I>(
   const restore = useRestoreTaskExtensions();
   const say = options.say;
 
-  // Adjust points on another active, for a `points:adjust` holder.
+  // Adjust points on another member who has them, for a `points:adjust` holder.
   const canAdjust =
-    dir.modules.points &&
-    !alumnus &&
-    !self &&
+    member !== null &&
+    memberHistoryAsked(member, dir) &&
     !chatOnly &&
     ledgerAccess(permissions).canAdjust;
 
@@ -593,7 +591,7 @@ export function useMemberPage<I>(
  * city. How a member who joined lately came in is two short facts
  * (`memberJoinFacts`), never a sentence (#7898 row 14).
  */
-export function memberLine(
+function memberLine(
   member: MemberPageMember,
   dir: Pick<Directory, "rowFor" | "titleOf">,
 ): string | null {
@@ -750,19 +748,40 @@ export function memberContactCopy(
 }
 
 /**
- * Whether a member's card offers their points history from Points: an
- * active's, in a chapter that keeps points, never your own (yours is your
+ * Whether a member's card shows points: in a chapter that keeps them, unless
+ * a role of theirs leaves them out of points or they have no base role
+ * (`spec/behavior/rbac.md` § Included in).
+ */
+function keepsPoints(
+  member: Pick<MemberPageMember, "role_ids">,
+  dir: Pick<Directory, "modules" | "includes">,
+): boolean {
+  return dir.modules.points && dir.includes("points", member.role_ids ?? []);
+}
+
+/**
+ * Whether a member's card offers their points history from Points: where it
+ * shows points ({@link keepsPoints}), never your own (yours is your
  * Profile's). `useMemberPointsHistory` then shows it only to a ledger reader.
  */
 export function memberHistoryAsked(
-  member: Pick<MemberPageMember, "user_id" | "is_alumni">,
-  dir: Pick<Directory, "modules" | "viewerId">,
+  member: Pick<MemberPageMember, "user_id" | "role_ids">,
+  dir: Pick<Directory, "modules" | "viewerId" | "includes">,
 ): boolean {
-  return (
-    dir.modules.points &&
-    member.is_alumni !== true &&
-    member.user_id !== dir.viewerId
-  );
+  return keepsPoints(member, dir) && member.user_id !== dir.viewerId;
+}
+
+/**
+ * The card's Points row: their total and place, or, for an officer who reads
+ * the ledger, the way into their history while the leaderboard hasn't
+ * answered or failed (#8216). `null` hides the row.
+ */
+export function memberCardPoints(
+  read: { total: string; place: string | null } | null,
+  opensHistory: boolean,
+): { total: string; place: string | null } | null {
+  if (read || !opensHistory) return read;
+  return { total: PROFILE_RECORDS_WORDS.history, place: null };
 }
 
 /** A fact's Copy (an email or a number only), or `null` for none. */
@@ -791,7 +810,6 @@ export function memberFactCopy(
  */
 export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const userId = member.user_id;
-  const alumnus = member.is_alumni === true;
   const nickname = useMemberNickname(member);
   const [rolesOpen, setRolesOpen] = useState(false);
 
@@ -814,10 +832,9 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const line = memberLine(member, dir);
   const roleLine = memberRoles(member, dir, rolesOpen);
 
-  // Points: the semester's total and place, for an active in a chapter that
-  // keeps points (the board is readable to every member, as
-  // `GET /v1/points/leaderboard` is to anyone with members:view).
-  const showsPoints = dir.modules.points && !alumnus;
+  // Points: the semester's total and place (the board is readable to every
+  // member, as `GET /v1/points/leaderboard` is to anyone with members:view).
+  const showsPoints = keepsPoints(member, dir);
   const standings = useStandings(
     showsPoints ? "points" : null,
     "semester",
@@ -826,7 +843,6 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const rank = showsPoints ? standings.rankOf(userId) : null;
 
   return {
-    alumnus,
     /**
      * Their nickname in this chapter, which the card shows as their name
      * with the real name muted under it (#8231); `null` for none.
@@ -854,7 +870,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     // Asked of the roles themselves, as the Directory row's mark is.
     missingBase:
       dir.can.giveRole &&
-      !alumnus &&
+      member.is_alumni !== true &&
       needsBaseRole(dir.roles, member.role_ids ?? []),
     /**
      * Points, once read, and their place as its hover word ("3rd of 23");
@@ -865,8 +881,8 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
         ? {
             total: standings.figure(standings.totalOf(userId)),
             place:
-              // Of everyone who isn't an alumnus, whom the standings rank.
-              rank !== null ? WORDS.placeOf(rank, dir.counts.all) : null,
+              // Of the board, which leaves some members out.
+              rank !== null ? WORDS.placeOf(rank, standings.size) : null,
           }
         : null,
   };
@@ -1018,8 +1034,8 @@ export function useMemberMessage(input: {
  * behind their number this semester, newest first, as your own Points tab
  * draws yours (`pointsRecord`), and Adjust for one who holds
  * `points:adjust`. Nobody else reads them: the API refuses, and a member's
- * place stays the one row every member sees (`useMemberBody`). Never on an
- * alumnus or where the chapter doesn't use points.
+ * place stays the one row every member sees (`useMemberBody`). `shows` is the
+ * card's own answer (`memberHistoryAsked`).
  */
 export function useMemberPointsHistory(userId: string, shows: boolean) {
   const access = ledgerAccess(useMyPermissions().data?.permissions);

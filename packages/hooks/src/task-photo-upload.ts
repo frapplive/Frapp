@@ -19,10 +19,10 @@ import { useRequestTaskPhotoUploadUrl } from "./use-tasks";
  */
 
 /** What a task photo may be, said under a refused pick. */
-export const TASK_PHOTO_HINT = `JPEG, PNG, GIF or WebP photos, up to ${MAX_UPLOAD_LABEL} each.`;
+const TASK_PHOTO_HINT = `JPEG, PNG, GIF or WebP photos, up to ${MAX_UPLOAD_LABEL} each.`;
 
 /** Why a picked file can't be a task photo, or null when it can. */
-export function taskPhotoProblem(file: File): string | null {
+function taskPhotoProblem(file: File): string | null {
   const inspected = inspectUploadFile("task_photo", file);
   if (inspected.ok) return null;
   return inspected.reason === "size"

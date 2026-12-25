@@ -95,7 +95,7 @@ describe("which queue runs count", () => {
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "failure" }]), false);
     assert.equal(requiredJobsPassed([...greenJobs(rest), { name: first, status: "completed", conclusion: "cancelled" }]), false);
     // An advisory job still running or red doesn't hold it back.
-    assert.equal(requiredJobsPassed([...greenJobs(), { name: "console-machine", status: "in_progress", conclusion: null }]), true);
+    assert.equal(requiredJobsPassed([...greenJobs(), { name: "main-caches", status: "in_progress", conclusion: null }]), true);
   });
 });
 
@@ -115,7 +115,7 @@ describe("checkQueueTested", () => {
   it("counts a queue run still finishing whose required jobs all passed (the queue merges then)", async () => {
     const api = fakeApi({
       runs: [queueRun({ status: "in_progress", conclusion: null })],
-      jobsByRun: { 43730828577: [...greenJobs(), { name: "console-machine", status: "in_progress", conclusion: null }] },
+      jobsByRun: { 43730828577: [...greenJobs(), { name: "main-caches", status: "in_progress", conclusion: null }] },
     });
     const verdict = await ask(api.fetchImpl);
     assert.equal(verdict.tested, true);
@@ -313,6 +313,7 @@ describe("deploy evidence on a queue-tested commit", () => {
   const at = (minute) => `2026-11-15T15:${String(minute).padStart(2, "0")}:00Z`;
   const queue = (name, conclusion, minute = 30) => ({ name, status: "completed", conclusion, started_at: at(minute) });
   const pushSkip = (name, minute = 45) => ({ name, status: "completed", conclusion: "skipped", started_at: at(minute) });
+  const suite = (id, run) => ({ ...run, check_suite: { id } });
 
   it("a push run's skip gives way to the queue's real result", () => {
     const evidence = deployEvidenceByName([queue("api-tests", "success"), pushSkip("api-tests")]);
@@ -335,6 +336,44 @@ describe("deploy evidence on a queue-tested commit", () => {
     });
     assert.equal(verdict.ok, false);
     assert.deepEqual(verdict.failing, ["api-tests (failure)"]);
+  });
+
+  it("reads one commit the same before, during and after main repeats what the queue passed (#9062)", () => {
+    const passed = ["changes", "api-tests", "migration-order"].map((name) => suite(1, queue(name, "success")));
+    const repeat = (name, status, conclusion = null) => suite(2, { name, status, conclusion, started_at: at(45) });
+    const verdict = (...repeats) => classifyRequiredChecks({ checkRuns: [...passed, ...repeats], required: passed.map(({ name }) => name) });
+
+    // main's run waits for the one ahead of it, and has no check runs yet.
+    assert.equal(verdict().ok, true);
+    assert.equal(verdict(repeat("migration-order", "queued")).ok, true);
+    assert.equal(verdict(repeat("changes", "in_progress")).ok, true);
+    assert.equal(verdict(repeat("changes", "completed", "success"), suite(2, pushSkip("api-tests"))).ok, true);
+    // A repeat that ends red still refuses.
+    assert.deepEqual(verdict(repeat("changes", "completed", "failure")).failing, ["changes (failure)"]);
+  });
+
+  it("waits for an unfinished run unless the newest finished one is another suite's pass", () => {
+    const running = { name: "api-tests", status: "in_progress", conclusion: null, started_at: at(45) };
+    for (const [why, earlier] of [
+      ["nothing ran before", []],
+      ["a re-run of the queue's own check", [suite(2, queue("api-tests", "success"))]],
+      ["the queue's run failed", [suite(1, queue("api-tests", "failure"))]],
+      ["the queue's run was cancelled", [suite(1, queue("api-tests", "cancelled"))]],
+      ["the queue skipped it", [suite(1, queue("api-tests", "skipped"))]],
+      ["main's own red run is being re-run", [suite(1, queue("api-tests", "success")), suite(2, queue("api-tests", "failure", 40))]],
+      ["main's own cancelled run is being re-run", [suite(1, queue("api-tests", "success")), suite(2, queue("api-tests", "cancelled", 40))]],
+    ]) {
+      const verdict = classifyRequiredChecks({ checkRuns: [...earlier, suite(2, running)], required: ["api-tests"] });
+      assert.deepEqual(verdict.pending, ["api-tests (in_progress)"], why);
+    }
+  });
+
+  it("judges a suite on its newest attempt, not on one a re-run replaced", () => {
+    const cancelled = suite(2, queue("api-tests", "cancelled", 40));
+    for (const [conclusion, ok] of [["success", true], ["skipped", true], ["failure", false]]) {
+      const checkRuns = [suite(1, queue("api-tests", "success")), cancelled, suite(2, queue("api-tests", conclusion, 45))];
+      assert.equal(classifyRequiredChecks({ checkRuns, required: ["api-tests"] }).ok, ok, conclusion);
+    }
   });
 
   it("still takes the newest of the runs that ran, so a red re-run is not masked", () => {

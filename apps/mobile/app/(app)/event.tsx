@@ -1,12 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { EventScreen } from "@/frapp/events/event-page";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import {
   EVENT_EXCUSE_PARAM,
   EVENT_ID_PARAM,
   EVENT_TAB_PARAM,
 } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -21,7 +21,7 @@ export default function NewFrappEvent() {
     [EVENT_TAB_PARAM]?: string | string[];
   }>();
   const eventId = firstParam(params[EVENT_ID_PARAM]);
-  if (!eventId) return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+  if (!eventId) return <GoneScreen line={EVENT_PAGE_WORDS.gone} />;
   return (
     <EventScreen
       key={eventId}

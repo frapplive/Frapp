@@ -1,6 +1,6 @@
-import { FoundFlow } from "@/frapp/onboarding/found/found-flow";
+import { FoundFlow } from "@/frapp/start/found/found-flow";
 
-/** `/found`: the founder's path, its five screens as state (#6562). */
+/** `/found`: starting a chapter, its steps as state. */
 export default function NewFrappFound() {
   return <FoundFlow />;
 }

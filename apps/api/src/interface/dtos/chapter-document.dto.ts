@@ -5,6 +5,7 @@ import {
   IsArray,
   IsDateString,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -87,7 +88,7 @@ export const FILE_WHO_CAN_SEE =
   "Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept.";
 const FOLDER_WHO_CAN_SEE =
   "Who can see the folder and the files that follow it (#3642): null for everyone who can open Documents, or the tiers, roles and groups named. Not empty. The caller's own tier and every tier above it are always kept. Left out on a new top-level folder, it starts with the chapter's Actives and the caller's tier and above (#7889); send null to open it to everyone deliberately.";
-export const FILE_ALSO_SEEN_BY =
+const FILE_ALSO_SEEN_BY =
   "Readers the file adds past its folder's list and its own (#7890): the tiers and roles named see it, and its folder shows to them to find it. Null or empty for none. On a meeting's minutes, the meeting's invite still applies.";
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { RequestPresignedUploadUrlDto } from './presigned-upload-url.dto';
@@ -280,7 +281,7 @@ export class UpdateDocumentDto {
 }
 
 /** Files one move takes (`POST /v1/documents/move`): a screen of selected rows. */
-export const DOCUMENT_MOVE_MAX = 200;
+const DOCUMENT_MOVE_MAX = 200;
 
 /** Refile many documents into one folder (`POST /v1/documents/move`, #5563). */
 export class MoveDocumentsDto {
@@ -391,6 +392,8 @@ export class RequestDocumentUploadUrlsDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(DOCUMENT_BATCH_MAX)
+  // A list inside the list would pass `ValidateNested` and skip the count.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => RequestDocumentUploadUrlDto)
   files: RequestDocumentUploadUrlDto[];
@@ -413,6 +416,8 @@ export class ConfirmDocumentUploadsDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(DOCUMENT_BATCH_MAX)
+  // A list inside the list would pass `ValidateNested` and skip the count.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ConfirmDocumentUploadDto)
   documents: ConfirmDocumentUploadDto[];

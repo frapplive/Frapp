@@ -13,6 +13,7 @@ import { directoryModulesOn } from "@repo/hooks/directory-views";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
+  memberCardPoints,
   memberContactCopy,
   memberFactCopy,
   memberHistoryAsked,
@@ -171,6 +172,8 @@ export function MemberCard({
   // The handle wears the band's colour too: their title's, as the body's.
   const titleRole = member ? memberRoles(member, dir, false).titleRole : null;
   const canSetRoles = dir.can.giveRole && givable.length > 0;
+  // An officer who reads the ledger opens their points history in the card.
+  const [showsHistory, setShowsHistory] = useState(false);
 
   return (
     <>
@@ -178,6 +181,7 @@ export function MemberCard({
         track="member-card: name"
         open
         onClose={onClose}
+        onStepBack={showsHistory ? () => setShowsHistory(false) : undefined}
         label={name || WORDS.title}
         band={roleBand(titleRole?.color ?? null, color.raised)}
         // The band reaches the sheet's sides, and the card's rows carry
@@ -192,6 +196,8 @@ export function MemberCard({
             marks={page.marks}
             messaging={messaging}
             more={page.entries}
+            showsHistory={showsHistory}
+            onHistory={setShowsHistory}
             onAddRole={canSetRoles ? () => setAsking("role") : undefined}
           />
         ) : gone || read.isError ? (
@@ -271,9 +277,7 @@ export function MemberCard({
         </>
       ) : null}
       <BlockDialog
-        target={
-          asking === "block" ? target : null
-        }
+        target={asking === "block" ? target : null}
         onClose={closeAsk}
       />
       <AskFirst open={asking === "unblock"} onClose={closeAsk} {...unblock} />
@@ -281,7 +285,7 @@ export function MemberCard({
   );
 }
 
-export const MEMBER_MENU_ICONS = {
+const MEMBER_MENU_ICONS = {
   role: "people",
   adjust: "points",
   restore: "retry",
@@ -297,7 +301,7 @@ export const MEMBER_MENU_ICONS = {
 } as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
-export const MEMBER_SAY: MemberPageSay = {
+const MEMBER_SAY: MemberPageSay = {
   toast: tellAs("member-card: line"),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
@@ -332,6 +336,8 @@ function MemberBody({
   marks,
   messaging,
   more,
+  showsHistory,
+  onHistory,
   onAddRole,
 }: {
   member: MemberPageMember;
@@ -342,6 +348,9 @@ function MemberBody({
   messaging: ReturnType<typeof useMemberMessage>;
   /** "..."'s rows (`useMemberPage`'s `entries`). */
   more: readonly MenuEntry[];
+  /** Their points history is open in the card's place. */
+  showsHistory: boolean;
+  onHistory: (shown: boolean) => void;
   /** Absent when the viewer may set none of this member's roles. */
   onAddRole?: () => void;
 }) {
@@ -353,12 +362,11 @@ function MemberBody({
   const { line, titleRole, cut, missingBase } = body;
   // A nickname is their name on the card, with the real name under it (#8231).
   const shown = body.nickname ?? name;
-  // An officer who reads the ledger opens their points history in the card.
   const history = useMemberPointsHistory(
     userId,
     memberHistoryAsked(member, dir),
   );
-  const [showsHistory, setShowsHistory] = useState(false);
+  const points = memberCardPoints(body.points, history.shown);
   const surface = color.raised;
   const { state: messageState, pending: messagePending, message } = messaging;
 
@@ -386,7 +394,7 @@ function MemberBody({
           <IconButton
             symbol="back"
             label={CONTROL_WORDS.back}
-            onPress={() => setShowsHistory(false)}
+            onPress={() => onHistory(false)}
           />
           <Text style={styles.historyName} numberOfLines={1}>
             {shown}
@@ -492,7 +500,7 @@ function MemberBody({
         </Section>
       ) : null}
 
-      {body.facts.length > 0 || body.details.length > 0 || body.points ? (
+      {body.facts.length > 0 || body.details.length > 0 || points ? (
         <Group>
           {body.facts.map((fact) => (
             <FactRow key={`${fact.key} ${fact.value}`} fact={fact} />
@@ -507,12 +515,12 @@ function MemberBody({
               </Text>
             </View>
           ))}
-          {body.points ? (
+          {points ? (
             <PointsRow
               label={WORDS.points(words)}
-              total={body.points.total}
-              place={body.points.place}
-              onOpen={history.shown ? () => setShowsHistory(true) : undefined}
+              total={points.total}
+              place={points.place}
+              onOpen={history.shown ? () => onHistory(true) : undefined}
             />
           ) : null}
         </Group>

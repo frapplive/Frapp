@@ -87,6 +87,27 @@ try {
       (await start(bare, "s@gmail.com")).reason,
     ];
 
+    // Someone who signs in with their school address has proved it already.
+    const signer = await one(
+      `insert into users (supabase_auth_id, email, display_name)
+       values (gen_random_uuid(), 'signer@example.com', 'Sign In') returning id`,
+    );
+    const hold = (user, school, email) =>
+      one("select public.hold_school_address($1, $2, $3, 'sso')", [
+        user,
+        school,
+        email,
+      ]);
+    const bySignIn = [
+      (await hold(signer, rpi, "signer@gmail.com")).reason,
+      (await hold(signer, rpi, "Signer@RPI.edu")).ok,
+      await one(
+        "select verified_via || ' ' || verified_email from school_members where school_id = $1 and user_id = $2",
+        [rpi, signer],
+      ),
+      (await hold(student, rpi, "signer@rpi.edu")).reason,
+    ];
+
     // What approving would add: the whole domain, or only the host where
     // another school is beside it or staff refused the whole.
     const adds = (email) =>
@@ -210,6 +231,16 @@ try {
         want: [true, true, "wrong_domain", "wrong_domain"],
       },
       {
+        name: "a sign-in's own school address is held without a code, and one account holds it",
+        got: bySignIn,
+        want: [
+          "school_not_verifiable",
+          true,
+          "sso signer@rpi.edu",
+          "address_taken",
+        ],
+      },
+      {
         name: "approving adds the whole domain, or the host beside another school's",
         got: added,
         want: ["list-tier.edu", "east.list-system.edu", null],
@@ -277,7 +308,7 @@ try {
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           cross join pg_roles r
          where n.nspname = 'public'
-           and p.proname in ('apply_school_email_domains', 'schools_for_email_domain',
+           and p.proname in ('apply_school_email_domains', 'schools_for_email_domain', 'hold_school_address',
                              'school_takes_email_domain', 'school_domain_to_add')
            and r.rolname in ('anon', 'authenticated')
            and has_function_privilege(r.rolname, p.oid, 'execute')`),

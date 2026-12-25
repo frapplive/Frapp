@@ -1,12 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
-  DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
   POSTHOG_EXCEPTION_AUTOCAPTURE,
   SENTRY_ERROR_CORRELATED_EVENT,
-  formatSampleRateWarning,
-  parseSampleRate,
   pickSentryErrorCorrelatedProperties,
 } from '@repo/observability';
 import type { AnalyticsEvent } from '@repo/validation';
@@ -17,7 +14,6 @@ import { NoopAnalyticsProvider } from './noop-analytics.provider';
 import { parsePosthogConfig, type PosthogConfig } from './posthog-config';
 import type { PosthogFetch } from './posthog-transport';
 import { logThrowable } from '../observability/log-throwable';
-import { getRequestId } from '../observability/request-als';
 
 /** posthog-node 6 sends every analytics event here (capture v1). */
 const CAPTURE_PATH = '/i/v1/analytics/events';
@@ -35,19 +31,12 @@ const SDK_SET_PROPERTIES = [
   '$is_server',
 ] as const;
 
-export interface SanitizedLogRecord {
-  body: string;
-  severity: 'INFO' | 'WARN' | 'ERROR';
-  attributes: Record<string, string | number | boolean>;
-}
-
 export interface PosthogRuntimeOptions {
   config: PosthogConfig;
   /**
    * Which deployment sends: `production`, or `development` for a laptop or
    * CI. They can share one PostHog project (Paul, 2026-12-02), so every
-   * event carries it as `environment` and every log batch as the
-   * `deployment.environment` resource attribute.
+   * event carries it as `environment`.
    */
   environment?: PosthogEnvironment;
   fetch?: PosthogFetch;
@@ -56,25 +45,20 @@ export interface PosthogRuntimeOptions {
   fetchRetryCount?: number;
   fetchRetryDelay?: number;
   disableCompression?: boolean;
-  logsSampleRate?: number;
 }
 
 export type PosthogEnvironment = 'production' | 'development';
 
 /**
- * One PostHog Node client for the process: product events and sanitized
- * logs. Init once. No-op without a valid project key.
+ * One PostHog Node client for the process, for product events. Init once.
+ * No-op without a valid project key.
  *
  * Do **not** install `@opentelemetry/sdk-node` here. Sentry owns the API's
- * tracing, and a second tracer's spans would never reach it. Logs are an independent HTTP transform to
- * `{host}/i/v1/logs`, not a pipe from Render stdout and not a second OTEL SDK.
+ * tracing, and a second tracer's spans would never reach it.
  */
 export class PosthogRuntime {
   private readonly logger = new Logger(PosthogRuntime.name);
   private readonly client: PostHog;
-  private readonly logQueue: SanitizedLogRecord[] = [];
-  private logTimer: ReturnType<typeof setTimeout> | undefined;
-  private shuttingDown = false;
   /**
    * Last HTTP status from a capture call. `captureImmediate` resolves whether
    * or not the event was delivered, so forget cannot treat "the promise
@@ -127,10 +111,6 @@ export class PosthogRuntime {
 
   get environment(): PosthogEnvironment {
     return this.options.environment ?? 'development';
-  }
-
-  get logsSampleRate(): number {
-    return this.options.logsSampleRate ?? DEFAULT_POSTHOG_LOGS_SAMPLE_RATE;
   }
 
   /**
@@ -233,40 +213,6 @@ export class PosthogRuntime {
     });
   }
 
-  enqueueSanitizedLog(record: SanitizedLogRecord): void {
-    if (this.shuttingDown) return;
-    if (!this.sampleLog()) return;
-    this.logQueue.push(record);
-    if (this.logQueue.length >= 20) {
-      void this.flushLogs();
-      return;
-    }
-    if (!this.logTimer) {
-      this.logTimer = setTimeout(() => {
-        this.logTimer = undefined;
-        void this.flushLogs();
-      }, 1_000);
-    }
-  }
-
-  /**
-   * The sampling verdict for one log record. `shouldSample` is deterministic
-   * in its key, so the key must identify an occurrence, never a class of
-   * records: a key composed from the record's own fields (`push_delivery:
-   * billing:1:0`, `GET:/v1/members:404`) keeps or drops that whole class
-   * forever instead of sampling it (#2374). The request id is the key, so a
-   * request's records share one verdict; a record with no request (or an
-   * empty inbound `x-request-id`) gets a fresh key and is sampled on its own.
-   * Callers never choose the key. The HTTP client still can: the request id
-   * honours an inbound `x-request-id`, so a client that pins one gets one
-   * verdict for all its records (#2737).
-   */
-  private sampleLog(): boolean {
-    const rate = this.logsSampleRate;
-    if (rate >= 1) return true;
-    return shouldSample(getRequestId() || randomUUID(), rate);
-  }
-
   async flush(): Promise<void> {
     // capture() enqueues via prepareEventMessage (microtasks). flush() does
     // not join that queue — only shutdown() does. Yield so a pending item is
@@ -275,17 +221,10 @@ export class PosthogRuntime {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });
-    await this.flushLogs();
     await this.client.flush();
   }
 
   async shutdown(timeoutMs = 5_000): Promise<void> {
-    this.shuttingDown = true;
-    if (this.logTimer) {
-      clearTimeout(this.logTimer);
-      this.logTimer = undefined;
-    }
-    await this.flushLogs();
     await Promise.resolve(this.client.shutdown(timeoutMs));
   }
 
@@ -324,41 +263,6 @@ export class PosthogRuntime {
     }
     return event;
   }
-
-  private async flushLogs(): Promise<void> {
-    if (this.logTimer) {
-      clearTimeout(this.logTimer);
-      this.logTimer = undefined;
-    }
-    if (this.logQueue.length === 0) return;
-    const batch = this.logQueue.splice(0, this.logQueue.length);
-    const url = `${this.options.config.host}/i/v1/logs`;
-    const payload = JSON.stringify(buildOtlpLogs(batch, this.environment));
-    const fetchFn = this.options.fetch ?? defaultFetch;
-    const retries = this.options.fetchRetryCount ?? 3;
-    const delay = this.options.fetchRetryDelay ?? 0;
-    for (let attempt = 0; attempt <= retries; attempt += 1) {
-      try {
-        const res = await fetchFn(url, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${this.options.config.apiKey}`,
-          },
-          body: payload,
-        });
-        if (res.status >= 200 && res.status < 400) return;
-      } catch {
-        // retry then drop — logs must not block the request
-      }
-      if (attempt < retries && delay > 0) {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-      }
-    }
-    this.logger.warn(
-      `Dropped ${batch.length} sanitized PostHog log record(s) after retries`,
-    );
-  }
 }
 
 @Injectable()
@@ -390,7 +294,6 @@ class DisabledPosthogRuntime {
   readonly analytics = new NoopAnalyticsProvider();
 
   captureSentryErrorCorrelated(): void {}
-  enqueueSanitizedLog(): void {}
   async flush(): Promise<void> {}
   async shutdown(): Promise<void> {}
 }
@@ -441,21 +344,8 @@ export function ensurePosthogRuntime(
     return singleton;
   }
 
-  const logsSample = parseSampleRate(
-    config.get<string>('POSTHOG_LOGS_SAMPLE_RATE'),
-    DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
-  );
-  const warning = formatSampleRateWarning(
-    'POSTHOG_LOGS_SAMPLE_RATE',
-    logsSample,
-  );
-  if (warning) {
-    Logger.warn(warning, 'PosthogRuntime');
-  }
-
   const runtime = new PosthogRuntime({
     config: parsed.config,
-    logsSampleRate: logsSample.value,
     ...extras,
   });
   singleton = runtime;
@@ -473,74 +363,11 @@ export function captureSentryErrorCorrelated(
   }
 }
 
-export function enqueueSanitizedLog(record: SanitizedLogRecord): void {
-  try {
-    singleton?.enqueueSanitizedLog(record);
-  } catch {
-    // Operational log export must never affect the request.
-  }
-}
-
-export function shouldSample(key: string, rate: number): boolean {
-  if (rate >= 1) return true;
-  if (rate <= 0) return false;
-  const digest = createHash('sha256').update(key).digest();
-  const n = digest.readUInt32BE(0) / 0x1_0000_0000;
-  return n < rate;
-}
-
-function buildOtlpLogs(
-  records: SanitizedLogRecord[],
-  environment: PosthogEnvironment,
-): Record<string, unknown> {
-  const now = BigInt(Date.now()) * 1_000_000n;
-  return {
-    resourceLogs: [
-      {
-        resource: {
-          attributes: [
-            {
-              key: 'service.name',
-              value: { stringValue: 'frapp-api' },
-            },
-            {
-              key: 'deployment.environment',
-              value: { stringValue: environment },
-            },
-          ],
-        },
-        scopeLogs: [
-          {
-            logRecords: records.map((record, index) => ({
-              timeUnixNano: (now + BigInt(index)).toString(),
-              severityText: record.severity,
-              body: { stringValue: record.body },
-              attributes: Object.entries(record.attributes).map(
-                ([key, value]) => ({
-                  key,
-                  value:
-                    typeof value === 'number'
-                      ? { doubleValue: value }
-                      : typeof value === 'boolean'
-                        ? { boolValue: value }
-                        : { stringValue: String(value) },
-                }),
-              ),
-            })),
-          },
-        ],
-      },
-    ],
-  };
-}
-
 /**
- * The real network path for every PostHog upload (events and logs), run with
- * Sentry tracing suppressed. Without it Sentry's fetch instrumentation turned
- * each log flush, which a timer starts outside any request, into its own
- * `POST /i/v1/logs` transaction: 98k of them in the week to 2026-11-11, about
- * a third of every span the org accepted on Sentry's free plan, and all of
- * them about telemetry rather than about a member's request. Suppression also
+ * The real network path for every PostHog upload, run with Sentry tracing
+ * suppressed. Without it Sentry's fetch instrumentation turns each flush, which
+ * a timer starts outside any request, into a transaction of its own, spending
+ * Sentry's quota on telemetry rather than on a member's request. Suppression also
  * drops the upload's fetch breadcrumb. Exported for its spec.
  */
 export const defaultFetch: PosthogFetch = (url, options) =>

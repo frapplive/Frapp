@@ -25,9 +25,9 @@ import {
   joinLinkControls,
   type MembersConfigRead,
 } from "@repo/hooks/members-page-model";
-import { WEB_ADDRESS_PARAMS, can, mintJoinUrl } from "@repo/validation";
+import { can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { PLACE_PATHS } from "../shell/pages";
+import { INVITED_PATH } from "../shell/pages";
 import { Button } from "../ui/button";
 import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
@@ -160,9 +160,6 @@ function Invites({ rows }: { rows: MembersPageRows }) {
     </section>
   );
 }
-
-/** The Directory's Invited list, at its address (`?tab=invited`). */
-const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.tab}=invited`;
 
 function InvitedRow() {
   const invited = useInvitedList();

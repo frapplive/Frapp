@@ -1,6 +1,11 @@
-import { isChatOnly, worksUntil } from '@repo/validation';
+import {
+  isChatOnly,
+  isSummerOff,
+  summerOffEnds,
+  worksUntil,
+} from '@repo/validation';
 import { Chapter } from '#domain/entities/chapter.entity';
-import { billingDay, lastBillingDay } from '#domain/utils/billing-day';
+import { billingDay, dayOf, lastBillingDay } from '#domain/utils/billing-day';
 
 /**
  * The `chapters` columns any member of that chapter may read (#930).
@@ -76,8 +81,7 @@ export const CHAPTER_MEMBER_VIEW_FIELDS = [
   'needs_president',
 ] as const satisfies readonly (keyof Chapter)[];
 
-export type ChapterMemberViewField =
-  (typeof CHAPTER_MEMBER_VIEW_FIELDS)[number];
+type ChapterMemberViewField = (typeof CHAPTER_MEMBER_VIEW_FIELDS)[number];
 
 /** A `Chapter` narrowed to the columns a chapter member may read. */
 export type ChapterMemberView = Pick<Chapter, ChapterMemberViewField> &
@@ -88,6 +92,8 @@ export type ChatOnlyView = {
   chat_only: boolean;
   /** `YYYY-MM-DD`; null while everything works, or when nobody knows. */
   chat_only_since: string | null;
+  /** The day it is all back, `YYYY-MM-DD`, for a chapter on its summer off. */
+  chat_only_until: string | null;
 };
 
 /**
@@ -106,10 +112,25 @@ export function chatOnlyView(
   now: Date = new Date(),
 ): ChatOnlyView {
   if (!isChatOnly(chapter, now.getTime())) {
-    return { chat_only: false, chat_only_since: null };
+    return { chat_only: false, chat_only_since: null, chat_only_until: null };
+  }
+  if (
+    chapter.subscription_status === 'active' &&
+    chapter.summer_off_from &&
+    isSummerOff(chapter, now.getTime())
+  ) {
+    return {
+      chat_only: true,
+      chat_only_since: lastBillingDay(chapter.summer_off_from),
+      // One that was canceled meanwhile isn't coming back.
+      chat_only_until: chapter.subscription_ends_at
+        ? null
+        : dayOf(summerOffEnds(chapter.summer_off_from)),
+    };
   }
   return {
     chat_only: true,
+    chat_only_until: null,
     chat_only_since:
       chapter.subscription_status === 'canceled'
         ? lastBillingDay(chapter.subscription_ends_at)

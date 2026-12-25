@@ -380,8 +380,14 @@ export function ChapterTable({
                     {chapter.interested}
                   </span>
                 </TableCell>
-                {roomy ? <TableCell end>{chapter.bids_out}</TableCell> : null}
-                <TableCell end>{chapter.joined}</TableCell>
+                {roomy ? (
+                  <TableCell end>
+                    {chapter.invited ? null : chapter.bids_out}
+                  </TableCell>
+                ) : null}
+                <TableCell end muted={chapter.invited}>
+                  {chapter.invited ? WORDS.invited : chapter.joined}
+                </TableCell>
               </tr>
             );
           })}
@@ -437,7 +443,9 @@ export function JoinedByChapter({
                 </TableName>
               </h2>
               <span className="fr:shrink-0 fr:text-label fr:text-text-muted fr:tabular-nums">
-                {WORDS.joinedCount(chapter.joined)}
+                {chapter.invited
+                  ? WORDS.invited
+                  : WORDS.joinedCount(chapter.joined)}
               </span>
             </div>
             {shown.length > 0 ? (

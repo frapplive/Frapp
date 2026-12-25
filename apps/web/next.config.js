@@ -84,7 +84,7 @@ const nextConfig = {
   // It is not the suffixed test files that break the build: Next discards
   // diagnostics from files *named* `*.test.*`, `*.spec.*`, `__tests__/` or
   // `__mocks__/` (next/dist/lib/typescript/runTypeCheck.js). What surfaces is the
-  // in-program files carrying no test suffix: a file such as `tests/network.ts`, a
+  // in-program files carrying no test suffix: a file such as `tests/opened-from.ts`, a
   // plain mock helper, and `vitest.config.ts`. Next reports only the first by path
   // order, which is why every deploy log names the same file:
   //
@@ -121,9 +121,13 @@ const nextConfig = {
     tsconfigPath: "tsconfig.build.json",
   },
   // The join link's preview picture (#6562, `app/join-card/route.tsx`) reads
-  // the static Figtree files at request time, which tracing can't see.
+  // the house's own pictures and the static Figtree files at request time,
+  // which tracing can't see.
   outputFileTracingIncludes: {
-    "/join-card": ["../../packages/theme/fonts/Figtree-*.ttf"],
+    "/join-card": [
+      "./app/join-card/*.png",
+      "../../packages/theme/fonts/Figtree-*.ttf",
+    ],
   },
   env: {
     /**

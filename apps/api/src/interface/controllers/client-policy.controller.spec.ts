@@ -4,9 +4,9 @@ import request from 'supertest';
 import { configureApp } from '../../bootstrap';
 import { ClientPolicyModule } from '../../modules/client-policy/client-policy.module';
 import { STORE_LISTING_URLS } from '@repo/validation';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 
@@ -25,7 +25,7 @@ describe('GET /v1/client-policy', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(() => {

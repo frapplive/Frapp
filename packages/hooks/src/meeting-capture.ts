@@ -434,7 +434,7 @@ async function writeDesk(deskId: string): Promise<void> {
  * (`useViewerUserId`), never the sign-in's auth uid, which is another id:
  * a line queued under one is never read under the other.
  */
-export function noteDeskId(userId: string, meetingId: string): string {
+function noteDeskId(userId: string, meetingId: string): string {
   return `${userId} ${meetingId}`;
 }
 
@@ -490,9 +490,18 @@ function newestNotes(
   return saved && saved.at === readAt ? saved.notes : read;
 }
 
-/** Whether the notes are exactly what a save sent: it landed. */
-const sameNotes = (sent: string | null, notes: string | null | undefined) =>
-  sent !== null && sent.trim() === (notes ?? "").trim();
+/**
+ * Whether a note that was sent is in the notes: its save landed. The notes may
+ * hold more than it sent, put with them from elsewhere (#8747), and the same
+ * words can be noted twice in a minute, so its line is counted.
+ */
+function landedIn(note: WaitingNote, notes: string | null | undefined): boolean {
+  if (note.sent === null) return false;
+  const line = note.line.trim();
+  const times = (text: string) =>
+    text.split("\n").filter((each) => each.trim() === line).length;
+  return times(notes ?? "") >= times(note.sent);
+}
 
 /**
  * How a note's failed save is taken. `failed` is worth asking again: no
@@ -614,9 +623,8 @@ export function useRecordingScreen(meetingId: string) {
         try {
           if (batch.some((note) => note.sent !== null)) {
             // A save that failed here may still have landed there (a lost
-            // answer), so the notes are read again first: when they are
-            // exactly what that save sent, its notes are saved, and nothing
-            // is written twice.
+            // answer), so the notes are read again first: a note already in
+            // them is saved, and nothing is written twice.
             const fresh = await now.current.reread();
             if (now.current.meetingId !== id) return;
             if (fresh.isError) throw fresh.error ?? new Error("notes unread");
@@ -629,7 +637,7 @@ export function useRecordingScreen(meetingId: string) {
             base = fresh.data.mine.notes;
             now.current.read = base;
             now.current.readAt = fresh.dataUpdatedAt;
-            const landed = batch.filter((note) => sameNotes(note.sent, base));
+            const landed = batch.filter((note) => landedIn(note, base));
             if (landed.length > 0) {
               settle(
                 landed.map((note) => note.key),
@@ -649,7 +657,11 @@ export function useRecordingScreen(meetingId: string) {
               keys.includes(note.key) ? { ...note, sent: text } : note,
             ),
           });
-          const answer = await now.current.save({ id, notes: text });
+          const answer = await now.current.save({
+            id,
+            notes: text,
+            builtOn: [base ?? ""],
+          });
           setDesk(at, {
             saved: {
               notes: answer?.mine.notes ?? text,
@@ -701,9 +713,8 @@ export function useRecordingScreen(meetingId: string) {
       key: null,
     })),
     ...desk.waiting
-      // A note whose save landed (the notes are what it sent) is on the list
-      // once, as saved, in the moment before its own row is settled.
-      .filter((note) => !sameNotes(note.sent, held))
+      // A note whose save landed (the notes hold it) is on the list once, as saved, in the moment before its own row is settled.
+      .filter((note) => !landedIn(note, held))
       .flatMap((note) =>
         noteRowsOf(note.line).map((row): NoteRow => ({
           ...row,

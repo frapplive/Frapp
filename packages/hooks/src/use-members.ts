@@ -30,6 +30,7 @@ import { accessibleChaptersQuery } from "./use-chapters";
 import { invalidatePointReads } from "./use-points";
 import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
+  displayNameOrNull,
   memberFallbackLabel,
   resolveDisplayName,
   type DisplayNameMap,
@@ -308,8 +309,7 @@ export interface MemberDisplayNames {
    * once the read has failed, and it is never true for a disabled read (no
    * active chapter). So a row that draws a name placeholder on it falls back
    * to {@link memberFallbackLabel} then, rather than holding a skeleton
-   * forever or flashing one on each retry (#6127). Pass it to
-   * `authorAwaitsRoster`.
+   * forever or flashing one on each retry (#6127).
    */
   rosterLoading: boolean;
   isError: boolean;
@@ -460,6 +460,48 @@ export function useMemberDisplayNames(): MemberDisplayNames {
     isFetching: query.isFetching,
     refetch,
   };
+}
+
+/** Who the app holds as in the chapter, as it is at the moment it is asked. */
+export interface HeldRoster {
+  /** What they are known by: null with no name set, undefined for somebody it doesn't hold. */
+  nameOf: (userId: string) => string | null | undefined;
+  /** When it was read: null while it is, and with only what the device kept. */
+  readAt: () => number | null;
+}
+
+/**
+ * The roster itself, for the check that no stand-in is drawn for somebody the
+ * app can name (`chat-checks.ts`). Asked through what drew the name, it could
+ * only agree. Never for drawing: nothing redraws when it changes.
+ */
+export function useHeldRoster(): HeldRoster {
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const kept = useContext(CachedRosterContext);
+  return useMemo(() => {
+    const read = () =>
+      queryClient.getQueryState<readonly KeptRosterRow[]>(
+        rosterQueryKey(chapterId),
+      );
+    return {
+      nameOf: (userId) => {
+        const rows = read()?.data ?? kept;
+        const row = rows?.find((each) => each.user_id === userId);
+        return (
+          row &&
+          (displayNameOrNull(row.nickname) ??
+            displayNameOrNull(row.display_name))
+        );
+      },
+      readAt: () => {
+        const roster = read();
+        return roster?.data && roster.fetchStatus === "idle"
+          ? roster.dataUpdatedAt
+          : null;
+      },
+    };
+  }, [queryClient, chapterId, kept]);
 }
 
 /**
@@ -685,7 +727,7 @@ export function useUpdateOnboarding() {
       return data;
     },
     // Returned, so `mutateAsync` resolves once both are fresh: the phone's
-    // s03 gate and web's welcome gate (#5627) read this flag off
+    // and web's welcome gates (#5627) read this flag off
     // `GET /v1/chapters`, and a standing cache would send a member who just
     // finished straight back.
     // The member's own row too: finishing can lock their name (#5801,

@@ -450,7 +450,6 @@ describe("infisicalBuildEnv", () => {
 
     const landing = infisicalBuildEnv({ label: "frapp-landing", env, baselineNames });
     assert.deepEqual(Object.keys(landing.appEnv).sort(), [
-      "NEXT_PUBLIC_API_URL",
       "NEXT_PUBLIC_APP_URL",
       "SENTRY_AUTH_TOKEN",
     ]);

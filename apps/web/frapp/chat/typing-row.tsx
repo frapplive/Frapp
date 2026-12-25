@@ -27,13 +27,21 @@ export function TypingRow({
   blockState,
   viewerId,
   named = true,
+  onTypists,
 }: {
   typingUsers: readonly string[];
   blockState: BlockState;
   viewerId: string | null;
   named?: boolean;
+  /** Told who it draws; null in a thread, which checks nothing. */
+  onTypists: Parameters<typeof useTypingRow>[3];
 }) {
-  const { line, faces } = useTypingRow(typingUsers, blockState, viewerId);
+  const { line, faces } = useTypingRow(
+    typingUsers,
+    blockState,
+    viewerId,
+    onTypists,
+  );
   const [first, second] = faces;
   const face = (typist: TypingFace, size: "large" | "base") => (
     <Face name={typist.name} src={typist.src} tint={typist.tint} size={size} />
@@ -94,7 +102,7 @@ export function TypingRow({
  * The three dots, pulsing in turn (`typingDots`); held still at a steady
  * grey while the device asks for less motion.
  */
-function TypingDots() {
+export function TypingDots() {
   const reduce = usePrefersReducedMotion();
   const dots = useRef<(HTMLSpanElement | null)[]>([]);
   useEffect(() => {

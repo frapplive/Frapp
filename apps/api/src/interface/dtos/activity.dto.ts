@@ -80,12 +80,17 @@ import type {
   NeedsYou,
   NeedsYouAsk,
   NeedsYouBilling,
+  NeedsYouCouncilJobs,
 } from '../../application/services/activity-needs-you.service';
+import type {
+  CouncilInvite,
+  CouncilRequest,
+} from '../../application/services/affiliation/council-ask.service';
+import { CouncilAskerDto } from './affiliation.dto';
 import {
   NEEDS_YOU_BILLING_KINDS,
   type NeedsYouBillingKind,
 } from '@repo/validation';
-import type { CouncilInvite } from '../../application/services/council-invites';
 import type {
   ActivityNow,
   ActivityEvent,
@@ -588,7 +593,7 @@ export class ActivityEventDto implements ActivityEvent {
   @ApiProperty({
     enum: ACTIVITY_EVENT_ATTENDANCE,
     description:
-      'What the event asks of the caller, not the event’s default: a role of theirs the event lists decides it, and an alumnus the default alone would require is optional.',
+      'What the event asks of the caller, not the event’s default: read with `eventAttendanceFor` in `@repo/validation`.',
   })
   attendance: ActivityEvent['attendance'];
 
@@ -1727,8 +1732,36 @@ export class NeedsYouCouncilInviteDto implements CouncilInvite {
   })
   recruits: boolean;
 
+  @ApiProperty({ type: CouncilAskerDto, nullable: true })
+  asked_by: CouncilAskerDto | null;
+
   @ApiProperty({ format: 'date-time' })
   created_at: string;
+}
+
+export class NeedsYouCouncilRequestDto implements CouncilRequest {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The link `PATCH /v1/council/chapters/{linkId}` answers.',
+  })
+  link_id: string;
+
+  @ApiProperty()
+  chapter_name: string;
+
+  @ApiProperty({ type: CouncilAskerDto, nullable: true })
+  asked_by: CouncilAskerDto | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+export class NeedsYouCouncilJobsDto implements NeedsYouCouncilJobs {
+  @ApiProperty()
+  council_name: string;
+
+  @ApiProperty({ description: 'How many jobs have no answer.' })
+  left: number;
 }
 
 export class NeedsYouBidVoteDto implements RushBidVoteWaiting {
@@ -1767,6 +1800,21 @@ export class NeedsYouDto implements NeedsYou {
       'Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval.',
   })
   council_invites: NeedsYouCouncilInviteDto[];
+
+  @ApiProperty({
+    type: NeedsYouCouncilJobsDto,
+    nullable: true,
+    description:
+      "The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read.",
+  })
+  council_jobs: NeedsYouCouncilJobsDto | null;
+
+  @ApiProperty({
+    type: [NeedsYouCouncilRequestDto],
+    description:
+      'In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else.',
+  })
+  council_requests: NeedsYouCouncilRequestDto[];
 
   @ApiProperty({
     type: [ActivityReminderDto],

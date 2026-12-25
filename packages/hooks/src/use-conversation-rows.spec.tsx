@@ -36,6 +36,7 @@ const open = (over: Partial<ConversationWindow>, drawn: BlockedThread) =>
       {
         messages: [A, B],
         isLoading: false,
+        isReadingNewest: false,
         isCatchingUp: false,
         loadError: null,
         hasOlder: true,
@@ -94,6 +95,12 @@ describe("useConversationRows", () => {
     expect(open({ isCatchingUp: true }, thread([A, B])).jump.ready).toBe(false);
     viewer.id = null;
     expect(open({}, thread([A, B])).jump.ready).toBe(false);
+  });
+
+  it("tells a jump when the newest page is on its way, and lets it land meanwhile", () => {
+    const { jump } = open({ isReadingNewest: true }, thread([A, B]));
+    expect(jump.isReadingNewest).toBe(true);
+    expect(jump.ready).toBe(true);
   });
 
   it("calls a failed read a dead end only with nothing to show", () => {

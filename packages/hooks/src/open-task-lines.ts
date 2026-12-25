@@ -12,7 +12,11 @@ import { formatDueLabel, formatPoints } from "@repo/formatting";
 import type { OpenTask } from "./use-open-tasks";
 import {
   DEFAULT_POINT_WORDS,
+  NO_BASE_ROLE_ENTRY,
+  NO_BASE_ROLE_LABEL,
   openTaskScopeLabel,
+  taskWhoAdded,
+  taskWhoOf,
   type PointWords,
 } from "@repo/validation";
 
@@ -33,7 +37,7 @@ export function selectOpenTasks(
 }
 
 /** The posting's due, as the board's rows say it: "Due Friday". */
-export function openTaskDue(posting: OpenTask, now: Date): string | null {
+function openTaskDue(posting: OpenTask, now: Date): string | null {
   return formatDueLabel(posting.due_at ?? posting.due_date, now);
 }
 
@@ -63,12 +67,25 @@ export function openTaskLine(
 
 /**
  * Who may claim it, in full, for its screen: "Anyone in the chapter",
- * "Someone in Philanthropy Committee", "One of Sam, Alex and 3 others".
+ * "Someone in Philanthropy Committee", "One of Sam, Alex and 3 others", or
+ * the chapter with whom it adds, "Anyone in the chapter, Alumni" (#8816;
+ * a role `roleNameOf` has no name for goes unsaid).
  */
 export function openTaskWho(
   posting: OpenTask,
   nameOf: (userId: string) => string,
+  roleNameOf: (roleId: string) => string | null = () => null,
 ): string {
+  const who = taskWhoOf(posting);
+  const added =
+    who?.kind === "someone" && who.target.kind === "chapter"
+      ? taskWhoAdded(who.target).flatMap(
+          (entry) =>
+            (entry === NO_BASE_ROLE_ENTRY
+              ? NO_BASE_ROLE_LABEL
+              : roleNameOf(entry)) ?? [],
+        )
+      : [];
   return openTaskScopeLabel(
     posting,
     posting.scope === "people"
@@ -76,6 +93,7 @@ export function openTaskWho(
           (userId) => nameOf(userId).split(/\s+/)[0] ?? nameOf(userId),
         )
       : undefined,
+    added,
   );
 }
 
@@ -90,6 +108,3 @@ export function claimedTaskId(data: unknown): string | null {
   const id = (data as { id?: unknown }).id;
   return typeof id === "string" ? id : null;
 }
-
-/** Said when Give it back didn't land. */
-export const RELEASE_FAILED = "Couldn't give that task back.";

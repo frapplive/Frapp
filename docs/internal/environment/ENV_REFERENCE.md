@@ -11,7 +11,7 @@ App values live in Infisical. Two sets do not: the mobile `EXPO_PUBLIC_*` values
 | UI name     | **Slug**      | When it's used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Maps to                                                                                                                                  |
 | ----------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Development | **`dev`**     | Running the app on your machine against local Docker Supabase                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `npm run dev:stack` (API + web + landing); per-app: see [`LOCAL_DEV.md`](./LOCAL_DEV.md)                                                 |
-| Staging     | **`staging`** | Nothing. Staging was deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)), and its values can go too | Nothing |
+| Staging     | **`staging`** | Nothing. It was deleted on 2026-12-24 ([#7643](https://github.com/frapplive/Frapp/issues/7643))                                                                                                                                                                                                                                                                                                                                                                                                       | Nothing                                                                                                                                  |
 | Production  | **`prod`**    | Deployed to production infra when a commit is dispatched through `deploy-production.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Vercel Production, Cloud Run production (#5228), Supabase production project                                                             |
 
 Use the slug, never the UI name: `infisical run`, a workflow's `env-slug:` and `.infisical.json` all take the slug. `npm run check:env-slugs` fails on any other.
@@ -31,15 +31,16 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SUPABASE_URL` | `http://127.0.0.1:54321` | set | The project's origin: Supabase dashboard → Settings → API → Project URL |
 | `SUPABASE_SERVICE_ROLE_KEY` | set | set | A secret key (`sb_secret_…`) or the legacy `service_role` key: Settings → API Keys. It bypasses RLS, so it never goes under a public prefix. The API refuses to boot on a client key or an unresolved `${…}` |
 | `SUPABASE_ANON_KEY` | set | set | The publishable key (`sb_publishable_…`) or the legacy anon key, from the same screen. The API doesn't read it: web takes it through `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and the App Review seed reads `prod`'s |
-| `STRIPE_SECRET_KEY` | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. Its account and mode must hold Frapp Pro's Prices (`frapp-internal/services/stripe.mdx`) |
+| `STRIPE_SECRET_KEY` | set, test mode | set, live mode | Stripe dashboard → Developers → API keys. Its account and mode must hold the Prices of both plans, Frapp Pro and Frapp Council (`frapp-internal/services/stripe.mdx`) |
 | `STRIPE_WEBHOOK_SECRET` | the one `stripe listen` prints | set | Stripe dashboard → Developers → Webhooks → the environment's endpoint → Signing secret |
+| `FREE_MONTHS_RULE` | empty | set by Paul | When a chapter that another brought in counts as up and running, so both get free months ([`billing.md` § Free months](../../../spec/behavior/billing.md#free-months)). Three whole numbers separated by commas. They are private: write them nowhere in this repo. Empty means nobody gets any yet, and anything else fails boot |
 | `API_URL` | `http://localhost:3001` | `https://api.frapp.live` | The bare origin: no `/v1` and no trailing slash. The SDK's paths already carry `/v1`, so adding it gives `/v1/v1/…` |
 | `APP_URL` | `http://localhost:3000` | `https://app.frapp.live` | The web dashboard's origin, used in invite emails, check-in codes and the Discord return. Unset falls back to production's. Against the production database, any other value fails boot |
 
 - Local Supabase values: `npm run -s supabase -- status -o env`.
 - To receive Stripe webhooks on a laptop, run `stripe listen --forward-to localhost:3001/v1/webhooks/stripe` and start the API with the signing secret it prints.
 - Use the main account's own test mode for `dev`, not a separate Stripe sandbox: a sandbox is another account, and the Prices aren't in it.
-- At boot the API looks up Frapp Pro's two Prices by lookup key and refuses to start when the account doesn't have one, or has it at another amount. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
+- At boot the API looks up the four Prices of Frapp Pro and Frapp Council by lookup key and refuses to start when the account doesn't have one, or has it at another amount. With a public `API_URL` it also refuses when the account has no webhook endpoint at all. It skips both checks when `STRIPE_SECRET_KEY` doesn't look like a real `sk_test_` or `sk_live_` key, which is how CI, OpenAPI export and the cloud sandbox run on placeholders.
 - A healthy boot does not prove `STRIPE_WEBHOOK_SECRET` right: nothing can check its value until Stripe sends an event. An endpoint that is disabled, on another host or missing an event type is only logged, and the API still boots. Setting the endpoint up: `frapp-internal/services/stripe.mdx`.
 - Google and Apple sign-in secrets are not variables. They live on each Supabase project (`frapp-internal/services/google-apple-sign-in.mdx`); don't add a copy here.
 
@@ -58,7 +59,7 @@ A changed value reaches the API at its next deploy and a web or landing build at
 | `SENTRY_AUTH_TOKEN` | empty | set | Build time only: see [§ apps/api](#appsapi-nestjs--cloud-run) |
 | `SUPABASE_JWT_SECRET` | empty | empty | Read only for tokens signed with HS256. All our projects sign with ES256, so leave it out |
 | `EVENT_CHECK_IN_TOKEN_SECRET` | optional | set | Signs event check-in codes. `openssl rand -base64 48`, a different one per environment. Unset, showing a check-in code answers 503 |
-| `LOG_REQUEST_TRIPS` | optional | empty | `1` logs each request's database trips, for measuring on a laptop |
+| `LOG_REQUEST_TRIPS` | optional | empty | `1` logs each request's database trips, for measuring on a laptop. CI's demo stack sets it, so its API log lists each request |
 
 **The phone app's minimum version and install links**
 
@@ -109,10 +110,10 @@ With `ANTHROPIC_API_KEY`, the Vertex settings and `AI_PROVIDER=scripted` all mis
 
 | Variable | `dev` | `prod` | What it does, and its trap |
 | --- | --- | --- | --- |
-| `ANALYTICS_HMAC_SALT` | optional | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the security log. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all three |
+| `ANALYTICS_HMAC_SALT` | optional | set, its own | `openssl rand -hex 32`. Turns user and chapter ids into pseudonyms in PostHog, Sentry and the API's own logs and rows. Never give it a `NEXT_PUBLIC_` or `EXPO_PUBLIC_` twin: anyone holding it can undo the pseudonyms. Changing it makes everyone a new person in all of them, and rows that carry an old code can no longer be found when their account is deleted |
 | `POSTHOG_API_KEY` | empty | set | The project's write-only key. Every event carries its `environment`. Unset, or malformed, sends nothing |
 | `POSTHOG_HOST` | empty | optional | Default is PostHog US |
-| `POSTHOG_LOGS_SAMPLE_RATE` | optional | optional | 0 to 1, default 1 |
+| `TEAM_ACCOUNT_EMAILS` | empty | set by Paul | The sign-in emails of the team's own accounts, separated by commas: the only people whose own rows carry their code, and left out of what the API counts every night ([`observability.md` § Records](../../../spec/behavior/observability.md#records)). Empty, or an address with no account, names nobody, leaves nobody out and fails nothing; the API says at start when that leaves no one. Not `FRAPP_TEAM_EMAILS`, which gives a right on the suggestions board |
 
 ### Invite Email (Optional — API-only)
 
@@ -142,7 +143,7 @@ Supabase tokens expire, so note the date when you make one.
 
 ### Offsite Backup Secrets
 
-The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these, from `prod`. Staging's last dump and mirror are in the same bucket. Infisical's leftover `staging` environment still holds the same token, which can delete production's dumps, until someone rolls it and sets the new one in `prod` only.
+The nightly backup and the backup a deploy takes before a migration (`_deploy.yml`) read these. Staging's Infisical environment held this same token until it was deleted on 2026-12-24 (#8663), so roll the token and set the new one in `prod`.
 
 | Variable | `prod` | What it is |
 | --- | --- | --- |
@@ -164,7 +165,7 @@ Next inlines only `NEXT_PUBLIC_*` names into a bundle, so web and landing need t
 | ------------------------------------- | -------------------------------------------------------------- | ---------------------- | -------- |
 | `NEXT_PUBLIC_SUPABASE_URL`            | `${SUPABASE_URL}`                                              | apps/web               | ✅       |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`       | `${SUPABASE_ANON_KEY}`                                         | apps/web               | ✅       |
-| `NEXT_PUBLIC_API_URL`                 | `${API_URL}`                                                   | apps/web, apps/landing | ✅       |
+| `NEXT_PUBLIC_API_URL`                 | `${API_URL}`                                                   | apps/web               | ✅       |
 | `NEXT_PUBLIC_APP_URL`                 | `${APP_URL}`                                                   | apps/landing           | ✅       |
 | `NEXT_PUBLIC_SENTRY_DSN`              | _(literal DSN — see below, **not** a `${…}` reference)_        | apps/web               | ❌       |
 | `NEXT_PUBLIC_LANDING_SENTRY_DSN`      | _(literal DSN — `frapp-landing`, **not** a `${…}` reference)_  | apps/landing           | ❌       |
@@ -197,7 +198,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | Variable | Set by | Used for |
 | --- | --- | --- |
 | `DEPLOYED_GIT_COMMIT`, and its old name `RENDER_GIT_COMMIT` until [#7312](https://github.com/frapplive/Frapp/issues/7312) | The deploy | The commit `/health` reports and Sentry's release |
-| `K_SERVICE`, `K_REVISION` | Cloud Run | Knowing it runs on Cloud Run, and labelling speed data |
+| `K_SERVICE` | Cloud Run | Knowing it runs on Cloud Run |
 
 ### apps/web (Next.js — Vercel)
 
@@ -214,7 +215,7 @@ These are set for the API by the platform or the deploy. Never set them yourself
 | `NEXT_PUBLIC_IOS_INSTALL_URL`, `NEXT_PUBLIC_ANDROID_INSTALL_URL` | `prod`, only to override the store listing | The install buttons |
 | `SENTRY_AUTH_TOKEN` | optional, build only | [§ apps/api](#appsapi-nestjs--cloud-run) |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_RELEASE` | never set | `next.config.js` derives them from Vercel's `VERCEL_ENV` and `VERCEL_GIT_COMMIT_SHA`. |
-| `SUPABASE_AUTH_BYPASS` | tests only | Lets Playwright skip sign-in. Ignored when `NODE_ENV` is `production` |
+| `SUPABASE_AUTH_BYPASS` | tests only | Stops the proxy redirecting to sign-in, so Playwright runs without Supabase. Ignored when `NODE_ENV` is `production` |
 
 A production build fails unless the API and Supabase addresses are production's and the key is a client key. A secret key would publish access past RLS to every visitor. If the message says the anon key is empty, fix `NEXT_PUBLIC_SUPABASE_ANON_KEY` in Infisical `prod`, not on Vercel.
 
@@ -223,25 +224,11 @@ A production build fails unless the API and Supabase addresses are production's 
 | Variable | Need | What it does, and its trap |
 | --- | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | required | The dashboard its buttons open. A production build fails unless it is production's |
-| `NEXT_PUBLIC_API_URL` | required | The same rule |
 | `NEXT_PUBLIC_LANDING_SENTRY_DSN` | optional | The `frapp-landing` project's DSN. It has its own name so landing can't report into web's project |
 | `NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` | optional | 0 to 1, default 0.1 |
 | `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | optional | As web |
 | `SENTRY_AUTH_TOKEN` | optional, build only | As web |
 | `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_SENTRY_RELEASE` | never set | Derived, as web |
-
-### apps/console (the developer console)
-
-The console has its own Infisical project and none of the names above reach it. How each is made and what turns off without it: `frapp-internal/console/secrets.mdx`.
-
-| Variable | Need |
-| --- | --- |
-| `DATABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | required |
-| `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | all three or none |
-| `MANAGER_ANTHROPIC_API_KEY`, `SENTRY_API_TOKEN`, `SENTRY_CLIENT_SECRET`, `VERCEL_READ_TOKEN` | optional, each alone |
-| `PORT`, `CONSOLE_PUBLIC_URL`, `CONSOLE_SUPABASE_URL`, `CONSOLE_CONFIG`, `CONSOLE_MIGRATIONS`, `CONSOLE_BACKUP_DIR`, `CONSOLE_CLAUDE_CLI`, `STATE_DIRECTORY` | settings on the machine or a laptop, not secrets |
-| `CONSOLE_RESTORE` | set by hand, for a restore only: the backup to restore from |
-| `CONSOLE_RELEASE` | set by the build |
 
 ### apps/desktop
 

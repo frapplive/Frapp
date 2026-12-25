@@ -28,7 +28,13 @@ vi.mock("./use-meetings", () => ({
   useRemoveMeetingRecording: () => ({ mutateAsync: calls.remove }),
 }));
 // `users.id`, another id than the sign-in's auth uid ("user-1").
-vi.mock("./use-user", () => ({ useViewerUserId: () => "users-row-1" }));
+const viewer = vi.hoisted(() => ({ asked: false }));
+vi.mock("./use-user", () => ({
+  useViewerUserId: (options?: { enabled?: boolean }) => {
+    viewer.asked = options?.enabled ?? true;
+    return "users-row-1";
+  },
+}));
 const session = vi.hoisted(() => ({
   bind: vi.fn(),
   recorder: {
@@ -124,6 +130,15 @@ describe("what a recording tells beyond its state (#8045)", () => {
     eventName: "Chapter meeting",
     maxSeconds: 7200,
   };
+
+  it("asks who this is only with someone signed in", () => {
+    renderHook(() => useRuntime());
+    expect(viewer.asked).toBe(true);
+    auth.userId = null;
+    auth.chapterId = null;
+    renderHook(() => useRuntime());
+    expect(viewer.asked).toBe(false);
+  });
 
   it("keeps unsent notes on the device", () => {
     renderHook(() => useRuntime());

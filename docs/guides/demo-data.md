@@ -78,7 +78,7 @@ node scripts/demo/capture-mobile.mjs        # phone, into screenshots/mobile-app
 - The store sets are `capture-mobile.mjs --store`. Follow `frapp-internal/releases/store-screenshots.mdx`.
 - Browse `localhost`, never `127.0.0.1`. The API's CORS list names only `localhost`, and from the number every screen shows its empty state, as if the seed had failed.
 - Run `setup-demo.sh` again before a second capture. Opening a channel marks it read, so its unread badge is gone the next time.
-- A seeded login has accepted no Terms, so the first sign-in lands on the Terms prompt. The scripts tick it; by hand, tick the box and continue.
+- A seeded login has accepted no Terms, so the first sign-in lands on the Terms page. The scripts press "Agree and continue"; by hand, do the same.
 - In a cloud sandbox, prefix either script with `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Never run `playwright install` there.
 
 ### Mobile setup

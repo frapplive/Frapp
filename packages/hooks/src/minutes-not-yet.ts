@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   MEETING_DRAFT_FAILURE_COPY,
+  MEETING_DRAFT_OFF_WORD,
   MEETING_NOTES_COPY,
   MEETING_NOTES_MAX_LENGTH,
   MINUTES_NOT_YET_COPY,
@@ -212,6 +213,12 @@ export interface MinutesStartCard {
   unsaved: boolean;
   /** The notes read is still out for minutes already started. */
   loadingNotes: boolean;
+  /**
+   * Why started minutes' notes couldn't be read, while nothing has read them.
+   * The app draws this in place of the box, with `retryNotes`.
+   */
+  notesError: Error | null;
+  retryNotes: () => void;
   change: (text: string) => void;
   /** Draft the minutes is grey until there are notes. */
   canDraft: boolean;
@@ -223,16 +230,18 @@ export interface MinutesStartCard {
    * it. A refusal leaves it in the box and says why.
    */
   addTranscript: (transcript: string) => Promise<void>;
-  /** Upload a transcript can be pressed: grey on Draft's terms and while the notes load. */
+  /** Upload a transcript can be pressed: grey on Draft's terms and until the notes load. */
   canAddTranscript: boolean;
+  /** The word on a grey Upload a transcript; null while it can be pressed or is held. */
+  transcriptUnmet: string | null;
   /** From the pick until the draft request answers. */
   addingTranscript: boolean;
   /** Start the minutes if they aren't, then answer their id for the editor. */
   byHand: () => Promise<string | null>;
   /** The others taking notes, by name. */
   others: string[];
-  /** "Only you", "You and Tess Vaughn". */
-  noteTakersLine: string;
+  /** "Only you", "You and Tess Vaughn"; null until started minutes say who. */
+  noteTakersLine: string | null;
   canAddNoteTaker: boolean;
   addNoteTaker: (userId: string) => Promise<boolean>;
   /** The member ids already taking notes, so a picker leaves them out. */
@@ -298,13 +307,16 @@ export function useMinutesStartCard({
   );
   // The box starts empty while started minutes' notes are read, then takes
   // them once, before anything is typed. Either read carries the member's
-  // own notes; a read that failed doesn't count, so an error never seeds an
-  // empty box over notes the other read is still bringing. Both failing
-  // leaves the box empty and usable.
+  // own notes; a read that failed doesn't count. A save replaces the whole
+  // text, so until one of them answers there is no box to type in: the card
+  // says the notes didn't load (#8740).
   const notesKnown =
-    notesRead.isSuccess ||
-    (role === "author" && draftRead.isSuccess) ||
-    (notesRead.isError && (role !== "author" || draftRead.isError));
+    notesRead.isSuccess || (role === "author" && draftRead.isSuccess);
+  const notesFailed =
+    !seeded &&
+    !notesKnown &&
+    notesRead.isError &&
+    (role !== "author" || draftRead.isError);
   if (!seeded && givenId && notesKnown) {
     setSeeded(true);
     if (!autosave.unsaved) autosave.reset(initial);
@@ -421,7 +433,6 @@ export function useMinutesStartCard({
         await requestDraft.mutateAsync({
           id,
           body: {
-            ...(text ? { notes: text } : {}),
             expected_updated_at: fresh.updated_at,
             meeting_date: meetingLocalDay(eventStart),
           },
@@ -458,7 +469,12 @@ export function useMinutesStartCard({
     notes: autosave.text,
     saveStatus: autosave.status,
     unsaved: autosave.unsaved,
-    loadingNotes: !seeded,
+    loadingNotes: !seeded && !notesFailed,
+    notesError: notesFailed ? notesRead.error : null,
+    retryNotes: () => {
+      void notesRead.refetch();
+      if (role === "author") void draftRead.refetch();
+    },
     change: (text) => {
       autosave.change(text);
       if (!meetingId && !startFailed && text.trim()) void ensureStarted();
@@ -471,6 +487,11 @@ export function useMinutesStartCard({
     drafting,
     draft: () => draftFrom(autosave.text),
     canAddTranscript,
+    transcriptUnmet: notesFailed
+      ? MINUTES_NOT_YET_COPY.notesNotLoaded
+      : draftState?.blocked === "chapter_off"
+        ? MEETING_DRAFT_OFF_WORD
+        : null,
     addingTranscript,
     addTranscript: async (transcript) => {
       // Built on the notes the box holds: before they are read it would
@@ -496,7 +517,10 @@ export function useMinutesStartCard({
       return id;
     },
     others,
-    noteTakersLine: MINUTES_NOT_YET_COPY.noteTakersLine(others),
+    noteTakersLine:
+      givenId && !notesRead.data
+        ? null
+        : MINUTES_NOT_YET_COPY.noteTakersLine(others),
     canAddNoteTaker: role === "author" && (notesRead.data?.can_add ?? !givenId),
     addNoteTaker,
     takerIds: takers.map((taker) => taker.user_id),

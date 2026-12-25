@@ -19,7 +19,7 @@ export const MEMBERS_OFFICER_PERMISSIONS = [
 ];
 
 /** A text member field, as `useCustomFields` reads one. */
-export function memberFieldFixture(id: string, label: string, sort: number) {
+function memberFieldFixture(id: string, label: string, sort: number) {
   return {
     id,
     key: label.toLowerCase(),

@@ -785,12 +785,23 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 2,
     entries: [MEMBER_TEXT],
   },
-  'application/services/billing-reminder.service.ts': {
-    calls: 1,
+  // A council's invite, a chapter's request, the reminder and the answer
+  // (#8916): `ask` and `answer`, through `notify` and its `notifyMembers`.
+  'application/services/affiliation/council-link-notice.service.ts': {
+    calls: 3,
     entries: [
       {
         status: 'no-foreign-content',
-        why: "What is coming on the chapter's plan, to its officers. No member-written text.",
+        why: "The council's and the chapter's names, the day it was sent, and the name and office of whoever asked or answered. No member-written text.",
+      },
+    ],
+  },
+  'application/services/billing-reminder.service.ts': {
+    calls: 2,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: "What is coming on the chapter's plan, and free months it was given, to its officers. No member-written text.",
       },
     ],
   },
@@ -830,6 +841,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       {
         status: 'not-hidden',
         why: 'A new interest-form submission, to rush:manage and the recruitment contacts (#5977). It names a prospect, never a member, so a block has nothing to hide.',
+      },
+    ],
+  },
+  'application/services/join-request.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'not-hidden',
+        why: 'Someone at the school asked to join the council, to its officers who can invite (#8757). It names a person who is not in the council yet, so there is no block to honour.',
       },
     ],
   },

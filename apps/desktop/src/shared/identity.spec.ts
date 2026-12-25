@@ -20,6 +20,6 @@ describe("the app's identity", () => {
 
   it("is the scheme the web app's sign-in page opens", () => {
     const web = readFileSync(path.join(desktop, "..", "web", "lib", "desktop", "bridge.ts"), "utf8");
-    expect(web).toContain(`export const DESKTOP_AUTH_SCHEME = "${APP.authScheme}";`);
+    expect(web).toContain(`const DESKTOP_AUTH_SCHEME = "${APP.authScheme}";`);
   });
 });

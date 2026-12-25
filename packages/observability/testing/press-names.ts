@@ -111,7 +111,7 @@ function constsOf(source: ts.SourceFile): Consts {
 }
 
 /** Whether an expression is fixed wording written in code. */
-export function isFixed(
+function isFixed(
   node: ts.Node | undefined,
   consts: Consts = new Map(),
   seen: Set<string> = new Set(),

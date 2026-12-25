@@ -35,6 +35,13 @@ export const FIELD_GROWS_CLASS = "fr:rounded-field-grows fr:border";
 export const FIELD_REST_CLASS =
   "fr:border-transparent fr:bg-fill-control fr:transition-colors fr:autofill:shadow-field-autofill";
 
+/**
+ * At rest over the house (`on-house.ts`): a floor that holds the words over a
+ * picture that moves, and a light edge round it.
+ */
+export const FIELD_ON_HOUSE_CLASS =
+  "fr:border-control-edge fr:bg-on-house-field fr:transition-colors fr:autofill:shadow-field-autofill";
+
 /** Typing in it: the chapter's colour on its edge. */
 export const FIELD_FOCUS_CLASS = "fr:focus:border-accent-text";
 
@@ -43,3 +50,6 @@ export const FIELD_FOCUS_WITHIN_CLASS = "fr:focus-within:border-accent-text";
 
 /** Something is wrong with what is in it. */
 export const FIELD_INVALID_CLASS = "fr:aria-invalid:border-bad-edge";
+
+/** The same over the house, where a faint edge reads as switched off. */
+export const FIELD_INVALID_ON_HOUSE_CLASS = "fr:aria-invalid:border-bad";

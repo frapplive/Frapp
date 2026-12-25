@@ -12,8 +12,8 @@ import {
   POINT_CATEGORIES,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
+  UNKNOWN_MEMBER_LABEL,
   can,
-  memberFallbackLabel,
   memberLabel,
   pointCategoryLabel,
   pointsCountOf,
@@ -95,7 +95,6 @@ export const POINTS_LEDGER_WORDS = {
   clearFilters: "Clear filters",
   newer: "Newer",
   older: "Older",
-  unknownMember: "Unknown member",
   adjust: (words: PointWords) =>
     words.points === "points" ? ADJUST_POINTS_LABEL : `Adjust ${words.points}`,
   cantView: (words: PointWords) =>
@@ -104,7 +103,7 @@ export const POINTS_LEDGER_WORDS = {
 } as const;
 
 /** The size of one page of the ledger, as today's. */
-export const LEDGER_PAGE_SIZE = 100;
+const LEDGER_PAGE_SIZE = 100;
 
 /** Who reaches the ledger, and who may adjust from it. */
 export function ledgerAccess(
@@ -165,9 +164,7 @@ export function ledgerLines(
     if (!id) continue;
     const amount = num(row, "amount") ?? 0;
     const userId = str(row, "user_id");
-    const name = userId
-      ? (nameFor(userId) ?? userId)
-      : POINTS_LEDGER_WORDS.unknownMember;
+    const name = userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL;
     const meta = [
       pointCategoryLabel(str(row, "category")),
       formatDayTime(str(row, "created_at") ?? undefined),
@@ -201,9 +198,7 @@ export function ledgerExportRows(
   return records(data).map((row) => {
     const userId = str(row, "user_id");
     return {
-      Member: userId
-        ? (nameFor(userId) ?? userId)
-        : POINTS_LEDGER_WORDS.unknownMember,
+      Member: userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL,
       Amount: String(num(row, "amount") ?? 0),
       Category:
         pointCategoryLabel(str(row, "category")) ?? str(row, "category") ?? "",
@@ -230,7 +225,7 @@ const ANY_FILTERS: LedgerFilters = {
 
 export type FilterOption<T extends string> = { value: T; label: string };
 
-export function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
+function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyCategory },
     ...POINT_CATEGORIES.map((category) => ({
@@ -250,14 +245,14 @@ export function ledgerMemberOptions(
   const options = ids
     .map((userId) => ({
       value: userId,
-      label: nameFor(userId) ?? memberFallbackLabel(userId),
+      label: memberLabel(nameFor(userId), userId),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyMember },
     ...options,
     ...(current !== "ALL" && !ids.includes(current)
-      ? [{ value: current, label: memberFallbackLabel(current) }]
+      ? [{ value: current, label: memberLabel(null, current) }]
       : []),
   ];
 }
@@ -374,7 +369,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
 // ── Adjust points ───────────────────────────────────────────────────────
 
 /** The shortest reason the form takes, for the audit trail. */
-export const ADJUST_REASON_MIN = 8;
+const ADJUST_REASON_MIN = 8;
 
 export const ADJUST_WORDS = {
   /** Opened from a member's page, it names them (`spec/behavior/points.md`). */
@@ -448,6 +443,25 @@ export function adjustMemberOptions(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
+/**
+ * The draft after a change. Under Fine the box itself carries the minus, so
+ * the officer sees what will be taken before they submit (#8589), and going
+ * back to Adjustment drops it.
+ */
+export function changedAdjustDraft(
+  draft: AdjustDraft,
+  patch: Partial<AdjustDraft>,
+): AdjustDraft {
+  const next = { ...draft, ...patch };
+  const amount = next.amount.trim();
+  if (next.category === "FINE") {
+    return /^\d+$/.test(amount) ? { ...next, amount: `-${amount}` } : next;
+  }
+  return draft.category === "FINE" && patch.category
+    ? { ...next, amount: amount.replace(/^-/, "") }
+    : next;
+}
+
 /** Why the adjustment can't be sent yet, or `null`: `AdjustPointsDto`'s bounds. */
 export function adjustDraftUnmet(
   draft: AdjustDraft,
@@ -509,7 +523,7 @@ export function useAdjustPointsForm({
     words,
     draft,
     set: (patch: Partial<AdjustDraft>) =>
-      setDraft((current) => ({ ...current, ...patch })),
+      setDraft((current) => changedAdjustDraft(current, patch)),
     members,
     unmet,
     /** Whether leaving now would throw typing away (the unsaved guard). */
@@ -625,7 +639,7 @@ export function serviceMemberOptions(
     ...ids
       .map((userId) => ({
         value: userId,
-        label: nameFor(userId) ?? memberFallbackLabel(userId),
+        label: memberLabel(nameFor(userId), userId),
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
@@ -723,7 +737,7 @@ export function useServiceHistory({
       setOutcome("ALL");
     },
     memberOptions: serviceMemberOptions(reviewed, nameFor),
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     ...proof,
   };
 }
@@ -863,7 +877,7 @@ export function useServiceReviewQueue({
     /** The read and the viewer are both in: the list can be drawn. */
     ready: query.data !== undefined && !!viewerId,
     pending,
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     busy: review.isPending,
     approve: async (entry: PendingEntry): Promise<boolean> => {
       try {

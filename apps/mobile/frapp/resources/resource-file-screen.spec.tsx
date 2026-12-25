@@ -5,7 +5,11 @@ import type { ResourcesData } from "@repo/hooks";
 
 const state = vi.hoisted(() => ({
   data: null as unknown,
-  document: { data: undefined as unknown, isError: false, error: null as unknown },
+  document: {
+    data: undefined as unknown,
+    isError: false,
+    error: null as unknown,
+  },
   refetch: vi.fn(async () => ({})),
   inject: vi.fn(),
   html: null as string | null,
@@ -48,38 +52,43 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     isPending: false,
   });
   return {
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChapterAccent: () => null,
-  useResourcesData: () => state.data,
-  useMinutesMeetings: () => ({
-    meetings: [],
-    byId: new Map([
-      ["meeting-1", { id: "meeting-1", event_id: "event-1", status: "posted" }],
-    ]),
-    settled: true,
-    refetch: () => {},
-  }),
-  useDocument: (_id: string, options?: unknown) => {
-    state.documentOptions.push(options);
-    return {
-    ...state.document,
-    isFetching: false,
-    refetch: state.refetch,
-    };
-  },
-  useDocumentDownloadUrl: mutation,
-  useSetDocumentPin: mutation,
-  useSetDocumentStar: mutation,
-  useDocumentStars: () => ({ data: undefined }),
-  useUpdateDocument: mutation,
-  useUpdateDocumentFolder: mutation,
-  useDeleteDocument: mutation,
-  useDeleteDocumentFolder: mutation,
-  useRequestDocumentVersionUploadUrl: mutation,
-  useReplaceDocumentFile: mutation,
-  useMoveDocuments: mutation,
-  useCreateDocumentFolder: mutation,
-  useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useChapterAccent: () => null,
+    useResourcesData: () => state.data,
+    useMinutesMeetings: () => ({
+      meetings: [],
+      byId: new Map([
+        [
+          "meeting-1",
+          { id: "meeting-1", event_id: "event-1", status: "posted" },
+        ],
+      ]),
+      settled: true,
+      refetch: () => {},
+    }),
+    useDocument: (_id: string, options?: unknown) => {
+      state.documentOptions.push(options);
+      return {
+        ...state.document,
+        isFetching: false,
+        refetch: state.refetch,
+      };
+    },
+    useDocumentDownloadUrl: mutation,
+    useSetDocumentPin: mutation,
+    useSetDocumentStar: mutation,
+    useDocumentStars: () => ({ data: undefined }),
+    useUpdateDocument: mutation,
+    useUpdateDocumentFolder: mutation,
+    useDeleteDocument: mutation,
+    useDeleteDocumentFolder: mutation,
+    useRequestDocumentVersionUploadUrl: mutation,
+    useReplaceDocumentFile: mutation,
+    useMoveDocuments: mutation,
+    useCreateDocumentFolder: mutation,
+    useDocumentFolders: () => ({
+      refetch: vi.fn(async () => ({ data: undefined })),
+    }),
   };
 });
 
@@ -95,17 +104,17 @@ import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
-import { stayOnViewer } from "@/frapp/resources/pdf-file";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-const FakeWebView = forwardRef<{ injectJavaScript: (s: string) => void }, WebViewProps>(
-  function FakeWebView(props, ref) {
-    state.props = props as unknown as Record<string, unknown>;
-    useImperativeHandle(ref, () => ({ injectJavaScript: state.inject }));
-    return null;
-  },
-);
+const FakeWebView = forwardRef<
+  { injectJavaScript: (s: string) => void },
+  WebViewProps
+>(function FakeWebView(props, ref) {
+  state.props = props as unknown as Record<string, unknown>;
+  useImperativeHandle(ref, () => ({ injectJavaScript: state.inject }));
+  return null;
+});
 
 const DOCS = [
   houseFileRow("bylaws", "Chapter bylaws"),
@@ -114,7 +123,8 @@ const DOCS = [
     storage_path: "chapter-1/photo.jpg",
   }),
   houseFileRow("budget", "Rush budget", {
-    content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    content_type:
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     storage_path: "chapter-1/budget.xlsx",
     drive_file_id: "drive-1",
     drive_url: "https://docs.google.com/spreadsheets/d/drive-1",
@@ -178,18 +188,24 @@ describe("the phone's file viewer", () => {
     tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
       .find((node) =>
-        (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
+        (node.props.accessibilityLabel as string | undefined)?.startsWith(
+          start,
+        ),
       );
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
-    await act(async () => node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }));
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
   const say = async (message: unknown) => {
     const onMessage = state.props!.onMessage as (event: {
       nativeEvent: { data: string };
     }) => void;
-    await act(async () => onMessage({ nativeEvent: { data: JSON.stringify(message) } }));
+    await act(async () =>
+      onMessage({ nativeEvent: { data: JSON.stringify(message) } }),
+    );
   };
 
   it("draws a PDF in the viewer page, handing it the bytes once it is ready", async () => {
@@ -208,10 +224,6 @@ describe("the phone's file viewer", () => {
     expect(state.props!.allowUniversalAccessFromFileURLs).toBe(false);
     expect(state.props!.javaScriptCanOpenWindowsAutomatically).toBe(false);
     expect(state.props!.incognito).toBe(true);
-    // The library sends anything off its whitelist to the OS before asking
-    // the app, so the whitelist is open and `stayOnViewer` is the one gate.
-    expect(state.props!.originWhitelist).toEqual(["*"]);
-    expect(state.props!.onShouldStartLoadWithRequest).toBe(stayOnViewer);
     expect(state.props!.setSupportMultipleWindows).toBe(false);
     expect(state.inject).not.toHaveBeenCalled();
 
@@ -229,19 +241,14 @@ describe("the phone's file viewer", () => {
     expect(screenText(tree!)).toContain("Page 12 of 40");
   });
 
-  it("keeps the frame on its own page: every navigation is refused", () => {
-    expect(stayOnViewer({ url: VIEWER_BASE_URL })).toBe(true);
-    expect(stayOnViewer({ url: "about:blank" })).toBe(true);
-    expect(stayOnViewer({ url: "https://signed/inline" })).toBe(false);
-    expect(stayOnViewer({ url: `${VIEWER_BASE_URL}other` })).toBe(false);
-    expect(stayOnViewer({ url: "file:///cache/documents/x.pdf" })).toBe(false);
-  });
-
   it("says the file didn't load when the page can't draw it, and tries again with fresh links", async () => {
     await draw("bylaws");
     await say({ type: "error", reason: "InvalidPDFException" });
     expect(screenText(tree!)).toContain("The file didn't load");
-    state.document = { ...state.document, data: { downloadUrl: "https://signed/fresh" } };
+    state.document = {
+      ...state.document,
+      data: { downloadUrl: "https://signed/fresh" },
+    };
     await press("Try again");
     expect(state.refetch).toHaveBeenCalled();
     // A new viewer, on the fresh link, starting over.
@@ -254,7 +261,10 @@ describe("the phone's file viewer", () => {
 
   it("keeps the link it opened with when a newer one arrives, so it doesn't download again", async () => {
     await draw("bylaws");
-    state.document = { ...state.document, data: { downloadUrl: "https://signed/refocus" } };
+    state.document = {
+      ...state.document,
+      data: { downloadUrl: "https://signed/refocus" },
+    };
     await act(async () => {
       tree!.update(
         <FrappUi>
@@ -269,14 +279,18 @@ describe("the phone's file viewer", () => {
     state.base64 = "too-large";
     await draw("bylaws");
     await say({ type: "ready" });
-    expect(screenText(tree!)).toContain("This file is too large to preview here");
+    expect(screenText(tree!)).toContain(
+      "This file is too large to preview here",
+    );
     expect(named("Try again")).toBeUndefined();
     expect(state.inject).not.toHaveBeenCalled();
   });
 
   it("gives a PDF recorded past the cap the card, without asking for its link", async () => {
     state.data = resources();
-    const big = (state.data as ResourcesData).index!.documents.find((d) => d.id === "bylaws")!;
+    const big = (state.data as ResourcesData).index!.documents.find(
+      (d) => d.id === "bylaws",
+    )!;
     big.byte_size = 60 * 1024 * 1024;
     await draw("bylaws");
     expect(state.props).toBeNull();
@@ -380,6 +394,8 @@ describe("the phone's file viewer", () => {
 
   it("says a file isn't there", async () => {
     await draw("gone");
-    expect(screenText(tree!)).toContain("This file isn't here, or you can't see it");
+    expect(screenText(tree!)).toContain(
+      "This file isn't here, or you can't see it",
+    );
   });
 });

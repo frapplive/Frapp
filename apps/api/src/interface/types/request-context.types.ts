@@ -5,6 +5,7 @@ import type {
 import type { Request } from 'express';
 import type { SubscriptionStatus } from '#domain/entities/chapter.entity';
 import type { SchoolMember } from '#domain/entities/school.entity';
+import type { TenantKind } from '@repo/validation';
 
 export interface AppUserContext {
   id: string;
@@ -84,6 +85,8 @@ export interface RequestContext extends Request {
    * with no toggles stored, which is every module on.
    */
   enabledModules?: Record<string, boolean> | null;
+  /** The open space's kind, as `ChapterGuard` read it. */
+  tenantKind?: TenantKind;
   rawBody?: Buffer;
 }
 

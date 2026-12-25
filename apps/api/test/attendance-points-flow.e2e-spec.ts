@@ -10,6 +10,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
 import { createGuardStubs, AllowAllGuard } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 /** Route ids are checked as uuids before the handler runs. */
@@ -75,7 +76,7 @@ describe('Attendance + points flow (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

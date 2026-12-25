@@ -8,7 +8,9 @@ import type { Chapter } from '#domain/entities/chapter.entity';
 import { chapterFixture } from '#test/helpers/entity-fixtures';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
+import type { CouncilAskService } from './affiliation/council-ask.service';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import type { ICouncilOfficerRepository } from '#domain/repositories/council-officer.repository.interface';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import type { ChatBlockService } from './chat-block.service';
 import type { ChatReminderService } from './chat-reminder.service';
@@ -94,11 +96,15 @@ function setup(
     ...member,
   });
   const listFor = jest.fn().mockResolvedValue([{ id: 'reminder-1' }]);
-  const findLiveLinksForChapter = jest.fn().mockResolvedValue([]);
-  const findListings = jest.fn().mockResolvedValue([]);
-  const getEffectivePermissions = jest.fn().mockResolvedValue([]);
+  const councilsWaitingOn = jest
+    .fn()
+    .mockResolvedValue({ invites: [], requests: [] });
   const waitingOn = jest.fn().mockResolvedValue(null);
   const findById = jest.fn().mockResolvedValue(null);
+  const findLiveLinksForChapter = jest.fn().mockResolvedValue([]);
+  const findListings = jest.fn().mockResolvedValue([]);
+  const jobRoles = jest.fn().mockResolvedValue([]);
+  const getEffectivePermissions = jest.fn().mockResolvedValue([]);
   const service = new ActivityNeedsYouService(
     {
       getChannels: jest
@@ -113,24 +119,28 @@ function setup(
     { readActivityCards } as unknown as IChatMessageRepository,
     { readMember } as unknown as IActivityItemReadRepository,
     { listFor } as unknown as ChatReminderService,
+    { waitingOn: councilsWaitingOn } as unknown as CouncilAskService,
+    { waitingOn } as unknown as RushBidVoteService,
+    { findById } as unknown as IChapterRepository,
     {
       findLiveLinksForChapter,
       findListings,
     } as unknown as IAffiliationRepository,
+    { jobRoles } as unknown as ICouncilOfficerRepository,
     { getEffectivePermissions } as unknown as RbacService,
-    { waitingOn } as unknown as RushBidVoteService,
-    { findById } as unknown as IChapterRepository,
   );
   return {
     service,
     readActivityCards,
     readMember,
     listFor,
-    findLiveLinksForChapter,
-    findListings,
-    getEffectivePermissions,
+    councilsWaitingOn,
     waitingOn,
     findById,
+    findLiveLinksForChapter,
+    findListings,
+    jobRoles,
+    getEffectivePermissions,
   };
 }
 
@@ -187,92 +197,58 @@ describe('ActivityNeedsYouService', () => {
     });
   });
 
-  describe("a council's invite (#8875)", () => {
-    const link = (over: Record<string, unknown> = {}) => ({
-      id: 'cl-1',
-      council_id: 'ifc',
-      status: 'proposed',
-      proposed_by_side: 'council',
-      created_at: hoursFromNow(-5),
-      ...over,
-    });
-    const council = (over: Record<string, unknown> = {}) => ({
+  it('carries the council invites and requests the caller can answer', async () => {
+    const built = setup({});
+    const councils = {
+      invites: [{ link_id: 'invite' }],
+      requests: [{ link_id: 'request' }],
+    };
+    built.councilsWaitingOn.mockResolvedValue(councils);
+    const view = await built.service.getNeedsYou('chapter', ME, null, NOW);
+    expect(built.councilsWaitingOn).toHaveBeenCalledWith('chapter', ME);
+    expect(view.council_invites).toEqual(councils.invites);
+    expect(view.council_requests).toEqual(councils.requests);
+  });
+
+  describe("the council's jobs (#8921)", () => {
+    const joined = { council_id: 'ifc', status: 'accepted' };
+    const council = (council_verified_at: string | null) => ({
       id: 'ifc',
       name: 'Interfraternity Council',
-      council_verified_at: hoursFromNow(-48),
-      recruitment_model: 'open_bidding',
-      ...over,
+      council_verified_at,
     });
-    const invite = {
-      link_id: 'cl-1',
-      council_name: 'Interfraternity Council',
-      recruits: true,
-      created_at: hoursFromNow(-5),
-    };
-    const invitesOf = async (
-      links: object[],
-      councils: object[],
-      permissions = ['chapter-config:manage'],
-    ) => {
+    const jobsOf = async ({
+      states = ['open', 'own', 'open', 'none', 'matched'],
+      permissions = ['chapter-config:manage', 'chapter-config:view'],
+      verified = hoursFromNow(-48) as string | null,
+      fails = false,
+    }) => {
       const built = setup({});
-      built.findLiveLinksForChapter.mockResolvedValue(links);
-      built.findListings.mockResolvedValue(councils);
+      built.findLiveLinksForChapter.mockResolvedValue([joined]);
+      built.findListings.mockResolvedValue([council(verified)]);
       built.getEffectivePermissions.mockResolvedValue(permissions);
+      if (fails) built.jobRoles.mockRejectedValue(new Error('down'));
+      else built.jobRoles.mockResolvedValue(states.map((state) => ({ state })));
       const view = await built.service.getNeedsYou('chapter', ME, null, NOW);
-      return { ...built, invites: view.council_invites };
+      return { ...built, jobs: view.council_jobs };
     };
+
+    it('counts the ones nobody has answered', async () => {
+      const { jobs } = await jobsOf({});
+      expect(jobs).toEqual({
+        council_name: 'Interfraternity Council',
+        left: 2,
+      });
+    });
 
     it.each([
-      ['an officer who can answer it', ['chapter-config:manage'], [invite]],
-      ['the president', ['*'], [invite]],
-      ['a member', ['members:view'], []],
-    ])('shows it to %s', async (_who, permissions, shown) => {
-      const read = await invitesOf([link()], [council()], permissions);
-
-      expect(read.invites).toEqual(shown);
-      expect(read.findLiveLinksForChapter).toHaveBeenCalledWith('chapter');
-      expect(read.getEffectivePermissions).toHaveBeenCalledWith('chapter', ME);
-    });
-
-    it('says when the council runs no recruitment', async () => {
-      const { invites } = await invitesOf(
-        [link()],
-        [council({ recruitment_model: 'none' })],
-      );
-
-      expect(invites).toEqual([{ ...invite, recruits: false }]);
-    });
-
-    it('says a chapter with no interest form shares no sign-ups', async () => {
-      const { invites } = await invitesOf(
-        [link()],
-        [council(), { id: 'chapter', org_archetype: 'nphc' }],
-      );
-
-      expect(invites).toEqual([{ ...invite, recruits: false }]);
-    });
-
-    it('holds the invite of a council pending approval', async () => {
-      const read = await invitesOf(
-        [link()],
-        [council({ council_verified_at: null })],
-      );
-
-      expect(read.invites).toEqual([]);
-    });
-
-    it("leaves out the chapter's own ask and a council it is in, and reads nothing more", async () => {
-      const read = await invitesOf(
-        [
-          link({ proposed_by_side: 'chapter' }),
-          link({ id: 'cl-2', status: 'accepted' }),
-        ],
-        [council()],
-      );
-
-      expect(read.invites).toEqual([]);
-      expect(read.findListings).not.toHaveBeenCalled();
-      expect(read.getEffectivePermissions).not.toHaveBeenCalled();
+      ['every one is answered', { states: ['own', 'none', 'matched'] }],
+      ['the reader is a member', { permissions: ['members:view'] }],
+      ["they can't open the page", { permissions: ['chapter-config:manage'] }],
+      ["the council isn't approved", { verified: null }],
+      ['they could not be read', { fails: true }],
+    ])('asks nothing when %s', async (_when, input) => {
+      expect((await jobsOf(input)).jobs).toBeNull();
     });
   });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useIsFocused } from "expo-router";
 import {
+  landingChannelId,
   lastChannelLandingId,
   useActiveChapterId,
   useChannels,
@@ -10,6 +11,7 @@ import {
 import {
   chatLaunchWindowLeftMs,
   claimLaunchJump,
+  launchedFromSignIn,
   launchJumpOpen,
   readLastChannel,
 } from "@/lib/chat/last-channel";
@@ -23,7 +25,8 @@ import {
  * The rule for which channel counts is `lastChannelLandingId`, the one web
  * reads too, so a channel hidden, deleted or no longer visible since is not
  * opened. The channel is the one an open conversation kept in the
- * per-device memory (`lib/chat/last-channel.ts`).
+ * per-device memory (`lib/chat/last-channel.ts`). Someone who has just signed
+ * in may have none here, and lands where the chapter does (`landingChannelId`).
  *
  * Once per launch: a list that answers after the tab has
  * lost focus spends the jump, and a read that answers after it opens
@@ -76,15 +79,16 @@ export function useLaunchChannel(open: (channelId: string) => void): boolean {
       setHolding(false);
       return;
     }
-    void readLastChannel(viewerId, chapterId)
-      .then((stored) => {
-        const target = lastChannelLandingId(listRef.current, stored);
-        if (target && inFront.current) openRef.current(target);
-      })
-      .finally(() => {
-        // After the push, so the list is already covered when it shows.
-        setHolding(false);
-      });
+    void readLastChannel(viewerId, chapterId).then((stored) => {
+      const target = (
+        launchedFromSignIn() ? landingChannelId : lastChannelLandingId
+      )(listRef.current, stored);
+      // The channel takes the focus as it covers the list, which is what lets
+      // the list show (above): let go here, and what is over the channels
+      // pushes them down in front of the member first.
+      if (target && inFront.current) openRef.current(target);
+      else setHolding(false);
+    });
     // Launch-only: the claim makes later runs no-ops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listAnswered, viewerId]);

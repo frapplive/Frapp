@@ -28,7 +28,7 @@ import { RowValue } from "./notifications-page";
  * apart from their tier. The model is `useWhoCan` (`@repo/hooks`), which
  * the phone's `who-can.tsx` draws too.
  */
-export function useWhoCanHere() {
+function useWhoCanHere() {
   const onError = useCallback(
     (holder: { name: string }, error: unknown) =>
       errorToast({
@@ -62,12 +62,13 @@ export function WhoCanGroup({
               key={row.permission}
               title={row.label}
               onOpen={() => onOpen(row)}
+              trailingGives
               trailing={
                 <>
                   <RowValue>{row.value}</RowValue>
                   <S.open
                     aria-hidden="true"
-                    className="fr:size-icon-small fr:text-text-faint"
+                    className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
                   />
                 </>
               }

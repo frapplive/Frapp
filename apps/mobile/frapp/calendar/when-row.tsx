@@ -202,7 +202,7 @@ export function WhenRow({
 }
 
 /** The bubble's own words. */
-export const WHEN_ROW_WORDS = { time: "Time", addTime: "Add a time" } as const;
+const WHEN_ROW_WORDS = { time: "Time", addTime: "Add a time" } as const;
 
 const styles = StyleSheet.create({
   body: { gap: space[2], padding: space[1.5] },

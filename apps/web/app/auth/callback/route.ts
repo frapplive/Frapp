@@ -3,6 +3,7 @@ import {
   AUTH_CALLBACK_INTENT_PARAM,
   LINK_ERROR_PARAM,
   resolveRedirectPath,
+  signInPath,
 } from "@/lib/auth/redirect";
 import { memberUrl } from "@/lib/release-ring.js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -102,8 +103,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     );
     return NextResponse.redirect(back);
   }
-  const signIn = new URL("/sign-in", url.origin);
-  signIn.searchParams.set("redirectTo", next);
+  const signIn = new URL(signInPath(next), url.origin);
   signIn.searchParams.set("authError", linkError ?? (code ? "exchange_failed" : "missing_code"));
   return NextResponse.redirect(signIn);
 }

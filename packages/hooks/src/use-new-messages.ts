@@ -33,19 +33,19 @@ interface VisitState {
   /**
    * Older pages read looking for the divider. `fromOpen`: the open's own
    * landing started it, so the member moving away calls it off; a pill tap's
-   * runs to the end.
+   * runs to the end. The member sending something calls off either (`sent`).
    */
   seek: { pages: number; fromOpen: boolean } | null;
   /** Whether this visit has still to open on the divider. */
   landing: "pending" | "done";
   /**
-   * The member moved the list this visit: a wheel, touch, drag or key, or a
-   * jump they asked for (`userScrolled`). Only that stops the open from
-   * landing on the divider: a range the list reports by itself (a fresh list
-   * drawn from its top before it scrolls, a page settling) is not the member
-   * moving.
+   * What the member did to the list this visit: `moved` it, by a wheel, touch,
+   * drag or key or a jump they asked for (`userScrolled`), or `sent` something
+   * (`sent`), which the list goes to. Only that stops the open from landing on
+   * the divider: a range the list reports by itself (a fresh list drawn from
+   * its top before it scrolls, a page settling) is not the member moving.
    */
-  touched: boolean;
+  touched: false | "moved" | "sent";
   /**
    * After the open lands on the divider, the short time it is held there:
    * rows still settling (heights measured late, a page or backfill landing)
@@ -85,16 +85,11 @@ function freshVisit(
       previous && previous.channelKey === channelKey ? previous.visible : null,
     seek: null,
     landing: "pending",
-    // The member's own scroll holds when the first mark lands after it (the
-    // counts answering late): that is still the same visit, and they must not
-    // be pulled back. A new mark on a visit that had one is a new visit (the
-    // thread back on screen) and starts untouched.
+    // What they did since the thread came on screen holds when its mark lands
+    // after it (the read that says it answering late): they must not be pulled
+    // back. Leaving the screen is what ends it (`inFront`).
     touched:
-      previous !== null &&
-      previous.channelKey === channelKey &&
-      previous.mark === null
-        ? previous.touched
-        : false,
+      previous && previous.channelKey === channelKey ? previous.touched : false,
     settle: null,
   };
 }
@@ -114,9 +109,9 @@ function settling(answered: VisitState["visible"]): VisitState["settle"] {
 /**
  * A channel thread's "New messages" divider and the pill pointing to it
  * (#6052): the rules in `./new-messages`, kept per visit. Both threads use it:
- * web's timeline (`components/chat/message-timeline.tsx`) and the phone's
- * (`app/(app)/chat-thread.tsx`). Each owns its own scroll, and speaks to this in rows oldest first: the phone's list
- * is inverted, so it turns its indices round on the way in and out.
+ * web's timeline and the phone's (`frapp/chat/timeline.tsx` in each app). Each
+ * owns its own scroll, and speaks to this in rows oldest first: the phone's
+ * list is inverted, so it turns its indices round on the way in and out.
  *
  * `mark` is what the counts said as the channel opened (each thread takes it
  * once per visit), so the stamps that follow, the open's own included, move
@@ -129,14 +124,17 @@ function settling(answered: VisitState["visible"]): VisitState["settle"] {
  *
  * **Opening.** A visit opens on the divider, `scrollToRow` putting it at the
  * top of the screen, as soon as its row is loaded and while the member is
- * still where the thread opened them (they haven't moved it: `userScrolled`):
+ * still where the thread opened them (they haven't moved it or sent anything:
+ * `userScrolled`, `sent`):
  * on the first rows, or when the mark or the unread rows arrive after them,
  * and it is held there for `NEW_MESSAGES_SETTLE_MS` while the rows settle. A
  * divider in history not loaded yet is paged back for, up to
  * `NEW_MESSAGES_SEEK_MAX_PAGES`, and called off if the member scrolls
  * meanwhile. `holdLanding` says a jump to one
  * message owns this open (a search hit, a push about one message), and the
- * divider stays where it is without being scrolled to.
+ * divider stays where it is without being scrolled to. `inFront` is false while
+ * another screen is over a conversation that stays mounted, as the phone's
+ * does: what they did before they left doesn't stop the next mark's open.
  *
  * **The pill** shows while the divider is off screen (`pillDirection`); a tap
  * scrolls to it, paging back for it the same way, and Mark as read takes both
@@ -153,6 +151,7 @@ export function useNewMessages({
   loadOlder,
   onMarkRead,
   holdLanding = false,
+  inFront = true,
 }: {
   channelKey: string | null;
   mark: NewMessagesMark | null;
@@ -164,6 +163,7 @@ export function useNewMessages({
   loadOlder?: () => void;
   onMarkRead?: () => void;
   holdLanding?: boolean;
+  inFront?: boolean;
 }) {
   const [visit, setVisit] = useState<VisitState>(() =>
     freshVisit(channelKey, mark, null),
@@ -175,6 +175,18 @@ export function useNewMessages({
       ? visit
       : freshVisit(channelKey, mark, visit);
   if (current !== visit) setVisit(current);
+
+  // The next visit's mark opens on its line, whatever they did in this one.
+  // Only somebody who had moved the list where no line was keeps their place.
+  useEffect(() => {
+    if (!inFront) return;
+    return () =>
+      setVisit((previous) =>
+        previous.touched === "sent" || (previous.touched && previous.mark)
+          ? { ...previous, touched: false }
+          : previous,
+      );
+  }, [inFront]);
 
   const { progress, visible, seek, landing, touched, settle } = current;
   const place = useMemo(
@@ -439,9 +451,24 @@ export function useNewMessages({
    */
   const userScrolled = useCallback(() => {
     setVisit((previous) =>
-      previous.touched && previous.settle === null
+      previous.touched === "moved" && previous.settle === null
         ? previous
-        : { ...previous, touched: true, settle: null },
+        : { ...previous, touched: "moved", settle: null },
+    );
+  }, []);
+
+  /**
+   * The member sent something, and the list goes to it: the open's landing
+   * and a tap's paging back to the divider are both over, or either would
+   * take them away from it again.
+   */
+  const sent = useCallback(() => {
+    setVisit((previous) =>
+      previous.touched === "sent" &&
+      previous.settle === null &&
+      previous.seek === null
+        ? previous
+        : { ...previous, touched: "sent", settle: null, seek: null },
     );
   }, []);
 
@@ -458,5 +485,6 @@ export function useNewMessages({
     /** The thread's rows at least half on screen, by index into `rows`. */
     reportRange,
     userScrolled,
+    sent,
   };
 }

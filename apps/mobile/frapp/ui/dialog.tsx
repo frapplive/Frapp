@@ -28,6 +28,8 @@ type DialogProps = {
    * its title is built at runtime. Fixed wording needs none.
    */
   track?: string;
+  /** Waits over every page until it is answered (`Layer`'s `stays`). */
+  stays?: boolean;
 };
 
 /**
@@ -43,6 +45,7 @@ export function Dialog({
   onClose,
   children,
   track,
+  stays,
 }: DialogProps) {
   // Whether a field in the box has had the keyboard up while it is open:
   // then the box holds typing, and a tap outside must not throw it away.
@@ -73,7 +76,7 @@ export function Dialog({
     onClose();
   };
   return (
-    <Layer onBack={back} onOutside={outside}>
+    <Layer onBack={back} onGone={onClose} onOutside={outside} stays={stays}>
       <SheetRecord name={track ?? title} closeHowRef={closeHowRef} />
       {/* The box is centred in what the keyboard leaves, in flow, so the
         avoiding area's padding lifts it and Save is never under the keys. */}

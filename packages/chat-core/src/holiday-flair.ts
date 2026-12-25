@@ -3,9 +3,8 @@
  * chapter crest and on each message author's photo, and a holly sprig after
  * each author's name. Drawn glyphs, never emoji (the app draws none), as data
  * both apps render: web as inline SVG
- * (`apps/web/components/chat/holiday-flair.tsx`), the phone with
- * react-native-svg (`apps/mobile/components/chat/holiday-flair.tsx`, and
- * the new chat's `apps/mobile/frapp/chat/flair.tsx`).
+ * (`apps/web/frapp/chat/flair.tsx`), the phone with react-native-svg
+ * (`apps/mobile/frapp/chat/flair.tsx`).
  *
  * Here and not in `@repo/theme` since #6851: all of that package but its
  * token modules is fenced from the new tree (`spec/ui/cutover.md` § The

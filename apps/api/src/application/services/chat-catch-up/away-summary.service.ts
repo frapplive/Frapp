@@ -47,7 +47,7 @@ export interface AwaySummaryInput extends ChatReader {
   signal?: AbortSignal;
 }
 
-export interface AwaySummaryPoint {
+interface AwaySummaryPoint {
   kind: string;
   text: string;
   channel_id: string;

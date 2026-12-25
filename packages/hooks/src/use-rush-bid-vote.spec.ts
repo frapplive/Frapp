@@ -62,7 +62,9 @@ function hold(queryClient: QueryClient, held: RushBidVote, left = 1) {
   queryClient.setQueryData(rushBidVoteKeys.vote(CHAPTER, held.id), held);
   queryClient.setQueryData<NeedsYouRead>(needsYouKeys.chapter(CHAPTER), {
     asks: [],
+    council_jobs: null,
     council_invites: [],
+    council_requests: [],
     reminders: [],
     bid_vote: {
       vote_id: held.id,

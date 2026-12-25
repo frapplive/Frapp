@@ -94,7 +94,7 @@ const CHANNEL_ALBUM_REFUSED =
  * then exactly the channel's readers (#6439 A). The database repeats it in
  * `set_channel_photo_album` and the trigger (`20261201193846`).
  */
-export function canKeepPhotoAlbum(
+function canKeepPhotoAlbum(
   channel: Pick<AlbumSourceChannel, 'type' | 'is_audit_log'>,
 ): boolean {
   return (
@@ -141,7 +141,7 @@ export interface AlbumSummaryView {
   updated_at: string;
 }
 
-export interface AlbumPhotoView extends AlbumPhotoImage {
+interface AlbumPhotoView extends AlbumPhotoImage {
   id: string;
   source: 'upload' | 'chat';
   added_by: string | null;

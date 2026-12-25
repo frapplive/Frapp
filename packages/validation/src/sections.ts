@@ -35,8 +35,7 @@ export const SECTION_NAMES = {
 
 /**
  * What New starts, in the order a member who never rearranges them sees.
- * Two readers: the phone's + panel (`apps/mobile/lib/quick-actions.ts`),
- * where the order's reasons are recorded, and web's New
+ * Two readers: the phone's + (`apps/mobile/frapp/shell/new-actions.ts`) and web's New
  * (`apps/web/frapp/shell/new-pane.tsx`), which draws the ones a browser can
  * start (`WEB_NEW_ACTIONS`) and needs an address there for each. Who may use
  * each is `availableNewActions`, one rule for both.
@@ -100,6 +99,11 @@ export type NewActionAccess = {
   council?: boolean;
   /** Everything outside chat is read only (#8877). */
   chatOnly?: boolean;
+  /**
+   * `false` when the viewer's roles leave them out of study hours (#8816):
+   * the server starts no timer for them.
+   */
+  studyHours?: boolean;
 };
 
 /** What a chat only chapter can still start: chat, inviting and looking. */
@@ -120,6 +124,7 @@ export function availableNewActions({
   enabledModules,
   council = false,
   chatOnly = false,
+  studyHours = true,
 }: NewActionAccess): NewActionKey[] {
   const on = (key: string) => isModuleEnabled(enabledModules, key);
   const allowed: Record<NewActionKey, boolean> = {
@@ -146,7 +151,7 @@ export function availableNewActions({
     // seeded New Member and Alumni roles don't hold.
     logHours: on("hours") && can("service:log", permissions),
     // The study timer and the page it is on sit behind `members:view`.
-    study: on("hours") && can("members:view", permissions),
+    study: on("hours") && studyHours && can("members:view", permissions),
     upload: on("documents") && can("chapter_docs:upload", permissions),
   };
   return NEW_ACTION_ORDER.filter(

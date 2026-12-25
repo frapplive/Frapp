@@ -167,10 +167,8 @@ Follow [`file-follow-up`](../file-follow-up/SKILL.md) under its
   the problem gone on a release after the fix.
 - An older issue marked `fp=beta-watch/dev-channel/<message id>` came from the team's own
   conversation (2026-11-10 to 2026-12-14). It is a person's: never re-body or close it.
-- The Frapp console files Sentry errors too, when a person presses "File and plan it" on Health
-  (`frapp-internal/console/sentry-errors.mdx`).
-  Its issue is titled `Sentry <short id>: …`, opens with that person's `Asked by:` line, and carries
-  the same `fp=beta-watch/sentry/<short id>` marker. So before filing a Sentry issue, search the
+- People file Sentry errors too, some titled `Sentry <short id>: …` with the same
+  `fp=beta-watch/sentry/<short id>` marker. So before filing a Sentry issue, search the
   short id itself in titles and bodies, open and closed, as well as the marker, and comment on what
   you find instead of filing another. One with an `Asked by:` line is a person's: never re-body or close it.
 - Add the new issue under the beta epic [#2558](https://github.com/frapplive/Frapp/issues/2558)

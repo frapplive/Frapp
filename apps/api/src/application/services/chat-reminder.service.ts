@@ -11,6 +11,7 @@ import type { ChannelType } from '#domain/entities/chat.entity';
 import type { ChatReads } from './activity-link.service';
 import { ChannelAccessService } from './channel-access.service';
 import { maskBlockedReminderMessage } from './chat-block-mask';
+import { ChatEventNamesService } from './chat-event-names.service';
 import { chatPushPreview } from './chat-push-preview';
 import { displayNamesById } from './display-names';
 import { assertReminderWindow } from './reminder-window';
@@ -70,6 +71,7 @@ export class ChatReminderService {
     private readonly channelAccess: ChannelAccessService,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: IUserRepository,
+    private readonly eventNames: ChatEventNamesService,
   ) {}
 
   /**
@@ -134,14 +136,30 @@ export class ChatReminderService {
     if (rows.length === 0) return [];
     const readable = new Map(channels.map((channel) => [channel.id, channel]));
     const blocked = new Set(blockedUserIds);
-    const names = await displayNamesById(
-      this.userRepo,
-      rows.flatMap((row) =>
-        row.message.sender_id && readable.has(row.message.channel_id)
-          ? [row.message.sender_id]
-          : [],
-      ),
+    const messages = new Map(
+      rows
+        .filter((row) => readable.has(row.message.channel_id))
+        .map((row) => [
+          row.id,
+          maskBlockedReminderMessage(row.message, blocked),
+        ]),
     );
+    const [names, events] = await Promise.all([
+      displayNamesById(
+        this.userRepo,
+        rows.flatMap((row) =>
+          row.message.sender_id && readable.has(row.message.channel_id)
+            ? [row.message.sender_id]
+            : [],
+        ),
+      ),
+      // One member's rows, so one read names the events in all of them.
+      this.eventNames.forMember(
+        [...messages.values()],
+        rows[0].chapter_id,
+        rows[0].user_id,
+      ),
+    ]);
     return rows.map((row) => {
       const channel = readable.get(row.message.channel_id);
       const shared = {
@@ -153,7 +171,8 @@ export class ChatReminderService {
         fired_at: row.fired_at,
         due: new Date(row.remind_at).getTime() <= now,
       };
-      if (!channel) {
+      const message = messages.get(row.id);
+      if (!channel || !message) {
         return {
           ...shared,
           thread_root_id: null,
@@ -164,7 +183,6 @@ export class ChatReminderService {
           message_available: false,
         };
       }
-      const message = maskBlockedReminderMessage(row.message, blocked);
       return {
         ...shared,
         thread_root_id: message.thread_root_id ?? null,
@@ -176,7 +194,7 @@ export class ChatReminderService {
             (message.sender_id ? (names.get(message.sender_id) ?? '') : '')),
         preview: message.is_deleted
           ? message.content
-          : chatPushPreview(message),
+          : chatPushPreview(message, { events }),
         message_available: true,
       };
     });

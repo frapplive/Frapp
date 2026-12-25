@@ -2,9 +2,8 @@
 name: issue-triage
 description: >
   Run the triage phase of the weekly Board Sweep routine — process the GitHub `triage` inbox (dedup, set priority,
-  backfill Agent briefs, promote to Backlog) so `/next` always has clean, correctly-ranked work;
-  its Backlog-grooming pass (Pass B) runs only when the Board Sweep's Phase 3 says so, since the
-  console's backlog-grooming job took it over. Use when the Board Sweep reaches this phase, or
+  backfill Agent briefs, promote to Backlog), then groom a batch of the Backlog, so `/next` always
+  has clean, correctly-ranked work. Use when the Board Sweep reaches this phase, or
   when asked to triage the inbox or groom the board.
 ---
 
@@ -13,13 +12,11 @@ description: >
 You keep the board clean so [`/next`](../../commands/next.md) always has good work to pull. Once a
 week it runs last in the [`board-sweep`](../board-sweep/SKILL.md) session, after
 [`pr-followups`](../pr-followups/SKILL.md) and [`issue-curator`](../issue-curator/SKILL.md) have filed,
-and does up to two jobs:
+and does two jobs:
 (A) process the `triage` inbox, and (B) groom a batch of the Backlog (open issues with no state
-label), only when [`board-sweep`](../board-sweep/SKILL.md) Phase 3 says this run has Pass B (the
-console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns it while it is on). `/next`
+label). `/next`
 ranks by priority label, so correct priorities are the main job in both. The run is done when
-every inbox item is promoted or held with a reason, the Backlog batch is groomed when this run has
-Pass B, and the [board-health report](#board-health-report) is written.
+every inbox item is promoted or held with a reason, the Backlog batch is groomed, and the [board-health report](#board-health-report) is written.
 
 ## Ownership: organize freely, destroy narrowly
 
@@ -32,8 +29,7 @@ whole inbox, whoever filed it, but destroys only what agents own.
 - **Organize (any `triage` item):** fill an absent priority label, add an `Estimate:` line,
   record `Blocked by #N`, attach to an epic where it clearly belongs, and promote to Backlog by
   removing `triage`. Never overwrite a priority a human set.
-- **Destroy (`suggestion`-labeled only;** the console's grooming job has its own close rules:
-  [`backlog-grooming`](../backlog-grooming/SKILL.md#the-rules-you-work-under)**):** close as `not_planned`, mark `duplicate` with
+- **Destroy (`suggestion`-labeled only):** close as `not_planned`, mark `duplicate` with
   `duplicate_of`, or edit the body (including adding an Agent brief). Check `issue_read
   get_labels` for `suggestion` before each such write; if it's absent, skip and log. A
   human-filed item that looks wrong stays in triage with a comment for the human. An epic's body
@@ -41,8 +37,8 @@ whole inbox, whoever filed it, but destroys only what agents own.
   ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)). One that only
   lacks an Agent brief isn't held: an absent brief reads as `depth:deep`.
 - Label writes are read-modify-write ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
-- Leave `in-progress` and `in-review` issues alone (claims and sweeps belong to `/next`), and
-  `routine-state` issues too (routine infrastructure, never work). Leave `incident` issues'
+- Leave `in-progress` and `in-review` issues alone (claims belong to `/next`) except for Pass B's
+  stale claims, and `routine-state` issues too (routine infrastructure, never work). Leave `incident` issues'
   labels and priority alone, since the watchdog that filed one also closes it (what agents may do
   with one: `frapp-internal/alerts/who-gets-paged.mdx`).
 - Secrets by name and presence only ([`AGENTS.md` § Credentials and secrets](../../../AGENTS.md#credentials-and-secrets)).
@@ -95,9 +91,8 @@ List every open issue labeled `triage`. For each:
    - On any other human-filed body, the ownership boundary bars the rewrite. Comment anyway, since a
      `/next` session reads it during verification, but list the issue in the report as needing
      an owner body edit. The comment doesn't fix it.
-5. **Bucket.** Every open issue that isn't `parked` sits under one of the owner's eight bucket
-   epics, at any depth; the list, its order and the sub-issue cap are in
-   [`backlog-grooming` § The eight buckets](../backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651).
+5. **Bucket.** Every open issue that isn't `parked` sits under one of the owner's
+   [bucket epics](#the-owners-buckets), at any depth.
    Put each item under the best-fitting one; when the fit is unclear, pick the closest and name it
    in the report rather than leaving it standalone.
    - Epics are titled both `[Epic] <name>` and `Epic: <name>`, and `has_children: true` is the
@@ -115,9 +110,8 @@ List every open issue labeled `triage`. For each:
    - `suggestion`-owned, or clearly well-formed and actionable: remove `triage`.
    - Human-action holds: a `[pr-followup][human]` or bare `[human]` title prefix, or a body
      opening with `**Human action required — hold in triage`. `/next` can't do the work, and
-     the `[human]` title tag is what holds them from it and from the console's start gate
-     ([`next.md`](../../commands/next.md) §0.2 condition 5; `isByHand` in
-     `apps/console/src/work.ts`), not the `triage` label. So they leave triage for the Backlog
+     the `[human]` title tag is what holds them from it
+     ([`next.md`](../../commands/next.md) §0.2 condition 5), not the `triage` label. So they leave triage for the Backlog
      under the bucket they block (Paul, 2026-12-10, #7651), touching only priority, estimate,
      parent and, when the tag is missing, the `[human] ` title prefix. The
      [`pr-followups`](../pr-followups/SKILL.md) routine owns their lifecycle (`fp=pr-followup/`,
@@ -132,10 +126,6 @@ List every open issue labeled `triage`. For each:
 
 ## Pass B — Backlog grooming
 
-The console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns this pass while it is on
-(#7584). Whether a Board Sweep run does it is [`board-sweep`](../board-sweep/SKILL.md) Phase 3's
-rule. The rules below still bind the grooming job where its own skill doesn't override them.
-
 Groom about 50 Backlog issues per run, oldest-groomed first, so successive runs cover the whole
 Backlog. Much of the `suggestion` backlog lands unprioritized, and a correct priority is what
 keeps real work from being buried under suggestions in `/next`.
@@ -149,10 +139,9 @@ owner's.
   with the same calibration as Pass A step 2.
 - **Agent briefs:** backfill and correct them on `suggestion`-owned issues, under the same rules
   as Pass A step 3 (probe before a body-edit backfill, comment once).
-- **Buckets:** every issue, whoever filed it, sits under the best-fitting of the eight buckets in
-  [`backlog-grooming`](../backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651)
-  (Paul, 2026-12-10, #7651, replacing "most issues stay standalone"). Name an unclear fit in the
-  report instead of leaving the issue unparented, which hides it. No dated or one-off epics.
+- **Buckets:** every issue, whoever filed it, sits under the best-fitting of
+  [the owner's buckets](#the-owners-buckets). Name an unclear fit in the
+  report instead of leaving the issue unparented, which hides it.
   You may detach or re-parent any issue that sits under an epic it doesn't fit
   ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)).
 - **Estimate:** an optional `Estimate:` line when scope is clear.
@@ -160,9 +149,42 @@ owner's.
   or dedup only `suggestion`-owned issues, and only with proof. Never mark a `scope:production`
   issue `stale` or raise its priority for age; those are held by owner decision (the roster's
   `scope:production` entry in routines.md). Unlike `parked` issues, they are still groomed.
+- **Stale claims:** an `in-progress` or `in-review` issue with no open pull request that names it, no
+  push to a branch that names it and no activity for 7 days goes back to the Backlog, with a comment
+  saying so and "reclaim with /next" (Paul, 2026-12-10, #7651; `/next` sweeps only
+  `in-progress`). When a merged pull request names it, check first whether the work is done: close a
+  done `suggestion`, and list a done person-filed one in the report. A pull request merged into
+  another pull request's branch hasn't reached `main`, so treat it as open.
+- **Blocked by:** where `#N` in a `Blocked by #N` line has closed, say so in a comment, or remove the
+  line from a `suggestion`-owned body.
 - **Ownership:** on human and planning issues in the Backlog, only fill an absent priority. Don't
   re-prioritize, close, or re-body them. Epic structure and an epic's body are the exception
   (the Epics bullet above), and a human-filed epic is still never closed by this routine.
+
+## The owner's buckets
+
+Every open issue sits under exactly one of these epics, directly or under a sub-epic of one (Paul,
+2026-12-10, #7651). Rank in this order, highest first, when you set a priority or choose between two:
+
+1. **UI cutover**: [#6440](https://github.com/frapplive/Frapp/issues/6440). An ask that landed on a legacy
+   screen since the freeze goes under the carry-over list [#7189](https://github.com/frapplive/Frapp/issues/7189).
+2. **Observability**: [#2037](https://github.com/frapplive/Frapp/issues/2037).
+3. **One production**: [#7333](https://github.com/frapplive/Frapp/issues/7333).
+4. **Deploys, domains and the dev platform**: [#2504](https://github.com/frapplive/Frapp/issues/2504).
+5. **Migration** (every other chapter): [#2525](https://github.com/frapplive/Frapp/issues/2525).
+6. **Fixes and cleanup**: [#5204](https://github.com/frapplive/Frapp/issues/5204), through its area sub-epics: chat
+   [#2561](https://github.com/frapplive/Frapp/issues/2561), web [#2562](https://github.com/frapplive/Frapp/issues/2562),
+   phone [#2563](https://github.com/frapplive/Frapp/issues/2563), API [#2564](https://github.com/frapplive/Frapp/issues/2564).
+7. **Frapp Intelligence**: [#427](https://github.com/frapplive/Frapp/issues/427).
+
+- Exempt: `parked` issues (they are "Later"), the bucket epics themselves, `routine-state` and `incident`
+  issues, and issues with an open pull request.
+- Recruitment is tabled: put its issues in the bucket they fit, and never raise their priority.
+- No dated or one-off epics ("Hygiene sweep 2026-11"). A sub-epic exists only for a multi-step build and
+  closes with its last step.
+- GitHub caps a parent at 100 sub-issues, and closed ones count. Read a bucket's `sub_issues_summary.total`
+  before adding to it. When it is full, use a standing area sub-epic of that bucket, never a dated one.
+  Cutover-bound items go under #7189 or a cutover stage epic, since #6440 itself is close to the cap.
 
 ## Comment once, not once per run
 
@@ -195,14 +217,14 @@ judgment-laden drift gets a `suggestion` (`area:docs`).
 
 This runs unattended. Work through your passes without stopping to summarize or offer options,
 and put any status note in the same message as your next tool call. End the run when the inbox,
-and the Backlog batch when this run has Pass B, are done, or when nothing more can move (no GitHub
+and the Backlog batch are done, or when nothing more can move (no GitHub
 route works per
 [`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)
 and [`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines),
 or the marker-count guard failed and body writes are off). A run that only organizes and holds is
 still a success. This phase posts no run record of its own: the
 [`board-sweep`](../board-sweep/SKILL.md) record covers it, and a guard that turned body writes off
-makes that record `stopped` (as a console job, by the check-in `board-sweep` says). This report is your section of the sweep's run report:
+makes that record `stopped`. This report is your section of the sweep's run report:
 
 - Marker-count guard result, and the probe result if you edited bodies (noting any leg you
   couldn't run).

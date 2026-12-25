@@ -11,6 +11,7 @@ import { useMemberPhoneReach } from "./member-phone-reach";
 import { useStandings } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
 import { useInvitedList } from "./use-invites";
+import { useOpenJoinRequests } from "./use-join-requests";
 import { useMemberSearch, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import { useRoleTiers } from "./use-role-tiers";
@@ -26,6 +27,7 @@ import { cutChips } from "./member-assignments";
 
 vi.mock("./use-chapters", () => ({ useCurrentChapter: vi.fn() }));
 vi.mock("./use-invites", () => ({ useInvitedList: vi.fn() }));
+vi.mock("./use-join-requests", () => ({ useOpenJoinRequests: vi.fn() }));
 vi.mock("./use-members", () => ({
   useMembers: vi.fn(),
   useMemberSearch: vi.fn(),
@@ -184,6 +186,7 @@ function setUp({
   vi.mocked(useInvitedList).mockReturnValue(
     read({ waiting: [{ id: "i1" }, { id: "i2" }], recent: [] }),
   );
+  vi.mocked(useOpenJoinRequests).mockReturnValue(read(undefined));
   vi.mocked(useMemberPhoneReach).mockReturnValue({
     reach: { scope: "self", byUserId: new Map() },
   } as never);
@@ -193,6 +196,8 @@ function setUp({
     totalOf: () => 0,
     rankOf: () => null,
     tiedOf: () => 0,
+    onBoard: () => true,
+    size: 3,
     figure: (total: number) => `${total} points`,
     isLoading: false,
     isError: false,
@@ -211,6 +216,14 @@ describe("useDirectory", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setUp();
+  });
+
+  test("reads any member by id, whichever list is shown (#8216)", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.rowFor("u4")).toMatchObject({
+      name: "Jack Morrow",
+      line: expect.stringContaining("Chicago"),
+    });
   });
 
   test("splits the lists by base role and the server's flag, and counts each", () => {
@@ -431,6 +444,8 @@ describe("useDirectory", () => {
       totalOf: (id: string) => totals[id] ?? 0,
       rankOf: () => null,
       tiedOf: () => 0,
+      onBoard: (id: string) => id in totals,
+      size: 3,
       figure: (total: number) => `${total} points`,
       isLoading: false,
       isError: false,
@@ -444,6 +459,53 @@ describe("useDirectory", () => {
       "Elias Brandt",
       "Aaron Blake",
     ]);
+  });
+
+  test("prints no figure for a member the points board leaves out", () => {
+    vi.mocked(useStandings).mockReturnValue({
+      windowOptions: [],
+      window: "semester",
+      totalOf: (id: string) => (id === "u2" ? 10 : 0),
+      rankOf: () => null,
+      tiedOf: () => 0,
+      onBoard: (id: string) => id !== "u3",
+      size: 2,
+      figure: (total: number) => `${total} points`,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, list: "all", sort: "points:desc" }),
+    );
+    expect(result.current.rows.map((r) => [r.name, r.figure])).toEqual([
+      ["Cole Hartman", "10 points"],
+      ["Aaron Blake", null],
+      ["Elias Brandt", "0 points"],
+    ]);
+  });
+
+  test("answers whom each area includes, and nobody until the roles are read", () => {
+    vi.mocked(useRoles).mockReturnValue(
+      read([
+        ...ROLES.map((role) =>
+          role.id === "alumni" ? { ...role, included_in_points: false } : role,
+        ),
+        { ...TAG_ROLES[0], id: "coach", included_in_points: false },
+      ]),
+    );
+    const { result, rerender } = renderHook(() => useDirectory(base));
+    const points = (...ids: string[]) => result.current.includes("points", ids);
+    expect(points("everyone", "actives")).toBe(true);
+    expect(points("everyone", "alumni")).toBe(false);
+    // One role with the switch off wins, and only in its own area.
+    expect(points("actives", "coach")).toBe(false);
+    expect(result.current.includes("tasks", ["actives", "coach"])).toBe(true);
+    // No base role yet: left out of everything.
+    expect(points("everyone", "rec")).toBe(false);
+    vi.mocked(useRoles).mockReturnValue(read(undefined));
+    rerender();
+    expect(points("everyone", "actives")).toBe(false);
   });
 
   test("under a filter, an office whose holder is filtered out is left out", () => {
@@ -590,6 +652,7 @@ describe("useDirectory", () => {
         count: 1,
         hidden: 1,
         missing: 0,
+        off: 0,
         coming: false,
       });
       pick(result, "city", "boston");
@@ -700,6 +763,15 @@ describe("useDirectory", () => {
     expect(vi.mocked(useInvitedList).mock.calls[0]![0]).toEqual({
       enabled: false,
     });
+    expect(vi.mocked(useOpenJoinRequests).mock.calls[0]![0]).toEqual({
+      enabled: false,
+    });
+  });
+
+  test("counts who asked to join a council with who was invited (#8757)", () => {
+    vi.mocked(useOpenJoinRequests).mockReturnValue(read([{ id: "ask-1" }]));
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.counts.invited).toBe(3);
   });
 });
 

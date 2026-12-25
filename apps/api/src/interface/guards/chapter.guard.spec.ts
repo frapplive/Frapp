@@ -42,6 +42,7 @@ describe('ChapterGuard', () => {
     chapterId: undefined as unknown,
     subscriptionStatus: undefined as unknown,
     enabledModules: undefined as unknown,
+    tenantKind: undefined as unknown,
     ...overrides,
   });
 
@@ -368,16 +369,18 @@ describe('ChapterGuard', () => {
 
     it('rejects a chapter the caller is not a member of (chapter.context.invalid)', async () => {
       mockSupabaseChain({ appUser: { id: 'user-1' }, member: null });
-      const ctx = mockExecutionContext(
-        buildRequest({
-          headers: { 'x-chapter-id': 'ffffffff-0000-4000-8000-000000000003' },
-        }),
-      );
+      const request = buildRequest({
+        headers: { 'x-chapter-id': 'ffffffff-0000-4000-8000-000000000003' },
+      });
+      const ctx = mockExecutionContext(request);
 
       await expect(guard.canActivate(ctx)).rejects.toMatchObject({
         response: { code: 'chapter.context.invalid' },
         status: 403,
       });
+      // The refusal's own records say who, and never a chapter not theirs.
+      expect(request.appUser).toEqual({ id: 'user-1' });
+      expect(request.chapterId).toBeUndefined();
     });
 
     // #3143: Postgres answers a malformed uuid comparison with an error, which
@@ -568,10 +571,13 @@ describe('ChapterGuard', () => {
         member: { id: 'member-1', role_ids: [] },
         chapter: { subscription_status: 'active', kind: 'council' },
       });
+      const request = buildRequest();
 
       await expect(
-        guard.canActivate(mockExecutionContext(buildRequest())),
+        guard.canActivate(mockExecutionContext(request)),
       ).resolves.toBe(true);
+      // What a route both kinds use tells them apart by.
+      expect(request.tenantKind).toBe('council');
     });
 
     it('refuses a chapter tenant on a council route', async () => {

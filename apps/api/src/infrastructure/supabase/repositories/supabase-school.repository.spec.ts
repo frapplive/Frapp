@@ -212,6 +212,36 @@ describe('SupabaseSchoolRepository — verified addresses for the join match', (
     expect([...byUser.entries()]).toEqual([[CHAPTER_A, ['a@example.edu']]]);
   });
 
+  it('findLiveEmailsAtSchool reads one school’s live addresses, for the people named', async () => {
+    const row = (school: string, user: string, over = {}) => ({
+      ...memberRow(school, user),
+      verified_email: `${user.slice(-4)}-${school.slice(-4)}@example.edu`,
+      ...over,
+    });
+    const harness = createTenantHarness({
+      tables: {
+        school_members: [
+          row(SCHOOL_A, CHAPTER_A),
+          row(SCHOOL_B, CHAPTER_A),
+          row(SCHOOL_A, CHAPTER_B),
+          row(SCHOOL_B, CHAPTER_B, { left_at: '2026-11-24T00:00:00Z' }),
+        ],
+      },
+      tenantColumns: { school_members: 'user_id' },
+      // Each address names its person and school; one has left.
+      collisionExempt: { school_members: ['verified_email', 'left_at'] },
+    });
+    const repo = new SupabaseSchoolRepository(harness.client);
+    const at = (school: string, people: string[]) =>
+      repo.findLiveEmailsAtSchool(school, people);
+    const email = row(SCHOOL_B, CHAPTER_A).verified_email;
+
+    expect([...(await at(SCHOOL_B, [CHAPTER_A, CHAPTER_B]))]).toEqual([
+      [CHAPTER_A, email],
+    ]);
+    expect((await at(SCHOOL_B, [])).size).toBe(0);
+  });
+
   it('asks nothing for nobody', async () => {
     const harness = createTenantHarness({
       tables: {
@@ -382,6 +412,8 @@ describe("SupabaseSchoolRepository — your school's chapters (#7767)", () => {
       untenantedTables: ['school_chapters', 'chapter_directory', 'chapters'],
       rpc: {
         school_ids_for_email: { data: [SCHOOL, SCHOOL, OTHER_SCHOOL] },
+        schools_for_email_domain: { data: [SCHOOL, SCHOOL, OTHER_SCHOOL] },
+        hold_school_address: { data: { ok: true, member_id: 'm-1' } },
       },
     });
   }
@@ -397,6 +429,41 @@ describe("SupabaseSchoolRepository — your school's chapters (#7767)", () => {
       {
         fn: 'school_ids_for_email',
         args: { p_email: 'student@cs.westbrook.edu' },
+      },
+    ]);
+  });
+
+  it('asks which schools a bare domain is, once each', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    await expect(
+      repo.findSchoolIdsForDomain('cs.westbrook.edu'),
+    ).resolves.toEqual([SCHOOL, OTHER_SCHOOL]);
+    expect(h.rpcCalls).toEqual([
+      {
+        fn: 'schools_for_email_domain',
+        args: { p_domain: 'cs.westbrook.edu' },
+      },
+    ]);
+  });
+
+  it('holds a sign-in address as one the sign-in proved, for this user alone', async () => {
+    const h = harness();
+    const repo = new SupabaseSchoolRepository(h.client);
+
+    await expect(
+      repo.holdSignInAddress('u-1', SCHOOL, 'student@westbrook.edu'),
+    ).resolves.toEqual({ ok: true, member_id: 'm-1' });
+    expect(h.rpcCalls).toEqual([
+      {
+        fn: 'hold_school_address',
+        args: {
+          p_user_id: 'u-1',
+          p_school_id: SCHOOL,
+          p_email: 'student@westbrook.edu',
+          p_via: 'sso',
+        },
       },
     ]);
   });

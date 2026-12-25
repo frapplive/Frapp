@@ -27,7 +27,7 @@ export type PhotoPickSource = "library" | "camera";
  * many photos, and how long from opening the picker to their reaching the
  * box (Paul, 2026-12-19, on a pick slow to show).
  */
-export function recordPhotoPick(
+function recordPhotoPick(
   box: PhotoPickBox,
   source: PhotoPickSource,
   openedAt: number,

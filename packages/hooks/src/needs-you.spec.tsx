@@ -75,7 +75,9 @@ const list = (
     tasks: dueTasks(readTaskRows(tasks), "me", now),
     read: {
       asks: [],
+      council_jobs: null,
       council_invites: [],
+      council_requests: [],
       reminders: [],
       bid_vote: null,
       billing: null,
@@ -107,21 +109,36 @@ describe("needsYouList (#8301)", () => {
     ]);
   });
 
-  it("puts a council's invite by the day it came, above what closes later", () => {
+  it("puts a council's invite and a chapter's request by the day each came, above what closes later", () => {
     const { rows } = list({
       asks: [ask("formal"), ask("shirts", { closes_at: null })],
+      council_jobs: null,
       council_invites: [
         {
           link_id: "link-1",
           council_name: "Interfraternity Council",
           recruits: true,
+          asked_by: null,
           created_at: at(21, 9).toISOString(),
+        },
+      ],
+      council_requests: [
+        {
+          link_id: "link-2",
+          chapter_name: "Phi Gamma Delta",
+          asked_by: {
+            name: "Morgan Ellis",
+            title: "President",
+            school_email: null,
+          },
+          created_at: at(21, 10).toISOString(),
         },
       ],
       reminders: [reminder("contract")],
     });
     expect(rows.map((row) => row.key)).toEqual([
       "council:link-1",
+      "council-request:link-2",
       "reminder:contract",
       "poll:formal",
       "poll:shirts",
@@ -132,6 +149,25 @@ describe("needsYouList (#8301)", () => {
       detail: "Council invite",
       day: null,
       recruits: true,
+    });
+    expect(rows[1]).toMatchObject({
+      kind: "council-request",
+      title: "Phi Gamma Delta",
+      detail: "Asks to join",
+      day: null,
+    });
+  });
+
+  it("asks for the council's roles under what has a day (#8921)", () => {
+    const { rows } = list({
+      asks: [ask("formal")],
+      council_jobs: { council_name: "Interfraternity Council", left: 6 },
+    });
+    expect(rows.map((row) => row.key)).toEqual(["poll:formal", "council-jobs"]);
+    expect(rows[1]).toMatchObject({
+      title: "Match 6 roles",
+      detail: "Interfraternity Council",
+      day: "Council",
     });
   });
 
@@ -328,7 +364,9 @@ function setup(write: ReturnType<typeof vi.fn>) {
   const queryClient = createTestQueryClient();
   queryClient.setQueryData<NeedsYouRead>(KEY, {
     asks: [ask("formal"), ask("dinner", { kind: "headcount" })],
+    council_jobs: null,
     council_invites: [],
+    council_requests: [],
     reminders: [reminder("contract")],
     bid_vote: null,
     billing: null,
@@ -360,7 +398,13 @@ describe("a council event's empty role (#8909)", () => {
           ? [visit]
           : path === "/v1/users/me/permissions"
             ? { permissions: ["events:update"] }
-            : { asks: [], council_invites: [], reminders: [], bid_vote: null },
+            : {
+                asks: [],
+                council_jobs: null,
+                council_invites: [],
+                reminders: [],
+                bid_vote: null,
+              },
     }),
   );
   const list = (has: { tasks: boolean; events: boolean }) =>

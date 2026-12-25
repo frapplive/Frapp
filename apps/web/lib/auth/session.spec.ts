@@ -55,13 +55,18 @@ describe("sign-out and the shell cache (#5049)", () => {
     ).toEqual([]);
   });
 
-  it("reopens the store when the sign-out throws and the member stays", async () => {
+  it("reopens the store and the recorder when the sign-out throws and the member stays", async () => {
     const { signOutCurrentSession } = await import("./session");
+    const { setRecorder } =
+      await import("@repo/observability/identified-posthog");
+    const recorder = { signOut: vi.fn(), stayed: vi.fn() };
+    setRecorder(recorder as never);
     const { shellCacheClosed } =
       await import("@/lib/shell-cache/shell-cache-clear");
     signOut.mockRejectedValue(new Error("lock not acquired"));
     await expect(signOutCurrentSession()).rejects.toThrow("lock not acquired");
     expect(shellCacheClosed()).toBe(false);
+    expect(recorder.stayed).toHaveBeenCalledTimes(1);
   });
 });
 

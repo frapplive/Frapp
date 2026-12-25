@@ -56,6 +56,7 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
+const copied = vi.hoisted(() => vi.fn());
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
 const pointWords = vi.hoisted(() => ({
@@ -80,7 +81,16 @@ vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
-vi.mock("../ui/copy", () => ({ copyText }));
+vi.mock("../ui/copy", async () => {
+  const { useCopyState } = await import("@repo/hooks/use-copy-state");
+  return {
+    copyText,
+    useCopying: () =>
+      useCopyState(async (value, target) => {
+        copied(await value(), target);
+      }, 2000),
+  };
+});
 vi.mock("@repo/hooks/use-ask-feedback", () => ({
   useAskThumbs: () => ({
     state: { rating: state.rating, reason: state.reason },
@@ -94,6 +104,15 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 vi.mock("@repo/hooks/use-chat", () => ({ useChannels: () => ({ data: [] }) }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  usePathname: () => "/messages",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("../shell/open-channel", () => ({
+  useOpenChannel: () => ({ channelId: null }),
+}));
+vi.mock("./ask-threads-pane", () => ({ AskThreadsPane: () => null }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   // The field's chips are the real ones; only the lists the plus offers are set here.
   useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
@@ -161,6 +180,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
+import { AskPanel } from "./ask-panel";
 import { AskThreadPane } from "./ask-thread-pane";
 
 function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
@@ -376,6 +396,29 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     await userEvent.type(field(), "ine{Enter}");
     // Sent words never wait in the field.
     expect(state.keepDraft).toHaveBeenLastCalledWith("");
+  });
+
+  describe("its field, back from All threads with words left in it (#8753)", () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is as tall as the words, and watched, so a narrower window sizes it again", () => {
+      vi.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(77);
+      const watch = vi.spyOn(window.ResizeObserver.prototype, "observe");
+      state.draft = "who still owes hours\nand who is done";
+      state.exchanges = [turn()];
+      const panel = {} as Parameters<typeof AskPanel>[0]["panel"];
+      const at = (view: Parameters<typeof AskPanel>[0]["view"]) => (
+        <AskPanel view={view} panel={panel} back={null} />
+      );
+      const { rerender } = render(at(VIEW));
+      const before = field();
+      rerender(at({ kind: "threads", from: VIEW.key }));
+      expect(before).not.toBeInTheDocument();
+      rerender(at(VIEW));
+      expect(field().style.height).toBe("77px");
+      // By identity: the matcher would take the first field for this one.
+      expect(watch.mock.calls.some(([node]) => node === field())).toBe(true);
+    });
   });
 
   it("closes on Escape, and takes the focus back when it is opened again", async () => {
@@ -608,11 +651,11 @@ describe("a thread with Frapp Intelligence (3E4, #8548)", () => {
     ];
     render(pane());
     await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
-    expect(copyText).toHaveBeenCalledWith(
-      "Formal is April 11.",
-      "Copied",
-      "Copy answer",
-    );
+    expect(copied).toHaveBeenCalledWith("Formal is April 11.", "Copy answer");
+    // The button itself says it took (#8600).
+    expect(
+      await screen.findByRole("button", { name: "Copied" }),
+    ).toBeInTheDocument();
   });
 
   it("says so when a backwork file it found won't download", async () => {

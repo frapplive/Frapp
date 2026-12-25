@@ -19,8 +19,9 @@ import {
 } from './chapter-member-view';
 import { CHAPTER_SEED, ChapterService } from './chapter.service';
 import { ActivationService } from './activation.service';
+import { AnalyticsService } from './analytics.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
-import { SchoolService } from './school.service';
+import { SchoolService } from './affiliation/school.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type { Chapter } from '#domain/entities/chapter.entity';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
@@ -35,9 +36,17 @@ import {
   type ICustomFieldRepository,
 } from '#domain/repositories/custom-field.repository.interface';
 import {
+  PLAN_CREDIT_REPOSITORY,
+  type IPlanCreditRepository,
+} from '#domain/repositories/plan-credit.repository.interface';
+import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
 } from '#domain/repositories/chapter.repository.interface';
+import {
+  COUNCIL_CHAPTER_INVITE_REPOSITORY,
+  type ICouncilChapterInviteRepository,
+} from '#domain/repositories/council-chapter-invite.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import {
@@ -150,6 +159,8 @@ export interface ChapterOnboardingInput {
   /** The school picked for a chapter added by hand; a directory row wins. */
   school_id?: string;
   branding?: ChapterBrandingInput;
+  /** The slug in the link that brought them here (`broughtByPath`). */
+  brought_by?: string;
   /** The admin accepted the Terms of Service and Privacy Policy. See above. */
   accept_terms_privacy: boolean;
 }
@@ -187,11 +198,17 @@ export class ChapterOnboardingService {
     private readonly schools: SchoolService,
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
+    @Inject(PLAN_CREDIT_REPOSITORY)
+    private readonly planCredits: IPlanCreditRepository,
+    @Inject(COUNCIL_CHAPTER_INVITE_REPOSITORY)
+    private readonly councilInvites: ICouncilChapterInviteRepository,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   async onboard(
     userId: string,
     dto: ChapterOnboardingInput,
+    verifiedEmail: string | null = null,
   ): Promise<OnboardedChapter> {
     const choices = this.choicesOf(dto);
     // Before the daily ceiling, so a founder's second try at a chapter that
@@ -229,8 +246,12 @@ export class ChapterOnboardingService {
         { name: dto.name, university: dto.university, config },
         {
           ...CHAPTER_SEED,
-          beforeFounder: (made) =>
-            this.furnish(made.id, userId, dto, choices.customFields),
+          beforeFounder: async (made) => {
+            await this.furnish(made.id, userId, dto, choices.customFields);
+            if (dto.directory_id && verifiedEmail) {
+              await this.claimCouncilInvites(made.id, verifiedEmail);
+            }
+          },
         },
       );
     } catch (error) {
@@ -363,6 +384,37 @@ export class ChapterOnboardingService {
   }
 
   /**
+   * A council's invite to this chapter, sent to the founder's own verified
+   * address, becomes a link that waits on their answer (#9071). Best-effort:
+   * without it the council invites the chapter like any other.
+   */
+  private async claimCouncilInvites(
+    chapterId: string,
+    verifiedEmail: string,
+  ): Promise<void> {
+    try {
+      const links = await this.councilInvites.acceptForFounder(
+        chapterId,
+        verifiedEmail,
+      );
+      for (const link of links) {
+        void this.analytics.trackForChapter(
+          'council_link_changed',
+          link.council_id,
+          { side: 'council', status: 'proposed', asked_by: 'council' },
+        );
+      }
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'onboarding-council-invite',
+        message: "Failed to claim the founder's council invite",
+        error,
+      });
+    }
+  }
+
+  /**
    * Step 1 of the activation funnel (#267), and the chapter's lasting mark
    * that its founder got in (`wasUsed`, #8873): true the first time only.
    * Recorded here rather than in ChapterService.create so it counts *wizard*
@@ -396,6 +448,19 @@ export class ChapterOnboardingService {
           error: err,
         }),
     );
+    if (dto.brought_by) {
+      await this.planCredits
+        .recordReferral(chapter.id, dto.brought_by)
+        .catch((err) =>
+          // `error`: nothing retries it, and both chapters lose their months.
+          reportCaughtFailure(this.logger, {
+            level: 'error',
+            site: 'onboarding-brought-by',
+            message: `Failed to record who brought chapter ${chapter.id} in`,
+            error: err,
+          }),
+        );
+    }
     if (!dto.directory_id) {
       await this.recordDirectoryRequest(
         chapter.id,
@@ -430,21 +495,40 @@ export class ChapterOnboardingService {
       : await this.startedByHand(userId, dto);
     if (!standing) return null;
 
+    const met = await this.meetStanding(
+      userId,
+      standing,
+      await this.chapterRepo.wasUsed(standing.id),
+    );
+    // Somebody is in it, or was. By hand, nothing says it is the same chapter.
+    if (met === 'taken' && dto.directory_id) throw alreadyOnFrapp();
+    return met === 'theirs' ? standing : null;
+  }
+
+  /**
+   * What a start finds where a chapter or council already stands: `theirs`,
+   * whole, from a first try in the last day; `taken`, because somebody used
+   * it (`used`); or `cleared`, one that stopped before anybody got in, which
+   * is deleted here. Council creation (#8895) asks the same.
+   */
+  async meetStanding(
+    userId: string,
+    standing: Pick<Chapter, 'id' | 'created_at' | 'legal_accepted_by'>,
+    used: boolean,
+  ): Promise<'theirs' | 'taken' | 'cleared'> {
     const age = Date.now() - Date.parse(standing.created_at);
     if (
       standing.legal_accepted_by === userId &&
       age < DAILY_LIMIT_WINDOW_MS &&
       (await this.memberRepo.findByUserAndChapter(userId, standing.id))
     ) {
-      return standing;
+      return 'theirs';
     }
-    if (!(await this.chapterRepo.wasUsed(standing.id))) {
-      if (age < SETUP_WINDOW_MS) throw stillOpening();
-      if (await this.chapterRepo.deleteUnopened(standing.id)) return null;
-    }
-    // Somebody is in it, or was. By hand, nothing says it is the same chapter.
-    if (dto.directory_id) throw alreadyOnFrapp();
-    return null;
+    if (used) return 'taken';
+    if (age < SETUP_WINDOW_MS) throw stillOpening();
+    return (await this.chapterRepo.deleteUnopened(standing.id))
+      ? 'cleared'
+      : 'taken';
   }
 
   /**
@@ -621,10 +705,10 @@ export class ChapterOnboardingService {
       typeof branding.designation === 'string'
         ? branding.designation
         : undefined;
-    const welcome = `${welcomeGreeting(
+    const welcome = welcomeGreeting(
       shortName || chapterName?.trim() || undefined,
       designation,
-    )} Invite your chapter to get the conversation started.`;
+    );
 
     await this.messageRepo.create({
       channel_id: channel.id,

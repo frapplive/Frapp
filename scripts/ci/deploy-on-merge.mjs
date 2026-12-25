@@ -62,9 +62,9 @@ const ENDING_POLLS = 48;
 /** A run unfinished for this long is waiting for someone (an approval nobody gave), not deploying: one takes about 90 minutes. */
 const STALLED_AFTER_MS = 4 * 60 * 60_000;
 
-/** What Deploy production ships besides the API and the two sites: the database, the apps and Cloud Run's settings. */
+/** What Deploy production ships besides the API and the two sites: the database, the apps, the lake's SQL and Cloud Run's settings. */
 const OTHER_SHIPPED_PATHS =
-  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
+  /^(supabase\/(migrations|functions)\/|apps\/mobile\/(?!store\/)|apps\/desktop\/|lake\/|\.github\/environments\.json$|scripts\/ci\/deploy-cloud-run\.mjs$)/;
 
 export const ALERT = defineAlert({
   title: "Merges are not deploying to production by themselves",
@@ -105,7 +105,7 @@ function isOlder(sha, than) {
 }
 
 /**
- * What to do now: `{ action: "deploy" | "wait" | "idle" | "blocked", reason, sha? }`.
+ * What to do now: `{ action: "deploy" | "wait" | "idle" | "blocked", reason, sha?, nextMergeTries? }`.
  * `runs` is Deploy production's newest runs. `diedEarly(run)` is whether a failed run ended
  * before its deploy job. `ships` and `isAncestor` read git.
  */
@@ -128,7 +128,7 @@ export async function decide({ runs, resolve, diedEarly, ships = shipsSomething,
   if (tried) {
     // A deploy job that failed has its own alert, and a cancelled or declined run was a person's choice.
     if (tried.conclusion === "failure" && (await diedEarly(tried))) {
-      return { action: "blocked", reason: `the last try failed before its deploy job started: ${tried.html_url}` };
+      return { action: "blocked", nextMergeTries: true, reason: `the last try failed before its deploy job started: ${tried.html_url}` };
     }
     return { action: "idle", reason: `${pick.sha}, or a newer commit, already had its try (${tried.conclusion}): ${tried.html_url}` };
   }
@@ -212,23 +212,28 @@ export async function main({ env = process.env, fetchImpl = fetch, resolve = res
   const run = env.RUN_URL ? `\n\nRun: ${env.RUN_URL}` : "";
   const result =
     decision.action === "blocked"
-      ? await raiseBlocked({ ...alert, reason: decision.reason, run })
+      ? await raiseBlocked({ ...alert, ...decision, run })
       : await resolveAlert({ ...alert, buildRecoveryBody: () => `**Recovered.** Merges deploy by themselves again.${run}` });
   return result.action === "failed" ? 1 : 0;
 }
 
-async function raiseBlocked({ reason, run, ...alert }) {
-  // Runs repeat hourly and on every merge: an alert that is already open says it.
+async function raiseBlocked({ reason, nextMergeTries = false, run, ...alert }) {
+  // Runs repeat hourly and on every merge: an open alert that already gives this reason says it.
   const lookup = await findAlertIssuesDetailed(alert);
-  if (lookup.lookupOk && lookup.issues.some((issue) => issue.state === "open")) return { action: "unchanged" };
+  if (lookup.lookupOk && lookup.issues.some((issue) => issue.state === "open" && issue.body?.includes(reason))) return { action: "unchanged" };
   return raiseAlert({
     ...alert,
     lookup,
+    // What to do depends on the reason, so an alert raised before for another one is rewritten.
+    refreshBodyOnRaise: true,
     buildIssueBody: () =>
       `Merges to \`main\` reach production by themselves, and this one can't: ${reason}\n\n` +
-      `**What to do.** Dispatch Deploy production with the commit to ship pasted into \`sha\`. Its release tag ` +
-      `clears this, and the next merge deploys by itself again. After a rollback, merge the revert or the fix first.${run}`,
-    buildCommentBody: () => `**Reopened.** ${reason}${run}`,
+      (nextMergeTries
+        ? `**What to do.** The next merge tries again, with this one in it. To ship sooner, dispatch Deploy production ` +
+          `with the commit pasted into \`sha\`.${run}`
+        : `**What to do.** Dispatch Deploy production with the commit to ship pasted into \`sha\`. Its release tag ` +
+          `clears this, and the next merge deploys by itself again. After a rollback, merge the revert or the fix first.${run}`),
+    buildCommentBody: ({ reopened }) => `**${reopened ? "Reopened" : "Still blocked, for another reason"}.** ${reason}${run}`,
   });
 }
 

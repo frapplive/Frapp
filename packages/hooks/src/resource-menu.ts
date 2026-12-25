@@ -125,6 +125,32 @@ export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
 };
 
 /**
+ * Each row's symbol, by its name in `@repo/theme/symbols`: one icon for an
+ * action on both apps (#8631). The phone names its own for `open` and
+ * `download`, which do something else there.
+ */
+export const RESOURCE_MENU_SYMBOLS = {
+  open: "expandPane",
+  "open-in-drive": "drive",
+  download: "download",
+  "copy-link": "link",
+  "send-in-chat": "message",
+  details: "details",
+  "new-version": "upload",
+  "new-folder": "newFolder",
+  "upload-here": "upload",
+  rename: "edit",
+  "rename-in-drive": "edit",
+  move: "moveToFolder",
+  star: "star",
+  unstar: "unstar",
+  pin: "pin",
+  unpin: "unpin",
+  access: "people",
+  delete: "delete",
+} as const satisfies Record<ResourceMenuAction, string>;
+
+/**
  * On the phone a tap already opens a file, so its menu leads with what else
  * there is, and Download hands the file to the share sheet, which saves it
  * or sends it on (R4Phones2).
@@ -158,7 +184,7 @@ export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
 };
 
 /** A folder's lists set more than who sees it (R4Menus, R4Access). */
-export const FOLDER_ACCESS_LABEL = "Who can see and edit";
+const FOLDER_ACCESS_LABEL = "Who can see and edit";
 
 function row(
   action: ResourceMenuAction,

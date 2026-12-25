@@ -48,11 +48,14 @@ export const metadata: Metadata = {
   description: "Ask your chapter anything.",
   // Hidden from search while Frapp is in testing (#4758): the `web` switch in
   // @repo/validation/search-indexing.mjs, which also sets an `X-Robots-Tag`
-  // header in next.config.js. robots.txt already turns
-  // compliant crawlers away from everything but /.well-known/, so this only
-  // reaches a crawler that ignores robots.txt, or one following a link to
-  // sign-in or an invite.
+  // header in next.config.js. robots.txt lets the search engines in to read
+  // it, and turns every other crawler away.
   robots: searchRobotsMetadata("web"),
+  // Chrome on an iPhone turns any address in a page's text into its own link,
+  // and reads a label and the value beside it as one word: "School email" by
+  // "sam@school.edu" linked to "emailsam@school.edu" (#9091). A link to an
+  // address is always ours.
+  formatDetection: { email: false },
 };
 
 /*

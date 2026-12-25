@@ -53,7 +53,7 @@ export function useDesktopPlatformInBrowser(): DesktopPlatform | null {
  * installed, so the app sets it itself (`use-desktop-runtime.ts`). Linux has
  * none: its bar always offers the download (#6550).
  */
-export const DESKTOP_APP_SETTING = {
+const DESKTOP_APP_SETTING = {
   windows: "desktop_app_windows",
   mac: "desktop_app_mac",
 } as const satisfies Partial<Record<DesktopPlatform, string>>;
@@ -62,7 +62,7 @@ type DesktopAppSetting =
   (typeof DESKTOP_APP_SETTING)[keyof typeof DESKTOP_APP_SETTING];
 
 /** The setting for a kind of computer, or null where the app records none. */
-export function desktopAppSettingFor(
+function desktopAppSettingFor(
   platform: DesktopPlatform,
 ): DesktopAppSetting | null {
   return platform === "linux" ? null : DESKTOP_APP_SETTING[platform];
@@ -77,7 +77,7 @@ export function desktopAppSettingForShell(
   return null;
 }
 
-export const GET_THE_DESKTOP_APP_DISMISSED_STORAGE_KEY =
+const GET_THE_DESKTOP_APP_DISMISSED_STORAGE_KEY =
   "frapp.web.get-the-desktop-app-dismissed";
 
 const suggestion = createDismissedSuggestion(

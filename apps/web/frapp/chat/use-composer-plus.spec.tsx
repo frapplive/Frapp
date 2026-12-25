@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SLASH_WORDS } from "@repo/validation";
 import { useComposerPlus } from "./use-composer-plus";
 
 const page = vi.hoisted(() => ({
@@ -7,7 +8,9 @@ const page = vi.hoisted(() => ({
   chatOnly: false,
   permissions: [] as string[],
   capture: vi.fn(),
+  toast: vi.fn(),
 }));
+vi.mock("../ui/toast", () => ({ toast: page.toast }));
 vi.mock("@sentry/nextjs", () => ({ captureException: page.capture }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: page.offline }),
@@ -29,13 +32,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 const openForm = vi.fn();
 const dispatchSlash = vi.fn();
 const open = () =>
-  renderHook(() =>
-    useComposerPlus({
-      channelId: "c1",
-      viewerId: "me",
-      dispatchSlash: dispatchSlash as never,
-      openForm,
-    }),
+  renderHook(
+    ({ channelId }) =>
+      useComposerPlus({
+        channelId,
+        viewerId: "me",
+        dispatchSlash: dispatchSlash as never,
+        openForm,
+      }),
+    { initialProps: { channelId: "c1" } },
   );
 
 beforeEach(() => {
@@ -94,6 +99,27 @@ describe("useComposerPlus", () => {
     expect(answer?.failure).toEqual(expect.any(String));
     expect(page.capture).toHaveBeenCalledWith(refused, {
       tags: { slash_command: "announce" },
+    });
+  });
+
+  it("says a lost answer over another conversation, where its message isn't seen", async () => {
+    const lost = { ok: true, unconfirmed: true, onRow: true };
+    const command = { name: "points" } as never;
+    const { result, rerender } = open();
+    dispatchSlash.mockResolvedValue(lost);
+    await result.current.slash.run(command, "grant @Theo 5");
+    expect(page.toast).not.toHaveBeenCalled();
+
+    let answer!: (result: typeof lost) => void;
+    dispatchSlash.mockReturnValue(new Promise((done) => (answer = done)));
+    const run = result.current.slash.run(command, "grant @Theo 5");
+    rerender({ channelId: "c2" });
+    answer(lost);
+    await run;
+    expect(page.toast).toHaveBeenCalledWith({
+      line: SLASH_WORDS.unconfirmed("points"),
+      track: "conversation: lasting",
+      lasting: true,
     });
   });
 });

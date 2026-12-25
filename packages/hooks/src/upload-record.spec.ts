@@ -9,6 +9,7 @@ import { recordPutFailure, recordUploadFailure } from "./upload-record";
 
 vi.mock("@repo/observability/identified-posthog", () => ({
   captureUiEvent: vi.fn(),
+  getRecorder: () => null,
 }));
 
 const capture = vi.mocked(captureUiEvent);

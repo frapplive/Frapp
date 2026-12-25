@@ -26,6 +26,7 @@ import {
   authRejected,
   tokenExpired,
 } from './auth-rejected.exception';
+import { READ_METHODS } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 
@@ -56,7 +57,7 @@ export const JWKS_REFRESH_INTERVAL_MS = 10_000;
  * How long one read of the project's JWKS may take. Requests whose `kid` is
  * not yet known wait for a read in flight, so it is short.
  */
-export const JWKS_READ_TIMEOUT_MS = 3_000;
+const JWKS_READ_TIMEOUT_MS = 3_000;
 
 /**
  * The name of the throttler that counts requests carrying a bearer token this
@@ -105,8 +106,6 @@ export const UNVERIFIED_BEARER_TTL_MS = 60_000;
  */
 export const UNVERIFIED_LIMIT_AUTH_CODE = 'unverified_limit';
 
-export { IPV6_BUCKET_PREFIX };
-
 /**
  * The `message` every 429 from the throttler carries (#3142).
  *
@@ -118,17 +117,6 @@ export { IPV6_BUCKET_PREFIX };
  */
 export const THROTTLED_MESSAGE =
   'Too many requests in a short time. Wait a minute, then try again.';
-
-/**
- * Methods counted against the `read` bucket; everything else is a `write`.
- * Exported so tests derive the expected bucket from the same set the guard
- * uses, rather than from a copy that could drift away from it.
- */
-export const READ_THROTTLE_METHODS: ReadonlySet<string> = new Set([
-  'GET',
-  'HEAD',
-  'OPTIONS',
-]);
 
 @Injectable()
 export class CustomThrottlerGuard extends ThrottlerGuard {
@@ -229,7 +217,7 @@ export class CustomThrottlerGuard extends ThrottlerGuard {
     const { context, throttler } = requestProps;
     const request = context.switchToHttp().getRequest<{ method?: string }>();
     const method = request.method?.toUpperCase() ?? '';
-    const isReadMethod = READ_THROTTLE_METHODS.has(method);
+    const isReadMethod = READ_METHODS.has(method);
 
     if (throttler.name === 'write' && isReadMethod) {
       return true;

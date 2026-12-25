@@ -30,8 +30,6 @@ export interface ActivityEventReads {
   invited: Event[];
   made: Event[];
   ended: Event[];
-  /** The chapter's Alumni system role, or `null` when it has none. */
-  alumni_role_id: string | null;
   /** The caller's own attendance rows on the events in the three lists. */
   attendance: EventAttendance[];
 }
@@ -57,9 +55,9 @@ export interface IEventRepository {
   findByIds(ids: readonly string[], chapterId: string): Promise<Event[]>;
   /**
    * Activity's event reads in one round trip (`activity_event_reads`,
-   * #6061): the events on each window, the chapter's Alumni role, and the
-   * caller's own attendance on those events. Nothing is narrowed by who may
-   * see it; the caller applies the visibility rule to each list.
+   * #6061): the events on each window, and the caller's own attendance on
+   * those events. Nothing is narrowed by who may see it; the caller applies
+   * the visibility rule to each list.
    */
   readActivityEvents(
     chapterId: string,

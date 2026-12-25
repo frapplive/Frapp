@@ -47,6 +47,8 @@ export const SHELL_PLACE_NAMES: Record<ShellPlace, string> = {
 
 /** The shell's own words, the same on both apps. */
 export const SHELL_WORDS = {
+  /** Web's first Tab: past the sidebar to the page. */
+  skipToContent: "Skip to content",
   /** The web sidebar's fold over the Directory and Recruitment. */
   more: "More",
   switchChapter: "Switch chapter",
@@ -315,6 +317,8 @@ export const SEARCH_WORDS = {
   recent: "Recent",
   unread: "Unread",
   failed: "Search didn't finish",
+  /** Under `failed`, over a search that ran out of time with some of it found. */
+  someMissing: "Some results may be missing.",
   searching: "Searching",
 } as const;
 

@@ -190,8 +190,8 @@ export class UpdateAttendanceDto {
 }
 
 /**
- * Members marked by hand after an event (`events.md` § Marking attendance
- * by hand). Absent isn't offered: nobody is marked absent by picking them.
+ * Members marked by hand after an event (`events.md` § Attendance
+ * Management). Absent isn't offered: nobody is marked absent by picking them.
  */
 export class MarkAttendanceByHandDto {
   @ApiProperty({ type: [String], format: 'uuid', maxItems: 1000 })
@@ -222,7 +222,7 @@ export class MarkAttendanceByHandResultDto {
 
   @ApiProperty({
     description:
-      "Picked members the event doesn't invite (its roles, alumni the event doesn't name, or not in the chapter), left unmarked.",
+      "Picked members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked.",
   })
   not_invited: number;
 }
@@ -352,7 +352,7 @@ export class MarkAttendanceHereResultDto {
 
   @ApiProperty({
     description:
-      "Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked.",
+      "Listed members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked.",
   })
   not_invited: number;
 }

@@ -24,6 +24,7 @@ import {
   newMessagesPillLabel,
   placeMovedIn,
   uncountedMessage,
+  useListMoving,
   useNewMessages,
   type MovedIn,
   type NewMessagesMark,
@@ -39,6 +40,7 @@ import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
 import { useAtNewest } from "./at-newest";
+import type { ConversationChecks } from "./conversation-checks";
 import { useFloatingDay } from "./floating-day";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
@@ -73,13 +75,16 @@ export function Timeline({
   isLoadingOlder,
   olderError,
   loadOlder,
+  follow,
   landing = null,
   jumping = false,
+  endJump,
   footer,
   movedIn,
   askPost = null,
   onVisibleMessages,
   dayHidden = false,
+  checks,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -110,6 +115,12 @@ export function Timeline({
   olderError: boolean;
   loadOlder: () => void;
   /**
+   * Goes up each time the member sends, from 0: the list goes to the newest,
+   * so their own message never lands out of sight, and stays there. A message
+   * of theirs that wasn't sent just now, one the outbox put back, moves nothing.
+   */
+  follow: number;
+  /**
    * The message a jump reached (`useMessageJump`): scrolled to once for
    * each `key`, and lit while it is here.
    */
@@ -120,6 +131,8 @@ export function Timeline({
    * (`useNewMessages`' `holdLanding`, as today's timeline passes it).
    */
   jumping?: boolean;
+  /** Ends a jump still looking for its message: the member has sent one. */
+  endJump: () => void;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
   /**
@@ -140,20 +153,26 @@ export function Timeline({
    * line): the floating day gives way to it.
    */
   dayHidden?: boolean;
+  /** Told what this list does, for what the conversation checks about it. */
+  checks: ConversationChecks;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   // The day of the messages at the top, floating over them once that day's
-  // own line has scrolled away (#6325, #7870), as today's chat does.
+  // own line has scrolled away (#6325, #7870).
   const floatingDay = useFloatingDay(rows);
-  // The day floats at the top; a New pill pointing up stacks under it.
-  const dayShown = Boolean(floatingDay.label) && !dayHidden;
+  // It shows only while the reader scrolls: at rest it lay over the time of
+  // the message under it (#9021). A New pill pointing up keeps its place under
+  // the day either way, so it never moves from under a press.
+  const dayNamed = Boolean(floatingDay.label) && !dayHidden;
+  const { moving, take, letGo, moved } = useListMoving(channelId ?? null);
   const { scrollerRef: dayScrollerRef, measure: measureDay } = floatingDay;
   const scrollerRef = useCallback(
     (node: HTMLDivElement | null) => {
       scroller.current = node;
       dayScrollerRef(node);
+      checks.setList(node);
     },
-    [dayScrollerRef],
+    [dayScrollerRef, checks],
   );
   const newest = useAtNewest();
   // Read by `report`, which keeps one identity across renders.
@@ -210,28 +229,6 @@ export function Timeline({
   // never one of the rows, so the new-messages count and the jumps are the
   // messages' alone.
   const askTurns = useChannelAskTurns(channelId);
-  // Asking is sending (#8076): a turn this member has just asked here takes
-  // the timeline to the bottom and keeps it there while the answer streams
-  // in, as their own sent message does, so no Jump pill covers it. Turns
-  // already there when the channel opens are not new.
-  const seenTurns = useRef<{ channel: string | null; ids: Set<string> }>({
-    channel: null,
-    ids: new Set(),
-  });
-  useLayoutEffect(() => {
-    const seen = seenTurns.current;
-    const fresh = seen.channel === (channelId ?? null);
-    const asked = askTurns.some((turn) => !seen.ids.has(turn.id));
-    seenTurns.current = {
-      channel: channelId ?? null,
-      ids: new Set(askTurns.map((turn) => turn.id)),
-    };
-    if (!fresh || !asked) return;
-    const node = scroller.current;
-    newest.come();
-    setAwayFromBottom(false);
-    if (node) newest.pin(node);
-  }, [askTurns, channelId, newest]);
   const askTurnsByRow = useMemo(
     () =>
       placeAskTurns(
@@ -298,7 +295,7 @@ export function Timeline({
     onMarkRead,
     holdLanding: jumping,
   });
-  const { reportRange, userScrolled } = unread;
+  const { reportRange, userScrolled, sent } = unread;
 
   // Where the reader is, for holding it when older rows land above.
   const before = useRef<{ first: string | null; height: number; top: number }>({
@@ -306,6 +303,55 @@ export function Timeline({
     height: 0,
     top: 0,
   });
+
+  // The member sent something, so the list goes to the newest, where it lands,
+  // and neither the "New" line nor a jump is to take them elsewhere anymore.
+  const comeToSent = useCallback(() => {
+    sent();
+    endJump();
+    setAwayFromBottom(false);
+    const node = scroller.current;
+    if (!node) return;
+    newest.pin(node);
+    before.current.height = node.scrollHeight;
+    before.current.top = node.scrollTop;
+  }, [newest, sent, endJump]);
+  // From 0, since they can send before the first rows are here to draw. After
+  // the "New" line's own effects, which those rows may send there first.
+  const followed = useRef(0);
+  useEffect(() => {
+    if (followed.current === follow) return;
+    followed.current = follow;
+    comeToSent();
+  }, [follow, comeToSent]);
+  // Asking is sending (#8076): a turn this member has just asked here takes
+  // the timeline to the bottom and keeps it there while the answer streams
+  // in, as their own sent message does, so no Jump pill covers it. Turns
+  // already there when the channel opens are not new.
+  const seenTurns = useRef<{ channel: string | null; ids: Set<string> }>({
+    channel: null,
+    ids: new Set(),
+  });
+  useLayoutEffect(() => {
+    const seen = seenTurns.current;
+    const fresh = seen.channel === (channelId ?? null);
+    const asked = askTurns.some((turn) => !seen.ids.has(turn.id));
+    seenTurns.current = {
+      channel: channelId ?? null,
+      ids: new Set(askTurns.map((turn) => turn.id)),
+    };
+    if (fresh && asked) comeToSent();
+  }, [askTurns, channelId, comeToSent]);
+  // A wheel turn or a key has no end to hear: the list rests by itself.
+  const byHand = useCallback(() => {
+    take();
+    letGo();
+    checks.letGo();
+  }, [take, letGo, checks]);
+  const onUserScroll = useCallback(() => {
+    userScrolled();
+    byHand();
+  }, [userScrolled, byHand]);
 
   // How to scroll to a message's row, for the landing below. Kept in a ref,
   // in a layout effect, so the landing's own effect can read today's rows
@@ -316,6 +362,7 @@ export function Timeline({
       const index = rows.findIndex(({ row }) => row.message.id === messageId);
       if (index < 0) return;
       userScrolled();
+      checks.letGo();
       scrollToRow(index, "center");
       const node = scroller.current;
       if (node) {
@@ -326,7 +373,7 @@ export function Timeline({
         before.current.top = node.scrollTop;
       }
     };
-  }, [rows, scrollToRow, userScrolled, newest]);
+  }, [rows, scrollToRow, userScrolled, newest, checks]);
 
   // Reports which rows are at least half on screen, the rule both apps
   // count a row as seen by.
@@ -363,6 +410,8 @@ export function Timeline({
     before.current.height = node.scrollHeight;
     before.current.top = node.scrollTop;
     setAwayFromBottom(!newest.isThere());
+    moved();
+    checks.moved();
     if (
       node.scrollTop < LOAD_OLDER_WITHIN &&
       hasOlder &&
@@ -406,7 +455,8 @@ export function Timeline({
       top: node.scrollTop,
     };
     report();
-  }, [firstKey, lastKey, rows.length, report, newest]);
+    checks.changed();
+  }, [firstKey, lastKey, rows.length, report, newest, checks]);
 
   // Rows that don't fill the list can't be scrolled, so scrolling up never
   // asks for older history: a conversation holding one new message drew
@@ -469,9 +519,14 @@ export function Timeline({
       <div
         ref={scrollerRef}
         onScroll={onScroll}
-        onWheel={userScrolled}
-        onTouchMove={userScrolled}
-        onKeyDown={userScrolled}
+        onWheel={onUserScroll}
+        onTouchMove={onUserScroll}
+        onKeyDown={onUserScroll}
+        // The scrollbar's drag sends none of those: its press is the
+        // scroller's own, not a row's.
+        onPointerDown={(event) => {
+          if (event.target === event.currentTarget) byHand();
+        }}
         className="fr:min-h-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad"
       >
         <div
@@ -545,13 +600,18 @@ export function Timeline({
           {footer}
         </div>
       </div>
-      {dayShown ? <FloatingDay label={floatingDay.label!} /> : null}
+      {dayNamed ? (
+        <FloatingDay label={floatingDay.label!} shown={moving} />
+      ) : null}
       {unread.direction ? (
         <NewPill
           count={unread.count}
           direction={unread.direction}
-          underDay={dayShown}
-          onJump={unread.jump}
+          underDay={dayNamed}
+          onJump={() => {
+            checks.letGo();
+            unread.jump();
+          }}
           onMarkRead={unread.markRead}
         />
       ) : awayFromBottom ? (
@@ -579,15 +639,21 @@ const RULE_CLASS = "fr:h-px fr:flex-1";
 
 /**
  * The floating day (#6325, #7870): the day line's own words in a small
- * float, centred at the top of the messages. A label, not a control: the
- * pointer passes through it, and a screen reader reads the day line.
+ * float, centred at the top of the messages while they move. A label, not a control: the
+ * pointer passes through it, and a screen reader reads the day line. It has
+ * no layer of its own: drawn after the messages it is over them, and under
+ * the notices above the conversation, which hang over its top (#8955).
  */
-function FloatingDay({ label }: { label: string }) {
+function FloatingDay({ label, shown }: { label: string; shown: boolean }) {
   return (
     <div
       aria-hidden="true"
       data-slot="floating-day"
-      className="fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:z-sticky fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar"
+      data-shown={shown}
+      className={cn(
+        "fr:pointer-events-none fr:absolute fr:top-2 fr:left-1/2 fr:-translate-x-1/2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:px-3 fr:py-1 fr:text-small fr:font-semibold fr:whitespace-nowrap fr:text-text-muted fr:shadow-bar fr:transition-opacity fr:duration-micro fr:motion-reduce:transition-none",
+        !shown && "fr:opacity-hidden",
+      )}
     >
       {label}
     </div>
@@ -638,7 +704,7 @@ function NewPill({
 }: {
   count: number;
   direction: "up" | "down";
-  /** The floating day is showing, so a pill pointing up sits under it. */
+  /** A day can float at the top, so a pill pointing up sits under it. */
   underDay: boolean;
   onJump: () => void;
   onMarkRead: () => void;

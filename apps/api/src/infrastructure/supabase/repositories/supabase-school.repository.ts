@@ -11,6 +11,7 @@ import type {
 } from '#domain/repositories/school.repository.interface';
 import type {
   ConfirmSchoolVerificationResult,
+  HoldSchoolAddressResult,
   School,
   SchoolChapterListing,
   SchoolEmailVerification,
@@ -155,6 +156,30 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     return byUser;
   }
 
+  async findLiveEmailsAtSchool(
+    schoolId: string,
+    userIds: string[],
+  ): Promise<Map<string, string>> {
+    const pages = await Promise.all(
+      chunkIds(userIds).map((chunk) =>
+        this.supabase
+          .from('school_members')
+          .select('user_id, verified_email')
+          .eq('school_id', schoolId)
+          .in('user_id', chunk)
+          .is('left_at', null),
+      ),
+    );
+    const byUser = new Map<string, string>();
+    for (const { data, error } of pages) {
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
+        if (row.verified_email) byUser.set(row.user_id, row.verified_email);
+      }
+    }
+    return byUser;
+  }
+
   async findLiveMembership(
     schoolId: string,
     userId: string,
@@ -248,6 +273,30 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     });
     if (error) throw new SupabaseQueryError(error);
     return [...new Set(data ?? [])];
+  }
+
+  async findSchoolIdsForDomain(domain: string): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'schools_for_email_domain',
+      { p_domain: domain },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return [...new Set(data ?? [])];
+  }
+
+  async holdSignInAddress(
+    userId: string,
+    schoolId: string,
+    email: string,
+  ): Promise<HoldSchoolAddressResult> {
+    const { data, error } = await this.supabase.rpc('hold_school_address', {
+      p_user_id: userId,
+      p_school_id: schoolId,
+      p_email: email,
+      p_via: 'sso',
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as HoldSchoolAddressResult;
   }
 
   async findChaptersAtSchools(

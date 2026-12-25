@@ -253,7 +253,11 @@ describe("Recruitment's list on the phone", () => {
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();
-    expect(text()).toContain("Rush");
+    // The name has a line of its own, after the buttons (#8866).
+    expect(text().indexOf(RUSH_ADD_PROSPECT.title)).toBeGreaterThan(-1);
+    expect(text().indexOf("Rush")).toBeGreaterThan(
+      text().indexOf(RUSH_ADD_PROSPECT.title),
+    );
     expect(find(`${WORDS.yours}, 2`)).toHaveLength(1);
     expect(find(`${WORDS.everyone}, 4`)).toHaveLength(1);
     // Board is the chair's.

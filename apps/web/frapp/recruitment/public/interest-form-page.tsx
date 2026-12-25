@@ -11,6 +11,7 @@ import {
   type InterestFormVerified,
   type PublicInterestForm,
 } from "@repo/hooks";
+import { canTryAgain } from "@repo/hooks/error-copy";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import type { FormQuestion } from "@repo/chat-core/forms";
 import { formatWeekdayDay } from "@repo/formatting";
@@ -218,7 +219,7 @@ export function InterestFormPage({
   );
 }
 
-/** Signed up on a council's form: the chapters that have their details now. */
+/** Signed up on a council's form, with the chapters they picked. */
 function CouncilDone({
   council,
   chapters,
@@ -231,7 +232,7 @@ function CouncilDone({
       title={COUNCIL_FORM_COPY.doneTitle}
       body={
         chapters.length > 0
-          ? COUNCIL_FORM_COPY.doneChapters(chapters.length)
+          ? COUNCIL_FORM_COPY.doneChapters
           : COUNCIL_FORM_COPY.doneNone(council)
       }
     >
@@ -359,6 +360,9 @@ function VerifyStep({
         onSuccess: onVerified,
         onError: (caught) => {
           again.current = () => check(typed);
+          // A wrong code leaves the boxes empty for the right one; one that
+          // couldn't be checked stays, so Try again sends the same digits.
+          if (!canTryAgain(caught)) setCode("");
           say(
             caught,
             interestFormErrorCopy(caught, COPY.verifyFailed),
@@ -435,10 +439,8 @@ function VerifyStep({
         label={COPY.codeLabel}
         invalid={Boolean(error)}
         describedBy={error ? errorId : undefined}
-        disabled={verify.isPending}
-        onComplete={(full) => {
-          if (!verify.isPending) check(full);
-        }}
+        checking={verify.isPending}
+        onComplete={check}
       />
       <div aria-live="polite">
         {error ? (

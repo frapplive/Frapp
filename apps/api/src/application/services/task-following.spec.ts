@@ -3,6 +3,7 @@ import type { User } from '#domain/entities/user.entity';
 import { TaskAudienceService } from './task-audience.service';
 import { accessHolderFromRoles } from '#domain/utils/channel-access';
 import { memberFixture, userFixture } from '#test/helpers/entity-fixtures';
+import { BASE_ROLE, chapterInclusions } from '#test/helpers/inclusions.fixture';
 import {
   asView,
   baseMember,
@@ -64,10 +65,10 @@ describe('A tier, role or group a task is from', () => {
       memberFixture({ ...baseMember, user_id: userId, role_ids: roleIds });
     /** Who holds what: a and b in the Exec board, c a member, d an alum. */
     const holds: Record<string, string[]> = {
-      'admin-1': ['role-pres'],
-      'exec-2': ['role-pres'],
-      'user-1': ['role-1'],
-      'alum-1': ['role-alumni'],
+      'admin-1': [BASE_ROLE.actives, 'role-pres'],
+      'exec-2': [BASE_ROLE.actives, 'role-pres'],
+      'user-1': [BASE_ROLE.actives],
+      'alum-1': [BASE_ROLE.alumni],
     };
 
     beforeEach(() => {
@@ -77,7 +78,7 @@ describe('A tier, role or group a task is from', () => {
       mockMemberRepo.findByUserAndChapter.mockImplementation((userId) =>
         Promise.resolve(holds[userId] ? member(userId, holds[userId]) : null),
       );
-      mockRbac.getAlumniRoleId.mockResolvedValue('role-alumni');
+      mockRbac.inclusions.mockResolvedValue(chapterInclusions());
       mockRbac.getChannelAccessHolder.mockImplementation((_c, m) =>
         Promise.resolve(
           accessHolderFromRoles(
@@ -88,7 +89,7 @@ describe('A tier, role or group a task is from', () => {
                     id,
                     tier_id: null,
                     permissions: [],
-                    system_key: id === 'role-alumni' ? 'ALUMNI' : null,
+                    system_key: id === BASE_ROLE.alumni ? 'ALUMNI' : null,
                   },
             ),
           ),
@@ -100,11 +101,19 @@ describe('A tier, role or group a task is from', () => {
       ] as never);
     });
 
-    it('activeAmong keeps the members who can be given a task, in the order given (#6449)', async () => {
-      await expect(
-        taskAudiences.activeAmong('ch-1', ['alum-1', 'user-1', 'not-a-member']),
-      ).resolves.toEqual(['user-1']);
-      await expect(taskAudiences.activeAmong('ch-1', [])).resolves.toEqual([]);
+    it('keeps who can be given a task by name, or as one of a set, in the order given (#6449, #8816)', async () => {
+      const asked = ['alum-1', 'user-1', 'not-a-member'];
+      await expect(taskAudiences.membersAmong('ch-1', asked)).resolves.toEqual([
+        'alum-1',
+        'user-1',
+      ]);
+      await expect(taskAudiences.includedAmong('ch-1', asked)).resolves.toEqual(
+        ['user-1'],
+      );
+      await expect(taskAudiences.membersAmong('ch-1', [])).resolves.toEqual([]);
+      await expect(taskAudiences.includedAmong('ch-1', [])).resolves.toEqual(
+        [],
+      );
     });
 
     it('gives everyone holding a role in a tier a copy, named for the tier', async () => {
@@ -364,7 +373,7 @@ describe('A tier, role or group a task is from', () => {
 
       // exec-2 leaves the Exec board: the next read refuses them; a member
       // given its role since can read it.
-      holds['exec-2'] = ['role-1'];
+      holds['exec-2'] = [BASE_ROLE.actives];
       holds['user-2'] = ['role-pres'];
       try {
         expect(await taskAudiences.mayRead(task, 'ch-1', 'exec-2', false)).toBe(
@@ -374,7 +383,7 @@ describe('A tier, role or group a task is from', () => {
           true,
         );
       } finally {
-        holds['exec-2'] = ['role-pres'];
+        holds['exec-2'] = [BASE_ROLE.actives, 'role-pres'];
         delete holds['user-2'];
       }
     });
@@ -543,6 +552,45 @@ describe('A tier, role or group a task is from', () => {
         ).toEqual([]);
       } finally {
         delete holds['user-2'];
+      }
+    });
+
+    it('neither pushes nor shows a followed task to a holder of a role with Tasks off, in the group or not (#8816)', async () => {
+      const GROUP = 'bbbbbbbb-0000-4000-8000-0000000000c1';
+      const off = {
+        id: BASE_ROLE.alumni,
+        chapter_id: 'ch-1',
+        system_key: 'ALUMNI',
+        included_in_tasks: false,
+      };
+      mockRoleRepo.findByChapter.mockResolvedValue([execRole, off] as never);
+      mockGroupRepo.findById.mockResolvedValue({
+        id: GROUP,
+        name: 'Social committee',
+        kind: 'pledge_class',
+      } as never);
+      mockGroupRepo.findMemberIds.mockResolvedValue(['exec-2', 'alum-exec']);
+      holds['alum-exec'] = [BASE_ROLE.alumni, 'role-pres'];
+      mockMemberRepo.findByChapter.mockResolvedValue(
+        Object.entries(holds).map(([id, roles]) => member(id, roles)),
+      );
+      try {
+        for (const followed_by of [FOLLOWER, `group:${GROUP}`]) {
+          const task = {
+            id: 't',
+            assignee_id: 'user-1',
+            created_by: 'admin-1',
+            followed_by,
+          };
+          expect(await taskNotices.followerRecipients(task, 'ch-1')).toEqual([
+            'exec-2',
+          ]);
+          expect(
+            await taskAudiences.mayRead(task, 'ch-1', 'alum-exec', false),
+          ).toBe(false);
+        }
+      } finally {
+        delete holds['alum-exec'];
       }
     });
 

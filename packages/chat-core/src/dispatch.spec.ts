@@ -22,6 +22,7 @@ import { chatMessagesKey, type ChannelCache, type ChatMessage } from "./types";
 import { selectMessages, mergeServerRow } from "./cache";
 import { mergePersistedNotices, readNotices } from "./heavy-command-notices";
 import { emptyCache } from "./cache";
+import { rosterResolver } from "./match-member";
 import { memoryStore } from "./test/memory-store";
 import { stubOutbox } from "./test/outbox-stub";
 
@@ -126,7 +127,7 @@ describe("dispatchPoints — card_posted (#544)", () => {
     expect(row._status).toBe("recorded");
     expect(row._replay).toBeUndefined();
     expect(result.warning).toMatch(/don't run the command again/i);
-    expect(row._error).toMatch(/don't run this command again/i);
+    expect(row._error).toMatch(/don't send it again/i);
     expect(readNotices(CHANNEL_ID, "user-1", kv)).toEqual([
       expect.objectContaining({
         clientMessageId: row.client_message_id,
@@ -258,10 +259,8 @@ describe("dispatchPoints — unconfirmed outcomes (#1733)", () => {
     // retry an officer performs after a red toast is re-typing the command.
     expect(result.ok).toBe(true);
     expect(result.error).toBeUndefined();
-    expect(result.warning).toMatch(/couldn't confirm/i);
-    // Not the `warning`-only channel: that titles the toast "partly
-    // succeeded", asserting a write that may never have happened.
-    expect(result.unconfirmed).toBe(true);
+    // The row says so beside its Retry; a warning would be a toast over it.
+    expect(result).toEqual({ ok: true, unconfirmed: true, onRow: true });
     expect(placeholderCount(ctx)).toBe(1);
   });
 
@@ -622,7 +621,7 @@ describe("dispatchPoints — second-pass review fixes (#1733)", () => {
     await retryPointsDispatch(ctx, replay);
     const again = await retryPointsDispatch(ctx, replay);
 
-    expect(again.warning).not.toMatch(/still running/i);
+    expect(again.warning).toBeUndefined();
   });
 });
 
@@ -759,25 +758,14 @@ describe("dispatchPoints — the unconfirmed row survives a rebuild (#1909)", ()
     settle(LOST_RESPONSE);
     const result = await pending;
 
-    expect(result.unconfirmed).toBe(true);
-    expect(result.warning).toMatch(/use retry on the message/i);
+    expect(result).toEqual({ ok: true, unconfirmed: true, onRow: true });
     const row = onlyRow(ctx);
     expect(row._status).toBe("unconfirmed");
     expect(row.content).toBe("Granting 5 points…");
     expect(row._replay?.body.client_message_id).toBe(row.client_message_id);
   });
 
-  // Nothing about the row can vanish on its own any more, so the copy stops
-  // hedging about it.
-  it("no longer tells the officer the message may be gone", async () => {
-    const post = vi.fn().mockResolvedValue(LOST_RESPONSE);
-    const result = await dispatchGrant(buildCtx(post));
-
-    expect(result.warning).toMatch(/use retry on the message/i);
-    expect(result.warning).not.toMatch(/message is gone/i);
-  });
-
-  // Unless it can: with storage blocked or full the row is only as durable as
+  // Unless it can vanish: with storage blocked or full the row is only as durable as
   // this session's cache, and the reconnect that follows takes it. The copy
   // keeps the fallback rather than promising a Retry that may be gone.
   it("keeps the ledger fallback when the row could not be persisted", async () => {
@@ -1761,6 +1749,78 @@ describe("one member guard and one status read for every command", () => {
       expect(placeholderCount(ctx)).toBe(0);
     });
   }
+
+  describe("a member named with @, picked from the list or typed (#8942)", () => {
+    const run = async (command: SlashCommand, args: string) => {
+      const post = vi.fn().mockResolvedValue({
+        data: { card_posted: true },
+        error: undefined,
+        response: { status: 201 },
+      });
+      const result = await dispatchSlashCommand(buildCtx(post), {
+        command,
+        args,
+        channelId: CHANNEL_ID,
+        announcementsChannelId: null,
+        resolveMember: rosterResolver([
+          { user_id: "u-rivera", display_name: "Sam Rivera" },
+          { user_id: "u-park", display_name: "Alex Park" },
+          { user_id: "u-stone", display_name: "Alex Stone" },
+          { user_id: "u-day", display_name: "Robin Friedman" },
+          { user_id: "u-ford", display_name: "Kit Ford" },
+          { user_id: "u-lee", display_name: "Kit Lee" },
+          { user_id: "u-twin-1", display_name: "Jo Lane" },
+          { user_id: "u-twin-2", display_name: "Jo Lane" },
+        ]),
+      });
+      return { result, body: post.mock.calls[0]?.[1].body };
+    };
+
+    it.each([
+      ["grant @Sam Rivera 5 for Setup crew", "u-rivera", 5],
+      ["deduct @Sam Rivera 5 for Setup crew", "u-rivera", -5],
+      ["grant @sam 5 for Setup crew", "u-rivera", 5],
+      ["grant @alex stone 5 for Setup crew", "u-stone", 5],
+    ])("/points %s", async (args, target_user_id, amount) => {
+      const { result, body } = await run(POINTS_COMMAND, args);
+      expect(result.ok).toBe(true);
+      expect(body).toMatchObject({ target_user_id, amount });
+    });
+
+    it.each([
+      ['"Sweep" @Sam Rivera', "u-rivera"],
+      ['"Sweep" @Sam Rivera 2099-03-15 10', "u-rivera"],
+      ['"Sweep" @sam 2099-03-15', "u-rivera"],
+      ['"Sweep" @alex park 2099-03-15', "u-park"],
+    ])("/task %s", async (args, assignee_id) => {
+      const { result, body } = await run(TASK_COMMAND, args);
+      expect(result.ok).toBe(true);
+      expect(body).toMatchObject({ assignee_id });
+    });
+
+    it("reads a due date after a first name as the date, not a surname's start", async () => {
+      const { body } = await run(TASK_COMMAND, '"Sweep" @Robin fri 5');
+      expect(body).toMatchObject({ assignee_id: "u-day", point_reward: 5 });
+      expect(body.due_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
+    it.each([
+      [POINTS_COMMAND, "grant @Kit for 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Kit f 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Alex 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Jo Lane 5 for Setup crew"],
+      [POINTS_COMMAND, "grant @Sam Whitlock 5 for Setup crew"],
+      [TASK_COMMAND, '"Sweep" @Alex 2099-03-15'],
+      [TASK_COMMAND, '"Sweep" @Jo Lane 2099-03-15'],
+    ])(
+      "never picks one for a name that isn't one member's: %o %s",
+      async (command, args) => {
+        const { result, body } = await run(command, args);
+        expect(result.ok).toBe(false);
+        expect(body).toBeUndefined();
+      },
+    );
+  });
 
   it("/rush bid does not read an empty-body gateway 502 as a marked bid (#1717)", async () => {
     const post = vi.fn().mockResolvedValue({

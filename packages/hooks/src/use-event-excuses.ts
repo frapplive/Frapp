@@ -5,7 +5,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { statusOf, throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
 import {
-  alumniRoleIdOf,
   checkInWindowBounds,
   eventAttendanceFor,
   eventExcuseClosesAt,
@@ -14,7 +13,6 @@ import {
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useWhileOut, type KeptShell } from "./kept-shell";
 import { useListChapters } from "./use-chapters";
-import { useRoles } from "./use-roles";
 import { useViewerUserId } from "./use-user";
 
 /**
@@ -189,12 +187,10 @@ export function useDecideEventExcuse() {
 
 /**
  * Whether an event is required of the viewer, by default or by a role of
- * theirs (`spec/behavior/events.md` § Attendance by role): what a list row's
+ * theirs (`spec/behavior/events.md` § Event Creation): what a list row's
  * Mandatory chip says, and who is offered Can't make it. The server's rule
- * (`AttendanceService.requiresMember`, with `holdsTo`): an alumnus is held
- * to an event only when one of their roles is named, never by the default
- * alone (`spec/behavior/alumni.md`). Read off the memberships list and the
- * chapter's roles, which the apps already hold, so it answers `false` while
+ * (`AttendanceService.requiresMember`), read off the event and the
+ * memberships list, which the apps already hold, so it answers `false` while
  * the memberships load.
  */
 export function useRequiredOfViewer(): (
@@ -207,8 +203,8 @@ export function useRequiredOfViewer(): (
  * What an event asks of the viewer, from the same read as
  * {@link useRequiredOfViewer}: `required` is that hook's answer, and
  * `invited` is whether the event asks them at all, required or optional,
- * which the Calendar's Mine shows (#7002). An alumnus the default alone
- * invites is not invited, as the server holds them to nothing then.
+ * which the Calendar's Mine shows (#7002). An event that only shows itself to
+ * them (`EventAttendance.held`) asks nothing.
  *
  * `kept` is what this device kept of the viewer (`useKeptShell`), for a list
  * drawn from its saved copy: each part stands in while its own read is out.
@@ -219,7 +215,6 @@ export function useAttendanceOfViewer(kept?: KeptShell | null): {
 } {
   const chapterId = useActiveChapterId();
   const chapters = useListChapters();
-  const roles = useRoles();
   // Named one by one, the viewer's own pick beats their roles' (#6304).
   const viewerId = useViewerUserId() ?? kept?.me?.id ?? null;
   const keptRoleIds = useWhileOut(chapters, kept?.roleIds);
@@ -229,26 +224,18 @@ export function useAttendanceOfViewer(kept?: KeptShell | null): {
         ?.role_ids ?? [...(keptRoleIds ?? [])],
     [chapters.data, chapterId, keptRoleIds],
   );
-  const keptAlumniId = useWhileOut(roles, kept?.alumniRoleId);
-  const alumni = useMemo(() => {
-    const alumniId = alumniRoleIdOf(roles.data) ?? keptAlumniId;
-    return alumniId !== undefined && roleIds.includes(alumniId);
-  }, [roles.data, keptAlumniId, roleIds]);
   // Stable while the roles hold, so a list filter that depends on it
   // (the web Events page's) doesn't recompute on every render.
   return useMemo(() => {
-    const held = (event: EventAttendanceFields, invited: boolean) => {
-      const attendance = eventAttendanceFor(event, roleIds, viewerId);
-      const asked = invited
-        ? attendance.status !== "not_invited"
-        : attendance.status === "required";
-      return asked && (attendance.byRole || !alumni);
+    const asks = (event: EventAttendanceFields) => {
+      const { status, held } = eventAttendanceFor(event, roleIds, viewerId);
+      return held ? status : "not_invited";
     };
     return {
-      required: (event: EventAttendanceFields) => held(event, false),
-      invited: (event: EventAttendanceFields) => held(event, true),
+      required: (event: EventAttendanceFields) => asks(event) === "required",
+      invited: (event: EventAttendanceFields) => asks(event) !== "not_invited",
     };
-  }, [roleIds, alumni, viewerId]);
+  }, [roleIds, viewerId]);
 }
 
 /** Who the excuse goes to, as the member reads it. */

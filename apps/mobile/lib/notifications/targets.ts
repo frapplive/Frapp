@@ -13,15 +13,18 @@
  * The keys below are the values `apps/api` actually emits, found by grepping
  * `target: {` across its services: `chat`, `events`, `tasks`, `billing`,
  * `points`, `service`, `members`, `ai_suggestions`, `activity`, `rush`,
- * `bid_vote`, `chat_reports`.
+ * `rush_settings`, `bid_vote`, `chat_reports`, `council_link`,
+ * `council_chapters`.
  * `lib/more/notifications.ts` maps a
  * deliberately *wider* set to display labels, because a label that is merely
  * absent costs a member nothing. A route does: navigating somewhere on a guess
  * is worse than landing on the notification list, so anything unrecognized
  * falls through to `/notifications`, which can always render the row.
  *
- * One emitted screen has no screen of today's app: `chat_reports`, the
- * officer report queue (`ChatReportService`'s new-report notification). It
+ * Four emitted screens have no screen of the old app: `chat_reports`, the
+ * officer report queue (`ChatReportService`'s new-report notification), a
+ * council's link on either side (#8916, `COUNCIL_NOTICE_SCREENS`), and
+ * `rush_settings`, the sign-ups card's channel to pick again (#8526). Each
  * takes the fallback above rather than a guess, and carries its screen there
  * (`?screen=chat_reports`), so the tap opens Settings' report queue
  * (3F10, #7452; the flip map's `/notifications`, `frapp/flip-map.ts`).
@@ -32,10 +35,10 @@
  * review or its request for more time) takes its phone pathname and parameter
  * name from `@repo/validation`'s `WEB_ADDRESSES`, the table a web link tapped
  * on the phone is opened from (#6191), so a rename there moves both doors at
- * once. Nothing checks the name a screen reads its parameter under: this
- * file's spec spells each destination out, so a rename fails it, and whoever
- * updates it must change the screen too. `lib/links/web-address-link.spec.ts`
- * checks every one of the table's phone pathnames against the route files.
+ * once. `where-they-land.spec.tsx` opens every push's path with expo-router's
+ * own reading of the route files, and holds each screen to reading what the
+ * path carries. `lib/links/web-address-link.spec.ts` checks every one of the
+ * table's phone pathnames against the route files.
  * A thread push (`threadTarget`) still spells `/chat-thread` and its
  * parameters out, as the link reader's thread does.
  *
@@ -48,7 +51,12 @@
  * "simplify" it to bare values.
  */
 import type { Href } from "expo-router";
-import { WEB_ADDRESS_PARAMS, phoneAddressFor } from "@repo/validation";
+import {
+  COUNCIL_NOTICE_SCREENS,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
+  WEB_ADDRESS_PARAMS,
+  phoneAddressFor,
+} from "@repo/validation";
 import { asRoute, openHref } from "../href";
 import { isRecord, str } from "../more/narrow";
 
@@ -200,6 +208,15 @@ const BILLING: NotificationTarget = {
 const STUDY: NotificationTarget = { pathname: "/study" };
 
 /**
+ * Hours a member logged, for whoever approves them: the flip map opens Waiting
+ * for review. Without `view`, Activity's push is the weekly recap's.
+ */
+const HOURS_TO_REVIEW: NotificationTarget = {
+  pathname: "/activity",
+  params: { view: "hours" },
+};
+
+/**
  * Where an unrecognized or malformed target lands. Always renderable.
  *
  * Exported because callers legitimately need to ask "did this resolve, or did
@@ -220,6 +237,16 @@ const FALLBACK: NotificationTarget = {
  */
 export const CHAT_REPORTS_SCREEN = "chat_reports";
 export const FALLBACK_SCREEN_PARAM = "screen";
+/**
+ * The screens carried that way: the queue, a council's link (#8916), and
+ * Recruitment's settings (#8526).
+ */
+const SCREENS_BY_NAME: ReadonlySet<string> = new Set([
+  CHAT_REPORTS_SCREEN,
+  COUNCIL_NOTICE_SCREENS.chapter,
+  COUNCIL_NOTICE_SCREENS.council,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
+]);
 
 /**
  * The channel a chat push is about, or `null` for any other push. Reads the
@@ -298,6 +325,14 @@ export function resolveNotificationTarget(
   if (meetingId) return { ...MINUTES, params: { id: meetingId } };
   const taskId = screen === "tasks" ? str(target, "taskId") : null;
   if (taskId) return taskTarget(taskId, str(target, "view"));
+  // "Sam asked to join" (a council, #8757): the Invited list, where it is
+  // answered (`directoryPath("invited")`).
+  if (screen === "members" && str(target, "view") === "invited") {
+    return {
+      pathname: ROUTES.members!.pathname,
+      params: { list: "invited" },
+    };
+  }
   // Suggested tasks from one meeting's minutes (#7811): the push names
   // them (`sourceType`, `sourceId`), so the list opens on those minutes'
   // suggestions, and the new Frapp on the minutes themselves.
@@ -311,16 +346,16 @@ export function resolveNotificationTarget(
       params: { meetingId: str(target, "sourceId")! },
     };
   }
-  if (screen === CHAT_REPORTS_SCREEN) {
-    return {
-      ...FALLBACK,
-      params: { [FALLBACK_SCREEN_PARAM]: CHAT_REPORTS_SCREEN },
-    };
+  if (screen && SCREENS_BY_NAME.has(screen)) {
+    return { ...FALLBACK, params: { [FALLBACK_SCREEN_PARAM]: screen } };
   }
   if (screen === "billing") return BILLING;
   // What study hours you owe opens your Hours on Study (#8758); the rest of
   // `service` is about hours you logged.
   if (screen === "service" && str(target, "view") === "study") return STUDY;
+  if (screen === "activity" && str(target, "view") === "hours") {
+    return HOURS_TO_REVIEW;
+  }
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;
 
@@ -375,6 +410,25 @@ export function threadTarget(
       ? { channelId, threadRootId, focusMessageId }
       : { channelId, threadRootId },
     under: { pathname: "/chat-thread", params: { channelId } },
+  };
+}
+
+/** The chat a tap opens, and the message it was for (a bundle names none). */
+export interface TappedChat {
+  channelId: string;
+  /** The thread it opens over the channel, for a reply inside one. */
+  threadRootId: string | null;
+  messageId: string | null;
+}
+
+/** The conversation a tap is waiting on, or `null` for any other target. */
+export function tappedChat(target: NotificationTarget): TappedChat | null {
+  const channelId = target.params?.channelId;
+  if (target.pathname !== "/chat-thread" || !channelId) return null;
+  return {
+    channelId,
+    threadRootId: target.params?.threadRootId ?? null,
+    messageId: target.params?.[CHAT_FOCUS.as] ?? null,
   };
 }
 

@@ -31,7 +31,7 @@ export const MEETING_SECTIONS_WORDS = {
 } as const;
 
 /** One section's row: always shown, or a switch. */
-export type MeetingSectionRow = {
+type MeetingSectionRow = {
   key: MeetingSectionKey;
   label: string;
   always: boolean;

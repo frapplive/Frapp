@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Cron, type CronOptions } from '@nestjs/schedule';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runJob } from '../../infrastructure/observability/run-job';
 
 /**
  * `@Cron`, with a catch around the whole handler that reports a rejection to
@@ -21,6 +22,9 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * then resolves, so the scheduler logs nothing more. A handler's own catches
  * still come first: this is the seam for what they miss, and for the next
  * handler that has none.
+ *
+ * Each run also leaves one `job` row (`runJob`), with how it ended, how long it
+ * took and whatever it told `record()`.
  */
 export function ReportedCron(
   cronTime: Parameters<typeof Cron>[0],
@@ -40,20 +44,22 @@ export function ReportedCron(
     const logger = new Logger(owner);
 
     const reported = async function (this: unknown, ...args: unknown[]) {
-      try {
-        return await (original as (...a: unknown[]) => unknown).apply(
-          this,
-          args,
-        );
-      } catch (error) {
-        reportCaughtFailure(logger, {
-          level: 'error',
-          site,
-          message: `${owner}.${handler} rejected; skipping this tick`,
-          error,
-        });
-        return undefined;
-      }
+      return runJob(kebabCase(handler), {}, async () => {
+        try {
+          return await (original as (...a: unknown[]) => unknown).apply(
+            this,
+            args,
+          );
+        } catch (error) {
+          reportCaughtFailure(logger, {
+            level: 'error',
+            site,
+            message: `${owner}.${handler} rejected; skipping this tick`,
+            error,
+          });
+          return undefined;
+        }
+      });
     };
     Object.defineProperty(reported, 'name', { value: handler });
     descriptor.value = reported as typeof descriptor.value;

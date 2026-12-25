@@ -775,7 +775,7 @@ export function createSentryScrubber(pseudonyms: SentryPseudonymizer): {
    * Sampling Context's `transaction`.
    *
    * Sentry Node's HTTP instrumentation names an outbound span
-   * `POST https://us.i.posthog.com/i/v1/logs`. {@link pathOnly} only reduces a
+   * `POST https://us.i.posthog.com/i/v1/analytics/events`. {@link pathOnly} only reduces a
    * bare target, so a method prefix left scheme+host in `redactFreeText`,
    * which keeps host by design (#2080). Peel the method, reduce the target
    * with the same parser as `request.url`, then put the method back.
@@ -1755,7 +1755,9 @@ const SPAN_FIELD_ALLOWLIST = new Set([
  * The `move.*` keys are a finished move between screens (#7604): two screen
  * names from the app's own list (`isMoveScreenName`, never an id), two
  * waits, two counts and whether the content was already there. Without them
- * a move reaches Sentry as a bare duration (#2735).
+ * a move reaches Sentry as a bare duration (#2735). The
+ * `notification_open.*` keys are the same for a chat opened from a
+ * notification (#8982): one of three outcomes, a wait and three flags.
  */
 const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'http.request.method',
@@ -1778,6 +1780,11 @@ const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'move.seen_before',
   'move.page_requests',
   'move.api_reads',
+  'notification_open.outcome',
+  'notification_open.wait_ms',
+  'notification_open.held_before',
+  'notification_open.launched_app',
+  'notification_open.in_thread',
 ]);
 
 /**

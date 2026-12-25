@@ -10,8 +10,7 @@ import { ReportedCron } from './reported-cron.decorator';
 /**
  * What member nudges (#4781) still owe now that they are out (Paul,
  * 2026-12-18; epic #4777 keeps the idea): the AI's words on cards that were
- * showing when they went are cleared, as `spec/behavior/ai.md` § Nudges and
- * the privacy policy promise.
+ * showing when they went are cleared, as `spec/behavior/ai.md` § Nudges says.
  *
  * - A No on the AI sheet deletes the member's showing AI-written cards at
  *   once (the listener below; safe to run twice).

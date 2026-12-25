@@ -15,8 +15,8 @@ vi.mock("react-native", async () => {
 import { StyleSheet, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
-import { size } from "../theme";
-import { Screen } from "./screen";
+import { size, space } from "../theme";
+import { Screen, useScrollToView } from "./screen";
 
 const VIEWPORT = 600;
 
@@ -208,6 +208,49 @@ describe("Screen keep", () => {
       viewport: VIEWPORT,
       content: 3000,
     });
+  });
+});
+
+describe("a row a link named", () => {
+  /** Measures as the phone does: the list, its content, the row's place in it. */
+  const reach = (rowTop: number, content: number) => {
+    let toRow: ((node: never) => void) | undefined;
+    const Row = () => {
+      toRow = useScrollToView();
+      return null;
+    };
+    const sized = (height: number) => ({
+      measure: (told: (...size: number[]) => void) => told(0, 0, 390, height),
+    });
+    act(() => {
+      tree = create(
+        <Screen>
+          <Row />
+        </Screen>,
+        {
+          createNodeMock: (element) =>
+            (element.type as unknown) === "ScrollView"
+              ? { scrollTo, getNativeScrollRef: () => sized(VIEWPORT) }
+              : null,
+        },
+      );
+    });
+    list().innerViewRef.current = sized(content);
+    toRow!({
+      measureLayout: (_in: unknown, told: (x: number, y: number) => void) =>
+        told(0, rowTop),
+    } as never);
+    return putAt();
+  };
+
+  it("comes a little under the top of the screen", () => {
+    expect(reach(1000, 3000)).toEqual({ y: 1000 - space[16], animated: true });
+  });
+
+  it("stops at the list's end, where an iPhone would go on past it", () => {
+    expect(reach(1000, 1100)?.y).toBe(1100 - VIEWPORT);
+    leave();
+    expect(reach(100, 400)?.y).toBe(0);
   });
 });
 

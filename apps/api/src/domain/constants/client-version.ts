@@ -93,9 +93,9 @@ export function parseClientVersionHeader(
  * {@link parseClientVersionHeader} reads a desktop value as no header at all,
  * so the policy answers "supported" and analytics labels it `web`, as before.
  */
-export const DESKTOP_CLIENT_PREFIX = 'desktop-';
+const DESKTOP_CLIENT_PREFIX = 'desktop-';
 export const DESKTOP_CLIENT_PLATFORMS = ['mac', 'windows', 'linux'] as const;
-export type DesktopClientPlatform = (typeof DESKTOP_CLIENT_PLATFORMS)[number];
+type DesktopClientPlatform = (typeof DESKTOP_CLIENT_PLATFORMS)[number];
 
 export interface DesktopClientVersion extends VersionWithBuild {
   platform: DesktopClientPlatform;
@@ -121,7 +121,7 @@ export function parseDesktopVersionHeader(
 }
 
 /**
- * The build as the request log records it (#2507): the parsed value written
+ * The build as the logs record it (#2507): the parsed value written
  * back out, never the raw header, so a caller can't put free text into the log
  * through it. A desktop shell's value (#6611) is written the same way.
  * `invalid` is a header that was sent but doesn't parse. Absent (`undefined`)
@@ -146,7 +146,7 @@ function formatVersionWithBuild({ version, build }: VersionWithBuild): string {
   return `${major}.${minor}.${patch}${build === null ? '' : `+${build}`}`;
 }
 
-export function isClientPlatform(value: string): value is ClientPlatform {
+function isClientPlatform(value: string): value is ClientPlatform {
   return (CLIENT_PLATFORMS as readonly string[]).includes(value);
 }
 

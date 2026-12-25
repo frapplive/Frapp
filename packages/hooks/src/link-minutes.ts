@@ -11,9 +11,10 @@ import {
   withEventFormStart,
   type EventFormDraft,
 } from "@repo/chat-core/event-form";
-import { can, MINUTES_LINK_COPY } from "@repo/validation";
+import { can, emptyAttendanceDraft, MINUTES_LINK_COPY } from "@repo/validation";
 import { canTryAgain, failureLine } from "./error-copy";
 import { useWhoChoices, type WhoChoice } from "./event-who-choices";
+import { useChapterEventsOff, useEventWhoReach } from "./event-who-reach";
 import type { MinutesEditor } from "./minutes-editor";
 import {
   NEW_MINUTES_FIRST_ROWS,
@@ -165,7 +166,11 @@ export function useLinkMinutes({
   const [draft, setDraft] = useState(() => newMeetingDraftOf(meeting));
   const [roleIds, setRoleIds] = useState<readonly string[]>([]);
   const list = useNewMinutes(open);
-  const who = useWhoChoices({ enabled: open && step === "add" });
+  const adding = open && step === "add";
+  const who = useWhoChoices({ enabled: adding });
+  const off = useChapterEventsOff({ enabled: adding });
+  const everyone = useMemo(() => emptyAttendanceDraft(off ?? []), [off]);
+  const reach = useEventWhoReach(everyone, { enabled: adding });
 
   const free = useMemo(
     () => list.rows?.filter((row) => !row.opening && !row.taken) ?? null,
@@ -298,7 +303,7 @@ export function useLinkMinutes({
             : was.filter((id) => id !== choice.id),
         ),
       everyone: {
-        label: EVENT_FORM_LABELS.everyone(who.memberCount),
+        label: EVENT_FORM_LABELS.everyone(reach.everyone),
         on: roleIds.length === 0,
         // Picking a role is what narrows it, so Everyone only turns on.
         onToggle: (on) => {

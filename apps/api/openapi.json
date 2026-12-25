@@ -763,6 +763,52 @@
         ]
       }
     },
+    "/v1/rows": {
+      "post": {
+        "operationId": "RowController_send_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendRowsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Written, or not for keeping."
+          },
+          "409": {
+            "description": "Another account recorded these. The device keeps them."
+          },
+          "503": {
+            "description": "Not written yet. The device sends them again."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Send what the app recorded about its own use",
+        "tags": [
+          "Rows"
+        ]
+      }
+    },
     "/v1/chapters/onboard": {
       "post": {
         "operationId": "ChapterController_onboard_v1",
@@ -1614,6 +1660,59 @@
         ]
       }
     },
+    "/v1/schools/by-domain": {
+      "get": {
+        "description": "The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.",
+        "operationId": "SchoolController_listForDomain_v1",
+        "parameters": [
+          {
+            "name": "domain",
+            "required": true,
+            "in": "query",
+            "description": "What follows the @ in an email address.",
+            "schema": {
+              "maxLength": 253,
+              "example": "rpi.edu",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The schools an email domain is",
+        "tags": [
+          "Schools"
+        ]
+      }
+    },
     "/v1/schools/mine": {
       "get": {
         "description": "The schools where the caller proved a school address, newest first. Empty for someone who hasn't verified, or skipped.",
@@ -1657,7 +1756,7 @@
     },
     "/v1/schools/mine/chapters": {
       "get": {
-        "description": "Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.",
+        "description": "Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.",
         "operationId": "SchoolController_listMyChapters_v1",
         "parameters": [],
         "responses": {
@@ -1748,6 +1847,53 @@
           }
         ],
         "summary": "Send a code to your school email",
+        "tags": [
+          "Schools"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/verification/sign-in": {
+      "post": {
+        "description": "Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.",
+        "operationId": "SchoolController_confirmSignInAddress_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MySchoolDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm your school with the email you sign in with",
         "tags": [
           "Schools"
         ]
@@ -11403,7 +11549,7 @@
     },
     "/v1/events/{eventId}/attendance/roll-call/{userId}": {
       "post": {
-        "description": "Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
+        "description": "Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.",
         "operationId": "AttendanceController_rollCallCheckIn_v1",
         "parameters": [
           {
@@ -12209,6 +12355,43 @@
         ]
       }
     },
+    "/v1/billing/free-months": {
+      "get": {
+        "operationId": "BillingController_getFreeMonths_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FreeMonthsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The link that brings a chapter in, and the free months it earned",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/billing/checkout": {
       "post": {
         "operationId": "BillingController_createCheckout_v1",
@@ -12331,6 +12514,184 @@
           }
         ],
         "summary": "Pay monthly or yearly, before the first charge",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/cancel": {
+      "post": {
+        "operationId": "BillingController_cancel_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel the chapter's plan",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/keep": {
+      "post": {
+        "operationId": "BillingController_keep_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take back a cancel before the plan ends",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/offer": {
+      "post": {
+        "operationId": "BillingController_takeOffer_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TakePlanOfferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take half off one month, or the summer off",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/v1/billing/summer-off/end": {
+      "post": {
+        "operationId": "BillingController_endSummerOff_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EndSummerOffDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterBillingStatusDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Give the summer off up, before it begins or during it",
         "tags": [
           "Billing"
         ]
@@ -21245,7 +21606,7 @@
             }
           },
           "400": {
-            "description": "The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is an alumnus."
+            "description": "The amount is out of range, `once` has no day or one out of range, or someone named is not in the chapter or is left out of study hours by a role."
           },
           "default": {
             "description": "Error",
@@ -21339,7 +21700,7 @@
             }
           },
           "403": {
-            "description": "Alumni keep no study hours."
+            "description": "The caller's roles leave them out of study hours."
           },
           "default": {
             "description": "Error",
@@ -26697,6 +27058,1026 @@
         ]
       }
     },
+    "/v1/chapter/affiliations": {
+      "get": {
+        "description": "Its live school links, and the councils at its confirmed schools with the chapter's link to each, if any.",
+        "operationId": "ChapterAffiliationController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterAffiliationsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's school and councils",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/affiliations/school": {
+      "post": {
+        "description": "Proposes the link and, since the caller is the chapter's officer, confirms it. A second school becomes a secondary link. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "ChapterAffiliationController_linkSchool_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkSchoolDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AffiliationSchoolDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Name and confirm the chapter's school",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/affiliations/school/{linkId}": {
+      "patch": {
+        "description": "Ending a confirmed link ends the chapter's council links at that school. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "ChapterAffiliationController_decideSchool_v1",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideSchoolLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolLinkDecisionDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Confirm, decline or end a school link",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/affiliations/councils": {
+      "post": {
+        "description": "The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 409 `affiliation.school_unverified`. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "ChapterAffiliationController_requestCouncil_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestCouncilDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilLinkDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to join a council",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/affiliations/councils/{linkId}": {
+      "patch": {
+        "description": "`accepted` or `declined` answers an invitation; `ended` withdraws the chapter's request or leaves. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "ChapterAffiliationController_decideCouncil_v1",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCouncilLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilLinkDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer a council's invitation, or leave",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/council/chapters": {
+      "get": {
+        "description": "Member chapters, suspended ones, invitations out and requests waiting on the council, newest first. Who asked is there only for a caller who can answer.",
+        "operationId": "CouncilChaptersController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's chapters",
+        "tags": [
+          "Councils"
+        ]
+      },
+      "post": {
+        "description": "The chapter's officers accept or decline. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "CouncilChaptersController_invite_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteChapterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilLinkDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite a chapter",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/candidates": {
+      "get": {
+        "description": "Chapters that confirmed the council's school and have no live link to it, offered archetypes first.",
+        "operationId": "CouncilChaptersController_candidates_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InviteCandidateDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters the council can invite",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/invites": {
+      "get": {
+        "description": "Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.",
+        "operationId": "CouncilChaptersController_listInvites_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's invites to chapters that aren't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      },
+      "post": {
+        "description": "Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.",
+        "operationId": "CouncilChaptersController_inviteByEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteDirectoryChapterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilChapterInviteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite a chapter that isn't on Frapp, by email",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/invites/candidates": {
+      "get": {
+        "description": "From the chapter directory, of a kind the council's type takes and not invited yet, by name.",
+        "operationId": "CouncilChaptersController_listInviteCandidates_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DirectoryChapterDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters at the council's school that aren't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/invites/{inviteId}": {
+      "delete": {
+        "operationId": "CouncilChaptersController_cancelInvite_v1",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel an invite to a chapter that isn't on Frapp",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/chapters/{linkId}": {
+      "patch": {
+        "description": "404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
+        "operationId": "CouncilChaptersController_decide_v1",
+        "parameters": [
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideCouncilLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouncilLinkDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Answer a chapter's request, suspend, reinstate or remove",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council-invites/mine": {
+      "get": {
+        "operationId": "CouncilInviteController_listMine_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WaitingCouncilInviteDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Chapters a council invited by the caller's verified address, waiting to be set up",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/recruitment/seasons": {
+      "post": {
+        "description": "409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. It opens and closes on its dates. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_createSeason_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRecruitmentSeasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecruitmentSeasonDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a recruitment season",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/seasons/{term}": {
+      "patch": {
+        "description": "404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_updateSeason_v1",
+        "parameters": [
+          {
+            "name": "term",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "maxLength": 40,
+              "example": "Spring 2027",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRecruitmentSeasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecruitmentSeasonDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change a season: its dates or retention",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/pnms": {
+      "get": {
+        "description": "Every candidate with the forms they filled out and the chapters they picked, and each member chapter's counts. Without `term`, the open season, else the next, else the last; `season` is null when there is none. Never a phone number, a chapter's pipeline, or who has a bid. Logged per candidate. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_masterList_v1",
+        "parameters": [
+          {
+            "name": "term",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 40,
+              "example": "Spring 2027",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterListDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The council's Recruitment page for a season",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/pnms/{pnmId}/phone": {
+      "get": {
+        "description": "Logged before it is read. 404 `pnm.not_found` for anyone not on this council's list. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_phone_v1",
+        "parameters": [
+          {
+            "name": "pnmId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PnmPhoneDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A PNM's phone number",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/duplicates": {
+      "get": {
+        "description": "Suspected duplicates on the council's list: the same name and phone, or the same name and class year. Never merged automatically. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_duplicates_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicatePairDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The merge queue",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/duplicates/dismiss": {
+      "post": {
+        "description": "The pair stops being suggested. 404 `pnm.not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_dismiss_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DismissDuplicateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Not the same person",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/council/recruitment/merges": {
+      "post": {
+        "description": "Moves registrations and interests to the survivor and repoints each chapter's candidate where it can. Logged; no unmerge. 404 `pnm.not_found`; 409 `pnm.already_merged` or `pnm.two_accounts`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
+        "operationId": "CouncilRecruitmentController_merge_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergePnmsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergedPnmsDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Merge two records of one person",
+        "tags": [
+          "Council recruitment"
+        ]
+      }
+    },
+    "/v1/pnms/{pnmId}": {
+      "get": {
+        "description": "Their shared fields, and their phone only when they chose to share it. 404 `pnm.not_found` for any PNM not linked to this chapter.",
+        "operationId": "ChapterPnmController_get_v1",
+        "parameters": [
+          {
+            "name": "pnmId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterPnmDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A PNM linked to this chapter",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/goals": {
       "get": {
         "operationId": "GoalsController_getGoals_v1",
@@ -28859,7 +30240,7 @@
             "bearer": []
           }
         ],
-        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
+        "summary": "Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused`",
         "tags": [
           "Meetings"
         ]
@@ -30680,819 +32061,6 @@
         ]
       }
     },
-    "/v1/chapter/affiliations": {
-      "get": {
-        "description": "Its live school links, and the councils at its confirmed schools with the chapter's link to each, if any.",
-        "operationId": "ChapterAffiliationController_get_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChapterAffiliationsDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The chapter's school and councils",
-        "tags": [
-          "Affiliations"
-        ]
-      }
-    },
-    "/v1/chapter/affiliations/school": {
-      "post": {
-        "description": "Proposes the link and, since the caller is the chapter's officer, confirms it. A second school becomes a secondary link. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "ChapterAffiliationController_linkSchool_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LinkSchoolDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AffiliationSchoolDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Name and confirm the chapter's school",
-        "tags": [
-          "Affiliations"
-        ]
-      }
-    },
-    "/v1/chapter/affiliations/school/{linkId}": {
-      "patch": {
-        "description": "Ending a confirmed link ends the chapter's council links at that school. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "ChapterAffiliationController_decideSchool_v1",
-        "parameters": [
-          {
-            "name": "linkId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecideSchoolLinkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SchoolLinkDecisionDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Confirm, decline or end a school link",
-        "tags": [
-          "Affiliations"
-        ]
-      }
-    },
-    "/v1/chapter/affiliations/councils": {
-      "post": {
-        "description": "The council at the chapter's confirmed school accepts or declines. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "ChapterAffiliationController_requestCouncil_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RequestCouncilDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CouncilLinkDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Ask to join a council",
-        "tags": [
-          "Affiliations"
-        ]
-      }
-    },
-    "/v1/chapter/affiliations/councils/{linkId}": {
-      "patch": {
-        "description": "`accepted` or `declined` answers an invitation; `ended` withdraws the chapter's request or leaves. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "ChapterAffiliationController_decideCouncil_v1",
-        "parameters": [
-          {
-            "name": "linkId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecideCouncilLinkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CouncilLinkDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Answer a council's invitation, or leave",
-        "tags": [
-          "Affiliations"
-        ]
-      }
-    },
-    "/v1/council/chapters": {
-      "get": {
-        "description": "Member chapters, suspended ones, invitations out and requests waiting on the council, newest first.",
-        "operationId": "CouncilChaptersController_list_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CouncilChapterDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The council's chapters",
-        "tags": [
-          "Councils"
-        ]
-      },
-      "post": {
-        "description": "The chapter's officers accept or decline. 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "CouncilChaptersController_invite_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InviteChapterDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CouncilLinkDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Invite a chapter",
-        "tags": [
-          "Councils"
-        ]
-      }
-    },
-    "/v1/council/chapters/candidates": {
-      "get": {
-        "description": "Chapters that confirmed the council's school and have no live link to it, offered archetypes first.",
-        "operationId": "CouncilChaptersController_candidates_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InviteCandidateDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Chapters the council can invite",
-        "tags": [
-          "Councils"
-        ]
-      }
-    },
-    "/v1/council/chapters/{linkId}": {
-      "patch": {
-        "description": "404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).",
-        "operationId": "CouncilChaptersController_decide_v1",
-        "parameters": [
-          {
-            "name": "linkId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecideCouncilLinkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CouncilLinkDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Answer a chapter's request, suspend, reinstate or remove",
-        "tags": [
-          "Councils"
-        ]
-      }
-    },
-    "/v1/council/recruitment/seasons": {
-      "post": {
-        "description": "409 `council.season_exists` for a term the council already has; 400 when it closes before it opens. It opens and closes on its dates. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_createSeason_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateRecruitmentSeasonDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecruitmentSeasonDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add a recruitment season",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/seasons/{term}": {
-      "patch": {
-        "description": "404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_updateSeason_v1",
-        "parameters": [
-          {
-            "name": "term",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "maxLength": 40,
-              "example": "Spring 2027",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateRecruitmentSeasonDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecruitmentSeasonDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change a season: its dates or retention",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/pnms": {
-      "get": {
-        "description": "Every candidate with the forms they filled out and the chapters they picked, and each member chapter's counts. Without `term`, the open season, else the next, else the last; `season` is null when there is none. Never a phone number, a chapter's pipeline, or who has a bid. Logged per candidate. 404 `council.season_not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_masterList_v1",
-        "parameters": [
-          {
-            "name": "term",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "maxLength": 40,
-              "example": "Spring 2027",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MasterListDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The council's Recruitment page for a season",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/pnms/{pnmId}/phone": {
-      "get": {
-        "description": "Logged before it is read. 404 `pnm.not_found` for anyone not on this council's list. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_phone_v1",
-        "parameters": [
-          {
-            "name": "pnmId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PnmPhoneDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "A PNM's phone number",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/duplicates": {
-      "get": {
-        "description": "Suspected duplicates on the council's list: the same name and phone, or the same name and class year. Never merged automatically. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_duplicates_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DuplicatePairDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The merge queue",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/duplicates/dismiss": {
-      "post": {
-        "description": "The pair stops being suggested. 404 `pnm.not_found`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_dismiss_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DismissDuplicateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Not the same person",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/council/recruitment/merges": {
-      "post": {
-        "description": "Moves registrations and interests to the survivor and repoints each chapter's candidate where it can. Logged; no unmerge. 404 `pnm.not_found`; 409 `pnm.already_merged` or `pnm.two_accounts`. 403 `council.recruitment_off` for a council whose recruitment model is `none`.",
-        "operationId": "CouncilRecruitmentController_merge_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MergePnmsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MergedPnmsDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Merge two records of one person",
-        "tags": [
-          "Council recruitment"
-        ]
-      }
-    },
-    "/v1/pnms/{pnmId}": {
-      "get": {
-        "description": "Their shared fields, and their phone only when they chose to share it. 404 `pnm.not_found` for any PNM not linked to this chapter.",
-        "operationId": "ChapterPnmController_get_v1",
-        "parameters": [
-          {
-            "name": "pnmId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChapterPnmDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "A PNM linked to this chapter",
-        "tags": [
-          "Rush"
-        ]
-      }
-    },
     "/v1/councils": {
       "post": {
         "description": "Creates a council of the chosen type at a school where the caller holds a verified school email, seeded with its type's role pack. The caller holds Council admin and the title they picked. The Frapp team is emailed to check it, and it stays pending until they approve it. 403 `council.school_unverified` without a verified school email there; 409 `council.type_taken` when the school already has a council of that type (`other` aside); 429 `chapter.start_daily_limit` past the daily ceiling chapters share.",
@@ -31615,6 +32183,127 @@
           }
         ],
         "summary": "Send the Frapp team more to check the council by",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/join-requests": {
+      "get": {
+        "description": "People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.",
+        "operationId": "CouncilController_listJoinRequests_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JoinRequestDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who is asking to join the council",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/join-requests/{requestId}/accept": {
+      "post": {
+        "description": "Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.",
+        "operationId": "CouncilController_acceptJoinRequest_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Invite someone who asked to join",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/council/join-requests/{requestId}/dismiss": {
+      "post": {
+        "description": "The person who asked is not told. 404 `join_request.gone` when another officer answered first.",
+        "operationId": "CouncilController_dismissJoinRequest_v1",
+        "parameters": [
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put an ask to join away",
         "tags": [
           "Councils"
         ]
@@ -32969,6 +33658,310 @@
         ]
       }
     },
+    "/v1/council/officers": {
+      "get": {
+        "description": "Member chapters only, by name. Empty until the council is approved.",
+        "operationId": "CouncilOfficersController_list_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CouncilChapterOfficersDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who does each job in the council's chapters",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/chapter/council-officers": {
+      "get": {
+        "operationId": "ChapterCouncilOfficersController_get_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilMatchesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which of the chapter's roles do each job",
+        "tags": [
+          "Affiliations"
+        ]
+      },
+      "put": {
+        "description": "400 `council_officer.role` for a role it can’t be.",
+        "operationId": "ChapterCouncilOfficersController_match_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchCouncilJobDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterCouncilMatchesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Match a job to the chapter's roles, or say it has none",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/chapter/council-officers/me": {
+      "get": {
+        "operationId": "ChapterCouncilOfficersController_myEmail_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCouncilEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which councils see your email",
+        "tags": [
+          "Affiliations"
+        ]
+      },
+      "put": {
+        "operationId": "ChapterCouncilOfficersController_shareMyEmail_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareMyCouncilEmailDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCouncilEmailDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Share your email with the chapter's council, or not",
+        "tags": [
+          "Affiliations"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/councils": {
+      "get": {
+        "description": "Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.",
+        "operationId": "SchoolCouncilsController_list_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SchoolCouncilDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "A school's councils",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
+    "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
+      "post": {
+        "description": "Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.",
+        "operationId": "SchoolCouncilsController_ask_v1",
+        "parameters": [
+          {
+            "name": "schoolId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "councilId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ask to join a council",
+        "tags": [
+          "Councils"
+        ]
+      }
+    },
     "/v1/chapters/current/setup": {
       "get": {
         "operationId": "ChapterSetupController_read_v1",
@@ -33172,7 +34165,7 @@
         "properties": {
           "accept_terms_privacy": {
             "type": "boolean",
-            "description": "The user ticked \"I'm 17 or older and agree to the Terms of Service and Privacy Policy.\" Must be true. The timestamp and version are recorded server-side, never from this payload."
+            "description": "The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload."
           }
         },
         "required": [
@@ -33508,6 +34501,33 @@
           "success"
         ]
       },
+      "SendRowsDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "description": "The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them."
+          },
+          "sent_at": {
+            "type": "string",
+            "description": "The device’s clock as it sends them, so a wrong clock can’t misdate a row."
+          },
+          "rows": {
+            "type": "array",
+            "description": "What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused.",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "account",
+          "sent_at",
+          "rows"
+        ]
+      },
       "BrandingColorsDto": {
         "type": "object",
         "properties": {
@@ -33577,6 +34597,11 @@
           "branding": {
             "$ref": "#/components/schemas/BrandingDto"
           },
+          "brought_by": {
+            "type": "string",
+            "description": "The address in the link another chapter shared. One that names no chapter is ignored.",
+            "maxLength": 80
+          },
           "accept_terms_privacy": {
             "type": "boolean",
             "description": "The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload."
@@ -33624,6 +34649,12 @@
             "format": "date",
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
+          },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -33715,6 +34746,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -33820,6 +34852,12 @@
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
           },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
+          },
           "accent_color": {
             "type": "string",
             "nullable": true
@@ -33920,6 +34958,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -34008,6 +35047,12 @@
             "format": "date",
             "nullable": true,
             "description": "The last day everything worked, for a chapter that is chat only (US Eastern). Null otherwise."
+          },
+          "chat_only_until": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The day everything is back, for a chapter on its summer off (US Eastern). Null otherwise."
           },
           "accent_color": {
             "type": "string",
@@ -34106,6 +35151,7 @@
           "past_due_since",
           "chat_only",
           "chat_only_since",
+          "chat_only_until",
           "accent_color",
           "logo_path",
           "donation_url",
@@ -34991,7 +36037,23 @@
           },
           "self_assignable": {
             "type": "boolean",
-            "description": "Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false."
+            "description": "Members may join and leave this role themselves (#4958). Only a role with no system key, outside the tiers, and holding no permission beyond `channels:read:<slug>` may be marked (400 `role.self_assignable_keyed`, `role.self_assignable_tiered` or `role.self_assignable_permissions`) and leaving its holders out of nothing (400 `role.self_assignable_leaves_out`), and marking needs the caller to hold what it carries. A save that would leave a marked role unsafe is refused the same way unless it also sends false."
+          },
+          "included_in_events": {
+            "type": "boolean",
+            "description": "Whether a new event for everyone invites this role's holders (#8816). Off leaves them out of it, so they don't see it, unless it names a role or person; events already made keep who they were for. True for every role but Alumni to start with, and always for Everyone (400 `role.everyone_fixed`) and a role members pick themselves (400 `role.self_assignable_leaves_out`). Off on any role a member holds wins."
+          },
+          "included_in_tasks": {
+            "type": "boolean",
+            "description": "Whether a new task for everyone gives this role's holders one, and a task up for grabs for anyone is offered to them (#8816). The same rules as `included_in_events`."
+          },
+          "included_in_study_hours": {
+            "type": "boolean",
+            "description": "Whether this role's holders log study hours and are held to its goals (#8816), read live. The same rules as `included_in_events`."
+          },
+          "included_in_points": {
+            "type": "boolean",
+            "description": "Whether this role's holders are on the points board before they have points (#8816), read live. Points they earn count either way. The same rules as `included_in_events`."
           }
         }
       },
@@ -35303,7 +36365,7 @@
           },
           "content": {
             "type": "string",
-            "description": "The message body, cut to its first 500 characters. Empty for a card or a file-only message."
+            "description": "The message body, cut to its first 500 characters, for a preview. Empty for a card or a file-only message. A record it mentions is in words: an event the caller may see by its name, any other as “a task”, “an event” or “a document”."
           },
           "kind": {
             "type": "string",
@@ -39953,7 +41015,7 @@
           "dismissed": {
             "type": "boolean",
             "default": true,
-            "description": "`false` brings the card back: the Undo beside \"Setup hidden\" (#6563)."
+            "description": "`false` brings the card back: the Undo beside \"First steps hidden\" (#6563)."
           }
         },
         "required": [
@@ -40675,6 +41737,24 @@
             "type": "string",
             "format": "date-time",
             "description": "When the invite was made, for a dead card (\"sent it on Friday, November 14\")."
+          },
+          "designation": {
+            "type": "string",
+            "nullable": true,
+            "description": "The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.",
+            "example": "Epsilon Chi"
+          },
+          "founded_year": {
+            "type": "number",
+            "nullable": true,
+            "description": "The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.",
+            "example": 1919
+          },
+          "school_short": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school's short name, or null when the chapter has set none. Left out of a link that does not work.",
+            "example": "RPI"
           }
         },
         "required": [
@@ -40751,6 +41831,7 @@
               "rate_limited",
               "offline",
               "server",
+              "wrong_link",
               "other"
             ],
             "description": "Why the join failed, for `join-failed`."
@@ -41187,6 +42268,32 @@
             "nullable": true,
             "description": "Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`)."
           },
+          "no_base_role": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "not_invited"
+            ],
+            "nullable": true,
+            "description": "What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`."
+          },
+          "base_role_ids": {
+            "nullable": true,
+            "description": "The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unheld_role_ids": {
+            "nullable": true,
+            "description": "Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "attendance_picks": {
             "nullable": true,
             "description": "What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this.",
@@ -41445,6 +42552,32 @@
             "nullable": true,
             "description": "Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`)."
           },
+          "no_base_role": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "not_invited"
+            ],
+            "nullable": true,
+            "description": "What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`."
+          },
+          "base_role_ids": {
+            "nullable": true,
+            "description": "The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unheld_role_ids": {
+            "nullable": true,
+            "description": "Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "attendance_picks": {
             "nullable": true,
             "description": "What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this.",
@@ -41695,6 +42828,15 @@
             "type": "boolean",
             "description": "Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older \"only these roles\" meaning, for a caller that predates this field. Omitted on update, it is left as stored."
           },
+          "no_base_role": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "not_invited"
+            ],
+            "description": "What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, an event for everyone doesn't invite them, nor holders of a role whose `included_in_events` is off that no list names. `required` needs `events:update`; without it, it is written as `optional`."
+          },
           "notes": {
             "type": "string",
             "maxLength": 20000
@@ -41744,11 +42886,11 @@
           },
           "channel_id": {
             "type": "string",
-            "description": "When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.)"
+            "description": "When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. An event that leaves anyone out posts a mention of itself instead, which holds none of its details: the app draws the event for a reader it invites, and \"Private event\" for anyone else."
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one."
           },
           "content": {
             "type": "string",
@@ -41888,6 +43030,32 @@
             "type": "boolean",
             "nullable": true,
             "description": "Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`)."
+          },
+          "no_base_role": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "not_invited"
+            ],
+            "nullable": true,
+            "description": "What the event asks of a member holding none of `base_role_ids` (#8816); null asks what it asks of everyone else. Read who an event is for with `eventAttendanceFor` in `@repo/validation`."
+          },
+          "base_role_ids": {
+            "nullable": true,
+            "description": "The chapter's New Member, Actives and Alumni roles when the event was made, or null when `no_base_role` is.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unheld_role_ids": {
+            "nullable": true,
+            "description": "Roles whose holders see this event for everyone but are never held to it: Alumni, on events made before roles had `included_in_events` (#8816). Empty on every later event.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "attendance_picks": {
             "nullable": true,
@@ -42062,7 +43230,7 @@
             "description": "Everyone who reads the conversation, the caller included."
           },
           "left_out": {
-            "description": "The readers the event leaves out, by user id: shared there, it reads to them as a private event. Never the caller.",
+            "description": "The readers someone left out of the event, by user id: shared there, it reads to them as a private event. Never the caller, nor a reader the Events switches or having no base role leave out of every event for everyone (#8816), unless the event names them Not invited.",
             "type": "array",
             "items": {
               "type": "string",
@@ -42222,6 +43390,15 @@
           "others_invited": {
             "type": "boolean",
             "description": "Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older \"only these roles\" meaning."
+          },
+          "no_base_role": {
+            "type": "string",
+            "enum": [
+              "required",
+              "optional",
+              "not_invited"
+            ],
+            "description": "What the event asks of members who hold none of the chapter's base roles, New Member, Actives and Alumni (#8816). Omitted, it is left as stored, except that an event this edit opens to everyone starts as a new one does: they and holders of a role whose `included_in_events` is off are not invited unless the request says otherwise."
           },
           "notes": {
             "type": "string",
@@ -44111,7 +45288,7 @@
           },
           "not_invited": {
             "type": "number",
-            "description": "Listed members the event doesn't invite (its roles, alumni it doesn't name, or not in the chapter), left unmarked."
+            "description": "Listed members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked."
           }
         },
         "required": [
@@ -44182,7 +45359,7 @@
           },
           "not_invited": {
             "type": "number",
-            "description": "Picked members the event doesn't invite (its roles, alumni the event doesn't name, or not in the chapter), left unmarked."
+            "description": "Picked members the event doesn't invite (a role of theirs is left out, or they aren't in the chapter), left unmarked."
           }
         },
         "required": [
@@ -44509,6 +45686,40 @@
           "created_at"
         ]
       },
+      "SummerOffDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "taken",
+              "on"
+            ],
+            "description": "Whether the chapter can take one now, took one that has not begun, or is on it."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "Its first day, chat only and not paid for (US Eastern)."
+          },
+          "back_on": {
+            "type": "string",
+            "format": "date",
+            "description": "The day everything is back."
+          },
+          "free_after": {
+            "type": "boolean",
+            "description": "Whether free months follow it, so coming back early charges nothing."
+          }
+        },
+        "required": [
+          "state",
+          "from",
+          "back_on",
+          "free_after"
+        ]
+      },
       "BillingContactDto": {
         "type": "object",
         "properties": {
@@ -44555,6 +45766,7 @@
             "enum": [
               "founding",
               "new",
+              "council",
               "on_us"
             ],
             "nullable": true,
@@ -44564,6 +45776,14 @@
             "type": "number",
             "nullable": true,
             "description": "Which founding chapter this is, 1 to 25. Null on every other chapter."
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "pro",
+              "council"
+            ],
+            "description": "Which plan the chapter or council is on, and so its price."
           },
           "active_through": {
             "type": "string",
@@ -44606,6 +45826,35 @@
             "nullable": true,
             "description": "The day an unpaid chapter goes chat only (US Eastern). Null while it owes nothing."
           },
+          "half_off_next": {
+            "type": "boolean",
+            "description": "Whether the next charge is half price."
+          },
+          "summer_off": {
+            "nullable": true,
+            "description": "The summer off a monthly chapter took, or can take now. Null otherwise.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SummerOffDto"
+              }
+            ]
+          },
+          "offer": {
+            "type": "string",
+            "enum": [
+              "half_off",
+              "summer_off"
+            ],
+            "nullable": true,
+            "description": "What the cancel screen offers instead, if anything."
+          },
+          "cancel_ends_on": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The last day of the plan if it were canceled now (US Eastern). Null when it would end at once."
+          },
           "contact": {
             "nullable": true,
             "description": "Who hears about the plan first: the treasurer, or the president while the chapter has none.",
@@ -44623,6 +45872,7 @@
           "subscription_id",
           "billing_start",
           "founding_number",
+          "plan",
           "active_through",
           "billing_interval",
           "card_on_file",
@@ -44630,7 +45880,96 @@
           "next_charge_on",
           "ends_on",
           "works_until",
+          "half_off_next",
+          "summer_off",
+          "offer",
+          "cancel_ends_on",
           "contact"
+        ]
+      },
+      "BroughtChapterDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "up_and_running": {
+            "type": "boolean",
+            "description": "Whether it is up and running."
+          }
+        },
+        "required": [
+          "chapter_id",
+          "name",
+          "up_and_running"
+        ]
+      },
+      "PlanCreditDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "brought",
+              "was_brought"
+            ],
+            "description": "Whether this chapter brought the other in, or was brought in."
+          },
+          "other_chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "chapter": {
+            "type": "string",
+            "nullable": true,
+            "description": "The other chapter's name."
+          },
+          "months": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "other_chapter_id",
+          "chapter",
+          "months"
+        ]
+      },
+      "FreeMonthsDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string",
+            "nullable": true,
+            "description": "The link this chapter shares."
+          },
+          "brought": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BroughtChapterDto"
+            }
+          },
+          "credits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanCreditDto"
+            }
+          }
+        },
+        "required": [
+          "link",
+          "brought",
+          "credits"
         ]
       },
       "CreateCheckoutDto": {
@@ -44675,10 +46014,9 @@
             "type": "string",
             "enum": [
               "update_card",
-              "go_yearly",
-              "cancel"
+              "go_yearly"
             ],
-            "description": "Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page."
+            "description": "Open the portal on one task: the card, or moving to the yearly plan. Left out, it opens on its own page."
           },
           "customer_email": {
             "type": "string",
@@ -44704,6 +46042,70 @@
         "required": [
           "interval"
         ]
+      },
+      "CancelPlanDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "too_expensive",
+              "not_using",
+              "missing_something",
+              "switching"
+            ],
+            "description": "Why, if they said."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "In their words. Frapp's team reads it."
+          }
+        }
+      },
+      "TakePlanOfferDto": {
+        "type": "object",
+        "properties": {
+          "offer": {
+            "type": "string",
+            "enum": [
+              "half_off",
+              "summer_off"
+            ],
+            "description": "Half off the next month, offered while canceling, or the summer off, open on its own too."
+          },
+          "while_canceling": {
+            "type": "boolean",
+            "description": "Taken on the cancel screen in place of canceling."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "too_expensive",
+              "not_using",
+              "missing_something",
+              "switching"
+            ],
+            "description": "Why they were canceling, if they said."
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "In their words. Frapp's team reads it."
+          }
+        },
+        "required": [
+          "offer"
+        ]
+      },
+      "EndSummerOffDto": {
+        "type": "object",
+        "properties": {
+          "pay_today": {
+            "type": "boolean",
+            "description": "Agrees to pay for a month today, which coming back during the summer off needs."
+          }
+        }
       },
       "TransitionInvoiceStatusDto": {
         "type": "object",
@@ -45811,7 +47213,7 @@
           "assignee_ids": {
             "minItems": 1,
             "maxItems": 500,
-            "description": "Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: \"people\"`. Each must be an active member of the chapter (alumni refused); duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply.",
+            "description": "Several people picked one by one (2026-11-18), in place of `assignee_id` and `audience`: each gets their own copy, as with `audience`, and reads carry `group` with `audience: \"people\"`. Each must be a member of the chapter; duplicates count once, and a list of one makes that person’s task. The same limits as `audience` apply.",
             "type": "array",
             "items": {
               "type": "string"
@@ -45822,22 +47224,34 @@
             "enum": [
               "everyone"
             ],
-            "description": "A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each active member (the chapter minus its alumni) gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first."
+            "description": "A task for a group instead of one person (#4295 step 3), in place of `assignee_id`. `everyone`: each member, less whoever holds a role whose `included_in_tasks` is off or holds no base role (#8816), gets their own copy with its own progress, proof and points, and reads carry `group` with how many are done. Narrow it with `audience_role_id` or `audience_group_id`. Such a task can’t repeat, carry `reference_photo_paths` or post a chat card yet. The response is the creator’s own copy when they have one, otherwise the first."
           },
           "audience_role_id": {
             "type": "string",
             "format": "uuid",
-            "description": "With `audience: \"everyone\"` only (2026-11-18): just the active members holding this role get a copy. The chapter’s Everyone role means everyone; the Alumni role is refused, and a role nobody holds is a 400 (\"Nobody holds that role yet\"). Not with `audience_group_id`."
+            "description": "With `audience: \"everyone\"` only (2026-11-18): just the members holding this role get a copy, whatever their Tasks switches say. The chapter’s Everyone role means everyone; a role nobody holds is a 400 (\"Nobody holds that role yet\"). Not with `audience_group_id`."
           },
           "audience_group_id": {
             "type": "string",
             "format": "uuid",
-            "description": "With `audience: \"everyone\"` only (2026-11-18): just the active members of this chapter group (a pledge class, class year or major) get a copy. An empty group is a 400. Not with `audience_role_id`."
+            "description": "With `audience: \"everyone\"` only (2026-11-18): just the members of this chapter group (a pledge class, class year or major) get a copy, less whoever holds a role whose `included_in_tasks` is off. An empty group is a 400. Not with `audience_role_id`."
           },
           "audience_tier_id": {
             "type": "string",
             "format": "uuid",
-            "description": "With `audience: \"everyone\"` only (#5473): just the active members holding a role in this tier get a copy (\"Exec board\"). A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`."
+            "description": "With `audience: \"everyone\"` only (#5473): just the members holding a role in this tier get a copy (\"Exec board\"), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means everyone; a tier nobody holds a role in is a 400. Not with `audience_role_id` or `audience_group_id`."
+          },
+          "audience_also_role_ids": {
+            "maxItems": 100,
+            "description": "With `audience: \"everyone\"` on its own (400 with a narrower audience): roles whose `included_in_tasks` is off whose holders get a copy too (#8816).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "audience_also_no_base_role": {
+            "type": "boolean",
+            "description": "With `audience: \"everyone\"` on its own: members who hold none of the base roles, New Member, Actives and Alumni, get a copy too (#8816). Default false."
           },
           "followed_by": {
             "type": "string",
@@ -46766,7 +48180,7 @@
               "people",
               "tier"
             ],
-            "description": "Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Alumni never may."
+            "description": "Who may claim it: `chapter` (anyone), `role` (its holders), `group` (its members), `tier` (everyone holding a role in it, #5473) or `people` (`scope_user_ids`). Whoever holds a role whose `included_in_tasks` is off may only when a role or person names them, or `also_role_ids` does (#8816); `viewer_can_claim` is the answer."
           },
           "scope_id": {
             "type": "string",
@@ -46782,6 +48196,24 @@
           "scope_user_ids": {
             "nullable": true,
             "description": "The people who may claim it, for `people`.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also_role_ids": {
+            "description": "For `chapter`: roles whose holders may claim it though their `included_in_tasks` is off (#8816).",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also_no_base_role": {
+            "type": "boolean",
+            "description": "For `chapter`: whether members who hold none of the base roles may claim it (#8816)."
+          },
+          "skips_role_ids": {
+            "description": "Roles whose holders can’t claim it, whatever names them: Alumni, on postings made before the switches (#8816). Empty on later ones.",
             "type": "array",
             "items": {
               "type": "string"
@@ -46825,7 +48257,7 @@
           },
           "eligible_count": {
             "type": "number",
-            "description": "How many active members may claim it now."
+            "description": "How many members may claim it now."
           },
           "viewer_can_claim": {
             "type": "boolean",
@@ -46847,6 +48279,9 @@
           "scope_id",
           "scope_name",
           "scope_user_ids",
+          "also_role_ids",
+          "also_no_base_role",
+          "skips_role_ids",
           "status",
           "claimed_task_id",
           "claimed_by",
@@ -47007,26 +48442,38 @@
           "role_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
+            "description": "Only this role’s holders may claim it, whatever their Tasks switches say. The chapter’s Everyone role means anyone; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
           },
           "group_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400."
+            "description": "Only this chapter group’s members (a pledge class, class year or major) may claim it, less whoever holds a role whose `included_in_tasks` is off (#8816). An empty group is a 400."
           },
           "tier_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
+            "description": "Only the members holding a role in this tier may claim it (#5473), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
           },
           "user_ids": {
             "minItems": 1,
             "maxItems": 500,
-            "description": "Only these people may claim it. Each must be an active member of the chapter (alumni refused).",
+            "description": "Only these people may claim it. Each must be a member of the chapter.",
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "also_role_ids": {
+            "maxItems": 100,
+            "description": "For anyone in the chapter only (400 with any of the others): roles whose `included_in_tasks` is off whose holders may claim it too (#8816). Without them, \"anyone\" is everyone those switches include.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also_no_base_role": {
+            "type": "boolean",
+            "description": "For anyone in the chapter only: members who hold none of its base roles, New Member, Actives and Alumni, may claim it too (#8816). Default false."
           },
           "title": {
             "type": "string",
@@ -47079,26 +48526,38 @@
           "role_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only this role’s active holders may claim it. The chapter’s Everyone role means anyone; the Alumni role is refused; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
+            "description": "Only this role’s holders may claim it, whatever their Tasks switches say. The chapter’s Everyone role means anyone; a role nobody holds is a 400 (\"Nobody holds that role yet\")."
           },
           "group_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only this chapter group’s active members (a pledge class, class year or major) may claim it. An empty group is a 400."
+            "description": "Only this chapter group’s members (a pledge class, class year or major) may claim it, less whoever holds a role whose `included_in_tasks` is off (#8816). An empty group is a 400."
           },
           "tier_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Only the active members holding a role in this tier may claim it (#5473). A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
+            "description": "Only the members holding a role in this tier may claim it (#5473), less whoever holds a role whose `included_in_tasks` is off. A tier holding the chapter’s Everyone role means anyone; a tier nobody holds a role in is a 400."
           },
           "user_ids": {
             "minItems": 1,
             "maxItems": 500,
-            "description": "Only these people may claim it. Each must be an active member of the chapter (alumni refused).",
+            "description": "Only these people may claim it. Each must be a member of the chapter.",
             "type": "array",
             "items": {
               "type": "string"
             }
+          },
+          "also_role_ids": {
+            "maxItems": 100,
+            "description": "For anyone in the chapter only (400 with any of the others): roles whose `included_in_tasks` is off whose holders may claim it too (#8816). Without them, \"anyone\" is everyone those switches include.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "also_no_base_role": {
+            "type": "boolean",
+            "description": "For anyone in the chapter only: members who hold none of its base roles, New Member, Actives and Alumni, may claim it too (#8816). Default false."
           }
         }
       },
@@ -47161,7 +48620,7 @@
           "assignee_id": {
             "type": "string",
             "format": "uuid",
-            "description": "Who gets it: any active member of the chapter, eligible to claim it or not."
+            "description": "Who gets it: any member of the chapter, eligible to claim it or not."
           }
         },
         "required": [
@@ -47663,6 +49122,13 @@
               ]
             },
             "description": "Each role (by id) set apart from `everyone`, with its status. A tier is listed as its roles."
+          },
+          "off": {
+            "description": "Roles in `roles` that an event for everyone leaves out (`included_in_events` off, #8816), so each is invited even where its answer matches `everyone`. Absent reads as none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "calendarOnly": {
             "type": "boolean",
@@ -52951,7 +54417,7 @@
           },
           "can_start": {
             "type": "boolean",
-            "description": "Whether the caller can start the timer. Alumni keep no study hours."
+            "description": "Whether the caller can start the timer: false when one of their roles has Study hours off, or they hold no base role."
           },
           "running": {
             "nullable": true,
@@ -53105,7 +54571,7 @@
             "type": "number"
           },
           "members": {
-            "description": "Everyone in the chapter but alumni, and any alumni or people who have left who studied, most time first, then by name.",
+            "description": "Everyone whose roles count in study hours, and anyone else who studied that semester, most time first, then by name.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StudySemesterMemberDto"
@@ -53179,7 +54645,7 @@
           },
           "can_owe": {
             "type": "boolean",
-            "description": "Whether hours can be set for them. False for alumni and for someone who has left."
+            "description": "Whether hours can be set for them. False when their roles leave them out of study hours, and for someone who has left."
           },
           "owed": {
             "nullable": true,
@@ -56377,7 +57843,7 @@
               "required",
               "optional"
             ],
-            "description": "What the event asks of the caller, not the event’s default: a role of theirs the event lists decides it, and an alumnus the default alone would require is optional."
+            "description": "What the event asks of the caller, not the event’s default: read with `eventAttendanceFor` in `@repo/validation`."
           },
           "point_value": {
             "type": "number"
@@ -57118,6 +58584,31 @@
           "created_at"
         ]
       },
+      "CouncilAskerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Morgan Ellis"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "example": "President",
+            "description": "What they're called in their chapter; null for none, or a council's invite."
+          },
+          "school_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school address they confirmed; null for a council's invite."
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "school_email"
+        ]
+      },
       "NeedsYouCouncilInviteDto": {
         "type": "object",
         "properties": {
@@ -57133,6 +58624,15 @@
             "type": "boolean",
             "description": "Whether the council would see who fills out the chapter’s interest form, its bids given and who joins: it runs recruitment, and the chapter has a form."
           },
+          "asked_by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilAskerDto"
+              }
+            ]
+          },
           "created_at": {
             "type": "string",
             "format": "date-time"
@@ -57142,6 +58642,55 @@
           "link_id",
           "council_name",
           "recruits",
+          "asked_by",
+          "created_at"
+        ]
+      },
+      "NeedsYouCouncilJobsDto": {
+        "type": "object",
+        "properties": {
+          "council_name": {
+            "type": "string"
+          },
+          "left": {
+            "type": "number",
+            "description": "How many jobs have no answer."
+          }
+        },
+        "required": [
+          "council_name",
+          "left"
+        ]
+      },
+      "NeedsYouCouncilRequestDto": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The link `PATCH /v1/council/chapters/{linkId}` answers."
+          },
+          "chapter_name": {
+            "type": "string"
+          },
+          "asked_by": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilAskerDto"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "link_id",
+          "chapter_name",
+          "asked_by",
           "created_at"
         ]
       },
@@ -57218,6 +58767,23 @@
               "$ref": "#/components/schemas/NeedsYouCouncilInviteDto"
             }
           },
+          "council_jobs": {
+            "nullable": true,
+            "description": "The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NeedsYouCouncilJobsDto"
+              }
+            ]
+          },
+          "council_requests": {
+            "description": "In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouCouncilRequestDto"
+            }
+          },
           "reminders": {
             "description": "The caller’s message reminders: due ones newest first, then waiting ones soonest first.",
             "type": "array",
@@ -57249,6 +58815,8 @@
         "required": [
           "asks",
           "council_invites",
+          "council_jobs",
+          "council_requests",
           "reminders",
           "bid_vote",
           "billing"
@@ -58168,6 +59736,1052 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "AffiliationSchoolSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "short_name": {
+            "type": "string",
+            "example": "RPI"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "short_name"
+        ]
+      },
+      "AffiliationSchoolDto": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "active",
+              "declined",
+              "ended"
+            ]
+          },
+          "is_primary": {
+            "type": "boolean"
+          },
+          "school": {
+            "$ref": "#/components/schemas/AffiliationSchoolSummaryDto"
+          }
+        },
+        "required": [
+          "link_id",
+          "status",
+          "is_primary",
+          "school"
+        ]
+      },
+      "AffiliationCouncilSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "RPI IFC"
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ],
+            "nullable": true
+          },
+          "verified": {
+            "type": "boolean",
+            "description": "Whether Frapp staff verified the council."
+          },
+          "school_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "recruits": {
+            "type": "boolean",
+            "description": "Whether the council would see who fills out the chapter’s interest form, its bids given and who joins."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "council_type",
+          "verified",
+          "school_id",
+          "recruits"
+        ]
+      },
+      "CouncilLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "accepted",
+              "declined",
+              "suspended",
+              "ended"
+            ]
+          },
+          "proposed_by_side": {
+            "type": "string",
+            "enum": [
+              "council",
+              "chapter"
+            ],
+            "description": "Who proposed it: the council invited, or the chapter asked."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the other side was asked."
+          },
+          "decided_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "asked_by": {
+            "nullable": true,
+            "description": "Who asked, on a proposal this side has to answer. Null on any other link, for a caller who cannot answer it, and once they have left that side.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilAskerDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "proposed_by_side",
+          "created_at",
+          "decided_at",
+          "asked_by"
+        ]
+      },
+      "ChapterCouncilDto": {
+        "type": "object",
+        "properties": {
+          "council": {
+            "$ref": "#/components/schemas/AffiliationCouncilSummaryDto"
+          },
+          "link": {
+            "nullable": true,
+            "description": "The live link, or null when the chapter isn't linked.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouncilLinkDto"
+              }
+            ]
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether this council's type is offered the chapter's archetype (council-types.md § Link offers). A chapter may still ask any council at its school."
+          }
+        },
+        "required": [
+          "council",
+          "link",
+          "offered"
+        ]
+      },
+      "ChapterAffiliationsDto": {
+        "type": "object",
+        "properties": {
+          "schools": {
+            "description": "The chapter's live school links, primary first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AffiliationSchoolDto"
+            }
+          },
+          "councils": {
+            "description": "The councils at the chapter's confirmed schools, and any it is linked to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilDto"
+            }
+          }
+        },
+        "required": [
+          "schools",
+          "councils"
+        ]
+      },
+      "LinkSchoolDto": {
+        "type": "object",
+        "properties": {
+          "school_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter's school. The officer naming it confirms it in the same step."
+          }
+        },
+        "required": [
+          "school_id"
+        ]
+      },
+      "DecideSchoolLinkDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "declined",
+              "ended"
+            ],
+            "description": "`active` confirms a proposed link, `declined` refuses it, `ended` unlinks a confirmed one (and ends the chapter's council links at that school)."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "SchoolLinkDecisionDto": {
+        "type": "object",
+        "properties": {
+          "link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "active",
+              "declined",
+              "ended"
+            ]
+          }
+        },
+        "required": [
+          "link_id",
+          "status"
+        ]
+      },
+      "RequestCouncilDto": {
+        "type": "object",
+        "properties": {
+          "council_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The council to ask to join."
+          }
+        },
+        "required": [
+          "council_id"
+        ]
+      },
+      "DecideCouncilLinkDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "declined",
+              "suspended",
+              "ended"
+            ],
+            "description": "`accepted` or `declined` answers the other side's proposal; `accepted` also lifts the council's own suspension. `suspended` is the council's, on a member chapter. `ended` withdraws a proposal or ends a membership, from either side."
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "ChapterListingDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Phi Gamma Delta"
+          },
+          "org_archetype": {
+            "type": "string",
+            "nullable": true,
+            "example": "ifc"
+          },
+          "university": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "org_archetype",
+          "university",
+          "mark_text"
+        ]
+      },
+      "CouncilChapterDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "$ref": "#/components/schemas/CouncilLinkDto"
+          },
+          "chapter": {
+            "description": "The chapter's public listing only: never its members or data.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChapterListingDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "link",
+          "chapter"
+        ]
+      },
+      "InviteCandidateDto": {
+        "type": "object",
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/ChapterListingDto"
+          },
+          "offered": {
+            "type": "boolean",
+            "description": "Whether the council's type is offered this chapter's archetype; offered chapters come first."
+          }
+        },
+        "required": [
+          "chapter",
+          "offered"
+        ]
+      },
+      "InviteChapterDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter to invite."
+          }
+        },
+        "required": [
+          "chapter_id"
+        ]
+      },
+      "DirectoryChapterDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Phi Gamma Delta"
+          },
+          "org_archetype": {
+            "type": "string",
+            "nullable": true,
+            "example": "ifc"
+          },
+          "university": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "example": "FIJI",
+            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
+          },
+          "directory_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "name",
+          "org_archetype",
+          "university",
+          "mark_text",
+          "directory_id"
+        ]
+      },
+      "CouncilChapterInviteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/DirectoryChapterDto"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null once that person deleted their account."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter on Frapp, once somebody the invite did not go to set it up."
+          }
+        },
+        "required": [
+          "id",
+          "chapter",
+          "email",
+          "created_at",
+          "chapter_id"
+        ]
+      },
+      "InviteDirectoryChapterDto": {
+        "type": "object",
+        "properties": {
+          "directory_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chapter's row in the chapter directory."
+          },
+          "email": {
+            "type": "string",
+            "description": "Somebody in the chapter. Whoever reads it sets it up.",
+            "example": "president@example.com",
+            "maxLength": 320
+          }
+        },
+        "required": [
+          "directory_id",
+          "email"
+        ]
+      },
+      "WaitingDirectoryRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "org_letters": {
+            "type": "string"
+          },
+          "org_name": {
+            "type": "string",
+            "example": "Phi Gamma Delta"
+          },
+          "archetype": {
+            "type": "string",
+            "example": "ifc"
+          },
+          "chapter_designation": {
+            "type": "string",
+            "nullable": true
+          },
+          "university": {
+            "type": "string",
+            "example": "Rensselaer Polytechnic Institute"
+          },
+          "university_short": {
+            "type": "string"
+          },
+          "founded_year": {
+            "type": "number",
+            "nullable": true
+          },
+          "default_colors": {
+            "type": "object"
+          },
+          "website": {
+            "type": "string",
+            "nullable": true
+          },
+          "on_frapp": {
+            "type": "boolean",
+            "description": "Always false here."
+          }
+        },
+        "required": [
+          "id",
+          "org_letters",
+          "org_name",
+          "archetype",
+          "chapter_designation",
+          "university",
+          "university_short",
+          "founded_year",
+          "default_colors",
+          "website",
+          "on_frapp"
+        ]
+      },
+      "WaitingCouncilInviteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "council_name": {
+            "type": "string",
+            "example": "RPI IFC"
+          },
+          "chapter": {
+            "description": "The row, as `GET /v1/chapter-directory/search` answers it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WaitingDirectoryRowDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "council_name",
+          "chapter"
+        ]
+      },
+      "CreateRecruitmentSeasonDto": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "example": "Spring 2027",
+            "maxLength": 40
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bid_window_opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bid_window_closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pnm_retention_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "term",
+          "opens_at",
+          "closes_at"
+        ]
+      },
+      "RecruitmentSeasonDto": {
+        "type": "object",
+        "properties": {
+          "term": {
+            "type": "string",
+            "example": "Spring 2027"
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bid_window_opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bid_window_closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "planned",
+              "open",
+              "closed"
+            ],
+            "description": "Set by its dates: `planned`, then `open`, then `closed`."
+          },
+          "pnm_retention_days": {
+            "type": "number",
+            "description": "Days after `closes_at` a PNM record is kept (default and most 180).",
+            "example": 180
+          }
+        },
+        "required": [
+          "term",
+          "opens_at",
+          "closes_at",
+          "bid_window_opens_at",
+          "bid_window_closes_at",
+          "status",
+          "pnm_retention_days"
+        ]
+      },
+      "UpdateRecruitmentSeasonDto": {
+        "type": "object",
+        "properties": {
+          "opens_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bid_window_opens_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bid_window_closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "pnm_retention_days": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 180
+          }
+        }
+      },
+      "CouncilChapterCountsDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "mark_text": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its short name, else the letters it shows, else null."
+          },
+          "invited": {
+            "type": "boolean",
+            "description": "Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids."
+          },
+          "interested": {
+            "type": "number",
+            "description": "How many candidates picked it."
+          },
+          "bids": {
+            "type": "number",
+            "description": "Every bid it sent, whatever came of it."
+          },
+          "bids_out": {
+            "type": "number",
+            "description": "Bids waiting for an answer."
+          },
+          "joined": {
+            "type": "number",
+            "description": "Bids accepted."
+          }
+        },
+        "required": [
+          "chapter_id",
+          "name",
+          "mark_text",
+          "invited",
+          "interested",
+          "bids",
+          "bids_out",
+          "joined"
+        ]
+      },
+      "CouncilCandidateFormDto": {
+        "type": "object",
+        "properties": {
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chapter whose form it was; null for the council's own."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "quad-table",
+            "description": "The QR code's label it came from."
+          },
+          "filled_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "chapter_id",
+          "label",
+          "filled_at"
+        ]
+      },
+      "CouncilCandidateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "school_email": {
+            "type": "string",
+            "example": "student@rpi.edu"
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "example": 2030
+          },
+          "email_verified": {
+            "type": "boolean",
+            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
+          },
+          "registered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "has_phone": {
+            "type": "boolean",
+            "description": "Whether a phone number is on file. Reading it is `GET …/phone`, logged."
+          },
+          "forms": {
+            "description": "Every form they filled out, the first one first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilCandidateFormDto"
+            }
+          },
+          "chapter_ids": {
+            "description": "The member chapters they picked, by id.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "joined_chapter_ids": {
+            "description": "The member chapters whose bid they accepted, by id.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "school_email",
+          "class_year",
+          "email_verified",
+          "registered_at",
+          "has_phone",
+          "forms",
+          "chapter_ids",
+          "joined_chapter_ids"
+        ]
+      },
+      "MasterListDto": {
+        "type": "object",
+        "properties": {
+          "season": {
+            "nullable": true,
+            "description": "The season shown; null for a council that hasn't made one.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RecruitmentSeasonDto"
+              }
+            ]
+          },
+          "seasons": {
+            "description": "Every season the council has, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecruitmentSeasonDto"
+            }
+          },
+          "chapters": {
+            "description": "The member chapters, by name.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilChapterCountsDto"
+            }
+          },
+          "candidates": {
+            "description": "Newest sign-up first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "season",
+          "seasons",
+          "chapters",
+          "candidates"
+        ]
+      },
+      "PnmPhoneDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "PnmSharedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "school_email": {
+            "type": "string",
+            "example": "student@rpi.edu"
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "example": 2030
+          },
+          "email_verified": {
+            "type": "boolean",
+            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "interest_form",
+              "council_registration",
+              "council_import"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "school_email",
+          "class_year",
+          "email_verified",
+          "source"
+        ]
+      },
+      "DuplicatePairDto": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/PnmSharedDto"
+          },
+          "b": {
+            "$ref": "#/components/schemas/PnmSharedDto"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "same_name_and_phone",
+                "same_name_and_class_year"
+              ]
+            }
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "reasons"
+        ]
+      },
+      "DismissDuplicateDto": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "b": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ]
+      },
+      "MergePnmsDto": {
+        "type": "object",
+        "properties": {
+          "survivor_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record that stays."
+          },
+          "loser_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The record merged into it."
+          }
+        },
+        "required": [
+          "survivor_id",
+          "loser_id"
+        ]
+      },
+      "MergedPnmsDto": {
+        "type": "object",
+        "properties": {
+          "survivor_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "candidate_conflicts": {
+            "type": "number",
+            "description": "Chapters that already had a candidate for each record keep both until they merge them themselves."
+          }
+        },
+        "required": [
+          "survivor_id",
+          "candidate_conflicts"
+        ]
+      },
+      "ChapterPnmDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "school_email": {
+            "type": "string",
+            "example": "student@rpi.edu"
+          },
+          "class_year": {
+            "type": "number",
+            "nullable": true,
+            "example": 2030
+          },
+          "email_verified": {
+            "type": "boolean",
+            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "interest_form",
+              "council_registration",
+              "council_import"
+            ]
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only when the PNM chose to share it."
+          }
+        },
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "preferred_name",
+          "school_email",
+          "class_year",
+          "email_verified",
+          "source",
+          "phone"
         ]
       },
       "RoleGoalDto": {
@@ -60464,6 +63078,12 @@
             "type": "string",
             "maxLength": 160000,
             "description": "The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most."
+          },
+          "expected_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there."
           }
         },
         "required": [
@@ -61828,856 +64448,6 @@
           }
         }
       },
-      "AffiliationSchoolSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "example": "Rensselaer Polytechnic Institute"
-          },
-          "short_name": {
-            "type": "string",
-            "example": "RPI"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "short_name"
-        ]
-      },
-      "AffiliationSchoolDto": {
-        "type": "object",
-        "properties": {
-          "link_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "proposed",
-              "active",
-              "declined",
-              "ended"
-            ]
-          },
-          "is_primary": {
-            "type": "boolean"
-          },
-          "school": {
-            "$ref": "#/components/schemas/AffiliationSchoolSummaryDto"
-          }
-        },
-        "required": [
-          "link_id",
-          "status",
-          "is_primary",
-          "school"
-        ]
-      },
-      "AffiliationCouncilSummaryDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "example": "RPI IFC"
-          },
-          "council_type": {
-            "type": "string",
-            "enum": [
-              "ifc",
-              "panhellenic",
-              "nphc",
-              "mgc",
-              "other"
-            ],
-            "nullable": true
-          },
-          "verified": {
-            "type": "boolean",
-            "description": "Whether Frapp staff verified the council."
-          },
-          "school_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "council_type",
-          "verified",
-          "school_id"
-        ]
-      },
-      "CouncilLinkDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "proposed",
-              "accepted",
-              "declined",
-              "suspended",
-              "ended"
-            ]
-          },
-          "proposed_by_side": {
-            "type": "string",
-            "enum": [
-              "council",
-              "chapter"
-            ],
-            "description": "Who proposed it: the council invited, or the chapter asked."
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "decided_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "proposed_by_side",
-          "created_at",
-          "decided_at"
-        ]
-      },
-      "ChapterCouncilDto": {
-        "type": "object",
-        "properties": {
-          "council": {
-            "$ref": "#/components/schemas/AffiliationCouncilSummaryDto"
-          },
-          "link": {
-            "nullable": true,
-            "description": "The live link, or null when the chapter isn't linked.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CouncilLinkDto"
-              }
-            ]
-          },
-          "offered": {
-            "type": "boolean",
-            "description": "Whether this council's type is offered the chapter's archetype (council-types.md § Link offers). A chapter may still ask any council at its school."
-          }
-        },
-        "required": [
-          "council",
-          "link",
-          "offered"
-        ]
-      },
-      "ChapterAffiliationsDto": {
-        "type": "object",
-        "properties": {
-          "schools": {
-            "description": "The chapter's live school links, primary first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AffiliationSchoolDto"
-            }
-          },
-          "councils": {
-            "description": "The councils at the chapter's confirmed schools, and any it is linked to.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ChapterCouncilDto"
-            }
-          }
-        },
-        "required": [
-          "schools",
-          "councils"
-        ]
-      },
-      "LinkSchoolDto": {
-        "type": "object",
-        "properties": {
-          "school_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The chapter's school. The officer naming it confirms it in the same step."
-          }
-        },
-        "required": [
-          "school_id"
-        ]
-      },
-      "DecideSchoolLinkDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "active",
-              "declined",
-              "ended"
-            ],
-            "description": "`active` confirms a proposed link, `declined` refuses it, `ended` unlinks a confirmed one (and ends the chapter's council links at that school)."
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "SchoolLinkDecisionDto": {
-        "type": "object",
-        "properties": {
-          "link_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "proposed",
-              "active",
-              "declined",
-              "ended"
-            ]
-          }
-        },
-        "required": [
-          "link_id",
-          "status"
-        ]
-      },
-      "RequestCouncilDto": {
-        "type": "object",
-        "properties": {
-          "council_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The council to ask to join."
-          }
-        },
-        "required": [
-          "council_id"
-        ]
-      },
-      "DecideCouncilLinkDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "accepted",
-              "declined",
-              "suspended",
-              "ended"
-            ],
-            "description": "`accepted` or `declined` answers the other side's proposal; `accepted` also lifts the council's own suspension. `suspended` is the council's, on a member chapter. `ended` withdraws a proposal or ends a membership, from either side."
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "ChapterListingDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "example": "Phi Gamma Delta"
-          },
-          "org_archetype": {
-            "type": "string",
-            "nullable": true,
-            "example": "ifc"
-          },
-          "university": {
-            "type": "string",
-            "example": "Rensselaer Polytechnic Institute"
-          },
-          "mark_text": {
-            "type": "string",
-            "nullable": true,
-            "example": "FIJI",
-            "description": "The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them."
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "org_archetype",
-          "university",
-          "mark_text"
-        ]
-      },
-      "CouncilChapterDto": {
-        "type": "object",
-        "properties": {
-          "link": {
-            "$ref": "#/components/schemas/CouncilLinkDto"
-          },
-          "chapter": {
-            "description": "The chapter's public listing only: never its members or data (#4068 decision 11).",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChapterListingDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "link",
-          "chapter"
-        ]
-      },
-      "InviteCandidateDto": {
-        "type": "object",
-        "properties": {
-          "chapter": {
-            "$ref": "#/components/schemas/ChapterListingDto"
-          },
-          "offered": {
-            "type": "boolean",
-            "description": "Whether the council's type is offered this chapter's archetype; offered chapters come first."
-          }
-        },
-        "required": [
-          "chapter",
-          "offered"
-        ]
-      },
-      "InviteChapterDto": {
-        "type": "object",
-        "properties": {
-          "chapter_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The chapter to invite."
-          }
-        },
-        "required": [
-          "chapter_id"
-        ]
-      },
-      "CreateRecruitmentSeasonDto": {
-        "type": "object",
-        "properties": {
-          "term": {
-            "type": "string",
-            "example": "Spring 2027",
-            "maxLength": 40
-          },
-          "opens_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "bid_window_opens_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "bid_window_closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "pnm_retention_days": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 180
-          }
-        },
-        "required": [
-          "term",
-          "opens_at",
-          "closes_at"
-        ]
-      },
-      "RecruitmentSeasonDto": {
-        "type": "object",
-        "properties": {
-          "term": {
-            "type": "string",
-            "example": "Spring 2027"
-          },
-          "opens_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "bid_window_opens_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "bid_window_closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planned",
-              "open",
-              "closed"
-            ],
-            "description": "Set by its dates: `planned`, then `open`, then `closed`."
-          },
-          "pnm_retention_days": {
-            "type": "number",
-            "description": "Days after `closes_at` a PNM record is kept (default and most 180).",
-            "example": 180
-          }
-        },
-        "required": [
-          "term",
-          "opens_at",
-          "closes_at",
-          "bid_window_opens_at",
-          "bid_window_closes_at",
-          "status",
-          "pnm_retention_days"
-        ]
-      },
-      "UpdateRecruitmentSeasonDto": {
-        "type": "object",
-        "properties": {
-          "opens_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "closes_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "bid_window_opens_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "bid_window_closes_at": {
-            "type": "string",
-            "format": "date-time",
-            "nullable": true
-          },
-          "pnm_retention_days": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 180
-          }
-        }
-      },
-      "CouncilChapterCountsDto": {
-        "type": "object",
-        "properties": {
-          "chapter_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string"
-          },
-          "mark_text": {
-            "type": "string",
-            "nullable": true,
-            "description": "Its short name, else the letters it shows, else null."
-          },
-          "interested": {
-            "type": "number",
-            "description": "How many candidates picked it."
-          },
-          "bids": {
-            "type": "number",
-            "description": "Every bid it sent, whatever came of it."
-          },
-          "bids_out": {
-            "type": "number",
-            "description": "Bids waiting for an answer."
-          },
-          "joined": {
-            "type": "number",
-            "description": "Bids accepted."
-          }
-        },
-        "required": [
-          "chapter_id",
-          "name",
-          "mark_text",
-          "interested",
-          "bids",
-          "bids_out",
-          "joined"
-        ]
-      },
-      "CouncilCandidateFormDto": {
-        "type": "object",
-        "properties": {
-          "chapter_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The chapter whose form it was; null for the council's own."
-          },
-          "label": {
-            "type": "string",
-            "nullable": true,
-            "example": "quad-table",
-            "description": "The QR code's label it came from."
-          },
-          "filled_at": {
-            "type": "string",
-            "format": "date-time"
-          }
-        },
-        "required": [
-          "chapter_id",
-          "label",
-          "filled_at"
-        ]
-      },
-      "CouncilCandidateDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "first_name": {
-            "type": "string"
-          },
-          "last_name": {
-            "type": "string"
-          },
-          "preferred_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "school_email": {
-            "type": "string",
-            "example": "student@rpi.edu"
-          },
-          "class_year": {
-            "type": "number",
-            "nullable": true,
-            "example": 2030
-          },
-          "email_verified": {
-            "type": "boolean",
-            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
-          },
-          "registered_at": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "has_phone": {
-            "type": "boolean",
-            "description": "Whether a phone number is on file. Reading it is `GET …/phone`, logged."
-          },
-          "forms": {
-            "description": "Every form they filled out, the first one first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CouncilCandidateFormDto"
-            }
-          },
-          "chapter_ids": {
-            "description": "The member chapters they picked, by id.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "joined_chapter_ids": {
-            "description": "The member chapters whose bid they accepted, by id.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "first_name",
-          "last_name",
-          "preferred_name",
-          "school_email",
-          "class_year",
-          "email_verified",
-          "registered_at",
-          "has_phone",
-          "forms",
-          "chapter_ids",
-          "joined_chapter_ids"
-        ]
-      },
-      "MasterListDto": {
-        "type": "object",
-        "properties": {
-          "season": {
-            "nullable": true,
-            "description": "The season shown; null for a council that hasn't made one.",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/RecruitmentSeasonDto"
-              }
-            ]
-          },
-          "seasons": {
-            "description": "Every season the council has, newest first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RecruitmentSeasonDto"
-            }
-          },
-          "chapters": {
-            "description": "The member chapters, by name.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CouncilChapterCountsDto"
-            }
-          },
-          "candidates": {
-            "description": "Newest sign-up first.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CouncilCandidateDto"
-            }
-          }
-        },
-        "required": [
-          "season",
-          "seasons",
-          "chapters",
-          "candidates"
-        ]
-      },
-      "PnmPhoneDto": {
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "phone"
-        ]
-      },
-      "PnmSharedDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "first_name": {
-            "type": "string"
-          },
-          "last_name": {
-            "type": "string"
-          },
-          "preferred_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "school_email": {
-            "type": "string",
-            "example": "student@rpi.edu"
-          },
-          "class_year": {
-            "type": "number",
-            "nullable": true,
-            "example": 2030
-          },
-          "email_verified": {
-            "type": "boolean",
-            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "interest_form",
-              "council_registration",
-              "council_import"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "first_name",
-          "last_name",
-          "preferred_name",
-          "school_email",
-          "class_year",
-          "email_verified",
-          "source"
-        ]
-      },
-      "DuplicatePairDto": {
-        "type": "object",
-        "properties": {
-          "a": {
-            "$ref": "#/components/schemas/PnmSharedDto"
-          },
-          "b": {
-            "$ref": "#/components/schemas/PnmSharedDto"
-          },
-          "reasons": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "same_name_and_phone",
-                "same_name_and_class_year"
-              ]
-            }
-          }
-        },
-        "required": [
-          "a",
-          "b",
-          "reasons"
-        ]
-      },
-      "DismissDuplicateDto": {
-        "type": "object",
-        "properties": {
-          "a": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "b": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "a",
-          "b"
-        ]
-      },
-      "MergePnmsDto": {
-        "type": "object",
-        "properties": {
-          "survivor_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The record that stays."
-          },
-          "loser_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The record merged into it."
-          }
-        },
-        "required": [
-          "survivor_id",
-          "loser_id"
-        ]
-      },
-      "MergedPnmsDto": {
-        "type": "object",
-        "properties": {
-          "survivor_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "candidate_conflicts": {
-            "type": "number",
-            "description": "Chapters that already had a candidate for each record keep both until they merge them themselves."
-          }
-        },
-        "required": [
-          "survivor_id",
-          "candidate_conflicts"
-        ]
-      },
-      "ChapterPnmDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "first_name": {
-            "type": "string"
-          },
-          "last_name": {
-            "type": "string"
-          },
-          "preferred_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "school_email": {
-            "type": "string",
-            "example": "student@rpi.edu"
-          },
-          "class_year": {
-            "type": "number",
-            "nullable": true,
-            "example": 2030
-          },
-          "email_verified": {
-            "type": "boolean",
-            "description": "Whether the person proved the school address. An imported record that hasn't reaches no chapter."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "interest_form",
-              "council_registration",
-              "council_import"
-            ]
-          },
-          "phone": {
-            "type": "string",
-            "nullable": true,
-            "description": "Only when the PNM chose to share it."
-          }
-        },
-        "required": [
-          "id",
-          "first_name",
-          "last_name",
-          "preferred_name",
-          "school_email",
-          "class_year",
-          "email_verified",
-          "source",
-          "phone"
-        ]
-      },
       "CreateCouncilDto": {
         "type": "object",
         "properties": {
@@ -62880,6 +64650,35 @@
         },
         "required": [
           "proof"
+        ]
+      },
+      "JoinRequestDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Jordan Reyes"
+          },
+          "school_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The school address they proved."
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "school_email",
+          "asked_at"
         ]
       },
       "OpenCouncilReviewDto": {
@@ -64597,13 +66396,341 @@
           "here"
         ]
       },
+      "CouncilOfficerDto": {
+        "type": "object",
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "description": "The chapter's own name for their role."
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "email_state": {
+            "type": "string",
+            "enum": [
+              "shared",
+              "hidden",
+              "missing",
+              "off"
+            ],
+            "description": "Why `email` is null: `hidden` by Apple, `missing`, or `off` when they keep it back."
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "title",
+          "email",
+          "email_state"
+        ]
+      },
+      "CouncilOfficerJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "own",
+              "none",
+              "open"
+            ],
+            "description": "`matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered."
+          },
+          "people": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilOfficerDto"
+            }
+          }
+        },
+        "required": [
+          "job",
+          "state",
+          "people"
+        ]
+      },
+      "CouncilChapterOfficersDto": {
+        "type": "object",
+        "properties": {
+          "chapter": {
+            "$ref": "#/components/schemas/CouncilEventTenantDto"
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CouncilOfficerJobDto"
+            }
+          }
+        },
+        "required": [
+          "chapter",
+          "jobs"
+        ]
+      },
+      "JoinedCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ChapterCouncilJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "matched",
+              "own",
+              "none",
+              "open"
+            ],
+            "description": "`matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered."
+          },
+          "role_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "job",
+          "state",
+          "role_ids"
+        ]
+      },
+      "ChapterCouncilJobRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "Who holds it.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people"
+        ]
+      },
+      "ChapterCouncilMatchesDto": {
+        "type": "object",
+        "properties": {
+          "councils": {
+            "description": "The approved councils the chapter is in.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinedCouncilDto"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilJobDto"
+            }
+          },
+          "roles": {
+            "description": "The roles a job can be matched to.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChapterCouncilJobRoleDto"
+            }
+          }
+        },
+        "required": [
+          "councils",
+          "jobs",
+          "roles"
+        ]
+      },
+      "MatchCouncilJobDto": {
+        "type": "object",
+        "properties": {
+          "job": {
+            "type": "string",
+            "enum": [
+              "Exec board",
+              "President",
+              "Vice president",
+              "Treasurer",
+              "Secretary",
+              "Risk manager",
+              "Social chair",
+              "Recruitment chair",
+              "Philanthropy chair",
+              "Scholarship chair",
+              "New member educator"
+            ]
+          },
+          "role_ids": {
+            "maxItems": 20,
+            "description": "Empty, with `none` false, takes the answer back.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "none": {
+            "type": "boolean",
+            "description": "The chapter has nobody for it."
+          }
+        },
+        "required": [
+          "job",
+          "role_ids",
+          "none"
+        ]
+      },
+      "MyCouncilEmailDto": {
+        "type": "object",
+        "properties": {
+          "councils": {
+            "description": "The councils that see the caller as one of the chapter’s officers.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JoinedCouncilDto"
+            }
+          },
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "councils",
+          "shared"
+        ]
+      },
+      "ShareMyCouncilEmailDto": {
+        "type": "object",
+        "properties": {
+          "shared": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "shared"
+        ]
+      },
+      "SchoolCouncilDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "RPI IFC"
+          },
+          "council_type": {
+            "type": "string",
+            "enum": [
+              "ifc",
+              "panhellenic",
+              "nphc",
+              "mgc",
+              "other"
+            ]
+          },
+          "started_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who started it; null once their account is gone."
+          },
+          "standing": {
+            "type": "string",
+            "enum": [
+              "member",
+              "asked",
+              "none"
+            ],
+            "description": "Where the caller stands: in it, asked to join within the last week, or neither."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "council_type",
+          "started_by_name",
+          "standing"
+        ]
+      },
       "SetupLineKey": {
         "type": "string",
         "enum": [
           "members",
           "roles",
           "event",
-          "document"
+          "document",
+          "council-chapters",
+          "council-officers",
+          "council-season",
+          "council-form",
+          "council-school"
         ]
       },
       "ChapterSetupLineDto": {
@@ -64622,12 +66749,12 @@
           "count": {
             "type": "number",
             "nullable": true,
-            "description": "`members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines."
+            "description": "`members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines."
           },
           "waiting": {
             "type": "number",
             "nullable": true,
-            "description": "`members`: personal invites still waiting. Null on the other lines."
+            "description": "`members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines."
           },
           "only_you": {
             "type": "boolean",
@@ -64636,7 +66763,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "The name of the event or document that finished the line."
+            "description": "What finished the line: the event, the document, the season, or the one school address."
           },
           "starts_at": {
             "type": "string",

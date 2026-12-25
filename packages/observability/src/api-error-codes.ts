@@ -122,6 +122,13 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "council_review.own_council",
   "council_review.decided",
   "council_review.no_school_email",
+  // Matching a council's job (#8921) to a role deleted since the list loaded.
+  "council_officer.role",
+  // Asking to join a council (#8757): one that isn't at the caller's school,
+  // an ask another officer answered first, or an invite email that didn't send.
+  "join_request.council_not_found",
+  "join_request.gone",
+  "join_request.invite_not_sent",
   // Affiliations and PNM records (#5974): a link step the other side or a
   // race already took, a chapter whose school isn't confirmed, a council
   // with no recruitment, a season or record that isn't there (or isn't
@@ -130,6 +137,7 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "affiliation.exists",
   "affiliation.invalid_transition",
   "affiliation.not_found",
+  "affiliation.school_unverified",
   "council.recruitment_off",
   "council.season_not_found",
   "council.season_exists",
@@ -182,11 +190,13 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // (#4548). A role page's tier picker offers every tier below the officer.
   "role.below_everyone",
   // Self-assignable roles (#4958). Marking a role members can't safely pick
-  // (keyed, in a tier, or holding a real permission), or editing a picked
+  // (keyed, in a tier, holding a real permission, or leaving its holders
+  // out of something, #8816), or editing a picked
   // role so it would be; the Roles page explains and lets the officer try.
   "role.self_assignable_keyed",
   "role.self_assignable_tiered",
   "role.self_assignable_permissions",
+  "role.self_assignable_leaves_out",
   // Joining or leaving a role an officer unmarked or changed since the
   // picker loaded it.
   "role.not_self_assignable",

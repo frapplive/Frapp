@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import {
@@ -18,7 +19,9 @@ import {
 import Animated, {
   runOnUI,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
+  withTiming,
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -122,12 +125,11 @@ export function KeyboardProviderGuarded({ children }: { children: ReactNode }) {
  * `automaticallyAdjustKeyboardInsets` already gets the keyboard inset, and
  * the focused field scrolled into view, on iOS; a padding view around it would
  * count the keyboard twice. With this set the area is a plain `View` on iOS
- * and still avoids on Android, where that prop does nothing (sign-in).
+ * and still avoids on Android, where that prop does nothing.
  *
  * **`atScreenBottom`** (#4010). For a screen whose area runs to the bottom of
  * the window, inside a `SafeAreaView` that pads the bottom inset (the chat
- * thread, a message thread, and the auth screens with a field: sign-in,
- * welcome, join and create-chapter, #4080). On Android store builds the area pads by
+ * thread and a message thread). On Android store builds the area pads by
  * `keyboardLift`: the keyboard's current height, as the library last reported
  * it, less that inset. In steady state that is the same number the library's
  * view below computes, but the library's view takes the keyboard's height from
@@ -261,6 +263,8 @@ export function keyboardLift(keyboardHeight: number, bottomInset: number) {
  */
 type Seat = {
   height: SharedValue<number>;
+  /** How far open it is, 0 to 1, for what gives it room as it comes. */
+  open: SharedValue<number>;
   dragging: SharedValue<boolean>;
   /** Puts the height back to where the keyboard rests, unless it is moving. */
   settle: () => void;
@@ -292,6 +296,11 @@ function KeyboardSeat({
   // starts. Between its start and its end the frames say where it is.
   const rest = useSharedValue(0);
   const moving = useSharedValue(false);
+  // How tall it is when it is up, kept while it goes down.
+  const full = useSharedValue(0);
+  const open = useDerivedValue(() =>
+    full.get() > 0 ? Math.min(1, height.get() / full.get()) : 0,
+  );
   // Seeded once, outside render: reading a shared value while rendering
   // warns and can block on the UI thread. The library's own avoiding view
   // seeds the same way.
@@ -299,13 +308,15 @@ function KeyboardSeat({
     const up = Math.max(0, -opened.get());
     height.set(up);
     rest.set(up);
-  }, [height, rest, opened]);
+    full.set(up);
+  }, [height, rest, full, opened]);
   keyboardController.useKeyboardHandler(
     {
       onStart: (event) => {
         "worklet";
         moving.set(true);
         rest.set(event.height);
+        if (event.height > 0) full.set(event.height);
       },
       onMove: (event) => {
         "worklet";
@@ -319,6 +330,7 @@ function KeyboardSeat({
         "worklet";
         moving.set(false);
         rest.set(event.height);
+        if (event.height > 0) full.set(event.height);
         height.set(event.height);
       },
     },
@@ -332,6 +344,7 @@ function KeyboardSeat({
       if (moving.get() && !samePlace(rest.get(), at)) return;
       moving.set(false);
       rest.set(at);
+      if (at > 0) full.set(at);
       if (!samePlace(height.get(), at)) height.set(at);
     });
     const subscriptions = [
@@ -341,7 +354,7 @@ function KeyboardSeat({
       Keyboard.addListener("keyboardDidHide", () => restsAt(0)),
     ];
     return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, [height, rest, moving]);
+  }, [height, rest, full, moving]);
   const settle = useCallback(() => {
     runOnUI(() => {
       "worklet";
@@ -349,8 +362,8 @@ function KeyboardSeat({
     })();
   }, [height, rest, moving]);
   const seat = useMemo(
-    () => ({ height, dragging, settle }),
-    [height, dragging, settle],
+    () => ({ height, open, dragging, settle }),
+    [height, open, dragging, settle],
   );
   return <SeatContext.Provider value={seat}>{children}</SeatContext.Provider>;
 }
@@ -414,6 +427,73 @@ export function useKeyboardDrag() {
     [seat],
   );
   return { onScrollBeginDrag, onScrollEndDrag };
+}
+
+/** How long the fallback path takes to make room, as iOS's keyboard takes. */
+const FALLBACK_OPENS_MS = 250;
+
+/**
+ * The keyboard for a screen that gives it room itself, instead of sitting in a
+ * `KeyboardAvoidingArea`: the screens before the app, where the words step
+ * away as it comes (`frapp/start/stage.tsx`).
+ *
+ * `rest` is said once, as the keyboard starts to move: the height it is on
+ * its way to, 0 for down. `height` and `open` (0 to 1) are where it is now,
+ * frame by frame. Where the window itself gets shorter for the keyboard
+ * (Android on the fallback path), both heights stay 0 and `up` and `open`
+ * still say it is there.
+ */
+export function useKeyboardRoom(): {
+  up: boolean;
+  rest: number;
+  height: SharedValue<number>;
+  open: SharedValue<number>;
+} {
+  const seat = useContext(SeatContext);
+  const [rest, setRest] = useState(() =>
+    Keyboard.isVisible?.() ? (Keyboard.metrics?.()?.height ?? 0) : 0,
+  );
+  const native = seat ? loadKeyboardController() : null;
+  useEffect(() => {
+    const at = (event: { height: number }) => setRest(event.height);
+    const down = () => setRest(0);
+    if (native) {
+      // The library says it as the keyboard starts to move on both platforms;
+      // React Native's own events come only after it on Android.
+      const { KeyboardEvents } = native;
+      const heard = [
+        KeyboardEvents.addListener("keyboardWillShow", at),
+        KeyboardEvents.addListener("keyboardDidShow", at),
+        KeyboardEvents.addListener("keyboardWillHide", down),
+        KeyboardEvents.addListener("keyboardDidHide", down),
+      ];
+      return () => heard.forEach((listener) => listener.remove());
+    }
+    const heard = [
+      Keyboard.addListener("keyboardWillShow", (e) => at(e.endCoordinates)),
+      Keyboard.addListener("keyboardDidShow", (e) => at(e.endCoordinates)),
+      Keyboard.addListener("keyboardWillHide", down),
+      Keyboard.addListener("keyboardDidHide", down),
+    ];
+    return () => heard.forEach((listener) => listener.remove());
+  }, [native]);
+
+  const resizes = !native && Platform.OS !== "ios";
+  const ownHeight = useSharedValue(0);
+  const ownOpen = useSharedValue(0);
+  useEffect(() => {
+    if (native) return;
+    const gradually = { duration: FALLBACK_OPENS_MS };
+    ownHeight.set(withTiming(resizes ? 0 : rest, gradually));
+    ownOpen.set(withTiming(rest > 0 ? 1 : 0, gradually));
+  }, [native, resizes, rest, ownHeight, ownOpen]);
+
+  return {
+    up: rest > 0,
+    rest: resizes ? 0 : rest,
+    height: seat?.height ?? ownHeight,
+    open: seat?.open ?? ownOpen,
+  };
 }
 
 /**

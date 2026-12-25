@@ -29,7 +29,7 @@ export type EventHeadField = "name" | "when" | "where" | "details";
 
 /**
  * The words the page's in-place editing says. Web only for now: the phone
- * keeps Edit's form (`spec/behavior/events.md` § the event's head).
+ * keeps Edit's form.
  */
 export const EVENT_HEAD_EDIT_WORDS = {
   /** Each part's hover word and its screen reader name while it reads. */

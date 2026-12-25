@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   CHECKOUT_RETURN_WORDS,
@@ -15,25 +15,37 @@ import {
   subscriptionStatusSymbol,
   useBillingInterval,
   usePlanBilling,
+  usePlanChange,
   useStripeHandoff,
   type PlanAction,
   type StripeHandoff,
 } from "@repo/hooks/plan-billing-settings";
+import {
+  FREE_MONTHS_WORDS as FREE_WORDS,
+  freeMonthsRows,
+  hasFreeMonths,
+  useFreeMonths,
+} from "@repo/hooks/free-months";
+import type { PlanChange } from "@repo/hooks/use-billing";
 import {
   BILLING_INTERVALS,
   FRAPP_TEAM_EMAIL,
   OFFLINE_WORD,
   type BillingInterval,
 } from "@repo/validation";
-import { goWithinPage } from "@/lib/address/address";
+import { useReplaceAddress } from "../shell/use-replace-address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
+import { useCopying } from "../ui/copy";
+import { CopyWordsButton } from "../ui/copy-button";
+import { Dialog, DialogCancel } from "../ui/dialog";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { errorToast } from "../ui/toast";
+import { CancelPlanDialog } from "./cancel-plan-dialog";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
@@ -59,7 +71,12 @@ export function BillingPage() {
   const plan = usePlanBilling(isOffline, true);
   const stripeReturn = useStripeReturn(plan.status);
   const [view, setView] = useState<"page" | "plan">("page");
+  const [canceling, setCanceling] = useState(false);
   const handoff = useHandoff();
+  // Said once the plan is read, so a council never sees a chapter's parts.
+  const ofChapter = !plan.loading && !plan.council;
+  const receipts = plan.canManage && plan.hasReceipts;
+  const cancels = plan.canManage && plan.canCancel;
   const back = (
     <div>
       <LinkButton
@@ -88,46 +105,120 @@ export function BillingPage() {
         <SectionHeader title={WORDS.title} />
         <PlanRow plan={plan} stripeReturn={stripeReturn} handoff={handoff} />
       </section>
+      {ofChapter ? <FreeMonthsSection /> : null}
       <section
         id="plan-cancel-or-close"
         {...settingMark("cancel-chapter")}
         className="fr:flex fr:flex-col fr:gap-1"
       >
         <SectionHeader title={WORDS.more} />
-        <Group>
-          <Row
-            size="compact"
-            title={planMatrixTitle(plan.onPaidPlan)}
-            onOpen={() => setView("plan")}
-            trailing={
-              <>
-                <RowValue>{WORDS.modules(planMatrixModuleCount())}</RowValue>
-                {opens}
-              </>
-            }
-          />
-          {plan.canManage && plan.hasReceipts ? (
-            <Row
-              size="compact"
-              title={WORDS.receipts}
-              onOpen={() => handoff.go({ to: "portal" })}
-              trailing={opens}
-            />
-          ) : null}
-          {plan.canManage && plan.canCancel ? (
-            <Row
-              size="compact"
-              title={WORDS.cancelPlan}
-              onOpen={() => handoff.go({ to: "portal", flow: "cancel" })}
-              trailing={opens}
-            />
-          ) : null}
-        </Group>
+        {ofChapter || receipts || cancels ? (
+          <Group>
+            {ofChapter ? (
+              <Row
+                size="compact"
+                title={planMatrixTitle(plan.onPaidPlan)}
+                onOpen={() => setView("plan")}
+                trailing={
+                  <>
+                    <RowValue>
+                      {WORDS.modules(planMatrixModuleCount())}
+                    </RowValue>
+                    {opens}
+                  </>
+                }
+              />
+            ) : null}
+            {receipts ? (
+              <Row
+                size="compact"
+                title={WORDS.receipts}
+                onOpen={() => handoff.go({ to: "portal" })}
+                trailing={opens}
+              />
+            ) : null}
+            {cancels ? (
+              <Row
+                size="compact"
+                title={WORDS.cancelPlan}
+                onOpen={() => setCanceling(true)}
+                trailing={opens}
+              />
+            ) : null}
+          </Group>
+        ) : null}
         <p className="fr:m-0 fr:pt-2 fr:text-label fr:text-text-muted">
-          {WORDS.closeBefore} {email}.
+          {WORDS.closeBefore(plan.council)} {email}.
         </p>
       </section>
+      {canceling ? (
+        <CancelPlanDialog plan={plan} onClose={() => setCanceling(false)} />
+      ) : null}
     </div>
+  );
+}
+
+/** The link that brings a chapter in, and the free months it earned. */
+function FreeMonthsSection() {
+  const read = useFreeMonths(true);
+  const copying = useCopying();
+  const link = read.data?.link;
+  const rows = read.data ? freeMonthsRows(read.data) : [];
+  if (!hasFreeMonths(read)) return null;
+  return (
+    <section
+      {...settingMark("bring-in-chapter")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader title={FREE_WORDS.title} />
+      {read.data ? (
+        <Group>
+          {link ? (
+            <Row
+              title={FREE_WORDS.offer}
+              trailing={
+                <CopyWordsButton
+                  label={FREE_WORDS.copyLink}
+                  track="billing-page: copy bring-in link"
+                  shown={copying.shownFor("link")}
+                  onCopy={() =>
+                    void copying.copy(
+                      "link",
+                      () => link,
+                      "billing-page: copy bring-in link",
+                    )
+                  }
+                />
+              }
+            />
+          ) : null}
+          {rows.map((row) => (
+            <Row
+              key={row.key}
+              size="compact"
+              title={row.title}
+              trailing={<RowValue>{row.value}</RowValue>}
+            />
+          ))}
+        </Group>
+      ) : read.isError ? (
+        <EmptyLine
+          action={
+            <LinkButton size="meta" onClick={() => void read.refetch()}>
+              {WORDS.retry}
+            </LinkButton>
+          }
+        >
+          {FREE_WORDS.loadFailed}
+        </EmptyLine>
+      ) : (
+        <Skeleton label={FREE_WORDS.loading}>
+          <Group>
+            <SkeletonRow lead="none" />
+          </Group>
+        </Skeleton>
+      )}
+    </section>
   );
 }
 
@@ -149,7 +240,7 @@ type Plan = ReturnType<typeof usePlanBilling>;
 function useStripeReturn(status: Plan["status"]) {
   const params = useSearchParams();
   const pathname = usePathname();
-  const router = useRouter();
+  const replace = useReplaceAddress();
   const outcome = readCheckoutOutcome(params.get("checkout"));
   return {
     ...useCheckoutReturn(outcome, status),
@@ -158,7 +249,7 @@ function useStripeReturn(status: Plan["status"]) {
       query.delete("checkout");
       const search = query.toString();
       const href = search ? `${pathname}?${search}` : pathname;
-      if (!goWithinPage(href, "replace")) router.replace(href);
+      replace(href);
     },
   };
 }
@@ -225,6 +316,7 @@ function PlanRow({
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
             meta={plan.meta}
+            wrap
             trailing={
               stripeReturn.awaiting ? (
                 stripeReturn.exhausted ? (
@@ -246,6 +338,23 @@ function PlanRow({
               ) : null
             }
           />
+          {plan.summer && (plan.canManage || plan.summer.taken) ? (
+            <Row
+              title={plan.summer.title}
+              meta={plan.summer.meta}
+              wrap
+              trailing={
+                plan.canManage ? (
+                  <PlanChangeButton
+                    plan={plan}
+                    label={plan.summer.label}
+                    change={plan.summer.change}
+                    track="billing-page: summer off"
+                  />
+                ) : null
+              }
+            />
+          ) : null}
           {plan.choice?.showCharge && !stripeReturn.awaiting ? (
             <Row
               title={WORDS.firstCharge}
@@ -268,7 +377,7 @@ function PlanRow({
                   }}
                   options={BILLING_INTERVALS.map((value) => ({
                     value,
-                    label: WORDS.payChoice[value],
+                    label: plan.payChoice(value),
                     disabled: plan.isOffline,
                   }))}
                 />
@@ -364,6 +473,30 @@ function PlanActionSlot({
   if (!plan.canManage) {
     return action.ask ? <RowValue>{action.ask}</RowValue> : null;
   }
+  const { to } = action;
+  if (to.to === "keep") {
+    return (
+      <PlanChangeButton
+        plan={plan}
+        label={action.label}
+        change={{ change: "keep" }}
+        track="billing-page: keep plan"
+      />
+    );
+  }
+  if (to.to === "come_back" && to.free) {
+    return (
+      <PlanChangeButton
+        plan={plan}
+        label={action.label}
+        change={{ change: "end_summer_off" }}
+        track="billing-page: come back free"
+      />
+    );
+  }
+  if (to.to === "come_back") {
+    return <ComeBackButton plan={plan} label={action.label} />;
+  }
   return (
     <Button
       track="billing-page: action label"
@@ -372,15 +505,85 @@ function PlanActionSlot({
       unmet={plan.isOffline ? OFFLINE_WORD : null}
       pending={handoff.pending}
       onClick={() =>
-        handoff.go(
-          action.to.to === "checkout"
-            ? { to: "checkout", interval }
-            : action.to,
-        )
+        handoff.go(to.to === "checkout" ? { to: "checkout", interval } : to)
       }
     >
       {action.label}
     </Button>
+  );
+}
+
+/** One press that changes the plan in Frapp, with no trip to Stripe. */
+function PlanChangeButton({
+  plan,
+  label,
+  change,
+  track,
+}: {
+  plan: Plan;
+  label: string;
+  change: PlanChange;
+  track: string;
+}) {
+  const save = usePlanChange();
+  return (
+    <Button
+      track={track}
+      size="small"
+      unmet={plan.isOffline ? OFFLINE_WORD : null}
+      pending={save.pending !== null}
+      onClick={() =>
+        void save.make(change).then((line) => {
+          if (line) errorToast({ line, track: "billing-page: change failed" });
+        })
+      }
+    >
+      {label}
+    </Button>
+  );
+}
+
+/** Coming back during the summer off is charged that day, so it asks first. */
+function ComeBackButton({ plan, label }: { plan: Plan; label: string }) {
+  const save = usePlanChange();
+  const [asking, setAsking] = useState(false);
+  const busy = save.pending !== null;
+  const pay = async () => {
+    const line = await save.make({ change: "end_summer_off", pay_today: true });
+    if (line) errorToast({ line, track: "billing-page: come back failed" });
+    else setAsking(false);
+  };
+  return (
+    <>
+      <Button
+        track="billing-page: come back"
+        size="small"
+        unmet={plan.isOffline ? OFFLINE_WORD : null}
+        onClick={() => setAsking(true)}
+      >
+        {label}
+      </Button>
+      <Dialog
+        open={asking}
+        onOpenChange={setAsking}
+        busy={busy}
+        title={WORDS.comeBackAsk}
+        line={WORDS.chargedToday(plan.comeBackPrice)}
+        actions={
+          <>
+            <DialogCancel disabled={busy} />
+            <Button
+              variant="main"
+              track="billing-page: come back pay"
+              pending={busy}
+              onClick={() => void pay()}
+            >
+              {WORDS.payNow(plan.comeBackPrice)}
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }
 

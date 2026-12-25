@@ -1,43 +1,59 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { AffiliationService } from '../../application/services/affiliation.service';
+import { AffiliationService } from '../../application/services/affiliation/affiliation.service';
+import { CouncilChapterInviteService } from '../../application/services/affiliation/council-chapter-invite.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
+import {
+  ThrottleCouncilInvite,
+  ThrottleCouncilRequest,
+} from '../decorators/throttle-profiles.decorator';
 import { TenantKinds } from '../decorators/tenant-kinds.decorator';
 import { FreeTier } from '../decorators/subscription.decorator';
 import {
   CurrentChapterId,
   CurrentUser,
+  CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
+import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
   AffiliationSchoolDto,
   ChapterAffiliationsDto,
   CouncilChapterDto,
+  CouncilChapterInviteDto,
   CouncilLinkDto,
   DecideCouncilLinkDto,
   DecideSchoolLinkDto,
+  DirectoryChapterDto,
   InviteCandidateDto,
   InviteChapterDto,
+  InviteDirectoryChapterDto,
   LinkSchoolDto,
   RequestCouncilDto,
   SchoolLinkDecisionDto,
+  WaitingCouncilInviteDto,
 } from '../dtos/affiliation.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
 
@@ -106,10 +122,11 @@ export class ChapterAffiliationController {
   }
 
   @Post('councils')
+  @ThrottleCouncilRequest()
   @RequirePermissions(SystemPermissions.CHAPTER_CONFIG_MANAGE)
   @ApiOperation({
     summary: 'Ask to join a council',
-    description: `The council at the chapter's confirmed school accepts or declines. ${LINK_REFUSALS}`,
+    description: `The council at the chapter's confirmed school accepts or declines. The caller has confirmed their own email at that school, else 409 \`affiliation.school_unverified\`. ${LINK_REFUSALS}`,
   })
   @ApiCreatedResponse({ type: CouncilLinkDto })
   requestCouncil(
@@ -147,8 +164,8 @@ export class ChapterAffiliationController {
  * A council's member chapters (#5974, `school-layer.md` § 2.4): its
  * **Chapters** module. Council kind only (§ 4.2 rule 1); `@FreeTier`, since
  * a council gathers its chapters before anyone pays (§ 1). It lists each
- * chapter's public listing and the link, never chapter data (#4068
- * decision 11).
+ * chapter's public listing and the link, never chapter data; its officers
+ * are `council-officer.controller.ts`'s.
  */
 @ApiTags('Councils')
 @ApiBearerAuth()
@@ -157,18 +174,24 @@ export class ChapterAffiliationController {
 @FreeTier()
 @Controller('council/chapters')
 export class CouncilChaptersController {
-  constructor(private readonly affiliations: AffiliationService) {}
+  constructor(
+    private readonly affiliations: AffiliationService,
+    private readonly invites: CouncilChapterInviteService,
+  ) {}
 
   @Get()
   @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
   @ApiOperation({
     summary: "The council's chapters",
     description:
-      'Member chapters, suspended ones, invitations out and requests waiting on the council, newest first.',
+      'Member chapters, suspended ones, invitations out and requests waiting on the council, newest first. Who asked is there only for a caller who can answer.',
   })
   @ApiOkResponse({ type: [CouncilChapterDto] })
-  list(@CurrentChapterId() councilId: string): Promise<CouncilChapterDto[]> {
-    return this.affiliations.listForCouncil(councilId);
+  list(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<CouncilChapterDto[]> {
+    return this.affiliations.listForCouncil(councilId, userId);
   }
 
   @Get('candidates')
@@ -186,6 +209,7 @@ export class CouncilChaptersController {
   }
 
   @Post()
+  @ThrottleCouncilInvite()
   @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
   @ApiOperation({
     summary: 'Invite a chapter',
@@ -198,6 +222,65 @@ export class CouncilChaptersController {
     @Body() dto: InviteChapterDto,
   ): Promise<CouncilLinkDto> {
     return this.affiliations.invite(councilId, userId, dto.chapter_id);
+  }
+
+  @Get('invites')
+  @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
+  @ApiOperation({
+    summary: "The council's invites to chapters that aren't on Frapp",
+    description:
+      'Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.',
+  })
+  @ApiOkResponse({ type: [CouncilChapterInviteDto] })
+  listInvites(
+    @CurrentChapterId() councilId: string,
+  ): Promise<CouncilChapterInviteDto[]> {
+    return this.invites.list(councilId);
+  }
+
+  @Get('invites/candidates')
+  @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
+  @ApiOperation({
+    summary: "Chapters at the council's school that aren't on Frapp",
+    description:
+      "From the chapter directory, of a kind the council's type takes and not invited yet, by name.",
+  })
+  @ApiOkResponse({ type: [DirectoryChapterDto] })
+  listInviteCandidates(
+    @CurrentChapterId() councilId: string,
+  ): Promise<DirectoryChapterDto[]> {
+    return this.invites.candidates(councilId);
+  }
+
+  @Post('invites')
+  @ThrottleCouncilInvite()
+  @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
+  @ApiOperation({
+    summary: "Invite a chapter that isn't on Frapp, by email",
+    description:
+      "Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.",
+  })
+  @ApiCreatedResponse({ type: CouncilChapterInviteDto })
+  inviteByEmail(
+    @CurrentChapterId() councilId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: InviteDirectoryChapterDto,
+  ): Promise<CouncilChapterInviteDto> {
+    return this.invites.invite(councilId, userId, dto);
+  }
+
+  @Delete('invites/:inviteId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RequirePermissions(SystemPermissions.COUNCIL_CHAPTERS_MANAGE)
+  @ApiOperation({
+    summary: "Cancel an invite to a chapter that isn't on Frapp",
+  })
+  @ApiNoContentResponse()
+  async cancelInvite(
+    @CurrentChapterId() councilId: string,
+    @Param('inviteId', ParseUUIDPipe) inviteId: string,
+  ): Promise<void> {
+    await this.invites.cancel(councilId, inviteId);
   }
 
   @Patch(':linkId')
@@ -219,5 +302,31 @@ export class CouncilChaptersController {
       linkId,
       dto.status,
     );
+  }
+}
+
+/**
+ * What a council sent to the caller (#9071). No chapter guard: the caller may
+ * belong to no chapter yet, and the read is scoped by their verified address,
+ * as `GET /v1/invites/mine` is.
+ */
+@ApiTags('Councils')
+@ApiBearerAuth()
+@UseGuards(SupabaseAuthGuard)
+@UseInterceptors(AuthSyncInterceptor)
+@Controller('council-invites')
+export class CouncilInviteController {
+  constructor(private readonly invites: CouncilChapterInviteService) {}
+
+  @Get('mine')
+  @ApiOperation({
+    summary:
+      "Chapters a council invited by the caller's verified address, waiting to be set up",
+  })
+  @ApiOkResponse({ type: [WaitingCouncilInviteDto] })
+  listMine(
+    @CurrentVerifiedEmail() verifiedEmail: string | null,
+  ): Promise<WaitingCouncilInviteDto[]> {
+    return this.invites.waitingFor(verifiedEmail);
   }
 }

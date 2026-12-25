@@ -44,33 +44,25 @@ export function Checkbox({
    * steps, #7914), as web's `line-through` span draws it.
    */
   struck?: boolean;
-  /** For an end-to-end flow that ticks it (the Terms box, `terms-checkbox`). */
+  /** For an end-to-end flow that ticks it. */
   testID?: string;
 }) {
   return (
-    <Pressable
-      {...pressTag(track ?? children, disabled ? "greyed" : undefined)}
-      accessibilityRole="checkbox"
-      accessibilityLabel={children}
-      accessibilityState={{ checked, disabled }}
-      testID={testID}
+    <MarkedRow
+      shape="square"
+      checked={checked}
       disabled={disabled}
+      track={track ?? children}
+      lead={lead}
+      words={children}
+      wordless={wordless}
+      struck={struck}
+      testID={testID}
       onPress={() => {
         selectionHaptic();
         onCheckedChange(!checked);
       }}
-      style={({ pressed }) => [
-        styles.row,
-        disabled && styles.off,
-        pressed && styles.pressed,
-      ]}
-    >
-      <ChoiceMark shape="square" checked={checked} />
-      {lead}
-      {wordless ? null : (
-        <Text style={[styles.words, struck && styles.struck]}>{children}</Text>
-      )}
-    </Pressable>
+    />
   );
 }
 
@@ -78,32 +70,83 @@ export function Checkbox({
  * One answer of several where only one is picked: the round mark, the
  * same row as a `Checkbox`. Its group is a `radiogroup` view around them.
  * First needed by the invite's base role (#8315), where it sits over the
- * roles' ticks so the two read as one list.
+ * roles' ticks so the two read as one list. Options with nothing to tick
+ * beside them are a `PickerList` or a `RadioGroup`, which check the picked
+ * row at its end.
  */
 export function Radio({
   checked,
   onPick,
   children,
+  track,
 }: {
   checked: boolean;
   onPick: () => void;
   /** The words it answers. */
   children: string;
+  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
+  track?: string;
 }) {
   return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={children}
-      accessibilityState={{ checked }}
+    <MarkedRow
+      shape="round"
+      checked={checked}
+      track={track ?? children}
+      words={children}
       onPress={() => {
         if (checked) return;
         selectionHaptic();
         onPick();
       }}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    />
+  );
+}
+
+/** The row a `Checkbox` and a `Radio` are: the mark, then its words. */
+function MarkedRow({
+  shape,
+  checked,
+  disabled = false,
+  track,
+  lead,
+  words,
+  wordless = false,
+  struck = false,
+  testID,
+  onPress,
+}: {
+  /** `square` for a checkbox, `round` for a radio. */
+  shape: "square" | "round";
+  checked: boolean;
+  disabled?: boolean;
+  track: string;
+  lead?: ReactNode;
+  words: string;
+  wordless?: boolean;
+  struck?: boolean;
+  testID?: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      {...pressTag(track, disabled ? "greyed" : undefined)}
+      accessibilityRole={shape === "square" ? "checkbox" : "radio"}
+      accessibilityLabel={words}
+      accessibilityState={{ checked, disabled }}
+      testID={testID}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        disabled && styles.off,
+        pressed && styles.pressed,
+      ]}
     >
-      <ChoiceMark shape="round" checked={checked} />
-      <Text style={styles.words}>{children}</Text>
+      <ChoiceMark shape={shape} checked={checked} />
+      {lead}
+      {wordless ? null : (
+        <Text style={[styles.words, struck && styles.struck]}>{words}</Text>
+      )}
     </Pressable>
   );
 }

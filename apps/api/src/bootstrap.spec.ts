@@ -16,14 +16,13 @@ import {
   LARGE_JSON_BODY_PATHS,
   TRUST_PROXY_HOPS,
 } from './bootstrap';
-import { enqueueSanitizedLog } from './infrastructure/analytics/posthog-runtime';
 import { getRequestId } from './infrastructure/observability/request-als';
 import type { DeploymentEnvironment } from '#domain/utils/deployment-environment';
 import { CORS_ALLOWED_ORIGINS } from './interface/http/cors.options';
 import { createProxyChainTripwire } from './interface/middleware/proxy-chain-tripwire.middleware';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('./infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 
@@ -125,7 +124,7 @@ async function createConfiguredEchoApp(
   }).compile();
   const app = moduleRef.createNestApplication();
   configureApp(app, environment);
-  await app.init();
+  await listenForTests(app);
   return app;
 }
 
@@ -682,74 +681,6 @@ describe('configureApp', () => {
         .expect(200);
 
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
-    });
-  });
-
-  describe('PostHog log records are emitted inside their request (#2374)', () => {
-    // The runtime samples on the request id it reads from AsyncLocalStorage,
-    // so a request's records share one verdict only if the store is still
-    // bound when the interceptor and the filter emit them.
-    let boundIds: Array<string | undefined>;
-
-    beforeEach(() => {
-      boundIds = [];
-      jest.mocked(enqueueSanitizedLog).mockImplementation(() => {
-        boundIds.push(getRequestId());
-      });
-    });
-
-    afterEach(() => {
-      jest.mocked(enqueueSanitizedLog).mockReset();
-    });
-
-    it.each([
-      ['a matched route, via the interceptor', '/v1/echo', 200],
-      ['an unmatched route, via the filter', '/v1/no-such-route', 404],
-    ])('binds the request id for %s', async (_label, path, status) => {
-      await request(app.getHttpServer())
-        .get(path)
-        .set('x-request-id', 'req-sampled-together')
-        .expect(status);
-
-      expect(boundIds).toEqual(['req-sampled-together']);
-    });
-  });
-
-  describe('unmatched 4xx reach PostHog Logs (#2078)', () => {
-    beforeEach(() => {
-      jest.mocked(enqueueSanitizedLog).mockClear();
-    });
-
-    it('emits a sanitized request log for GET /v1/ws8-synthetic-no-content', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/v1/ws8-synthetic-no-content?email=member@example.com')
-        .set('x-request-id', 'req-ws8-unmatched')
-        .expect(404);
-
-      expect(res.body).toMatchObject({
-        statusCode: 404,
-        requestId: 'req-ws8-unmatched',
-      });
-
-      const requestLogs = jest
-        .mocked(enqueueSanitizedLog)
-        .mock.calls.filter(
-          (call) => (call[0] as { body?: string }).body === 'request',
-        );
-      expect(requestLogs).toHaveLength(1);
-      const [record] = requestLogs[0] as [
-        { attributes: Record<string, unknown> },
-      ];
-      expect(record.attributes).toMatchObject({
-        request_id: 'req-ws8-unmatched',
-        method: 'GET',
-        path: '/v1/ws8-synthetic-no-content',
-        status_code: 404,
-        status_class: '4xx',
-      });
-      const serialized = JSON.stringify(requestLogs);
-      expect(serialized).not.toContain('member@example.com');
-      expect(serialized).not.toContain('Cannot GET');
     });
   });
 });

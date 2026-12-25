@@ -12,7 +12,6 @@ import { createHmac } from 'node:crypto';
 import {
   CustomThrottlerGuard,
   JWKS_REFRESH_INTERVAL_MS,
-  READ_THROTTLE_METHODS,
   THROTTLED_MESSAGE,
   UNVERIFIED_BEARER_LIMIT,
   UNVERIFIED_BEARER_THROTTLER,
@@ -24,6 +23,7 @@ import {
   AuthRejectedException,
   INVALID_TOKEN_MESSAGE,
 } from './auth-rejected.exception';
+import { READ_METHODS } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { WebhookController } from '../controllers/webhook.controller';
 import { ReportController } from '../controllers/report.controller';
@@ -33,6 +33,10 @@ import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
 import { ActController } from '../controllers/act.controller';
 import { ChatHintController } from '../controllers/chat-hint.controller';
+import {
+  ChapterAffiliationController,
+  CouncilChaptersController,
+} from '../controllers/affiliation.controller';
 import { CouncilCheckInController } from '../controllers/council-event.controller';
 import { EventController } from '../controllers/event.controller';
 import { AskController } from '../controllers/ask.controller';
@@ -1203,7 +1207,7 @@ describe('CustomThrottlerGuard', () => {
      * produce, and the test would still pass.
      */
     const bucketFor = (method: string): 'read' | 'write' =>
-      READ_THROTTLE_METHODS.has(method) ? 'read' : 'write';
+      READ_METHODS.has(method) ? 'read' : 'write';
 
     const route = (
       r: string,
@@ -1267,6 +1271,27 @@ describe('CustomThrottlerGuard', () => {
         CouncilCheckInController,
         CouncilCheckInController.prototype.typed,
         600,
+      ),
+      route(
+        'POST /council/chapters',
+        CouncilChaptersController,
+        CouncilChaptersController.prototype.invite,
+        60,
+        60 * 60_000,
+      ),
+      route(
+        'POST /council/chapters/invites',
+        CouncilChaptersController,
+        CouncilChaptersController.prototype.inviteByEmail,
+        60,
+        60 * 60_000,
+      ),
+      route(
+        'POST /chapter/affiliations/councils',
+        ChapterAffiliationController,
+        ChapterAffiliationController.prototype.requestCouncil,
+        10,
+        60 * 60_000,
       ),
       route('POST /events', EventController, EV.create, 10),
       route('PATCH /events/:id', EventController, EV.update, 10),

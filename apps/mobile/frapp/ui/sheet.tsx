@@ -131,6 +131,12 @@ type SheetProps = {
    */
   changed?: boolean;
   /**
+   * Set while what the form holds is being sent and it can't be left: Cancel
+   * is greyed, and every other way out does nothing until that finishes, as
+   * web's `Dialog`'s.
+   */
+  busy?: boolean;
+  /**
    * Pass false on a form that words its own way out beside its commit
    * ("Not now", "Keep it open"): a Cancel as well would be a second way of
    * saying no, and where the first one saves an answer, a different one.
@@ -197,6 +203,7 @@ export function Sheet({
   scrolls = true,
   edge = "inset",
   changed,
+  busy = false,
   cancel = true,
   onStepBack,
   commit,
@@ -211,11 +218,13 @@ export function Sheet({
   // How the member closed it, for the record of its closing (#8313). A
   // close its owner makes (a commit, a pick) stays "app".
   const { closeHowRef, markClose } = useSheetCloseHow();
-  const closeBy = (way: SheetCloseHow) =>
+  const closeBy = (way: SheetCloseHow) => {
+    if (busy) return;
     guard.attempt(() => {
       markClose(way);
       onClose();
     });
+  };
   const close = () => closeBy("back");
   const closeByDrag = () => closeBy("drag");
   const { reduceMotion } = useUi();
@@ -300,6 +309,7 @@ export function Sheet({
       />
       <Layer
         onBack={onStepBack ?? close}
+        onGone={onClose}
         onOutside={() => closeBy("outside")}
         sharp={height === "short"}
       >
@@ -387,6 +397,7 @@ export function Sheet({
                         <LinkButton
                           label={CONTROL_WORDS.cancel}
                           track="Cancel sheet"
+                          disabled={busy}
                           onPress={() => closeBy("cancel")}
                         />
                       ) : null

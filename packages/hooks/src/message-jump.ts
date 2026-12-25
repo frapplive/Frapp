@@ -27,7 +27,7 @@ export type JumpNotice = {
 };
 
 /** The words for a jump's move, or `null` where there is nothing to say. */
-export function jumpNotice(move: JumpMove | null): JumpNotice | null {
+function jumpNotice(move: JumpMove | null): JumpNotice | null {
   if (!move) return null;
   switch (move.kind) {
     case "wait":
@@ -78,6 +78,12 @@ export function useMessageJump(input: {
   /** The messages the timeline draws a row for. */
   drawnIds: ReadonlySet<string>;
   isLoading: boolean;
+  /**
+   * The newest page is being read, on its first try. A target that isn't
+   * loaded may be on it, so the read for what is newer waits for it rather
+   * than go out beside it, though not through that read's retries.
+   */
+  isReadingNewest: boolean;
   loadError: boolean;
   hasOlder: boolean;
   isLoadingOlder: boolean;
@@ -95,6 +101,8 @@ export function useMessageJump(input: {
    * opens, so the "New" line isn't scrolled to over it.
    */
   active: boolean;
+  /** The message that jump is for: null once it is given up, or over. */
+  sought: string | null;
   /**
    * The message a jump has reached, for as long as it stays lit: the
    * timeline scrolls to it once per `key`, and lights its row.
@@ -139,7 +147,7 @@ export function useMessageJump(input: {
   const id = jump?.id ?? null;
   const pages = jump?.seek.pages ?? 0;
   const caughtUp = jump?.seek.caughtUp ?? false;
-  const { isLoadingOlder } = input;
+  const { isLoadingOlder, isReadingNewest } = input;
 
   // One read at a time per jump: the forward read, then one older page
   // after another. `pages` and `caughtUp` are what a read hands back, so
@@ -152,7 +160,8 @@ export function useMessageJump(input: {
     if (key === null || (kind !== "forward" && kind !== "older")) return;
     if (reads.current.key !== key) reads.current = { key, reading: false };
     const mine = reads.current;
-    if (mine.reading || (kind === "older" && isLoadingOlder)) return;
+    if (mine.reading || (kind === "older" ? isLoadingOlder : isReadingNewest))
+      return;
     mine.reading = true;
     const settle = (result: unknown) => {
       mine.reading = false;
@@ -175,7 +184,16 @@ export function useMessageJump(input: {
     void (kind === "forward" ? loadNewer() : loadOlder()).then(settle, () =>
       settle(null),
     );
-  }, [key, kind, pages, caughtUp, isLoadingOlder, loadNewer, loadOlder]);
+  }, [
+    key,
+    kind,
+    pages,
+    caughtUp,
+    isLoadingOlder,
+    isReadingNewest,
+    loadNewer,
+    loadOlder,
+  ]);
 
   // Reached: the timeline scrolls to the row and lights it
   // (`Timeline`'s `landing`), and after a moment the jump is over.
@@ -224,6 +242,7 @@ export function useMessageJump(input: {
     notice: jumpNotice(move),
     dismiss,
     active: jump !== null,
+    sought: id,
     landing,
   };
 }

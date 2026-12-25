@@ -6,11 +6,15 @@ import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { minutesArrivalRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
+  CARD_CHANNEL_PATH,
   PLACE_PATHS,
+  SCHOOL_AND_COUNCIL_PATH,
+  SHELL_PATHS,
   TABS,
   bidVotePath,
   calendarPostingPath,
   channelPath,
+  directoryPath,
   eventPath,
   memberPath,
   profilePath,
@@ -59,6 +63,10 @@ export function notificationPath(
         : null;
     case "reports":
       return REPORT_QUEUE_PATH;
+    case "school-and-council":
+      return SCHOOL_AND_COUNCIL_PATH;
+    case "council-chapters":
+      return SHELL_PATHS.councilChapters;
     case "suggestion":
       return suggestionScreenPath(opens.suggestionId);
     case "event":
@@ -77,17 +85,71 @@ export function notificationPath(
       return CALENDAR_TASKS_PATH;
     case "member":
       return memberPath(opens.userId);
+    case "invited":
+      return directoryPath("invited");
     case "profile":
       return profilePath(opens.door);
     case "service-review":
       return serviceReviewPath();
     case "billing":
       return settingsPageRoute({ id: "billing" });
+    case "card-channel":
+      return CARD_CHANNEL_PATH;
     case "bid-vote":
       return bidVotePath(opens.voteId);
     case "prospect":
       return prospectPath(opens.candidateId);
     case "place":
       return PLACE_PATH[opens.place];
+  }
+}
+
+/**
+ * The screens that are what a notification opens, each with those under it
+ * (`moveScreenFor`'s names). Named by what the thing is and not read off
+ * {@link notificationPath}: a path that leads elsewhere is what the recorder is
+ * there to tell.
+ */
+export function screensOf(opens: NotificationDestination): readonly string[] {
+  switch (opens.to) {
+    case "chat":
+      return ["channel", "thread"];
+    case "reports":
+      return ["settings-page/chapter-chat"];
+    case "school-and-council":
+      return ["settings-page/chapter-profile"];
+    case "service-review":
+      return ["settings-page/points-and-hours"];
+    case "billing":
+      return ["settings-page/billing"];
+    case "card-channel":
+      return ["settings-page/recruitment"];
+    case "council-chapters":
+      return ["council-chapters"];
+    case "suggestion":
+      return ["suggestion"];
+    case "event":
+      return ["event"];
+    case "task":
+      return ["task"];
+    case "posting":
+      return ["calendar/posting", "posting"];
+    case "minutes":
+      // Their event's screen, their own, or a draft's editor.
+      return ["event", "meeting", "minutes"];
+    case "tasks":
+      return ["calendar/view"];
+    case "member":
+      return ["directory/member"];
+    case "invited":
+      return ["directory/list"];
+    case "profile":
+      return ["profile/open"];
+    case "bid-vote":
+      return ["bid-vote"];
+    case "prospect":
+      return ["prospect"];
+    case "place":
+      return [opens.place];
   }
 }

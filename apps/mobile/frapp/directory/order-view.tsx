@@ -29,6 +29,7 @@ import {
   memberCountLabel,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { useRefuseOffline } from "../settings/members-parts";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -93,6 +94,7 @@ export function OrderEditor({ dir }: { dir: Directory }) {
   const create = useCreatePledgeClass();
   const faces = useMemberDisplayNames();
   const { isOffline } = useConnection();
+  const refuseOffline = useRefuseOffline();
   const [pending, setPending] = useState<Line[] | null>(null);
   const [renaming, setRenaming] = useState<PledgeClass | null>(null);
   const [deleting, setDeleting] = useState<PledgeClass | null>(null);
@@ -140,11 +142,6 @@ export function OrderEditor({ dir }: { dir: Directory }) {
     return out;
   }, [classes, dir.classSections]);
   const lines = pending ?? drawn;
-
-  const refuseOffline = () => {
-    if (isOffline) errorToast({ line: MEMBERS_PAGE_WORDS.offline });
-    return isOffline;
-  };
 
   const moveClass = (entry: PledgeClass, to: number) => {
     const from = classes.findIndex((each) => each.id === entry.id);
@@ -438,15 +435,12 @@ function DeleteClassDialog({
   onClose: () => void;
 }) {
   const del = useDeletePledgeClass();
-  const { isOffline } = useConnection();
+  const refuseOffline = useRefuseOffline();
   const words = deletePledgeClassConfirm(entry?.name ?? "", count);
   const confirm = () => {
     if (!entry) return;
     onClose();
-    if (isOffline) {
-      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
-      return;
-    }
+    if (refuseOffline()) return;
     del.mutateAsync(entry.id).catch((error: unknown) =>
       errorToast({
         line: failureLine(error, MEMBERS_PAGE_WORDS.deleteFailed(entry.name)),
@@ -496,7 +490,7 @@ export function AddClassDialog({
   onAdded: () => void;
 }) {
   const create = useCreatePledgeClass();
-  const { isOffline } = useConnection();
+  const refuseOffline = useRefuseOffline();
   const [typed, setTyped] = useState("");
   const close = () => {
     setTyped("");
@@ -506,10 +500,7 @@ export function AddClassDialog({
     const name = typed.trim();
     if (!name) return;
     close();
-    if (isOffline) {
-      errorToast({ line: MEMBERS_PAGE_WORDS.offline });
-      return;
-    }
+    if (refuseOffline()) return;
     create
       .mutateAsync(name)
       .then(onAdded)

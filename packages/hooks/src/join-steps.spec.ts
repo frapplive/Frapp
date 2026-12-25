@@ -1,90 +1,18 @@
 import { dayDividerLabel } from "@repo/chat-core/grouping";
 import { describe, expect, it } from "vitest";
 import {
-  askForLinkHref,
-  finishesOnboarding,
   isNameOnlyVisit,
-  joinFirstName,
-  joinStepsFor,
   movedInArrivals,
-  nextJoinStep,
   placeMovedIn,
   arrivalDays,
 } from "./join-steps";
 
-describe("joinStepsFor", () => {
-  it("asks about notifications on the phone only", () => {
-    expect(joinStepsFor({ platform: "phone", frontDoorPending: true })).toEqual(
-      ["invite", "your-room", "notifications", "front-door", "chapter"],
-    );
-    expect(joinStepsFor({ platform: "web", frontDoorPending: true })).toEqual([
-      "invite",
-      "your-room",
-      "front-door",
-      "chapter",
-    ]);
-  });
-
-  it("skips the front door once it has been walked through", () => {
-    const steps = joinStepsFor({ platform: "web", frontDoorPending: false });
-    expect(steps).not.toContain("front-door");
-    expect(nextJoinStep(steps, "your-room")).toBe("chapter");
-  });
-});
-
 describe("a name-only visit (#8209)", () => {
-  it("is Your room alone, and finishes nothing", () => {
-    const steps = joinStepsFor({
-      platform: "phone",
-      frontDoorPending: true,
-      nameOnly: true,
-    });
-    expect(steps).toEqual(["your-room", "chapter"]);
-    expect(finishesOnboarding(steps, "your-room")).toBe(false);
-  });
-
   it("is read from `/welcome?only=name`", () => {
     expect(isNameOnlyVisit("name")).toBe(true);
     expect(isNameOnlyVisit(["name"])).toBe(true);
     expect(isNameOnlyVisit(null)).toBe(false);
     expect(isNameOnlyVisit("all")).toBe(false);
-  });
-});
-
-describe("finishesOnboarding", () => {
-  it("finishes on the last question: Notifications on the phone, Your room on the web", () => {
-    const phone = joinStepsFor({ platform: "phone", frontDoorPending: true });
-    expect(finishesOnboarding(phone, "your-room")).toBe(false);
-    expect(finishesOnboarding(phone, "notifications")).toBe(true);
-    expect(finishesOnboarding(phone, "front-door")).toBe(false);
-    const web = joinStepsFor({ platform: "web", frontDoorPending: true });
-    expect(finishesOnboarding(web, "your-room")).toBe(true);
-    expect(finishesOnboarding(web, "invite")).toBe(false);
-  });
-});
-
-describe("nextJoinStep", () => {
-  it("walks in order and lands in the chapter", () => {
-    const steps = joinStepsFor({ platform: "phone", frontDoorPending: true });
-    expect(nextJoinStep(steps, "invite")).toBe("your-room");
-    expect(nextJoinStep(steps, "notifications")).toBe("front-door");
-    expect(nextJoinStep(steps, "chapter")).toBe("chapter");
-  });
-});
-
-describe("joinFirstName", () => {
-  it("takes the first word, or nothing", () => {
-    expect(joinFirstName("Jordan Reyes")).toBe("Jordan");
-    expect(joinFirstName("  ")).toBeNull();
-    expect(joinFirstName(null)).toBeNull();
-  });
-});
-
-describe("askForLinkHref", () => {
-  it("opens Messages with the ask typed", () => {
-    expect(askForLinkHref("Can you send me a new Northfield link?")).toBe(
-      "sms:?&body=Can%20you%20send%20me%20a%20new%20Northfield%20link%3F",
-    );
   });
 });
 

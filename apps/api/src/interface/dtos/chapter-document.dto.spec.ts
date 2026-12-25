@@ -1,7 +1,9 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import {
+  ConfirmDocumentUploadsDto,
   MoveDocumentsDto,
+  RequestDocumentUploadUrlsDto,
   SetDocumentAccessDto,
   UpdateDocumentDto,
 } from './chapter-document.dto';
@@ -40,6 +42,20 @@ describe('UpdateDocumentDto', () => {
       errorsFor(SetDocumentAccessDto, { who_can_see: [`user:${id}`] }),
     ).toEqual(['who_can_see']);
   });
+});
+
+describe('a batch of uploads', () => {
+  it.each([
+    ['links', RequestDocumentUploadUrlsDto, 'files'],
+    ['filings', ConfirmDocumentUploadsDto, 'documents'],
+  ] as const)(
+    'refuses a list where one of the %s should be (#8541)',
+    (_, dto, key) => {
+      expect(errorsFor(dto as new () => object, { [key]: [[]] })).toEqual([
+        key,
+      ]);
+    },
+  );
 });
 
 describe('MoveDocumentsDto', () => {

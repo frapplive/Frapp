@@ -161,6 +161,19 @@ export const UI_EVENTS = {
    */
   "contact-email": ["action", "ok"],
   /**
+   * A school email being proved: `action` is `send` or `confirm` for its code,
+   * or `sign-in` when the address they signed in with proved it. Never the
+   * address.
+   */
+  "school-email": ["action", "ok"],
+  /**
+   * A step on a chapter's link to a council (#8916), by whose space took it
+   * (`side`): `action` is `ask`, `invite`, `invite-email` or `cancel-email` for
+   * a chapter that isn't on Frapp yet (#9071), or the status it moved to
+   * (`accepted`, `declined`, `suspended`, `ended`), and `ok` whether it saved.
+   */
+  "council-link": ["side", "action", "ok"],
+  /**
    * A request to Frapp's API failed. `route` is its pattern as the contract
    * writes it, less `/v1/` (`channels/{id}`), `status` the answer's status, or
    * `none` when no answer came (offline, timed out, cut off), and `code`
@@ -178,12 +191,20 @@ export const UI_EVENTS = {
   "photos-picked": ["box", "source", "outcome", "count", "ms"],
   /**
    * One file didn't upload, whatever the reason (#8706); an upload its member
-   * stopped is not one. `kind` is `network` (no answer came), `refused` (the
+   * stopped is not one. On the phone it is also a picker or camera that threw,
+   * once however many files were chosen, and a photo that couldn't be
+   * re-encoded (#9010). `kind` is `network` (no answer came), `refused` (the
    * API or the storage bucket said no) or `error` (anything else, a crash in
    * our own code included); `status` is the answer's, or `none`; `code` is the
-   * API's error code, or the error's name.
+   * API's error code, the phone module's (`ERR_…`), or the error's name.
    */
   "upload-failed": ["kind", "status", "code"],
+  /**
+   * A search answered before it had looked everywhere (#8591). `sources` is
+   * what ran out of time, comma-joined: `messages`, `members`, `events`,
+   * `backwork`. Never what was searched for.
+   */
+  "search-cut-short": ["sources"],
   /**
    * A link to the web app opened the phone app instead (#6050). `page` is the
    * page's name in code (`suggestions`, `other` for one the app doesn't
@@ -222,11 +243,3 @@ export function pickUiEventProperties(
   }
   return picked;
 }
-
-/** A failed API call, as the shared client reports it (`onFailedRequest`). */
-export type FailedRequestReport = {
-  route: string;
-  method: string;
-  status: number | null;
-  code: string | null;
-};

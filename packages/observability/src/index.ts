@@ -22,6 +22,25 @@
  */
 
 export {
+  cleanFacts,
+  isCode,
+  isWord,
+  ROWS_PER_POST,
+  SLOW_READ_MS,
+  trustedWord,
+  UNRECORDED_ROUTES,
+} from "./row";
+export type { ClientRow, Facts, RecordFact, Row } from "./row";
+export { clientRow, updateOf, visitOf } from "./client-row";
+export {
+  isQuietEvent,
+  isQuietRequest,
+  isQuietRow,
+  QUIET_ROUTES,
+  QUIET_VISIT,
+} from "./quiet-features";
+
+export {
   createSentryScrubber,
   NO_PSEUDONYMS,
   stripAuthority,
@@ -32,9 +51,7 @@ export type { ScrubbableEvent, SentryPseudonymizer } from "./sentry-scrubbing";
 
 export {
   DEFAULT_TRACES_SAMPLE_RATE,
-  parseSampleRate,
   parseTracesSampleRate,
-  formatSampleRateWarning,
 } from "./sample-rate";
 
 export {
@@ -62,7 +79,6 @@ export {
   SENTRY_ERROR_CORRELATED_EVENT,
   SENTRY_ERROR_CORRELATED_PROPERTY_KEYS,
   pickSentryErrorCorrelatedProperties,
-  DEFAULT_POSTHOG_LOGS_SAMPLE_RATE,
 } from "./policy";
 
 export {
@@ -117,6 +133,15 @@ export type {
   StallRecord,
   StallWatch,
 } from "./move-timer";
+
+export {
+  NOTIFICATION_OPEN_SPAN_OP,
+  notificationOpenSpanAttributes,
+} from "./notification-open";
+export type {
+  NotificationOpenOutcome,
+  NotificationOpenRecord,
+} from "./notification-open";
 
 export {
   AUTOCAPTURE_ELEMENT_KEYS,

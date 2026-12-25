@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { PHOTOS_COPY } from "@repo/validation";
 import { AlbumScreen } from "@/frapp/photos/album-screen";
+import { GoneScreen } from "@/frapp/shell/gone-screen";
 import { ALBUM_ADD_PARAM, ALBUM_PARAM } from "@/frapp/shell/places";
-import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -15,7 +15,7 @@ export default function NewFrappPhotoAlbum() {
     [ALBUM_ADD_PARAM]?: string | string[];
   }>();
   const albumId = firstParam(params[ALBUM_PARAM]);
-  if (!albumId) return <EmptyLine line={PHOTOS_COPY.albumGone} />;
+  if (!albumId) return <GoneScreen line={PHOTOS_COPY.albumGone} />;
   return (
     <AlbumScreen
       key={albumId}

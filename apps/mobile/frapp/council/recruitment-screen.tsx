@@ -18,6 +18,7 @@ import {
   councilRecruitmentChapterPath,
   SHELL_PATHS,
 } from "../shell/places";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
@@ -174,6 +175,7 @@ export function CouncilRecruitmentScreen() {
         <Header
           lead="back"
           title={WORDS.title}
+          titleBelow
           views={
             page.allowed ? (
               <ViewSwitch
@@ -205,6 +207,7 @@ export function CouncilRecruitmentScreen() {
     >
       <CouncilNotice />
       <View style={styles.body}>
+        <ReadOnlyRow />
         {data ? (
           <Text style={[styles.standing, styles.inset]}>
             {season

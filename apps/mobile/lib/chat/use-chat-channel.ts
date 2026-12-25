@@ -126,6 +126,7 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
+import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   sendComposerCard,
   type ComposerCard,
@@ -161,7 +162,6 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
-import { takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
 
 // A message cache some writer left out of order is drawn sorted and reported
@@ -180,7 +180,7 @@ import {
 } from "./use-staged-photos";
 export type { StagedPhoto };
 
-export interface SendOptions {
+interface SendOptions {
   /**
    * The message this one replies to: the one the member answered, a reply
    * included (#8205).
@@ -210,6 +210,14 @@ export interface SendOptions {
   keepDraft?: boolean;
   /** Told once the outbox holds the message (`sendMessage`'s). */
   onQueued?: () => void;
+  /** The id the message goes by here, for a caller that looks for it. */
+  clientMessageId?: string;
+  /**
+   * Told when the outbox refused a composer's message, whose row is off the
+   * list again. The answer doesn't say so: it is the composer's, and `true`
+   * too where the next message was already started.
+   */
+  onRefused?: () => void;
 }
 
 /**
@@ -254,6 +262,8 @@ export interface UseChatChannelResult {
   reload: () => void;
   /** A read of the newest page is in flight (the first, or a `reload`). */
   isReloading: boolean;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -289,10 +299,12 @@ export interface UseChatChannelResult {
    * are this hook's existing jobs. A photo staged in #general riding the next
    * message in #dues is the bug that shape prevents.
    *
-   * Resolves `true` once the message is in the outbox, `false` when nothing
-   * was queued (an empty body, an earlier send still in flight, no runtime, or an
-   * outbox that refused the row), so a caller holding state for this send (a
-   * staged reply) can keep it. Never rejects, except with `keepDraft`
+   * Resolves `false` when the composer still holds the message (an empty
+   * body, an earlier send still in flight, no runtime, or an outbox that
+   * refused the row), so a caller holding state for this send (a staged
+   * reply) can keep it. Resolves `true` once the message is out of the
+   * composer: in the outbox, or refused and discarded because the next one
+   * was already started (#9020). Never rejects, except with `keepDraft`
    * (words written elsewhere), which has no draft to restore into.
    *
    * Photos hold the send until every one is in (#8179): one still going up
@@ -340,7 +352,7 @@ export interface UseChatChannelResult {
    */
   sendGif: (
     gif: OutgoingGif,
-    opts?: { replyToId?: string | null },
+    opts?: { replyToId?: string | null; clientMessageId?: string },
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   /**
    * The card waiting in the composer (#8187), sent with the words typed
@@ -350,6 +362,8 @@ export interface UseChatChannelResult {
   sendCard: (
     card: ComposerCard,
     note: CardNote | null,
+    /** A GIF's, as `send`'s: any other card is the server's message. */
+    clientMessageId?: string,
   ) => ReturnType<typeof sendComposerCard>;
   /**
    * The + sheet's New task form (#3865): chat-core's `postTask` into this
@@ -567,20 +581,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     // for the whole cold read (3 s on prod that evening, the read queued
     // behind the resume burst). Kept, the rows paint at once and the
     // realtime join's backfill reads what arrived since (`mergeSincePage`).
-    // Chat home reads ahead into this same key with the same life
-    // (`prefetch-channel.ts`, #3699).
+    // A tapped notification starts this read, with the same life, before the
+    // screen is up, and this query joins it (`tapped-chat.ts`, #8982).
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const read = chatRealtime.beginNewestRead(channelId);
-      try {
-        const newest = await pager.readNewest(channelId);
-        read.complete(newestConfirmed(newest)?.id ?? null);
-        return newest;
-      } catch (error) {
-        read.fail();
-        throw error;
-      }
+      return trackNewestRead(channelId, () => pager.readNewest(channelId));
     },
   });
 
@@ -589,15 +595,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     void refetch();
   }, [refetch]);
 
-  // A page chat home read ahead (#3699) paints at once, then is read again
-  // here behind the rows already shown: nothing kept it current while no
-  // thread had the channel open, and this read, through the pager, is the one
-  // that records where a short channel's history starts.
-  const hasData = query.data !== undefined;
-  useEffect(() => {
-    if (channelId && hasData && takeReadAhead(channelId)) void refetch();
-  }, [channelId, hasData, refetch]);
-  // The same for a copy kept from an earlier visit, once it is old.
+  // A copy kept from an earlier visit paints at once, and once it is old is
+  // read again here behind the rows already shown.
   const isCatchingUp = useKeptChannel(channelId, query);
 
   // Older history (#2772), one page per call, merged into the same cache the
@@ -1128,7 +1127,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       ) {
         return false;
       }
-      const clientMessageId = randomClientId();
+      const clientMessageId = options?.clientMessageId ?? randomClientId();
       rememberLocalPhotos(
         clientMessageId,
         staged.map((photo) => ({
@@ -1147,7 +1146,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         channelId,
         revision: composerRevisionRef.current,
       };
-      let queued = false;
+      let gone = true;
       const forChannelId = channelId;
       const generation = ++sendGenerationRef.current;
       newestSendRef.current.set(channelId, generation);
@@ -1181,7 +1180,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         });
         // A send confirmed live may have a hint for its sender (#6299).
         if (result.sent) void askChatHint(apiClient, result.sent);
-        queued = true;
         // Only when the composer is still empty. A member who started the
         // next message while this POST was out has text on screen and a
         // debounced save writing it; clearing here would delete that save, so
@@ -1197,6 +1195,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // go anywhere — but only onto the channel this send was actually for;
         // see the generation/channel guard above.
         forgetLocalPhotos(clientMessageId);
+        options?.onRefused?.();
         if (currentChannelIdRef.current === forChannelId) {
           if (
             latestDraftRef.current.trim() ||
@@ -1224,13 +1223,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             putBackPhotos(staged);
+            gone = false;
             setSendError(errorCopy(error, "Couldn't queue that message"));
           }
         }
       } finally {
         sendsOutRef.current -= 1;
       }
-      return queued;
+      return gone;
     },
     [
       alreadySent,
@@ -1282,7 +1282,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   );
 
   const sendCard = useCallback(
-    (card: ComposerCard, note: CardNote | null) => {
+    (card: ComposerCard, note: CardNote | null, clientMessageId?: string) => {
       if (!channelId || !ctx) {
         return Promise.resolve({
           ok: false as const,
@@ -1302,6 +1302,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               gif,
               keepDraft: true,
               mentionPicks: note?.mentionPicks ?? null,
+              clientMessageId,
             }),
           ),
       );
@@ -1312,7 +1313,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const sendGif = useCallback(
     async (
       gif: OutgoingGif,
-      opts?: { replyToId?: string | null },
+      opts?: { replyToId?: string | null; clientMessageId?: string },
     ): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
       try {
@@ -1322,6 +1323,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           gif,
           replyToId: opts?.replyToId ?? null,
           keepDraft: true,
+          clientMessageId: opts?.clientMessageId,
         });
         return { ok: true };
       } catch (error) {
@@ -1594,6 +1596,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     loadError: query.error ?? null,
     reload,
     isReloading: query.isFetching,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

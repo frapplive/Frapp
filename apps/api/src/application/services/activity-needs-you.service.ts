@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   can,
+  COUNCIL_JOBS,
   isModuleEnabled,
   NEEDS_YOU_BILLING_KINDS,
   type NeedsYouBillingKind,
@@ -8,6 +9,8 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import type { IAffiliationRepository } from '#domain/repositories/affiliation.repository.interface';
+import { COUNCIL_OFFICER_REPOSITORY } from '#domain/repositories/council-officer.repository.interface';
+import type { ICouncilOfficerRepository } from '#domain/repositories/council-officer.repository.interface';
 import { ACTIVITY_ITEM_READ_REPOSITORY } from '#domain/repositories/activity-item-read.repository.interface';
 import type { IActivityItemReadRepository } from '#domain/repositories/activity-item-read.repository.interface';
 import type { ActivityItemKind } from '#domain/entities/activity-item-read.entity';
@@ -31,8 +34,12 @@ import {
 } from './activity-chat-cards';
 import type { ActivityCard } from './activity-chat-cards';
 import { itemKey, snoozesAt } from './activity-snoozes';
-import { openCouncilInvites } from './council-invites';
-import type { CouncilInvite } from './council-invites';
+import { CouncilAskService } from './affiliation/council-ask.service';
+import type {
+  CouncilInvite,
+  CouncilRequest,
+} from './affiliation/council-ask.service';
+import { councilsOfChapter } from './affiliation/joined-councils';
 import { ChatBlockService } from './chat-block.service';
 import { ChatChannelListService } from './chat-channel-list.service';
 import {
@@ -76,9 +83,18 @@ export interface NeedsYouBilling {
   on: string;
 }
 
+/** The jobs an officer hasn't matched to a role of the chapter's (#8921). */
+export interface NeedsYouCouncilJobs {
+  council_name: string;
+  left: number;
+}
+
 export interface NeedsYou {
   asks: NeedsYouAsk[];
   council_invites: CouncilInvite[];
+  council_jobs: NeedsYouCouncilJobs | null;
+  /** Chapters asking to join, in a council's own Needs you (#8916). */
+  council_requests: CouncilRequest[];
   reminders: ActivityReminder[];
   /** The running vote on bids (#7674) while names in it wait on them, else null. */
   bid_vote: RushBidVoteWaiting | null;
@@ -87,10 +103,11 @@ export interface NeedsYou {
 
 /**
  * What waits on the caller in chat (#8301, `spec/behavior/activity.md` § Needs
- * you): the cards they haven't answered, the council invites they can answer
- * for the chapter, the vote on bids they haven't finished, what the chapter's
- * plan needs from its officers and the reminders they set. Their tasks are not
- * here; both apps already hold those.
+ * you): the cards they haven't answered, the council invites (or, in a
+ * council, the requests to join) they can answer, the jobs their council
+ * looks for that no role is matched to yet, the vote on bids they haven't
+ * finished, what the chapter's plan needs from its officers and the reminders
+ * they set. Their tasks are not here; both apps already hold those.
  *
  * Its own small read, so the first screen of the app doesn't read the whole
  * Activity page. Which card waits on whom is Activity's own rule
@@ -110,12 +127,15 @@ export class ActivityNeedsYouService {
     @Inject(ACTIVITY_ITEM_READ_REPOSITORY)
     private readonly readRepo: IActivityItemReadRepository,
     private readonly reminderService: ChatReminderService,
-    @Inject(AFFILIATION_REPOSITORY)
-    private readonly affiliations: IAffiliationRepository,
-    private readonly rbac: RbacService,
+    private readonly councilAsks: CouncilAskService,
     private readonly bidVotes: RushBidVoteService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapters: IChapterRepository,
+    @Inject(AFFILIATION_REPOSITORY)
+    private readonly affiliations: IAffiliationRepository,
+    @Inject(COUNCIL_OFFICER_REPOSITORY)
+    private readonly councilOfficers: ICouncilOfficerRepository,
+    private readonly rbac: RbacService,
   ) {}
 
   async getNeedsYou(
@@ -124,25 +144,34 @@ export class ActivityNeedsYouService {
     enabledModules: EnabledModules,
     now: Date,
   ): Promise<NeedsYou> {
-    const [channels, blockedUserIds, cards, member, invites, bidVote, billing] =
-      await Promise.all([
-        this.chatChannelLists.getChannels(chapterId, userId),
-        this.chatBlocks.listBlockedUserIds(chapterId, userId),
-        this.messageRepo.readActivityCards(chapterId, userId, {
-          limit: CARD_SCAN_LIMIT,
-          polls: isModuleEnabled(enabledModules, 'polls'),
-          cards: true,
-        }),
-        this.readRepo.readMember(chapterId, userId, {
-          now: now.toISOString(),
-          // Only the snoozes that still hold matter here.
-          snoozesEndedAfter: now.toISOString(),
-          reminderLimit: REMINDER_LIST_LIMIT,
-        }),
-        this.councilInvites(chapterId, userId),
-        this.bidVote(chapterId, userId, enabledModules),
-        this.billing(chapterId, userId, now),
-      ]);
+    const [
+      channels,
+      blockedUserIds,
+      cards,
+      member,
+      councils,
+      councilJobs,
+      bidVote,
+      billing,
+    ] = await Promise.all([
+      this.chatChannelLists.getChannels(chapterId, userId),
+      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+      this.messageRepo.readActivityCards(chapterId, userId, {
+        limit: CARD_SCAN_LIMIT,
+        polls: isModuleEnabled(enabledModules, 'polls'),
+        cards: true,
+      }),
+      this.readRepo.readMember(chapterId, userId, {
+        now: now.toISOString(),
+        // Only the snoozes that still hold matter here.
+        snoozesEndedAfter: now.toISOString(),
+        reminderLimit: REMINDER_LIST_LIMIT,
+      }),
+      this.councilAsks.waitingOn(chapterId, userId),
+      this.councilJobs(chapterId, userId),
+      this.bidVote(chapterId, userId, enabledModules),
+      this.billing(chapterId, userId, now),
+    ]);
     const reads = { channels, blockedUserIds };
     const hidden = snoozesAt(member.snoozes, now.getTime()).active;
     const threads = threadRootsOf(cards);
@@ -178,7 +207,9 @@ export class ActivityNeedsYouService {
 
     return {
       asks,
-      council_invites: invites,
+      council_invites: councils.invites,
+      council_jobs: councilJobs,
+      council_requests: councils.requests,
       reminders: await this.reminderService.listFor(
         member.reminders,
         now.getTime(),
@@ -190,29 +221,46 @@ export class ActivityNeedsYouService {
   }
 
   /**
-   * A council's invite is the chapter's to answer, so only whoever can
-   * answer it sees it (`chapter-config:manage`, the answering route's key).
-   * Permissions are read only when an invite waits: this read runs every two
-   * minutes for every member, and an invite is rare.
+   * Which of the chapter's roles do its council's jobs, for whoever can answer
+   * (`chapter-config:manage`, and `view` to open the page). Permissions are
+   * read only for a chapter in a council: this runs every two minutes for
+   * every member. Settings holds the same rows, so a failed read costs only
+   * this one.
    */
-  private async councilInvites(
+  private async councilJobs(
     chapterId: string,
     userId: string,
-  ): Promise<CouncilInvite[]> {
-    const invites = await openCouncilInvites(this.affiliations, chapterId);
-    if (!invites.length) return [];
-    const permissions = await this.rbac.getEffectivePermissions(
-      chapterId,
-      userId,
-    );
-    return can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions)
-      ? invites
-      : [];
+  ): Promise<NeedsYouCouncilJobs | null> {
+    try {
+      const [council] = await councilsOfChapter(this.affiliations, chapterId);
+      if (!council) return null;
+      const permissions = await this.rbac.getEffectivePermissions(
+        chapterId,
+        userId,
+      );
+      if (
+        !can(SystemPermissions.CHAPTER_CONFIG_MANAGE, permissions) ||
+        !can(SystemPermissions.CHAPTER_CONFIG_VIEW, permissions)
+      ) {
+        return null;
+      }
+      const rows = await this.councilOfficers.jobRoles(chapterId, COUNCIL_JOBS);
+      const left = rows.filter((row) => row.state === 'open').length;
+      return left > 0 ? { council_name: council.name, left } : null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'needs-you-council-jobs',
+        message: `Could not read chapter ${chapterId}'s council roles for Needs you`,
+        error,
+      });
+      return null;
+    }
   }
 
   /**
    * From the first reminder until somebody acts. Permissions are read only
-   * while one is due, as for a council's invite.
+   * while one is due: this read runs every two minutes for every member.
    */
   private async billing(
     chapterId: string,

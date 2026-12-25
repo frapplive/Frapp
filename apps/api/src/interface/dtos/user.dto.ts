@@ -29,7 +29,6 @@ import {
   GRADUATION_YEAR_MAX,
   GRADUATION_YEAR_MIN,
   isPhoneNumber,
-  LEGAL_ACCEPTANCE_LABEL,
   MAJOR_MAX_LENGTH,
   PHONE_INVALID_MESSAGE,
   PHONE_MAX_LENGTH,
@@ -146,7 +145,8 @@ export class LegalAcceptanceDto {
 
 export class AcceptLegalTermsDto {
   @ApiProperty({
-    description: `The user ticked "${LEGAL_ACCEPTANCE_LABEL}" Must be true. The timestamp and version are recorded server-side, never from this payload.`,
+    description:
+      'The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload.',
   })
   @IsStrictBoolean()
   @Equals(true, {

@@ -58,6 +58,8 @@ export function Group({
   const rows = Children.toArray(children);
   const bare = look === "bare";
   const inset = useOwnInset(size.screenInset);
+  // With no rows, the surface's two edges would show as a line of their own.
+  if (rows.length === 0) return null;
   return (
     <GroupLook.Provider value={look}>
       <View
@@ -116,7 +118,7 @@ export function GroupNote({
 }
 
 export type RowSize = "large" | "base" | "compact";
-export type RowEmphasis = "normal" | "unread" | "read";
+type RowEmphasis = "normal" | "unread" | "read";
 
 type RowProps = {
   /** A face, a symbol on a tile, a time. */

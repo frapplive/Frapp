@@ -27,7 +27,10 @@ import { dropAllStagedPhotos } from "./chat/staged-photos";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
 import { rolePreviewStore, useRolePreview } from "./role-preview-store";
 import { getSupabaseClient } from "./supabase";
-import { recordFailedRequest } from "@repo/observability/identified-posthog";
+import {
+  getRecorder,
+  recordCall,
+} from "@repo/observability/identified-posthog";
 
 /** The hue at 14% over the card: the legacy theme's initials paint. */
 const LEGACY_MEMBER_AVATAR_PAINT = memberAvatarPaintByHue(memberAvatarTint);
@@ -138,6 +141,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       clientVersion: readClientVersion(),
       // Which phone this is, for Signed-in devices (#6564).
       clientDevice: readClientDevice(),
+      // The same on the API's row of a call as on this launch's own.
+      clientVisit: () => getRecorder()?.visit(),
+      clientUpdate: getRecorder()?.update,
       // A 401 means the API no longer accepts this session (an account
       // deleted on another device, most often): sign out once, for every
       // screen. `lib/rejected-session.ts`.
@@ -151,9 +157,9 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // `GET /v1/bootstrap` covers go out together, the shell's and the page's
       // as two calls at once (#4709, #3728, #5049).
       batchFirstScreenReads: true,
-      // Every failed call is recorded beside the presses that led to it
-      // (#8313): its route pattern, status and error code, never its data.
-      onFailedRequest: recordFailedRequest,
+      // Every call and how it ended goes in the records, and a failed one also
+      // to PostHog (#8313): its route pattern, status and code, never its data.
+      onCall: recordCall,
       // While a saved copy is drawn and the access check is out, only the
       // check's own reads go (#8691).
       holdFor: accessHoldFor,

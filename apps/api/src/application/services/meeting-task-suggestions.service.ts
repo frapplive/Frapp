@@ -485,7 +485,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
         description: task.description,
         assignee_id: null,
         // A list, even of one, so every pick is held to the task form's rule
-        // that it is an active member.
+        // that it is a member.
         assignee_ids: task.people,
         audience: null,
         audience_role_id: null,
@@ -569,7 +569,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       try {
         const people =
           who.kind === 'invited'
-            ? (invited ??= await this.taskAudiences.activeAmong(
+            ? (invited ??= await this.taskAudiences.includedAmong(
                 meeting.chapter_id,
                 await this.meetings.invitedMemberIds(
                   meeting.chapter_id,

@@ -27,10 +27,11 @@ A line marked *(untested)* is built but no test pins it.
 
 ### Where it is offered
 
-- Every signed-in screen that keeps someone out of Settings must offer deletion, because the first sign-in already made the account and Apple 5.1.1(v) asks for deletion wherever an account can be made. The phone's no-chapter screen and the Terms page do. Two don't yet: the no-access screen in both apps, and the web page for an account with no chapter.
+- Every signed-in screen that keeps someone out of Settings must offer deletion, because the first sign-in already made the account and Apple 5.1.1(v) asks for deletion wherever an account can be made. Find your chapter, where an account with no chapter lands, has it in its Account menu on both apps ([`onboarding.md` § Find your chapter](onboarding.md#find-your-chapter), #8311), and the Terms page has it. One doesn't yet: the no-access screen in both apps.
 
 ### What goes
 
+- Their asks to join a council are deleted.
 - These are deleted and no test would notice if they stopped being *(untested)*:
   - notifications and both notification-preference tables, read cursors, message bookmarks and message reminders
   - their own study timer sessions, and the study hours they were set to owe
@@ -62,6 +63,7 @@ A line marked *(untested)* is built but no test pins it.
 - Chat attachments are not deleted *(untested)*.
 - Service-hour proof files are not deleted, though one can show a face or a name *(untested)*. Whether they should be is open in #3425.
 - The meeting's once-a-day limit on asking for minutes outlives the asker's row, so deleting an account can't be used to send another reminder.
+- Two short-lived rows are left to run out. Where an officer's phone was while it showed a check-in code goes within 10 minutes of that check-in closing. The row saying who is recording a meeting holds an id and times, and goes when the recording stops or the meeting is recorded again.
 
 ### Removing a member
 
@@ -85,6 +87,7 @@ A line marked *(untested)* is built but no test pins it.
 
 - Stored files are outside every cascade, so they have to be deleted before the rows that locate them.
 - `chapter_directory_requests` survives its chapter on purpose, and still names it.
+- The chapter's rows in BigQuery ([Our own rows](#our-own-rows)) carry its code, and the nightly ones its name. The code is made from its id, so work it out before the `chapters` row goes.
 - The reason accounts are scrubbed in place does not carry over, because nothing stops a `chapters` row from being deleted.
 
 ### Warning, reactivation, and authority
@@ -107,6 +110,19 @@ A line marked *(untested)* is built but no test pins it.
 - The identity endpoint still answers for an opted-out chapter, because Sentry uses the same ids. The opt-out stops events, not identity.
 - Events say what someone did, never what they wrote: no message, document or transcript text and no personal details.
 - The deletion workflow in PostHog finds people, not hashes, so events from an account that never got a person profile are not deleted. Anyone who stops before having a chapter is in that group, with what the [start funnel](observability.md#start-funnel) recorded. The API can confirm only that the forget was delivered. An end-to-end deletion is still unproven (#709).
+
+### Our own rows
+
+- Every row ([`observability.md` § Records](observability.md#records)) is a line in Google's log, which keeps it for 30 days. Every hour the lines are copied to BigQuery ([the lake](../../lake/README.md)), which keeps them for 14 days and the records for 720.
+- What an app recorded waits on the device until the API has it: at most 500 rows (in a browser, 500 for each tab), under the account that made them, sent only with that account's sign-in and never once seven days old. What an account left is removed when it, or anyone else after those seven days, next signs in there.
+- Signing out sends what is left, for half a second at most, and removes it from the device; a quiet feature's rows are only removed. Deleting the account removes what waits on that device. A session that ended any other way leaves its rows for the account's next sign-in, because they say how it ended.
+- Deleting an account deletes the rows that carry its code from BigQuery the next night, and none with that code is let in again. Only the code stays, with how many rows it had. Every other copy of those rows is gone within 30 days: the log's, the one Google makes in BigQuery (14 days) and what BigQuery keeps of deleted rows (nine). No real account's deletion has been followed through yet *(untested)*.
+- A row with no code can't be found by account, so it stays until it ages out: every row of a quiet feature, and every member's written while `MEMBERS_CARRY_A_PERSON` is off.
+- A chapter's opt-out covers all of them but its one nightly row, by the same rule as events: a row that names no chapter is dropped only when every chapter the person is in has opted out. The API holds the list in memory, and reads it again every minute and before it answers a chapter's save, so the choice holds from then on. What was written before stays until it ages out, the nightly rows with the chapter's name too.
+- What people do counts again only from the moment recording is turned back on. The nightly count reads the database, which still holds what they did while it was off.
+- While the API can't tell who opted out (it has just started, or the list couldn't be read after a save), a row of its own names no chapter and nobody, and it asks the apps to send theirs again later.
+- While a deploy swaps one copy of the API for the next, the other copy can take up to a minute to hear of a save.
+- The deploy test's own chapter is opted out by a database rule and leaves rows all the same, because they are how a deploy check proves that rows arrive.
 
 ### Replay, dual-capture, and production ingest
 

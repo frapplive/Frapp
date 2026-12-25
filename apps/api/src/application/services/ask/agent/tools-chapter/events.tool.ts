@@ -5,7 +5,6 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { EventService } from '../../../event.service';
 import { memberAttendance } from '../../../event-role-targeting';
 import { MemberService } from '../../../member.service';
-import { RbacService } from '../../../rbac.service';
 import type {
   AgentReadTool,
   AgentToolContext,
@@ -61,7 +60,6 @@ export class EventsAgentTool implements AgentReadTool<Args> {
   constructor(
     private readonly events: EventService,
     private readonly members: MemberService,
-    private readonly rbac: RbacService,
   ) {}
 
   async run(args: Args, context: AgentToolContext): Promise<AgentToolResult> {
@@ -71,13 +69,12 @@ export class EventsAgentTool implements AgentReadTool<Args> {
       aheadDays: AHEAD_DAYS,
       maxDays: MAX_DAYS,
     });
-    const [calendar, member, alumniRoleId] = await Promise.all([
+    const [calendar, member] = await Promise.all([
       this.events.findByChapter(chapterId, userId, {
         endsAfter: window.start.toISOString(),
         startsBefore: window.end.toISOString(),
       }),
       this.members.findByUserAndChapter(userId, chapterId),
-      this.rbac.getAlumniRoleId(chapterId),
     ]);
     const words = plainName(args.words).split(' ').filter(Boolean);
     const byWords = calendar.filter((event) => {
@@ -114,12 +111,7 @@ export class EventsAgentTool implements AgentReadTool<Args> {
     const past = sorted.filter((event) => event.end_time < nowIso).reverse();
     const rows = [...upcoming, ...past].map((event) => {
       const over = event.end_time < nowIso;
-      const asked = memberAttendance(
-        event,
-        member.role_ids ?? [],
-        alumniRoleId,
-        userId,
-      );
+      const asked = memberAttendance(event, member.role_ids ?? [], userId);
       const parts = [
         eventHeadline(event, context),
         asked === 'required'

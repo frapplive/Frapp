@@ -85,7 +85,7 @@ export const DESKTOP_AUTH_ERROR_PARAM = "authError";
  * The link scheme the desktop app answers to (`apps/desktop/src/shared/identity.ts`,
  * which a test there holds to this line).
  */
-export const DESKTOP_AUTH_SCHEME = "frapp-desktop";
+const DESKTOP_AUTH_SCHEME = "frapp-desktop";
 
 /**
  * The link that opens the desktop app from a browser (#6491), on the chat

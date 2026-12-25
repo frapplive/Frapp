@@ -94,10 +94,9 @@ interface PreviewAuthor {
 }
 
 /**
- * A name's first word, so a row reads "Jake: ..." the way Messages does. The
- * thread card's preview names its replier the same way (`threadPreviewParts`).
+ * A name's first word, so a row reads "Jake: ..." the way Messages does.
  */
-export function firstName(label: string): string {
+function firstName(label: string): string {
   return label.trim().split(/\s+/)[0] || label;
 }
 

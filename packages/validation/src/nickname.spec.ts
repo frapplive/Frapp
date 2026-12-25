@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAnotherName,
   NICKNAME_COPY,
   NICKNAME_MAX_LENGTH,
   nicknameLine,
   nicknameProblem,
-  offeredNickname,
+  oldNameToKeep,
   sameName,
   shownName,
   tidyNickname,
@@ -46,44 +47,34 @@ describe("nicknames (#8231)", () => {
     expect(shownName("Jordan Reyes", "  ")).toBe("Jordan Reyes");
   });
 
-  it("offers an old chosen name once a different real name is typed", () => {
-    const me = { display_name: "jreyes2027", email: "j@x.edu" };
-    expect(offeredNickname(me, { first: "Jordan", last: "Reyes" })).toBe(
-      "jreyes2027",
-    );
-    // Typed the same name: nothing to keep.
-    expect(
-      offeredNickname(
-        { display_name: "Jordan Reyes" },
-        { first: "Jordan", last: "Reyes" },
-      ),
-    ).toBeNull();
+  const typed = { first: "Jordan", last: "Reyes" };
+
+  it("keeps an old chosen name beside a different real name", () => {
+    const me = { display_name: " jreyes2027 ", email: "j@x.edu" };
+    expect(oldNameToKeep(me)).toBe("jreyes2027");
+    expect(isAnotherName("jreyes2027", typed)).toBe(true);
+    expect(isAnotherName("J-Rey", typed)).toBe(true);
+    // Typed the same name, or none yet: nothing to keep.
+    expect(isAnotherName("Jordan Reyes", typed)).toBe(false);
+    expect(isAnotherName("jreyes2027", { first: " ", last: "" })).toBe(false);
   });
 
-  it("offers no part or reordering of the real name", () => {
-    const typed = { first: "Jordan", last: "Reyes" };
+  it("keeps no part or reordering of the real name", () => {
     for (const old of ["Jordan", "reyes", "Reyes, Jordan", "jordan-reyes"]) {
-      expect(offeredNickname({ display_name: old }, typed)).toBeNull();
+      expect(isAnotherName(old, typed)).toBe(false);
     }
-    expect(offeredNickname({ display_name: "J-Rey" }, typed)).toBe("J-Rey");
     // An older form of the name, kept after a last-name change, isn't one.
     expect(
-      offeredNickname(
-        { display_name: "Jordan Reyes" },
-        { first: "Jordan", last: "O'Neil-Reyes" },
-      ),
-    ).toBeNull();
+      isAnotherName("Jordan Reyes", { first: "Jordan", last: "O'Neil-Reyes" }),
+    ).toBe(false);
   });
 
-  it("never offers the sign-in stand-in or a name the rule refuses", () => {
-    const typed = { first: "Jordan", last: "Reyes" };
-    expect(offeredNickname({ display_name: "Member" }, typed)).toBeNull();
+  it("never keeps the sign-in stand-in or a name the rule refuses", () => {
+    expect(oldNameToKeep({ display_name: "Member" })).toBeNull();
     expect(
-      offeredNickname({ display_name: "jordan", email: "jordan@x.edu" }, typed),
+      oldNameToKeep({ display_name: "jordan", email: "jordan@x.edu" }),
     ).toBeNull();
-    expect(
-      offeredNickname({ display_name: "see example.com" }, typed),
-    ).toBeNull();
+    expect(oldNameToKeep({ display_name: "see example.com" })).toBeNull();
   });
 });
 

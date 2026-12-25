@@ -26,6 +26,8 @@ const state = vi.hoisted(() => ({
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
+  /** The chapter's own colour, `null` for one that picked none. */
+  accent: null as unknown,
   markDone: vi.fn(() => Promise.resolve()),
   reopen: vi.fn(() => Promise.resolve()),
   updateTask: vi.fn(),
@@ -67,6 +69,7 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },
   useRouter: () => ({ push: (path: string) => state.pushed.push(path) }),
+  useFocusEffect: () => undefined,
 }));
 // Tasks (#7004): the real sections, over the reads set per case.
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
@@ -170,7 +173,7 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-open-tasks")>()),
   useReleaseTask: () => ({ mutate: vi.fn(), isPending: false }),
-  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
+  useClaimOpenTask: () => ({ mutateAsync: state.claim, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
@@ -179,7 +182,7 @@ vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-chapter-accent", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapter-accent")>()),
-  useChapterAccent: () => null,
+  useChapterAccent: () => state.accent,
 }));
 vi.mock("@repo/hooks/use-now", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-now")>()),
@@ -206,7 +209,9 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { accent } from "@/frapp/theme";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";
 
 function event(
@@ -312,6 +317,7 @@ describe("the phone's Calendar", () => {
     state.suggestions = [];
     state.meetings = [];
     state.claim.mockReset();
+    state.accent = null;
     state.markDone.mockClear();
     state.permissions = [];
     state.hold = null;
@@ -580,7 +586,11 @@ describe("the phone's Calendar", () => {
     );
   });
 
-  it("shows a member only Up for grabs under Whole chapter, and claims", async () => {
+  it.each([
+    ["claims", null],
+    ["greys Claim while a change can't be saved", "You're offline"],
+  ])("shows a member only Up for grabs, and %s", async (_, hold) => {
+    state.hold = hold;
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = [
       {
@@ -592,18 +602,21 @@ describe("the phone's Calendar", () => {
         viewer_can_claim: true,
       },
     ];
-    state.claim.mockImplementation(
-      (_id: string, options: { onSuccess: (data: unknown) => void }) =>
-        options.onSuccess({ id: "t-new" }),
-    );
+    state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
     expect(named("Given by you")).toBeUndefined();
     await press("Whole chapter");
     const text = screenText(tree!);
     expect(text).toContain("Up for grabs");
     expect(text).not.toContain("Mine to do");
+    if (hold) {
+      expect(named("Claim")?.props.accessibilityHint).toBe(hold);
+      await press("Claim");
+      expect(state.claim).not.toHaveBeenCalled();
+      return;
+    }
     await press("Claim");
-    expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
+    expect(state.claim).toHaveBeenCalledWith("o-1");
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
@@ -708,7 +721,12 @@ describe("the phone's Calendar", () => {
       },
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
+    state.accent = { ...accent, text: "#3366aa" };
     await openTasks();
+    // Its symbol is in the chapter's own colour (#8648).
+    expect(drawnSymbols(tree!.root).map((drawn) => drawn.color)).toContain(
+      "#3366aa",
+    );
     const text = screenText(tree!);
     expect(text.indexOf("Suggested")).toBeGreaterThanOrEqual(0);
     expect(text.indexOf("Suggested")).toBeLessThan(

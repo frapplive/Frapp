@@ -38,15 +38,14 @@ const TRUSTED = new Set(["reviewed", "full", "delta"]);
 // What a member sees or taps: the apps' screens and the shared packages that decide how a screen
 // behaves (its controls, its theme, the composer). A diff touching one gets the UI and UX finder
 // (.claude/skills/diff-review/angles.md); tests and prose alone don't.
-const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|apps\/console\/web\/|packages\/(?:theme|chapter-theme|hooks|chat-core)\/)/;
+const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|packages\/(?:theme|chapter-theme|house-scene|hooks|chat-core)\/)/;
 const NOT_UI = /(?:\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|e2e)\/|\.md$)/;
 export const touchesUi = (file) => UI_PATHS.test(file) && !NOT_UI.test(file);
 
 // Where the invariants the codebase can't enforce for itself can break: tenant isolation,
 // permissions, migrations, secrets and the tracker rule (.claude/skills/diff-review/angles.md §
-// Sensitive invariants). That is anything that runs outside a screen: the API, supabase/, the
-// console's server, CI, actions, hooks, scripts (service-role backfills, deploys, secret scanning),
-// config. An allowlist missed too much (#8126's own review), so only what can't break them is left
+// Sensitive invariants). That is anything that runs outside a screen: the API, supabase/, CI,
+// actions, hooks, scripts (service-role backfills, deploys, secret scanning), config. An allowlist missed too much (#8126's own review), so only what can't break them is left
 // out: prose, tests, and screen code, except the web app's server side.
 const WEB_SERVER = /^apps\/web\/(?:app\/api\/|lib\/|middleware\.)/;
 export const touchesSensitive = (file) => !NOT_UI.test(file) && (!touchesUi(file) || WEB_SERVER.test(file));

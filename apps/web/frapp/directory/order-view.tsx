@@ -50,7 +50,7 @@ import { errorToast, toast } from "../ui/toast";
 import { MemberRow } from "./member-rows";
 
 /** The order view's words, shared with the phone's (`@repo/validation`). */
-export const ORDER_VIEW_WORDS = FRATERNAL_ORDER_WORDS;
+const ORDER_VIEW_WORDS = FRATERNAL_ORDER_WORDS;
 
 type Section = {
   /** The class's id, or `"none"` for members with no class. */
@@ -382,7 +382,7 @@ const GRIP_CLASS = cn(
 );
 
 /** What a failed drop or Undo says: a 409 is someone else's change. */
-export const orderError = fraternalOrderErrorCopy;
+const orderError = fraternalOrderErrorCopy;
 
 function classMenu(
   entry: PledgeClass,

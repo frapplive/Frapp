@@ -11,11 +11,13 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   type DraftPicks,
+  SLASH_WORDS,
   tooLongRefusal,
 } from "@repo/validation";
 import type { ComposerSendLater } from "./composer-send-later";
 import { SCHEDULE_COPY } from "./scheduled-message-times";
 import {
+  type ComposerSent,
   type ComposerToasts,
   useComposerSend,
   useComposerState,
@@ -85,7 +87,7 @@ type Options = {
 };
 
 const app = {
-  onSend: vi.fn<(message: unknown) => void | false>(),
+  onSend: vi.fn<(message: unknown) => void | false | Promise<ComposerSent>>(),
   onSaveEdit: vi.fn(),
   onSendCard: vi.fn(),
   onForward: vi.fn(),
@@ -308,6 +310,40 @@ describe("useComposerSend (#8837)", () => {
     expect(app.clearPicks).toHaveBeenCalledTimes(1);
     expect(mentions.refreshed).toEqual(["New <task:1>"]);
     expect(result.current.sending).toBeNull();
+  });
+
+  it("keeps an edit open for what was typed while it saved (#8849)", async () => {
+    const first = out();
+    app.onSaveEdit.mockReturnValue(first.promise);
+    const { result } = composer({ target: editOf("m2", "Old") });
+    act(() => result.current.write("New"));
+    act(() => result.current.send());
+    act(() => result.current.write("New words"));
+    await act(async () => first.resolve());
+    expect(app.onCancelTarget).not.toHaveBeenCalled();
+    expect(app.clearPicks).not.toHaveBeenCalled();
+    expect(result.current.text).toBe("New words");
+
+    const second = out();
+    app.onSaveEdit.mockReturnValue(second.promise);
+    act(() => result.current.send());
+    expect(app.onSaveEdit).toHaveBeenLastCalledWith("m2", "New words", [], []);
+    await act(async () => second.resolve());
+    expect(app.onCancelTarget).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads what an edit saved as its words, going back to the old ones included", async () => {
+    app.onSaveEdit.mockResolvedValue(undefined);
+    const { result } = composer({ target: editOf("m2", "Old") });
+    act(() => result.current.write("New"));
+    act(() => {
+      result.current.send();
+      result.current.write("Old");
+    });
+    await act(async () => undefined);
+    act(() => result.current.send());
+    expect(app.onSaveEdit).toHaveBeenLastCalledWith("m2", "Old", [], []);
+    expect(app.onSaveEdit).toHaveBeenCalledTimes(2);
   });
 
   it("closes an unchanged edit without a request", () => {
@@ -571,6 +607,76 @@ describe("useComposerSend (#8837)", () => {
   });
 });
 
+describe("a send that couldn't be queued (#9020)", () => {
+  /** Sends the box; `settle` says what became of it. */
+  function sent(sending: () => void) {
+    let settle!: (sent: ComposerSent) => void;
+    app.onSend.mockReturnValueOnce(
+      new Promise<ComposerSent>((resolve) => (settle = resolve)),
+    );
+    act(sending);
+    const giveBack = vi.fn();
+    return {
+      giveBack,
+      refuse: () => act(async () => settle({ queued: false, giveBack })),
+      queue: () => act(async () => settle({ queued: true })),
+    };
+  }
+
+  it("empties the box at once, and puts all of it back with its reply", async () => {
+    const { result } = composer({ draft: "On it " });
+    const { refuse, giveBack } = sent(() => result.current.send());
+    expect(result.current.draft).toBe("");
+    expect(app.clearPicks).toHaveBeenCalledTimes(1);
+    await refuse();
+    expect(result.current.draft).toBe("On it ");
+    expect(app.putBack).toHaveBeenCalledExactlyOnceWith(["photo"]);
+    expect(app.restorePicks).toHaveBeenCalledExactlyOnceWith(PICKS);
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(app.drop).not.toHaveBeenCalled();
+  });
+
+  it("lets the files go once it was queued", async () => {
+    const { result } = composer({ draft: "On it" });
+    const { queue } = sent(() => result.current.send());
+    await queue();
+    expect(result.current.draft).toBe("");
+    expect(app.drop).toHaveBeenCalledExactlyOnceWith(["photo"]);
+    expect(app.putBack).not.toHaveBeenCalled();
+    expect(app.restorePicks).not.toHaveBeenCalled();
+  });
+
+  it.each(["words", "a photo", "leaving"])(
+    "brings nothing back over %s since, its reply included",
+    async (what) => {
+      const { result, unmount } = composer({ draft: "On it" });
+      const { refuse, giveBack } = sent(() => result.current.send());
+      if (what === "words") act(() => result.current.write("Next"));
+      if (what === "a photo") app.waiting = 1;
+      if (what === "leaving") unmount();
+      await refuse();
+      expect(result.current.draft).toBe(what === "words" ? "Next" : "");
+      expect(giveBack).not.toHaveBeenCalled();
+      expect(app.putBack).not.toHaveBeenCalled();
+      expect(app.restorePicks).not.toHaveBeenCalled();
+      expect(app.drop).toHaveBeenCalledExactlyOnceWith(["photo"]);
+    },
+  );
+
+  it("brings back only the newest of two", async () => {
+    const { result } = composer({ draft: "First" });
+    const first = sent(() => result.current.send());
+    act(() => result.current.write("Second"));
+    const second = sent(() => result.current.send());
+    await first.refuse();
+    expect(result.current.draft).toBe("");
+    expect(first.giveBack).not.toHaveBeenCalled();
+    await second.refuse();
+    expect(result.current.draft).toBe("Second");
+    expect(second.giveBack).toHaveBeenCalledOnce();
+  });
+});
+
 describe("Send later (#8837)", () => {
   const AT = new Date("2027-01-02T15:00:00Z");
   const later = (schedule: ComposerSendLater["schedule"]) => ({
@@ -725,6 +831,33 @@ describe("Send later (#8837)", () => {
       expect.stringContaining("Hi"),
       { lasting: true },
     );
+  });
+
+  it("holds a bare /title, and a lone / where the box reads commands, as Send does (#8850)", async () => {
+    const schedule = vi.fn();
+    const held = async (draft: string, send: Options["send"]) => {
+      const { result } = composer({ draft, sendLater: later(schedule), send });
+      await act(async () => {
+        await result.current.scheduleAt(AT).catch(() => undefined);
+      });
+      expect(result.current.draft).toBe(draft);
+      cleanup();
+    };
+    const files = {
+      count: 0,
+      uploading: false,
+      ready: [],
+      take: () => [],
+      putBack: vi.fn(),
+      waitingNow: () => 0,
+    };
+    await held("/title", { files });
+    await held("/", { files, commands: { slash: null, formWhy: () => null } });
+    expect(toasts.schedule.mock.calls.map(([line]) => line)).toEqual([
+      SLASH_WORDS.writeAs("title", "<text>"),
+      SCHEDULE_COPY.empty,
+    ]);
+    expect(schedule).not.toHaveBeenCalled();
   });
 
   it("refuses a question for Frapp and a command, keeping the words", async () => {

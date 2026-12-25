@@ -7,7 +7,7 @@ import {
 import { joinErrorCopy, redeemChapterId } from "./join-errors";
 
 /**
- * Web `/join` and mobile s02 both render these. `/join` once rendered
+ * Web `/join` and the phone's both render these. `/join` once rendered
  * every failure as one string, `getErrorMessage(error, "Something went wrong.
  * Please try again.")`, which `writing.md` § 1 bans by name, on a screen whose
  * two most likely failures need opposite next actions.
@@ -23,7 +23,7 @@ describe("joinErrorCopy", () => {
       "Invite expired",
     ]) {
       expect(joinErrorCopy({ statusCode: 410, message })).toBe(
-        "This invite has expired or already been used. Ask an officer for a new one.",
+        "This invite has expired or already been used.",
       );
     }
   });
@@ -34,7 +34,7 @@ describe("joinErrorCopy", () => {
     // `Signed in as … · Sign out` line, so the copy names no control.
     expect(
       joinErrorCopy({ statusCode: 410, message: ACCOUNT_DELETED_MESSAGE }),
-    ).toBe("This account has been deleted, so it can't join a chapter.");
+    ).toBe("This account has been deleted.");
   });
 
   it("tells a member who is already in that they are already in", () => {
@@ -43,9 +43,7 @@ describe("joinErrorCopy", () => {
         statusCode: 409,
         message: "Already a member of this chapter",
       }),
-    ).toBe(
-      "You're already a member of this chapter. Open it from your chapter list.",
-    );
+    ).toBe("You're already a member of this chapter.");
   });
 
   it("passes anything else through with the server's own words", () => {

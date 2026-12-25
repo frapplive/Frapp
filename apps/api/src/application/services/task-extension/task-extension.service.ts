@@ -52,7 +52,7 @@ import {
 } from '#domain/errors/domain-error';
 
 /** The refusal codes the apps read (`spec/behavior/tasks.md` § Asking for more time). */
-export const TASK_EXTENSION_ERRORS = {
+const TASK_EXTENSION_ERRORS = {
   fixed: 'task.extension_fixed_deadline',
   blocked: 'task.extension_blocked',
   waiting: 'task.extension_waiting',

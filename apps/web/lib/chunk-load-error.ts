@@ -37,13 +37,12 @@
  * papers over it — a real asymmetry, and a smaller one than "Retry cannot
  * work".
  *
- * The third split is the exception that proves it, and it is why
- * `chapter-wizard-gate.tsx` needs a dismiss rather than only a retry: that
- * gate's `open` latch lives *above* its own boundary, so a reset re-renders the
- * wizard with the latch still true and the rejection lands again immediately.
- * Whether Retry recovers anything depends on where the trigger's state sits
- * relative to the boundary, which is worth checking before assuming either way
- * at a new call site.
+ * A split whose `open` latch lives *above* its own boundary is the exception,
+ * and needs a dismiss rather than only a retry: a reset re-renders it with the
+ * latch still true and the rejection lands again immediately. Whether Retry
+ * recovers anything depends on where the trigger's state sits relative to the
+ * boundary, which is worth checking before assuming either way at a new call
+ * site.
  *
  * Worth knowing before assuming a retry was simply never attempted: the
  * Turbopack runtime already makes one of its own, and it is narrower than it

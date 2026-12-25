@@ -72,6 +72,10 @@ import {
 } from '@repo/validation';
 import { chapterCardMarkText } from '#domain/utils/chapter-card-mark';
 import {
+  chapterPlaque,
+  type ChapterPlaque,
+} from '#domain/utils/chapter-plaque';
+import {
   findPossibleExistingMember,
   possibleExistingMemberMessage,
 } from '#domain/utils/possible-existing-member';
@@ -280,8 +284,11 @@ export const INVITE_DAYS = 7;
  */
 export type InviteLinkState = 'live' | 'expired' | 'used' | 'off';
 
-/** What the invite screen shows for a link, dead or alive (#5625). */
-export interface InviteDetails extends InvitePreview {
+/**
+ * What the invite screen shows for a link, dead or alive (#5625). The
+ * chapter's plaque facts ({@link ChapterPlaque}) are on a live link only.
+ */
+export interface InviteDetails extends InvitePreview, Partial<ChapterPlaque> {
   state: InviteLinkState;
   /** The chapter, so a signed-in visitor already in it is told so before Join. */
   chapter_id: string;
@@ -1077,10 +1084,11 @@ export class InviteService {
    * wouldn't.
    *
    * A dead link answers too, so the screen can still name the chapter and the
-   * sender to ask for a new one, but with less: no member count and no role,
-   * which only a working link earns, and nothing at all once the invite is
-   * more than {@link DEAD_INVITE_DETAILS_DAYS} days old. Not found (404) for
-   * that, for a token that never existed, and for one whose chapter is gone.
+   * sender to ask for a new one, but with less: no member count, no role and
+   * no plaque facts ({@link ChapterPlaque}), which only a working link earns,
+   * and nothing at all once the invite is more than
+   * {@link DEAD_INVITE_DETAILS_DAYS} days old. Not found (404) for that, for a
+   * token that never existed, and for one whose chapter is gone.
    * The member count is cosmetic, so a failed count reads as none rather than
    * failing the card.
    */
@@ -1153,6 +1161,7 @@ export class InviteService {
         chapter_id: invite.chapter_id,
         member_count: memberCount,
         sent_at: sentAt,
+        ...(live ? described.plaque : {}),
       },
       live,
       sharerUserId,
@@ -1310,10 +1319,12 @@ export class InviteService {
 
   /**
    * The confirm card's facts for one live invite, or null when its chapter is
-   * gone. Shared by `preview` and `findPendingForVerifiedEmail`.
+   * gone. Shared by `preview` and `findPendingForVerifiedEmail`, which send
+   * no `plaque`: only {@link cardFacts} does.
    */
   private async describe(invite: Invite): Promise<{
     preview: InvitePreview;
+    plaque: ChapterPlaque;
     refused: boolean;
   } | null> {
     const [chapter, inviter, { role, extras, refused }] = await Promise.all([
@@ -1332,7 +1343,7 @@ export class InviteService {
       extra_roles: extras.map((extra) => extra.name),
       expires_at: invite.expires_at,
     };
-    return { preview, refused };
+    return { preview, plaque: chapterPlaque(chapter.branding), refused };
   }
 
   /**
@@ -1389,8 +1400,8 @@ export class InviteService {
    * `users.email`, so Apple Hide My Email / `privaterelay.appleid.com` still
    * joins when the member opens the invite after signing in.
    *
-   * `acceptTerms` is the join screen's Terms checkbox (#2302). A user who has
-   * not accepted the current Terms must tick it, or the join is refused with
+   * `acceptTerms` is the join screen's Terms line (#2302). A user who has
+   * not accepted the current Terms must send it, or the join is refused with
    * `legal.acceptance_required` and the token is left unconsumed. A user who
    * already accepted this version joins without it.
    *

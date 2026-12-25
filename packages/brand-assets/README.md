@@ -55,9 +55,10 @@ All four SVGs are written in the same coordinate frame — origin `0 0`, 1024 un
 
 ## Consumers
 
-- **Next.js:** `npm run rasterize:brand-assets` then `npm run sync:brand-assets` from the repo root updates `app/icon.png`, `app/apple-icon.png`, `public/brand/signet-emblem-B.png`, and `web`'s `app/favicon.ico`. Both apps also run sync on `prebuild`. What gets copied where is `SYNCED` in [`scripts/lib/brand-pixels.mjs`](../../scripts/lib/brand-pixels.mjs) — the sync script and the CI gate both walk that one list, so a destination cannot be copied without also being gated.
+- **Next.js:** `npm run rasterize:brand-assets` then `npm run sync:brand-assets` from the repo root updates `app/icon.png`, `app/apple-icon.png`, `app/favicon.ico` and `public/brand/signet-emblem-B.png`. Both apps also run sync on `prebuild`. What gets copied where is `SYNCED` in [`scripts/lib/brand-pixels.mjs`](../../scripts/lib/brand-pixels.mjs) — the sync script and the CI gate both walk that one list, so a destination cannot be copied without also being gated.
 - **Landing nav and footer:** `apps/landing/components/site/crest.tsx` (the `@repo/theme/crest` path on the page background, no tile, + Frapp word).
-- **Web auth:** `apps/web/components/auth/signet-mark.tsx`.
+- **Before the app, on web and the phone:** `frapp/start/frapp-lockup.tsx` in each app (the same path).
+- **Web error pages:** `apps/web/components/shared/crest-page.tsx` (the glyph raster).
 - **Expo:** rasters under `apps/mobile/assets/images/`, including the iOS light and tinted icons `icon-light.png` and `icon-tinted.png` — see [`spec/ui/assets.md`](../../spec/ui/assets.md) §7.
 - **Google Play listing:** `npm run rasterize:brand-assets` also renders the Play icon and feature graphic into `apps/mobile/store/graphics/`, for the owner to upload — see [`spec/ui/assets.md`](../../spec/ui/assets.md) §4.
 

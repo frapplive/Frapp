@@ -51,12 +51,12 @@ const KIND_WORDS: Record<string, string> = {
  * One of a kind, in a sentence: "Find a tier, role or class". A kind
  * this build doesn't know reads as its own name.
  */
-export function channelAccessKindWord(kind: string): string {
+function channelAccessKindWord(kind: string): string {
   return KIND_WORDS[kind] ?? kind.toLowerCase();
 }
 
 /** "tier, role or class": kinds read as alternatives, in list order. */
-export function channelAccessKindsPhrase(kinds: readonly string[]): string {
+function channelAccessKindsPhrase(kinds: readonly string[]): string {
   const words = [...new Set(kinds)]
     .sort(compareChannelAccessKinds)
     .map(channelAccessKindWord);
@@ -68,7 +68,7 @@ export function channelAccessKindsPhrase(kinds: readonly string[]): string {
  * "tier, role or class": the kinds these options hold, for a sentence
  * that asks for one, so a chapter with no classes reads "tier or role".
  */
-export function channelAccessOptionsPhrase(
+function channelAccessOptionsPhrase(
   options: readonly Pick<ChannelAccessOption, "kind">[],
 ): string {
   return channelAccessKindsPhrase(options.map((option) => option.kind));
@@ -238,13 +238,6 @@ export function matchesCategoryAccess(
     sameChannelAccessList(see, category.who_can_see ?? null) &&
     sameChannelAccessList(post, category.who_can_post ?? null)
   );
-}
-
-/** A chosen list with nothing on it: the API refuses it, so a form does. */
-export function isEmptyChannelAccessChoice(
-  list: readonly string[] | null,
-): boolean {
-  return list !== null && list.length === 0;
 }
 
 /** A channel row as a channel's settings read it (#6031), on either app. */

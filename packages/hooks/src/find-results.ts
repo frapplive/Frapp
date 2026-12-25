@@ -11,12 +11,10 @@ import { FILE_KIND_WORD } from "./resources-browse";
 import type { SettingMatch } from "./settings-search";
 
 /**
- * What Find lists, built from the channel list and one `/v1/search` payload:
- * web's Find dialog (`apps/web/components/layout/find-dialog.tsx`) and the
- * phone's Search screen (`apps/mobile/components/search/search-screen.tsx`,
- * #5139; inside the Ask field from #4904 until then). Pure, so the ranking,
- * the per-group caps and every date hint are testable without rendering
- * either. Each result names what it is (`target`); where that opens is the
+ * What Find lists, built from the channel list and one `/v1/search` payload,
+ * for web's search dialog and the phone's Search screen, which read it
+ * through `useFind`. Pure, so the ranking, the per-group caps and every date
+ * hint are testable without rendering either. Each result names what it is (`target`); where that opens is the
  * client's own routing.
  *
  * **Group order is Channels, Settings, Members, Messages, Events, Backwork,
@@ -39,23 +37,20 @@ import type { SettingMatch } from "./settings-search";
  * category and email instead.
  */
 
-export const FIND_GROUPS = [
-  "Channels",
-  "Settings",
-  "Members",
-  "Messages",
-  "Events",
-  "Backwork",
-  "Documents",
-] as const;
-
-export type FindGroup = (typeof FIND_GROUPS)[number];
+export type FindGroup =
+  | "Channels"
+  | "Settings"
+  | "Members"
+  | "Messages"
+  | "Events"
+  | "Backwork"
+  | "Documents";
 
 /** `"All"`, or one group to narrow the list to. */
 export type FindFilter = "All" | FindGroup;
 
 /** The thing a result is, for the client to open in its own way. */
-export type FindTarget =
+type FindTarget =
   | { type: "channel"; channelId: string | null }
   | { type: "message"; channelId: string | null; messageId: string | null }
   | { type: "member"; userId: string | null }
@@ -118,7 +113,7 @@ type BackworkRow = {
 type DepartmentRow = { id?: string; code?: string | null };
 
 /** A Resources search result (`searchResources`), as Find lists it. */
-export type FindDocumentRow = {
+type FindDocumentRow = {
   doc: { id: string; title: string };
   kind: FileKind;
   where: string | null;
@@ -127,7 +122,7 @@ export type FindDocumentRow = {
 };
 
 /** Per-group cap under "All". The list is a shortlist, not a results page. */
-export const ALL_GROUP_LIMIT = 5;
+const ALL_GROUP_LIMIT = 5;
 /**
  * Cap once narrowed to one group. The server returns at most 10 per source
  * (`SEARCH_LIMIT` in `search.service.ts`), so this shows all of them; channels
@@ -156,7 +151,7 @@ function joinHint(parts: Array<string | null | undefined>): string | undefined {
 }
 
 /** `"COGS 101 · Fall 2025 · added Sep 14"`, each part only when known. */
-export function backworkHint(
+function backworkHint(
   row: BackworkRow,
   departmentCodes: Map<string, string>,
   now: Date = new Date(),

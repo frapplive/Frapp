@@ -1,32 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  formatClock,
   formatTimeOfDay,
   formatTimeOfDayShort,
 } from "./locale";
-
-describe("formatClock", () => {
-  it("returns an empty string for missing or unparseable values", () => {
-    expect(formatClock(undefined)).toBe("");
-    expect(formatClock(null)).toBe("");
-    expect(formatClock("")).toBe("");
-    expect(formatClock("later")).toBe("");
-  });
-
-  it("includes hour, minute, month, and day options", () => {
-    const value = new Date(2026, 7, 16, 17, 9).toISOString();
-    const rendered = formatClock(value);
-    expect(rendered.length).toBeGreaterThan(0);
-    expect(rendered).toBe(
-      new Date(value).toLocaleString(undefined, {
-        hour: "numeric",
-        minute: "2-digit",
-        month: "long",
-        day: "numeric",
-      }),
-    );
-  });
-});
 
 describe("formatTimeOfDay", () => {
   it("returns an empty string for missing or unparseable values", () => {
@@ -46,13 +22,6 @@ describe("formatTimeOfDay", () => {
     );
     expect(formatTimeOfDay(new Date(Number.NaN))).toBe("");
     expect(formatTimeOfDayShort(new Date(Number.NaN))).toBe("");
-  });
-
-  it("its siblings read a Date the same way (#4976)", () => {
-    const at = new Date(2026, 7, 16, 17, 9);
-    const iso = at.toISOString();
-    expect(formatClock(at)).toBe(formatClock(iso));
-    expect(formatClock(new Date(Number.NaN))).toBe("");
   });
 
   it("prints the time of day and never the date", () => {
@@ -86,18 +55,18 @@ describe("formatTimeOfDay", () => {
     }
   });
 
-  it("drops the day period for the gutter, and nothing else", () => {
+  it("drops the day period, and nothing else", () => {
     const value = new Date(2026, 7, 16, 17, 9).toISOString();
     const short = formatTimeOfDayShort(value);
     expect(short).toMatch(/^\d{1,2}:09$/);
     expect(formatTimeOfDay(value).startsWith(short)).toBe(true);
   });
 
-  it("keeps the day period when the run began in the other one (a run across noon)", () => {
+  it("keeps the day period when the other time is in the other one (a range across noon)", () => {
     const morning = new Date(2026, 7, 16, 11, 50).toISOString();
     const afternoon = new Date(2026, 7, 16, 12, 20).toISOString();
     const later = new Date(2026, 7, 16, 11, 55).toISOString();
-    // Same period as the run's author line: the short form.
+    // Same period as the time beside it: the short form.
     expect(formatTimeOfDayShort(later, morning)).toBe(
       formatTimeOfDayShort(later),
     );

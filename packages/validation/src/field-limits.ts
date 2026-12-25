@@ -105,6 +105,9 @@ export const CHAPTER_SHORT_NAME_MAX_LENGTH = 6;
  */
 export const YEAR_MAX = 9_999;
 
+/** The earliest year a chapter can have been founded (`branding.founded_at`). */
+export const FOUNDED_YEAR_MIN = 1776;
+
 /**
  * A member's graduation year (`users.graduation_year`), which they set
  * themselves on web `/profile` and mobile s15 (#3387). The API refuses
@@ -328,6 +331,12 @@ export const FIND_TIME_ANSWERS = ["yes", "maybe", "no"] as const;
 export type FindTimeAnswer = (typeof FIND_TIME_ANSWERS)[number];
 
 /**
+ * The furthest ahead a chat message may be scheduled, in days, as in Slack.
+ * The API refuses a later one, and both apps' date pickers stop there.
+ */
+export const SCHEDULED_MESSAGE_MAX_AHEAD_DAYS = 120;
+
+/**
  * A form card in chat (`kind: 'form'`, #3926 step 3): a questionnaire posted
  * as a card that opens a full-page form, like Google Forms. The chat send
  * route checks the card against these (`normalizeFormCard` in the API), the
@@ -359,6 +368,9 @@ export const FORM_QUESTION_TYPES = [
   "yes_no",
 ] as const;
 export type FormQuestionType = (typeof FORM_QUESTION_TYPES)[number];
+/** The two answers a `yes_no` question takes, as stored. */
+export const FORM_YES = "yes";
+export const FORM_NO = "no";
 /** The question types that list options a member picks from. */
 export const FORM_CHOICE_QUESTION_TYPES: readonly FormQuestionType[] = [
   "multiple_choice",

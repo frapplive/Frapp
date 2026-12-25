@@ -11,7 +11,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { NotFoundError } from '#domain/errors/domain-error';
 
 /**
- * `spec/behavior/events.md` § Attendance by role. The API's one door to the
+ * `spec/behavior/events.md` § Event Creation. The API's one door to the
  * rule in `@repo/validation` (`event-attendance.ts`): who an event is for,
  * read the same way by the read gate (list, detail, search, Activity, the
  * calendar feed),
@@ -41,47 +41,34 @@ export function isInvited(
 
 /**
  * Whether check-in admits a member (`AttendanceService.checkIn`, which says
- * which step refused): the event invites them, and an alumnus only through a
- * role the event names (`spec/behavior/alumni.md`). Activity reads it for the
- * caller's own rows and for the count of who can check in (#4792); `checkIn`
- * keeps its steps apart because each refusal is logged with its own reason.
+ * which step refused): the event invites them and holds them to it
+ * (`EventAttendance.held`: not an alum on an event for everyone made before
+ * the Events switches, #8816). Activity reads it for the caller's own rows
+ * and for the count of who can check in (#4792); `checkIn` keeps its steps
+ * apart because each refusal is logged with its own reason.
  */
 export function checkInAdmits(
   event: EventAttendanceFields & EventTimingFields,
   memberRoleIds: readonly string[],
-  isAlumni: boolean,
   userId: string | null,
 ): boolean {
   // An event that takes no attendance admits nobody (#6098).
   if (!eventTakesAttendance(event)) return false;
-  const { status, byRole } = attendanceFor(event, memberRoleIds, userId);
-  return status !== 'not_invited' && (!isAlumni || byRole);
+  const { status, held } = attendanceFor(event, memberRoleIds, userId);
+  return status !== 'not_invited' && held;
 }
 
 /**
- * What an event asks of one member, as the attendance sweep holds them to it:
- * `attendanceFor`, except that an alumnus required only by the event's default
- * (not by a role that names them) is optional, because the sweep never marks
- * them absent (`AttendanceService`, `spec/behavior/alumni.md`). The push names
- * this answer ("Required"), so it never calls an event required that the sweep
- * would not hold the member to.
+ * What an event asks of one member, as the attendance sweep holds them to it.
+ * The push names this answer ("Required"), so it never calls an event required
+ * that the sweep would not hold the member to.
  */
 export function memberAttendance(
   event: EventAttendanceFields,
   memberRoleIds: readonly string[],
-  alumniRoleId: string | null,
   userId: string | null,
 ): EventAttendanceStatus {
-  const { status, byRole } = attendanceFor(event, memberRoleIds, userId);
-  if (
-    status === 'required' &&
-    !byRole &&
-    alumniRoleId &&
-    memberRoleIds.includes(alumniRoleId)
-  ) {
-    return 'optional';
-  }
-  return status;
+  return attendanceFor(event, memberRoleIds, userId).status;
 }
 
 /** A member as the read gate needs them, already resolved. */
@@ -170,7 +157,7 @@ async function resolveEventViewer(
 
 /**
  * Whether `userId` may see `event` through the read routes
- * (`spec/behavior/events.md` § Attendance by role), by
+ * (`spec/behavior/events.md` § Event Creation), by
  * {@link isEventVisibleWith}. A caller that can't see an event gets the same
  * 404 a nonexistent id does, so no response confirms a role-targeted event
  * exists. Someone who is not a member of the chapter sees no event that

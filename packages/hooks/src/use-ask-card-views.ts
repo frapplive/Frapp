@@ -46,6 +46,7 @@ import {
   useMembers,
 } from "./use-members";
 import { usePointWords } from "./use-point-words";
+import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 import { useWhoDirectory } from "./use-who-directory";
 
@@ -377,6 +378,7 @@ export function useAskEventCard({ suggestion, card }: CardInput) {
   const type = types.find((one) => one.id === event.event_type_id) ?? null;
   const listed = !!event.attendance;
   const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
+  const roles = useRoles({ enabled: listed });
   // The roles' names, from the same reads New task's Who picker makes.
   const sets = useWhoDirectory({ enabled: listed }).directory.sets;
   const invitees = askEventInvitees(
@@ -385,6 +387,7 @@ export function useAskEventCard({ suggestion, card }: CardInput) {
       member.user_id ? [{ ...member, user_id: member.user_id }] : [],
     ),
     (roleId) => sets.get(roleId)?.name ?? null,
+    roles.data,
   );
   // Points typed into the card's empty field (#5148), carried into Edit.
   const [points, setPoints] = useAskCardKept(suggestion.id, "eventPoints", "");

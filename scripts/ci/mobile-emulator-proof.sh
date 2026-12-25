@@ -74,6 +74,7 @@ for i in $(seq 1 "$REPEATS"); do
   run="$RESULTS/run-$i"
   mkdir -p "$run"
   api_from="$(wc -l </tmp/web-walk-api.log 2>/dev/null || echo 0)"
+  log_from="$(wc -l <"$RESULTS/logcat.txt")"
   started="$(date +%s)"
   since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   set +e
@@ -96,14 +97,16 @@ for i in $(seq 1 "$REPEATS"); do
     # What the screen said when it failed, as text, so the job log alone
     # shows where the flow was (the screenshots need the artifact).
     timeout 120 "${maestro[@]}" hierarchy --compact >"$run/hierarchy.csv" 2>/dev/null || true
-    echo "::group::${run##*/}: text on screen at the failure"
-    grep -oE '(text|accessibilityText|resource-id)=[^;,]+' "$run/hierarchy.csv" | grep -vE '=$' | head -n 80 || true
+    echo "::group::${run##*/}: on screen at the failure"
+    node scripts/ci/emulator-screen-text.mjs "$run/hierarchy.csv" || true
     echo "::endgroup::"
-    # A long timeline pushes the header past those 80 lines; its controls
-    # (the back, its label naming where it goes) are what say which screen
-    # is under this one.
-    echo "::group::${run##*/}: controls on screen at the failure"
-    grep -oE 'accessibilityText=[^;,]+' "$run/hierarchy.csv" | grep -E '=(Back|Close|Filter|More|Open|Search)' | sort -u || true
+    # Android's photo library is a process of its own, and a photo it couldn't
+    # hand over is in its lines, not the app's. The log names the processes
+    # that started since it began; these are any that were up before.
+    pids="$(adb shell ps -A -o PID,NAME 2>/dev/null | tr -d '\r' | awk '/live\.frapp\.mobile|providers\.media|photopicker/ {print $1}' || true)"
+    echo "::group::${run##*/}: the phone's warnings and errors"
+    # shellcheck disable=SC2086
+    node scripts/ci/emulator-log-lines.mjs "$RESULTS/logcat.txt" "$log_from" $pids || true
     echo "::endgroup::"
   fi
   # The hang of 2026-12-15 was Chat home and its channel list drawing each
@@ -146,10 +149,10 @@ for i in $(seq 1 "$REPEATS"); do
   fi
   echo "FRAPP_IDLE_ON $on" | tee "$run/idle-on.log"
   # What the app asked the API during this run, by method, path and status
-  # (the API's request log, http-request-log.ts), so the job log shows
-  # whether the list's reads (unread counts, notification preferences) ran.
+  # (its LOG_REQUEST_TRIPS lines, request-trips.middleware.ts), so the job
+  # log shows whether the list's reads (unread counts, notification preferences) ran.
   tail -n "+$(( api_from + 1 ))" /tmp/web-walk-api.log 2>/dev/null \
-    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"statusCode":([0-9]+).*/\1 \2 \3/p' \
+    | sed -nE 's/.*"method":"([A-Z]+)".*"path":"([^"]*)".*"status":([0-9]+).*/\1 \2 \3/p' \
     | sort | uniq -c | sort -rn >"$run/api.txt" || true
   echo "::group::${run##*/}: API requests (count, method, path, status)"
   cat "$run/api.txt"
@@ -168,7 +171,7 @@ kill "$logcat" 2>/dev/null || true
 # the release build has no Sentry DSN, so this is all of it there is.
 grep -E "Screen stalled|ui\.move|ReactNativeJS" "$RESULTS/logcat.txt" | tail -n 200 >"$RESULTS/app-lines.txt" || true
 echo "::group::The app's JS warnings and errors (logcat)"
-grep -E "ReactNativeJS" "$RESULTS/logcat.txt" | grep -E " [WE]/" | tail -n 60 || true
+node scripts/ci/emulator-log-lines.mjs "$RESULTS/logcat.txt" || true
 echo "::endgroup::"
 cat "$RESULTS/timings.txt"
 

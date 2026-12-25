@@ -4,25 +4,16 @@ import { SignetTokens } from "@repo/theme/signet";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { OnboardingPressable } from "./onboarding-pressable";
 
-/**
- * The widest an onboarding screen's column, and its pinned button, grows on a
- * tablet: sign-up's join, setup and "You're in." screens share it, so their
- * buttons line up when a member moves between them.
- */
+/** The widest the button grows on a tablet. */
 export const ONBOARDING_COLUMN_WIDTH = 400;
 
 /**
- * The one step-forward button on an onboarding screen (#3348 screen rules):
- * house gold, because no chapter's color applies before the member is inside
- * one (`spec/behavior/branding.md` § Brand Boundaries). Join, setup and s03
- * pin it in their own footer, above the keyboard and the inset; the Terms
- * prompt puts it in its card, and sign-in's email form ends on it. The
- * update-required gate (`components/client-policy-gate.tsx`) renders it too,
- * over the whole app, chapter or none: house gold is still right there,
- * because the gate is the product speaking, not a chapter. It is asked
- * before sign-in and drawn outside every chapter's context, so no one
- * chapter's color is the gate's. This owns how it looks and behaves, so
- * those screens can't drift apart.
+ * The one button of the update-required gate
+ * (`components/client-policy-gate.tsx`), drawn over the whole app, chapter or
+ * none. It is house gold because the gate is the product speaking, not a
+ * chapter (`spec/behavior/branding.md` § Brand Boundaries): it is asked before
+ * sign-in and drawn outside every chapter's context, so no one chapter's color
+ * is the gate's.
  *
  * `icon` draws a glyph before the label, in the label's ink, for a button
  * whose verb has a mark people know: setup's `Share invite` draws the

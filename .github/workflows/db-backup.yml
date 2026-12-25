@@ -15,9 +15,9 @@ name: Nightly Backup
 # project and hold no Storage files. This workflow is still the ONLY copy outside
 # Supabase, and the only backup of Storage.
 #
-# Staging was backed up here too until its database was deleted (#7643). Its last dump
-# and mirror stay in the same bucket, under `staging/` and `storage/`, and nothing here
-# prunes them.
+# Staging was backed up here too until 2026-12-24, when its Infisical environment was
+# deleted (#7643). Its last dump and mirror stay in the same bucket, under `staging/`
+# and `storage/`, and nothing here prunes them.
 #
 # ── Why the production jobs do NOT say `environment: production` ─────────────
 # A backup must never wait for a person. Required reviewers on an environment

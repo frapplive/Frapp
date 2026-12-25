@@ -126,6 +126,29 @@ describe("a line's words", () => {
       "5 people have one",
     ],
     ["no event", line("event"), "Nothing on the calendar"],
+    ["no season", line("council-season"), "No dates yet"],
+    [
+      "a season",
+      line("council-season", { done: true, name: "Spring 2027" }),
+      "Spring 2027",
+    ],
+    ["no form", line("council-form"), "Not open yet"],
+    ["an open form", line("council-form", { done: true }), "Open"],
+    ["no school address", line("council-school", { count: 0 }), "Optional"],
+    [
+      "one school address",
+      line("council-school", {
+        done: true,
+        count: 1,
+        name: "greeklife@example.edu",
+      }),
+      "greeklife@example.edu",
+    ],
+    [
+      "two school addresses",
+      line("council-school", { done: true, count: 2 }),
+      "2 addresses",
+    ],
     [
       "a timed event",
       line("event", {
@@ -154,6 +177,16 @@ describe("a line's words", () => {
       progress: "1 of 2 done",
     });
   });
+
+  it("lists a council's optional line and doesn't count it", () => {
+    const council = [
+      line("council-chapters", { done: true, count: 3 }),
+      line("council-season"),
+      line("council-school", { count: 0 }),
+    ];
+    expect(setupList(council, NOW)).toMatchObject({ done: 1, total: 2 });
+    expect(setupList(council, NOW).rows).toHaveLength(3);
+  });
 });
 
 describe("useSetupChecklist (#6563)", () => {
@@ -171,10 +204,21 @@ describe("useSetupChecklist (#6563)", () => {
     await waitFor(() => expect(result.current.list).not.toBeNull());
     expect(result.current).toMatchObject({
       offered: true,
-      title: "Set up Beta Theta Omega",
+      title: SETUP_CHECKLIST_WORDS.title,
       list: { done: 1, total: 2 },
       finished: false,
     });
+  });
+
+  it("is finished for a council that shares nothing with its school", async () => {
+    membership.kind = "council";
+    permissions = ["council:chapters_manage", "council:recruitment_manage"];
+    lines = [
+      line("council-chapters", { done: true, count: 3 }),
+      line("council-school", { count: 0 }),
+    ];
+    const { result } = read();
+    await waitFor(() => expect(result.current.finished).toBe(true));
   });
 
   it.each<[string, () => void]>([
@@ -186,7 +230,13 @@ describe("useSetupChecklist (#6563)", () => {
         };
       },
     ],
-    ["a council", () => void (membership.kind = "council")],
+    [
+      "a council's member who can do no line of its own",
+      () => {
+        membership.kind = "council";
+        permissions = ["members:view", "roles:manage"];
+      },
+    ],
     [
       "a member who can do no line",
       () => void (permissions = ["members:view", "events:create"]),

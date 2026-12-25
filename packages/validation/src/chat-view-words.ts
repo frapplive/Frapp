@@ -346,8 +346,8 @@ export const COMPOSER_CARD_WORDS = {
   someNotInvited: (count: number, of: number) =>
     `${count} of ${of} here aren't invited.`,
   /**
-   * Over an event made here that leaves people out: it doesn't exist yet,
-   * so who isn't known, only that some may see it as private.
+   * Over an event made here that someone was left out of: it doesn't exist
+   * yet, so who isn't known, only that some may see it as private.
    */
   madeNotInvited: "Anyone here it doesn't invite will see a private event.",
   /** The line's button for a member who may add people to the event. */
@@ -511,6 +511,8 @@ export const SLASH_WORDS = {
   /** The answer was lost, so it may or may not have run. */
   unconfirmed: (token: string) =>
     `Couldn't confirm /${token} ran. Check before you send it again.`,
+  /** Its Retry settled nothing either: no answer, or a refusal. */
+  stillUnconfirmed: "Still couldn't confirm these points.",
 } as const;
 
 /** The composer (R6Composer, R15Messages). */
@@ -851,7 +853,7 @@ export const SIDE_PANE_WORDS = {
   searchFailed: "The search didn't finish",
   noResults: "No messages match.",
   /** The search stopped before it looked everywhere: not "nothing found". */
-  searchTimedOut: "The search took too long and stopped. Try fewer words.",
+  searchTimedOut: "The search took too long and stopped. Try other words.",
   searchPartial: "The search stopped early. Some messages may be missing.",
   /** On a result from another conversation: "in # Cabinet". */
   resultIn: (name: string, direct: boolean) =>

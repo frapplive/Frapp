@@ -12,14 +12,19 @@
  *   edit or reorder hands it a permission or lifts it;
  * - **no permission beyond seeing its channels**: none at all, or only
  *   `channels:read:<slug>` keys (what the Discord import gave its roles). What
- *   it opens is the channels whose who-can-see and who-can-post lists name it.
+ *   it opens is the channels whose who-can-see and who-can-post lists name it;
+ * - **included in everything**: none of its Included in switches is off
+ *   (`role-inclusion.ts`), so nobody picks their way out of a required event,
+ *   a task or a study hours goal (#8816).
  *
  * The database holds a second copy (`role_self_assignable_safe`, migration
- * `20261114171856`), whose constraint refuses any write that leaves a marked
- * role unsafe. This copy is what the API answers 400 with and what clients
+ * `20261114171856`, and `roles_self_assignable_included`, `20261224065903`),
+ * whose constraints refuse any write that leaves a marked role unsafe. This copy is what the API answers 400 with and what clients
  * explain a disabled switch by. Each copy is tested on its own against the
  * same cases and nothing compares them, so change both together.
  */
+
+import { ROLE_AREAS, roleIncludes, type RoleInclusion } from "./role-inclusion";
 
 /** The one permission prefix a self-assignable role may carry. */
 const SELF_ASSIGNABLE_PERMISSION_PREFIX = "channels:read:";
@@ -31,6 +36,9 @@ export const SELF_ASSIGNABLE_TIERED_CODE = "role.self_assignable_tiered";
 /** A role holding a permission beyond `channels:read:<slug>`: 400. */
 export const SELF_ASSIGNABLE_PERMISSIONS_CODE =
   "role.self_assignable_permissions";
+/** A role that leaves its holders out of something: 400. */
+export const SELF_ASSIGNABLE_LEAVES_OUT_CODE =
+  "role.self_assignable_leaves_out";
 /** Joining or leaving a role that isn't marked, or isn't safe: 403. */
 export const NOT_SELF_ASSIGNABLE_CODE = "role.not_self_assignable";
 
@@ -38,10 +46,11 @@ export const NOT_SELF_ASSIGNABLE_CODE = "role.not_self_assignable";
 export type SelfAssignableRefusal =
   | typeof SELF_ASSIGNABLE_KEYED_CODE
   | typeof SELF_ASSIGNABLE_TIERED_CODE
-  | typeof SELF_ASSIGNABLE_PERMISSIONS_CODE;
+  | typeof SELF_ASSIGNABLE_PERMISSIONS_CODE
+  | typeof SELF_ASSIGNABLE_LEAVES_OUT_CODE;
 
 /** The fields of a role the rule reads; `GET /v1/roles` rows carry them. */
-export interface SelfAssignableRoleFields {
+export interface SelfAssignableRoleFields extends RoleInclusion {
   system_key?: string | null;
   tier_id?: string | null;
   permissions?: readonly string[] | null;
@@ -65,6 +74,9 @@ export function selfAssignableRefusal(
   // `!= null`, as the database's `is null`: an empty string is still a key.
   if (role.system_key != null) return SELF_ASSIGNABLE_KEYED_CODE;
   if (role.tier_id != null) return SELF_ASSIGNABLE_TIERED_CODE;
+  if (ROLE_AREAS.some((area) => !roleIncludes(role, area))) {
+    return SELF_ASSIGNABLE_LEAVES_OUT_CODE;
+  }
   if ((role.permissions ?? []).some((p) => !isSelfAssignablePermission(p))) {
     return SELF_ASSIGNABLE_PERMISSIONS_CODE;
   }
@@ -81,6 +93,7 @@ export const SELF_ASSIGNABLE_REFUSAL_COPY: Record<
     "Roles members pick themselves sit outside the tiers, since a tier carries rank. Move it out, or turn off Non-chapter business.",
   [SELF_ASSIGNABLE_PERMISSIONS_CODE]:
     "Roles members pick themselves can't carry permissions, since anyone can join them. Turn its permissions off, or turn off Non-chapter business.",
+  [SELF_ASSIGNABLE_LEAVES_OUT_CODE]: "Only for roles included in everything.",
 };
 
 /**

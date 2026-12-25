@@ -5,22 +5,32 @@ import {
 } from "@repo/validation";
 
 /**
- * Builds the landing site's auth URL.
+ * Builds the landing site's links into the web app.
  *
- * The marketing site links Sign in to the web app's Supabase Auth screen. The
- * web app (`apps/web`) exposes `/sign-in`; there is no `/login` route and no
- * redirect bridging one, so the target must match the real route exactly (see
- * `spec/product/surfaces.md`). The waitlist site (#6138) dropped the sign-up
- * and trial buttons, so it builds no sign-up URL.
+ * Sign in goes to the web app's Supabase Auth screen, and the site's main
+ * button to the page where a chapter, or on Councils a council, is started.
+ * The web app (`apps/web`) exposes `/sign-in`, `/found` and `/start-council`;
+ * there is no `/login` or `/sign-up` route and no redirect bridging one, so
+ * each target must match the real route exactly (see
+ * `spec/product/surfaces.md`).
  */
 
 const DEFAULT_APP_BASE_URL = PRODUCTION_APP_ORIGIN;
 
 const SIGN_IN_PATH = "/sign-in";
+const START_PATH = "/found";
+const START_COUNCIL_PATH = "/start-council";
+const SUGGESTIONS_PATH = "/suggestions";
 const JOIN_PATH = "/join";
 
 export interface AuthUrls {
   loginUrl: string;
+  /** Where a chapter is started. Signed out, the app signs you in on the way. */
+  startUrl: string;
+  /** Where a council is started. */
+  startCouncilUrl: string;
+  /** The suggestions board (#8869), which any Frapp account can read. */
+  suggestionsUrl: string;
 }
 
 type JoinSearch =
@@ -106,7 +116,12 @@ export function buildAuthUrls(
   const appBaseUrl = resolveAppBaseUrl(rawAppBaseUrl);
   assertProductionLandingAppOrigin(appBaseUrl, runtime);
 
-  return { loginUrl: authUrl(SIGN_IN_PATH, appBaseUrl) };
+  return {
+    loginUrl: authUrl(SIGN_IN_PATH, appBaseUrl),
+    startUrl: authUrl(START_PATH, appBaseUrl),
+    startCouncilUrl: authUrl(START_COUNCIL_PATH, appBaseUrl),
+    suggestionsUrl: authUrl(SUGGESTIONS_PATH, appBaseUrl),
+  };
 }
 
 /**
@@ -152,8 +167,8 @@ export function buildJoinUrl(
  * `https://user:pass@…` into a CTA `href` that is server-rendered into public
  * HTML.
  *
- * That href is the only way the value reaches a browser: `apps/landing` has no
- * client components, so Next never inlines `NEXT_PUBLIC_APP_URL` into a client
+ * That href is the only way the value reaches a browser: client components are
+ * handed the finished URL as a prop, so Next never inlines `NEXT_PUBLIC_APP_URL` into a client
  * bundle. So a credential ever configured here was exposed in served HTML and
  * needs rotating — the `NEXT_PUBLIC_` prefix means "safe to expose", not
  * "was not exposed".

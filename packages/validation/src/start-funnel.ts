@@ -26,6 +26,8 @@ export const START_FUNNEL_STEPS = [
   "choose-look",
   /** Asking Frapp to set the chapter up. */
   "open-chapter",
+  /** Asked whether it joins the council that invited it (#9071). */
+  "join-council",
   /** Proving a school email, which starting a council takes. */
   "verify-school",
   /** Filling in the council. */
@@ -50,6 +52,8 @@ export type StartFunnelOutcome = (typeof START_FUNNEL_OUTCOMES)[number];
 /** The way in someone took, when `choose-way-in` finishes. */
 export const START_WAYS = [
   "invite",
+  /** Setting up the chapter a council invited (#9071). */
+  "council-invite",
   "paste-link",
   "start-chapter",
   "start-council",

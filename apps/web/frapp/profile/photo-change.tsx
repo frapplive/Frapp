@@ -19,7 +19,52 @@ import {
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
 import { S } from "../ui/symbol";
-import { errorToast, toast } from "../ui/toast";
+import { clearFailure, errorToast, toast } from "../ui/toast";
+
+const REFUSED = "photo-change: photo refused";
+
+type PhotoToSend = { file: File; contentType: string };
+
+/** A file as your photo, or null with why not said. */
+export function photoToSend(file: File): PhotoToSend | null {
+  const inspected = inspectUploadFile("image", file);
+  if (inspected.ok) {
+    clearFailure(REFUSED);
+    return { file, contentType: inspected.contentType };
+  }
+  errorToast({
+    track: REFUSED,
+    line:
+      inspected.reason === "size"
+        ? `${WORDS.photoTooLarge}. Choose an image up to ${MAX_UPLOAD_LABEL}.`
+        : `${WORDS.photoWrongType}. Choose a JPG, PNG, GIF or WebP image.`,
+  });
+  return null;
+}
+
+/** Sends your photo, which needs a chapter open to go in. */
+export function useSendPhoto() {
+  const requestUrl = useRequestAvatarUploadUrl();
+  const confirm = useConfirmAvatar();
+  return async ({ file, contentType }: PhotoToSend) => {
+    const image = await downscaleImage(
+      { body: file, filename: file.name, contentType },
+      { keepAlpha: false },
+    );
+    const ticket = await requestUrl.mutateAsync({
+      filename: image.filename,
+      content_type: image.contentType,
+      size_bytes: image.body.size,
+    });
+    const { signedUrl, storagePath } = readSignedUpload(ticket);
+    await putSignedUpload({
+      signedUrl,
+      body: image.body,
+      contentType: image.contentType,
+    });
+    await confirm.mutateAsync(storagePath);
+  };
+}
 
 /**
  * Change photo (R15Profile's photo menu): upload, and remove when you have
@@ -31,41 +76,17 @@ import { errorToast, toast } from "../ui/toast";
  */
 export function usePhotoChange() {
   const chapterId = useActiveChapterId();
-  const requestUrl = useRequestAvatarUploadUrl();
-  const confirm = useConfirmAvatar();
+  const send = useSendPhoto();
   const remove = useRemoveAvatar();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
 
   const upload = async (file: File) => {
-    const inspected = inspectUploadFile("image", file);
-    if (!inspected.ok) {
-      errorToast({
-        line:
-          inspected.reason === "size"
-            ? `${WORDS.photoTooLarge}. Choose an image up to ${MAX_UPLOAD_LABEL}.`
-            : `${WORDS.photoWrongType}. Choose a JPG, PNG, GIF or WebP image.`,
-      });
-      return;
-    }
+    const photo = photoToSend(file);
+    if (!photo) return;
     setBusy(true);
     try {
-      const image = await downscaleImage(
-        { body: file, filename: file.name, contentType: inspected.contentType },
-        { keepAlpha: false },
-      );
-      const ticket = await requestUrl.mutateAsync({
-        filename: image.filename,
-        content_type: image.contentType,
-        size_bytes: image.body.size,
-      });
-      const { signedUrl, storagePath } = readSignedUpload(ticket);
-      await putSignedUpload({
-        signedUrl,
-        body: image.body,
-        contentType: image.contentType,
-      });
-      await confirm.mutateAsync(storagePath);
+      await send(photo);
       toast({ line: WORDS.photoUpdated });
     } catch (error) {
       errorToast({ line: failureLine(error, WORDS.photoFailed) });

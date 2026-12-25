@@ -7,35 +7,67 @@ export const LANDING_CTA_EVENT = "landing-cta-clicked";
  *
  * `log-in` keeps its id although the link reads "Sign in": the id is the join
  * key for every `landing-cta-clicked` row PostHog already holds, so it does not
- * follow the copy. The waitlist site (#6138) dropped `get-started`,
- * `join-chapter` and `start-free-trial` with the sign-up and pricing buttons
- * that fired them; prod has no app to sign up to yet.
+ * follow the copy. The waitlist's ids (`join-waitlist`, `add-chapter`) went
+ * with the waitlist (#8871).
  *
- * A sign-up itself is not a click: it is `LANDING_WAITLIST_EVENT`, sent once
- * the API has taken the email, and it never carries the email.
+ * `start-chapter` from a form also says whether a name was typed (`named`),
+ * never the name.
  */
 export const LANDING_CTAS = [
+  "go-home",
+  "back-to-top",
   "log-in",
-  "join-waitlist",
-  "add-chapter",
+  "start-chapter",
+  "start-council",
+  "see-pricing",
+  "see-councils",
+  "see-compare",
+  "open-features",
+  "open-menu",
+  "ask-formal",
+  "ask-buses",
+  "ask-bylaws",
+  "ask-example",
+  "pick-channel",
+  "pick-folder",
+  "mark-attendance",
+  "try-card",
+  "set-people",
+  "pick-shared",
+  "pick-list",
+  "suggest",
+  "send-feedback",
+  "email-us",
   "share-exec-board",
+  "share-treasurer",
+  "share-council",
   "refer-chapter",
 ] as const;
 
-/* Where on the site the control sits. */
+/* Where on the site the control sits. `scene` is a drawn screen or card of the app. */
 export const LANDING_CTA_SURFACES = [
   "header",
   "hero",
+  "library",
+  "front-hall",
+  "scene",
   "cta-band",
   "footer",
   "page",
-  "joined",
 ] as const;
 
-export const LANDING_WAITLIST_EVENT = "landing-waitlist-joined";
+/* How a press of a share button ended, so one that failed leaves a trace. */
+export const LANDING_SHARE_EVENT = "landing-share-ended";
+export const LANDING_SHARE_RESULTS = [
+  "shared",
+  "copied",
+  "closed",
+  "failed",
+] as const;
 
 export type LandingCta = (typeof LANDING_CTAS)[number];
 export type LandingCtaSurface = (typeof LANDING_CTA_SURFACES)[number];
+export type LandingShareResult = (typeof LANDING_SHARE_RESULTS)[number];
 
 export const LANDING_CTA_SET: ReadonlySet<string> = new Set(LANDING_CTAS);
 export const LANDING_CTA_SURFACE_SET: ReadonlySet<string> = new Set(

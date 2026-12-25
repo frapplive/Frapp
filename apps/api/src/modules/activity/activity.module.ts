@@ -47,8 +47,12 @@ import {
 } from '#domain/repositories/chat.repository.interface';
 import { AFFILIATION_REPOSITORY } from '#domain/repositories/affiliation.repository.interface';
 import { SupabaseAffiliationRepository } from '../../infrastructure/supabase/repositories/supabase-affiliation.repository';
+import { COUNCIL_OFFICER_REPOSITORY } from '#domain/repositories/council-officer.repository.interface';
+import { SupabaseCouncilOfficerRepository } from '../../infrastructure/supabase/repositories/supabase-council-officer.repository';
+import { AffiliationModule } from '../affiliation/affiliation.module';
 import { AuthModule } from '../auth/auth.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
+import { ChatEventNamesModule } from '../chat-event-names/chat-event-names.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChatModule } from '../chat/chat.module';
 import { EventModule } from '../event/event.module';
@@ -69,11 +73,15 @@ import { TaskModule } from '../task/task.module';
   imports: [
     // The every-minute jobs' shared "anything due?" read (#6061).
     ScheduledWorkModule,
+    // Council invites and requests to join in Needs you (#8875, #8916).
+    AffiliationModule,
     TaskModule,
     ServiceEntryModule,
     EventModule,
     ChatModule,
     ChatBlockModule,
+    // The names a reminder's message gives the events its reader may see.
+    ChatEventNamesModule,
     // `ChannelAccessService`, for the read check behind a member's Done or Hide.
     ChannelAccessModule,
     RbacModule,
@@ -105,7 +113,11 @@ import { TaskModule } from '../task/task.module';
     ActivityService,
     // What waits on the caller in chat, for Channels (#8301).
     ActivityNeedsYouService,
-    // Its council invites (#8875).
+    // The jobs its council looks for (#8921).
+    {
+      provide: COUNCIL_OFFICER_REPOSITORY,
+      useClass: SupabaseCouncilOfficerRepository,
+    },
     {
       provide: AFFILIATION_REPOSITORY,
       useClass: SupabaseAffiliationRepository,

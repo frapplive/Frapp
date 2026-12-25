@@ -1,7 +1,13 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { SCHOOL_SEARCH_MIN_LENGTH } from "@repo/validation";
 import { errorCopy, sentRefusalOf } from "./error-copy";
 import { useFrappClient } from "./use-frapp-client";
@@ -55,7 +61,7 @@ export function useMySchools(options?: { enabled?: boolean }) {
 }
 
 /**
- * The live chapters at the caller's school, for the no-chapter page (#7767):
+ * The live chapters at the caller's school, for Find your chapter (#7767):
  * where they verified a school address, or else the school their email's
  * domain belongs to. Empty when no school is found. Under `MINE_KEY`, so a
  * newly verified school refreshes it.
@@ -78,9 +84,58 @@ export function useMySchoolChapters(options?: { enabled?: boolean }) {
   });
 }
 
+/** The schools an email's domain is: one, campuses that share it, or none. */
+export function schoolsForDomainQuery(
+  client: ReturnType<typeof useFrappClient>,
+  domain: string,
+) {
+  return queryOptions({
+    queryKey: ["schools", "by-domain", domain],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/schools/by-domain", {
+        signal,
+        params: { query: { domain } },
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 60_000,
+  });
+}
+
+const recordAs = (action: "send" | "confirm" | "sign-in") => (ok: boolean) =>
+  captureUiEvent("school-email", { action, ok });
+
+/**
+ * Proves a school with the address the caller signed in with, which was
+ * confirmed already: no code.
+ */
+export function useProveSchoolBySignIn() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const record = recordAs("sign-in");
+  return useMutation({
+    mutationKey: ["schools.verification.sign-in"],
+    mutationFn: async (schoolId: string) => {
+      const { data, error } = await client.POST(
+        "/v1/schools/{schoolId}/verification/sign-in",
+        { params: { path: { schoolId } } },
+      );
+      if (error) throw error;
+      return data as MySchool;
+    },
+    onSuccess: () => {
+      record(true);
+      void queryClient.invalidateQueries({ queryKey: MINE_KEY });
+    },
+    onError: () => record(false),
+  });
+}
+
 /** Emails a six-digit code to the caller's school address. */
 export function useStartSchoolVerification() {
   const client = useFrappClient();
+  const record = recordAs("send");
   return useMutation({
     mutationKey: ["schools.verification.start"],
     mutationFn: async ({
@@ -97,6 +152,8 @@ export function useStartSchoolVerification() {
       if (error) throw error;
       return data as SentSchoolCode;
     },
+    onSuccess: () => record(true),
+    onError: () => record(false),
   });
 }
 
@@ -104,6 +161,7 @@ export function useStartSchoolVerification() {
 export function useConfirmSchoolVerification() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
+  const record = recordAs("confirm");
   return useMutation({
     mutationKey: ["schools.verification.confirm"],
     mutationFn: async ({
@@ -121,8 +179,10 @@ export function useConfirmSchoolVerification() {
       return data as MySchool;
     },
     onSuccess: () => {
+      record(true);
       void queryClient.invalidateQueries({ queryKey: MINE_KEY });
     },
+    onError: () => record(false),
   });
 }
 

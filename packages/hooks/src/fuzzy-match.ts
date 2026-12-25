@@ -77,15 +77,18 @@ export function matchesWordStarts(label: string, query: string): boolean {
  * over its label and its second, quieter line together, so "rec ch" finds
  * a member whose detail line is "Recruitment Chair". The new Frapp's
  * `Picker` on web and on the phone both ask this, so the same letters leave
- * the same rows in both apps.
+ * the same rows in both apps. An `always` option stays whatever is typed.
  */
 export function optionMatchesSearch(
-  option: { label: string; detail?: string },
+  option: { label: string; detail?: string; always?: boolean },
   query: string,
 ): boolean {
-  return matchesWordStarts(
-    option.detail ? `${option.label} ${option.detail}` : option.label,
-    query,
+  return (
+    option.always ||
+    matchesWordStarts(
+      option.detail ? `${option.label} ${option.detail}` : option.label,
+      query,
+    )
   );
 }
 
@@ -200,26 +203,9 @@ export function matchQueryWord(
 }
 
 /**
- * Filters and ranks `items` by `query`. An empty query returns every item with
- * score 0 in its original order, so a caller can apply its own default sort.
- */
-export function fuzzyMatch<T>(
-  items: readonly T[],
-  query: string,
-  toText: (item: T) => string,
-  aliases: Readonly<Record<string, string>> = {},
-): FuzzyResult<T>[] {
-  return fuzzyMatchWords(
-    items,
-    query,
-    (item) => normalizeWords(toText(item)),
-    aliases,
-  );
-}
-
-/**
- * `fuzzyMatch` for items whose words the caller normalised once, ahead of
- * time, so a keystroke does not re-normalise every item's text.
+ * The items that match every word of `query`, best first. The caller
+ * normalises each item's words once, ahead of time ({@link normalizeWords}),
+ * so a keystroke does not re-normalise every item's text.
  */
 export function fuzzyMatchWords<T>(
   items: readonly T[],
@@ -268,26 +254,4 @@ export function fuzzyMatchWords<T>(
     .map((result, index) => ({ result, index }))
     .sort((a, b) => b.result.score - a.result.score || a.index - b.index)
     .map(({ result }) => result);
-}
-
-/**
- * Splits `text` into runs, marking each word whose normalised form is in
- * `hits`, for rendering highlights without `dangerouslySetInnerHTML`.
- */
-export function highlightRuns(
-  text: string,
-  hits: readonly string[],
-): { text: string; hit: boolean }[] {
-  if (hits.length === 0 || !text) return [{ text, hit: false }];
-  const wanted = new Set(hits);
-  return text
-    .split(/(\s+)/)
-    .filter((part) => part.length > 0)
-    .map((part) => {
-      const words = normalizeWords(part);
-      return {
-        text: part,
-        hit: words.length > 0 && words.some((word) => wanted.has(word)),
-      };
-    });
 }

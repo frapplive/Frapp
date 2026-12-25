@@ -278,7 +278,7 @@ export interface PrimerVisibilityInput {
 }
 
 /**
- * Whether onboarding's notifications step has anything to offer.
+ * Whether joining's notifications step has anything to offer.
  *
  * Hidden once push is on (there is nothing left to ask), and once the member
  * has answered it. A no comes back later as Chat's card
@@ -286,11 +286,11 @@ export interface PrimerVisibilityInput {
  *
  * Also **hidden when push is unavailable** (#2299): `isPushAvailable()` is
  * false, for any of the causes `spec/ui/mobile/patterns.md` § Push
- * notifications lists. The step's only function is "Turn on", and nothing on
- * s03 can make the build able to push, so a step there could only disable
- * itself and apologise, which is the placeholder App Review Guideline 2.1
+ * notifications lists. The step's only function is "Turn on", and nothing
+ * there can make the build able to push, so it could only disable itself and
+ * apologise, which is the placeholder App Review Guideline 2.1
  * rejects. `spec/ui/design-system/README.md` §5 rule 4 hides it, like the
- * Ask entry for a member without Ask. Settings (s16) still states the reason on
+ * Ask entry for a member without Ask. Settings still states the reason on
  * its push row, which is where a member who wonders why goes.
  */
 export function shouldOfferPrimer({

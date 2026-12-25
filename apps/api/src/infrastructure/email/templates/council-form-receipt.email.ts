@@ -18,9 +18,7 @@ export function councilFormReceiptEmail(
     blocks: [
       {
         kind: 'line',
-        text: chapters.length
-          ? `${council} and the chapters you picked have your details, and will be in touch about recruitment.`
-          : `${council} has your details, and will be in touch about recruitment.`,
+        text: `${council} has your details, and will be in touch about recruitment.`,
       },
       ...(chapters.length
         ? [

@@ -9,6 +9,7 @@ import {
   isCouncilSchoolAddress,
   SCHOOL_PIECES_START,
   schoolPageFor,
+  schoolPieceGroups,
   schoolPieces,
   schoolWrongAddressLine,
   toggleSchoolPiece,
@@ -18,7 +19,6 @@ import {
 } from "@repo/validation";
 import {
   COUNCIL_SCHOOL_WORDS as WORDS,
-  schoolPieceGroups,
   schoolPageViews,
   schoolShareName,
   type CouncilSchool,
@@ -129,6 +129,7 @@ export function useSchoolShareForm({
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(schoolKeys.shares(councilId), saved);
+      void queryClient.invalidateQueries({ queryKey: ["setup-checklist"] });
       onSaved();
     },
     onError: (error) => {
@@ -219,6 +220,7 @@ export function useStopSharing(tell: Tell) {
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(schoolKeys.shares(councilId), saved);
+      void queryClient.invalidateQueries({ queryKey: ["setup-checklist"] });
       setAsking(null);
     },
     onError: (error) => {

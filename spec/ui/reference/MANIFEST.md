@@ -96,16 +96,11 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 ### Onboarding
 
-- The direction is "A seat saved for you", drawn as the house of rooms on every screen, officer checklist included (2026-11-30).
-- The house itself was redrawn as one house front at dusk that never changes shape, with no faces (Paul, 2026-12-22). It stands wherever these boards draw the house of rooms ([`frapp-ui.md` § House](../design-system/frapp-ui.md#house)).
-- A yes to a bid goes straight to the seat, with no second invite email (2026-11-30).
-  - _Changed in #8823 by pdcarlson, 2026-12-22:_ nobody answers a bid in Frapp. Someone given one joins from the normal invite.
-- The front door opens by itself, and Go inside skips the wait. It shows once per member, never on a new phone or in a second chapter (2026-12-01).
-- The sign-in screen was redrawn, and welcome back is one sentence with no chips. M-Phone 1, M-Phone 3 and N-PhoneStates 1 are replaced where they differ (2026-12-18).
-- Your room shows your photo filling the room, with no line saying where the room is and no Class box. M-Join 2 and N-WebDesktop's Web first run are replaced there (2026-12-18).
+- Every screen before the app was redrawn as the house in cut paper (Paul, 2026-12-23, #8984: [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5), [`frapp-ui.md` § Before the app](../design-system/frapp-ui.md#before-the-app)). It wins over every board of the onboarding canvas, and the rulings that shaped those boards went with them.
+- A yes to a bid goes nowhere in Frapp: someone given one joins from the normal invite (#8823, 2026-12-22).
 - Founding has no chat display step (2026-11-30).
 - Planned: on a new phone, sign-in comes first and the old phone's code sits below it (2026-11-30).
-- Planned: the desktop app's first launch leads with the phone code, inside the gold outline of the house with the countdown running round it. Sign-in sits beside it (2026-12-01).
+- Planned: the desktop app's first launch leads with the phone code, with sign-in beside it (2026-12-01).
 
 ## The app canvas
 
@@ -261,17 +256,17 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 | Board | Screen | Status |
 | --- | --- | --- |
-| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | picked |
-| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | picked |
-| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | picked |
-| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | picked |
+| [O-Paths](onboarding/O-Paths.html) · [PNG](onboarding/O-Paths.png) | Every path, step by step | superseded (#8984) |
+| [L-House2](onboarding/L-House2.html) · [PNG](onboarding/L-House2.png) | The invite, in the house | superseded (#8984) |
+| [M-Join](onboarding/M-Join.html) · [PNG](onboarding/M-Join.png) | Joining from an invite | superseded (#8984) |
+| [M-Found](onboarding/M-Found.html) · [PNG](onboarding/M-Found.png) | Founding a chapter | superseded (#8984) |
 | [M-Bid](onboarding/M-Bid.html) · [PNG](onboarding/M-Bid.png) | A yes to a bid | superseded (#8823) |
-| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | picked; Use your old phone is **planned** (#6565) |
+| [M-Phone](onboarding/M-Phone.html) · [PNG](onboarding/M-Phone.png) | Back on a new phone | superseded (#8984); Use your old phone is **planned** (#6565) |
 | [M-Setup](onboarding/M-Setup.html) · [PNG](onboarding/M-Setup.png) | The officer's first-day checklist | **planned** (#6563) |
-| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | picked |
-| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | picked; 2 and 3 are **planned** (#6565) |
+| [N-InviteStates](onboarding/N-InviteStates.html) · [PNG](onboarding/N-InviteStates.png) | Other invite cases | superseded (#8984) |
+| [N-PhoneStates](onboarding/N-PhoneStates.html) · [PNG](onboarding/N-PhoneStates.png) | New phone cases | superseded (#8984); 2 and 3 are **planned** (#6565) |
 | [N-BidStates](onboarding/N-BidStates.html) · [PNG](onboarding/N-BidStates.png) | Bid cases | superseded (#8823) |
-| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | picked; signing in with your phone is **planned** (#6565) |
+| [N-WebDesktop](onboarding/N-WebDesktop.html) · [PNG](onboarding/N-WebDesktop.png) | Invite and first run on the web, sign-in on web and desktop | superseded (#8984); signing in with your phone is **planned** (#6565) |
 | [Main](onboarding/Main.html) · [PNG](onboarding/Main.png) | Overview, round 1 | context |
 | [A-Seat](onboarding/A-Seat.html) · [PNG](onboarding/A-Seat.png) | A seat saved for you | context |
 | [A-States](onboarding/A-States.html) · [PNG](onboarding/A-States.png) | Other cases of the seat | context |
@@ -296,7 +291,7 @@ Captured from the app's own components, not from a canvas. Paul had said yes to 
 | [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos on the chapter's page, phone | picked |
 | [P3HPhonePhotos](app/P3HPhonePhotos.png) · [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos and an album, phone | picked |
 | [P3HCouncil](app/P3HCouncil.png) | A council's Chapters | picked |
-| [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | picked |
+| [P3HStartCouncil](app/P3HStartCouncil.png) | Start a council | superseded (#8757): a track of the house, in the same drawing as the rest of the screens before the app |
 | [P3HWhatsNew](app/P3HWhatsNew.png) · [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png) | What's new | picked |
 | [P3HError](app/P3HError.png) · [P3HNotFound](app/P3HNotFound.png) · [P3HLoading](app/P3HLoading.png) | Error, not found, loading | picked |
 | [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | The same, phone | picked |
@@ -307,7 +302,7 @@ Captured from the app's own components, not from a canvas. Paul had said yes to 
 | [P3HShellNotices](app/P3HShellNotices.png) | Desktop app and role preview notices | picked |
 | [P3HGetTheApp](app/P3HGetTheApp.png) | Get the app, in a phone's browser | picked |
 
-- Start a council is on the web only (2026-12-11).
+- Start a council is on web and the phone (Paul, 2026-12-23, #8757). It was on the web only.
 - A row on a council's Chapters is the mark and the name, with "Suspended" marked. The school is said once, in the header (2026-12-21).
 - Arrange channels has no line saying that everyone sees the order (2026-12-11).
 

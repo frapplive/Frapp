@@ -20,7 +20,7 @@ import {
   type NewActionKey,
   type ShellPlace,
 } from "@repo/validation";
-import { COUNCIL_CHECK_IN_FLOW_PATH } from "../onboarding/join/join-paths";
+import { COUNCIL_CHECK_IN_FLOW_PATH } from "../start/paths";
 import type { SymbolName } from "../ui/symbol";
 
 /**
@@ -237,6 +237,9 @@ export const LANDING_PARAM = "landing";
  * (`channelPath`): the swipe left on the Chat list.
  */
 export const RESUME_PARAM = "resume";
+
+/** Chat home's param naming the page a landing goes on to (`landInApp`). */
+export const LANDING_THEN_PARAM = "then";
 
 /** The address's name for a thread's first message, beside `channel`. */
 export const CHAT_THREAD_PARAM = "thread";
@@ -788,9 +791,9 @@ export function createPath(channelId: string, kind: CreateKind): string {
 }
 
 /**
- * Whether a carried path (Welcome back's `to`, a landing's `then`) is one of
- * the app's own routes: one leading slash, never `//host` or `/\host`,
- * which would name another site.
+ * Whether a carried path (a landing's `then`) is one of the app's own routes:
+ * one leading slash, never `//host` or `/\host`, which would name another
+ * site.
  */
 export function isOwnPath(path: unknown): path is string {
   return typeof path === "string" && /^\/(?![/\\])/.test(path);
@@ -820,7 +823,6 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.bidVote,
   PLACE_PATHS.photos,
   SHELL_PATHS.photoAlbum,
-  SHELL_PATHS.setup,
   SHELL_PATHS.suggestions,
   SHELL_PATHS.suggestion,
 ];
@@ -897,10 +899,12 @@ export function settingsPageRoute(
     item?: string;
     /** The past semester whose study hours it opens someone in (#8758). */
     semester?: string;
-    /** A feature page's tab (3F7, #7449). */
+    /** A feature page's tab (3F7, #7449). A list it opens has none. */
     tab?: string;
     /** One permission's Who can, opened from a feature page's row. */
     can?: string;
+    /** The row it opens scrolled to (#8526). */
+    setting?: string;
   } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
@@ -912,12 +916,53 @@ export function settingsPageRoute(
   if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
   if (options.semester)
     route = `${route}&semester=${encodeURIComponent(options.semester)}`;
-  if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
+  if (options.tab && !options.view)
+    route = `${route}&tab=${encodeURIComponent(options.tab)}`;
   if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
+  if (options.setting)
+    route = `${route}&setting=${encodeURIComponent(options.setting)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
 }
+
+/**
+ * What an address says of how its screen opens, and not of which one it is: an
+ * event's first tab and its Ask to be excused, a suggestion's Edit, a form
+ * opened once, a settings page with no list behind it (`straight`).
+ */
+export const OPENING_PARAMS: ReadonlySet<string> = new Set([
+  EVENT_TAB_PARAM,
+  EVENT_EXCUSE_PARAM,
+  SUGGESTION_EDIT_PARAM,
+  ONE_SHOT_ADDRESS_PARAMS.new,
+  "straight",
+]);
+
+/**
+ * What a screen takes off its own route once it has acted on it: a message to
+ * go to, a form or Add photos to open, and how a channel or the tabs come up.
+ */
+export const ONE_SHOT_PARAMS: readonly string[] = [
+  CHAT_LINK_MESSAGE_PARAM,
+  ONE_SHOT_ADDRESS_PARAMS.new,
+  ALBUM_ADD_PARAM,
+  LANDING_PARAM,
+  RESUME_PARAM,
+  LANDING_THEN_PARAM,
+];
+
+/** Chapter profile › School and council, where a council's link stands (#8916). */
+export const SCHOOL_AND_COUNCIL_PATH = settingsPageRoute(
+  { id: "chapter-profile" },
+  { view: "type" },
+);
+
+/** Recruitment in Settings, at the card channel (#8526). */
+export const CARD_CHANNEL_PATH = settingsPageRoute(
+  { id: "recruitment" },
+  { setting: "card-channel" },
+);
 
 /**
  * An old settings link's place in the new tree (3F10, #7452): its page

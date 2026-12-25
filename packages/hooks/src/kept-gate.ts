@@ -3,7 +3,12 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { APP_GATE_WORDS } from "@repo/validation";
-import { endAccessHold, startAccessHold } from "./access-hold";
+import {
+  accessHold,
+  endAccessHold,
+  startAccessCheck,
+  startAccessHold,
+} from "./access-hold";
 import type { AppGateMembership, AppGateVerdict } from "./app-gate";
 
 /**
@@ -74,7 +79,8 @@ const UNSETTLED: ReadonlySet<AppGateVerdict> = new Set([
  * drawn, so the first thing a screen asks already waits. When the drawing
  * stops for any reason but the check passing, a move to another chapter
  * included, what waited is refused: it was asked for the space that was on
- * screen.
+ * screen. A check that is out with nothing drawn is said too
+ * (`startAccessCheck`), for the reads that are sent ahead of it.
  */
 export function useKeptGate({
   verdict,
@@ -102,15 +108,21 @@ export function useKeptGate({
   const [drawing, setDrawing] = useState(false);
   const answered = useRef(false);
   useEffect(() => {
-    if (!out) answered.current = true;
-    if (!out || !may) {
+    if (!out) {
+      answered.current = true;
       endAccessHold(verdict === "open" || verdict === "elsewhere");
       // eslint-disable-next-line react-hooks/set-state-in-effect -- the hold on requests must start before the app is drawn and end with it
+      setDrawing(false);
+      return;
+    }
+    if (!may) {
+      if (accessHold()) endAccessHold(false);
       setDrawing(false);
     } else if (verdict === "hold" && !answered.current) {
       startAccessHold();
       setDrawing(true);
     }
+    startAccessCheck();
   }, [verdict, out, may]);
   // Leaving the gate's pages: nothing is left waiting.
   useEffect(() => () => endAccessHold(true), []);

@@ -75,8 +75,8 @@ Before the PR opens:
    Then cut every line of copy they would have assumed.
 4. **Sweep for the same problem.** Name it as a pattern, find every place on both apps, fix what this
    PR's screens own and file the rest, one issue per pattern.
-5. **Loading uses the shared `Skeleton`** (or `HoldContent` beside a shape of its own), so the click to
-   content time stays true, and a new read is in `scripts/request-budgets.json`
+5. **Loading uses the shared `Skeleton`** (or, for a shape of its own, `HoldContent` on web and
+   `useHoldContent` on the phone), so the click to content time stays true, and a new read is in `scripts/request-budgets.json`
    ([`quality-gates.md` § Request budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
 6. **Say it in the PR body** under **UI self-review**, in a few lines: the board and what differs from
    it, who looked and on what, the apps you borrowed from, where else the problem was, and any
@@ -145,7 +145,7 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 | -------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
 | Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
-| Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css`; no Tailwind utilities                                             |
+| Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |
 | Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
 
 Where each page and tab goes, and the shell's tables, are in
@@ -180,8 +180,8 @@ this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-
   class family shows up in a compiled stylesheet, it isn't verified.
 - The web and landing apps are dark-only. Don't set `.dark`, add a toggle, or write a `dark:` variant.
 - Landing has its own spec, so read [`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md)
-  before changing it rather than restyling ad hoc. It has a wide composition at 1024 and up and a
-  phone composition below, as separate markup, and every page carries both.
+  before changing it rather than restyling ad hoc. Home, the nav and the page endings are one markup
+  that reflows, styled in CSS modules; the other pages still carry a wide and a phone composition.
 
 ## Phone (`apps/mobile`)
 
@@ -193,7 +193,7 @@ These are the constraints web habits most often break:
   The theme is dark-only.
 - Anything that floats over a screen (a sheet, a menu, a dialog) draws through `Layer`
   (`frapp/ui/layer.tsx`), which hands it to the `LayerHost` inside `FrappUi`
-  (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `JoinLayout` for `(auth)`).
+  (`frapp/ui/provider.tsx`, mounted by `app/(app)/_layout.tsx` and by `StartLayout` for `(auth)`).
   Never React Native's `Modal`: it is its own native window and draws over the update prompt (lint).
 - The root, `app/_layout.tsx`, still mounts legacy pieces until they are moved or rebuilt;
   [`spec/ui/cutover.md` § The new tree's own root](../../../spec/ui/cutover.md#the-new-trees-own-root)

@@ -14,7 +14,7 @@ import {
 } from "./task-who-picker";
 
 /** Where a part of the directory stands, for the picker's empty lines. */
-export type WhoReadState = "loading" | "ready" | "error";
+type WhoReadState = "loading" | "ready" | "error";
 
 export interface WhoDirectoryRead {
   directory: WhoDirectory;
@@ -33,15 +33,15 @@ export interface WhoDirectoryRead {
 
 /**
  * The chapter as the Who picker draws it (`./task-who-picker`), one hook for
- * web and the phone (#5502): active members with their roles
- * (`GET /v1/members`, which says who is alumni and who holds what; the
- * display-only roster can't), the roles in their tiers, and the chapter's
+ * web and the phone (#5502): every member with their roles
+ * (`GET /v1/members`, which says who holds what; the display-only roster
+ * can't), the roles in their tiers, and the chapter's
  * groups. A task officer holds `members:view`, which these reads need.
  *
  * The roster stands in for the people only once the members read has
  * failed, so one person can still be picked. Not before: the roster is
- * nearly always cached, and drawn first it would offer alumni (it can't
- * tell them apart) and show every role as empty until the members land.
+ * nearly always cached, and drawn first it would show every role as empty
+ * until the members land.
  *
  * `groups` is off for a picker of one person, which never shows roles or
  * groups. `enabled` is off where nothing is drawn yet (a closed picker with
@@ -73,7 +73,7 @@ interface Read<T> {
 }
 
 /** The reads {@link useWhoDirectory} draws the directory from. */
-export interface WhoDirectoryReads {
+interface WhoDirectoryReads {
   members: Read<readonly WhoMemberSource[]>;
   roster: Read<readonly WhoMemberSource[]>;
   roles: Read<unknown>;
@@ -86,12 +86,10 @@ export interface WhoDirectoryReads {
 }
 
 /**
- * {@link useWhoDirectory} from reads the caller made: the hook itself, and
- * web specs that stub those reads on the `@repo/hooks` barrel, which the
- * hook's own imports don't go through. One place for the states and the
- * roster rule, so a spec's picker reads the way the app's does.
+ * {@link useWhoDirectory} from the reads it made: the states and the roster
+ * rule.
  */
-export function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
+function useWhoDirectoryOf(reads: WhoDirectoryReads): WhoDirectoryRead {
   const { members, roster, roles, tiers, groups, viewerUserId, withSets } =
     reads;
   const { classTerm } = reads;

@@ -8,7 +8,7 @@ import { SCHEDULE_COPY } from "./scheduled-message-times";
  * box's words, files and picks, the message a staged reply answers, and
  * when. The same on web and the phone.
  */
-export type ScheduledSend = {
+type ScheduledSend = {
   text: string;
   attachments: OutboxAttachment[];
   mentionPicks: MentionPick[];
@@ -32,7 +32,7 @@ export type ComposerSendLater = {
  * Rejects a Send later that didn't go, once its toast has said why, so a
  * custom time's dialog or bubble stays open.
  */
-export class SendLaterRefused extends Error {
+class SendLaterRefused extends Error {
   constructor(line: string) {
     super(line);
     this.name = "SendLaterRefused";
@@ -90,7 +90,7 @@ export type ComposerSchedule = {
  * in an error toast; written in, the message is gone and the toast says so.
  * After the composer has gone (the member left the conversation or the
  * thread) the toast carries the words, since nothing is there to put them
- * back into. Once scheduled the files leave and the reply strip goes,
+ * back into. Once scheduled the files leave and the reply goes,
  * unless another reply was staged meanwhile.
  *
  * Rejects with {@link SendLaterRefused}, carrying the line said, whenever

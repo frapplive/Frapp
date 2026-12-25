@@ -118,6 +118,8 @@ const USER_ROUTES: Record<string, string> = {
   'AnalyticsController.getIdentity':
     'Analytics identity for the caller; a chapter is optional (OptionalChapterId).',
   'AnalyticsController.track': 'Events the caller sends about themselves.',
+  'RowController.send':
+    'What the app recorded about its own use; the service keeps a chapter only when the caller is in it.',
   'UserController.sendContactEmailCode':
     'Emails a code to an address the caller wants to add (#8944); it stores nothing on the account.',
   'UserController.confirmContactEmail':
@@ -145,6 +147,12 @@ const USER_ROUTES: Record<string, string> = {
     "What councils share with the caller's own address (#8827), read by the address Auth verified for this sign-in; someone at a school belongs to no council.",
   'CouncilCheckInController.mine':
     "Checks the caller in at a council event (#8909); a scan names no chapter, so the service finds the caller's own among the event's, and the pass from the scanned code is the credential.",
+  'CouncilInviteController.listMine':
+    "Chapters a council invited by the caller's own address (#9071), read by the address Auth verified for this sign-in; the caller is in no chapter yet.",
+  'SchoolCouncilsController.list':
+    "A school's councils (#8757), for someone starting or joining one; the service answers none unless they're verified at the school.",
+  'SchoolCouncilsController.ask':
+    "Asks to join a council (#8757); the caller is in none yet, and the service checks it's at a school they're verified at.",
   'ChapterController.listForCurrentUser': "The caller's own chapters.",
   'ChapterController.activate':
     'Activates a chapter the caller is creating; the service checks ownership.',
@@ -153,6 +161,10 @@ const USER_ROUTES: Record<string, string> = {
   'SchoolController.listMine': "The caller's own school memberships (#5929).",
   'SchoolController.listMyChapters':
     "Chapters at the caller's own school, before they have a chapter (#7767): names and member counts, no member's name.",
+  'SchoolController.listForDomain':
+    'The schools an email address is at (#8757): global reference data, asked before the caller has verified anywhere.',
+  'SchoolController.confirmSignInAddress':
+    "Verifies the caller at a school by the address Auth confirmed for their own account (#8757); it writes only the caller's membership.",
   'SchoolController.startVerification':
     "Sends a code to the caller's own school address; ceilings per address, IP and account are counted by the database (#5929).",
   'SchoolController.confirmVerification':

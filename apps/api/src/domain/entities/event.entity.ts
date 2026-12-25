@@ -3,6 +3,7 @@ import type {
   EventAgendaItem,
   EventAttachment,
   EventAttendancePicks,
+  EventAttendanceStatus,
   EventTiming,
 } from '@repo/validation';
 
@@ -41,8 +42,8 @@ export interface Event {
   recurrence_rule: string | null;
   parent_event_id: string | null;
   /**
-   * Who the event is for, by role (`spec/behavior/events.md` § Attendance by
-   * role; the rule is `eventAttendanceFor` in `@repo/validation`). Roles that
+   * Who the event is for, by role (`spec/behavior/events.md` § Event
+   * Creation; the rule is `eventAttendanceFor` in `@repo/validation`). Roles that
    * must attend; `optional_role_ids` are invited, `excluded_role_ids` are not.
    */
   required_role_ids: string[] | null;
@@ -61,6 +62,20 @@ export interface Event {
    * `is_mandatory` says whether they must attend.
    */
   others_invited: boolean | null;
+  /**
+   * What the event asks of a member holding none of `base_role_ids` (#8816);
+   * null asks what it asks of everyone else. Both are written together, when
+   * an event is made for everyone, so the rule reads off the event alone.
+   * Optional here, as `unheld_role_ids` is, so a fixture still fits.
+   */
+  no_base_role?: EventAttendanceStatus | null;
+  base_role_ids?: string[] | null;
+  /**
+   * Roles whose holders see this event for everyone but aren't held to it:
+   * Alumni, on events made before the Events switches (#8816). Empty on every
+   * later one.
+   */
+  unheld_role_ids?: string[] | null;
   /**
    * What the officer picked when the event names a tier (`tier:<id>` entries
    * beside role ids), else `null`. The database rewrites the three role lists

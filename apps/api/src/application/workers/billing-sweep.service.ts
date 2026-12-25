@@ -3,6 +3,8 @@ import { CronExpression } from '@nestjs/schedule';
 import { BILLING_TIME_ZONE } from '#domain/utils/billing-day';
 import { BillingReminderService } from '../services/billing-reminder.service';
 import { BillingService } from '../services/billing.service';
+import { FreeMonthsService } from '../services/free-months.service';
+import { PlanChangeService } from '../services/plan-change.service';
 import { ReportedCron } from './reported-cron.decorator';
 
 /**
@@ -18,6 +20,8 @@ export class BillingSweepService {
   constructor(
     private readonly billing: BillingService,
     private readonly reminders: BillingReminderService,
+    private readonly plan: PlanChangeService,
+    private readonly freeMonths: FreeMonthsService,
   ) {}
 
   /**
@@ -55,6 +59,26 @@ export class BillingSweepService {
       const { sent, failed } = await this.reminders.sendDue();
       if (sent + failed > 0) {
         this.logger.log(`billing reminders: ${sent} sent, ${failed} not`);
+      }
+    });
+  }
+
+  /** Emails the team what a canceling chapter said, where the first try failed. */
+  @ReportedCron(CronExpression.EVERY_30_MINUTES)
+  async handleCancellationEmails(): Promise<void> {
+    await this.alone('cancellations', async () => {
+      const sent = await this.plan.emailUnsent();
+      if (sent > 0) this.logger.log(`cancellations: ${sent} emailed`);
+    });
+  }
+
+  /** By day, because both chapters are told as their months land. */
+  @ReportedCron('5 10-17 * * *', { timeZone: BILLING_TIME_ZONE })
+  async handleFreeMonths(): Promise<void> {
+    await this.alone('free-months', async () => {
+      const { given, failed } = await this.freeMonths.sweep();
+      if (given + failed > 0) {
+        this.logger.log(`free months: ${given} given, ${failed} not`);
       }
     });
   }

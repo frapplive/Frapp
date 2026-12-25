@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -28,15 +27,17 @@ import { LastYearRowView } from "./last-year";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
-import { accent, size, space } from "../theme";
+import { size, space } from "../theme";
 import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
 import { CircleButton, TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
+import { useInFront } from "../ui/in-front";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
-import { useScrollToView } from "../ui/screen";
+import { useAccent } from "../ui/provider";
+import { ScrolledTo } from "../ui/scrolled-to";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
@@ -80,6 +81,11 @@ export function TasksView({
   posting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
+  const claims = useTaskRowClaim({
+    toasts: TOASTS,
+    openTask,
+    here: useInFront(),
+  });
   const sections = lingerInView(view.sections, ticks.lingering);
   let body;
   if (view.failed) {
@@ -105,6 +111,7 @@ export function TasksView({
         sectionAt={sectionAt}
         posting={posting}
         ticks={ticks}
+        claims={claims}
       />
     ));
   }
@@ -124,6 +131,7 @@ export function TasksView({
 }
 
 type Ticks = ReturnType<typeof useTaskTicks>;
+type Claims = ReturnType<typeof useTaskRowClaim>;
 
 /** Nudge all on Whole chapter's Overdue heading (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
@@ -148,12 +156,14 @@ function TasksSection({
   sectionAt,
   posting,
   ticks,
+  claims,
 }: {
   section: TaskViewSection;
   scope: TaskViewScope;
   sectionAt: number;
   posting?: string;
   ticks: Ticks;
+  claims: Claims;
 }) {
   const { rows, more } = useTasksViewSection(section, scope, posting);
   return (
@@ -189,6 +199,7 @@ function TasksSection({
                 : undefined
             }
             onUntick={(task) => ticks.untickRow(row.key, task)}
+            claims={claims}
           />
         ))}
       </Group>
@@ -201,11 +212,13 @@ function TaskViewRowView({
   held = false,
   onTick,
   onUntick,
+  claims,
 }: {
   row: TaskViewRow;
   held?: boolean;
   onTick?: (task: TaskRowModel) => void;
   onUntick: (task: TaskRowModel) => void;
+  claims: Claims;
 }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   const warm = useWarmRecord();
@@ -218,7 +231,13 @@ function TaskViewRowView({
     row.kind === "task" && row.tick ? onTick : undefined,
   );
   if (row.kind === "open") {
-    return held ? <HeldOpenRow row={row} /> : <OpenRow row={row} />;
+    return held ? (
+      <ScrolledTo>
+        <OpenRow row={row} claims={claims} held />
+      </ScrolledTo>
+    ) : (
+      <OpenRow row={row} claims={claims} />
+    );
   }
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
   if (row.kind === "last-year") return <LastYearRowView row={row} />;
@@ -285,6 +304,7 @@ function SuggestedRow({
 }: {
   row: Extract<TaskViewRow, { kind: "suggested" }>;
 }) {
+  const accent = useAccent();
   return (
     <Row
       size="base"
@@ -331,32 +351,16 @@ function Tick({
 
 type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
 
-/**
- * The posting a link named (#7713): its row held, and the screen scrolled
- * to it once it is laid out.
- */
-function HeldOpenRow({ row }: { row: OpenTaskRow }) {
-  const node = useRef<View | null>(null);
-  const scrollTo = useScrollToView();
-  const scrolled = useRef(false);
-  return (
-    <View
-      ref={node}
-      collapsable={false}
-      // Once, on its first layout, so it is measured where it sits.
-      onLayout={() => {
-        if (scrolled.current) return;
-        scrolled.current = true;
-        scrollTo(node.current);
-      }}
-    >
-      <OpenRow row={row} held />
-    </View>
-  );
-}
-
-function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
-  const { claim, claiming } = useTaskRowClaim({ toasts: TOASTS, openTask });
+function OpenRow({
+  row,
+  claims,
+  held = false,
+}: {
+  row: OpenTaskRow;
+  claims: Claims;
+  held?: boolean;
+}) {
+  const hold = usePaidWriteHold();
   return (
     <Row
       size="base"
@@ -371,8 +375,9 @@ function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
           <Button
             size="small"
             label={TASK_VIEW_WORDS.claim}
-            pending={claiming}
-            onPress={() => claim(row.openTaskId)}
+            unmet={hold.hold}
+            pending={claims.claimingId === row.openTaskId}
+            onPress={() => claims.claim(row.openTaskId)}
           />
         ) : undefined
       }

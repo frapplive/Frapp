@@ -1,8 +1,6 @@
 /**
  * The founder's path (Cutover 4.4, #6562), the same story on web and the
- * phone: Find your chapter, its colour, the house opening, Bring them in, and
- * their rooms lighting as they join. Boards: `M-Found` and the "Marcus
- * founding" lane of `O-Paths`; `G-Found`'s flow and picks bind.
+ * phone: find the chapter, check it, name yourself, and share its link.
  *
  * Pure: no React, no react-query. A subpath export
  * (`@repo/hooks/founding`), like `./chapter-identity`, so a screen and its
@@ -31,24 +29,45 @@ import {
 } from "./chapter-identity";
 import type { ChapterDirectoryResult } from "./use-chapter-directory";
 
-/** The five screens, in order. "Not listed" is a turn inside `find`. */
-export const FOUND_STEPS = [
-  "find",
-  "colour",
-  "open",
-  "share",
-  "moving",
-] as const;
-
-export type FoundStep = (typeof FOUND_STEPS)[number];
-
 /**
  * The founder's path on both apps: web's `app/(frapp)/(standalone)/found`,
  * and the phone's `/found` (`FOUND_FLOW_PATH` in
- * `apps/mobile/frapp/onboarding/join/join-paths.ts`), whose gate exemptions
+ * `apps/mobile/frapp/start/paths.ts`), whose gate exemptions
  * key on it.
  */
 export const FOUND_PATH = "/found";
+
+/**
+ * The choice Find your chapter hands the founder's path: picked there (a
+ * directory row's Start, or Add your chapter), read by `/found` when it
+ * opens. Kept for the session, never stored: `/found` opened with nothing
+ * held goes back to Find your chapter. Cleared once the chapter is made, and
+ * by each app when its account signs out or changes.
+ */
+let heldChoice: FoundingChoice | null = null;
+
+export function holdFoundingChoice(choice: FoundingChoice | null): void {
+  heldChoice = choice;
+}
+
+export function heldFoundingChoice(): FoundingChoice | null {
+  return heldChoice;
+}
+
+/**
+ * What Add your chapter opens with as the organization: what was searched
+ * for. A search is typed without capitals (its field doesn't add them), so
+ * words typed all in lower case get theirs; anything typed with a capital
+ * is kept as it was typed.
+ */
+export function organizationFromSearch(typed: string): string {
+  const words = typed.trim().replace(/\s+/g, " ");
+  if (words !== words.toLowerCase()) return words;
+  return words.replace(
+    /(^|[\s-])(\p{Ll})/gu,
+    (_, before, letter) => `${before}${letter.toUpperCase()}`,
+  );
+}
 
 /**
  * Whether an onboarding error is the API's refusal to found a chapter whose
@@ -83,15 +102,19 @@ export type FoundingChoice = {
   /** The organization the row names, which decides the letters rule. */
   matchedOrgName: string | null;
   archetype: string;
+  /**
+   * The school's own id, where one described by hand picked it from the list
+   * and didn't type it. A directory row brings its own.
+   */
+  schoolId?: string | null;
 };
 
 /**
- * The identity a directory row fills in, as both of today's wizards fill it
- * (`applyDirectoryMatch` in `chapter-wizard.tsx` and `create-chapter.tsx`):
- * the row's names, letters and founding year, the mark fields its
- * organization's profile decides, and the organization's own first colour
- * over the directory's placeholder gold. `previous` is the choice before
- * this pick, so a row picked over another undoes what the other set.
+ * The identity a directory row fills in: the row's names, letters and founding
+ * year, the mark fields its organization's profile decides, and the
+ * organization's own first colour over the directory's placeholder gold.
+ * `previous` is the choice before this pick, so a row picked over another
+ * undoes what the other set.
  */
 export function identityFromDirectoryRow(
   row: ChapterDirectoryResult,
@@ -134,7 +157,7 @@ export function choiceFromDirectoryRow(
 }
 
 /**
- * The founder's choice from "Not listed": the organization, chapter and
+ * The founder's choice from Add your chapter: the organization, chapter and
  * school typed by hand. A name that names an organization fills its short
  * name and letters rule as typing it would (`withOrgName`), and its own
  * first colour is the starting colour.
@@ -143,6 +166,7 @@ export function choiceByHand(fields: {
   org: string;
   chapter: string;
   school: string;
+  schoolId?: string | null;
   archetype: string;
 }): FoundingChoice {
   const named = withOrgName(EMPTY_CHAPTER_IDENTITY, fields.org.trim(), false);
@@ -156,6 +180,7 @@ export function choiceByHand(fields: {
     directoryId: null,
     matchedOrgName: null,
     archetype: getArchetype(fields.archetype).key,
+    schoolId: fields.schoolId ?? null,
   };
 }
 
@@ -164,7 +189,7 @@ export function choiceByHand(fields: {
  * ("Tau Nu") when it has one, as the boards' "Northfield is open" names the
  * chapter rather than its organization, else its short name, else its name.
  */
-export function foundingChapterName(identity: ChapterIdentityForm): string {
+function foundingChapterName(identity: ChapterIdentityForm): string {
   return (
     identity.designation.trim() ||
     identity.shortName.trim() ||
@@ -178,6 +203,7 @@ export type FoundChapterBody = {
   university: string;
   org_archetype: string;
   directory_id?: string;
+  school_id?: string;
   accept_terms_privacy: true;
   branding: ChapterIdentityBranding & { show_greek_letters?: false };
 };
@@ -195,7 +221,11 @@ export function foundChapterBody(choice: FoundingChoice): FoundChapterBody {
     name: choice.identity.name.trim(),
     university: choice.identity.university.trim(),
     org_archetype: choice.archetype,
-    ...(choice.directoryId ? { directory_id: choice.directoryId } : {}),
+    ...(choice.directoryId
+      ? { directory_id: choice.directoryId }
+      : choice.schoolId
+        ? { school_id: choice.schoolId }
+        : {}),
     accept_terms_privacy: true,
     branding: {
       ...chapterIdentityBranding(choice.identity),
@@ -246,105 +276,8 @@ export function foundingChannelNames(channels: unknown): string[] {
     .map((channel) => channel.name as string);
 }
 
-/**
- * The seeded channels as the open screen shows them (`mf2`): the first
- * three as chips, then "and 3 more".
- */
-export function foundingChannelChips(
-  names: readonly string[],
-  shown = 3,
-): { chips: string[]; more: number } {
-  return {
-    chips: names.slice(0, shown),
-    more: Math.max(0, names.length - shown),
-  };
-}
-
-type HouseMemberLike = {
-  id: string;
-  display_name: string;
-  pledge_class_id: string | null;
-  joined_at: string;
-};
-
-export type FoundingArrival = {
-  /** Everyone home, the founder included. */
-  home: number;
-  /** Who moved in most recently, other than the founder; null before anyone. */
-  newest: { memberId: string; name: string; className: string | null } | null;
-  /** The members who moved in since `since`, for the house's `newFaces`. */
-  arrivedIds: string[];
-};
-
-/**
- * "They are moving in": how many are home, and the one line naming who just
- * moved in (`mf4`). Read from the house itself after each change ping, never
- * from the ping, which carries nothing (20261213172443_house_change_ping).
- * `since` is when the founder's share screen opened, so the line names a
- * brother who arrived while they watched, not the founder.
- */
-export function foundingArrival(
-  house: {
-    members: readonly HouseMemberLike[];
-    classes: readonly { id: string; name: string }[];
-    viewer_member_id: string | null;
-  },
-  since: string | null,
-): FoundingArrival {
-  const others = house.members.filter(
-    (member) => member.id !== house.viewer_member_id,
-  );
-  const sinceTime = since ? Date.parse(since) : Number.NaN;
-  const arrived = Number.isNaN(sinceTime)
-    ? others
-    : others.filter((member) => Date.parse(member.joined_at) >= sinceTime);
-  const newest =
-    [...others].sort(
-      (a, b) => Date.parse(b.joined_at) - Date.parse(a.joined_at),
-    )[0] ?? null;
-  const className = newest?.pledge_class_id
-    ? (house.classes.find((klass) => klass.id === newest.pledge_class_id)
-        ?.name ?? null)
-    : null;
-  return {
-    home: house.members.length,
-    newest: newest
-      ? { memberId: newest.id, name: newest.display_name, className }
-      : null,
-    arrivedIds: arrived.map((member) => member.id),
-  };
-}
-
-/**
- * The founder's own class, for "One room lit: yours. Spring 2025 class.": the
- * class their membership sits on, or null for the ground floor (a founder
- * sets their class later, and the board's note says the ground floor until
- * then).
- */
-export function founderClassName(house: {
-  members: readonly HouseMemberLike[];
-  classes: readonly { id: string; name: string }[];
-  viewer_member_id: string | null;
-}): string | null {
-  const me = house.members.find(
-    (member) => member.id === house.viewer_member_id,
-  );
-  if (!me?.pledge_class_id) return null;
-  return (
-    house.classes.find((klass) => klass.id === me.pledge_class_id)?.name ?? null
-  );
-}
-
 /** The founder's message under the link, joined as the share sheet sends it. */
 export function foundingShareText(message: string, url: string): string {
   const trimmed = message.trim();
   return trimmed ? `${trimmed} ${url}` : url;
 }
-
-/**
- * How often a founder's screen reads the house again while they watch the
- * rooms light (Cutover 4.4, #6562): the net under the change ping, which a
- * broadcast that never arrived can't replay. Both apps read it only while
- * that screen is up.
- */
-export const FOUNDING_HOUSE_REREAD_MS = 30_000;

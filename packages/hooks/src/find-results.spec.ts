@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildFindResults } from "./find-results";
 
 /**
- * What each row names and the cap a caller can set. The ranking, the hints
- * and the dialog's own caps are covered through web's wrapper
- * (`apps/web/components/layout/find-results.spec.ts`).
+ * What each row names and the cap a caller can set. What the apps ask for is
+ * `use-find.hook.spec.tsx`'s.
  */
 const PAYLOAD = {
   members: [

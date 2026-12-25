@@ -69,13 +69,12 @@ export function useLegalAcceptance(options?: { enabled?: boolean }) {
 
 /**
  * Mark the cached status accepted after a request that recorded the
- * acceptance server-side: the Terms prompt, a join with the box ticked, or
- * the create-chapter wizard.
+ * acceptance server-side: the Terms page, a join, or a new chapter.
  *
  * Written straight into the cache rather than only invalidated. Those
  * requests also refresh the viewer's memberships, and a gate that saw the new
  * membership before the refetched status would flash the Terms prompt at
- * someone who ticked the box a moment ago. The invalidation that follows
+ * someone who agreed a moment ago. The invalidation that follows
  * still reads the server's answer.
  */
 export function markLegalAcceptanceRecorded(queryClient: QueryClient): void {
@@ -140,8 +139,8 @@ export function termsPromptErrorCopy(error: unknown): string {
 
 /**
  * The redeem body for a join from a screen showing the Terms line (#5625).
- * The line ("By joining you agree to the Terms and Privacy Policy...",
- * `terms` in `join-words.ts`) replaced the checkbox the join screens
+ * The line ("By continuing, you agree to Frapp's Terms and Privacy Policy...",
+ * `START_WORDS.terms`) replaced the checkbox the join screens
  * had (#2302) on Paul's 2026-11-19 pick, so the tap under it is the
  * acceptance and every such join carries it. The server records it only when
  * the user hasn't accepted the current version already.

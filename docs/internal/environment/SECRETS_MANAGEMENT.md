@@ -66,7 +66,6 @@ As set up on 2026-11-16. If the dashboard differs, the dashboard is right: fix t
 
 To see or edit it: Infisical → Integrations → **Secret Syncs**. To make one again, first add its connection under **App Connections**, then **Add Sync** with the values above.
 
-The developer console has its own Infisical project and its own sync into `frapp-console`: `frapp-internal/console/secrets.mdx`.
 
 **No sync goes to Vercel, and none should be made again** (Paul, 2026-09-24 and 2026-09-28, [#834](https://github.com/pdcarlson/Frapp/issues/834)). One would copy the whole environment, database passwords included, into a frontend project. A Preview sync also fails, because it needs a Git branch and the Vercel projects are not connected to Git on purpose.
 
@@ -175,7 +174,7 @@ Always the provider first, then Infisical, then a deploy.
 | Supabase service role key | Suspected leak | Regenerate in Supabase, update Infisical |
 | Stripe secret key | Suspected leak | Regenerate in Stripe, update Infisical |
 | Supabase access tokens | Every 90 days | Make a new one with the scope in [`ENV_REFERENCE.md` § CD Secrets](./ENV_REFERENCE.md#cd-secrets-deploy-workflows-only) and update Infisical |
-| R2 backup-bucket token | Suspected leak, and once now that staging is deleted, because Infisical `staging` still holds it | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `prod`. The sync also copies it to Secret Manager |
+| R2 backup-bucket token | Suspected leak, and once now: staging's Infisical environment held it until 2026-12-24 (#8663) | Roll the scoped token in Cloudflare R2, then update `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in Infisical `prod`. The sync also copies it to Secret Manager |
 
 What picks up a change, and when:
 

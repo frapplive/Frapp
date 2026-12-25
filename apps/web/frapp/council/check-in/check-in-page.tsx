@@ -21,7 +21,8 @@ import {
   COUNCIL_CHECK_IN_NAME_MAX,
   COUNCIL_CHECK_IN_PARAM,
 } from "@repo/validation";
-import { useJoinSession } from "../../onboarding/join/join-session";
+import { signInPath } from "@/lib/auth/redirect";
+import { useStartSession } from "../../start/use-start-session";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { useFailureToast } from "../../ui/failure-toast";
@@ -47,7 +48,7 @@ export function CheckInPage({
   eventId: string;
   token: string;
 }) {
-  const session = useJoinSession();
+  const session = useStartSession();
   const [kept] = useState(() => keptScan(eventId));
   const scan = useCouncilScan({
     eventId,
@@ -102,7 +103,7 @@ function signInHref(eventId: string, token: string): string {
     [COUNCIL_CHECK_IN_PARAM]: eventId,
     [CHECK_IN_LINK_TOKEN_PARAM]: token,
   });
-  return `/sign-in?${new URLSearchParams({ redirectTo: `/check-in?${back}` })}`;
+  return signInPath(`/check-in?${back}`);
 }
 
 /** The page's one answer, under a large mark. */

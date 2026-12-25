@@ -15,20 +15,18 @@ import {
   rememberPendingLink,
   screenAddress,
 } from "@/lib/links/pending-link";
-import { FrappFonts } from "@/frapp/fonts";
 import { MemberSheetProvider } from "@/frapp/directory/member-sheet";
 import { AppGate } from "@/frapp/gate/app-gate";
-import {
-  SIGN_IN_FLOW_PATH,
-  isBeforeAppPath,
-} from "@/frapp/onboarding/join/join-paths";
+import { SIGN_IN_FLOW_PATH, isBeforeAppPath } from "@/frapp/start/paths";
 import {
   FrappLayoutError,
   frappStackScreenLayout,
 } from "@/frapp/root/frapp-error";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
-import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
-import { LANDING_THEN_PARAM } from "@/frapp/shell/land-in-app";
+import {
+  LANDING_THEN_PARAM,
+  RESOURCES_FOLDER_PARAM,
+} from "@/frapp/shell/places";
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
@@ -102,8 +100,8 @@ export default function AppLayout() {
   }, [status, destination, pathname, address]);
   // Once it is open signed in, a kept link has been delivered. One that lands
   // on Chat home carrying its page (`landInApp`) is delivered as surely as on
-  // the page itself, so a detour the gate takes first (Welcome back, Terms)
-  // never leaves it kept.
+  // the page itself, so a detour the gate takes first (the Terms) never
+  // leaves it kept.
   useEffect(() => {
     if (status !== "authenticated") return;
     const kept = peekPendingLink();
@@ -119,28 +117,26 @@ export default function AppLayout() {
   }
 
   return (
-    <FrappFonts>
-      <StatusMarksProvider>
-        <FrappUi over={<StatusLayer />}>
-          <FrappShell>
-            <AppGate>
-              <MemberSheetProvider>
-                <Stack
-                  screenOptions={NEW_FRAPP_SCREEN}
-                  screenLayout={frappStackScreenLayout}
-                >
-                  <Stack.Screen name="channel" options={channelScreenOptions} />
-                  <Stack.Screen name="resources" getId={resourcesScreenId} />
-                </Stack>
-              </MemberSheetProvider>
-              <WhatsNewHost />
-            </AppGate>
-          </FrappShell>
-          {/* Frapp's own dialog for questions (#7947), over every screen. */}
-          <AskHost />
-        </FrappUi>
-      </StatusMarksProvider>
-    </FrappFonts>
+    <StatusMarksProvider>
+      <FrappUi over={<StatusLayer />}>
+        <FrappShell>
+          <AppGate>
+            <MemberSheetProvider>
+              <Stack
+                screenOptions={NEW_FRAPP_SCREEN}
+                screenLayout={frappStackScreenLayout}
+              >
+                <Stack.Screen name="channel" options={channelScreenOptions} />
+                <Stack.Screen name="resources" getId={resourcesScreenId} />
+              </Stack>
+            </MemberSheetProvider>
+            <WhatsNewHost />
+          </AppGate>
+        </FrappShell>
+        {/* Frapp's own dialog for questions (#7947), over every screen. */}
+        <AskHost />
+      </FrappUi>
+    </StatusMarksProvider>
   );
 }
 

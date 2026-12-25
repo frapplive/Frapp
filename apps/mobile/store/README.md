@@ -294,10 +294,10 @@ the work; the detail lives there, not here.
 > subtitle once Ask genuinely ships** — the subtitle is editable on any new version.
 >
 > **The binary now agrees (2026-09-22).** The sign-in screen used to open on the brand
-> tagline, making in the app the claim this listing avoids. It now reads "Your chapter,
-> on this phone." ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)),
-> and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
-> The copy is `SIGN_IN_WORDS` in `packages/hooks/src/sign-in.ts`. When Ask ships, move the listing subtitle and the sign-in line together.
+> tagline, making in the app the claim this listing avoids
+> ([#2298](https://github.com/pdcarlson/Frapp/issues/2298)). Since the house (2026-12-23)
+> it has no line of its own, only the ways in, and the app draws no Ask entry for a member without Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)).
+> The screen's words are `START_WORDS` in `packages/validation/src/start-words.ts`.
 
 **Paste this** (App Store Connect and Play Console; written 2026-12-18 for the new look,
 [#8191](https://github.com/frapplive/Frapp/issues/8191), not yet entered in either console):
@@ -514,12 +514,13 @@ states what a reviewer will actually be shown.
 ## Review notes (App Store Connect → App Review Information)
 
 **Paste this** into the **Notes** field (written 2026-12-18 for the new look,
-[#8191](https://github.com/frapplive/Frapp/issues/8191)). The email and password go in the
+[#8191](https://github.com/frapplive/Frapp/issues/8191); its first line changed 2026-12-22 with
+sign-in's steps, [#8311](https://github.com/frapplive/Frapp/issues/8311)). The email and password go in the
 **Sign-In Information** fields above it, never in the notes. The bullets after the paste are
 the reasons behind each sentence and the checks to make before submitting.
 
 ```text
-Sign in with the account above. Tap "Have a password?" on the first screen. Don't use Apple or Google sign-in, a new account isn't in a chapter.
+Sign in with the account above. Tap "Continue with email", then "Have a password?". Don't use Apple or Google sign-in, a new account isn't in a chapter.
 
 Demo account is the chapter president.
 
@@ -535,14 +536,21 @@ No in-app purchases.
 > paragraph are gone: the purpose strings in `app.json` carry the permissions. The longer
 > paste that preceded it is in this file's history.
 
+> **The first line changed again (2026-12-22, #8311).** "Have a password?" moved off the
+> first screen: Continue with email opens the address on a screen of its own, and "Have a
+> password?" is under it (`frapp/start/sign-in-steps.tsx`). A build from `main`
+> after that change needs this paste in App Store Connect before it is submitted: with the
+> older line a reviewer looks for a button the first screen no longer has.
+
 > **Why the paste changed (2026-12-18).** The bullets below were written for the app before
 > the new look and walked screens it no longer has: a More screen, Events and Tasks tabs, a
 > "Continue with email" button, Scan code, and a web-only list that is now on the phone.
 > What is true now, each checked in the new tree: the tabs are Chat, Calendar, Messages and
 > Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
 > chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
-> tabs; the sign-in screen offers Continue with Apple, Continue with Google, Email me a code
-> and "Have a password?" (`frapp/onboarding/join/sign-in-ways.tsx`, `SIGN_IN_WORDS`); the +
+> tabs; the sign-in screen offered Continue with Apple, Continue with Google, Email me a code
+> and "Have a password?" (`frapp/start/sign-in-steps.tsx`, `START_WORDS`; changed
+> 2026-12-22, above); the +
 > shows a president with no saved arrangement its first six actions (`QUICK_ACTION_START`:
 > New minutes, Search, New event, New task, Invite, New message), so the paste names no
 > Upload; a
@@ -561,7 +569,7 @@ The notes below are the earlier answers, kept for the reasons they record. Where
 disagrees with the paste above, the paste wins.
 
 - Members join a chapter by invite. **Give App Review an email and password for a seeded account that is already a member of a chapter — never an invite token.** Put them in the Sign-In Required fields, not prose. Invites cannot work here: `prepareInviteData` hardcodes `expiresAt.setHours(+24)` and `redeem` throws `GoneException` on `used_at` or on a past `expires_at`, with no override parameter anywhere — so a token is dead before a first review answers and certainly dead on a re-review. (Corrected 2026-09-21; this bullet used to hand over a token, and every earlier note about "minting one whose expiry outlasts review" was describing something the API cannot do.)
-- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tick the box and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, service-hour approvals, channels, points, and study zones.
+- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tap Agree and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, service-hour approvals, channels, points, and study zones.
   > **Submitter note, not for the paste (2026-09-23, #2308).** Every screen named above
   > was checked against the binary (tabs in `app/(app)/(tabs)/_layout.tsx`, More in
   > `more.tsx`, the announcements composer and New task per § Description's verdicts)
@@ -581,7 +589,7 @@ disagrees with the paste above, the paste wins.
   - **Run Deploy production (landing, API and web) before submitting; there is no version of this answer to paste without it.** Two of its three sentences describe code that production didn't carry when this was written (2026-09-28: the API and landing both ran `7e47ec55`, built 2026-09-17). The zero-tolerance clause and the acceptance prompt are #2302 (§ Open before submitting, #2261). The officer queue is Chat Admin's Reported messages section and its remove route (#2311, #2492). After the deploy, check that https://frapp.live/terms carries the zero-tolerance clause and that the section renders on `app.frapp.live`. The same applies to the reviewer-account bullet above, whose Terms sentence describes the same clause.
   - The reviewer's account is the demo chapter's president, so it can open that queue, but only on web; the app itself has no report-review screen, so do not describe one.
 - Camera is used only to take a photo the member chooses to send in chapter chat, add to an album, or use as their profile photo, after they tap the camera in chat's message field or Take photo (#6464, 2026-12-01). Location is used only while the member tracks study hours, to confirm they are inside one of the chapter's study zones; there is no background location. These match the permission texts from 0.20.0 (`app.json`, #8227). *2026-12-22 (#8758):* the location sentence is true of builds up to 0.20.0 only. Study hours no longer use location, and nothing else in the new look reads it. *2026-12-18:* this bullet used to describe a Scan code check-in scanner, which the new look has no route to.
-- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email first) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, `frapp-internal/services/google-apple-sign-in.mdx`); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
+- Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; an emailed link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email, then Have a password?) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, `frapp-internal/services/google-apple-sign-in.mdx`); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is free to start and can write everything ([`billing.md` § What a chapter pays](../../../spec/behavior/billing.md#what-a-chapter-pays)). Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. This note never asked for the hint to go; Paul took it off the sign-in screen on 2026-12-18 for the first impression, and the reviewer's route above doesn't use it.)
 - No in-app purchases and no digital goods. **The app takes no payment of any kind.** It has no dues, invoice or payment screen: dues and invoices were removed from both apps on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)), so nothing in a build from `main` after that opens a payment flow. Do not tell App Review the app takes dues, and do not argue guideline 3.1.5 from it. If a later build adds a payment screen back, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
   > *Removed 2026-12-14 (#7936):* a long submitter note here explained the disabled "Pay now"
   > control, the Stripe footer and the EAS Stripe key behind the old Dues tab. That code is
@@ -589,7 +597,8 @@ disagrees with the paste above, the paste wins.
 
 ## Privacy questionnaire answers
 
-Same facts as https://frapp.live/privacy. The photo-library row was the one place the
+Same facts as https://frapp.live/privacy, which since December 2026 says them in fewer words, so a
+row here can be more exact than the page. The photo-library row was the one place the
 two agreed *and were both wrong* — the policy described collection the binary could not
 perform after #2296 removed the picker. #2464 rebuilt that capability for real (chat
 photo upload), so the table's row is correct again and its strike is gone. The policy
@@ -609,17 +618,19 @@ what still has to change where.
 | Contact Info → Phone Number | App Functionality | Yes | No |
 | Location → Precise Location | App Functionality | Yes | No |
 | User Content → Photos or Videos † | App Functionality | Yes | No |
-| User Content → Other User Content | App Functionality | Yes | No |
+| User Content → Other User Content ¶ | App Functionality, **Product Personalization** | Yes | No |
 | Identifiers → User ID | App Functionality, **Analytics** | Yes | No |
 | Identifiers → Device ID | App Functionality | Yes | No |
-| Usage Data → Product Interaction | **Analytics** | Yes | No |
+| Usage Data → Product Interaction ¶ | **Analytics**, App Functionality | Yes | No |
 | User Content → Audio Data § | App Functionality | Yes | No |
+| Search History ¶ | App Functionality | Yes | No |
+| Other Data → Other Data Types ¶ | App Functionality | Yes | No |
 | Diagnostics → Crash Data ‡ | App Functionality | No | No |
 | Diagnostics → Performance Data ‡ | App Functionality | No | No |
 
 Declared **not** collected: all Financial Info (including Payment Info),
 Purchases, Sensitive Info, Contacts, Health & Fitness, Emails or Text Messages,
-Advertising Data, Browsing History, Search History.
+Advertising Data, Browsing History.
 
 > **Precise Location: to review with the first build after 0.20.0 (pending Paul,
 > [#8758](https://github.com/frapplive/Frapp/issues/8758), 2026-12-22).** Study hours no longer
@@ -634,8 +645,26 @@ Advertising Data, Browsing History, Search History.
 > `confirm`; the phone's Record is `frapp/events/event-recorder.tsx`, offered to
 > `meetings:record`). The privacy policy already names meeting recordings, AssemblyAI and the
 > 30-day limit (https://frapp.live/privacy, Frapp Intelligence). Dictation (the mic in the
-> message field and in Ask) is the phone's own speech recogniser (`expo-speech-recognition`),
-> so it adds no row. Once the console carries it, drop "to add" from this note.
+> message field and in Ask) uses the phone's own speech recogniser (`expo-speech-recognition`):
+> on the device where the phone can, and through Apple or Google where it can't
+> (`lib/dictation/speech.ts`). Frapp gets the text and never the audio, and this row covers it. Once the console carries it, drop "to add" from this note.
+
+> ¶ **To add in App Store Connect with the December 2026 Privacy Policy (owner action,
+> 2026-12-23).** Two new rows and two purposes, none in the 2026-09-14 declaration:
+>
+> - **Search History**: App Functionality, linked, no tracking. The words a member searches for
+>   sit in our servers' request log, with their account, for about 30 days
+>   ([#8911](https://github.com/frapplive/Frapp/issues/8911)).
+> - **Other Data Types**: App Functionality, linked, no tracking. The profile's birthday, pronouns,
+>   major and city.
+> - **Product Interaction** gains **App Functionality** beside Analytics: officers who can invite
+>   members or manage roles see the day a member last opened the app
+>   ([#5622](https://github.com/frapplive/Frapp/issues/5622)).
+> - **Other User Content** gains **Product Personalization** beside App Functionality: what a member
+>   asked Frapp Intelligence, and how they changed its suggestions, shapes the ones made for them
+>   later (`recentForAsk` in `ai-suggestion-change-log.service.ts`).
+>
+> Once the console carries them, drop "to add" from this note.
 
 > † **Withdrawn, then reinstated — verify the console still carries it before
 > submitting (owner action).** This row has been right, wrong, and right again, and
@@ -650,6 +679,10 @@ Advertising Data, Browsing History, Search History.
 > (`lib/chat/attachment-upload.ts`) — so the app now genuinely does read the photo
 > library and upload what the member picks. The declaration is accurate again and the
 > strike is removed.
+>
+> **The notes below say the privacy policy's permissions clause names each photo use.** The
+> December 2026 policy doesn't list them any more: it says the app asks for photos only when
+> the member uses something that needs them. The uses and this row's values are unchanged.
 >
 > **What this means in practice.** If nobody cleared the answer, the console is now
 > correct by accident and no change is needed — confirm it reads as above and move on.
@@ -729,7 +762,7 @@ Advertising Data, Browsing History, Search History.
 > edit here. Nothing in CI can see the console, so this footnote is the only reminder.
 >
 > **Done: the console reads Linked: Yes on both (checked 2026-11-05).** The owner's
-> screenshots of App Privacy that day show all eleven data types in the table above, each
+> screenshots of App Privacy that day show all eleven data types then in the table above, each
 > linked to the user, and its product page preview has only a "Data Linked to You" section,
 > so nothing is declared as tracking. Crash Data and Performance Data are both
 > App Functionality, linked. Photos or Videos (†) is still declared.
@@ -770,8 +803,8 @@ Where each answer comes from:
   shape and states that clients never compute it — this file used to cite it as the
   implementation, which it is not. Pseudonymous, but we hold the salt, so Apple counts
   it as linked.
-- **Product Interaction is Analytics only**, not App Functionality — nothing in the
-  product depends on it. Be precise about what emits it, because "it is PostHog" was
+- **Product Interaction is Analytics**, and App Functionality for one thing: the day a member
+  last opened the app, which officers see (¶ above). Nothing else in the product depends on it. Be precise about what emits it, because "it is PostHog" was
   wrong on both halves: the client path is `POST /v1/analytics/events` via
   `lib/analytics-provider.tsx`. Since 2026-11-06 (#3164) the client sends named
   events through it from these places: chat's outbox lifecycle (`outbox-*`, attempt
@@ -795,7 +828,7 @@ Where each answer comes from:
   events](../../../spec/behavior/observability.md#interaction-events)); still
   product interaction, still Analytics, so the labels don't change. So the row is justified by **server-side**
   feature events, those client named events, **and** the SDK's screen and lifecycle
-  events, all Analytics only; the declared category does not change ([`observability.md` § Route
+  events, which are for Analytics only ([`observability.md` § Route
   views](../../../spec/behavior/observability.md#route-views)).
 - **Crash and Performance Data** are Sentry. What switches Sentry on is
   `EXPO_PUBLIC_SENTRY_DSN`, **not** the `EXPO_PUBLIC_SENTRY_ENVIRONMENT` that `eas.json`
@@ -813,22 +846,22 @@ Where each answer comes from:
   § Identity's Price row). A build that adds a payment screen back makes this row false: declare Financial Info → Payment Info in the
   same sitting. *(Before #7928 this row rested on no Stripe key in EAS `production`, per
   #2415, while PaymentSheet was wired end to end.)*
-- **Search History is declared not collected, which turns on a retention question
-  nobody has answered.** Two free-text boxes in the binary send the typed query to our
-  own API — the directory (`GET /v1/members/search`) and the chapter finder
-  (`GET /v1/chapter-directory/search`). Neither reaches PostHog (no client capture at all)
-  or Sentry: query strings are cut from request breadcrumbs as they are recorded, so a
-  native crash report, which never passes the JS scrubber, doesn't carry them either
+- **Search History is collected** (corrected 2026-12-23). Every search on the phone sends the typed
+  words to our own API in the address: the main search (`GET /v1/search`), the directory
+  (`GET /v1/members/search`), GIFs (`GET /v1/gifs/search`), schools (`GET /v1/schools`) and the
+  chapter finder (`GET /v1/chapter-directory/search`). Google Cloud's request log keeps the address
+  for about 30 days
+  ([#8911](https://github.com/frapplive/Frapp/issues/8911)). They reach neither PostHog nor Sentry:
+  query strings are cut from request breadcrumbs as they are recorded
   ([`observability.md` § Error Tracking](../../../spec/behavior/observability.md#error-tracking),
-  #3104). So the only way this becomes "collected" is if the API retains query strings in
-  access logs. Confirm that it does not, or declare the row.
+  #3104). This row and Play's change back together, and only once no search leaves its words in that log.
 - **Purchases is declared not collected.** Since #7928 the app has no invoice ledger or
   payment history screen. The only invoice data left on the phone is a "New Invoice"
   notification the API still sends a member when their invoice opens: a real-world chapter
   dues notice, not purchase-history data about a purchase made in the app. **This row and
   Payment Info above change together:** if a payment screen comes back, revisit both in the
   same sitting.
-- **Tracking is No on all eleven.** Apple's definition is linking app data with
+- **Tracking is No on every row.** Apple's definition is linking app data with
   third-party data for targeted advertising or measurement, or sharing with a data
   broker. There are no ad SDKs, and PostHog and Sentry are first-party processors,
   not brokers. A single Yes would require an ATT prompt, which the app does not
@@ -852,10 +885,12 @@ Two of Play's definitions differ from Apple's, and they change answers:
 
 - **Anything sent off the device counts as collected**, even if it's never stored. Play then asks
   whether it's *processed ephemerally* (held in memory only for the request) *(rule unverified)*.
-  So search queries are collected here, though the App Store table declares Search History not
-  collected.
-- **Transfers to a service provider are not *sharing*** *(rule unverified)*. Supabase, Render,
-  Sentry, PostHog, and Expo's push service with Firebase Cloud Messaging process data for us. What a
+  Search queries are collected under both stores' rules, because our request log keeps them.
+- **Transfers to a service provider are not *sharing*** *(rule unverified)*. The companies
+  that handle data for us are the ones section 3 of https://frapp.live/privacy names. KLIPY is the
+  exception, because it works under its own terms: it gets the words a member types into the GIF
+  search, which the member starts in a field that says "Search KLIPY", and Play doesn't count a
+  transfer the member starts and expects *(rule unverified)*. What a
   member posts reaching other members of their chapter is a transfer the member starts, which Play
   also doesn't count as sharing. So every row reads **Shared: No**, and no data goes to advertisers
   or brokers.
@@ -868,14 +903,15 @@ Two of Play's definitions differ from Apple's, and they change answers:
 | Personal info → Name | Yes | No | Required | App functionality, Account management | Scrubbed | The member profile |
 | Personal info → Email address | Yes | No | Required | App functionality, Account management | Scrubbed | Sign-in |
 | Personal info → Phone number | Yes | No | Optional | App functionality | Deleted | A chapter's `phone` member field, as in the App Store row |
+| Personal info → Other info | Yes | No | Optional | App functionality | Deleted | The profile's birthday, pronouns, major and city. **To add in Play Console (owner action, 2026-12-23)** |
 | Personal info → User IDs | Yes | No | Required | App functionality, Analytics | Kept as an anonymous tombstone; the analytics id is forgotten | Member and account ids; the pseudonymous analytics `distinct_id` (see *User ID carries Analytics* above) |
 | Messages → Other in-app messages | Yes | No | Optional | App functionality | **Kept, anonymised** | Chat channels and DMs |
 | Photos and videos → Photos | Yes | No | Optional | App functionality | **Mixed**: chat photos and service-hour proof photos are kept, anonymised, with their messages and entries; the profile photo is deleted; a chapter logo and document photos stay with the chapter | Chat photo attachments (`lib/chat/attachment-upload.ts`), kept with their messages; a photo a member attaches as proof to a service-hour entry (s20, `lib/more/service-proof.ts`), kept in the private service bucket with its entry: deleting a pending entry deletes its photo, but account deletion keeps the entry, anonymised, and its photo with it, since the deletion purge reaches only profile photos and generated reports ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion); whether it should reach proof is [#3425](https://github.com/pdcarlson/Frapp/issues/3425)) (a photo uploaded for an entry that never saved stays unclaimed until [#2197](https://github.com/pdcarlson/Frapp/issues/2197)'s sweep); the chapter logo an officer adds in chapter setup (`lib/onboarding/chapter-wizard/chapter-logo.ts`, #3351), which belongs to the chapter and stays until an officer replaces or removes it; a photo a member holding `chapter_docs:upload` adds to the chapter's documents (`lib/more/document-upload.ts`, #3399), which is filed in the chapter's library and stays, attributed to "Deleted User" after its uploader's account is deleted, until an officer deletes the document; a photo an officer adds to a task, or an assignee adds as proof they finished it (`lib/tasks/task-photos.ts`, #4565), kept in the private tasks bucket with the task (#4611 named it in the privacy policy, 2026-11-16); and the member's profile photo (`lib/more/profile-photo.ts`, #2897), deleted when it is replaced or removed (best effort: a failed delete there is logged, not retried), when the member leaves the chapter, and on account deletion ([`data-retention.md`](../../../spec/behavior/data-retention.md#individual-account-deletion)). The owner entered this row in Play's Data safety form as written here, profile photo included, on 2026-11-05 (#2720, #2895). The camera takes a photo the member chooses to send in chat, add to an album or use as their profile photo (#6464, 2026-12-01), which then is a chat, album or profile photo like any other, so the answer to enter is unchanged. *2026-12-18:* the new look has no route to the in-app Scan code check-in scanner, so this row no longer names it (the 0.20.0 camera permission text dropped it, #8227); the answer to enter never changed |
-| App activity → App interactions | Yes | No | Required | Analytics | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
-| App activity → In-app search history | Yes | **Yes** | Optional | App functionality | Nothing stored to delete | The directory and chapter-finder queries (`GET /v1/members/search`, `GET /v1/chapter-directory/search`). Ephemeral only while the App Store table's open question holds: if the API keeps query strings in its access logs, this answer is No |
-| App activity → Other user-generated content | Yes | No | Optional | App functionality | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
+| App activity → App interactions | Yes | No | Required | Analytics, App functionality (**to add in Play Console, owner action, 2026-12-23**: officers see the day a member last opened the app) | Forgotten (the analytics forget) | The server-side product events behind the App Store *Product Interaction* row, the client's named `outbox-*` and `push-prompt-answered` events (#3164), plus the SDK's `$screen` route views and app lifecycle events (#3382), and presses, sheets, toasts, copies and failed requests (#8313). Required because the only opt-out is a chapter setting, not the member's choice |
+| App activity → In-app search history | Yes | No | Optional | App functionality | Not deleted with the account; gone when the request log ages out, about 30 days | Every search on the phone: the routes are listed under *Search History is collected* above. Answered as ephemeral until 2026-12-23, which was wrong: Google Cloud's request log keeps the words ([#8911](https://github.com/frapplive/Frapp/issues/8911)). **To change in Play Console (owner action)** |
+| App activity → Other user-generated content | Yes | No | Optional | App functionality, Personalization (**to add in Play Console, owner action, 2026-12-23**: what a member asked Frapp Intelligence shapes its later suggestions for them) | **Kept, anonymised** | Free text a member writes outside chat: service-hour entries, tasks they create, the details of a report they file (kept whole, as moderation history), and a chapter they create |
 | App activity → Other actions | Yes | No | Optional | App functionality | **Mixed**: event check-ins, task completions, poll votes and reactions are kept, anonymised; the Terms acceptance stays on the anonymised account record; study sessions, settings, notification preferences, read markers and the member's own blocks are deleted | Event check-ins (`event_attendance`), study sessions (`study_sessions`), task completions, poll votes, reactions, blocks, settings and notification preferences, read markers, and the Terms acceptance |
-| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | Deleted when the minutes are posted, and never kept longer than 30 days | A meeting recording an officer with `meetings:record` makes for its minutes (`packages/hooks/src/recorder-controller.ts`), sent to AssemblyAI to transcribe; the transcript is kept with the posted minutes as *Other user-generated content*. Added 2026-12-18 to match the App Store's Audio Data row (owner's answer that day); **not yet entered in Play Console**, whose 2026-11-05 answers declared Audio not collected. Dictation stays on the device and adds nothing |
+| Audio → Voice or sound recordings | Yes | No | Optional | App functionality | Deleted when the minutes are posted, and never kept longer than 30 days | A meeting recording an officer with `meetings:record` makes for its minutes (`packages/hooks/src/recorder-controller.ts`), sent to AssemblyAI to transcribe; the transcript is kept with the posted minutes as *Other user-generated content*. Added 2026-12-18 to match the App Store's Audio Data row (owner's answer that day); **not yet entered in Play Console**, whose 2026-11-05 answers declared Audio not collected. Dictation is recognised on the device where the phone can, and by Apple's or Google's speech service where it can't; this row covers it, and Frapp gets only the text |
 | App info and performance → Crash logs | Yes | No | Required | App functionality | Not deleted with the account; aged out by Sentry's retention | Sentry, when the build has `EXPO_PUBLIC_SENTRY_DSN` (EAS `production` does, per #2415) |
 | App info and performance → Diagnostics | Yes | No | Required | App functionality | As Crash logs | Sentry tracing (`tracesSampleRate` in `lib/sentry/options.ts`; the rate is in [`observability.md` § Sampling](../../../spec/behavior/observability.md#sampling)) |
 | Device or other IDs | Yes | No | Optional | App functionality | Deleted | The Expo push token (`lib/notifications/push.ts`). Optional because it sits behind the notification permission. Since #4563 its row also stores the platform, OS version and model (`lib/notifications/push-device-name.ts`), never the name the member gave the device; that is diagnostics-type data rather than an ID, and whether it changes any answer is Paul's call. *2026-11-16 (#5129):* the privacy policy now names the platform, OS version and model beside the push token. Apple's definition of Device ID is "the device's advertising identifier, or other device-level ID", which a model and OS version are not, so the App Store Device ID row stands; whether Apple's *Other Diagnostic Data* ("any other data collected for the purposes of measuring technical diagnostics") should be declared, and whether this Play answer changes, is the console decision in [#5159](https://github.com/pdcarlson/Frapp/issues/5159) |
@@ -909,8 +945,8 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | Question | Answer |
 | --- | --- |
 | Is all user data encrypted in transit? | **Yes.** Every endpoint the binary calls is HTTPS: `api.frapp.live`, Supabase, Sentry, PostHog and Expo |
-| Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: You → Settings → Delete account, or Delete account in the join screen's Account menu or on the Terms prompt. On the web dashboard: My Profile → Delete account. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
-| Delete account URL | `https://frapp.live/support`; § 4 of that page describes all three routes. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
+| Do you provide a way for users to request that their data is deleted? | **Yes.** In the app: Settings → Account → Delete account, on the phone and on the web, or Delete account on the phone's join screen and on the Terms prompt. Anyone who can't sign in can email team@frapp.live. What deletion keeps, anonymised, is in the table's *On account deletion* column |
+| Delete account URL | `https://frapp.live/support`; § 4 of that page gives the steps in the app, the email address, and what stays. Play wants this page to name the app as the listing does *(rule unverified)*. It says Frapp on `main` since the landing site was renamed ([#2580](https://github.com/pdcarlson/Frapp/issues/2580)); enter this URL only after that's live on production |
 | Independent security review | No |
 | Families policy | Not applicable. The app isn't in the Families program, and its target audience is adults (§ Android-specific) |
 

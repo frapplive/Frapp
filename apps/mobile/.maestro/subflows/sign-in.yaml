@@ -6,33 +6,19 @@ appId: live.frapp.mobile
 ---
 - extendedWaitUntil:
     visible:
-      text: "Continue with email|Have a password\\?|Chat"
+      text: "Continue with email|Chat"
     timeout: 30000
-# The new look's sign-in (Cutover 4.6, #6564), which a fresh install gets:
-# the password form is tucked under "Have a password?". Its email field takes
-# the focus on arrival, and Next moves on to Password.
-- runFlow:
-    when:
-      visible: "Have a password\\?"
-    commands:
-      - tapOn: "Have a password\\?"
-      - inputText: ${MAESTRO_SMOKE_EMAIL}
-      - pressKey: Enter
-      - inputText:
-          text: ${MAESTRO_SMOKE_PASSWORD}
-          # Keeps the password out of Maestro's command log.
-          label: "Enter the smoke account's password"
-      - hideKeyboard
-      - tapOn: "Sign in"
+# Sign-in's steps (#8311): Continue with email opens the address on a screen
+# of its own, and today's password accounts are a "Have a password?" under
+# it. The address field has the focus on arrival and keeps it; with a
+# password, Next moves on to Password.
 - runFlow:
     when:
       visible: "Continue with email"
     commands:
       - tapOn: "Continue with email"
-      - tapOn: "you@university.edu"
+      - tapOn: "Have a password\\?"
       - inputText: ${MAESTRO_SMOKE_EMAIL}
-      # The email field's return key moves to the password field in Password
-      # mode, the mode the form opens in.
       - pressKey: Enter
       - inputText:
           text: ${MAESTRO_SMOKE_PASSWORD}

@@ -33,7 +33,7 @@ import type {
 } from './ai-suggestion-kinds';
 
 /** How long a change log row is kept (Paul's pick, 2026-11-22). */
-export const AI_SUGGESTION_CHANGE_KEEP_DAYS = 90;
+const AI_SUGGESTION_CHANGE_KEEP_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The member's question, at most, as sealed on a card. */
 const REQUEST_MAX_LENGTH = 4000;

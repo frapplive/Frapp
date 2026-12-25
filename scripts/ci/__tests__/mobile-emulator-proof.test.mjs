@@ -10,7 +10,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CLEARTEXT_HOSTS, networkSecurityConfig, patchManifest } from "../android-proof-cleartext.mjs";
 import { idleCpu, idleOnIn, judge, opensIn, readRuns, threadTicks } from "../emulator-open-times.mjs";
+import { logLines } from "../emulator-log-lines.mjs";
 import { bundleHash, repack } from "../emulator-repack.mjs";
+import { screenText } from "../emulator-screen-text.mjs";
 import { evaluate, stepRunScript, workflowJobs, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const MANIFEST = `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -235,6 +237,126 @@ describe("emulator-open-times", () => {
     const again = readRuns(dir);
     assert.equal(again[0].idleOn, "home");
     assert.deepEqual(again[0].idleCpu, { js: 2, total: 2 });
+  });
+});
+
+describe("emulator-screen-text (#9010)", () => {
+  // As Maestro 2.9.0 writes it: empty values left out, quotes doubled.
+  const csv = [
+    "element_num,depth,attributes,parent_num",
+    '0,0,"enabled=true",',
+    '1,1,"resource-id=com.android.systemui:id/status_bar; bounds=[0,0][1080,63]",0',
+    '2,2,"text=12:59; accessibilityText=12:59 AM; bounds=[42,0][152,63]",1',
+    '3,1,"resource-id=android:id/content; enabled=true",0',
+    '4,2,"accessibilityText=Back to Channels; bounds=[0,63][132,195]; clickable=true",3',
+    '5,2,"accessibilityText=Photo 1; bounds=[60,1500][228,1668]",3',
+    '6,2,"accessibilityText=Photo 2, uploading; bounds=[250,1500][418,1668]",3',
+    '7,2,"accessibilityText=Remove Photo 2; clickable=true",3',
+    '8,2,"text=Say ""hi""; then a second\nline",3',
+    '9,1,"resource-id=com.google.android.inputmethod.latin:id/keyboard_holder",0',
+    '10,2,"accessibilityText=Q",9',
+    '11,3,"text=1; enabled=true",10',
+    '12,1,"resource-id=toast; bounds=[42,100][1038,240]",0',
+    '13,2,"text=A photo didn\'t upload. Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",12',
+    "",
+  ].join("\n");
+
+  it("names each photo in the box with its state, and a toast to its last word", () => {
+    const lines = screenText(csv);
+    assert.ok(lines.includes("accessibilityText=Photo 1"));
+    assert.ok(lines.includes("accessibilityText=Photo 2, uploading"));
+    assert.equal(
+      lines.at(-1),
+      "text=A photo didn't upload. Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",
+    );
+  });
+
+  it("leaves out the keyboard and the status bar, whole", () => {
+    assert.deepEqual(
+      screenText(csv).filter((line) => /12:59|inputmethod|systemui|=Q$|text=1$/.test(line)),
+      [],
+    );
+  });
+
+  it("keeps an element on one line, whatever its text holds", () => {
+    assert.ok(screenText(csv).includes('text=Say "hi"; then a second line'));
+  });
+
+  it("says so when Maestro read nothing, as when the app is gone", () => {
+    const file = join(mkdtempSync(join(tmpdir(), "screen-text-")), "hierarchy.csv");
+    writeFileSync(file, "");
+    const script = join(dirname(fileURLToPath(import.meta.url)), "../emulator-screen-text.mjs");
+    const run = spawnSync(process.execPath, [script, file], { encoding: "utf8" });
+    assert.equal(run.status, 0);
+    assert.equal(run.stdout, "Maestro read nothing of the app on screen.\n");
+  });
+});
+
+describe("emulator-log-lines", () => {
+  const log = [
+    "--------- beginning of main",
+    "12-24 06:48:53.392 W/ReactNativeJS(15061): Deprecated: prop 'getId'",
+    "12-24 06:49:01.000 I/ReactNativeJS(15061): opened general",
+    "12-24 06:49:02.000 E/MediaProvider( 1202): openFile failed: ENOENT",
+    "12-24 06:49:02.100 E/BatteryStats(  544): not ours",
+    "12-24 06:49:03.000 W/ReactNativeJS(16456): Deprecated: prop 'getId'",
+    "12-24 06:49:04.000 E/AndroidRuntime(16456): FATAL EXCEPTION: main",
+  ].join("\r\n");
+
+  it("keeps the app's console, a crash and the pids it is given, a repeat once with its count", () => {
+    assert.deepEqual(logLines(log, ["1202"]), [
+      "12-24 06:49:02.000 E/MediaProvider: openFile failed: ENOENT",
+      "12-24 06:49:03.000 W/ReactNativeJS: Deprecated: prop 'getId' (2 times)",
+      "12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main",
+    ]);
+  });
+
+  const print = (text, ...args) => {
+    const file = join(mkdtempSync(join(tmpdir(), "log-lines-")), "logcat.txt");
+    writeFileSync(file, text);
+    const script = join(dirname(fileURLToPath(import.meta.url)), "../emulator-log-lines.mjs");
+    const run = spawnSync(process.execPath, [script, file, ...args], { encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trimEnd().split("\n");
+  };
+
+  it("starts after the lines it is told to skip, and says so when there is nothing", () => {
+    assert.deepEqual(print(log, "6", "1202"), ["12-24 06:49:04.000 E/AndroidRuntime: FATAL EXCEPTION: main"]);
+    assert.deepEqual(print(log, "7"), ["No warnings or errors."]);
+  });
+
+  it("keeps what a process said before it died, though its pid is gone by the time it is asked", () => {
+    const died = [
+      "12-24 06:48:50.000 I/ActivityManager(  544): Start proc 15061:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+      "12-24 06:48:50.100 I/ActivityManager(  544): Start proc 15099:com.google.android.providers.media.module/u0a77 for content provider {x}",
+      "12-24 06:48:50.200 I/ActivityManager(  544): Start proc 15100:com.android.camera2/u0a80 for broadcast {y}",
+      "12-24 06:49:01.000 W/PickerDataLayer(15099): sync cancelled",
+      "12-24 06:49:01.100 W/CameraApp(15100): not ours",
+      "12-24 06:49:02.000 F/libc    (15061): Fatal signal 11 (SIGSEGV)",
+      "12-24 06:49:02.500 I/ActivityManager(  544): Start proc 16456:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+    ].join("\n");
+    assert.deepEqual(print(died, "3", "16456"), [
+      "12-24 06:49:01.000 W/PickerDataLayer: sync cancelled",
+      "12-24 06:49:02.000 F/libc: Fatal signal 11 (SIGSEGV)",
+      "12-24 06:49:02.500 I/ActivityManager: Start proc 16456:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+    ]);
+    // The end of the run asks for the console and crashes alone.
+    assert.deepEqual(print(died), ["No warnings or errors."]);
+  });
+
+  it("says who closed the app, which Android tells as information", () => {
+    const killed = [
+      "12-24 14:30:14.500 I/ActivityManager(  544): Start proc 15061:live.frapp.mobile/u0a190 for next-top-activity {live.frapp.mobile/.MainActivity}",
+      "12-24 14:30:40.000 I/ActivityManager(  544): Force stopping com.google.android.webview appid=10115 user=-1: replaced",
+      "12-24 14:30:40.100 I/ActivityManager(  544): Killing 15061:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
+      "12-24 14:30:40.200 I/ActivityManager(  544): Killing 15100:com.android.camera2/u0a80 (adj 900): empty",
+      "12-24 14:30:40.300 I/Launcher(  900): live.frapp.mobile removed",
+    ].join("\n");
+    assert.deepEqual(print(killed, "1"), [
+      "12-24 14:30:40.000 I/ActivityManager: Force stopping com.google.android.webview appid=10115 user=-1: replaced",
+      "12-24 14:30:40.100 I/ActivityManager: Killing 15061:live.frapp.mobile/u0a190 (adj 0): stop com.google.android.webview due to replaced",
+    ]);
+    assert.deepEqual(print(killed), ["No warnings or errors."]);
   });
 });
 

@@ -4,7 +4,7 @@ import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
 import { HomePlace } from "../chat/home-place";
 import { SHELL_PATHS } from "../shell/places";
 import { color, size, space } from "../theme";
-import { useInFront } from "../ui/header-marks";
+import { useInFront } from "../ui/in-front";
 import type { MenuEntry } from "../ui/menu";
 import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";
@@ -14,7 +14,7 @@ import { tellNoticeAs } from "../ui/toast";
 
 const sayHide = tellNoticeAs("setup-row: line");
 
-/** Hide setup: the row's long press, and the page's dots. */
+/** Hide first steps: the row's long press, and the page's dots. */
 export function useHideSetupEntry(): MenuEntry {
   const hide = useHideSetup(sayHide);
   return { label: SETUP_CHECKLIST_WORDS.hide, icon: "hide", onSelect: hide };

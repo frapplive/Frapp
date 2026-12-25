@@ -4,8 +4,8 @@
 // The organization's plan sets the quotas. The spend cap is on (Pro's default),
 // so neither quota here is billed past its limit. Past an organization quota
 // such as Storage, Supabase emails the billing address, starts a grace period,
-// and then restricts every project in
-// the organization. The first real Discord import went over Free's storage
+// and then restricts every project in the
+// organization. The first real Discord import went over Free's storage
 // quota that way, which is why the organization moved to Pro. A project whose
 // disk fills goes read-only on its own, with no grace period.
 // frapp-internal/services/supabase-projects.mdx § Plan and quotas owns the
@@ -71,7 +71,7 @@
 import { appendFileSync } from "node:fs";
 
 import { defineAlert, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
-import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -210,7 +210,7 @@ export async function readStorageBytes({ projectRef, token, fetchImpl, sleep }) 
 /** Every figure for every project. Never throws: a failed read is a result. */
 export async function readUsage({ env = process.env, fetchImpl, environments = loadEnvironments() } = {}) {
   const projects = [];
-  for (const name of ENVIRONMENTS) {
+  for (const name of MIGRATED_ENVIRONMENTS) {
     const { supabaseProjectRef: projectRef, supabaseProjectName: projectName } = environments[name];
     const token = supabaseAccessTokenFor(name, env);
     projects.push({

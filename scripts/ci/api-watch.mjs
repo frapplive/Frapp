@@ -10,9 +10,7 @@
 // then fails: a route that 500s once a pool warms, a crash loop a minute in.
 // The backend is going to deploy to members on every merge with no person in
 // between, so the deploy itself has to notice and put the previous build back.
-// Undoing a Cloud Run deploy is a traffic write, seconds, no rebuild. The
-// console's release script is the model: it checks its own health after a
-// switch and switches back by itself (scripts/gcp/console/console-release.mjs).
+// Undoing a Cloud Run deploy is a traffic write, seconds, no rebuild.
 //
 // ── The signal, at one chapter's traffic ────────────────────────────────────
 // A rate over ten minutes of one chapter's requests is noise, so the watch

@@ -14,6 +14,7 @@ import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
 import { holdHoverWord, useHoverWord } from "./hover-word";
+import { useOnHouse } from "./on-house";
 import { pressState, pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
@@ -77,9 +78,8 @@ export type ButtonProps = {
   /** A request is in flight: dimmed in place, and a press does nothing. */
   pending?: boolean;
   /**
-   * Fills its column. Only for a single-column sign-in's stacked ways in,
-   * as the picked join boards draw them (`M-Join`, `N-InviteStates`) and
-   * web's join does: the one exception to sized buttons.
+   * Fills its column, as the main button of each step before the app does
+   * (`frapp/start/stage.tsx`).
    */
   wide?: boolean;
 };
@@ -125,6 +125,7 @@ export function Button({
   wide = false,
 }: ButtonProps) {
   const accent = useAccent();
+  const onHouse = useOnHouse();
   // Taken apart here: lint reads the whole object as a ref once one part of
   // it is handed to `ref`.
   const { anchor, show: say, node: reason } = useHoverWord();
@@ -192,6 +193,7 @@ export function Button({
           step === "small" && styles.buttonSmall,
           !filled && styles.quiet,
           variant === "plain" && styles.plain,
+          variant === "quiet" && onHouse && styles.onHouse,
           held
             ? filled
               ? styles.filledHeld
@@ -387,6 +389,11 @@ const styles = StyleSheet.create({
   // One fill and no outline for every control that isn't the main action
   // (#8315), the fill a picker's pill, search and a field wear too.
   quiet: { backgroundColor: color.fillControl },
+  onHouse: {
+    borderWidth: 1,
+    borderColor: color.controlEdge,
+    backgroundColor: color.onHouseButton,
+  },
   // A quiet control that says something is done: the good wash, no outline.
   quietOk: { backgroundColor: color.okWash },
   quietPressed: { backgroundColor: color.fillControlPressed },

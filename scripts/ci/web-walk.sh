@@ -26,7 +26,7 @@ esac
 # whose gate draws nothing without one (`tests/visual/signed-in.ts`), and the
 # check that nothing drawn moves while a page loads (#7607).
 specs=("$walk")
-if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit composer-width holds-still); fi
+if [ "$walk" = app-walk ]; then specs+=(responsive-floor document-fit nav-fit composer-width menu-floor holds-still); fi
 
 # The API answers 100 reads a minute on each route (apps/api/src/app.module.ts),
 # and the app walk before this one uses that up: refused reads are asked again,

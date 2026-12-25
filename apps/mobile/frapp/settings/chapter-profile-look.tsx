@@ -75,7 +75,7 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
       <LogoRow settings={settings} branding={branding} />
       <ConfigGate settings={settings} rows={2}>
         <View style={styles.stack}>
-          <View style={styles.edge} testID={settingTestId("short-name")}>
+          <View testID={settingTestId("short-name")}>
             <SavedField
               label={WORDS.shortName}
               value={settings.branding.short_name ?? ""}
@@ -206,7 +206,7 @@ export function AccentScreen({
   });
 
   const group = (title: string, swatches: readonly AccentSwatch[]) => (
-    <View>
+    <View key={title}>
       <SectionHeader title={title} />
       <View style={styles.swatches}>
         {swatches.map((swatch) => (
@@ -228,7 +228,7 @@ export function AccentScreen({
       {settings.canEditProfile
         ? accent.groups.map((entry) => group(entry.title, entry.swatches))
         : null}
-      <View style={styles.edge} testID={settingTestId("accent")}>
+      <View testID={settingTestId("accent")}>
         <SavedField
           label={
             settings.canEditProfile ? WORDS.customColor : WORDS.accentColor
@@ -383,7 +383,6 @@ export function BackgroundScreen({
 
 const styles = StyleSheet.create({
   stack: { gap: space[3] },
-  edge: { paddingHorizontal: size.screenInset },
   actions: {
     flexDirection: "row",
     gap: space[2],

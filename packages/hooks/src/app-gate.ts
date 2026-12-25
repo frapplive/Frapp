@@ -38,14 +38,9 @@ export type AppGateVerdict =
   | "welcome"
   /**
    * Joined and set up, but the member has never confirmed a real first and
-   * last name (#8209): Your room once, filled in (`owesRealName`).
+   * last name (#8209): the name step once, filled in (`owesRealName`).
    */
   | "real-name"
-  /**
-   * A member back on a phone or browser that has never held this account
-   * (Cutover 4.6, #6564): Welcome back before the app (`welcome-back.ts`).
-   */
-  | "welcome-back"
   /** This space (a council's, or a chapter's) does not serve this page. */
   | "elsewhere"
   | "open";
@@ -57,6 +52,25 @@ export type AppGateRead<T> = {
   /** The read is in error. With `data` still held, the answer stands. */
   failed: boolean;
 };
+
+/**
+ * The account's chapters as the gate reads them. A list with none on it is no
+ * answer while it is read again, or once that has failed: it may be from
+ * before they started or joined one, and "none" sends them away to find one.
+ */
+export function membershipsRead<T extends AppGateMembership>(list: {
+  data: readonly T[] | undefined;
+  isError: boolean;
+  /** `"idle"` once nothing is being read, or waiting for a connection to. */
+  fetchStatus: "fetching" | "paused" | "idle";
+}): AppGateRead<readonly T[]> {
+  const rows = Array.isArray(list.data)
+    ? (list.data as readonly T[])
+    : undefined;
+  const outdated =
+    rows?.length === 0 && (list.isError || list.fetchStatus !== "idle");
+  return { data: outdated ? undefined : rows, failed: list.isError };
+}
 
 export type AppGateInput = {
   memberships: AppGateRead<readonly AppGateMembership[]>;
@@ -81,12 +95,6 @@ export type AppGateInput = {
   welcomeQuiet?: boolean;
   /** The page asked for is one this space does not serve. */
   outsideSpace?: boolean;
-  /**
-   * Welcome back on a new device (`welcomeBackDecision`): `deciding` holds
-   * (never past `WELCOME_BACK_WAIT_MS`: `useWelcomeBackDecision` then answers
-   * `not-due`), `due` shows it. Left out, it never shows.
-   */
-  welcomeBack?: "deciding" | "due" | "not-due";
   /**
    * Whether the account still owes its real first and last name
    * (`owesRealName` on `GET /v1/users/me`, #8209). Holds until the read
@@ -182,8 +190,8 @@ export function isOutsideSpace({
  * other: a chapter before its Terms (only a member is asked), the Terms
  * before anything a member reads, which chapter before anything read about
  * one, access before the welcome a locked-out member could never finish,
- * joining's welcome before the real-name question it already asks, both
- * before Welcome back on a new device, and the page's own space last.
+ * joining's welcome before the real-name question it already asks, and the
+ * page's own space last.
  */
 export function resolveAppGate(input: AppGateInput): AppGateVerdict {
   const { memberships, legal, permissions, activeChapterId } = input;
@@ -217,19 +225,11 @@ export function resolveAppGate(input: AppGateInput): AppGateVerdict {
   }
 
   // A member who joined before setup asked for a real name answers it once
-  // (#8209), on the same Your room, before anything else of the app.
+  // (#8209), on the same name step, before anything else of the app.
   const realName = input.realNameOwed;
   if (!input.welcomeQuiet && realName) {
     if (realName.data === undefined && !realName.failed) return "hold";
     if (realName.data === true) return "real-name";
-  }
-
-  // Welcome back comes after joining's welcome (a brand-new member gets
-  // that one, never both) and after the chapter is chosen, so a member of
-  // two chapters picks one first.
-  if (!input.welcomeQuiet && input.welcomeBack === "deciding") return "hold";
-  if (!input.welcomeQuiet && input.welcomeBack === "due") {
-    return "welcome-back";
   }
 
   return input.outsideSpace ? "elsewhere" : "open";

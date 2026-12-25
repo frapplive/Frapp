@@ -53,7 +53,7 @@ const SYMBOLS: Record<TaskActionKey, SymbolName> = {
  * web opens Edit on its who list. Due date opens its own short sheet of
  * days, web's submenu.
  */
-export function phoneTaskMenuGroups(
+function phoneTaskMenuGroups(
   groups: readonly (readonly TaskActionKey[])[],
 ): TaskActionKey[][] {
   return groups

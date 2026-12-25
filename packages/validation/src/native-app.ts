@@ -7,9 +7,8 @@
  * and the Android package are both `live.frapp.mobile`, the scheme is `frapp://`,
  * and the App Store id is App Store Connect's Apple ID for the app
  * (`apps/mobile/eas.json` → `submit.production.ios.ascAppId`). One home, so the
- * web's invite hand-off (`apps/web/components/auth/app-handoff.tsx`), its Get
- * the app card (`apps/web/components/layout/get-the-app-card.tsx`), the API's
- * update screen default and the app-link files can't name different apps.
+ * web's invites and its offers of the app (`apps/web/lib/app-install.ts`), the
+ * API's update screen default and the app-link files can't name different apps.
  */
 
 export const NATIVE_APP_ID = "live.frapp.mobile";

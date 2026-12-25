@@ -1,6 +1,6 @@
 import { aiReportProblem } from "@repo/hooks/use-ai-report";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useAiReportPolicy, useReportAi } from "@repo/hooks";
 import {
   AI_REPORT_COPY,
@@ -11,21 +11,27 @@ import {
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
-import { color, opacity, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import {
   actionFailure,
   useFailureToast,
   type ActionFailure,
 } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
+import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+
+const REASONS = AI_REPORT_REASONS.map((reason) => ({
+  value: reason,
+  label: AI_REPORT_COPY.reasons[reason],
+}));
 
 /**
  * Report this, for an Ask answer on the phone's new Ask page (3E5, #7366;
  * `spec/behavior/ai.md` § Stored AI text), opened from the answer's "...",
- * and for a line of "While you were away" (#8298), which reports the summary.
+ * for a line of "While you were away" (#8298), which reports the summary, and
+ * for a suggested task from minutes (#7289), which has no receipt.
  * Web's `frapp/ask/report-answer-dialog.tsx` as a sheet, drawn as chat's
  * report sheet is (`frapp/chat/report-sheet.tsx`, whose reasons and send
  * are a message's, so it isn't bent to this): why, a few words more if the
@@ -44,9 +50,12 @@ export function ReportAnswerSheet({
   onClose,
   onReported,
 }: {
-  /** The turn's id, or the summary's, which the report names. */
+  /** The turn's, the summary's or the suggestion's id, which the report names. */
   askId: string;
-  subject?: Extract<AiReportSubject, "ask_answer" | "chat_summary">;
+  subject?: Extract<
+    AiReportSubject,
+    "ask_answer" | "chat_summary" | "ai_suggestion"
+  >;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -65,10 +74,6 @@ export function ReportAnswerSheet({
   // confirms unseen (`aiReportKeepsText`, every "Report this" reads it). An
   // answer with no receipt keeps none of its text.
   const keepsText = aiReportKeepsText(policy, subject, receipt);
-
-  const close = () => {
-    if (!report.isPending) onClose();
-  };
 
   async function send() {
     if (!reason || keepsText === null || report.isPending) return;
@@ -100,9 +105,10 @@ export function ReportAnswerSheet({
   return (
     <Sheet
       open
-      onClose={close}
+      onClose={onClose}
       title={AI_REPORT_COPY.titles[subject]}
       changed={reason !== initialReason || note.trim().length > 0}
+      busy={report.isPending}
       commit={{
         label: AI_REPORT_COPY.send,
         unmet: reason ? null : AI_REPORT_COPY.reasonNeeded,
@@ -113,28 +119,13 @@ export function ReportAnswerSheet({
       <View style={styles.body}>
         <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>
         <Text style={styles.prompt}>{AI_REPORT_COPY.prompt}</Text>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel={AI_REPORT_COPY.prompt}
-        >
-          {AI_REPORT_REASONS.map((option) => {
-            const chosen = option === reason;
-            const label = AI_REPORT_COPY.reasons[option];
-            return (
-              <Pressable
-                key={option}
-                accessibilityRole="radio"
-                accessibilityLabel={label}
-                accessibilityState={{ checked: chosen }}
-                onPress={() => setReason(option)}
-                style={({ pressed }) => [styles.reason, pressed && styles.held]}
-              >
-                <Text style={styles.reasonLabel}>{label}</Text>
-                {chosen ? <Symbol name="check" size="small" /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+        <PickerList
+          inline
+          label={AI_REPORT_COPY.prompt}
+          value={reason}
+          options={REASONS}
+          onPick={setReason}
+        />
         <Field label={AI_REPORT_COPY.note_label}>
           <TextArea
             value={note}
@@ -155,13 +146,5 @@ const styles = StyleSheet.create({
   body: { gap: space[3], paddingBottom: space[2] },
   line: { ...text("label"), color: color.textMuted },
   prompt: { ...text("body", "semibold"), color: color.text },
-  reason: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.controlLarge,
-  },
-  held: { opacity: opacity.pressed },
-  reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
 });

@@ -8,6 +8,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -42,7 +43,7 @@ import {
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { timing } from "@repo/theme/tokens";
-import { SHELL_WORDS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
 import { AnalyticsContext } from "@/lib/providers/analytics-provider";
 import { lit } from "../chat/search-pane";
@@ -206,7 +207,7 @@ const LIST_ROW_CLASSES = {
 } as const;
 
 /** The page a door or an address opens, among the ones this viewer has. */
-export function openedPage(
+function openedPage(
   pages: readonly SettingsPage[],
   area: SettingsArea,
   slug: string | undefined,
@@ -235,8 +236,9 @@ export function SettingsWindow(props: {
   // the page it first opened on. They stand in only where the address can't
   // be read as Settings'.
   const pathname = usePathname() ?? "";
+  const params = useSearchParams();
   const { area, slug, view, item } =
-    settingsAddress(pathname, useSearchParams() ?? "") ?? props;
+    settingsAddress(pathname, params ?? "") ?? props;
   useTitleFollowsAddress(pathname);
   const { pages, context, ready, failed, retry, retrying } =
     useSettingsPages("web");
@@ -245,6 +247,17 @@ export function SettingsWindow(props: {
   // goes back to its top even while one of its own pages shows, where the
   // address (and so the page's key) doesn't change.
   const [opening, setOpening] = useState(0);
+  // A notice about one row (`?setting=`) opens the page itself, over a tool
+  // or a search left open here, or the row wouldn't be there to scroll to.
+  const named = params?.get(ONE_SHOT_ADDRESS_PARAMS.setting) ?? null;
+  const [lastNamed, setLastNamed] = useState(named);
+  if (named !== lastNamed) {
+    setLastNamed(named);
+    if (named) {
+      setTyped("");
+      setOpening((count) => count + 1);
+    }
+  }
   const userName =
     (useCurrentUser().data as { display_name?: string | null } | undefined)
       ?.display_name ?? "";
@@ -278,11 +291,25 @@ export function SettingsWindow(props: {
     );
   // A move inside the window keeps its page column mounted, so each page
   // opens at its top here, as a fresh route did (#7605); `opening` sends
-  // the open page back to its top when the list opens it again.
+  // the open page back to its top when the list opens it again. A layout
+  // effect, so a page drawn at once can still scroll to the row its address
+  // names (`ScrollToSetting`) after it.
   const column = useRef<HTMLElement>(null);
-  useEffect(() => {
-    column.current?.scrollTo?.({ top: 0 });
-  }, [area, slug, opening]);
+  const shown = page?.id;
+  // A view the page opens (a role, a person's hours) starts at its top too,
+  // and going back finds what it was opened over where it was left: the
+  // places from the page down to the one shown.
+  const at = view ? `${view}:${item ?? ""}` : "";
+  const places = useRef<{ at: string; top: number }[]>([]);
+  useLayoutEffect(() => {
+    places.current = [];
+  }, [shown, opening]);
+  useLayoutEffect(() => {
+    const under = places.current.findIndex((place) => place.at === at);
+    if (under === -1) places.current.push({ at, top: 0 });
+    else places.current.length = under + 1;
+    column.current?.scrollTo?.({ top: places.current.at(-1)!.top });
+  }, [shown, opening, at]);
   // The page the window was opened over (#8644).
   const over = useOpenedOver();
   const returnTo = useReturnTo();
@@ -358,6 +385,11 @@ export function SettingsWindow(props: {
             </nav>
             <section
               ref={column}
+              onScroll={(event) => {
+                const place = places.current.at(-1);
+                // Search results scroll in the page's place.
+                if (place && !found) place.top = event.currentTarget.scrollTop;
+              }}
               data-scroll-gutter
               className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad"
             >

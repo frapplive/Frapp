@@ -259,9 +259,9 @@ function EditScheduled({
     mentions,
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
-    // Read again once the chapter's names are in.
     edit: {
-      key: rostered ? `scheduled:${row.id}:names` : `scheduled:${row.id}`,
+      key: `scheduled:${row.id}`,
+      rostered,
       links: opened.links,
       ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
     },

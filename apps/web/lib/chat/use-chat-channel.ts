@@ -62,6 +62,7 @@ import {
 } from "@repo/chat-core/cache";
 import { CHANNEL_MESSAGES_GC_TIME } from "@repo/chat-core/channel-cache-life";
 import { useKeptChannel } from "@repo/hooks/use-kept-channel";
+import { record } from "@repo/observability/identified-posthog";
 import {
   createHistoryPageFetcher,
   createHistoryPager,
@@ -107,6 +108,7 @@ import {
   sendComposerCard,
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
+import { trackNewestRead } from "@repo/chat-core/newest-read";
 import {
   dispatchSlashCommand,
   postHours,
@@ -149,6 +151,8 @@ export interface UseChatChannelResult {
   messages: ChatMessage[];
   isLoading: boolean;
   loadError: Error | null;
+  /** The newest page is being read, and that read hasn't failed yet. */
+  isReadingNewest: boolean;
   /** A kept copy is on screen while its newest page is read (`useKeptChannel`). */
   isCatchingUp: boolean;
   /**
@@ -190,6 +194,8 @@ export interface UseChatChannelResult {
       keepDraft?: boolean;
       /** Told once the outbox holds the message (`sendMessage`'s). */
       onQueued?: () => void;
+      /** The id the message goes by here, for a caller that looks for it. */
+      clientMessageId?: string;
     },
   ) => Promise<void>;
   /**
@@ -200,11 +206,13 @@ export interface UseChatChannelResult {
   sendCard: (
     card: ComposerCard,
     note: CardNote | null,
+    /** A GIF's, as `send`'s: any other card is the server's message. */
+    clientMessageId?: string,
   ) => ReturnType<typeof sendComposerCard>;
   /** A GIF from the picker, as its own message (#4631). */
   sendGif: (
     gif: OutgoingGif,
-    opts?: { replyToId?: string | null },
+    opts?: { replyToId?: string | null; clientMessageId?: string },
   ) => Promise<void>;
   /*
     Every row write below takes an optional `threadRootId`: set, the message
@@ -467,6 +475,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       userId,
       toast,
       track: track ?? undefined,
+      onHeld: () => record("message-held", {}),
       outbox,
       kv: browserKeyValueStore,
     }),
@@ -513,15 +522,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     gcTime: CHANNEL_MESSAGES_GC_TIME,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const read = chatRealtime.beginNewestRead(channelId);
-      let newest: ChannelCache;
-      try {
-        newest = await pager.readNewest(channelId);
-      } catch (error) {
-        read.fail();
-        throw error;
-      }
-      read.complete(newestConfirmed(newest)?.id ?? null);
+      const newest = await trackNewestRead(channelId, () =>
+        pager.readNewest(channelId),
+      );
       // Re-merge the viewer's persisted heavy-command rows: `recorded`
       // (#1789), and `unconfirmed` with its Retry (#1909). The server never
       // wrote either, so the page never carries them, and the rebuild that
@@ -730,6 +733,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         rolePicks?: readonly MentionRolePick[];
         keepDraft?: boolean;
         onQueued?: () => void;
+        clientMessageId?: string;
       },
     ): Promise<void> => {
       // A message may be nothing but a file. Guarding on empty text alone would
@@ -752,6 +756,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         rolePicks: opts?.rolePicks ?? null,
         keepDraft,
         onQueued: opts?.onQueued,
+        clientMessageId: opts?.clientMessageId,
       });
       // A send confirmed live may have a hint for its sender (#6299).
       if (result.sent) void askChatHint(apiClient, result.sent);
@@ -767,7 +772,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * the draft in the composer stays where it is.
    */
   const sendGif = useCallback(
-    async (gif: OutgoingGif, opts?: { replyToId?: string | null }) => {
+    async (
+      gif: OutgoingGif,
+      opts?: { replyToId?: string | null; clientMessageId?: string },
+    ) => {
       if (!channelId) return;
       await sendMessage(ctx, {
         channelId,
@@ -775,13 +783,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         replyToId: opts?.replyToId ?? null,
         gif,
         keepDraft: true,
+        clientMessageId: opts?.clientMessageId,
       });
     },
     [channelId, ctx],
   );
 
   const sendCard = useCallback(
-    (card: ComposerCard, note: CardNote | null) => {
+    (card: ComposerCard, note: CardNote | null, clientMessageId?: string) => {
       if (!channelId) {
         return Promise.resolve({ ok: false as const, error: "" });
       }
@@ -798,6 +807,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
               gif,
               keepDraft: true,
               mentionPicks: note?.mentionPicks ?? null,
+              clientMessageId,
             }),
           ),
       );
@@ -1109,6 +1119,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     messages,
     isLoading: query.isPending,
     loadError: query.error ?? null,
+    isReadingNewest: query.isFetching && query.failureCount === 0,
     isCatchingUp,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,

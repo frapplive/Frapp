@@ -6,6 +6,7 @@ import {
   MEETING_ENTRY_COPY,
   MINUTES_START_COPY,
   likelyMeeting,
+  looksLikeHearing,
   meetingIsOn,
   meetingWhenLabel,
   type MeetingEventLike,
@@ -28,9 +29,9 @@ import { useMeetings, type MeetingSummary } from "./use-meetings";
  */
 
 /** How far back the list reaches: through a semester (#5219). */
-export const NEW_MINUTES_RECENT_DAYS = 120;
+const NEW_MINUTES_RECENT_DAYS = 120;
 /** And forward: minutes started at the top of a meeting that hasn't begun. */
-export const NEW_MINUTES_AHEAD_HOURS = 24;
+const NEW_MINUTES_AHEAD_HOURS = 24;
 /** Rows shown before Show older. */
 export const NEW_MINUTES_FIRST_ROWS = 5;
 
@@ -66,7 +67,8 @@ type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
 
 /**
  * The list and its first pick, from `GET /v1/events` and `GET /v1/meetings`:
- * the recent meetings newest first (never one only on the calendar, #6098),
+ * the recent meetings newest first (never one only on the calendar, #6098,
+ * nor one that reads as a Standards hearing, which has no minutes here, #9005),
  * and the likely one's id or {@link NO_MEETING}. `taken` holds the events a
  * start found already had minutes this member can't read.
  */
@@ -87,6 +89,7 @@ export function newMinutesChoices({
     .filter((event) => {
       if (!event?.id || typeof event.name !== "string") return false;
       if (event.calendar_only === true) return false;
+      if (looksLikeHearing(event.name)) return false;
       const at = Date.parse(event.start_time ?? "");
       return at >= from && at <= to;
     })

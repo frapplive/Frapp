@@ -90,8 +90,8 @@ How to set or fix the pair: [`SECRETS_MANAGEMENT.md` § 6](../internal/environme
 - Never name `production` in a scheduled job. Use `automation`, or `production-backup` for the backup.
 - A production deploy can't be re-run, because re-running one job would skip the click. Dispatch it again with the same commit.
 - Don't put an environment on `validate`. A mistyped commit should fail before anyone is asked to approve.
-- A job that isn't a deploy sets `deployment: false`, because the console reads deployment records to say what production runs.
-- Google Cloud trusts a job by the environment it names, so a job can need one even when it reads no secret. `console-deploy.yml` names a fifth environment, `console`, only for that. It holds no secret, and Google refuses its sign-in from any branch but `main`.
+- A job that isn't a deploy sets `deployment: false`, because a deployment record reads as a release.
+- Google Cloud trusts a job by the environment it names, so a job can need one even when it reads no secret.
 
 **When a pull request's migration checks fail on a stale snapshot:** those checks hold no credential, so they read a snapshot that `migration-snapshot.yml` publishes from `main`.
 Fix whatever stopped that workflow, run Actions → **Migration snapshot** → *Run workflow* on `main`, then re-run the checks.

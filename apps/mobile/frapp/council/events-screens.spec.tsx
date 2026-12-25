@@ -106,6 +106,8 @@ const PEOPLE = {
   semester: [],
 };
 let event: object = EVENT;
+/** The council itself, as `GET /v1/chapters/current` answers it. */
+let council: object = {};
 
 let tree: ReactTestRenderer | undefined;
 const settle = () => act(async () => void (await vi.dynamicImportSettled()));
@@ -162,18 +164,24 @@ beforeEach(() => {
   dropAllKeptDrafts();
   h.permissions = ["*"];
   event = EVENT;
+  council = {};
   h.GET.mockImplementation((path: string) =>
     Promise.resolve({
       data:
-        path === "/v1/council/events"
-          ? [EVENT]
-          : path === "/v1/council/events/{id}"
-            ? event
-            : path.endsWith("/links")
-              ? { screen: "https://x.test/event-code/k", picture: "https://x" }
-              : path.endsWith("/chapters/{chapterId}")
-                ? PEOPLE
-                : [],
+        path === "/v1/chapters/current"
+          ? council
+          : path === "/v1/council/events"
+            ? [EVENT]
+            : path === "/v1/council/events/{id}"
+              ? event
+              : path.endsWith("/links")
+                ? {
+                    screen: "https://x.test/event-code/k",
+                    picture: "https://x",
+                  }
+                : path.endsWith("/chapters/{chapterId}")
+                  ? PEOPLE
+                  : [],
     }),
   );
 });
@@ -200,6 +208,19 @@ describe("a council's Calendar on the phone", () => {
     h.permissions = ["members:view"];
     expect(await draw(<CouncilEventsScreen />)).toContain("Hazing prevention");
     expect(find(/^New event/, "onPress")).toHaveLength(0);
+  });
+
+  it("is read only while the council isn't paying, and keeps the names", async () => {
+    council = { name: "Northfield IFC", chat_only: true };
+    const words = await draw(<CouncilEventsScreen />);
+    expect(words).toContain("Read only");
+    expect(words).toContain("Hazing prevention");
+    expect(find(/^New event/, "onPress")).toHaveLength(0);
+    act(() => tree?.unmount());
+    const one = await draw(<CouncilEventScreen eventId="e1" />);
+    expect(one).toContain("Read only");
+    expect(one).not.toContain(WORDS.checkInClosed);
+    expect(find(/^Chi Phi/, "onPress").length).toBeGreaterThan(0);
   });
 });
 

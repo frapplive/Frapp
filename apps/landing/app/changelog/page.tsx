@@ -34,6 +34,7 @@ export default function ChangelogPage() {
     <ProsePage
       title="What's new"
       lead="The same updates members see under What's new in the app, newest first."
+      ending="closing"
     >
       {RELEASE_NOTES.length === 0 ? (
         <p>Nothing here yet.</p>

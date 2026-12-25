@@ -32,6 +32,7 @@ import {
   type IStorageProvider,
 } from '#domain/adapters/storage.interface';
 import { memberFixture } from './entity-fixtures';
+import { everyoneIncluded } from './inclusions.fixture';
 import { frappLinkRepoMocks } from './frapp-link-repos.fixture';
 import { FrappLinkChecker } from '../../src/application/services/frapp-link/frapp-link-checker.service';
 import { TaskReadService } from '../../src/application/services/task-read.service';
@@ -201,12 +202,11 @@ export async function taskServices() {
   const mockRbac: jest.Mocked<
     Pick<
       RbacService,
-      | 'getAlumniRoleId'
-      | 'getChannelAccessHolder'
-      | 'findUserIdsWithPermissions'
+      'inclusions' | 'getChannelAccessHolder' | 'findUserIdsWithPermissions'
     >
   > = {
-    getAlumniRoleId: jest.fn().mockResolvedValue(null),
+    // Nobody left out unless a spec gives the chapter roles that do (#8816).
+    inclusions: jest.fn().mockResolvedValue(everyoneIncluded()),
     getChannelAccessHolder: jest
       .fn()
       .mockResolvedValue(accessHolderFromRoles([])),

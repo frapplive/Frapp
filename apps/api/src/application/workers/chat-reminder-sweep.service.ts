@@ -9,6 +9,7 @@ import type {
 } from '#domain/repositories/chat-message-reminder.repository.interface';
 import { ChannelAccessService } from '../services/channel-access.service';
 import { ChatBlockService } from '../services/chat-block.service';
+import { ChatEventNamesService } from '../services/chat-event-names.service';
 import { maskBlockedReminderMessage } from '../services/chat-block-mask';
 import { chatPushPreview } from '../services/chat-push-preview';
 import { NotificationService } from '../services/notification.service';
@@ -56,6 +57,7 @@ export class ChatReminderSweepService {
     private readonly reminderRepo: IChatMessageReminderRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
+    private readonly eventNames: ChatEventNamesService,
     private readonly notificationService: NotificationService,
     private readonly work: ScheduledWorkProbe,
   ) {}
@@ -128,7 +130,13 @@ export class ChatReminderSweepService {
       ? 'The message you asked about was deleted'
       : message.sender_blocked
         ? 'You asked to be reminded about a message'
-        : chatPushPreview(message);
+        : chatPushPreview(message, {
+            events: await this.eventNames.forMember(
+              [message],
+              reminder.chapter_id,
+              reminder.user_id,
+            ),
+          });
     const threadRootId = message.thread_root_id ?? null;
     await this.notificationService.notifyUser(
       reminder.user_id,

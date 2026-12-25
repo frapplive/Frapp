@@ -49,7 +49,7 @@ import {
  * The refusal for any write in the audit log (`#chapter-audit`, #3909):
  * `@repo/validation`'s sentence, which its member copy keys on.
  */
-export const AUDIT_LOG_READ_ONLY_MESSAGE = AUDIT_LOG_READ_ONLY_REFUSAL;
+const AUDIT_LOG_READ_ONLY_MESSAGE = AUDIT_LOG_READ_ONLY_REFUSAL;
 
 /**
  * What a message is authorized for (`ChannelAccessService.assertMessageAccess`):
@@ -89,7 +89,7 @@ const TIMEOUT_REFUSES: ReadonlySet<ChannelAccessOperation> = new Set([
  * member-facing sentence; the clients key on the code and read until when
  * from `GET /v1/chat/timeout`.
  */
-export function chatTimedOutRefusal(): NotAllowedError {
+function chatTimedOutRefusal(): NotAllowedError {
   return new NotAllowedError({
     code: CHAT_TIMED_OUT_CODE,
     message: CHAT_TIMED_OUT_REFUSAL,
@@ -100,7 +100,7 @@ export function chatTimedOutRefusal(): NotAllowedError {
  * The coded 403 for a write a mute refuses (#6334). The clients key on the
  * code and name the channel from what they already show.
  */
-export function chatMutedRefusal(): NotAllowedError {
+function chatMutedRefusal(): NotAllowedError {
   return new NotAllowedError({
     code: CHAT_MUTED_CODE,
     message: CHAT_MUTED_REFUSAL,

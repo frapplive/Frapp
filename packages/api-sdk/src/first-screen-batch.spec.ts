@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
+import { CLIENT_VISIT_HEADER, INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
 import {
+  type ApiCall,
+  type ApiCallEnd,
   createFrappClient,
   REQUEST_ID_HEADER,
   REQUEST_TIMEOUT_MS,
@@ -53,9 +55,17 @@ function headersOf([input, init]: [RequestInfo | URL, RequestInit?]): Headers {
   return input instanceof Request ? input.headers : new Headers(init?.headers);
 }
 
-function client(overrides: { token?: string; chapter?: string } = {}) {
+function client(
+  overrides: {
+    token?: string;
+    chapter?: string;
+    onCall?: (call: ApiCall) => (ended: ApiCallEnd) => void;
+  } = {},
+) {
   return createFrappClient({
     baseUrl: BASE,
+    onCall: overrides.onCall,
+    clientVisit: () => "v0123456789abcdef",
     getAuthToken: () => overrides.token ?? "token-1",
     getChapterId: () => overrides.chapter ?? "chapter-1",
     batchFirstScreenReads: true,
@@ -547,7 +557,70 @@ describe("first-screen batching", () => {
     expect(urlsOf(fetchMock).at(-1)).toBe("/v1/documents/any");
   });
 
-  it("keeps a session's held answers through the read stamp a channel open sends (#7463)", async () => {
+  it("tells of one trip for the reads it answered, and of each it had to let go", async () => {
+    let refuses = false;
+    const fetchMock = stubFetch((include) =>
+      refuses
+        ? json({ message: "down" }, 503)
+        : json(Object.fromEntries(include.map((section) => [section, {}]))),
+    );
+    let told: [string, boolean, string][] = [];
+    const ids: string[] = [];
+    const api = client({
+      token: "token-told",
+      onCall: ({ route, batch, requestId }) => {
+        ids.push(requestId);
+        return ({ outcome }) => told.push([route, batch, outcome]);
+      },
+    });
+    const open = () =>
+      Promise.all([api.GET("/v1/users/me"), api.GET("/v1/settings")]);
+
+    await open();
+    expect(told).toEqual([["/v1/bootstrap", true, "ok"]]);
+    const { headers } = fetchMock.mock.calls[0][0] as Request;
+    expect(ids).toEqual([headers.get(REQUEST_ID_HEADER)]);
+    expect(headers.get(CLIENT_VISIT_HEADER)).toBe("v0123456789abcdef");
+
+    told = [];
+    refuses = true;
+    // A write lets go of what is held, so these ask again.
+    await api.POST("/v1/tasks", { body: {} as never });
+    await open();
+    expect(told).toEqual([
+      ["/v1/tasks", false, "ok"],
+      ["/v1/bootstrap", true, "failed"],
+      ["/v1/users/me", false, "ok"],
+      ["/v1/settings", false, "ok"],
+    ]);
+  });
+
+  it("tells only of the trip when the screen is left while its reads wait for it", async () => {
+    const trip = Promise.withResolvers<Response>();
+    stubFetch(() => trip.promise);
+    const told: string[] = [];
+    const api = client({
+      token: "token-left",
+      onCall: ({ route }) => {
+        told.push(route);
+        return () => undefined;
+      },
+    });
+    const left = new AbortController();
+    const { signal } = left;
+    const reads = [
+      api.GET("/v1/users/me", { signal }),
+      api.GET("/v1/settings", { signal }),
+    ];
+    await vi.waitFor(() => expect(told).toEqual(["/v1/bootstrap"]));
+    left.abort();
+    // It has nothing for them, so each goes on to its own route.
+    trip.resolve(json({}));
+    await Promise.allSettled(reads);
+    expect(told).toEqual(["/v1/bootstrap"]);
+  });
+
+  it("keeps a session's held answers through the bookkeeping around a channel open (#7463)", async () => {
     const fetchMock = stubFetch((include) =>
       json(Object.fromEntries(include.map((section) => [section, []]))),
     );
@@ -562,6 +635,9 @@ describe("first-screen batching", () => {
     await api.POST("/v1/channels/{id}/read", {
       params: { path: { id: "c1" } },
     } as never);
+    await api.POST("/v1/rows", {
+      body: { account: "a", sent_at: "2026-12-24T00:00:00.000Z", rows: [] },
+    });
     const before = urlsOf(fetchMock).length;
     await api.GET("/v1/documents/any");
 

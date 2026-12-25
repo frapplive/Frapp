@@ -1,6 +1,7 @@
 import { addIsoDays, formatPoints } from '@repo/formatting';
 import {
   EVENT_ALL_DAY_LABEL,
+  EVENT_TENTATIVE_LABEL,
   EVENT_TIME_TBD_LABEL,
   describeRepeatPattern,
   eventDayNumber,
@@ -9,6 +10,7 @@ import {
   taskNeedsSignOff,
   type EventTimingFields,
 } from '@repo/validation';
+import type { Event } from '#domain/entities/event.entity';
 import { localDateIn } from '#domain/utils/zoned-time';
 
 /**
@@ -138,6 +140,16 @@ function monthDay(parts: ZonedParts, withYear: boolean): string {
   return withYear ? `${base}, ${parts.year}` : base;
 }
 
+/** "December 23": the day something was sent, the year only when it isn't this one. */
+export function formatSentDay(
+  at: string,
+  timeZone: string,
+  now: Date = new Date(),
+): string {
+  const day = zonedParts(new Date(at), timeZone);
+  return monthDay(day, day.year !== zonedParts(now, timeZone).year);
+}
+
 /** A zone-free `YYYY-MM-DD` as parts, read at noon UTC so the day never shifts. */
 function calendarDayParts(date: string): ZonedParts | null {
   const n = eventDayNumber(date);
@@ -173,6 +185,42 @@ export function formatEventDays(
     `${monthDay(start, start.year !== end.year)} – ` +
     monthDay(end, end.year !== today.year || start.year !== end.year);
   return joinFacts(span, label);
+}
+
+/**
+ * An event on one line, where chat shows it as text: '"Chapter" — Nov 9, 2026,
+ * 8:00 PM UTC at The Lodge'. `when` is its time as one reader reads it
+ * ({@link formatEventWhen}). Left out, the line is for readers in any zone (the
+ * text of an event's card on a build that can't draw it), so the time is in
+ * UTC and says so. A dated event (#6098) names its days, which are zone-free,
+ * never a time.
+ */
+export function eventLine(
+  event: Pick<
+    Event,
+    | 'name'
+    | 'location'
+    | 'start_time'
+    | 'timing'
+    | 'start_date'
+    | 'end_date'
+    | 'is_tentative'
+  >,
+  when?: string,
+): string {
+  const startLabel =
+    when ??
+    formatEventDays(event) ??
+    `${new Date(event.start_time).toLocaleString('en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    })} UTC`;
+  const locationSuffix = event.location ? ` at ${event.location}` : '';
+  return `"${event.name}" — ${joinFacts(
+    event.is_tentative && EVENT_TENTATIVE_LABEL,
+    startLabel,
+  )}${locationSuffix}`;
 }
 
 /**

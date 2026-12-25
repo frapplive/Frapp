@@ -178,8 +178,8 @@ fi
 # URL. Three routes carry a credential in their query string: a calendar
 # subscription link's token, which keeps working until the member resets it,
 # and the two OAuth callbacks' code and state (#5268). Their rows are left
-# out of the project's _Default log bucket. The API's own request log still
-# records those requests, by path only, so status and latency stay visible.
+# out of the project's _Default log bucket. The API's own row for each still
+# says how it ended when it failed or was slow, by route only.
 # This covers the project's own _Default sink only. An organization-level
 # aggregated sink that routes this project's logs to a central logging
 # project (Google Cloud Setup can create one) keeps the full URLs until it

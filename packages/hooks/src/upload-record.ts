@@ -1,6 +1,27 @@
 import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
 import { deadFetchMessage } from "@repo/observability";
-import { captureUiEvent } from "@repo/observability/identified-posthog";
+import {
+  captureUiEvent,
+  getRecorder,
+} from "@repo/observability/identified-posthog";
+
+/**
+ * Records one file going up. It passes our API by, so it would show nowhere: a
+ * row says how it ended, and past ten seconds, or when the app is left, one
+ * says that it is still going.
+ */
+export async function recordUpload<T>(work: () => Promise<T>): Promise<T> {
+  const ended = getRecorder()?.upload();
+  try {
+    const result = await work();
+    ended?.({ outcome: "ok" });
+    return result;
+  } catch (error) {
+    const name = (error as { name?: unknown } | null)?.name;
+    ended?.({ outcome: name === "AbortError" ? "abandoned" : "failed" });
+    throw error;
+  }
+}
 
 /** What a signed link's PUT failed with, recorded as it failed. */
 const putFailures = new WeakSet<object>();
@@ -11,6 +32,9 @@ const putFailures = new WeakSet<object>();
  * of the one request that asked for their links. On 2026-12-22 five photo
  * picks failed before any request went out, and PostHog held only that photos
  * were picked.
+ *
+ * The phone also records here a pick that failed before there was anything to
+ * send: the picker, the camera or the re-encode threw (#9010).
  *
  * An upload its member stopped is not a failure. The error's message is never
  * sent: a platform's can hold a file's path.

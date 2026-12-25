@@ -3,7 +3,6 @@ import { MODULE_METADATA } from '@nestjs/common/constants';
 import type { DynamicModule, Provider } from '@nestjs/common';
 
 jest.mock('./infrastructure/analytics/posthog-runtime', () => ({
-  enqueueSanitizedLog: jest.fn(),
   captureSentryErrorCorrelated: jest.fn(),
 }));
 

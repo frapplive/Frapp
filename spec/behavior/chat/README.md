@@ -43,6 +43,7 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 
 ## Where Chat opens
 - Chat lands once, only after the member's identity and channel list are known. This keeps `#general` from being opened and marked read along the way.
+- A chat the channel list lacks is called gone only by a list read since it was asked for, because a notification or a link can name one newer than the list held. When that read fails, the screen says the list didn't load and offers Try again; offline, it waits for the connection. A list that fails to refresh leaves the open chat on screen.
 - The phone ignores the chapter default, and web's Direct messages opens only the DM that was last open, because opening something the member didn't pick marks it read.
 
 ## Chat density
@@ -278,7 +279,8 @@ This page replaced a 68,621-word spec in December 2026 (#8478). A line belongs h
 - `role_picks` come from the server's own resolve.
 
 ## Mentioning a task, an event or a document
-- The body holds no title, and every preview says "a task" (or event, or document), because one body serves every reader.
+- The body holds no title. A preview says "a task" (or event, or document), because one body serves every reader.
+- A push, a reaction notice, a reminder and the channel list know their reader, so they name an event to someone who may see it, by the event's own read rule. If that can't be read they say "an event" and still go out. A preview rewritten after an edit says "an event" to everyone.
 
 ## Imported archive messages
 

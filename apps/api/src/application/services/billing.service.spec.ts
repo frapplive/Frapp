@@ -260,6 +260,8 @@ describe('BillingService', () => {
     subscription_ends_at: null,
     first_charge_pending: true,
     card_on_file: false,
+    summer_off_from: null,
+    half_off_next: false,
   };
 
   beforeEach(async () => {
@@ -286,6 +288,15 @@ describe('BillingService', () => {
       startSubscription: jest.fn(),
       setInterval: jest.fn(),
       collect: jest.fn(),
+      takeHalfOff: jest.fn(),
+      setSummerOff: jest.fn(),
+      cancelSubscription: jest.fn(),
+      keepSubscription: jest.fn(),
+      voidOpenBills: jest.fn(),
+      addFreeMonths: jest.fn(),
+      findRestarted: jest.fn(),
+      restartSubscription: jest.fn(),
+      retireSubscription: jest.fn(),
       moveCardToCustomer: jest.fn((subscription) =>
         Promise.resolve(subscription),
       ),
@@ -306,6 +317,7 @@ describe('BillingService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      replaceSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn().mockResolvedValue([]),
       findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
@@ -394,6 +406,7 @@ describe('BillingService', () => {
         subscription_id: null,
         billing_start: null,
         founding_number: null,
+        plan: 'pro',
         active_through: null,
         billing_interval: null,
         card_on_file: false,
@@ -401,6 +414,10 @@ describe('BillingService', () => {
         next_charge_on: null,
         ends_on: null,
         works_until: null,
+        half_off_next: false,
+        summer_off: null,
+        offer: null,
+        cancel_ends_on: null,
         contact: null,
       });
     });
@@ -417,6 +434,62 @@ describe('BillingService', () => {
         billing_interval: 'month',
         next_charge_on: '2027-10-31',
         ends_on: null,
+      });
+    });
+
+    describe('a chapter that pays monthly', () => {
+      const monthly = {
+        ...baseChapter,
+        subscription_status: 'active' as const,
+        subscription_id: 'sub_1',
+        billing_interval: 'month' as const,
+        card_on_file: true,
+        first_charge_pending: false,
+        current_period_end: '2028-06-01T10:00:00.000Z',
+      };
+      const statusOn = (day: string, overrides: Partial<Chapter> = {}) => {
+        jest.useFakeTimers({ now: new Date(`${day}T16:00:00.000Z`) });
+        mockChapterRepo.findById.mockResolvedValue({
+          ...monthly,
+          ...overrides,
+        });
+        return service
+          .getChapterBillingStatus('ch-1')
+          .finally(() => jest.useRealTimers());
+      };
+
+      it('is offered half off, and in May the summer', async () => {
+        expect(
+          await statusOn('2027-10-10', {
+            current_period_end: '2027-11-01T10:00:00.000Z',
+          }),
+        ).toMatchObject({
+          offer: 'half_off',
+          summer_off: null,
+          cancel_ends_on: '2027-10-31',
+        });
+        expect(await statusOn('2028-05-10')).toMatchObject({
+          offer: 'summer_off',
+          summer_off: {
+            state: 'open',
+            from: '2028-06-01',
+            back_on: '2028-08-01',
+          },
+        });
+      });
+
+      it('says when a summer off is over, and that canceling then is at once', async () => {
+        expect(
+          await statusOn('2028-06-10', {
+            summer_off_from: '2028-06-01T10:00:00.000Z',
+            current_period_end: '2028-08-01T10:00:00.000Z',
+          }),
+        ).toMatchObject({
+          summer_off: { state: 'on', back_on: '2028-08-01' },
+          next_charge_on: '2028-08-01',
+          offer: null,
+          cancel_ends_on: null,
+        });
       });
     });
 
@@ -494,6 +567,7 @@ describe('BillingService', () => {
         customerEmail: 'admin@example.com',
         successUrl: 'http://localhost:3000/success',
         cancelUrl: 'http://localhost:3000/cancel',
+        plan: 'pro',
         interval: 'month',
       });
       // Activation funnel step 6 (#267).
@@ -976,6 +1050,7 @@ describe('BillingService', () => {
       expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith({
         chapterId: 'ch-1',
         customerId: 'cus_new',
+        plan: 'pro',
         activeUntil: new Date('2027-09-01T10:00:00.000Z'),
       });
       expect(mockChapterRepo.claimSubscriptionId).toHaveBeenCalledWith(
@@ -985,6 +1060,26 @@ describe('BillingService', () => {
         openingTerms,
       );
     });
+
+    it.each([
+      ['recruits through Frapp', 'open_bidding', 'council'],
+      ['has no recruitment', 'none', 'pro'],
+    ] as const)(
+      'opens the right plan for a council that %s',
+      async (_label, recruitment_model, plan) => {
+        await service.startSubscription({
+          ...startingChapter,
+          kind: 'council',
+          billing_start: 'council',
+          founding_number: null,
+          recruitment_model,
+        });
+
+        expect(mockBillingProvider.startSubscription).toHaveBeenCalledWith(
+          expect.objectContaining({ plan }),
+        );
+      },
+    );
 
     it('gives a chapter whose date already passed the hour Stripe needs', async () => {
       await service.startSubscription({
@@ -1004,6 +1099,10 @@ describe('BillingService', () => {
       ['it was canceled', { subscription_status: 'canceled' }],
       ['it is on us', { billing_start: 'on_us', current_period_end: null }],
       ['it is a test chapter', { synthetic: true }],
+      [
+        'it is a council waiting for approval',
+        { kind: 'council', billing_start: 'council', current_period_end: null },
+      ],
     ] as const)('opens none when %s', async (_label, chapter) => {
       const asked = { ...startingChapter, ...chapter };
 
@@ -1122,7 +1221,7 @@ describe('BillingService', () => {
 
     it.each([
       ['update_card', 'counts as setting out to pay', 1],
-      ['cancel', 'does not', 0],
+      ['go_yearly', 'does not', 0],
     ] as const)(
       'opening the portal on %s before the first charge %s',
       async (flow, _label, times) => {
@@ -1166,7 +1265,11 @@ describe('BillingService', () => {
         customerId: 'cus_new',
         customerEmail: 'admin@example.com',
         returnUrl: 'http://localhost:3000/billing',
-        flow: { kind: 'update_card', subscriptionId: 'sub_open' },
+        flow: {
+          kind: 'update_card',
+          subscriptionId: 'sub_open',
+          plan: 'pro',
+        },
       });
     });
 
@@ -1189,6 +1292,7 @@ describe('BillingService', () => {
       });
       expect(mockBillingProvider.setInterval).toHaveBeenCalledWith(
         open,
+        'pro',
         'year',
       );
     });
@@ -2468,6 +2572,8 @@ describe('BillingService', () => {
           first_charge_pending: false,
         },
       );
+      // Or Stripe goes on trying the card.
+      expect(mockBillingProvider.voidOpenBills).toHaveBeenCalledWith('sub_123');
     });
 
     it('stores the plan and its dates from customer.subscription.updated (#8877)', async () => {
@@ -2514,6 +2620,8 @@ describe('BillingService', () => {
           current_period_end: '2027-11-01T04:00:00.000Z',
           subscription_ends_at: '2027-11-01T04:00:00.000Z',
           first_charge_pending: false,
+          summer_off_from: null,
+          half_off_next: false,
         },
       );
     });

@@ -22,14 +22,10 @@
  * today's app and the new Frapp), which the marker makes harmless: an entry
  * already shown is not shown again.
  *
- * Two cases record the newest entry without showing it:
- *
- * - **First launch.** No marker, and the phone held no chat state when this
- *   process started: a fresh install, or a fresh install signed into an
- *   existing account. Old news to them.
- * - **A new member.** The welcome card is due
- *   (`lib/onboarding/welcome-due.ts`), so this launch belongs to the
- *   chapter, and what changed before they joined is not news.
+ * One case records the newest entry without showing it: **first launch.** No
+ * marker, and the phone held no chat state when this process started: a fresh
+ * install, or a fresh install signed into an existing account. Old news to
+ * them.
  *
  * And one case shows without a marker: **an install from before this
  * existed.** No marker, but chat state on the phone at launch. Without it the
