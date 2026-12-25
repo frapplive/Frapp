@@ -2,7 +2,7 @@
 
 import { NARROW } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
-import { stepped, type Pipe, type Point } from "../building/pipes";
+import { rounded, stepped, type Pipe, type Point } from "../building/pipes";
 import rooms from "../building/room.module.css";
 
 /** A point on something, as shares of its width and height. */
@@ -10,23 +10,6 @@ const on = (place: DOMRect, across: number, down: number): Point => [
   place.left + place.width * across,
   place.top + place.height * down,
 ];
-
-const CORNER = 14;
-
-/** From point to point in straight runs, with the corners rounded. */
-function rounded(points: readonly Point[]): string {
-  return points
-    .map(([x, y], i) => {
-      const before = points[i - 1];
-      const after = points[i + 1];
-      if (!before) return `M${x} ${y}`;
-      if (!after) return `L${x} ${y}`;
-      const towards = ([toX, toY]: Point) =>
-        `${x + Math.sign(toX - x) * CORNER} ${y + Math.sign(toY - y) * CORNER}`;
-      return `L${towards(before)}Q${x} ${y} ${towards(after)}`;
-    })
-    .join("");
-}
 
 /** From "Everyone" to the bus, and from "Exec board" around under the list to the car. */
 function onTheRoad(scene: HTMLElement): Pipe[] | null {

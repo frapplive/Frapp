@@ -16,6 +16,7 @@ const TINTS: readonly Tint[] = [
 
 /** The people who come back from page to page keep one tint; everybody else's comes from their initials. */
 const REGULARS: Record<string, number> = {
+  AB: 0,
   CH: 0,
   JE: 0,
   JR: 0,
@@ -33,7 +34,6 @@ const REGULARS: Record<string, number> = {
   PC: 2,
   SW: 2,
   WC: 2,
-  AB: 3,
   GM: 3,
   XC: 3,
   ZR: 3,

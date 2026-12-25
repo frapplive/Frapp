@@ -28,8 +28,9 @@ import { expect, test, type Page } from "@playwright/test";
  *  8. The number of people on Pricing moves from the keyboard and by touch, and
  *     so do the ticks on Councils that say what the school sees.
  *  9. On Chat's phone the message box is one row until the reply is typed.
- * 10. The poll, the movie screen, November's windows, the draft and the
- *     attendance list on Chat, Events and Meetings work from the keyboard.
+ * 10. What a scene on a feature page plays by itself (the poll, the movie
+ *     screen, the draft, posting an answer and the rest) can be stepped through
+ *     from the keyboard, back to its start, and so can what is there to pick.
  */
 
 const ROUTES = [
@@ -98,8 +99,14 @@ test.describe("the fold", () => {
     ["/chat", "Set up your chapter", 390, 844],
     ["/events", "Set up your chapter", 1440, 900],
     ["/events", "Set up your chapter", 390, 844],
+    ["/tasks", "Set up your chapter", 1440, 900],
+    ["/tasks", "Set up your chapter", 390, 844],
     ["/minutes", "Set up your chapter", 1440, 900],
     ["/minutes", "Set up your chapter", 390, 844],
+    ["/documents", "Set up your chapter", 1440, 900],
+    ["/documents", "Set up your chapter", 390, 844],
+    ["/ask", "Set up your chapter", 1440, 900],
+    ["/ask", "Set up your chapter", 390, 844],
   ] as const) {
     test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
       page,
@@ -123,7 +130,7 @@ test("one composition at a time on each side of 1024", async ({ page }) => {
     [1023, false],
     [1024, true],
   ] as const) {
-    await open(page, "/tasks", width, 900);
+    await open(page, "/apps", width, 900);
     await expect(page.locator("main .only-wide").first()).toBeVisible({
       visible: wide,
     });
@@ -145,6 +152,10 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
   await expect(page.locator("main [data-lit]")).toHaveCount(5);
   await open(page, "/minutes", 1440, 900);
   await expect(page.locator("main [data-lit]")).toHaveCount(5);
+  for (const route of ["/tasks", "/documents", "/ask"]) {
+    await open(page, route, 1440, 900);
+    await expect(page.locator("main section[data-lit]")).toHaveCount(5);
+  }
   await open(page, "/", 1440, 900);
   const rooms = page.locator("main [data-room]");
   await expect(rooms).toHaveCount(6);
@@ -367,6 +378,10 @@ test.describe("from the keyboard", () => {
       ["/events", ["Make it an event", "Create event"]],
       ["/minutes", ["Add someone", "Cole Hartman", "Post minutes"]],
       ["/minutes", ["Mark all 24 here"]],
+      ["/tasks", ["Approve until Sunday"]],
+      ["/documents", ["Post minutes"]],
+      ["/ask", ["Post for everyone here", "Send"]],
+      ["/ask", ["Create event"]],
     ] as const) {
       test(`${presses[0]} goes to its end and back at ${width}`, async ({
         page,
@@ -380,6 +395,32 @@ test.describe("from the keyboard", () => {
           await page.keyboard.press("Enter");
         }
         await expect(first).toBeFocused();
+      });
+    }
+  }
+
+  for (const width of [1440, 390]) {
+    for (const [route, first, other] of [
+      ["/documents", "Budget", "Recruitment"],
+      ["/ask", "Show source 1", "Show source 2"],
+      ["/ask", "Exec board", "New members"],
+      ["/ask", "whats on this weekend", "how many points do i have"],
+    ] as const) {
+      test(`${other} can be picked instead of ${first} at ${width}`, async ({
+        page,
+      }) => {
+        await open(page, route, width, 900);
+        const button = (name: string) =>
+          page.getByRole("button", { name: new RegExp(`^${name}`) });
+        for (const [pick, rest] of [
+          [first, other],
+          [other, first],
+        ] as const) {
+          await button(pick).focus();
+          await page.keyboard.press("Enter");
+          await expect(button(pick)).toHaveAttribute("aria-pressed", "true");
+          await expect(button(rest)).toHaveAttribute("aria-pressed", "false");
+        }
       });
     }
   }

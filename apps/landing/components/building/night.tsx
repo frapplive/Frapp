@@ -11,7 +11,6 @@ const LIGHT: Record<string, string> = { w: "#ffd58a", t: "#7fd0d2" };
 export function FarBuilding() {
   return (
     <>
-      <rect x="470" width="60" height="12" fill="#2b2340" />
       <rect x="10" y="12" width="620" height="138" fill="#372d50" />
       <rect x="4" y="10" width="632" height="8" rx="2" fill="#6d6090" />
       {WINDOWS.flatMap((floor, row) =>
@@ -55,15 +54,13 @@ export function Night({
         <h2 id="start-title">{title}</h2>
         <p>{say}</p>
       </div>
-      {building ?? (
-        <svg
-          className={styles.building}
-          viewBox="0 0 640 150"
-          aria-hidden="true"
-        >
-          <FarBuilding />
-        </svg>
-      )}
+      <div className={styles.sky} aria-hidden="true">
+        {building ?? (
+          <svg viewBox="0 0 640 150">
+            <FarBuilding />
+          </svg>
+        )}
+      </div>
       <Lawn sign={sign}>{children}</Lawn>
     </section>
   );

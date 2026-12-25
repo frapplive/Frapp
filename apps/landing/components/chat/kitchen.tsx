@@ -6,7 +6,7 @@ import { captureLandingCta } from "../../lib/posthog/client";
 import { YOU } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import { useSeen, useSequence } from "../scenes/motion";
+import { useSeen, useSequence } from "../building/motion";
 import { Breakfast, Pasta, Tacos } from "./dishes";
 import styles from "./kitchen.module.css";
 import poll from "./pictures/poll.webp";

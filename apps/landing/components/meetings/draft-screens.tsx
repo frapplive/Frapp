@@ -6,7 +6,7 @@ import {
   useSteps,
   type Spot,
 } from "../building/stepped-screen";
-import { useSeen } from "../scenes/motion";
+import { useSeen } from "../building/motion";
 import styles from "./draft-room.module.css";
 import appAssigned from "./pictures/draft-app-assigned.webp";
 import appPicking from "./pictures/draft-app-picking.webp";

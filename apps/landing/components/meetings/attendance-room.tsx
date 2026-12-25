@@ -7,7 +7,7 @@ import rooms from "../building/room.module.css";
 import { SHIRTS } from "../building/shirts";
 import { SteppedPhone, useSteps } from "../building/stepped-screen";
 import words from "../building/words.module.css";
-import { useSeen } from "../scenes/motion";
+import { useSeen } from "../building/motion";
 import styles from "./attendance-room.module.css";
 import marked from "./pictures/attendance-marked.webp";
 import notMarked from "./pictures/attendance-not-marked.webp";

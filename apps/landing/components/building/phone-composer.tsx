@@ -2,7 +2,7 @@
 
 import { ArrowUp, Camera, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { prefersStill } from "../scenes/motion";
+import { prefersStill } from "./motion";
 import styles from "./phone-composer.module.css";
 
 const A_LETTER_MS = 70;

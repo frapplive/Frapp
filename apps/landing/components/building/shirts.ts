@@ -1,4 +1,4 @@
-/** What people wear on Chat, Events and Meetings when it isn't their usual (`tintFor`): the same shirt wherever they turn up. */
+/** What people wear on the feature pages when it isn't their usual (`tintFor`): the same shirt wherever they turn up. */
 export const SHIRTS: Record<string, string> = {
   BP: "#c0603f",
   CH: "#2f8ba0",
@@ -14,7 +14,7 @@ export const SHIRTS: Record<string, string> = {
   PR: "#b84d80",
   QT: "#c0603f",
   RS: "#2f8ba0",
-  SW: "#b07f1e",
+  SW: "#b84d80",
   TV: "#c0603f",
   WC: "#b0487a",
   XC: "#c99a2e",

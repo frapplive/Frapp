@@ -1,0 +1,244 @@
+.alley {
+  --paint: #c4573a;
+  --lamp: radial-gradient(
+    36% 60% at 74% 30%,
+    rgba(255, 226, 170, 0.34),
+    transparent
+  );
+  --floor: none;
+  --floor-height: 0px;
+}
+.inside {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 402px) minmax(0, 1fr);
+  gap: 0 clamp(30px, 4vw, 64px);
+}
+.inside h2 {
+  position: relative;
+  z-index: 2;
+}
+
+/* As tall as the draft, so the sign behind the card shows once it folds up. */
+.wall {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-self: start;
+  aspect-ratio: 402 / 478;
+  margin: clamp(28px, 3vw, 42px) 0 clamp(60px, 6vw, 88px);
+}
+.neon {
+  position: absolute;
+  top: 8%;
+  left: 50%;
+  width: 70%;
+  height: auto;
+  translate: -50%;
+}
+.card {
+  --spot-hover: rgba(0, 0, 0, 0.1);
+  position: relative;
+  overflow: clip;
+  padding: 4px 0 6px;
+  border-radius: 20px;
+  background: #0a0a0c;
+  box-shadow:
+    0 0 0 1.5px #f0a184,
+    0 24px 44px rgba(50, 8, 0, 0.45);
+}
+.card img {
+  width: 100%;
+}
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: clip;
+}
+.fold img {
+  align-self: start;
+  min-height: 0;
+}
+.fold[data-folded] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.foot {
+  position: absolute;
+  right: 0;
+  bottom: 6px;
+  left: 0;
+  aspect-ratio: 402 / 65;
+  pointer-events: none;
+}
+.foot button {
+  pointer-events: auto;
+}
+
+.wide,
+.narrow {
+  overflow: visible;
+  height: auto;
+}
+.wide {
+  grid-area: 1 / 2 / 3 / 3;
+  align-self: end;
+  width: 100%;
+  margin-top: -34px;
+}
+.narrow {
+  display: none;
+}
+
+.on,
+.created {
+  opacity: 0;
+}
+[data-created] :is(.on, .created) {
+  opacity: 1;
+}
+[data-created] .before {
+  opacity: 0;
+}
+.ball {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+.arm {
+  transform-origin: -33px -116px;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .inside {
+    grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
+  }
+}
+@media (max-width: 899px) {
+  .inside {
+    display: block;
+    max-width: 430px;
+    padding-bottom: 26px;
+  }
+  .wall {
+    z-index: 3;
+    aspect-ratio: auto;
+    margin: 30px 0 0;
+  }
+  .neon,
+  .wide {
+    display: none;
+  }
+  .narrow {
+    position: relative;
+    display: block;
+    width: calc(100% + 16px);
+    max-width: none;
+    margin: 22px -8px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold {
+    transition:
+      grid-template-rows 0.55s cubic-bezier(0.4, 0, 0.2, 1),
+      visibility 0.55s;
+  }
+  /* The ball rolls, the pins go over, and then the event is on the calendar. */
+  [data-created] .arm {
+    animation: swing 1.3s 0.3s both;
+  }
+  [data-created] .ball {
+    animation: roll 4.6s 0.3s both;
+  }
+  [data-created] .pin {
+    animation: fall 2.9s calc(1.95s + var(--pin) * 18ms) both;
+  }
+  [data-created] .on {
+    animation: buzz 0.9s 0.75s both;
+  }
+  [data-created] .created {
+    transition: opacity 0.4s 2s;
+  }
+  [data-created] .before {
+    transition: opacity 0.3s 2s;
+  }
+}
+@keyframes swing {
+  25% {
+    transform: rotate(-24deg);
+  }
+  48% {
+    transform: rotate(26deg);
+  }
+}
+/* The first step has to say where it starts, or how it speeds up is ignored. */
+@keyframes roll {
+  0% {
+    transform: none;
+    animation-timing-function: ease-in;
+  }
+  7% {
+    transform: translate(26px, -4px);
+    animation-timing-function: ease-in;
+  }
+  13% {
+    transform: translate(calc(0.12 * var(--across)), var(--floor));
+    animation-timing-function: cubic-bezier(0.35, 0.1, 0.8, 0.75);
+  }
+  36% {
+    opacity: 1;
+    transform: translate(var(--across), var(--down)) scale(0.3);
+  }
+  37% {
+    opacity: 0;
+    transform: translate(var(--across), var(--down)) scale(0.28);
+  }
+  38%,
+  92% {
+    opacity: 0;
+    transform: none;
+  }
+}
+/* Over, and then set up again from above. */
+@keyframes fall {
+  0% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  18% {
+    opacity: 1;
+  }
+  26% {
+    opacity: 0;
+    transform: translate(calc((var(--pin) - 4.5) * 7px), -22px)
+      rotate(calc((var(--pin) - 4.5) * 34deg + 40deg));
+  }
+  27% {
+    opacity: 0;
+    transform: translateY(-74px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(-74px);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1);
+  }
+}
+@keyframes buzz {
+  0%,
+  18%,
+  30%,
+  44% {
+    opacity: 0;
+  }
+  12%,
+  24%,
+  36% {
+    opacity: 0.85;
+  }
+  56%,
+  100% {
+    opacity: 1;
+  }
+}

@@ -35,7 +35,7 @@ export default function AppsPage() {
           Phone, computer and web.
         </h1>
         <p className="page-lead">The same chapter on all of them.</p>
-        <div className="feature-join">
+        <div className="apps-join">
           <StartLink href={landingAuthUrls().startUrl} surface="hero" />
         </div>
       </section>

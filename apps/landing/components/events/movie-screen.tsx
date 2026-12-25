@@ -1,7 +1,7 @@
 "use client";
 
 import { SteppedScreen, useSteps, type Spot } from "../building/stepped-screen";
-import { useSeen } from "../scenes/motion";
+import { useSeen } from "../building/motion";
 import eventNarrow from "./pictures/event-narrow.webp";
 import eventWide from "./pictures/event-wide.webp";
 import madeNarrow from "./pictures/made-narrow.webp";

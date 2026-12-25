@@ -5,7 +5,7 @@ import Image, { type StaticImageData } from "next/image";
 import { useEffect, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import type { LandingCta } from "../../lib/posthog/events";
-import { prefersStill, useSequence } from "../scenes/motion";
+import { prefersStill, useSequence } from "./motion";
 import { PhoneFrame } from "./phone-frame";
 import styles from "./stepped-screen.module.css";
 
@@ -17,6 +17,20 @@ export type Spot = readonly [
   height: number,
 ];
 type Size = readonly [width: number, height: number];
+
+/** Where a spot goes on a picture `on` big, whatever size the picture is shown at. */
+export function placedOn(
+  [across, down]: Size,
+  [left, top, width, height]: Spot,
+): React.CSSProperties {
+  const share = (points: number, of: number) => `${(points / of) * 100}%`;
+  return {
+    left: share(left, across),
+    top: share(top, down),
+    width: share(width, across),
+    height: share(height, down),
+  };
+}
 
 const PHONE: Size = [402, 874];
 const WINDOW: Size = [864, 766];
@@ -87,9 +101,9 @@ function PressHere({
   label,
   step,
   press,
-  spot: [left, top, width, height],
+  spot,
   row,
-  on: [across, down],
+  on,
   button,
   onFocus,
   onPress,
@@ -102,7 +116,6 @@ function PressHere({
         behavior: prefersStill() ? "auto" : "smooth",
       });
   }, [button, pressed, step]);
-  const share = (points: number, of: number) => `${(points / of) * 100}%`;
   return (
     <>
       <span className="sr-only" role="status">
@@ -112,12 +125,7 @@ function PressHere({
         ref={button}
         type="button"
         className={press ? styles.press : styles.again}
-        style={{
-          left: share(left, across),
-          top: share(top, down),
-          width: share(width, across),
-          height: share(height, down),
-        }}
+        style={placedOn(on, spot)}
         data-row={row}
         aria-label={press ?? "Start over"}
         onFocus={onFocus}

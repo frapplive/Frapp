@@ -4,11 +4,11 @@ import { useState } from "react";
 import { Conversation } from "../building/conversation";
 import { NARROW } from "../building/measured";
 import { YOU } from "../building/people";
-import { useSeen, useSequence } from "../scenes/motion";
+import { useSeen, useSequence } from "../building/motion";
+import { Sitting } from "../building/sitting";
 import messages from "./pictures/general-messages.webp";
 import top from "./pictures/general-top.webp";
 import styles from "./porch.module.css";
-import { Sitting } from "./sitting";
 
 const REPLY = "yeah how many";
 const LABEL = `# general in Frapp. Nora: friendsgiving is sunday at 5, who can cook. Cole: i can boil water. Nora: cole you're on cups. Cole: i won't let you down. Ava: @you can you bring the folding chairs. You're typing: ${REPLY}.`;
