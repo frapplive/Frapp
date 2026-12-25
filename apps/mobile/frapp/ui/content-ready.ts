@@ -44,7 +44,6 @@ function now(): number {
 
 function send(move: MoveRecord): void {
   lastMoves = [...lastMoves.slice(-199), move];
-  console.warn(`FRAPP_DIAG move ${JSON.stringify(move)}`);
   const end = Date.now() / 1000;
   const span = Sentry.startInactiveSpan({
     name: `move to ${move.to}`,

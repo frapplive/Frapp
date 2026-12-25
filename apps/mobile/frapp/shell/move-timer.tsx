@@ -51,7 +51,6 @@ export function MoveTiming({ children }: { children: ReactNode }) {
       style={styles.fill}
       onStartShouldSetResponderCapture={() => {
         phoneMoveTimer.press();
-        console.warn("FRAPP_DIAG press");
         return false;
       }}
     >

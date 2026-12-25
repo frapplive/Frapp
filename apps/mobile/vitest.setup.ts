@@ -65,11 +65,6 @@ globalThis.requestAnimationFrame = (run) =>
   Number(setTimeout(() => run(performance.now()), 0));
 globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
 
-// Nor has Node idle time. A phone under test is never idle: a spec about what
-// waits for it stubs its own.
-globalThis.requestIdleCallback = () => 0;
-globalThis.cancelIdleCallback = () => {};
-
 // Mock global variables for Expo
 globalThis.expo = globalThis.expo || {};
 // @ts-expect-error mocking

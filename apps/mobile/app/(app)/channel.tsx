@@ -18,19 +18,7 @@ import { firstParam } from "@/lib/route-params";
  * router's, which edits whichever screen is in front, and a jump can
  * settle while another is pushed over this one.
  */
-console.warn("FRAPP_DIAG channel code ran");
 export default function NewFrappChannel() {
-  const [drawn] = useState(() => performance.now());
-  useEffect(() => {
-    console.warn(
-      `FRAPP_DIAG channel first commit after ${Math.round(performance.now() - drawn)}`,
-    );
-    requestAnimationFrame(() =>
-      console.warn(
-        `FRAPP_DIAG channel frame after ${Math.round(performance.now() - drawn)}`,
-      ),
-    );
-  }, [drawn]);
   // This route's own navigation: its `setParams` names this route.
   const navigation = useNavigation<{
     setParams: (params: Partial<Record<string, string>>) => void;
