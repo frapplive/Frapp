@@ -1,11 +1,11 @@
-/* The three pictures are 402 of the phone's points wide: a header, 684 points of messages, the composer. */
+/* The three pictures are 402 of the phone's points wide: a header, and 684 points of messages. */
 
 .top {
   height: calc(118 * var(--pt));
 }
 .messages {
   position: relative;
-  height: calc(640 * var(--pt));
+  height: calc(664 * var(--pt));
   overflow: hidden;
 }
 .messages img {

@@ -4,8 +4,8 @@ import Image from "next/image";
 import { useState } from "react";
 import { useSeen, useSequence } from "../scenes/motion";
 import styles from "./phone-chat.module.css";
+import { PhoneComposer } from "../building/phone-composer";
 import { PhoneFrame } from "../building/phone-frame";
-import composer from "./pictures/chat-composer.webp";
 import messages from "./pictures/chat-messages.webp";
 import top from "./pictures/chat-top.webp";
 
@@ -24,7 +24,7 @@ export function PhoneChat({ className }: { className?: string }) {
         <div className={styles.messages} data-arrived={arrived || undefined}>
           <Image src={messages} alt="" unoptimized preload />
         </div>
-        <Image src={composer} alt="" unoptimized preload />
+        <PhoneComposer to="# general" />
       </PhoneFrame>
     </div>
   );

@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { NARROW, useMeasured } from "../building/measured";
-import { PipeDrawing, type Pipe } from "../building/pipes";
+import { PipeDrawing, stepped, type Pipe } from "../building/pipes";
 
 /** Where the form's three ticks are on its picture, as shares of its height and width. */
 const TICKED = [0.2896, 0.4221, 0.6208];
@@ -39,9 +39,8 @@ function measure(scene: HTMLElement): Pipe[] | null {
       // The first is beside the form, so its pipe comes in from the side.
       const end = [card.left - left, card.bottom - top - 26] as const;
       const across = Math.max(end[0] - 28, (x + end[0]) / 2);
-      const bend = end[1] > y ? 10 : -10;
       return {
-        path: `M${x} ${y}H${across - 10}Q${across} ${y} ${across} ${y + bend}V${end[1] - bend}Q${across} ${end[1]} ${across + 10} ${end[1]}H${end[0]}`,
+        path: stepped([x, y], across, end, 10),
         ends: [[x, y], end],
       };
     }

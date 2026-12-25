@@ -1,7 +1,7 @@
 import Image from "next/image";
-import { FREE_UNTIL, MONTHLY_PRICE, ROUTES } from "../../lib/site";
+import { FREE_UNTIL, MONTHLY_PRICE } from "../../lib/site";
 import { FOUNDING_CHAPTER_COUNT } from "@repo/validation";
-import { OutlinedLink, StartLink } from "../site/start-link";
+import { HeroButtons } from "../site/start-link";
 import { WashField } from "../site/wash-field";
 import { CampusBuilding } from "./campus-building";
 import styles from "./hero.module.css";
@@ -26,14 +26,7 @@ export function Hero({ startUrl }: { startUrl: string }) {
             answer.
           </p>
           <div className={styles.buttons}>
-            <StartLink href={startUrl} surface="hero" />
-            <OutlinedLink
-              href={ROUTES.pricing}
-              cta="see-pricing"
-              surface="hero"
-            >
-              See pricing
-            </OutlinedLink>
+            <HeroButtons startUrl={startUrl} />
           </div>
           <p className={styles.terms}>
             It&apos;s free until{" "}

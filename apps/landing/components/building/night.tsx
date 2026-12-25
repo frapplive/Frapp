@@ -7,10 +7,10 @@ import words from "./words.module.css";
 const WINDOWS = ["wwwwww  twwwwww ", "   wwtt  wwtwwww", "  ww w  wwwwww w"];
 const LIGHT: Record<string, string> = { w: "#ffd58a", t: "#7fd0d2" };
 
-/** The same building, from across the lawn at night. */
-function FarBuilding() {
+/** The same building, from across the lawn at night: 640 wide and 150 tall. */
+export function FarBuilding() {
   return (
-    <svg className={styles.building} viewBox="0 0 640 150" aria-hidden="true">
+    <>
       <rect x="470" width="60" height="12" fill="#2b2340" />
       <rect x="10" y="12" width="620" height="138" fill="#372d50" />
       <rect x="4" y="10" width="632" height="8" rx="2" fill="#6d6090" />
@@ -25,7 +25,7 @@ function FarBuilding() {
           </g>
         )),
       )}
-    </svg>
+    </>
   );
 }
 
@@ -33,11 +33,14 @@ function FarBuilding() {
 export function Night({
   title,
   say,
+  building,
   sign,
   children,
 }: {
   title: string;
   say: React.ReactNode;
+  /** What stands behind the lawn, when it isn't the building Home walks through. */
+  building?: React.ReactNode;
   sign: React.ReactNode;
   /** The buttons under the sign. */
   children: React.ReactNode;
@@ -52,7 +55,15 @@ export function Night({
         <h2 id="start-title">{title}</h2>
         <p>{say}</p>
       </div>
-      <FarBuilding />
+      {building ?? (
+        <svg
+          className={styles.building}
+          viewBox="0 0 640 150"
+          aria-hidden="true"
+        >
+          <FarBuilding />
+        </svg>
+      )}
       <Lawn sign={sign}>{children}</Lawn>
     </section>
   );
