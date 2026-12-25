@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, usePathname } from "expo-router";
 import { Platform } from "react-native";
 
 const state = vi.hoisted(() => ({
@@ -33,6 +33,7 @@ vi.mock("../house/house", () => ({
 vi.mock("@/lib/auth-session", () => ({ useAuthSession: () => state }));
 
 import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { START_WORDS } from "@repo/validation";
 import {
   rememberInviteToken,
@@ -42,7 +43,9 @@ import { flatStyle } from "@/test/flat-style";
 import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { MoveTiming } from "../shell/move-timer";
 import { color, timing } from "../theme";
+import { contentAway } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { SignInScreen } from "./sign-in-screen";
 
@@ -62,6 +65,7 @@ describe("the phone's sign-in", () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     vi.mocked(useLocalSearchParams).mockReturnValue({});
+    vi.mocked(usePathname).mockReturnValue("/sign-in");
     resetRememberedInviteForTests();
     Object.assign(state, {
       status: "unauthenticated",
@@ -85,13 +89,16 @@ describe("the phone's sign-in", () => {
     vi.useRealTimers();
   });
 
+  const drawn = () => (
+    <FrappUi>
+      <MoveTiming>
+        <SignInScreen />
+      </MoveTiming>
+    </FrappUi>
+  );
   const open = () => {
     act(() => {
-      tree = create(
-        <FrappUi>
-          <SignInScreen />
-        </FrappUi>,
-      );
+      tree = create(drawn());
     });
     return screenText(tree!);
   };
@@ -117,6 +124,13 @@ describe("the phone's sign-in", () => {
     await toTheAddress();
     await type(START_WORDS.emailLabel, "Casey@Example.com");
     await press(START_WORDS.sendCode);
+    settled();
+  }
+
+  async function toThePassword() {
+    await toTheAddress();
+    await type(START_WORDS.emailLabel, EMAIL);
+    await press(START_WORDS.havePassword);
     settled();
   }
 
@@ -283,10 +297,7 @@ describe("the phone's sign-in", () => {
 
   describe("a password", () => {
     it("is under the address, which is kept", async () => {
-      await toTheAddress();
-      await type(START_WORDS.emailLabel, EMAIL);
-      await press(START_WORDS.havePassword);
-      settled();
+      await toThePassword();
       expect(screenText(tree!)).toContain(START_WORDS.passwordTitle);
       expect(field(START_WORDS.emailLabel).props.value).toBe(EMAIL);
       await press(START_WORDS.signIn);
@@ -325,6 +336,34 @@ describe("the phone's sign-in", () => {
       open();
       expect(find(START_WORDS.signIn)).toHaveLength(1);
     });
+  });
+
+  // The app sees the touch on a box, and none of the keyboard's keys.
+  it.each([
+    ["a code's last digit", toTheCode, START_WORDS.codeLabel],
+    ["the keyboard's button", toThePassword, START_WORDS.passwordLabel],
+  ])("is waited for from %s on", async (_from, toTheBox, label) => {
+    const waited = vi.fn();
+    setRecorder({ screenOpened: waited, screenShown: vi.fn() } as never);
+    await toTheBox();
+    const [app] = tree!.root.findAll(
+      (node) => !!node.props.onStartShouldSetResponderCapture,
+    );
+    app!.props.onStartShouldSetResponderCapture();
+    for (const typed of ["1", "12", "123", "1234", "12345", "123456"]) {
+      act(() => void vi.advanceTimersByTime(1_000));
+      await type(label, typed);
+    }
+    if (label === START_WORDS.passwordLabel) {
+      await act(async () => field(label).props.onSubmitEditing());
+    }
+    act(() => void vi.advanceTimersByTime(700));
+    // The auth gate sends them on.
+    vi.mocked(usePathname).mockReturnValue("/chat");
+    act(() => tree!.update(drawn()));
+    setRecorder(null);
+    contentAway();
+    expect(waited).toHaveBeenLastCalledWith("home", 700);
   });
 
   it("opens a remembered invite's house, which signs in and joins", () => {

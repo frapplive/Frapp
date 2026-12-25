@@ -3,6 +3,7 @@
 import { type Ref, useEffect, useRef, useState } from "react";
 import { motion } from "@repo/theme/tokens";
 import { cn } from "./cn";
+import { webMoveTimer } from "./content-ready";
 import { FIELD_BOX_CLASS } from "./filled-field";
 import { useOnHouse } from "./on-house";
 import { usePrefersReducedMotion } from "./reduced-motion";
@@ -121,6 +122,9 @@ export function CodeBoxes({
           if (checking) return;
           const digits = codeDigits(event.target.value, length);
           if (digits === value) return;
+          // The last digit is what sends it, and no press the page sees: the
+          // wait for what it opens begins here.
+          if (digits.length === length) webMoveTimer.press();
           onChange(digits);
           if (digits.length === length) onComplete?.(digits);
         }}

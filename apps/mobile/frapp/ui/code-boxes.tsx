@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { color, motion, radius, size, space, text } from "../theme";
+import { phoneMoveTimer } from "./content-ready";
 import { useOnHouse } from "./on-house";
 import { useAccent, useUi } from "./provider";
 
@@ -140,6 +141,9 @@ export function CodeBoxes({
         onChangeText={(typed) => {
           if (checking) return;
           const digits = codeDigits(typed, length);
+          // The last digit is what sends it, and the keyboard's keys are no
+          // touches: the wait for what it opens begins here.
+          if (digits.length === length) phoneMoveTimer.press();
           onChange(digits);
           if (digits.length === length) onComplete?.(digits);
         }}

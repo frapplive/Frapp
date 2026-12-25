@@ -1763,21 +1763,56 @@ describe("usePushRuntime tells what became of each push", () => {
     ]);
   });
 
-  it("couldn't be reached when their chapter's switch is refused", async () => {
-    mockState.selectChapter.mockImplementation(async (_id, options) => {
-      options?.onRefused?.();
-      return false;
-    });
+  it.each([
+    ["is refused", true, "/chat"],
+    ["isn't answered", false, "/chat"],
+    ["is refused with the list in front", true, "/notifications"],
+  ])(
+    "opened the wrong screen when their chapter's switch %s",
+    async (_what, refuses, pathname) => {
+      mockState.pathname = pathname;
+      mockState.selectChapter.mockImplementation(async (_id, options) => {
+        if (refuses) options?.onRefused?.();
+        return false;
+      });
+      renderHook(() => usePushRuntime());
+      const listed = pathname === "/notifications";
+      if (listed) {
+        rows.recorder.screenOpened("notifications", 0);
+        rows.recorder.screenShown();
+      }
+      const theirs = { chapterId: "chap-left" };
+      deliver(push("events", { screen: "events", eventId: "e1" }, theirs));
+      await act(async () => {});
+      expect(sentTo).toEqual(listed ? [] : ["/notifications"]);
+      // Already there, so no screen comes up.
+      if (!listed) {
+        arrive();
+        vi.advanceTimersByTime(1_000);
+      }
+      expect(await opened()).toEqual([
+        expect.objectContaining({
+          outcome: "failed",
+          code: "wrong-screen",
+          screen: "notifications",
+        }),
+      ]);
+    },
+  );
+
+  it("couldn't be reached when the app says why nothing was decided", async () => {
+    mockState.selectChapter.mockResolvedValue(false);
     renderHook(() => usePushRuntime());
-    deliver(
-      push(
+    deliver({
+      ...push(
         "events",
         { screen: "events", eventId: "e1" },
-        { chapterId: "chap-left" },
+        { chapterId: "chap-left", excuseUserId: "u2" },
       ),
-    );
+      actionIdentifier: "excuse-approve",
+    });
     await act(async () => {});
-    expect(sentTo).toEqual(["/notifications"]);
+    arrive();
     expect(await opened()).toEqual([
       expect.objectContaining({ outcome: "refused", screen: "chat" }),
     ]);
