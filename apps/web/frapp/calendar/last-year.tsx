@@ -27,7 +27,7 @@ import { S } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 /**
- * A row of This time last year (#7811) in Calendar's Tasks view: last
+ * A row of This time last year (#7811) on the Tasks page: last
  * year's event or task, with the line saying when it was. The row opens
  * the form filled in from it (Add to calendar, Create task); its ⋯ has
  * Already planned and Not this year, each saved at once with a toast. An

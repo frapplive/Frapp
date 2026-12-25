@@ -1,0 +1,261 @@
+/* GENERATED from wall.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-wall-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-frame {
+    width: 100%;
+    padding-bottom: var(--fr-spacing-2_5);
+  }
+  .ui-wall-far {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-far {
+    position: absolute;
+    left: var(--fr-spacing-2_5);
+    right: var(--fr-spacing-2_5);
+    bottom: var(--fr-spacing-0);
+    height: var(--fr-spacing-8);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-paper-under-far);
+  }
+  .ui-wall-under {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-under {
+    position: absolute;
+    left: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+    bottom: var(--fr-spacing-1);
+    height: var(--fr-spacing-8);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-paper-under);
+  }
+  .ui-wall-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-card {
+    width: 100%;
+    border-radius: var(--fr-radius-group);
+    overflow: hidden;
+    background-image: var(--fr-background-image-paper-sheet);
+  }
+  .ui-wall-band {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-band {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    min-height: var(--fr-spacing-14);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-2);
+    background-image: var(--fr-background-image-paper-coral);
+  }
+  .ui-wall-band:where(.ui-wall-band--size-small) {
+    min-height: var(--fr-spacing-12);
+  }
+  .ui-wall-month {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-month {
+    font-size: var(--fr-text-page-name);
+    line-height: var(--fr-text-page-name--line-height);
+    letter-spacing: var(--fr-text-page-name--letter-spacing);
+    font-weight: var(--fr-text-page-name--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-wall-month:where(.ui-wall-month--size-small) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-wall-sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-sheet {
+    width: 100%;
+    padding-block: var(--fr-spacing-2);
+  }
+  .ui-wall-letters {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-letters {
+    flex-direction: row;
+  }
+  .ui-wall-letter {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-letter {
+    font-size: var(--fr-text-small);
+    line-height: var(--fr-text-small--line-height);
+    letter-spacing: var(--fr-text-small--letter-spacing);
+    font-weight: var(--fr-text-small--font-weight);
+    flex: 1 1 0%;
+    color: var(--fr-color-paper-ink-muted);
+    text-align: center;
+  }
+  .ui-wall-week {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-week {
+    flex-direction: row;
+  }
+  .ui-wall-day {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-day {
+    width: 100%;
+    min-height: var(--fr-spacing-12);
+    align-items: center;
+    gap: var(--fr-spacing-0_5);
+  }
+  .ui-wall-number {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-number {
+    width: var(--fr-spacing-10);
+    max-width: 100%;
+    height: var(--fr-spacing-10);
+    align-items: center;
+    justify-content: center;
+  }
+  .ui-wall-ring {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-ring {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    width: 100%;
+    height: 100%;
+  }
+  .ui-wall-ring-line {
+    stroke: var(--fr-color-paper-ring);
+  }
+  .ui-wall-digits {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-digits {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-wall-digits:where(.ui-wall-digits--tone-outside) {
+    color: var(--fr-color-paper-ink-muted);
+    font-weight: var(--fr-font-weight-regular);
+  }
+  .ui-wall-digits:where(.ui-wall-digits--tone-today) {
+    color: var(--fr-color-paper-stamp-rust);
+  }
+  .ui-wall-dots {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-dots {
+    flex-direction: row;
+    gap: var(--fr-spacing-0_5);
+    height: var(--fr-spacing-1_5);
+  }
+  .ui-wall-dot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-wall-dot {
+    width: var(--fr-spacing-1_5);
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-full);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-plain) {
+    background-color: var(--fr-color-dot-plain);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-amber) {
+    background-color: var(--fr-color-dot-amber);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-coral) {
+    background-color: var(--fr-color-dot-coral);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-sky) {
+    background-color: var(--fr-color-dot-sky);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-pink) {
+    background-color: var(--fr-color-dot-pink);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-sand) {
+    background-color: var(--fr-color-dot-sand);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-lime) {
+    background-color: var(--fr-color-dot-lime);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-teal) {
+    background-color: var(--fr-color-dot-teal);
+  }
+  .ui-wall-dot:where(.ui-wall-dot--dot-green) {
+    background-color: var(--fr-color-dot-green);
+  }
+}

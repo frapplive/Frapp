@@ -15,6 +15,7 @@ node_modules
 # Cloud sandbox bringup sentinels (scripts/cloud-sandbox-up.sh)
 .cloud-sandbox-up.done
 .cloud-sandbox-up.failed
+.cloud-sandbox-capabilities.json
 
 # Testing
 coverage

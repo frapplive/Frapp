@@ -19,7 +19,7 @@ import {
 /**
  * A task row's menu (#8003; Paul, 2026-12-15: "we need right click options
  * for tasks in the calendar"): what right click opens on web and a long
- * press opens on the phone, on every task row in Calendar's Tasks view.
+ * press opens on the phone, on every task row on the Tasks page.
  * The rows are the task page's own controls (`taskScreenControls`), so the
  * menu and the page can't disagree, and each row does what the page does.
  * Only what the viewer may do is listed (R4Menus).

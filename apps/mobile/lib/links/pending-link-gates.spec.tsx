@@ -109,7 +109,7 @@ describe("a link opened while signed out (#4767, #6050)", () => {
   it.each([
     ["an event", "/event", { id: "event-1" }, EVENT],
     ["a suggestion", "/suggestion", { id: "s1" }, "/suggestion?id=s1"],
-    ["a tab", "/calendar", { view: "tasks" }, "/calendar?view=tasks"],
+    ["a tab", "/calendar", { day: "2026-12-12" }, "/calendar?day=2026-12-12"],
     ["a page with no record", "/whats-new", {}, "/whats-new"],
   ])("keeps %s on the way to sign-in", (_, pathname, params, kept) => {
     const tree = drawApp(pathname, params as Record<string, string>);
@@ -214,10 +214,10 @@ describe("a link opened while signed out (#4767, #6050)", () => {
   });
 
   it("opens a tab straight", () => {
-    rememberPendingLink("/calendar?view=tasks");
+    rememberPendingLink("/calendar?day=2026-12-12");
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
-    expect(redirectTarget(tree)).toBe("/calendar?view=tasks");
+    expect(redirectTarget(tree)).toBe("/calendar?day=2026-12-12");
     act(() => tree.unmount());
   });
 

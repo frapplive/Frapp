@@ -1,6 +1,6 @@
 # Activity rules
 
-The Activity page is gone: since 2026-12-17 its addresses open Calendar's Tasks view on web and the phone. Its API stays, for store phone builds up to 0.20.0 and for a few live screens. This page holds what someone changing that API has to know. The code and its tests are the record of everything else. The old text is in Git history at `c731e38`.
+The Activity page is gone: since 2026-12-17 its addresses open the Tasks page on web and the phone. Its API stays, for store phone builds up to 0.20.0 and for a few live screens. This page holds what someone changing that API has to know. The code and its tests are the record of everything else. The old text is in Git history at `c731e38`.
 
 ## What the read returns
 - `GET /v1/activity` is still read by Resources' Minutes, and by every installed phone build that has the page, so its shape is a contract: add fields, never rename or drop them.

@@ -279,6 +279,7 @@ describe("the phone shell's table of where things open", () => {
     expect([...CHAPTER_ONLY_PATHS].sort()).toEqual(
       [
         PLACE_PATHS.calendar,
+        SHELL_PATHS.tasks,
         PLACE_PATHS.resources,
         PLACE_PATHS.recruitment,
         SHELL_PATHS.bidVote,

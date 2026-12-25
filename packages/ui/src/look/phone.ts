@@ -1,4 +1,6 @@
 import {
+  CARDS,
+  dot,
   paper,
   PAPERS,
   ticket,
@@ -37,6 +39,7 @@ const length = (key: Length) =>
 const FAMILY: Record<string, (name: string) => string> = {
   event: (name) => eventTypeColor[name as keyof typeof eventTypeColor],
   paper: (name) => paper[name as keyof typeof paper],
+  dot: (name) => dot[name as TicketColour],
   ticket: (name) => ticket[name as TicketColour].near,
   ticketStub: (name) => ticket[name as TicketColour].stub,
 };
@@ -46,7 +49,7 @@ const colour = (key: Colour) => {
 };
 /** The flat color under the light on it, which is what shows without it. */
 const cutFrom = (key: Paper): PartStyle => {
-  const plain = PAPERS.find((name) => name === key);
+  const plain = [...PAPERS, ...CARDS].find((name) => name === key);
   const { near, far } = plain
     ? { near: paper[plain], far: paper[`${plain}End`] }
     : ticket[key.slice("ticket.".length) as TicketColour];
@@ -85,6 +88,7 @@ const RESOLVE: {
   gap: step,
   marginTop: step,
   paddingVertical: step,
+  paddingBottom: step,
   paddingLeft: step,
   paddingRight: length,
   width: length,
@@ -96,6 +100,9 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: (key) => (key === "ink" ? 2 : StyleSheet.hairlineWidth),
+  borderLeftWidth: () => StyleSheet.hairlineWidth,
+  borderRightWidth: () => StyleSheet.hairlineWidth,
+  borderBottomWidth: () => StyleSheet.hairlineWidth,
   borderRadius: corner,
   borderTopLeftRadius: corner,
   borderBottomLeftRadius: corner,
@@ -103,6 +110,8 @@ const RESOLVE: {
   borderBottomRightRadius: corner,
   opacity: (key) => opacity[key],
   overflow: asIs,
+  textAlign: asIs,
+  textDecorationLine: asIs,
   color: colour,
 };
 

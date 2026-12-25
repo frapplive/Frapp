@@ -35,19 +35,23 @@ export function notePicks({
     line: late ? "late" : undefined,
     state: box === "done" ? "done" : undefined,
     clipped: !box && size !== "small",
-    ticked: box === "done",
   } as const;
 }
 
-/** A box, a tick, a folded corner and a paper clip, drawn by hand. */
+/** How a note lies among others: a strip on its own, or a square beside one. */
+export type NoteLay = { size: "strip" | "square"; lean?: "left" | "right" };
+
+/** By hand: one of a pair is off square, and not always the same one. */
+const LEANS = ["left", undefined, undefined, "right"] as const;
+
+/** How the note at `at` of `count` lies. */
+export function layOf(at: number, count: number): NoteLay {
+  if (count === 1) return { size: "strip" };
+  return { size: "square", lean: LEANS[at % LEANS.length] };
+}
+
+/** A folded corner and a paper clip, drawn by hand. */
 export const DRAWN = {
-  box: {
-    view: "0 0 28 28",
-    line: "M5.4 3.6C11 2.6 18 2.7 23.3 3.7C25 9.6 25.2 17.6 24.2 24C18 25.3 10 25.2 4.3 24.3C2.9 18 3.2 9.4 5.4 3.6Z",
-    lineWidth: 2.6,
-    tick: "M8 14.6L12.8 20L23.6 6.4",
-    tickWidth: 3.8,
-  },
   fold: { view: "0 0 20 20", face: "M4 0H20L0 20V4A4 4 0 0 1 4 0Z" },
   clip: {
     view: "0 0 16 32",

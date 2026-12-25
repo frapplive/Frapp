@@ -7,83 +7,49 @@ import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
 import { S } from "./symbol";
 
-/** The days, what each is laid out in, and the column its name stands in. */
-export const DAYS_CLASS = "fr:@container/days fr:flex fr:flex-col fr:gap-5";
-export const DAY_CLASS =
-  "fr:flex fr:flex-col fr:gap-2 fr:@day-beside/days:flex-row fr:@day-beside/days:gap-0";
-export const DAY_NAME_CLASS = "fr:shrink-0 fr:@day-beside/days:w-day-column";
-
 /**
- * A list of days (R2Schedule, R15Required): each day's name and date in a
- * column before its rows, the rows in one group. Calendar's Schedule is the
- * first; any list that files things by day (a member's Hours, Points) can
- * take it.
- *
- * In a list too narrow for both (Schedule beside an open event on a small
- * laptop) the day stands over its rows, as on the phone.
+ * A name over what is under it, in a list of days or beside one: a day's with
+ * its date ("Saturday  December 26"), or a section's with how many.
  */
-export function DayList({
-  label,
-  className,
-  children,
+export function DayHeading({
+  heading,
+  after,
+  action,
 }: {
-  /** What the days are, for a screen reader: "Schedule". */
-  label: string;
-  className?: string;
-  /** `DaySection`s. */
-  children: ReactNode;
+  /** "Today", "Saturday". */
+  heading: string;
+  /** "Thursday, December 3", "December 5", a count, or nothing. */
+  after?: ReactNode;
+  action?: ReactNode;
 }) {
   return (
-    <div aria-label={label} className={cn(DAYS_CLASS, className)}>
-      {children}
+    <div className="fr:flex fr:items-baseline fr:gap-2">
+      <h2 className="fr:m-0 fr:text-title fr:font-bold">{heading}</h2>
+      {after ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{after}</p>
+      ) : null}
+      {action ? <div className="fr:ml-auto fr:flex">{action}</div> : null}
     </div>
   );
 }
 
+/** One day: its name and date over what is on it. */
 export function DaySection({
   heading,
   date,
-  current = false,
-  above,
   children,
 }: {
-  /** "Today", "Saturday". */
   heading: string;
-  /** "Thursday, December 3", "December 5", or nothing. */
   date?: string;
-  /** Today: its name in the chapter's colour (R2Schedule). */
-  current?: boolean;
-  /** A quiet line above the rows: a birthday (R2Schedule). */
-  above?: ReactNode;
-  /** The day's rows, or an `EmptyLine`. */
   children: ReactNode;
 }) {
   return (
-    <section aria-label={date ? `${heading}, ${date}` : heading}>
-      <div className={DAY_CLASS}>
-        <div
-          className={cn(
-            DAY_NAME_CLASS,
-            "fr:flex fr:items-baseline fr:gap-2 fr:@day-beside/days:block fr:@day-beside/days:pt-3",
-          )}
-        >
-          <p
-            className={cn(
-              "fr:m-0 fr:text-label fr:font-semibold",
-              current ? "fr:text-accent-text" : "fr:text-text",
-            )}
-          >
-            {heading}
-          </p>
-          {date ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">{date}</p>
-          ) : null}
-        </div>
-        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-2">
-          {above}
-          {children}
-        </div>
-      </div>
+    <section
+      aria-label={date ? `${heading}, ${date}` : heading}
+      className="fr:flex fr:flex-col fr:gap-2.5"
+    >
+      <DayHeading heading={heading} after={date} />
+      {children}
     </section>
   );
 }

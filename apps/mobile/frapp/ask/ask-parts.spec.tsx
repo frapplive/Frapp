@@ -22,7 +22,7 @@ vi.mock("@repo/hooks", async () => ({
 import { Text } from "react-native";
 import { drawnText, screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
-import { CALENDAR_TASKS_PATH, PLACE_PATHS, channelPath } from "../shell/places";
+import { SHELL_PATHS, PLACE_PATHS, channelPath } from "../shell/places";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { askSourcePath } from "./source-path";
@@ -95,9 +95,7 @@ describe("AskMarkdown on the phone", () => {
     );
     expect(list).toBeDefined();
     // Each block is its own `Text`: the lead line, then one row per item.
-    const texts = tree!.root
-      .findAllByType(Text)
-      .map((node) => drawnText(node));
+    const texts = tree!.root.findAllByType(Text).map((node) => drawnText(node));
     expect(texts).toContain("Open problems:");
     expect(texts).toContain("Roof: leaks in two rooms. Quote due Friday.12");
     expect(texts).toContain("Boiler: needs a part.3");
@@ -148,7 +146,9 @@ const read = (fields: Partial<AskWorkStep>): AskWorkStep => ({
 /** The line above an answer (R6AskSteps3), as web's. */
 describe("AskSteps on the phone", () => {
   it("says Thinking while Frapp works, and nothing for a turn not sent yet", () => {
-    draw(<AskSteps turn={{ phase: "working", step: "search", answer: null }} />);
+    draw(
+      <AskSteps turn={{ phase: "working", step: "search", answer: null }} />,
+    );
     expect(screenText(tree!)).toContain("Thinking");
     act(() =>
       tree!.update(
@@ -203,7 +203,7 @@ describe("askSourcePath", () => {
       PLACE_PATHS.directory,
     );
     expect(askSourcePath(source({ type: "page", page: "tasks" }))).toBe(
-      CALENDAR_TASKS_PATH,
+      SHELL_PATHS.tasks,
     );
     expect(askSourcePath(source({ type: "page", page: "points" }))).toBe(
       "/profile?open=points",

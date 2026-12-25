@@ -41,7 +41,7 @@ import {
 } from "@repo/validation";
 import { ReportAnswerSheet } from "./report-answer-sheet";
 import { NewEventScreen } from "../events/event-form-screen";
-import { CALENDAR_TASKS_PATH, PLACE_PATHS, eventPath } from "../shell/places";
+import { SHELL_PATHS, PLACE_PATHS, eventPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
@@ -84,7 +84,7 @@ const ROUTES: AskCardRoutes = {
   // (`source-path.ts` says the same for Ask's sources): points link nowhere.
   ledger: null,
   standings: null,
-  activity: CALENDAR_TASKS_PATH,
+  activity: SHELL_PATHS.tasks,
   activityLabel: ACT_COPY.open_events,
   events: PLACE_PATHS.calendar,
   event: (eventId) => eventPath(eventId),

@@ -559,8 +559,8 @@ describe("the phone's notifications", () => {
           title: "New task up for grabs",
           data: { target: { screen: "tasks", openTaskId: "p1" } },
         }),
-        expected: "/calendar?view=tasks&posting=p1",
-        method: "dismissTo",
+        expected: "/tasks?posting=p1",
+        method: "push",
       },
     ];
 
@@ -619,7 +619,7 @@ describe("the phone's notifications", () => {
     ]);
   });
 
-  it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", async () => {
+  it("opens suggested tasks on their minutes, and last year's on Tasks (#7811)", async () => {
     const suggestions = (target: Record<string, unknown>) => ({
       target: { screen: "ai_suggestions", ...target },
     });
@@ -639,9 +639,7 @@ describe("the phone's notifications", () => {
     ]);
     comeBack();
     await open("Tasks from last year");
-    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
-      ["/calendar?view=tasks"],
-    ]);
+    expect(vi.mocked(router.push).mock.calls.at(-1)).toEqual(["/tasks"]);
   });
 
   // Web opens both; the phone doesn't yet (#8153).

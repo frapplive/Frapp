@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import { View } from "react-native";
+import { type StyleProp, View, type ViewStyle } from "react-native";
 import { useOpenedAgain } from "./opened-again";
 import { useScrollToView } from "./screen";
 
@@ -10,10 +10,12 @@ import { useScrollToView } from "./screen";
  */
 export function ScrolledTo({
   when = true,
+  style,
   children,
 }: {
   /** Whether this is the one named. */
   when?: boolean;
+  style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
   const node = useRef<View | null>(null);
@@ -26,6 +28,7 @@ export function ScrolledTo({
     <View
       ref={node}
       collapsable={false}
+      style={style}
       onLayout={() => {
         if (!when || scrolled.current) return;
         scrolled.current = true;

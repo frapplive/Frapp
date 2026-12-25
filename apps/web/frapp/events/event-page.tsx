@@ -37,11 +37,7 @@ import {
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
 import { useAskAboutRow } from "../ask/ask-from";
-import {
-  PANEL_MARK,
-  usePanelBack,
-  usePanelDayBack,
-} from "../calendar/calendar-panel";
+import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { useCalendarMoves } from "../calendar/calendar-moves";
 import { SeriesQuestion } from "../calendar/series-question";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -174,9 +170,8 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar. Opened from another page, either
   // goes back there.
-  const panelBack = usePanelBack(side ? undefined : () => PLACE_PATHS.calendar);
+  const panelBack = usePanelBack(side ? undefined : PLACE_PATHS.calendar);
   const leave = panelBack.onBack;
-  const dayBack = usePanelDayBack();
   const params = useSearchParams();
   const page = useEventPage(eventId, { fromList: true });
   // Drawn from Calendar's row and its own read failed: the page stays, and
@@ -389,7 +384,7 @@ export function EventPage({
               ? EVENT_PAGE_WORDS.eyebrow
               : title
         }
-        back={docked ? dayBack : (dayBack ?? panelBack)}
+        back={docked ? undefined : panelBack}
         action={
           page.status === "ready" && draft && !draftHeld ? (
             <div className="fr:flex fr:items-center fr:gap-2">

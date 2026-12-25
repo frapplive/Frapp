@@ -2,15 +2,17 @@ import { StyleSheet, View } from "react-native";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { CHANNELS_HOME_WORDS, LOADING_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
+import { layOf, type NoteLay } from "@repo/ui/phone/note";
 import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
+import { PaperGrid } from "../ui/paper";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
 import { useFirstStepsNote } from "./first-steps";
-import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
+import { useNotes } from "./notes";
 
 /**
  * Everything that needs the member (#9142), opened from the two notes on top
@@ -54,20 +56,20 @@ export function NeedsScreen() {
             />
           ) : null}
           {waiting.length > 0 ? (
-            <NoteGrid>
+            <PaperGrid>
               {waiting.map((draw, at) => draw(layOf(at, waiting.length)))}
-            </NoteGrid>
+            </PaperGrid>
           ) : null}
           {ahead.length > 0 ? (
             <View>
               <SectionHeader
                 title={CHANNELS_HOME_WORDS.remindersSet(ahead.length)}
               />
-              <NoteGrid>
+              <PaperGrid>
                 {ahead.map((row, at) =>
                   notes.drawAhead(row, layOf(at, ahead.length)),
                 )}
-              </NoteGrid>
+              </PaperGrid>
             </View>
           ) : null}
         </View>

@@ -41,7 +41,7 @@ export const WASH_FADE_STOPS = [
  * `contrast-pairs.ts` measures these.
  */
 export const SECTION_HEADER_INK = {
-  title: color.textMuted,
+  title: color.text,
   count: color.textMuted,
 } as const;
 

@@ -11,7 +11,7 @@ export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
   "a task due today, on its own": {
     props: { title: "Order pizza", line: "Due today at 5 PM", box: "open" },
     draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine"] as const),
+      ...(["frame", "fold", "foldFace"] as const),
       ...(["words", "title", "line"] as const),
     ],
   },
@@ -25,14 +25,14 @@ export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
       lean: "left",
     },
     draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine"] as const),
+      ...(["frame", "fold", "foldFace"] as const),
       ...(["words", "title", "line"] as const),
     ],
   },
   "a task just ticked": {
     props: { title: "Order pizza", line: "Due today", box: "done" },
     draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine", "tick"] as const),
+      ...(["frame", "fold", "foldFace"] as const),
       ...(["words", "title", "line"] as const),
     ],
   },

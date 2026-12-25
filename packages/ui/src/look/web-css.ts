@@ -41,6 +41,7 @@ const DECLARE: {
   marginTop: (value) => `margin-top: ${space(value)}`,
   raise: (value) => `margin-top: calc(-1 * ${space(value)})`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
+  paddingBottom: (value) => `padding-bottom: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
   width: (value) => `width: ${length(value)}`,
@@ -55,6 +56,9 @@ const DECLARE: {
   borderColor: (value) => `border-color: ${colour(value)}`,
   // The app's own base rule gives every element a solid border of no width.
   borderWidth: (value) => `border-width: ${value === "ink" ? "2px" : "1px"}`,
+  borderLeftWidth: () => "border-left-width: 1px",
+  borderRightWidth: () => "border-right-width: 1px",
+  borderBottomWidth: () => "border-bottom-width: 1px",
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
   borderTopLeftRadius: (value) =>
     `border-top-left-radius: ${token("radius", value)}`,
@@ -76,6 +80,8 @@ const DECLARE: {
       ),
     ].join(";\n    "),
   textWeight: (value) => `font-weight: ${token("font-weight", value)}`,
+  textAlign: (value) => `text-align: ${value}`,
+  textDecorationLine: (value) => `text-decoration-line: ${value}`,
   color: (value) => `color: ${colour(value)}`,
 };
 

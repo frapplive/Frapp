@@ -2488,8 +2488,8 @@ describe("the header", () => {
         .findAll((node) => typeof node.type === "string");
     await draw(<Header thing="this event" more={[]} />);
     expect(drawn()).toEqual([]);
-    await draw(<Header view={<Text>Yours</Text>} />);
-    expect(texts()).toEqual(["Yours"]);
+    await draw(<Header view={<Text>Mine</Text>} />);
+    expect(texts()).toEqual(["Mine"]);
     expect(
       drawn().filter(
         (node) => flatStyle(node.props.style).minHeight === size.touch,
