@@ -17,13 +17,14 @@ import { TasksPage } from "./tasks-page";
 
 /**
  * The 50-member check (3A10, #7009; #6451's acceptance): Calendar for a
- * chapter of 50 with every day of a month full, and 60 open tasks on Tasks. Each must draw well inside a budget several times
- * what a laptop takes, so it catches a view that went quadratic, not a slow
- * CI runner (`packages/hooks/src/resources-scale.spec.ts` sets its limits
- * the same way).
+ * chapter of 50 with every day of a month full, and 60 open tasks on Tasks.
+ * Each must draw well inside a budget several times what a laptop takes, so it
+ * catches a view that went quadratic, not a slow CI runner
+ * (`packages/hooks/src/resources-scale.spec.ts` sets its limits the same way).
+ * Calendar draws its month and its days on one page.
  */
 
-const BUDGET_MS = 1_500;
+const BUDGET_MS = 3_000;
 const MEMBERS = Array.from({ length: 50 }, (_, i) => `member-${i}`);
 
 // Thursday, December 3, at noon, built from local parts so the days hold
@@ -80,7 +81,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id: string) => id,
+        nameFor: (id: string) => id,
         now: NOW,
       }),
       canManage: true,

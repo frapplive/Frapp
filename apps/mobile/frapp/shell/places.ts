@@ -3,6 +3,7 @@ import {
   type SettingsPageView,
 } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
@@ -736,6 +737,11 @@ export function taskEditPath(taskId: string): string {
 
 /** The address's name for the posting a posting's screen or its Edit shows. */
 export const POSTING_ID_PARAM = "posting";
+
+/** Tasks on one of its scopes, `/tasks?whose=<scope>`, as web's. */
+export function tasksPath(whose: TaskViewScope): string {
+  return `${SHELL_PATHS.tasks}?${WEB_ADDRESS_PARAMS.events.whose}=${whose}`;
+}
 
 /**
  * Tasks with one up for grabs scrolled to and held, `/tasks?posting=<id>`

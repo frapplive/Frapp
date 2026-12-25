@@ -54,6 +54,10 @@ const state = vi.hoisted(() => ({
   chatOnly: false,
   scrolled: [] as (string | null)[],
   tasks: [] as Record<string, unknown>[],
+  tasksRead: "read" as "read" | "loading" | "failed",
+  retryTasks: vi.fn(),
+  /** The page's width, `null` before it is measured. */
+  width: null as number | null,
   open: [] as Record<string, unknown>[],
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
@@ -106,6 +110,9 @@ vi.mock("../ui/toast", async (importOriginal) => ({
     (message: (typeof state.toasts)[number]) => state.toasts.push(message),
   ),
 }));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: state.width }),
+}));
 vi.mock("../ui/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>
     state.scrolled.push(node ? node.id : null),
@@ -128,16 +135,16 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
           scope,
           viewerId: "me",
           canManage,
-          nameOf: (id: string) => id,
+          nameFor: (id: string) => id,
           now: NOW,
         }),
         canManage,
         scope,
         scopes: real.taskViewScopes(canManage),
-        loading: false,
-        failed: false,
+        loading: state.tasksRead === "loading",
+        failed: state.tasksRead === "failed",
         retrying: false,
-        retry: vi.fn(),
+        retry: state.retryTasks,
       };
     },
   };
@@ -324,6 +331,8 @@ let view: ReturnType<typeof render> | null = null;
 beforeEach(() => {
   state.params = new URLSearchParams();
   state.tasks = [];
+  state.tasksRead = "read";
+  state.width = null;
   state.data = calendar();
   state.push.mockReset();
   state.replace.mockReset();
@@ -474,7 +483,8 @@ describe("the days", () => {
     await userEvent.click(
       screen.getByRole("button", { name: /^2 overdue tasks/ }),
     );
-    expect(state.push).toHaveBeenCalledWith("/events?view=tasks");
+    // On the member's own, whichever scope they left on.
+    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=mine");
   });
 
   it("ticks a task on its day, and offers it back", async () => {
@@ -499,6 +509,21 @@ describe("the days", () => {
       line: "Marked done",
       action: { label: "Undo" },
     });
+  });
+
+  it("has no box to tick while a change can't be saved", () => {
+    state.hold = "You're offline";
+    state.tasks = [
+      taskRead("housing", "Submit your spring housing form", {
+        due_date: day(0),
+      }),
+    ];
+    state.data = calendar();
+    draw();
+    expect(
+      screen.getByRole("link", { name: /^Submit your spring housing form/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("clips what waits on an officer beside the days, two of them, and the way to the rest", async () => {
@@ -637,6 +662,20 @@ describe("the days on the wall", () => {
       document.querySelector<HTMLElement>(`[data-day="${day(0)}"]`)!,
     );
     expect(state.replace).toHaveBeenLastCalledWith("/events?event=power");
+  });
+
+  it("is a week over the days where there is no room beside them, and the month once pulled", async () => {
+    state.width = 400;
+    draw();
+    expect(onWall(/./)).toHaveLength(7);
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.openMonth }),
+    );
+    expect(onWall(/./).length).toBeGreaterThanOrEqual(35);
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.closeMonth }),
+    );
+    expect(onWall(/./)).toHaveLength(7);
   });
 
   it("opens on the month a link's day is in, and turns", async () => {
@@ -979,6 +1018,54 @@ describe("Tasks (#7004)", () => {
     expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
   });
 
+  it("greys Claim and leaves no box to tick while a change can't be saved", async () => {
+    state.hold = "You're offline";
+    state.tasks = [taskRead("t-mine", "Mine")];
+    state.open = [posting("o-1", "Set up chairs")];
+    await openTasks();
+    const claim = screen.getByRole("button", { name: "Claim: Set up chairs" });
+    expect(claim).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(claim);
+    expect(state.claim).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /^Mine/ })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("puts tabs to claim it on a flyer only for who may", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.open = [
+      posting("o-1", "Set up chairs"),
+      posting("o-2", "Not for you", { viewer_can_claim: false }),
+    ];
+    await openTasks();
+    await pickWhose(TASK_VIEW_WORDS.chapter);
+    expect(screen.getAllByRole("button", { name: /^Claim: / })).toHaveLength(1);
+    const flyer = (name: RegExp) =>
+      screen.getByRole("link", { name }).parentElement!;
+    expect(flyer(/^Set up chairs/).textContent).toContain(
+      TASK_VIEW_WORDS.claim,
+    );
+    expect(flyer(/^Not for you/).textContent).not.toContain(
+      TASK_VIEW_WORDS.claim,
+    );
+  });
+
+  it("says it is loading, that it couldn't load, or that there is nothing", async () => {
+    state.tasksRead = "loading";
+    await openTasks();
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+    cleanup();
+    state.tasksRead = "failed";
+    await openTasks();
+    expect(screen.getByText(TASK_VIEW_WORDS.cantLoad)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.retryTasks).toHaveBeenCalled();
+    cleanup();
+    state.tasksRead = "read";
+    await openTasks();
+    expect(screen.getByText(EMPTY_PLACES.myTasks.line)).toBeTruthy();
+  });
+
   it("offers a member who manages none only Up for grabs besides their own", async () => {
     state.tasks = [taskRead("t-mine", "Mine")];
     state.open = [
@@ -1031,6 +1118,9 @@ describe("Tasks (#7004)", () => {
     expect(headings()).toEqual(["Waiting on you", "Open"]);
     const waiting = screen.getByRole("link", { name: /^Wash the rags/ });
     expect(waiting).toHaveAttribute("href", "/events?task=t-done");
+    await userEvent.pointer({ keys: "[MouseRight]", target: waiting });
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     expect(screen.getAllByRole("link", { name: "Housing form" })).toHaveLength(
       1,
     );

@@ -30,9 +30,12 @@ import { TasksView } from "./tasks-view";
  */
 export function TasksScreen({
   posting,
+  whose,
 }: {
   /** One up for grabs an address holds (`?posting=<id>`, #7713). */
   posting?: string;
+  /** The scope an address asks for; the one left on without it. */
+  whose?: TaskViewScope;
 }) {
   const router = useRouter();
   const { permissions } = useShellLook().access;
@@ -40,7 +43,7 @@ export function TasksScreen({
   const [asked, setAsked] = useKeptView<TaskViewScope>(
     "calendar:tasks",
     "mine",
-    posting ? "chapter" : undefined,
+    posting ? "chapter" : whose,
   );
   const view = useCalendarTaskView(asked);
   const newTask =

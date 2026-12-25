@@ -11,7 +11,6 @@ import {
   TASK_NEEDS_CHANGES_LABEL,
   TASK_STATUS_LABELS,
 } from "./task-card";
-import type { CalendarBirthday } from "./calendar-birthdays";
 
 /**
  * Tasks on the Events calendar (#4144): the viewer's own tasks on their due

@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CalendarData } from "./calendar-view";
 import { dropAllKeptDrafts } from "./kept-drafts";
-import { useWallCalendar, useWallPage, weekdayLetters } from "./wall-calendar";
+import { useWallCalendar, useWallPage } from "./wall-calendar";
 
 const NOW = new Date(2026, 11, 24, 9);
 const TODAY = "2026-12-24";
@@ -35,10 +35,23 @@ describe("the wall's page", () => {
     act(() => page.now.setOpen(true));
     act(() => page.now.turn(1));
     expect(page.now.page).toBe("2027-01-01");
-    act(() => page.now.turn(-1));
-    expect(page.now.page).toBe("2026-12-01");
+    act(() => page.now.turn(1));
+    expect(page.now.page).toBe("2027-02-01");
     // Turning it picks nothing: the list under it stays where it is.
     expect(page.onDay).not.toHaveBeenCalled();
+  });
+
+  it("is on the day picked again, turned back to where that is", () => {
+    const page = wall();
+    act(() => page.now.setOpen(true));
+    act(() => page.now.turn(1));
+    act(() => page.now.turn(-1));
+    expect(page.now.page).toBe(TODAY);
+    expect(page.now.toToday).toBeUndefined();
+    act(() => page.now.setOpen(false));
+    act(() => page.now.turn(1));
+    act(() => page.now.turn(-1));
+    expect(page.now.toToday).toBeUndefined();
   });
 
   it("offers the way to today from another page, and from another day", () => {
@@ -146,9 +159,5 @@ describe("the wall's days", () => {
     expect(said).toMatch(
       /^Friday, December 25: Study hall, Dinner, Jo.*2 tasks due$/,
     );
-  });
-
-  it("have a letter each, Sunday first", () => {
-    expect(weekdayLetters()).toEqual(["S", "M", "T", "W", "T", "F", "S"]);
   });
 });

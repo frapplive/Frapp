@@ -468,18 +468,3 @@ export function useLeadOn(): (address: string) => string {
     [pathname, search, read, write],
   );
 }
-
-/**
- * Back to Calendar from a task's own page: Calendar as it was left, or
- * `fallback` (its Tasks) when a link opened the task and Calendar never was.
- */
-export function useCalendarHome(): (fallback: string) => string {
-  const { read } = useKeptMemory();
-  return useCallback(
-    (fallback) =>
-      read(placeKey(PLACE_PATHS.calendar)) === undefined
-        ? fallback
-        : PLACE_PATHS.calendar,
-    [read],
-  );
-}

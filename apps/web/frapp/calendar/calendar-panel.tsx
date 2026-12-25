@@ -23,7 +23,7 @@ import {
 } from "../tasks/task-paths";
 import { scrollWithin } from "../ui/scroll-within";
 import { isTextEntry } from "../ui/text-entry";
-import { useCalendarMoves } from "./calendar-moves";
+import { besideTheList, useCalendarMoves } from "./calendar-moves";
 
 /**
  * A task or an event open beside Calendar's list, one at a time, as Linear,
@@ -173,7 +173,7 @@ export function openFromList(event: ReactMouseEvent<HTMLElement>): void {
   if (!itemOfLink(link)) return;
   // The link's own handler leaves a prevented press alone.
   event.preventDefault();
-  pushAddressHref(to.pathname + to.search);
+  pushAddressHref(besideTheList(to.pathname + to.search));
 }
 
 /** The list's row links, top to bottom as drawn. */
@@ -373,7 +373,7 @@ export function useEventPanelHref(): (event: {
  * card, the bell). `home` is where its own page (`&full=1`) goes instead of
  * closing over the list.
  */
-export function usePanelBack(home?: () => string): {
+export function usePanelBack(home?: string): {
   to: string;
   onBack: () => void;
 } {
@@ -381,6 +381,6 @@ export function usePanelBack(home?: () => string): {
   const params = useSearchParams();
   return useRecordBack({
     to: shellPage(PLACE_PATHS.calendar).title,
-    onBack: () => close(home ? home() : panelAddress(params, null)),
+    onBack: () => close(home ?? panelAddress(params, null)),
   });
 }

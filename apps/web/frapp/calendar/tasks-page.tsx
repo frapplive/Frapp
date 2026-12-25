@@ -90,7 +90,7 @@ export function TasksPage({
         title={CALENDAR_WORDS.tasks}
         path={{
           from: calendar.title,
-          onBack: () => go.close(PLACE_PATHS.calendar),
+          onBack: go.leaveTasks,
         }}
         word={
           <ViewWord

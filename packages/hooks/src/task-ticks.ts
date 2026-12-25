@@ -222,13 +222,14 @@ export function useHeldTicks<At>(notify: (notice: Notice) => void) {
   );
 
   /**
-   * A done row's circle: on a row just ticked, that tick's one Undo; on any
-   * other done row, Mark not done.
+   * A done row's circle: on a row just ticked, that tick's one Undo, or
+   * nothing while it is still being saved; on any other done row, Mark not
+   * done.
    */
   const untickRow = useCallback(
     (key: string, task: TaskRowModel) => {
-      const undo = held[key]?.undo;
-      if (undo) undo();
+      const ticked = held[key];
+      if (ticked) ticked.undo?.();
       else void untick(task, key);
     },
     [held, untick],

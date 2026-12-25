@@ -32,6 +32,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
 import { useCalendarMoves } from "./calendar-moves";
 import { LastYearRowView } from "./last-year";
+import { WaitingNote } from "./waiting-note";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import {
@@ -48,7 +49,6 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
 import { FOCUS_CLASS, FOCUS_INSIDE_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
-import { PressedNote } from "../ui/notes";
 import {
   BoxPress,
   OVER_PAPER_CLASS,
@@ -252,32 +252,20 @@ function Section({
 /** What waits on an officer, whose it is on each. */
 function Waiting({ section, scope }: InBlock) {
   const { rows, more } = useTasksViewSection(section, scope, undefined);
-  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const openTaskId = useTaskPanel();
-  const hrefOf = useTaskPanelHref();
   return (
     <Section section={section} more={more}>
       <PaperGrid>
         {rows.flatMap((row, at) =>
           row.kind === "task" ? (
-            <PressedNote
+            <WaitingNote
               key={row.key}
-              track="Tasks waiting on you"
-              title={row.title}
-              line={row.meta}
-              icon={S.task}
-              lead={
-                row.face ? (
-                  <Face
-                    name={nameFor(row.face) ?? null}
-                    src={avatarFor(row.face)}
-                    tint={avatarTintFor(row.face)}
-                  />
-                ) : undefined
-              }
+              waiting={{
+                taskId: row.taskId,
+                title: row.title,
+                line: row.meta,
+                from: row.face,
+              }}
               lay={layOf(at, rows.length)}
-              href={hrefOf(row.taskId)}
-              current={row.taskId === openTaskId}
             />
           ) : (
             []

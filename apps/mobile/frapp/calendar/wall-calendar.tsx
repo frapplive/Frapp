@@ -10,10 +10,10 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { weekdayColumns } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useWallCalendar,
-  weekdayLetters,
   type CalendarData,
   type WallCell,
   type WallPage,
@@ -29,6 +29,8 @@ import {
 } from "@/lib/swipe-claim";
 import { pressTag } from "../ui/press-name";
 import { useUi } from "../ui/provider";
+
+const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 import { useScrollLock } from "../ui/screen";
 import { Symbol } from "../ui/symbol";
 
@@ -145,7 +147,7 @@ export function WallCalendar({
       <Wall
         month={title}
         aside={aside}
-        letters={weekdayLetters()}
+        letters={WEEKDAY_LETTERS}
         foot={
           <View style={styles.foot}>
             <Arrow

@@ -80,6 +80,22 @@ describe("a tick on Calendar's days", () => {
       label: "Mark not done: a",
     });
   });
+
+  it("takes a tick back once it has saved, never while it is saving", async () => {
+    let saved = () => {};
+    moves.markDone.mockImplementationOnce(
+      () => new Promise<void>((done) => (saved = done)),
+    );
+    const row = task("a");
+    const on = day("2026-12-24", [row]);
+    const { result } = ticksOn([on], [read("a")]);
+    act(() => result.current.boxOf(on, row)!.onPress());
+    await act(async () => result.current.boxOf(on, row)!.onPress());
+    expect(moves.reopen).not.toHaveBeenCalled();
+    await act(async () => saved());
+    await act(async () => result.current.boxOf(on, row)!.onPress());
+    expect(moves.reopen).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the days with what was ticked", () => {

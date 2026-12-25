@@ -11,7 +11,6 @@ import {
   eventTicketLabel,
   nothingOnSchedule,
   useDayTicks,
-  useMemberDisplayNames,
   type CalendarSchedule,
   type EventRow,
   type ScheduleDay,
@@ -30,11 +29,10 @@ import { Ticket } from "@repo/ui/web/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
 import { useTaskRowMenu } from "../tasks/task-menu";
-import { CALENDAR_TASKS_PATH } from "../tasks/task-paths";
+import { CALENDAR_TASKS_PATH, calendarTasksPath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { DayHeading, DaySection } from "../ui/day-list";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu } from "../ui/menu";
 import { PressedNote } from "../ui/notes";
@@ -50,6 +48,7 @@ import {
   useTaskPanel,
   useTaskPanelHref,
 } from "./calendar-panel";
+import { WaitingNote } from "./waiting-note";
 
 const sayTicked = tellNoticeAs("calendar: ticked");
 
@@ -143,9 +142,6 @@ export function WaitingOnYou({
   taskRows: unknown;
 }) {
   const go = useCalendarMoves();
-  const names = useMemberDisplayNames();
-  const hrefOf = useTaskPanelHref();
-  const openId = useTaskPanel();
   const waiting = useWaitingOnYou(taskRows);
   if (waiting.length === 0) return null;
   const first = waiting.slice(0, 2);
@@ -164,24 +160,10 @@ export function WaitingOnYou({
       />
       <PaperGrid>
         {first.map((row, at) => (
-          <PressedNote
+          <WaitingNote
             key={row.taskId}
-            track="Calendar waiting on you"
-            title={row.title}
-            line={row.line}
-            icon={S.task}
-            lead={
-              row.from ? (
-                <Face
-                  name={names.nameFor(row.from) ?? null}
-                  src={names.avatarFor(row.from)}
-                  tint={names.avatarTintFor(row.from)}
-                />
-              ) : undefined
-            }
+            waiting={row}
             lay={layOf(at, first.length)}
-            href={hrefOf(row.taskId)}
-            current={row.taskId === openId}
           />
         ))}
       </PaperGrid>
@@ -216,7 +198,7 @@ function Day({
           late
           icon={S.task}
           lay={layOf(0, 1)}
-          onOpen={() => go.open(CALENDAR_TASKS_PATH)}
+          onOpen={() => go.open(calendarTasksPath(overdue.whose))}
         />
       ) : null}
       {dayRuns(entry.rows).map((run) => {

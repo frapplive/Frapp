@@ -463,7 +463,7 @@ export function useNeedsYouTicks(
       if (!done) {
         const index = drawn.findIndex((each) => each.row === row);
         void hold(row.tick, row.key, { row, index });
-      } else if (held[row.key]?.undo) untickRow(row.key, row.tick);
+      } else untickRow(row.key, row.tick);
     },
   };
 }

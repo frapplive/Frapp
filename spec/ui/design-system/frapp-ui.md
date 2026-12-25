@@ -390,14 +390,14 @@ Web and the phone draw the same frame from one look, and the same lines and word
 
 ### ViewSwitch
 
-A page's views (Members, Alumni) on web, in the page's header and nowhere else. The phone has none: its views are a `ViewWord`.
+A page's views (Members, Alumni) on web, in the page's header and nowhere else. The phone has none, and nor do web's Calendar and Tasks: their views are a `ViewWord`.
 The current view sits a step lighter (`fill-thumb`), never the chapter's colour, in a track on the grey fill ([§ Three looks](#three-looks)).
 A page with one view draws none, and nothing sits over a list to change what it lists (Paul, 2026-12-01, [#6445](https://github.com/frapplive/Frapp/issues/6445#issuecomment-7301924377)).
 The suggestions board's header has a second line, which holds its views and its search, as its drawing does (Paul, 2026-12-23, [#8869](https://github.com/frapplive/Frapp/issues/8869)).
 
 ### ViewWord
 
-The view someone is in, on the phone, as a word with a chevron: the second line of the page's name, or the first line of a list or a page's sections further down ([#9141](https://github.com/frapplive/Frapp/issues/9141); Things and Notion open a page's views from its name). It is the only way a phone page changes view: nothing there is a row of tabs or a switch.
+The view someone is in, as a word with a chevron: on the phone the second line of the page's name, or the first line of a list or a page's sections further down ([#9141](https://github.com/frapplive/Frapp/issues/9141); Things and Notion open a page's views from its name). It is the only way a phone page changes view: nothing there is a row of tabs or a switch. On web it stands beside the page's name, on Calendar and Tasks ([#9143](https://github.com/frapplive/Frapp/issues/9143)).
 
 - A press opens the views beside it, with a check on this one, each one's count, and a line where a name alone doesn't say what it holds.
 - The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Members · 2 filters".
@@ -551,7 +551,7 @@ An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps
 - Its words are its label, and a link among them still opens.
 - Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
 - It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
-- On the phone it is the same look on a pressable row, words and all, first needed by Calendar's "Shown on Calendar" sheet (R2Phones, #7002).
+- On the phone it is the same look on a pressable row, words and all.
 
 ### Switch
 

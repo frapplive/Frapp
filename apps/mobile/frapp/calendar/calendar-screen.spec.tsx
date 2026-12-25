@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   pushed: [] as string[],
   manage: false,
   tasks: [] as Record<string, unknown>[],
+  tasksRead: "read" as "read" | "loading" | "failed",
   open: [] as Record<string, unknown>[],
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
@@ -85,14 +86,14 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         scope,
         viewerId: "me",
         canManage: state.manage,
-        nameOf: (id: string) => id,
+        nameFor: (id: string) => id,
         now: NOW,
       }),
       canManage: state.manage,
       scope,
       scopes: real.taskViewScopes(state.manage),
-      loading: false,
-      failed: false,
+      loading: state.tasksRead === "loading",
+      failed: state.tasksRead === "failed",
       retrying: false,
       retry: vi.fn(),
     }),
@@ -319,6 +320,7 @@ describe("the phone's Calendar", () => {
     state.pushed = [];
     state.manage = false;
     state.tasks = [];
+    state.tasksRead = "read";
     state.open = [];
     state.suggestions = [];
     state.meetings = [];
@@ -368,6 +370,12 @@ describe("the phone's Calendar", () => {
   };
 
   const page = viewWord(() => tree!);
+  const busy = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.props.accessibilityState as { busy?: boolean } | undefined)
+          ?.busy === true,
+    ).length > 0;
   /** The days on the wall a screen reader finds, by what is on them. */
   const dayWith = (what: string) => {
     const [found] = tree!.root
@@ -497,7 +505,8 @@ describe("the phone's Calendar", () => {
     await draw();
     expect(screenText(tree!)).not.toContain("Hand back the keys");
     await press("2 overdue tasks");
-    expect(state.pushed).toEqual(["/tasks"]);
+    // On the member's own, whichever scope they left on.
+    expect(state.pushed).toEqual(["/tasks?whose=mine"]);
   });
 
   it("ticks a task on its day, and says what the box does", async () => {
@@ -520,6 +529,26 @@ describe("the phone's Calendar", () => {
     });
   });
 
+  it("has no box to tick while a change can't be saved", async () => {
+    state.hold = "You're offline";
+    state.tasks = [
+      taskRead("housing", "Submit your spring housing form", {
+        due_date: day(0),
+      }),
+    ];
+    state.data = calendar();
+    await draw();
+    expect(named("Submit your spring housing form")).toBeDefined();
+    expect(named("Mark done: Submit your spring housing form")).toBeUndefined();
+  });
+
+  it("says it is loading rather than an empty week", async () => {
+    state.data = calendar({}, { loading: true });
+    await draw();
+    expect(busy()).toBe(true);
+    expect(screenText(tree!)).not.toContain(CALENDAR_WORDS.nothingToday);
+  });
+
   it("clips what waits on an officer over today, and nowhere else", async () => {
     state.permissions = ["tasks:manage"];
     state.tasks = ["One", "Two", "Three"].map((title, n) =>
@@ -534,6 +563,7 @@ describe("the phone's Calendar", () => {
     state.data = calendar();
     await draw();
     expect(screenText(tree!)).toContain(TASK_VIEW_WORDS.waitingOnYou);
+    // With nothing else on the calendar, too.
     expect(named("One, jordan finished it")).toBeDefined();
     // Two stand here, and the page has them all.
     expect(named("Three")).toBeUndefined();
@@ -596,6 +626,18 @@ describe("the phone's Calendar", () => {
     expect(state.reopen).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t-late" }),
     );
+  });
+
+  it("says it is loading, that it couldn't load, or that there is nothing", async () => {
+    state.tasksRead = "loading";
+    await openTasks();
+    expect(busy()).toBe(true);
+    state.tasksRead = "failed";
+    await draw(<TasksScreen key="failed" />);
+    expect(screenText(tree!)).toContain(TASK_VIEW_WORDS.cantLoad);
+    state.tasksRead = "read";
+    await draw(<TasksScreen key="read" />);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.myTasks.line);
   });
 
   it("holds the tick while a change can't be saved, as web does", async () => {
@@ -680,6 +722,33 @@ describe("the phone's Calendar", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("puts tabs to claim it on a flyer only for who may", async () => {
+    state.manage = true;
+    state.open = [true, false].map((can, n) => ({
+      id: `o-${n}`,
+      title: can ? "Set up chairs" : "Not for you",
+      status: "open",
+      scope: "chapter",
+      due_date: day(3),
+      viewer_can_claim: can,
+    }));
+    await openTasks();
+    await page.pick(TASK_VIEW_WORDS.chapter);
+    const text = screenText(tree!);
+    expect(text).toContain("Not for you");
+    const [first, second] = ["Set up chairs", "Not for you"].map((title) =>
+      text.indexOf(title),
+    );
+    expect(text.slice(first, second)).toContain(TASK_VIEW_WORDS.claim);
+    expect(text.slice(second)).not.toContain(TASK_VIEW_WORDS.claim);
+    expect(
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === "Claim: Set up chairs",
+      ),
+    ).toHaveLength(1);
+    expect(named("Claim: Not for you")).toBeUndefined();
   });
 
   it.each([

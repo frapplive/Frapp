@@ -60,7 +60,7 @@ function view(
     scope,
     viewerId: "me",
     canManage,
-    nameOf: (id) => id,
+    nameFor: (id) => id,
     now: NOW,
   });
 }
@@ -296,6 +296,27 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(sections[0]!.rows[0]).toMatchObject({ taskId: "asks" });
   });
 
+  it("says Someone while whose it is has no name", () => {
+    const [waiting] = calendarTaskView({
+      tasks: readTaskRows([
+        read("done", {
+          assignee_id: "sam",
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: new Date(2026, 11, 2).toISOString(),
+          proof_kind: "photo",
+        }),
+      ]),
+      open: [],
+      scope: "mine",
+      viewerId: "me",
+      canManage: true,
+      nameFor: () => null,
+      now: NOW,
+    });
+    expect(waiting!.rows[0]).toMatchObject({ meta: "Someone finished it" });
+  });
+
   it("orders a timed task by its local day, not its UTC instant", () => {
     // Due the evening of December 5 in California, already December 6 in
     // UTC, and a task due by December 6: the evening one comes first.
@@ -365,7 +386,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
 
@@ -407,7 +428,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(sections).toEqual([]);
@@ -422,7 +443,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(first?.rows[0]).toMatchObject({
@@ -442,7 +463,7 @@ describe("Calendar's Tasks view (#7004)", () => {
           scope,
           viewerId: "me",
           canManage: false,
-          nameOf: (id) => id,
+          nameFor: (id) => id,
           now: NOW,
         });
         expect(sections.some((s) => s.key === "suggested")).toBe(false);
@@ -458,7 +479,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(none).toEqual([]);
@@ -509,7 +530,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
 
@@ -559,7 +580,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         scope: "mine",
         viewerId: "me",
         canManage: true,
-        nameOf: (id) => id,
+        nameFor: (id) => id,
         now: NOW,
       });
       expect(sections.some((s) => s.key === "last-year")).toBe(false);

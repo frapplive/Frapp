@@ -170,7 +170,7 @@ export function EventPage({
   // Beside the list, leaving closes the panel over the list as it was; the
   // event's own page goes back to Calendar. Opened from another page, either
   // goes back there.
-  const panelBack = usePanelBack(side ? undefined : () => PLACE_PATHS.calendar);
+  const panelBack = usePanelBack(side ? undefined : PLACE_PATHS.calendar);
   const leave = panelBack.onBack;
   const params = useSearchParams();
   const page = useEventPage(eventId, { fromList: true });

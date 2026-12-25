@@ -35,7 +35,7 @@ import {
   validDayParam,
   type PanelItem,
 } from "../calendar/calendar-panel";
-import { useCalendarMoves } from "../calendar/calendar-moves";
+import { besideTasks, useCalendarMoves } from "../calendar/calendar-moves";
 import { CalendarPage } from "../calendar/calendar-page";
 import { TasksPage } from "../calendar/tasks-page";
 import { LastYearEventPlace, LastYearTaskPlace } from "../calendar/last-year";
@@ -106,6 +106,11 @@ export function EventsPlace() {
     setList(shown);
   }
   const List = list === "tasks" ? TasksPage : CalendarPage;
+  /** The event a form made, in the form's place beside the same list. */
+  const showMade = (id: string) =>
+    go.step(
+      list === "tasks" ? besideTasks(eventWebHref(id)) : eventWebHref(id),
+    );
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
@@ -200,6 +205,7 @@ export function EventsPlace() {
           key={duplicateOf}
           taskId={duplicateOf}
           onLeave={() => go.close(returnTo(CALENDAR_TASKS_PATH))}
+          reading={<List />}
         />
       );
     }
@@ -224,9 +230,7 @@ export function EventsPlace() {
           key={fromSuggestion}
           suggestionId={fromSuggestion}
           onLeave={(id) =>
-            id
-              ? go.step(eventWebHref(id))
-              : go.close(returnTo(CALENDAR_TASKS_PATH))
+            id ? showMade(id) : go.close(returnTo(CALENDAR_TASKS_PATH))
           }
         />
       );
@@ -238,10 +242,9 @@ export function EventsPlace() {
           key={duplicateOf}
           eventId={duplicateOf}
           onLeave={(id) =>
-            id
-              ? go.step(eventWebHref(id))
-              : go.close(returnTo(PLACE_PATHS.calendar))
+            id ? showMade(id) : go.close(returnTo(PLACE_PATHS.calendar))
           }
+          reading={<List />}
         />
       );
     }
@@ -262,12 +265,8 @@ export function EventsPlace() {
         onCreated={(id) => {
           handEventFormPrefill(null);
           if (!id) go.close(returnTo(leavePath));
-          else
-            go.step(
-              day
-                ? panelAddress(params, { kind: "event", id })
-                : eventWebHref(id),
-            );
+          else if (day) go.step(panelAddress(params, { kind: "event", id }));
+          else showMade(id);
         }}
       />,
     );
@@ -356,14 +355,17 @@ function EventEditPlace({
 /**
  * A task's Duplicate (#7897, `?new=task&duplicate=<id>`): New task filled
  * in from it once its page has read it (`useTaskDuplicate`). A task that
- * can't be read says so and leaves; Calendar shows while it reads.
+ * can't be read says so and leaves.
  */
 function DuplicateTaskPlace({
   taskId,
   onLeave,
+  reading,
 }: {
   taskId: string;
   onLeave: () => void;
+  /** What shows while it reads: the list it was picked from. */
+  reading: ReactNode;
 }) {
   const { page, duplicate } = useTaskDuplicate(taskId);
   const failed = page.status === "gone" || page.status === "error";
@@ -376,7 +378,7 @@ function DuplicateTaskPlace({
     errorToast({ line: TASK_FORM_LABELS.cantOpen });
     leave.current();
   }, [failed]);
-  if (!duplicate) return <CalendarPage />;
+  if (!duplicate) return <>{reading}</>;
   return <NewTaskPane width="fill" duplicate={duplicate} onClose={onLeave} />;
 }
 
@@ -446,14 +448,17 @@ function EditPostingPlace({
  * An event's Duplicate (#7897, `?new=1&duplicate=<id>`): New event filled
  * in from it once it is read, as a one-time event a week at a time ahead of
  * now (`eventFormDraftDuplicate`), kept under its own key so it never takes
- * Calendar's blank draft. Calendar shows while it reads.
+ * Calendar's blank draft.
  */
 function DuplicateEventPlace({
   eventId,
   onLeave,
+  reading,
 }: {
   eventId: string;
   onLeave: (createdId: string | null) => void;
+  /** As `DuplicateTaskPlace`'s. */
+  reading: ReactNode;
 }) {
   const read = useEvent(eventId);
   const granted = useMyPermissions().data?.permissions;
@@ -470,7 +475,7 @@ function DuplicateEventPlace({
     errorToast({ line: EVENT_FORM_LABELS.cantOpen });
     leave.current(null);
   }, [failed]);
-  if (!event) return <CalendarPage />;
+  if (!event) return <>{reading}</>;
   const template: EventFormTemplateOpening = {
     key: `duplicate:${eventId}`,
     draft: eventFormDraftDuplicate(

@@ -60,14 +60,9 @@ function labelOf(day: MonthDay, now: Date): string {
   return [date ?? day.day, said.join(", ")].filter(Boolean).join(": ");
 }
 
-/** One letter a day, Sunday first. */
-export function weekdayLetters(): string[] {
-  return Array.from({ length: 7 }, (_, index) =>
-    new Date(2026, 10, 1 + index).toLocaleDateString(undefined, {
-      weekday: "narrow",
-    }),
-  );
-}
+/** The Sunday `day`'s week starts on. */
+const startOfWeek = (day: string) =>
+  addIsoDays(day, -(parseBareDateLocalNoon(day)?.getDay() ?? 0));
 
 /**
  * Which page of the wall is showing, kept while a member is elsewhere: `page`
@@ -93,21 +88,29 @@ export function useWallPage(
     setTurned(null);
   }, [day, setTurned]);
   const page = turned ?? day;
+  /** Whether the month (`whole`) or the week `on` is in has the day picked. */
+  const holdsDay = (on: string, whole: boolean) =>
+    whole
+      ? on.slice(0, 7) === day.slice(0, 7)
+      : startOfWeek(on) === startOfWeek(day);
   const today = localIsoDate(now);
   return {
     page,
     /** The whole month, or the week `page` is in. */
     open,
     setOpen,
-    turn: (by: 1 | -1, whole = open) =>
-      setTurned(whole ? shiftMonth(page, by) : addIsoDays(page, by * 7)),
+    /** Turned back to the page the day picked is on, that day is on it. */
+    turn: (by: 1 | -1, whole = open) => {
+      const next = whole ? shiftMonth(page, by) : addIsoDays(page, by * 7);
+      setTurned(holdsDay(next, whole) ? null : next);
+    },
     pick: (next: string) => {
       setTurned(null);
       onDay(next === today ? null : next);
     },
     /** Back to today, or nothing while today is what's picked and in sight. */
     toToday:
-      day === today && page === today
+      day === today && holdsDay(page, open)
         ? undefined
         : () => {
             setTurned(null);

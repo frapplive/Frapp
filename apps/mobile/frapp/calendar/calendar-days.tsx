@@ -10,7 +10,6 @@ import {
   eventTicketLabel,
   nothingOnSchedule,
   useDayTicks,
-  useMemberDisplayNames,
   type CalendarSchedule,
   type EventRow,
   type ScheduleDay,
@@ -35,13 +34,13 @@ import { useTaskRowMenu } from "../tasks/task-menu";
 import { DaySection } from "../ui/day-list";
 import { useOwnInset } from "../ui/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Face } from "../ui/face";
 import { useThingMenu } from "../ui/menu";
 import { PressedNote } from "../ui/notes";
 import { PaperGrid } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { tellNoticeAs } from "../ui/toast";
+import { WaitingNote } from "./waiting-note";
 
 const sayTicked = tellNoticeAs("calendar: ticked");
 
@@ -129,16 +128,15 @@ function TaskNote({
   );
 }
 
-/** What waits on an officer, over the days: the first two, whose they are. */
-function WaitingOnYou({
+/** What waits on an officer: the first two, whose they are. */
+export function WaitingOnYou({
   taskRows,
   onTasks,
 }: {
+  /** The tasks' own read (`useCalendarData`'s `taskRows`). */
   taskRows: unknown;
   onTasks: () => void;
 }) {
-  const router = useRouter();
-  const names = useMemberDisplayNames();
   const waiting = useWaitingOnYou(taskRows);
   if (waiting.length === 0) return null;
   const first = waiting.slice(0, 2);
@@ -155,23 +153,10 @@ function WaitingOnYou({
       />
       <PaperGrid>
         {first.map((row, at) => (
-          <PressedNote
+          <WaitingNote
             key={row.taskId}
-            track="Calendar waiting on you"
-            title={row.title}
-            line={row.line}
-            symbol="task"
-            lead={
-              row.from ? (
-                <Face
-                  name={names.nameFor(row.from) ?? null}
-                  src={names.avatarFor(row.from)}
-                  tint={names.avatarTintFor(row.from)}
-                />
-              ) : undefined
-            }
+            waiting={row}
             lay={layOf(at, first.length)}
-            onOpen={() => router.push(asRoute(taskPath(row.taskId)))}
           />
         ))}
       </PaperGrid>
@@ -191,16 +176,12 @@ function Day({
   overdue?: ScheduleOverdue | null;
   boxOf: ReturnType<typeof useDayTicks>["boxOf"];
   menu: ReturnType<typeof useEventMenu>;
-  onTasks: () => void;
+  onTasks: (whose: ScheduleOverdue["whose"]) => void;
   /** What a day with nothing on it shows. */
   empty?: ReactNode;
 }) {
   // A plan's hold leaves nothing to tick, as on the Tasks page.
   const held = usePaidWriteHold().hold !== null;
-  const box = (row: TaskRow): PaperBox | null => {
-    const own = held ? null : boxOf(entry, row);
-    return own;
-  };
   return (
     <DaySection heading={entry.heading} date={entry.date}>
       {overdue ? (
@@ -214,7 +195,7 @@ function Day({
               late
               symbol="task"
               lay={layOf(0, 1)}
-              onOpen={onTasks}
+              onOpen={() => onTasks(overdue.whose)}
             />,
           ]}
         </PaperGrid>
@@ -228,7 +209,7 @@ function Day({
                 <TaskNote
                   key={row.key}
                   row={row}
-                  box={box(row)}
+                  box={held ? null : boxOf(entry, row)}
                   lay={layOf(at, tasks.length)}
                 />
               ))}
@@ -256,8 +237,7 @@ function Day({
 /**
  * What is on, day by day, from the one picked on the wall (#9143), web's
  * `calendar/calendar-days.tsx`: a birthday as a line, a task as a note with a
- * box to tick, an event as its ticket. From today, what waits on an officer is
- * over them.
+ * box to tick, an event as its ticket.
  */
 export function CalendarDays({
   schedule,
@@ -276,8 +256,8 @@ export function CalendarDays({
   today: boolean;
   /** The tasks aren't read yet, so no day says it is empty (`tasksLoading`). */
   waiting: boolean;
-  /** To the Tasks page. */
-  onTasks: () => void;
+  /** To the Tasks page, on whose the late ones are. */
+  onTasks: (whose: ScheduleOverdue["whose"]) => void;
   /** New event, for someone who may make one, and why it can't be pressed. */
   onNew?: () => void;
   unmet?: string | null;
@@ -309,7 +289,6 @@ export function CalendarDays({
   );
   return (
     <View style={styles.days}>
-      {today ? <WaitingOnYou taskRows={taskRows} onTasks={onTasks} /> : null}
       {ticks.days.map((entry, index) => (
         <Day
           key={entry.day}

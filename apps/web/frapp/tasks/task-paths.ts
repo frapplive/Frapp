@@ -1,3 +1,4 @@
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 
@@ -8,6 +9,11 @@ export const CALENDAR_TASKS_VIEW = "tasks";
 
 /** `/events?view=tasks`: Calendar's Tasks page (3A5, #7004). */
 export const CALENDAR_TASKS_PATH = `${PLACE_PATHS.calendar}?${P.view}=${CALENDAR_TASKS_VIEW}`;
+
+/** `/events?view=tasks&whose=<scope>`: the Tasks page on that scope. */
+export function calendarTasksPath(whose: TaskViewScope): string {
+  return `${CALENDAR_TASKS_PATH}&${P.whose}=${whose}`;
+}
 
 /**
  * The posting the Tasks page highlights in Up for grabs
@@ -21,7 +27,7 @@ export const CALENDAR_POSTING_PARAM = "posting";
  * scrolled to and held (#7713).
  */
 export function calendarPostingPath(postingId: string): string {
-  return `${CALENDAR_TASKS_PATH}&${P.whose}=chapter&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
+  return `${calendarTasksPath("chapter")}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /**

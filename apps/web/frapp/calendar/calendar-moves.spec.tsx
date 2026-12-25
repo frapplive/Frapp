@@ -119,8 +119,28 @@ describe("opening and closing in Calendar", () => {
     moves().open("/events?task=t1");
     expect(here()).toBe("/events?task=t1&view=tasks");
     expect(await landing(() => moves().close(tasks))).toBe(tasks);
-    expect(await landing(() => moves().close("/events"))).toBe("/events");
+    expect(await landing(() => moves().leaveTasks())).toBe("/events");
     expect(await landing(() => window.history.back())).toBe("/home");
+  });
+
+  it("closes an event, a form or a task's own page opened from Tasks to Tasks", async () => {
+    const tasks = "/events?view=tasks";
+    moves().open(tasks);
+    for (const [opened, back] of [
+      ["/events?event=e1&full=1", "/events"],
+      ["/events?new=1", "/events"],
+      ["/events?task=t1&full=1", tasks],
+    ] as const) {
+      moves().open(opened);
+      expect(await landing(() => moves().close(back))).toBe(tasks);
+    }
+  });
+
+  it("closes a task's own page to the days when it was opened from them", async () => {
+    moves().open("/events?task=t1&full=1");
+    expect(await landing(() => moves().close("/events?view=tasks"))).toBe(
+      "/events",
+    );
   });
 
   it("closes a form to the day it was opened over, and what it made to the day too", async () => {
@@ -158,6 +178,13 @@ describe("opening and closing in Calendar", () => {
 });
 
 describe("a pressed link in the list", () => {
+  it("keeps Tasks beside a record whose link names only the record", () => {
+    window.history.replaceState({}, "", "/events?view=tasks");
+    render(<List />);
+    fireEvent.click(screen.getByText("Event"));
+    expect(here()).toBe("/events?event=e1&view=tasks");
+  });
+
   it.each(["New event", "Channel"])(
     "leaves %s, which opens no row, to the link",
     (name) => {

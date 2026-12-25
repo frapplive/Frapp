@@ -200,6 +200,21 @@ describe("calendarSchedule", () => {
     expect(schedule.days[0]!.rows).toEqual([]);
   });
 
+  it("opens Yours for one's own late tasks, else Everyone's", () => {
+    const late = (kinds: ("mine" | "assigned")[]) =>
+      calendarSchedule(
+        input({
+          picks: { scope: "chapter" },
+          tasks: kinds.map((kind, at) => ({
+            ...task(`late${at}`, -2, { state: "overdue" }),
+            kind,
+          })) as CalendarScheduleInput["tasks"],
+        }),
+      ).overdue?.whose;
+    expect(late(["mine", "mine"])).toBe("mine");
+    expect(late(["mine", "assigned"])).toBe("chapter");
+  });
+
   // Paul, 2026-12-15: today's tasks were folded into "N overdue tasks", so
   // finishing them meant opening Tasks.
   it("keeps today's tasks as rows under Today, even once one is late", () => {

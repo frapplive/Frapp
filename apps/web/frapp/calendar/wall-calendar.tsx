@@ -1,10 +1,10 @@
 "use client";
 
 import { type KeyboardEvent, useRef } from "react";
+import { weekdayColumns } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useWallCalendar,
-  weekdayLetters,
   type CalendarData,
   type WallPage,
 } from "@repo/hooks";
@@ -14,6 +14,8 @@ import { FOCUS_CLASS, FOCUS_INSIDE_CLASS, REACH_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { pressAttributes } from "../ui/press-name";
 import { S, type SymbolIcon } from "../ui/symbol";
+
+const WEEKDAY_LETTERS = weekdayColumns().map(({ letter }) => letter);
 
 /** How far each arrow key goes, in days. */
 const STEPS: Partial<Record<string, number>> = {
@@ -106,7 +108,7 @@ export function WallCalendar({
           />
         </div>
       }
-      letters={weekdayLetters()}
+      letters={WEEKDAY_LETTERS}
       foot={
         beside ? undefined : (
           <button

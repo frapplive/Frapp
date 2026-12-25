@@ -32,6 +32,7 @@ import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { LastYearRowView } from "./last-year";
+import { WaitingNote } from "./waiting-note";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
@@ -43,7 +44,6 @@ import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
 import { useHoverWord } from "../ui/hover-word";
 import { useInFront } from "../ui/in-front";
-import { PressedNote } from "../ui/notes";
 import { BoxPress, PaperGrid, PressedPaper } from "../ui/paper";
 import { pressState, pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
@@ -223,31 +223,20 @@ function Section({
 /** What waits on an officer, whose it is on each. */
 function Waiting({ section, scope }: InBlock) {
   const { rows, more } = useTasksViewSection(section, scope, undefined);
-  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const warm = useWarmRecord();
   return (
     <Section section={section} more={more}>
       <PaperGrid>
         {rows.flatMap((row, at) =>
           row.kind === "task" ? (
-            <PressedNote
+            <WaitingNote
               key={row.key}
-              track="Tasks waiting on you"
-              title={row.title}
-              line={row.meta}
-              symbol="task"
-              lead={
-                row.face ? (
-                  <Face
-                    name={nameFor(row.face) ?? null}
-                    src={avatarFor(row.face)}
-                    tint={avatarTintFor(row.face)}
-                  />
-                ) : undefined
-              }
+              waiting={{
+                taskId: row.taskId,
+                title: row.title,
+                line: row.meta,
+                from: row.face,
+              }}
               lay={layOf(at, rows.length)}
-              onPressIn={() => warm({ kind: "task", id: row.taskId })}
-              onOpen={() => openTask(row.taskId)}
             />
           ) : (
             []

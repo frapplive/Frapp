@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
+import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   clearCalendarFilters,
@@ -19,7 +19,7 @@ import {
 import { paper } from "@repo/theme/paper";
 import { opacity, size, space, text } from "@repo/theme/phone";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { newEventPath, SHELL_PATHS } from "../shell/places";
+import { newEventPath, SHELL_PATHS, tasksPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
 import { TaskMenuHost } from "../tasks/task-menu";
@@ -27,7 +27,7 @@ import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 import { DayBars } from "./calendar-bars";
-import { CalendarDays } from "./calendar-days";
+import { CalendarDays, WaitingOnYou } from "./calendar-days";
 import { ShownMenu } from "./shown-menu";
 import { WallCalendar } from "./wall-calendar";
 
@@ -65,7 +65,7 @@ export function CalendarScreen({
   const wall = useWallPage(day, setPicked, now, {
     asked: initialDay !== undefined,
   });
-  const data = useCalendarData(now, parseBareDateLocalNoon(wall.page) ?? now);
+  const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
   const onTasks = () => open(SHELL_PATHS.tasks);
   const newEvent =
@@ -125,12 +125,15 @@ export function CalendarScreen({
         ) : (
           // A task's long press is its menu (#8003).
           <TaskMenuHost>
+            {day === today ? (
+              <WaitingOnYou taskRows={data.taskRows} onTasks={onTasks} />
+            ) : null}
             <CalendarDays
               schedule={schedule}
               taskRows={data.taskRows}
               today={day === today}
               waiting={data.tasksLoading}
-              onTasks={onTasks}
+              onTasks={(whose) => open(tasksPath(whose))}
               onNew={newEvent}
               unmet={hold.hold}
               onClearFilters={clearCalendarFilters(data)}

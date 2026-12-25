@@ -482,6 +482,8 @@ export function dayRuns(rows: readonly ScheduleRow[]): ScheduleRow[][] {
 export interface ScheduleOverdue {
   count: number;
   line: string;
+  /** The Tasks page's scope that lists them all. */
+  whose: "mine" | "chapter";
 }
 
 export interface CalendarSchedule {
@@ -932,6 +934,9 @@ export function calendarSchedule(
       line: CALENDAR_WORDS.oldestDue(
         formatWeekdayDay(parseBareDateLocalNoon(oldest.day), now) ?? oldest.day,
       ),
+      whose: overdueTasks.every(({ kind }) => kind === "mine")
+        ? "mine"
+        : "chapter",
     };
   }
 
@@ -1076,8 +1081,11 @@ export function shiftMonth(month: string, months: number): string {
  */
 export function useCalendarData(
   now: Date,
-  /** The month shown, so its birthdays are drawn however far it is paged. */
-  anchor: Date = now,
+  /**
+   * The days in view besides today (the wall's page and the day picked), so
+   * their birthdays are drawn however far either is.
+   */
+  inView: readonly string[] = [],
 ) {
   const [current, setPicks] = useCalendarPicks();
   const eventsQuery = useEvents();
@@ -1101,7 +1109,7 @@ export function useCalendarData(
       ),
     [meetingsQuery.data, taskRows, viewerUserId],
   );
-  const birthdays = useCalendarBirthdays(anchor);
+  const birthdays = useCalendarBirthdays([localIsoDate(now), ...inView]);
   const keptEvents = useWhileOut(eventsQuery, kept?.events);
   const eventRows = eventsQuery.data ?? keptEvents;
   const attendance = useAttendanceOfViewer(kept);

@@ -65,7 +65,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         scope,
         viewerId: "me",
         canManage: true,
-        nameOf: (id: string) => id,
+        nameFor: (id: string) => id,
         now: NOW,
       }),
       canManage: true,

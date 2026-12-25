@@ -712,7 +712,11 @@ const asksForTime = (row: TaskRowModel) =>
   row.extension?.status === "pending" && !row.isDone;
 
 /** Whose it is and what they did, as a note says it: "Aaron finished it". */
-function waitingLine(row: TaskRowModel, name: string | null): string {
+function waitingLine(
+  row: TaskRowModel,
+  nameFor: (userId: string) => string | null | undefined,
+): string {
+  const name = (row.assigneeId && nameFor(row.assigneeId)) || null;
   const words = asksForTime(row)
     ? TASK_VIEW_WORDS.asksForTime
     : TASK_VIEW_WORDS.finishedIt;
@@ -742,11 +746,12 @@ export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] {
         tasks: readTaskRows(taskRows),
         viewerId,
         canManage,
-      }).map((row) => {
-        const from = row.assigneeId;
-        const line = waitingLine(row, (from && nameFor(from)) ?? null);
-        return { taskId: row.id, title: row.title, line, from };
-      }),
+      }).map((row) => ({
+        taskId: row.id,
+        title: row.title,
+        line: waitingLine(row, nameFor),
+        from: row.assigneeId,
+      })),
     [taskRows, viewerId, canManage, nameFor],
   );
 }
@@ -766,7 +771,7 @@ export function calendarTaskView(input: {
   scope: TaskViewScope;
   viewerId: string | null;
   canManage: boolean;
-  nameOf: (userId: string) => string;
+  nameFor: (userId: string) => string | null | undefined;
   now: Date;
   /** The chapter's word for points (#7551); the default when left out. */
   pointWords?: PointWords;
@@ -774,7 +779,12 @@ export function calendarTaskView(input: {
   const { tasks, scope, viewerId, canManage, now } = input;
   const words = input.pointWords ?? DEFAULT_POINT_WORDS;
   const open = selectOpenTasks([...input.open]);
-  const lines = { viewerId, nameOf: input.nameOf, now };
+  const lines = {
+    viewerId,
+    nameOf: (userId: string) =>
+      memberLabel(input.nameFor(userId) ?? null, userId),
+    now,
+  };
 
   // Last year's suggestions are read for whoever may decide one (an
   // event's takes Edit events, a task's Manage tasks, #4549), and the
@@ -811,10 +821,7 @@ export function calendarTaskView(input: {
           key: `waiting:${row.id}`,
           taskId: row.id,
           title: row.title,
-          meta: waitingLine(
-            row,
-            row.assigneeId && input.nameOf(row.assigneeId),
-          ),
+          meta: waitingLine(row, input.nameFor),
           overdue: false,
           face: row.assigneeId,
           tick: null,
@@ -998,7 +1005,7 @@ export function useCalendarTaskView(asked: TaskViewScope) {
         scope,
         viewerId,
         canManage,
-        nameOf: (userId) => memberLabel(nameFor(userId) ?? null, userId),
+        nameFor,
         now: new Date(nowMs),
         pointWords: { point, points },
       }),

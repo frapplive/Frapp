@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
+import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   clearCalendarFilters,
@@ -87,7 +87,7 @@ export function CalendarPage({
     // Come back to, it is on the page it was left on.
     { asked: picked !== undefined && !cameBack },
   );
-  const data = useCalendarData(now, parseBareDateLocalNoon(wall.page) ?? now);
+  const data = useCalendarData(now, [wall.page, day]);
   const schedule = useCalendarSchedule(data, now, day);
   // As this browser last saw them until the live ones land (#8691), so New
   // doesn't arrive late. The form it opens checks the live ones.

@@ -104,7 +104,7 @@ vi.mock("./use-window-form", () => ({
 const withWayOut = vi.hoisted(() => async (what: string) => {
   const { usePanelBack } = await import("../calendar/calendar-panel");
   return function Page({ side }: { side?: boolean }) {
-    const back = usePanelBack(side ? undefined : () => "/events");
+    const back = usePanelBack(side ? undefined : "/events");
     return (
       <>
         <p>{what}</p>
