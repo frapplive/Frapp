@@ -32,7 +32,6 @@ import {
   panelAddress,
   postingPanelAddress,
   usePanelBack,
-  usePanelDayBack,
 } from "../calendar/calendar-panel";
 import { TaskHeadView } from "./task-page";
 
@@ -60,7 +59,6 @@ export function PostingPage({
   const panelBack = usePanelBack();
   const go = useCalendarMoves();
   const back = panelBack.onBack;
-  const dayBack = usePanelDayBack();
   const hold = usePaidWriteHold();
   const docked = !narrow;
   // A posting that became a task opens that task in the posting's place,
@@ -99,7 +97,7 @@ export function PostingPage({
         compact={docked}
         titleHidden={docked}
         title={ready ? ready.posting.title : POSTING_PAGE_WORDS.eyebrow}
-        back={docked ? dayBack : (dayBack ?? panelBack)}
+        back={docked ? undefined : panelBack}
         action={
           ready && (ready.canClaim || ready.canManage) ? (
             <>

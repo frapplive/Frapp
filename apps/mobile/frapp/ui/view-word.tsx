@@ -48,12 +48,14 @@ type ViewWordProps<T extends string> = {
 /**
  * What is showing, as a word with a chevron: `ViewWord`'s own, and the word of
  * a list whose choices are a menu (Chat's channels). `lit` is the chapter's
- * color, while a filter narrows it.
+ * color, while a filter narrows it. On colored card (Calendar's month) it is
+ * `ink`, and a filter is a symbol before it.
  */
 export function ShownWord({
   ref,
   words,
   lit = false,
+  ink,
   waits = false,
   label,
   track,
@@ -63,6 +65,7 @@ export function ShownWord({
   ref: Ref<View>;
   words: string;
   lit?: boolean;
+  ink?: string;
   /** A dot: another view has something waiting on someone. */
   waits?: boolean;
   label: string;
@@ -73,7 +76,11 @@ export function ShownWord({
 }) {
   const accent = useAccent();
   return (
-    <View ref={ref} collapsable={false} style={styles.anchor}>
+    <View
+      ref={ref}
+      collapsable={false}
+      style={[styles.anchor, ink !== undefined && styles.onBand]}
+    >
       <Pressable
         testID="view-word"
         {...pressTag(track)}
@@ -86,16 +93,20 @@ export function ShownWord({
           (pressed || open) && styles.pressed,
         ]}
       >
+        {ink && lit ? <Symbol name="filter" size="small" tint={ink} /> : null}
         <Text
           numberOfLines={1}
-          style={[styles.words, lit && { color: accent.text }]}
+          style={[
+            styles.words,
+            ink ? { color: ink } : lit && { color: accent.text },
+          ]}
         >
           {emojiText(words, "body")}
         </Text>
         <Symbol
           name="expand"
           size="small"
-          tint={lit ? accent.text : color.textMuted}
+          tint={ink ?? (lit ? accent.text : color.textMuted)}
         />
         {waits ? <View style={styles.waits} /> : null}
       </Pressable>
@@ -250,6 +261,8 @@ export function ViewSections<T extends string>({
 const styles = StyleSheet.create({
   // As wide as its words, so its list opens under them.
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
+  // On a band it is level with the month.
+  onBand: { alignSelf: "center" },
   word: {
     flexDirection: "row",
     alignItems: "center",

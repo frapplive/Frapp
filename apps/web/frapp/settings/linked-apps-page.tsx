@@ -105,6 +105,7 @@ function LinkedRow({
       setting={settingId}
       lead={lead}
       title={name}
+      trailingFolds
       trailing={
         <>
           <RowValue>{state.detail}</RowValue>
@@ -140,6 +141,7 @@ function FailedRow({
       size="compact"
       lead={lead}
       title={name}
+      trailingFolds
       trailing={
         <>
           <RowValue>{line}</RowValue>

@@ -109,25 +109,30 @@ function useMemberBirthdays() {
   });
 }
 
-/**
- * The calendar's birthday items for the years around `anchor` (the one before
- * and after too, so a Week or month view that crosses New Year shows both
- * sides).
- */
-export function useCalendarBirthdays(anchor: Date): CalendarBirthday[] {
+/** The calendar's birthday items for the years `days` are in, and around them. */
+export function useCalendarBirthdays(
+  days: readonly string[],
+): CalendarBirthday[] {
   const query = useMemberBirthdays();
-  const year = anchor.getFullYear();
+  const years = calendarBirthdayYears(days);
+  const first = years[0]!;
+  const last = years.at(-1)!;
   return useMemo(
-    () => selectCalendarBirthdays(query.data, calendarBirthdayYears(year)),
-    [query.data, year],
+    () => selectCalendarBirthdays(query.data, calendarYears(first, last)),
+    [query.data, first, last],
   );
 }
 
 /**
- * The years a calendar on `year` draws birthdays for: that one and its
- * neighbours, so a Week or a month grid that crosses New Year shows both
+ * The years a calendar showing `days` draws birthdays for: from the one before
+ * the first to the one after the last, so what crosses New Year shows both
  * sides.
  */
-export function calendarBirthdayYears(year: number): number[] {
-  return [year - 1, year, year + 1];
+export function calendarBirthdayYears(days: readonly string[]): number[] {
+  const years = days.map((day) => Number(day.slice(0, 4)));
+  return calendarYears(Math.min(...years) - 1, Math.max(...years) + 1);
+}
+
+function calendarYears(first: number, last: number): number[] {
+  return Array.from({ length: last - first + 1 }, (_, at) => first + at);
 }

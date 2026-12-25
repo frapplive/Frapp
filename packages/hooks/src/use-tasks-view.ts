@@ -13,13 +13,14 @@ import {
 } from "./calendar-task-view";
 import { failureLine } from "./error-copy";
 import { useKeptView } from "./kept-view";
+import { taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useClaimPosting } from "./use-claim-posting";
 import type { SaysToasts } from "./use-failure-line";
 import { useNudgeTasks } from "./use-task-nudges";
 
 /**
- * What Calendar's Tasks view decides and does, on web
+ * What the Tasks page decides and does, on web
  * (`apps/web/frapp/calendar/tasks-view.tsx`) and the phone
  * (`apps/mobile/frapp/calendar/tasks-view.tsx`), which only draw it. What
  * each scope lists is `calendarTaskView`; the tick is `useTaskTicks`.
@@ -37,6 +38,52 @@ export function tasksEmptyPlace(
   if (scope === "mine") return "myTasks";
   if (scope === "given") return "givenTasks";
   return canManage ? "chapterTasks" : "openTasks";
+}
+
+/**
+ * What a section of the Tasks page is drawn as: notes, a page of the
+ * yellow pad, offers to claim, or rows.
+ */
+export type TaskBlock = {
+  key: string;
+  look: "notes" | "pad" | "offers" | "rows";
+  /** Each with its place in the view, for a tick to hold (`TickPlace`). */
+  sections: { section: TaskViewSection; at: number }[];
+};
+
+/** Read from the key, which a section a tick emptied still has. */
+function lookOf(key: string): TaskBlock["look"] {
+  if (key === "waiting") return "notes";
+  if (key === "up-for-grabs") return "offers";
+  const mine = key.startsWith("mine:") || key === "handed-in" || key === "done";
+  return mine ? "pad" : "rows";
+}
+
+/** What nobody has to do yet: beside the rest on a wide page, else after it. */
+const ASIDE = new Set(["up-for-grabs", "suggested", "last-year"]);
+
+/**
+ * The Tasks page as it is drawn (#9143): what waits on you as notes, your own
+ * on one pad with a heading for each day, what anyone may take as offers, and
+ * other people's as rows. `main` is never empty while there is anything.
+ */
+export function taskBlocks(sections: readonly TaskViewSection[]): {
+  main: TaskBlock[];
+  aside: TaskBlock[];
+} {
+  const main: TaskBlock[] = [];
+  const aside: TaskBlock[] = [];
+  sections.forEach((section, at) => {
+    const look = lookOf(section.key);
+    const into = ASIDE.has(section.key) ? aside : main;
+    const last = into.at(-1);
+    if (look === "pad" && last?.look === "pad") {
+      last.sections.push({ section, at });
+    } else {
+      into.push({ key: section.key, look, sections: [{ section, at }] });
+    }
+  });
+  return main.length === 0 ? { main: aside, aside: [] } : { main, aside };
 }
 
 /**
@@ -91,6 +138,18 @@ export function taskRowLead(
   if (row.tick && ticks) return { kind: "tick", task: row.tick, done: false };
   if (row.face) return { kind: "face", userId: row.face };
   return { kind: "circle", done: false, overdue: row.overdue };
+}
+
+/** What a tick reads as and is recorded under, wherever it is drawn. */
+export function taskBox(
+  { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
+  press: (task: TaskRowModel) => void,
+) {
+  return taskTickBox(task.title, {
+    done,
+    track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
+    onPress: () => press(task),
+  });
 }
 
 /**

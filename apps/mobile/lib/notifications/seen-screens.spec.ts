@@ -22,6 +22,9 @@ describe("notificationScreensForPathname", () => {
     expect(notificationScreensForPathname("/calendar")).toEqual([
       "events",
       "tasks",
+    ]);
+    expect(notificationScreensForPathname("/tasks")).toEqual([
+      "tasks",
       "activity",
       "ai_suggestions",
     ]);

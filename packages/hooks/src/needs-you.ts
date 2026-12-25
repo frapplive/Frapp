@@ -22,7 +22,6 @@ import {
 } from "@repo/validation";
 import {
   dueTasks,
-  TASK_VIEW_WORDS,
   tickOf,
   useOwnOpenTaskRows,
   type DueTask,
@@ -41,6 +40,7 @@ import {
   useManagesCouncilVisits,
 } from "./use-council-visits";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import { type PaperBox, taskTickBox } from "./paper-box";
 import type { TaskRowModel } from "./task-page";
 import { useHeldTicks } from "./task-ticks";
 import type { Notice } from "./use-failure-line";
@@ -463,18 +463,10 @@ export function useNeedsYouTicks(
       if (!done) {
         const index = drawn.findIndex((each) => each.row === row);
         void hold(row.tick, row.key, { row, index });
-      } else if (held[row.key]?.undo) untickRow(row.key, row.tick);
+      } else untickRow(row.key, row.tick);
     },
   };
 }
-
-/** A note's box: whether it is ticked, what it is called, what it does. */
-export type NeedsYouBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
 
 /**
  * What a row's box does, for one that has a box: it ticks a task that asks
@@ -494,17 +486,14 @@ export function needsYouBox(
     tick: (drawn: DrawnNeedsYou) => void;
     clear: (messageId: string) => void;
   },
-): NeedsYouBox | null {
+): PaperBox | null {
   const { row, done } = drawn;
   if (row.kind === "task" && row.tick && !held)
-    return {
+    return taskTickBox(row.title, {
       done,
-      label: done
-        ? TASK_VIEW_WORDS.untick(row.title)
-        : TASK_VIEW_WORDS.tick(row.title),
       track: "Tick",
       onPress: () => tick(drawn),
-    };
+    });
   if (row.kind === "reminder")
     return {
       done: false,

@@ -31,11 +31,7 @@ import {
   useVisitPeople,
 } from "@repo/hooks/use-council-visits";
 import { useNowDate } from "@repo/hooks/use-now";
-import {
-  PANEL_MARK,
-  usePanelBack,
-  usePanelDayBack,
-} from "../calendar/calendar-panel";
+import { PANEL_MARK, usePanelBack } from "../calendar/calendar-panel";
 import { WhoFinder } from "../calendar/who-finder";
 import { MemberMark } from "../council/recruitment-tables";
 import { Button } from "../ui/button";
@@ -71,7 +67,6 @@ export function CouncilVisitPage({
 }) {
   const read = useCouncilVisit(eventId);
   const panelBack = usePanelBack();
-  const dayBack = usePanelDayBack();
   const docked = !narrow;
   const visit = read.data;
 
@@ -103,7 +98,7 @@ export function CouncilVisitPage({
         compact={docked}
         lead={visit ? <MemberMark chapter={visit.council} /> : undefined}
         title={visit?.council.name ?? WORDS.eyebrow}
-        back={docked ? dayBack : (dayBack ?? panelBack)}
+        back={docked ? undefined : panelBack}
         onClose={docked ? panelBack.onBack : undefined}
       />
       <PaneBody>{body}</PaneBody>

@@ -10,10 +10,7 @@ type Part = keyof typeof noteLook.parts;
 export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
   "a task due today, on its own": {
     props: { title: "Order pizza", line: "Due today at 5 PM", box: "open" },
-    draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine"] as const),
-      ...(["words", "title", "line"] as const),
-    ],
+    draws: ["frame", "words", "title", "line"],
   },
   "a late task beside another note": {
     props: {
@@ -22,19 +19,12 @@ export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
       box: "open",
       late: true,
       size: "square",
-      lean: "left",
     },
-    draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine"] as const),
-      ...(["words", "title", "line"] as const),
-    ],
+    draws: ["frame", "words", "title", "line"],
   },
   "a task just ticked": {
     props: { title: "Order pizza", line: "Due today", box: "done" },
-    draws: [
-      ...(["frame", "fold", "foldFace", "box", "boxLine", "tick"] as const),
-      ...(["words", "title", "line"] as const),
-    ],
+    draws: ["frame", "words", "title", "line"],
   },
   "something somebody asks": {
     props: {
@@ -42,18 +32,25 @@ export const noteStates: Record<string, { props: NoteProps; draws: Part[] }> = {
       line: "Poll in general · closes tomorrow",
       lead: "?",
       size: "square",
-      lean: "right",
     },
-    draws: [
-      ...(["frame", "fold", "foldFace", "lead"] as const),
-      ...(["words", "title", "line", "clip", "clipWire"] as const),
-    ],
+    draws: ["frame", "lead", "words", "title", "line"],
   },
   "one in a sidebar, with nothing more to say": {
     props: { title: "Bid vote · 3 left", lead: "?", size: "small" },
-    draws: [
-      ...(["frame", "fold", "foldFace", "lead"] as const),
-      ...(["words", "title"] as const),
-    ],
+    draws: ["frame", "lead", "words", "title"],
+  },
+  "something anyone may take": {
+    props: { title: "Drive the van", line: "10 points", take: "Claim" },
+    draws: ["frame", "words", "title", "line", "take", "takeWord"],
+  },
+  "one beside another, that can't be taken right now": {
+    props: {
+      title: "Set up tables for the 5K",
+      line: "Due January 2",
+      take: "Claim",
+      held: true,
+      size: "square",
+    },
+    draws: ["frame", "words", "title", "line", "take", "takeWord"],
   },
 };

@@ -1,10 +1,11 @@
 import { useHideSetup, useSetupRow, useSetupRowState } from "@repo/hooks";
 import { SETUP_CHECKLIST_WORDS } from "@repo/validation";
+import { type NoteSize } from "@repo/ui/phone/note";
 import { SHELL_PATHS } from "../shell/places";
 import { useInFront } from "../ui/in-front";
 import type { MenuEntry } from "../ui/menu";
 import { tellNoticeAs } from "../ui/toast";
-import { type NoteLay, PressedNote } from "./notes";
+import { PressedNote } from "../ui/notes";
 
 const sayHide = tellNoticeAs("setup-row: line");
 
@@ -25,14 +26,14 @@ export function useFirstStepsNote(onOpenPath: (path: string) => void) {
   return {
     state: useSetupRowState(),
     draw: row
-      ? (lay: NoteLay) => (
+      ? (size: NoteSize) => (
           <PressedNote
             key="first-steps"
             track="Setup"
             title={row.title}
             line={row.list.progress}
             symbol="task"
-            lay={lay}
+            size={size}
             menu={[hide]}
             onOpen={() => onOpenPath(SHELL_PATHS.setup)}
           />

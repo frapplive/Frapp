@@ -154,10 +154,7 @@ describe("where a notification lands on the phone", () => {
       expect(FILES).toContain(file);
       const [pathname = "", query] = at.split("?");
       expect(params).toEqual(Object.fromEntries(new URLSearchParams(query)));
-      // A posting opens Tasks by itself.
-      expect(await unread(file, params)).toEqual(
-        params.posting ? ["view"] : [],
-      );
+      expect(await unread(file, params)).toEqual([]);
       // The other specs name a screen by its path alone.
       expect(moveScreenFor(names, pathname, params).screen).toBe(
         moveScreenFor([pathname.slice(1)], pathname, params).screen,

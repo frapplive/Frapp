@@ -14,6 +14,7 @@ import { LockedHere, LockedValue, LockMark, ViewOnly } from "@/frapp/ui/locked";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Switch } from "@/frapp/ui/switch";
 import { drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * A fact is not a control (Paul, 2026-12-14): what the viewer can't change
@@ -44,8 +45,6 @@ const texts = () =>
     .map((node) => [node.props.children].flat().join(""));
 const locks = () =>
   drawnSymbols(tree!.root).filter((symbol) => symbol.name === "lock");
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 
 describe("a locked value", () => {
   it("draws the value and a lock, and a tap on the lock shows why", async () => {
@@ -67,7 +66,7 @@ describe("a locked value", () => {
   it("reaches the touch size with a lock drawn smaller", async () => {
     await draw(<LockMark />);
     const [lock] = pressables(LOCKED_WORDS.why);
-    const drawn = flat(lock!.props.style);
+    const drawn = flatStyle(lock!.props.style);
     const reach = lock!.props.hitSlop as {
       top: number;
       bottom: number;

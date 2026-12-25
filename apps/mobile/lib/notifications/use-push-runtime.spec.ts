@@ -1325,14 +1325,11 @@ describe("usePushRuntime opens the push's screen (#8023)", () => {
     },
   );
 
-  it("goes down to Calendar's Tasks for Activity's pushes", () => {
+  it("opens Tasks for Activity's pushes", () => {
     mockState.pathname = "/channel";
     mockState.launchResponse = tapOf({ screen: "activity" });
     renderHook(() => usePushRuntime());
-    expect(mockState.router.dismissTo).toHaveBeenCalledWith(
-      "/calendar?view=tasks",
-    );
-    expect(mockState.router.push).not.toHaveBeenCalled();
+    expect(mockState.router.push).toHaveBeenCalledWith("/tasks");
   });
 
   /**
@@ -1569,7 +1566,7 @@ describe("usePushRuntime tells what became of each push", () => {
     [
       "tasks",
       { screen: "ai_suggestions", sourceType: "event", sourceId: "e0" },
-      "calendar/view",
+      "tasks",
     ],
     ["points", { screen: "points" }, "profile/open"],
     ["service", { screen: "service" }, "profile/open"],
@@ -1593,8 +1590,8 @@ describe("usePushRuntime tells what became of each push", () => {
       { screen: "suggestions", suggestionId: "s1" },
       "suggestion/id",
     ],
-    // It promises no screen, and opens Calendar's Tasks.
-    ["recap", { screen: "activity" }, "calendar/view"],
+    // It promises no screen, and opens Tasks.
+    ["recap", { screen: "activity" }, "tasks"],
     // From before they said their category.
     [null, { screen: "events", eventId: "e1" }, "event/id"],
   ])(

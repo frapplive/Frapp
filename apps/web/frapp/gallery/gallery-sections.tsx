@@ -4,10 +4,14 @@ import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { noteStates } from "@repo/ui/states/note";
+import { padLineStates } from "@repo/ui/states/pad";
 import { ticketStates } from "@repo/ui/states/ticket";
+import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { Note } from "@repo/ui/web/note";
+import { Pad, PadHeading, PadLine } from "@repo/ui/web/pad";
 import { Ticket } from "@repo/ui/web/ticket";
+import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -308,6 +312,40 @@ function Notes() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** One's own tasks, each line in a state of its own. */
+function Pads() {
+  return (
+    <Samples>
+      <Sample stack label="a pad, and every line it can have">
+        <Pad>
+          <PadHeading count={String(Object.keys(padLineStates).length)}>
+            This week
+          </PadHeading>
+          {Object.entries(padLineStates).map(([state, { props }]) => (
+            <PadLine key={state} {...props} />
+          ))}
+        </Pad>
+      </Sample>
+    </Samples>
+  );
+}
+
+function Walls() {
+  return (
+    <Samples>
+      {Object.entries(wallDayStates).map(([state, { props }]) => (
+        <Sample key={state} stack label={state}>
+          <Wall month="December" letters={["S"]}>
+            <WallWeek>
+              <WallDay {...props} />
+            </WallWeek>
+          </Wall>
+        </Sample>
+      ))}
+    </Samples>
   );
 }
 
@@ -1686,6 +1724,8 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
   { name: "Note", body: <Notes /> },
+  { name: "Pad", body: <Pads /> },
+  { name: "Wall", body: <Walls /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },

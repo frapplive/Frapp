@@ -672,6 +672,9 @@ vi.mock("react-native-reanimated", () => {
     // The first screen's picture: each part fades up into its place.
     FadeInDown: entering({ animation: "FadeInDown" }),
     FadeOutUp: entering({ animation: "FadeOutUp" }),
+    // The calendar on the wall turns its page from the side it comes from.
+    FadeInLeft: entering({ animation: "FadeInLeft" }),
+    FadeInRight: entering({ animation: "FadeInRight" }),
     // The composer's box moving between one row and two (#7627).
     LinearTransition: entering({ animation: "LinearTransition" }),
     ReduceMotion: { System: "system", Always: "always", Never: "never" },

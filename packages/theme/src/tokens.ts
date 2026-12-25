@@ -658,6 +658,8 @@ export const size = {
    */
   rowPicker: 160,
   popover: 340,
+  /** The calendar on the wall, beside its days on web. */
+  wall: 288,
   /**
    * A member's card, opened from their name (Paul, 2026-12-17: "a giant
    * version of the popup menus"): wider than a popover so a title chip and
@@ -731,11 +733,9 @@ export const size = {
   pickerList: 288,
   /** The button around a status symbol. */
   statusButton: 28,
-  /**
-   * Calendar's Schedule (R2Schedule): the day's name and date in a column
-   * before its rows, and the time before an event's name in each row.
-   */
-  dayColumn: 176,
+  /** A vote's answers at the end of its row, so every row's line up. */
+  answerColumn: 176,
+  /** A time or a short label before what it is of. */
   timeColumn: 72,
   /**
    * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
@@ -782,12 +782,6 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
-  /** The event type's colour down a month chip's edge. */
-  rail: 3,
-  /** One day of web's Month (R2Month), at its shortest. */
-  monthCell: 128,
-  /** A dot under a day of the phone's Month (R2Phones). */
-  monthDot: 4,
 } as const;
 
 export type SizeToken = keyof typeof size;
@@ -912,11 +906,8 @@ export const container = {
   propertyFold: 300,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
-  /**
-   * A list of days: each day's name stands beside its rows from here, and over
-   * them in a narrower pane, where a ticket needs the whole width.
-   */
-  dayBeside: 480,
+  /** A ticket too narrow for its picture beside its words. */
+  ticketNarrow: 300,
   /**
    * Photos puts four covers to a line and an album six photos from this wide,
    * and the phone's two and three in a narrower pane.
@@ -1298,7 +1289,7 @@ export type Shadow = {
 
 export const shadow = {
   /** A slip of paper lying on the page: a note. */
-  paper: { y: 5, blur: 10, color: "rgba(0, 0, 0, 0.42)" },
+  paper: { y: 4, blur: 10, color: "rgba(0, 0, 0, 0.3)" },
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */

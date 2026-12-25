@@ -15,8 +15,8 @@ import { rovingTarget } from "./roving";
  * track, the current segment a step lighter (`fill-thumb`). Never the chapter's colour:
  * a view is not a selection of a thing (Paul, 2026-12-01, #6445).
  *
- * - `ViewSwitch`: a page's views (Schedule, Month, Tasks; Mine,
- *   All). It lives in the page header (on the suggestions board, on the
+ * - `ViewSwitch`: a page's views (Members, Alumni; Open,
+ *   Closed). It lives in the page header (on the suggestions board, on the
  *   header's second line) and nowhere else: a switcher sitting over a list
  *   stays banned.
  * - `Tabs`: sections inside one page, across the body at the page's width,
@@ -368,7 +368,8 @@ export function Tabs<T extends string>({
                 SEGMENT_SIZE_CLASSES.base,
                 // Its words stay whole as it narrows, over its own side padding.
                 "fr:min-w-0",
-                stretch && "fr:flex-1",
+                // Even shares, until a phone's window is too narrow for them.
+                stretch && "fr:flex-1 fr:max-rail:flex-auto",
                 "fr:bg-transparent fr:text-text-muted fr:hover:text-text fr:data-[state=active]:bg-fill-thumb fr:data-[state=active]:text-text",
                 FOCUS_CLASS,
                 REACH_CLASS,

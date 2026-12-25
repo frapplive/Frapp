@@ -84,6 +84,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => ({
   useCalendarTaskView: () => ({
     sections: [],
     canManage: true,
+    scope: "mine",
     scopes: [
       { value: "mine", label: "Mine" },
       { value: "chapter", label: "All" },
@@ -103,7 +104,7 @@ vi.mock("./use-window-form", () => ({
 const withWayOut = vi.hoisted(() => async (what: string) => {
   const { usePanelBack } = await import("../calendar/calendar-panel");
   return function Page({ side }: { side?: boolean }) {
-    const back = usePanelBack(side ? undefined : () => "/events");
+    const back = usePanelBack(side ? undefined : "/events");
     return (
       <>
         <p>{what}</p>
@@ -120,7 +121,6 @@ vi.mock("../events/event-page", async () => ({
 vi.mock("../tasks/task-page", async () => ({
   TaskPage: await withWayOut("A task"),
 }));
-vi.mock("../calendar/day-pane", () => ({ DayPane: () => <p>A day</p> }));
 vi.mock("../tasks/posting-page", async () => {
   const Posting = await withWayOut("A posting");
   return { PostingPage: () => <Posting side /> };
@@ -295,10 +295,12 @@ const goBack = (to: string) =>
 const rowOf = (name: string) => screen.getByText(name, { selector: "a" });
 const row = (name = "Calendar row") => rowOf(name).getAttribute("href")!;
 const pressRow = (name = "Calendar row") => userEvent.click(rowOf(name));
-const month = () => screen.getByRole("heading", { level: 2 }).textContent;
+/** The month on the wall, the first heading under the page's own. */
+const month = () =>
+  screen.getAllByRole("heading", { level: 2 })[0]?.textContent;
+/** Which of Calendar's two pages is up, by its button. */
 const view = () =>
-  screen.getByRole("tab", { selected: true, name: /Schedule|Month|Tasks/ })
-    .textContent;
+  screen.queryByRole("button", { name: "New task" }) ? "Tasks" : "Calendar";
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
@@ -309,7 +311,6 @@ afterEach(cleanup);
 
 async function openMarch() {
   draw();
-  await userEvent.click(screen.getByRole("tab", { name: "Month" }));
   for (let step = 0; step < 3; step += 1) await press("Next month");
   expect(month()).toBe("March 2027");
 }
@@ -318,7 +319,7 @@ describe("Calendar is as it was left (#8644)", () => {
   it("closing New event goes back to the month it was opened over", async () => {
     await openMarch();
     await press(/New event/);
-    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryAllByRole("heading", { level: 2 })).toEqual([]);
     await press("Close New event");
     expect(nav.address).toBe("/events");
     expect(month()).toBe("March 2027");
@@ -342,34 +343,33 @@ describe("Calendar is as it was left (#8644)", () => {
     expect(month()).toBe("March 2027");
   });
 
-  it("a task opened from the month doesn't turn it to Tasks on return", async () => {
+  it("a task opened beside the days leaves them there on return", async () => {
     await openMarch();
     go("/events?task=t1");
     go("/chat?channel=c1");
     await pressRow();
-    expect(view()).toBe("Month");
+    expect(view()).toBe("Calendar");
     expect(month()).toBe("March 2027");
   });
 
-  it("a link to a task from elsewhere still opens Tasks", async () => {
+  it("a link to a task from elsewhere opens it beside the days", async () => {
     await openMarch();
     go("/chat?channel=c1");
     go("/events?task=t9");
-    expect(view()).toBe("Tasks");
+    expect(view()).toBe("Calendar");
+    expect(screen.getByText("A task")).toBeTruthy();
   });
 
-  it("the same link again asks again, and Back to it doesn't", async () => {
-    draw();
-    go("/chat?channel=c1");
+  it("Tasks is still open after a channel, and its name goes back to the days", async () => {
+    await openMarch();
     go("/events?view=tasks");
     expect(view()).toBe("Tasks");
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     go("/chat?channel=c1");
-    goBack("/events?view=tasks");
-    expect(view()).toBe("Month");
-    go("/chat?channel=c1");
-    go("/events?view=tasks");
+    await pressRow();
     expect(view()).toBe("Tasks");
+    await press("Back to Calendar");
+    expect(nav.address).toBe("/events");
+    expect(month()).toBe("March 2027");
   });
 
   it("a link to a day moves the month, open or not", async () => {
@@ -429,7 +429,7 @@ describe("Calendar is as it was left (#8644)", () => {
 });
 
 describe("what another page opened closes to it (#8669)", () => {
-  /** March in Month, then a channel, then `address` from the channel. */
+  /** March on the wall, then a channel, then `address` from the channel. */
   async function fromChannel(address: string) {
     await openMarch();
     go("/chat?channel=c1");
@@ -494,15 +494,15 @@ describe("what another page opened closes to it (#8669)", () => {
     expect(nav.address).toBe("/chat?channel=c1");
   });
 
-  it("Calendar is then as it was left: its month, its view and nothing open", async () => {
-    await fromChannel("/events?task=t1");
+  it("Calendar is then as it was left: its month, its page and nothing open", async () => {
+    await fromChannel("/events?posting=p1");
     expect(view()).toBe("Tasks");
     await press("Close to Chat");
     expect(row()).toBe("/events");
     await pressRow();
-    expect(view()).toBe("Month");
+    expect(view()).toBe("Calendar");
     expect(month()).toBe("March 2027");
-    expect(screen.queryByText("A task")).toBeNull();
+    expect(screen.queryByText("A posting")).toBeNull();
   });
 
   it("the day Calendar was left at is still open after an event from a channel", async () => {
@@ -556,15 +556,6 @@ describe("what another page opened closes to it (#8669)", () => {
     go("/events?event=e1");
     await press("Close to Chat");
     expect(nav.address).toBe("/chat?channel=c1");
-  });
-
-  it("Tasks stays when the member went on using it", async () => {
-    await fromChannel("/events?task=t1");
-    await userEvent.click(screen.getByRole("tab", { name: "Tasks" }));
-    go("/chat?channel=c1");
-    await pressRow();
-    expect(view()).toBe("Tasks");
-    expect(screen.getByText("A task")).toBeTruthy();
   });
 
   it("stepping to the next row with Down is using the list", async () => {

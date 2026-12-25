@@ -9,6 +9,7 @@ import {
   localIsoDate,
   monthGrid,
   parseBareDateLocalNoon,
+  weekdayColumns,
 } from "@repo/formatting";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
@@ -43,12 +44,7 @@ function fromIso(day: string | null | undefined): Date | null {
   return day ? parseBareDateLocalNoon(day) : null;
 }
 
-const WEEKDAYS = Array.from({ length: 7 }, (_, index) => {
-  // 2023-01-01 was a Sunday.
-  const at = new Date(2023, 0, 1 + index);
-  const name = at.toLocaleDateString(undefined, { weekday: "long" });
-  return { name, letter: Array.from(name)[0] ?? "" };
-});
+const WEEKDAYS = weekdayColumns();
 
 const DAY_CLASS =
   "fr:grid fr:size-control fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:p-0 fr:font-sans fr:text-meta fr:font-semibold fr:tabular-nums fr:transition-colors fr:aria-disabled:cursor-default";

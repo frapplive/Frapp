@@ -85,6 +85,7 @@ import { size } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
+import { flatStyle } from "@/test/flat-style";
 
 const THUMBHASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
 const READY_NO_BLOCKS: BlockState = {
@@ -205,12 +206,6 @@ const saveButtons = (drawn: ReactTestRenderer) =>
       typeof node.props.onPress === "function",
   );
 
-const flat = (style: unknown) =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean)) as Record<
-    string,
-    unknown
-  >;
-
 beforeEach(() => {
   state.calls = [];
   state.result = { isPending: true, data: undefined };
@@ -272,7 +267,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       enabled: true,
     });
     const [photo] = byTestId(drawn, "message-photo");
-    expect(flat(photo!.props.style)).toMatchObject({
+    expect(flatStyle(photo!.props.style)).toMatchObject({
       width: size.photoAlone,
       aspectRatio: 2,
     });
@@ -287,7 +282,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     const drawn = draw(message({ attachment_count: 5 }));
     const photos = byTestId(drawn, "message-photo");
     expect(photos).toHaveLength(3);
-    expect(flat(photos[0]!.props.style)).toMatchObject({
+    expect(flatStyle(photos[0]!.props.style)).toMatchObject({
       width: size.photo,
       height: size.photo,
     });
@@ -304,7 +299,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     expect(byTestId(drawn, "bubble-theirs")).toHaveLength(0);
     const photos = byTestId(drawn, "message-photo");
     expect(photos).toHaveLength(2);
-    expect(flat(photos[0]!.props.style)).toMatchObject({
+    expect(flatStyle(photos[0]!.props.style)).toMatchObject({
       width: size.photo,
       height: size.photo,
     });
@@ -475,7 +470,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
     };
     const drawn = draw(message({ attachment_count: 1 }));
     expect(
-      flat(byTestId(drawn, "message-photo")[0]!.props.style),
+      flatStyle(byTestId(drawn, "message-photo")[0]!.props.style),
     ).toMatchObject({ width: size.photoAlone / 2, aspectRatio: 0.5 });
     expect(rowOf(drawn).props.accessibilityLabel).toContain("Photo");
   });
@@ -499,7 +494,7 @@ describe("a message's photos and files on the phone (#7570)", () => {
       density: "bubbles",
     });
     expect(
-      flat(byTestId(drawn, "message-photos")[0]!.props.style),
+      flatStyle(byTestId(drawn, "message-photos")[0]!.props.style),
     ).toMatchObject({ justifyContent: "flex-end" });
   });
 });
@@ -591,7 +586,7 @@ describe("what review asked of the phone's files (#7570)", () => {
     // A page has a height; the space held for photos not drawn has none.
     const page = pager
       .findAll((node) => (node.type as unknown) === "View" && node.props.style)
-      .map((node) => flat(node.props.style))
+      .map((node) => flatStyle(node.props.style))
       .find((style) => style.height !== undefined)!.width as number;
     act(() =>
       pager.props.onMomentumScrollEnd({
@@ -639,7 +634,7 @@ describe("a GIF message on the phone (#7570)", () => {
   it("draws the GIF at its shape, playing, and reads it in the row's label", () => {
     const drawn = draw(message({ gif }));
     const [tile] = byTestId(drawn, "message-gif");
-    expect(flat(tile!.props.style)).toMatchObject({
+    expect(flatStyle(tile!.props.style)).toMatchObject({
       width: size.photoAlone,
       aspectRatio: 2,
     });

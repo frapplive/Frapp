@@ -85,10 +85,10 @@ const BESIDE_PARAMS: readonly string[] = [
 ];
 
 /**
- * How Calendar is being looked at, which a link to a task or a posting sets
- * (it opens Tasks beside it). A visit from another page puts it back.
+ * Whose tasks are showing, which a link to a posting sets (it opens Tasks on
+ * All). A visit from another page puts it back.
  */
-const CALENDAR_VIEWS: readonly string[] = ["calendar:view", "calendar:tasks"];
+const CALENDAR_VIEWS: readonly string[] = ["calendar:tasks"];
 
 /** Pages opened over the one you were on, or a form with a path of its own. */
 const WINDOW_PATHS: readonly string[] = [
@@ -466,20 +466,5 @@ export function useLeadOn(): (address: string) => string {
       return address;
     },
     [pathname, search, read, write],
-  );
-}
-
-/**
- * Back to Calendar from a task's own page: Calendar as it was left, or
- * `fallback` (its Tasks) when a link opened the task and Calendar never was.
- */
-export function useCalendarHome(): (fallback: string) => string {
-  const { read } = useKeptMemory();
-  return useCallback(
-    (fallback) =>
-      read(placeKey(PLACE_PATHS.calendar)) === undefined
-        ? fallback
-        : PLACE_PATHS.calendar,
-    [read],
   );
 }

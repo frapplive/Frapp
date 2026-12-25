@@ -128,12 +128,6 @@ describe("useCalendarTaskView's Suggested (#7460)", () => {
     expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
   });
 
-  it("reads nothing while the Tasks view is hidden", () => {
-    renderHook(() => useCalendarTaskView("mine", { enabled: false }));
-    expect(state.suggestionsCalls.at(-1)).toEqual({ enabled: false });
-    expect(state.meetingsCalls.at(-1)).toEqual({ enabled: false });
-  });
-
   it("holds the view on loading until Suggested and its minutes are read", () => {
     state.suggestionsLoading = true;
     state.suggestions = undefined;

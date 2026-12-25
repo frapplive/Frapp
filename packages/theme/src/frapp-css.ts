@@ -28,7 +28,7 @@ import {
   type,
   wash,
 } from "./tokens";
-import { paper, PAPERS, ticket } from "./paper";
+import { CARDS, dot, paper, PAPERS, ticket } from "./paper";
 
 /**
  * `frapp.css`, written from `tokens.ts` (UI cutover Stage 1, #6444).
@@ -159,12 +159,15 @@ export function frappThemeVars(): readonly (readonly [
         ...Object.entries(paper).map(
           ([key, value]) => [`--color-paper-${tokenName(key)}`, value] as const,
         ),
-        ...PAPERS.map(
+        ...[...PAPERS, ...CARDS].map(
           (key) =>
             [
               `--background-image-paper-${key}`,
-              `linear-gradient(90deg, ${paper[key]}, ${paper[`${key}End`]})`,
+              `linear-gradient(180deg, ${paper[key]}, ${paper[`${key}End`]})`,
             ] as const,
+        ),
+        ...Object.entries(dot).map(
+          ([key, value]) => [`--color-dot-${key}`, value] as const,
         ),
         ...Object.entries(ticket).flatMap(([key, { stub, near, far }]) => [
           [`--color-ticket-stub-${key}`, stub] as const,
@@ -255,6 +258,11 @@ export function frappThemeVars(): readonly (readonly [
         [
           "--spacing-float-room-across",
           "var(--radix-popper-available-width)",
+        ] as const,
+        // Across the window, for a dialog: the shell's own inset each side.
+        [
+          "--spacing-window-room-across",
+          `calc(100vw - ${px(size.windowInset * 2)})`,
         ] as const,
       ],
     ],

@@ -1389,7 +1389,7 @@ describe("the agenda in its own tab (Paul, 2026-12-14)", () => {
 // Paul, 2026-12-16: "I'd like to be able to open events in the sidebar next
 // to the main calendar page" (#8138).
 describe("beside Calendar's list (#8138)", () => {
-  it("has an expand to its own page and an X, with no back arrow without day, and a weekday back crumb with day", async () => {
+  it("has an expand to its own page and an X, with no back arrow, on any day picked", async () => {
     state.page = ready();
     state.params = new URLSearchParams("event=e1");
     render(<EventPage eventId="e1" side />);
@@ -1397,12 +1397,7 @@ describe("beside Calendar's list (#8138)", () => {
     cleanup();
     state.params = new URLSearchParams("day=2026-12-06&event=e1");
     render(<EventPage eventId="e1" side />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Back to Sunday" }),
-    );
-    expect(state.routerReplace).toHaveBeenLastCalledWith(
-      "/events?day=2026-12-06",
-    );
+    expect(screen.queryByRole("button", { name: /^Back/ })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Full page" }));
     expect(state.push).toHaveBeenLastCalledWith("/events?event=e1&full=1");
     await userEvent.click(screen.getByRole("button", { name: /^Close/ }));

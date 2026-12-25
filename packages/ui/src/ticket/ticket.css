@@ -30,8 +30,8 @@
     padding-left: var(--fr-spacing-1);
     align-items: center;
     justify-content: center;
-    border-top-left-radius: var(--fr-radius-control);
-    border-bottom-left-radius: var(--fr-radius-control);
+    border-top-left-radius: var(--fr-radius-group);
+    border-bottom-left-radius: var(--fr-radius-group);
   }
   .ui-ticket-stub:where(.ui-ticket-stub--color-plain) {
     background-color: var(--fr-color-ticket-stub-plain);
@@ -92,6 +92,8 @@
   }
   .ui-ticket-stub:where(.ui-ticket-stub--size-small) {
     width: var(--fr-spacing-ticket-stub-small);
+    border-top-left-radius: var(--fr-radius-control);
+    border-bottom-left-radius: var(--fr-radius-control);
   }
   .ui-ticket-hour {
     position: relative;
@@ -318,8 +320,8 @@
     padding-left: var(--fr-spacing-2);
     padding-right: var(--fr-spacing-2);
     overflow: hidden;
-    border-top-right-radius: var(--fr-radius-control);
-    border-bottom-right-radius: var(--fr-radius-control);
+    border-top-right-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
   }
   .ui-ticket-body:where(.ui-ticket-body--cut-plain) {
     background-image: var(--fr-background-image-paper-ticket-plain);
@@ -349,7 +351,7 @@
     background-image: var(--fr-background-image-paper-ticket-green);
   }
   .ui-ticket-body:where(.ui-ticket-body--cut-sheet) {
-    background-image: var(--fr-background-image-paper-sheet);
+    background-color: var(--fr-color-paper-sheet);
   }
   .ui-ticket-body:where(.ui-ticket-body--size-next) {
     justify-content: flex-start;
@@ -358,6 +360,8 @@
   .ui-ticket-body:where(.ui-ticket-body--size-small) {
     padding-block: var(--fr-spacing-2);
     padding-left: var(--fr-spacing-1);
+    border-top-right-radius: var(--fr-radius-control);
+    border-bottom-right-radius: var(--fr-radius-control);
   }
   .ui-ticket-body:where(.ui-ticket-body--name-long) {
     min-height: var(--fr-spacing-ticket-next-tall);
@@ -375,7 +379,6 @@
     bottom: var(--fr-spacing-0);
     width: var(--fr-spacing-ticket-picture);
     height: var(--fr-spacing-ticket-picture);
-    transform: rotate(-3deg);
   }
   .ui-ticket-picture:where(.ui-ticket-picture--size-next) {
     width: var(--fr-spacing-ticket-picture-next);
@@ -427,6 +430,9 @@
     font-weight: var(--fr-font-weight-bold);
     padding-right: var(--fr-spacing-0);
   }
+  .ui-ticket-title:where(.ui-ticket-title--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
+  }
   .ui-ticket-place {
     position: relative;
     margin: 0;
@@ -458,6 +464,9 @@
     margin-top: var(--fr-spacing-0);
     padding-right: var(--fr-spacing-0);
   }
+  .ui-ticket-place:where(.ui-ticket-place--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
+  }
   .ui-ticket-until {
     position: relative;
     margin: 0;
@@ -473,47 +482,40 @@
     margin-top: var(--fr-spacing-2);
     padding-right: var(--fr-spacing-ticket-picture-next);
   }
-  .ui-ticket-stamp {
+  .ui-ticket-until:where(.ui-ticket-until--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
+  }
+  .ui-ticket-label {
     position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
     min-width: 0;
   }
-  .ui-ticket-stamp {
+  .ui-ticket-label {
     align-self: flex-start;
     margin-top: var(--fr-spacing-2);
     padding-left: var(--fr-spacing-1_5);
     padding-right: var(--fr-spacing-1_5);
-    border-width: 2px;
     border-radius: var(--fr-radius-mark);
-    transform: rotate(-4deg);
+    background-color: var(--fr-color-paper-label-night);
   }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-good) {
-    border-color: var(--fr-color-paper-stamp-green-light);
+  .ui-ticket-label:where(.ui-ticket-label--ink-good-sheet) {
+    background-color: var(--fr-color-paper-label);
   }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-bad) {
-    border-color: var(--fr-color-paper-stamp-rust-light);
+  .ui-ticket-label:where(.ui-ticket-label--ink-bad-sheet) {
+    background-color: var(--fr-color-paper-label);
   }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-plain) {
-    border-color: var(--fr-color-paper-ink-light);
+  .ui-ticket-label:where(.ui-ticket-label--ink-plain-sheet) {
+    background-color: var(--fr-color-paper-label);
   }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-good-sheet) {
-    border-color: var(--fr-color-paper-stamp-green);
-  }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-bad-sheet) {
-    border-color: var(--fr-color-paper-stamp-rust);
-  }
-  .ui-ticket-stamp:where(.ui-ticket-stamp--ink-plain-sheet) {
-    border-color: var(--fr-color-paper-ink-muted);
-  }
-  .ui-ticket-stamp-word {
+  .ui-ticket-label-word {
     position: relative;
     margin: 0;
     flex-shrink: 0;
     min-width: 0;
   }
-  .ui-ticket-stamp-word {
+  .ui-ticket-label-word {
     font-size: var(--fr-text-meta);
     line-height: var(--fr-text-meta--line-height);
     letter-spacing: var(--fr-text-meta--letter-spacing);
@@ -521,22 +523,22 @@
     font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-paper-ink-light);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-good) {
-    color: var(--fr-color-paper-stamp-green-light);
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-good) {
+    color: var(--fr-color-paper-ink-green-light);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-bad) {
-    color: var(--fr-color-paper-stamp-rust-light);
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-bad) {
+    color: var(--fr-color-paper-ink-rust-light);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-plain) {
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-plain) {
     color: var(--fr-color-paper-ink-light);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-good-sheet) {
-    color: var(--fr-color-paper-stamp-green);
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-good-sheet) {
+    color: var(--fr-color-paper-ink-green);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-bad-sheet) {
-    color: var(--fr-color-paper-stamp-rust);
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-bad-sheet) {
+    color: var(--fr-color-paper-ink-rust);
   }
-  .ui-ticket-stamp-word:where(.ui-ticket-stamp-word--ink-plain-sheet) {
+  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-plain-sheet) {
     color: var(--fr-color-paper-ink-muted);
   }
 }

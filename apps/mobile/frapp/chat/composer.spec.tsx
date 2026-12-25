@@ -1,4 +1,4 @@
-import { Keyboard, StyleSheet } from "react-native";
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -1486,10 +1486,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
         (node.type as unknown) === "Text" &&
         node.children.join("") === "Maya Kim",
     );
-    const style = Object.assign(
-      {},
-      ...[name!.props.style].flat(Infinity).filter(Boolean),
-    ) as Record<string, unknown>;
+    const style = flatStyle(name!.props.style) as Record<string, unknown>;
     expect(style.color).toBe("#f0739a");
   });
 
@@ -2398,11 +2395,8 @@ describe("the phone composer's mic, camera and two rows", () => {
     state.dictation.phase = "listening";
     await draw();
     const style = byId("composer-stop")[0]!.props.style;
-    const drawn = Object.assign(
-      {},
-      ...[typeof style === "function" ? style({ pressed: false }) : style].flat(
-        3,
-      ),
+    const drawn = flatStyle(
+      typeof style === "function" ? style({ pressed: false }) : style,
     );
     expect(drawn.marginRight).toBe(composerAnatomy.stopApart);
     expect(composerAnatomy.stopApart).toBeGreaterThan(0);
@@ -2414,8 +2408,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     const { Platform } = await import("react-native");
     const os = Platform.OS;
     const height = () =>
-      Object.assign({}, ...[byId("composer-field")[0]!.props.style].flat(3))
-        .height;
+      flatStyle(byId("composer-field")[0]!.props.style).height;
     const redraw = (draft: string) =>
       act(async () => {
         tree!.update(ui({ draft }));
@@ -2465,7 +2458,7 @@ describe("the phone composer's mic, camera and two rows", () => {
     await draw({ draft: "A long note. ".repeat(40) });
     // Six lines stand 132 tall, so round ends would be a radius of 66 or more
     // and eat into the words; the corner stops at one line's.
-    const well = StyleSheet.flatten(byId("drop-well")[0]!.props.style);
+    const well = flatStyle(byId("drop-well")[0]!.props.style);
     expect(well.borderRadius).toBeLessThanOrEqual(30);
   });
 
@@ -2490,10 +2483,7 @@ describe("the phone composer's mic, camera and two rows", () => {
 
   it("sets the words a point over a message's and grows to six lines", async () => {
     await draw();
-    const style = Object.assign(
-      {},
-      ...[byId("composer-field")[0]!.props.style].flat(3),
-    );
+    const style = flatStyle(byId("composer-field")[0]!.props.style);
     expect(style.fontSize).toBe(16);
     expect(style.maxHeight).toBe(composerAnatomy.fieldMax);
     expect(composerAnatomy.maxLines).toBe(6);

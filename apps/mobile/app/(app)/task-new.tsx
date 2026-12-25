@@ -15,7 +15,7 @@ import {
   SuggestionTaskScreen,
 } from "@/frapp/tasks/task-form-screen";
 import {
-  CALENDAR_TASKS_PATH,
+  SHELL_PATHS,
   EVENT_DUPLICATE_PARAM,
   TASK_ITEM_PARAM,
   TASK_SUGGESTION_PARAM,
@@ -64,7 +64,7 @@ export default function NewFrappTaskNew() {
   );
   const close = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(asRoute(CALENDAR_TASKS_PATH));
+    else router.replace(asRoute(SHELL_PATHS.tasks));
   };
   if (suggesting) {
     // The suggestion's card decides who may accept it (only someone who
@@ -95,7 +95,7 @@ export default function NewFrappTaskNew() {
   return (
     <FormGate
       allowed={(granted) => canAll(TASK_CREATE_PERMISSIONS, granted)}
-      fallback={CALENDAR_TASKS_PATH}
+      fallback={SHELL_PATHS.tasks}
     >
       {duplicateOf ? (
         <DuplicateTaskScreen

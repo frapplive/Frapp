@@ -63,7 +63,7 @@ import {
 import { asRoute } from "@/lib/href";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
+import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { TaskHeadView } from "./task-head";
@@ -135,7 +135,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
   const close = () => setOpen(null);
   const leave = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(asRoute(CALENDAR_TASKS_PATH));
+    else router.replace(asRoute(SHELL_PATHS.tasks));
   };
   const takeOff = useTakeOffTask({
     taskId,

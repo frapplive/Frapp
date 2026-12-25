@@ -5,7 +5,6 @@ import {
   FlatList,
   Keyboard,
   Platform,
-  StyleSheet,
   Switch as NativeSwitch,
   Text,
 } from "react-native";
@@ -89,16 +88,15 @@ import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, errorToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { drawnSymbol, drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The rest of the phone's component list (#6446): the same names, states
  * and words as web's contract (#6445), in their phone forms.
  */
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 const drawnStyle = (node: { props: { style?: unknown } }, pressed = false) => {
   const style = node.props.style;
-  return flat(
+  return flatStyle(
     typeof style === "function"
       ? (style as (state: { pressed: boolean }) => unknown)({ pressed })
       : style,
@@ -130,7 +128,7 @@ const texts = () =>
     .findAllByType(Text)
     .map((node) => [node.props.children].flat().join(""));
 const inkOf = (words: string) =>
-  flat(
+  flatStyle(
     tree!.root
       .findAllByType(Text)
       .find((node) => [node.props.children].flat().join("") === words)!.props
@@ -252,7 +250,7 @@ describe("a face", () => {
     expect(texts()).toEqual(["EB"]);
     expect(inkOf("EB")).toBe(faceTint[2].text);
     const face = tree!.root.findByProps({ accessibilityLabel: "Elias Brandt" });
-    expect(flat(face.props.style)).toMatchObject({
+    expect(flatStyle(face.props.style)).toMatchObject({
       backgroundColor: faceTint[2].fill,
     });
   });
@@ -279,7 +277,7 @@ describe("a face", () => {
       uri: "https://example.test/maya.jpg",
     });
     const thing = tree!.root.findByProps({ accessibilityLabel: "general" });
-    expect(flat(thing.props.style).backgroundColor).toBe(color.fillActive);
+    expect(flatStyle(thing.props.style).backgroundColor).toBe(color.fillActive);
     expect(drawnSymbol(thing).name).toBe("channel");
   });
 
@@ -290,7 +288,7 @@ describe("a face", () => {
     const face = tree!.root.findByProps({
       accessibilityLabel: "Another chapter",
     });
-    expect(flat(face.props.style).backgroundColor).toBe(faceTint[1].fill);
+    expect(flatStyle(face.props.style).backgroundColor).toBe(faceTint[1].fill);
     expect(drawnSymbol(face)).toMatchObject({
       name: "person",
       color: faceTint[1].text,
@@ -302,10 +300,10 @@ describe("a face", () => {
     const face = tree!.root.findByProps({
       accessibilityLabel: "Elias Brandt, Idle",
     });
-    expect(flat(face.props.style).opacity).toBeUndefined();
-    expect(flat(face.props.style).backgroundColor).toBeUndefined();
+    expect(flatStyle(face.props.style).opacity).toBeUndefined();
+    expect(flatStyle(face.props.style).backgroundColor).toBeUndefined();
     const fill = tree!.root.findByProps({ testID: "face-fill" });
-    expect(flat(fill.props.style)).toMatchObject({
+    expect(flatStyle(fill.props.style)).toMatchObject({
       backgroundColor: faceTint[2].fill,
       opacity: opacity.away,
     });
@@ -366,14 +364,14 @@ describe("a row", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "list",
     );
-    const surface = flat(list!.props.style);
+    const surface = flatStyle(list!.props.style);
     expect(surface.backgroundColor).toBeUndefined();
     expect(surface.borderWidth).toBeUndefined();
     expect(surface.marginHorizontal).toBe(size.screenInset);
     // Two rows and nothing ruled between them.
     expect(list!.children).toHaveLength(2);
     const row = pressable("general").parent!;
-    expect(flat(row.props.style).borderRadius).toBe(radius.control);
+    expect(flatStyle(row.props.style).borderRadius).toBe(radius.control);
   });
 
   it("keeps a long name to one line", async () => {
@@ -451,7 +449,7 @@ describe("a row", () => {
           (node.type as unknown) === "Pressable" ||
           ((node.type as unknown) === "View" &&
             node.props.style !== undefined &&
-            flat(node.props.style).height !== undefined &&
+            flatStyle(node.props.style).height !== undefined &&
             node.children.length === 0),
       )
       .map((node) =>
@@ -628,7 +626,7 @@ describe("a row", () => {
       list.findAll(
         (node) =>
           typeof node.type === "string" &&
-          flat(node.props.style).backgroundColor === color.line,
+          flatStyle(node.props.style).backgroundColor === color.line,
       ),
     ).toHaveLength(2);
   });
@@ -1113,7 +1111,7 @@ describe("an answer in pills (#7674)", () => {
 
 describe("a bar", () => {
   const drawnFill = () =>
-    flat(
+    flatStyle(
       tree!.root.find(
         (node) => typeof node.type === "string" && node.props.testID === "bar",
       ).props.style,
@@ -1140,7 +1138,7 @@ describe("a bar", () => {
     );
     expect(texts()).toContain("24 needed");
     const [tick] = tree!.root.findAllByProps({ testID: "progress-mark" });
-    expect(flat(tick!.props.style).left).toBe("50%");
+    expect(flatStyle(tick!.props.style).left).toBe("50%");
   });
 });
 
@@ -1173,13 +1171,13 @@ describe("a field", () => {
     expect(input.props.accessibilityLabel).toContain("Major");
     expect(input.props.accessibilityLabelledBy).toBeTruthy();
     // The softer edge, as on web; the red line under it carries the alarm.
-    expect(flat(input.props.style).borderColor).toBe(color.badEdge);
+    expect(flatStyle(input.props.style).borderColor).toBe(color.badEdge);
     expect(inkOf("Add your major")).toBe(color.bad);
     // The label is `meta`, as on web and the boards' `.pfl` (#6681).
     const label = tree!.root
       .findAllByType(Text)
       .find((node) => node.props.children === "Major")!;
-    expect(flat(label.props.style).fontSize).toBe(text("meta").fontSize);
+    expect(flatStyle(label.props.style).fontSize).toBe(text("meta").fontSize);
   });
 
   it("announces an error once as it appears or changes, on both phone systems (#6682)", async () => {
@@ -1292,12 +1290,14 @@ describe("a field", () => {
     );
     const input = () => tree!.root.findByType("TextInput" as never);
     // Filled with no edge at rest (#8315): focus draws the edge.
-    expect(flat(input().props.style).borderColor).toBe(color.clear);
-    expect(flat(input().props.style).backgroundColor).toBe(color.fillControl);
+    expect(flatStyle(input().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(input().props.style).backgroundColor).toBe(
+      color.fillControl,
+    );
     act(() => input().props.onFocus({}));
-    expect(flat(input().props.style).borderColor).toBe(accent.text);
+    expect(flatStyle(input().props.style).borderColor).toBe(accent.text);
     act(() => input().props.onBlur({}));
-    expect(flat(input().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(input().props.style).borderColor).toBe(color.clear);
     expect(onBlur).toHaveBeenCalledTimes(1);
   });
 
@@ -1331,17 +1331,17 @@ describe("a field", () => {
     // The box the search input sits in.
     const box = () => {
       let node = tree!.root.findByType("TextInput" as never).parent;
-      while (node && flat(node.props.style).borderWidth === undefined) {
+      while (node && flatStyle(node.props.style).borderWidth === undefined) {
         node = node.parent;
       }
       return node!;
     };
     // Filled with no edge (#8315), holding text or not: the X says it holds some.
-    expect(flat(box().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(box().props.style).borderColor).toBe(color.clear);
     await draw(
       <SearchField value="mar" onChange={onChange} placeholder="Find a name" />,
     );
-    expect(flat(box().props.style).borderColor).toBe(color.clear);
+    expect(flatStyle(box().props.style).borderColor).toBe(color.clear);
     act(() => pressable(CONTROL_WORDS.clearSearch).props.onPress());
     expect(onChange).toHaveBeenCalledWith("");
   });
@@ -1629,7 +1629,7 @@ describe("a switch", () => {
         />,
       );
       const { style } = tree!.root.findByType(NativeSwitch).props;
-      expect(StyleSheet.flatten(style)?.opacity).toBe(dim);
+      expect(flatStyle(style)?.opacity).toBe(dim);
     } finally {
       Platform.OS = was;
     }
@@ -2127,7 +2127,7 @@ describe("where a toast lives", () => {
       toast({ line: "Note saved" });
     });
     const shown = tree!.root.findByProps({ testID: "toast" });
-    const style = StyleSheet.flatten(shown.props.style);
+    const style = flatStyle(shown.props.style);
     expect(style.top).toEqual(expect.any(Number));
     expect(style.bottom).toBeUndefined();
     expect(shown.props.entering.animation).toBe("FadeInUp");
@@ -2199,7 +2199,7 @@ describe("a dialog's title", () => {
           [node.props.children].flat().join("") ===
           "Remove Sam Example from Test Chapter?",
       )!;
-    expect(flat(title.props.style)).toMatchObject(text("heading"));
+    expect(flatStyle(title.props.style)).toMatchObject(text("heading"));
   });
 });
 
@@ -2371,7 +2371,9 @@ describe("the header", () => {
       (node) => node.props.accessibilityRole === "header",
     )!;
     expect(heading.props.accessibilityLabel).toBe("Oscar Lindgren");
-    expect(flat(heading.props.style).fontSize).toBe(text("pageName").fontSize);
+    expect(flatStyle(heading.props.style).fontSize).toBe(
+      text("pageName").fontSize,
+    );
     expect(texts()).toContain("Bid given yesterday");
   });
 
@@ -2426,7 +2428,7 @@ describe("the header", () => {
 
   it("keeps the name of a pictured page where it is when its word goes", async () => {
     const top = () =>
-      flat(
+      flatStyle(
         tree!.root
           .findByType(Header)
           .findAll((node) => (node.type as unknown) === "View")[0]!.props.style,
@@ -2486,10 +2488,12 @@ describe("the header", () => {
         .findAll((node) => typeof node.type === "string");
     await draw(<Header thing="this event" more={[]} />);
     expect(drawn()).toEqual([]);
-    await draw(<Header view={<Text>Yours</Text>} />);
-    expect(texts()).toEqual(["Yours"]);
+    await draw(<Header view={<Text>Mine</Text>} />);
+    expect(texts()).toEqual(["Mine"]);
     expect(
-      drawn().filter((node) => flat(node.props.style).minHeight === size.touch),
+      drawn().filter(
+        (node) => flatStyle(node.props.style).minHeight === size.touch,
+      ),
     ).toEqual([]);
   });
 });
@@ -2516,7 +2520,7 @@ describe("a menu's size and place", () => {
           typeof node.type === "string" &&
           node.props.accessibilityRole === "menu",
       );
-    const style = flat(menu().props.style);
+    const style = flatStyle(menu().props.style);
     expect(style.minWidth).toBe(236);
     expect(style.width).toBeUndefined();
     expect(style.maxWidth).toBe(402 - 14 - 14);
@@ -2525,7 +2529,7 @@ describe("a menu's size and place", () => {
         nativeEvent: { layout: { width: 300, height: 60 } },
       }),
     );
-    expect(flat(menu().props.style)).toMatchObject({
+    expect(flatStyle(menu().props.style)).toMatchObject({
       left: 402 - 14 - 300,
       top: 200,
     });
@@ -2581,12 +2585,12 @@ describe("a sheet over the keyboard", () => {
           typeof node.type === "string" &&
           node.props.accessibilityViewIsModal === true,
       );
-    const resting = flat(sheet().props.style).paddingBottom as number;
+    const resting = flatStyle(sheet().props.style).paddingBottom as number;
     act(() => listeners.get("keyboardDidShow")!());
-    const typing = flat(sheet().props.style).paddingBottom as number;
+    const typing = flatStyle(sheet().props.style).paddingBottom as number;
     expect(typing).toBeLessThan(resting);
     act(() => listeners.get("keyboardDidHide")!());
-    expect(flat(sheet().props.style).paddingBottom).toBe(resting);
+    expect(flatStyle(sheet().props.style).paddingBottom).toBe(resting);
   });
 });
 

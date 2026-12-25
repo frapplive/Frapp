@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentType, ReactNode } from "react";
-import { ScheduleBars } from "../calendar/calendar-bars";
+import { CalendarBars } from "../calendar/calendar-bars";
 import { ConversationFrame } from "../chat/conversation-frame";
 import { MessagesFrame } from "../chat/messages-frame";
 import { DirectoryPageBars } from "../directory/directory-bars";
@@ -55,7 +55,7 @@ export const PAGE_FRAMES: Partial<Record<string, ComponentType>> = {
   // A conversation is messages from the bottom up, never a list of rows.
   [CHAT_PATH]: ConversationFrame,
   [PLACE_PATHS.messages]: MessagesFrame,
-  [PLACE_PATHS.calendar]: framed(PLACE_PATHS.calendar, <ScheduleBars />),
+  [PLACE_PATHS.calendar]: framed(PLACE_PATHS.calendar, <CalendarBars />),
   [PLACE_PATHS.resources]: framed(PLACE_PATHS.resources, <ResourcesBars />),
   [PLACE_PATHS.directory]: framed(PLACE_PATHS.directory, <DirectoryPageBars />),
   [PLACE_PATHS.recruitment]: framed(

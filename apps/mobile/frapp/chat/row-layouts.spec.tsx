@@ -70,6 +70,7 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { accent, color, opacity } from "@repo/theme/phone";
 import { openChatFile } from "./message-files";
 import { MessageRow, type RowKit } from "./message-row";
+import { flatStyle } from "@/test/flat-style";
 
 const THUMBS = String.fromCodePoint(0x1f44d);
 const REACTED = { reactions: { [`reaction:${THUMBS}`]: ["u3"] } };
@@ -207,15 +208,8 @@ const only = (name: string) => {
   expect(found, name).toHaveLength(1);
   return found[0]!;
 };
-const styleOf = (node: ReactTestInstance, pressed = false) => {
-  const { style } = node.props;
-  return Object.assign(
-    {},
-    ...[typeof style === "function" ? style({ pressed }) : style]
-      .flat(Infinity)
-      .filter(Boolean),
-  ) as Record<string, unknown>;
-};
+const styleOf = (node: ReactTestInstance, pressed = false) =>
+  flatStyle(node.props.style, pressed);
 /** What a node is drawn in: its nearest parent on the screen. */
 const parentOf = (node: ReactTestInstance): ReactTestInstance =>
   typeof node.parent!.type === "string" ? node.parent! : parentOf(node.parent!);
