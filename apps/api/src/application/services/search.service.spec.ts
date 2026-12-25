@@ -129,7 +129,8 @@ describe('SearchService', () => {
       expect(repo.searchEvents).toHaveBeenCalledWith(
         'ch-1',
         'a'.repeat(199),
-        10,
+        50,
+        0,
       );
     });
 
@@ -140,7 +141,8 @@ describe('SearchService', () => {
       expect(repo.searchEvents).toHaveBeenCalledWith(
         'ch-1',
         '🎉'.repeat(200),
-        10,
+        50,
+        0,
       );
     });
 
@@ -148,7 +150,7 @@ describe('SearchService', () => {
       const atCap = 'a'.repeat(200);
       await service.search('ch-1', 'user-1', atCap);
 
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 10);
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 50, 0);
     });
   });
 
@@ -221,13 +223,14 @@ describe('SearchService', () => {
       expect(result.messages).toHaveLength(0);
     });
 
-    it('hands every source the trimmed query, the chapter and the per-source cap', async () => {
+    it('hands every source the trimmed query, the chapter and how many to read', async () => {
       repo.findChannelsForAccess.mockResolvedValue([channel('pub', 'PUBLIC')]);
 
       await service.search('ch-1', 'user-1', '  meeting  ');
 
       expect(repo.searchBackwork).toHaveBeenCalledWith('ch-1', 'meeting', 10);
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 10);
+      // More than are shown: the ones the caller may not see are dropped after.
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 50, 0);
       expect(repo.searchMembers).toHaveBeenCalledWith('ch-1', 'meeting', 10);
       expect(repo.searchMessages).toHaveBeenCalledWith(['pub'], 'meeting', 10);
     });
@@ -800,6 +803,62 @@ describe('SearchService', () => {
           'ch-1',
         );
         expect(result.events).toEqual([]);
+      });
+
+      describe('behind a run of events the caller may not see (#9019)', () => {
+        const open = {
+          ...targetedEvent,
+          required_role_ids: null,
+          others_invited: true,
+        };
+        /** `hidden` officers' events, then `shown` for everyone, a page at a time. */
+        const matches = (hidden: number, shown: number) => {
+          const all = [
+            ...Array.from({ length: hidden }, (_, n) => ({
+              ...targetedEvent,
+              id: `exec-${n}`,
+            })),
+            ...Array.from({ length: shown }, (_, n) => ({
+              ...open,
+              id: `open-${n}`,
+            })),
+          ];
+          repo.searchEvents.mockImplementation(
+            (_chapter: string, _query: string, limit: number, offset = 0) =>
+              Promise.resolve(all.slice(offset, offset + limit)),
+          );
+          members.findByUserAndChapter.mockResolvedValue(
+            membership(['role-member']),
+          );
+        };
+        const found = async () =>
+          (await service.search('ch-1', 'user-1', 'mee')).events.map(
+            (event) => event.id,
+          );
+        const ids = (count: number) =>
+          Array.from({ length: count }, (_, n) => `open-${n}`);
+
+        it('shows ten of the ones they may, from one read', async () => {
+          matches(12, 12);
+
+          expect(await found()).toEqual(ids(10));
+          expect(repo.searchEvents).toHaveBeenCalledTimes(1);
+        });
+
+        // A weekly officers' meeting set to repeat holds 120 dates.
+        it('reads on past a run longer than one read', async () => {
+          matches(120, 3);
+
+          expect(await found()).toEqual(ids(3));
+          expect(repo.searchEvents).toHaveBeenCalledTimes(3);
+        });
+
+        it('stops when there is nothing left to read', async () => {
+          matches(100, 0);
+
+          expect(await found()).toEqual([]);
+          expect(repo.searchEvents).toHaveBeenCalledTimes(3);
+        });
       });
 
       it('drops a role-targeted event for a caller with no membership', async () => {
