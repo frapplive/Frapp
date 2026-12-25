@@ -1,0 +1,318 @@
+.hall {
+  --paint: #1f626d;
+  --floor: #123238;
+  --floor-height: 92px;
+  --lamp: radial-gradient(
+    52% 64% at 70% 46%,
+    rgba(112, 206, 220, 0.36),
+    transparent
+  );
+  --room-head: clamp(80px, 7.6vw, 110px);
+  --room-foot: 30px;
+}
+.columns {
+  --pipes-wait: 1.3s;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(40px, 6vw, 88px);
+}
+
+.mail {
+  position: relative;
+  height: 566px;
+}
+.door {
+  position: absolute;
+  bottom: 62px;
+  left: 0;
+  width: auto;
+  height: 504px;
+}
+.suitcase {
+  position: absolute;
+  bottom: 14px;
+  left: 446px;
+  z-index: 2;
+  width: 128px;
+  height: auto;
+}
+.notes li {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: var(--w);
+  padding: 10px 12px 11px 10px;
+  rotate: var(--tilt);
+  border-radius: 4px;
+  background: #fbf5ea;
+  box-shadow: 0 9px 20px rgba(2, 24, 28, 0.34);
+  color: #1d1826;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.notes li[data-pipe] {
+  background: var(--site-gold);
+}
+.notes em {
+  font-weight: 700;
+  font-style: normal;
+}
+.face {
+  flex: none;
+  width: 27px;
+  height: 27px;
+  margin-top: -2px;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 27px;
+  text-align: center;
+}
+
+/* Where each one landed: how far across and down, how it lies, and how wide it is. */
+.boil {
+  --x: 186px;
+  --y: 216px;
+  --tilt: 7deg;
+  --w: 166px;
+}
+.friendsgiving {
+  --x: 392px;
+  --y: 290px;
+  --tilt: 3deg;
+  --w: 246px;
+}
+.cups {
+  --x: 192px;
+  --y: 318px;
+  --tilt: -6deg;
+  --w: 188px;
+}
+.owen {
+  --x: 172px;
+  --y: 404px;
+  --tilt: 4deg;
+  --w: 216px;
+}
+.chairs {
+  --x: 400px;
+  --y: 208px;
+  --tilt: -4deg;
+  --w: 214px;
+}
+.promise {
+  --x: 252px;
+  --y: 502px;
+  --tilt: -3deg;
+  --w: 182px;
+}
+.won {
+  --x: 398px;
+  --y: 366px;
+  --tilt: -3deg;
+  --w: 222px;
+}
+
+.away {
+  align-self: center;
+  padding-bottom: 62px;
+}
+.summary {
+  margin-top: clamp(34px, 3.4vw, 48px);
+  overflow: hidden;
+  border-radius: 22px;
+  background: #1a191f;
+  box-shadow:
+    0 0 0 1.5px #5f97a1,
+    0 28px 60px rgba(2, 24, 28, 0.5);
+}
+.summary img {
+  width: 100%;
+}
+
+/* They come in through the slot, one after the other. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .notes li {
+    opacity: 0;
+    translate: -90px -60px;
+    transition:
+      opacity 0.3s,
+      translate 0.6s cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition-delay: calc(0.18s + var(--order) * 0.09s);
+  }
+  .hall[data-lit] .notes li {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* Where there is less room the gold ones keep to the right, by the summary. */
+@media (max-width: 1399px) {
+  .mail {
+    height: 530px;
+  }
+  .door {
+    height: 440px;
+  }
+  .suitcase {
+    right: 36px;
+    left: auto;
+    width: 116px;
+  }
+  .boil {
+    --x: 112px;
+    --y: 214px;
+  }
+  .friendsgiving {
+    --x: calc(100% - 246px);
+    --y: 256px;
+  }
+  .cups {
+    --x: 40px;
+    --y: 292px;
+    --w: 176px;
+  }
+  .owen {
+    --x: 0px;
+    --y: 380px;
+    --w: 214px;
+  }
+  .chairs {
+    --x: calc(100% - 226px);
+    --y: 172px;
+  }
+  .promise {
+    --x: 104px;
+    --y: 476px;
+  }
+  .won {
+    --x: calc(100% - 230px);
+    --y: 334px;
+  }
+}
+@media (max-width: 1279px) {
+  .boil {
+    --x: 84px;
+  }
+}
+@media (max-width: 1079px) {
+  .boil {
+    --x: 26px;
+    --y: 254px;
+  }
+  .cups {
+    --x: -14px;
+    --y: 318px;
+    --w: 172px;
+  }
+  .promise {
+    --x: 12px;
+    --y: 452px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1079px) {
+  .notes .owen {
+    display: none;
+  }
+}
+@media (max-width: 979px) {
+  .boil {
+    --x: -22px;
+    --y: 250px;
+  }
+}
+/* On a phone it's the notes alone, and the summary is under them. */
+@media (max-width: 899px) {
+  .hall {
+    --floor-height: 0px;
+    --room-head: 72px;
+    --room-foot: 56px;
+  }
+  .columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    max-width: 560px;
+    margin: 0 auto;
+  }
+  .away {
+    display: contents;
+  }
+  .mail {
+    order: 1;
+    height: 322px;
+    margin-top: 30px;
+  }
+  .summary {
+    order: 2;
+    margin-top: 44px;
+  }
+  .door,
+  .suitcase {
+    display: none;
+  }
+  .notes li {
+    padding: 9px 11px 10px 9px;
+    font-size: 14.5px;
+  }
+  .owen {
+    --x: 0px;
+    --y: 0px;
+    --tilt: -3deg;
+    --w: 194px;
+  }
+  .boil {
+    --x: calc(100% - 158px);
+    --y: 36px;
+    --tilt: 5deg;
+    --w: auto;
+  }
+  .cups {
+    --x: 2%;
+    --y: 69px;
+    --tilt: -2deg;
+    --w: auto;
+  }
+  .promise {
+    --x: calc(100% - 188px);
+    --y: 102px;
+    --tilt: 3deg;
+    --w: auto;
+  }
+  .chairs {
+    --x: 0px;
+    --y: 136px;
+    --tilt: -3deg;
+    --w: 204px;
+  }
+  .friendsgiving {
+    --x: calc(100% - 206px);
+    --y: 196px;
+    --w: 206px;
+  }
+  .won {
+    --x: 8%;
+    --y: 256px;
+    --tilt: -2deg;
+    --w: 212px;
+  }
+}
+@media (max-width: 359px) {
+  .promise {
+    --y: 97px;
+  }
+  .boil {
+    --x: 4px;
+    --y: 10px;
+    --tilt: -4deg;
+  }
+  .notes .owen {
+    display: none;
+  }
+}

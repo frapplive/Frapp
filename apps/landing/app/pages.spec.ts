@@ -122,6 +122,14 @@ const FOOTER_ONLY = new Set([
   "(not found)",
 ]);
 
+/** The pages that end on a sign and two buttons, with no form for the chapter's name. */
+const SIGN_ONLY = new Set<string>([
+  ROUTES.chat,
+  ROUTES.events,
+  ROUTES.meetings,
+  ROUTES.councils,
+]);
+
 /** What a page is for starting: a council on Councils, a chapter anywhere else. */
 const startOf = (route: string) => {
   const { startUrl, startCouncilUrl } = landingAuthUrls();
@@ -170,7 +178,7 @@ describe("every page", () => {
       expect(new Set(starts)).toEqual(new Set([startUrl]));
       const forms = [...html.matchAll(/<form[^>]*action="([^"]*)"/g)];
       expect(forms.map(([, action]) => action)).toEqual(
-        FOOTER_ONLY.has(route) || route === "/councils" ? [] : [startUrl],
+        FOOTER_ONLY.has(route) || SIGN_ONLY.has(route) ? [] : [startUrl],
       );
     },
   );
@@ -253,6 +261,46 @@ describe("/pricing", () => {
   it("says what a chapter keeps when it doesn't pay: chat, and the rest to read", () => {
     expect(text(body)).toContain(
       "You keep chat, and everything else is read only.",
+    );
+  });
+});
+
+describe("the pages for one feature", () => {
+  const shown = (route: string) => text(page(route));
+
+  it.each([ROUTES.chat, ROUTES.events, ROUTES.meetings])(
+    "%s gives the price once, after everything it shows",
+    (route) => {
+      const html = page(route);
+      expect(text(html).split(PRICE_LINE)).toHaveLength(2);
+      expect(html.indexOf(PRICE_LINE.slice(0, 20))).toBeGreaterThan(
+        html.lastIndexOf("<h2"),
+      );
+    },
+  );
+
+  // What each leaves off because the app doesn't do it: the spec's § Chat,
+  // Events and Meetings.
+  it.each([
+    [
+      ROUTES.chat,
+      /import|voice messages?|anonymous|read receipts?|seen by|end-to-end/i,
+    ],
+    [ROUTES.events, /check(s|ed)? (yourself |themselves )?in\b|two-way|\bsync/i],
+    [
+      ROUTES.meetings,
+      /who said what|play (it )?back|export|\bPDF\b|desktop app|Android/i,
+    ],
+  ] as const)("%s claims nothing the app doesn't do", (route, claims) => {
+    expect(shown(route)).not.toMatch(claims);
+  });
+
+  it("says who gets the reminder, and what happens to a recording", () => {
+    expect(shown(ROUTES.events)).toContain(
+      "Get a reminder before required events",
+    );
+    expect(shown(ROUTES.meetings)).toContain(
+      "The audio is deleted after you post.",
     );
   });
 });

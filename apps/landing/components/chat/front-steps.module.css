@@ -1,0 +1,63 @@
+.outside {
+  --phone-height: clamp(560px, 46.5vw, 690px);
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: calc(var(--phone-height) + 146px);
+  padding-top: clamp(108px, 8.3vw, 120px);
+}
+.words {
+  position: relative;
+  z-index: 4;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+  pointer-events: none;
+}
+.words > * {
+  pointer-events: auto;
+}
+.words h1 {
+  max-width: min(660px, 52vw);
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.buttons {
+  width: max-content;
+  max-width: 100%;
+  margin-top: 28px;
+}
+
+@media (min-width: 1080px) and (max-width: 1279px) {
+  .outside {
+    height: calc(var(--phone-height) + 196px);
+  }
+}
+@media (min-width: 900px) and (max-width: 1079px) {
+  .outside {
+    height: calc(var(--phone-height) + 240px);
+  }
+  .words h1 {
+    max-width: 44vw;
+    font-size: clamp(33px, 3.7vw, 40px);
+  }
+  .words .say {
+    max-width: 40vw;
+  }
+}
+@media (max-width: 899px) {
+  .outside {
+    --phone-height: 620px;
+    height: auto;
+    padding-top: 104px;
+  }
+  .words h1 {
+    max-width: none;
+  }
+}
+@media (max-width: 480px) {
+  .buttons {
+    width: 100%;
+  }
+}

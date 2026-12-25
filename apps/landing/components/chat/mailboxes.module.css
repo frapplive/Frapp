@@ -1,0 +1,145 @@
+.stairs {
+  --paint: #24492a;
+  --floor: #122616;
+  --floor-height: 84px;
+  --lamp: radial-gradient(
+    44% 60% at 50% 60%,
+    rgba(190, 226, 130, 0.26),
+    transparent
+  );
+  --room-foot: 30px;
+}
+.words {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+}
+.words .say {
+  margin-right: auto;
+  margin-left: auto;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: clamp(24px, 3.4vw, 48px);
+  margin-top: clamp(44px, 4.6vw, 64px);
+}
+.phone {
+  --phone-height: 690px;
+}
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 54px;
+  padding: 14px;
+  border-radius: 6px 6px 0 0;
+  background: #5d4316;
+  box-shadow:
+    0 0 0 5px #d9b665,
+    0 30px 60px rgba(4, 20, 8, 0.5);
+}
+.boxes li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 134px;
+  padding: 13px 10px 0;
+  border-radius: 5px;
+  background: linear-gradient(150deg, #e2bd6a, #bd8f3a 62%, #a87a2a);
+  box-shadow:
+    inset 0 0 0 1.5px rgba(255, 240, 200, 0.5),
+    inset 0 -8px 0 rgba(80, 48, 6, 0.18);
+}
+/* Its lock. */
+.boxes li::after {
+  content: "";
+  position: absolute;
+  bottom: 17px;
+  left: calc(50% - 4px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4a3209;
+  box-shadow: 0 0 0 3px #f0d48f;
+}
+.boxes svg {
+  width: 100%;
+  height: 38px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 2px #8a6420;
+}
+.boxes b {
+  min-width: 70px;
+  margin-top: 10px;
+  padding: 3px 9px 4px;
+  border-radius: 3px;
+  background: #fbf5ea;
+  color: #2a1c07;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.boxes [data-yours] {
+  background: linear-gradient(150deg, #ffe6a0, var(--site-gold) 60%, #dba93c);
+  box-shadow:
+    inset 0 0 0 2px #fff3cf,
+    0 0 34px rgba(255, 213, 110, 0.55);
+}
+.boxes [data-yours] b {
+  background: #3b2900;
+  color: #fdc554;
+}
+
+@media (min-width: 900px) and (max-width: 1079px) {
+  .boxes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .left li:is(:nth-child(-n + 3), :last-child),
+  .right li:nth-child(n + 9) {
+    display: none;
+  }
+}
+/* On a phone the one with your mail is in front of the boxes. */
+@media (max-width: 899px) {
+  .columns {
+    display: block;
+    max-width: 440px;
+    margin-right: auto;
+    margin-left: auto;
+  }
+  .phone {
+    --phone-height: 620px;
+    z-index: 2;
+    margin: -26px auto 0;
+  }
+  .boxes {
+    gap: 7px;
+    margin: 0;
+    padding: 10px 10px 52px;
+    border-radius: 6px;
+  }
+  .right,
+  .left li:nth-child(n + 10) {
+    display: none;
+  }
+  .boxes li {
+    height: 112px;
+    padding: 9px 8px 0;
+  }
+  .boxes li::after {
+    bottom: 13px;
+  }
+  .boxes svg {
+    height: 30px;
+  }
+  .boxes b {
+    min-width: 60px;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+}

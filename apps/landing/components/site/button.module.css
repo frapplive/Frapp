@@ -44,14 +44,14 @@
   padding: 0 20px;
   font-size: 15px;
 }
-/* A page's first two buttons, one over the other where the words beside them leave no room. */
+/* A page's first two buttons. They go one over the other on a phone, and where the words beside a drawing leave no room (.stacked). */
 .pair {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
 }
 @media (min-width: 900px) and (max-width: 1239px) {
-  .pair {
+  .stacked {
     display: grid;
     justify-content: start;
   }

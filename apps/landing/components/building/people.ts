@@ -14,24 +14,39 @@ const TINTS: readonly Tint[] = [
   { back: "#48261a", front: "#f2a07a", shirt: "#b8593c" },
 ];
 
-/** The people who speak keep one tint; everybody else's comes from their initials. */
-const SPEAKERS: Record<string, number> = {
+/** The people who come back from page to page keep one tint; everybody else's comes from their initials. */
+const REGULARS: Record<string, number> = {
   CH: 0,
+  JE: 0,
   JR: 0,
+  RS: 0,
   TV: 0,
+  DO: 1,
+  HG: 1,
+  KT: 1,
+  LA: 1,
   MH: 1,
   MK: 1,
-  DO: 1,
   NL: 1,
-  LA: 1,
+  FN: 2,
+  OB: 2,
   PC: 2,
   SW: 2,
+  WC: 2,
+  AB: 3,
   GM: 3,
+  XC: 3,
+  ZR: 3,
   AC: 4,
+  EM: 4,
   LS: 4,
+  YD: 4,
+  BP: 5,
   JP: 5,
   ON: 5,
+  PL: 5,
   PR: 5,
+  QT: 5,
 };
 
 /** What a drawing writes on you, in place of initials. */
@@ -42,6 +57,6 @@ const YOUR_TINT: Tint = { back: "#3b2900", front: "#fdc554", shirt: "#c99a2e" };
 export function tintFor(who: string): Tint {
   if (who === YOU) return YOUR_TINT;
   const index =
-    SPEAKERS[who] ?? (who.charCodeAt(0) * 3 + who.charCodeAt(1)) % TINTS.length;
+    REGULARS[who] ?? (who.charCodeAt(0) * 3 + who.charCodeAt(1)) % TINTS.length;
   return TINTS[index]!;
 }

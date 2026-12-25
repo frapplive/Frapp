@@ -1,0 +1,89 @@
+.study {
+  --paint: #1c1a33;
+  --floor: none;
+  --floor-height: 0px;
+  --lamp:
+    radial-gradient(42% 60% at 17% 66%, rgba(255, 196, 110, 0.36), transparent),
+    radial-gradient(50% 60% at 70% 40%, rgba(120, 110, 220, 0.24), transparent);
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 806px);
+  gap: clamp(32px, 4vw, 64px);
+}
+.words {
+  display: flex;
+  flex-direction: column;
+}
+.onDesk {
+  display: flex;
+  align-items: flex-end;
+  margin-top: auto;
+  padding-top: 40px;
+}
+.lamp {
+  width: min(62%, 226px);
+  height: auto;
+  margin-left: -14px;
+}
+.books {
+  width: min(38%, 150px);
+  height: auto;
+  margin-left: -14px;
+}
+.phone {
+  display: none;
+}
+/* The desk runs along the whole wall. */
+.desk {
+  position: relative;
+  height: 104px;
+  margin: 0 calc(-1 * var(--site-gutter));
+  background:
+    linear-gradient(
+      #c08a5c 0 9px,
+      #8a5536 9px 28px,
+      rgba(10, 4, 8, 0.5) 28px,
+      transparent 60px
+    ),
+    #5f3722;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 640px);
+    gap: 34px;
+  }
+}
+@media (max-width: 899px) {
+  .columns {
+    display: block;
+  }
+  .onDesk {
+    display: none;
+  }
+  .monitor {
+    margin-top: 34px;
+  }
+  .desk {
+    height: 70px;
+  }
+}
+@media (max-width: 699px) {
+  .monitor {
+    display: none;
+  }
+  /* It stands on the desk, in front of the edge. */
+  .phone {
+    --phone-height: 640px;
+    z-index: 2;
+    display: block;
+    width: max-content;
+    margin: 34px auto -12px;
+  }
+}
+@media (max-width: 359px) {
+  .phone {
+    --phone-height: 540px;
+  }
+}
