@@ -11,10 +11,18 @@ export type BarAsks = {
   main?: BarMain | null;
   /** Where Back goes, when the page knows: "Calendar" reads "Back to Calendar". */
   backTo?: string;
-  /** What Back does, for a page with work to lose. Back by default. */
+  /**
+   * What Back does, when it isn't going back. One given by a tab's own screen
+   * (your Points, inside Profile) gives that screen Back too.
+   */
   onBack?: () => void;
   /** The page is changing something: Cancel, in Back's place. */
   onCancel?: () => void;
+  /**
+   * Asked before Back, or the bar's line going to a tab, takes this page
+   * away with work on it (`useUnsavedGuard`'s `attempt`).
+   */
+  guard?: (leave: () => void) => void;
   /** The page's own search, in the place of the line that asks. */
   search?: BarSearch | null;
   /** A fact beside the commit: "38 of 50 here". */
@@ -24,3 +32,7 @@ export type BarAsks = {
   /** Something of the page's own, in the bar's whole middle: the recorder. */
   holds?: ReactNode;
 };
+
+/** Whether a tab's own screen is one to come back from, as an opened page is. */
+export const leavesItself = ({ onBack, onCancel }: BarAsks) =>
+  onBack !== undefined || onCancel !== undefined;

@@ -18,7 +18,7 @@ import { BAR_TALL } from "../ui/bar-foot";
 import type { DrawnBar } from "../ui/bar-host";
 import { Face } from "../ui/face";
 import { useUi } from "../ui/provider";
-import { TAB_KEYS, TABS, type TabKey } from "./places";
+import { isTabPath, TAB_KEYS, TABS, type TabKey } from "./places";
 import { ShellPanel } from "./shell-panel";
 import { useBarNav } from "./use-shell-nav";
 
@@ -49,6 +49,7 @@ export function ShellBar({
   away,
   folded,
   onUnfold,
+  guard,
   ...asked
 }: DrawnBar) {
   const { main, leave, screen } = asked;
@@ -59,10 +60,14 @@ export function ShellBar({
   const { places, access } = useShellLook();
   const mayAsk = useMayAsk() === "yes" && access.kind !== "council";
   const warmAsks = useWarmAskSuggestions();
-  // The tab its panel was opened on, or over: it waits under a page that
-  // covers it (#9064), and leaving for another tab closes it.
-  const [open, setOpen] = useState<{ on: string | null } | null>(null);
-  if (open !== null && open.on !== current) setOpen(null);
+  // Its panels, each with the screen it was opened on and the tab that is on
+  // or over: one waits under a page that covers it (#9064), where the line
+  // opens another, and leaving for another tab closes them.
+  const [open, setOpen] = useState<
+    readonly { screen: string; on: string | null }[]
+  >([]);
+  const here = open.filter(({ on }) => on === current);
+  if (here.length < open.length) setOpen(here);
   const { chapterId } = useAuthSession();
   const [left, setLeft] = useState({ chapterId, words: "" });
   // One chapter's half-typed question isn't another's.
@@ -121,7 +126,11 @@ export function ShellBar({
           typed,
           symbol: mayAsk ? undefined : "search",
           label: mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search,
-          onPress: () => setOpen({ on: current }),
+          onPress: () =>
+            setOpen([
+              ...open.filter((panel) => panel.screen !== screen),
+              { screen, on: current },
+            ]),
           // Its questions start loading as the finger lands (#7607).
           onPressIn: mayAsk ? warmAsks : undefined,
         }}
@@ -138,16 +147,20 @@ export function ShellBar({
         onUnfold={onUnfold}
         away={away}
       />
-      {open ? (
+      {open.map((panel) => (
         <ShellPanel
+          key={panel.screen}
           from={short || leave ? size.barRow : BAR_TALL}
           mayAsk={mayAsk}
           main={main?.label ?? null}
           typed={[typed, (words) => setLeft({ chapterId, words })]}
-          onClose={() => setOpen(null)}
-          onOpen={go}
+          onClose={() => setOpen((all) => all.filter((each) => each !== panel))}
+          // A tab is under this page, so going there takes the page away.
+          onOpen={(path) =>
+            isTabPath(path) ? guard(() => go(path)) : go(path)
+          }
         />
-      ) : null}
+      ))}
     </>
   );
 }

@@ -217,7 +217,6 @@ function EditorBody({
       router.replace(PLACE_PATHS.calendar);
     }
   };
-  const leave = () => guard.attempt(goBack);
 
   // The minutes' ⋯ (#7897 row 11), web's: Edit details, Mark who was there,
   // Copy link, Open event, then Delete minutes. Edit minutes is this screen.
@@ -325,7 +324,8 @@ function EditorBody({
         backTo: meeting.event_id
           ? meeting.event_name
           : SHELL_PLACE_NAMES.calendar,
-        onBack: leave,
+        onBack: goBack,
+        guard: guard.attempt,
         ...asks,
       }}
     >

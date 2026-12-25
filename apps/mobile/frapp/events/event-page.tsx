@@ -329,7 +329,7 @@ export function EventScreen({
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {
-          withEdit: !editing,
+          withEdit: page.canEdit && !editing,
           extra: askRow ? [...minutesMore, askRow] : minutesMore,
           last: minutesParts.last,
         })
@@ -412,7 +412,7 @@ export function EventScreen({
       scrollRef={scrollRef}
       bar={{
         backTo: EVENT_PAGE_WORDS.back,
-        onBack: () => guard.attempt(() => router.back()),
+        guard: guard.attempt,
         ...asks,
       }}
       header={

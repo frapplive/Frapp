@@ -181,6 +181,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
             label: TASK_PAGE_WORDS.edit,
             icon: "edit",
             disabled: hold.hold !== null,
+            detail: hold.hold ?? undefined,
             onSelect: edit,
           },
           ...more,

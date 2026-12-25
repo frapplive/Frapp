@@ -25,7 +25,7 @@ import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./bar-foot";
 import { BarTeller, useBarScroll, useBarTab } from "./bar-host";
-import type { BarAsks } from "./bar-asks";
+import { type BarAsks, leavesItself } from "./bar-asks";
 import { useClearOfBar } from "./clear-of-bar";
 import { PullToRefresh } from "./pull-to-refresh";
 import { Wash } from "./wash";
@@ -213,7 +213,7 @@ const NOTHING: BarAsks = {};
 
 /**
  * One phone screen in the new Frapp: the ground, Frapp's wash at the top,
- * the header inside the safe area, the content scrolling, and room at the
+ * the header inside the safe area (kept clear without one), the content scrolling, and room at the
  * foot for the phone's one bar, at two rows on a tab's own screen and one on
  * a page opened from there.
  *
@@ -237,9 +237,11 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const notice = useContext(ScreenNoticeContext);
-  const isPlace = useBarTab() !== null;
+  // One to come back from has the opened page's bar, on a tab too.
+  const isPlace = useBarTab() !== null && !leavesItself(bar);
   const barRoom = useFloatingBarRoom(isPlace);
-  const barScroll = useBarScroll();
+  const scrolled = useBarScroll();
+  const barScroll = isPlace ? scrolled : null;
   const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
@@ -280,7 +282,7 @@ export function Screen({
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
-  const onFieldFocus = useClearOfBar(scroller, inner, at, !isPlace);
+  const clearOfBar = useClearOfBar(scroller, inner, at, !isPlace);
   const scrollToView = useCallback((node: View | null) => {
     const list = scroller.current;
     if (!node || !list || !inner.current) return;
@@ -302,9 +304,14 @@ export function Screen({
           : undefined
       }
       onContentSizeChange={
-        followed ? (_width, height) => tell({ content: height }) : undefined
+        followed
+          ? (_width, height) => {
+              clearOfBar?.grew(height - at.current.content);
+              tell({ content: height });
+            }
+          : undefined
       }
-      onFocus={onFieldFocus}
+      onFocus={clearOfBar?.moved}
       onScrollBeginDrag={keep === undefined ? undefined : kept.letGo}
       scrollEventThrottle={followed ? 16 : undefined}
       style={styles.fill}
@@ -357,17 +364,19 @@ export function Screen({
       {content}
     </KeyboardAvoidingArea>
   );
-  const head = header ? (
-    <View
-      style={[
-        { paddingTop: insets.top },
-        headerFloats && styles.floatingHeader,
-      ]}
-      pointerEvents="box-none"
-    >
-      {header}
-    </View>
-  ) : null;
+  // With no header the content still starts under the clock.
+  const head =
+    header || !headerFloats ? (
+      <View
+        style={[
+          { paddingTop: insets.top },
+          headerFloats && styles.floatingHeader,
+        ]}
+        pointerEvents="box-none"
+      >
+        {header}
+      </View>
+    ) : null;
   return (
     <MainActionPlace>
       <GlassBackdrop value={target.backdrop}>

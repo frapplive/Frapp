@@ -25,7 +25,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { useAndroidBack } from "./android-back";
-import { BAR_WORD_MAX_SCALE, FitWords, LineWords } from "./bar-words";
+import { BAR_WORD_MAX_SCALE, FitWords, LineWords, Unseen } from "./bar-words";
 import { entryPaint } from "./field";
 import { useHoverWord } from "./hover-word";
 import { pressState, pressTag } from "./press-name";
@@ -58,6 +58,9 @@ export type BarSearch = {
   /** A screen that is only a search opens with the keyboard up. */
   autoFocus?: boolean;
 };
+
+/** Whether someone is typing in a search, or left words in it. */
+export type SearchUse = "typing" | "held" | null;
 
 /** A fact beside the commit: "38 of 50 here", "Until 7:48 PM". */
 export type BarFact = { title: string; meta?: string };
@@ -134,27 +137,27 @@ function useTyped(value: string, onChange: (value: string) => void) {
 export function Search({
   search,
   away,
-  onBusy,
+  onUse,
 }: {
   search: BarSearch;
   /** The bar is out of sight, over a screen that has none. */
   away: boolean;
-  /** Told while someone is in it or it holds words. */
-  onBusy: (busy: boolean) => void;
+  onUse: (use: SearchUse) => void;
 }) {
   const accent = useAccent();
   const field = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
   const [words, type] = useTyped(search.value, search.onChange);
-  const busy = focused || words !== "";
-  const tell = useRef(onBusy);
+  const use = focused ? "typing" : words !== "" ? "held" : null;
+  const busy = use !== null;
+  const tell = useRef(onUse);
   useEffect(() => {
-    tell.current = onBusy;
+    tell.current = onUse;
   });
   useEffect(() => {
-    tell.current(busy);
-    return () => tell.current(false);
-  }, [busy]);
+    tell.current(use);
+    return () => tell.current(null);
+  }, [use]);
   const shut = () => {
     if (words !== "") type("");
     putAway(field);
@@ -223,7 +226,14 @@ function putAway(field: RefObject<TextInput | null>) {
   Keyboard.dismiss();
 }
 
-export function Fact({ fact }: { fact: BarFact }) {
+export function Fact({
+  fact,
+  onNeeds,
+}: {
+  fact: BarFact;
+  /** Told how wide it must be to say all of itself. */
+  onNeeds: (width: number) => void;
+}) {
   return (
     <View style={styles.fact} accessibilityLiveRegion="polite">
       <Text
@@ -242,6 +252,29 @@ export function Fact({ fact }: { fact: BarFact }) {
           {fact.meta}
         </Text>
       ) : null}
+      <Unseen>
+        <View
+          style={styles.factNeeds}
+          onLayout={(event) =>
+            onNeeds(Math.ceil(event.nativeEvent.layout.width))
+          }
+        >
+          <Text
+            style={styles.factTitle}
+            maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+          >
+            {fact.title}
+          </Text>
+          {fact.meta ? (
+            <Text
+              style={styles.factMeta}
+              maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+            >
+              {fact.meta}
+            </Text>
+          ) : null}
+        </View>
+      </Unseen>
     </View>
   );
 }
@@ -359,6 +392,7 @@ const styles = StyleSheet.create({
   // from one screen to the next.
   input: { ...entryText("label"), color: color.text, padding: 0 },
   fact: { flex: 1, paddingLeft: space[2] },
+  factNeeds: { alignSelf: "flex-start", paddingLeft: space[2] },
   factTitle: { ...text("body", "semibold"), color: color.text },
   factMeta: { ...text("meta"), color: color.textMuted },
   wide: { flex: 1, minWidth: size.barControl },

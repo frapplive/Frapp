@@ -433,12 +433,18 @@ describe("the phone's shell", () => {
     const theBar = (
       place = "chat",
       toPlace = vi.fn(),
-      { away = false, folded = false } = {},
+      {
+        away = false,
+        folded = false,
+        screen = "s1",
+        guard = (leave: () => void) => leave(),
+      } = {},
     ) => (
       <ShellBar
         place={place}
         toPlace={toPlace}
-        screen="s1"
+        screen={screen}
+        guard={guard}
         leave={null}
         main={null}
         search={null}
@@ -531,6 +537,33 @@ describe("the phone's shell", () => {
       expect(panels()).toHaveLength(1);
       await then("chat");
       expect(panels()[0]!.props.typed[0]).toBe("When is dues");
+    });
+
+    it("opens another over a page its panel opened, and keeps the first for the way back", async () => {
+      await bar();
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.onOpen("/tasks/t1"));
+      await then("chat", vi.fn(), { screen: "s2" });
+      await press(BAR_WORDS.askOrSearch);
+      expect(panels()).toHaveLength(2);
+      act(() => panels()[1]!.props.onClose());
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      act(() => panels()[0]!.props.onClose());
+      expect(panels()).toHaveLength(0);
+    });
+
+    it("asks a page with work on it before going down to a tab, and not before opening another over it", async () => {
+      const guard = vi.fn<(leave: () => void) => void>();
+      await bar("chat", vi.fn(), { guard });
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.onOpen("/tasks/t1"));
+      expect(guard).not.toHaveBeenCalled();
+      expect(router.push).toHaveBeenCalledTimes(1);
+      act(() => panels()[0]!.props.onOpen("/profile"));
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      guard.mock.calls[0]![0]();
+      expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/profile"]]);
     });
 
     it("closes its panel on the way to another tab, and opens it there", async () => {

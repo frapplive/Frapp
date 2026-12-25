@@ -14,6 +14,7 @@ import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Option, Round } from "../ui/bar-middle";
+import { BAR_WORD_MAX_SCALE } from "../ui/bar-words";
 import { Layer } from "../ui/layer";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
@@ -200,7 +201,11 @@ function Trouble({ title, meta }: { title: string; meta?: string }) {
     <View style={styles.trouble} accessibilityLiveRegion="polite">
       <Symbol name="problem" size="small" tint={color.warn} />
       <View style={styles.words}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text
+          style={styles.title}
+          numberOfLines={meta ? 1 : 2}
+          maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+        >
           {title}
         </Text>
         {meta ? (

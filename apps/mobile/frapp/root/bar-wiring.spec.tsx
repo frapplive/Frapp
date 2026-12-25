@@ -54,12 +54,14 @@ describe("the bar over the app's screens", () => {
   const { find, press } = pressByLabel(() => tree!);
   const newEvent = vi.fn();
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
     vi.clearAllMocks();
     navigations = new Map();
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+    vi.useRealTimers();
   });
 
   type Drawn = {
@@ -151,6 +153,17 @@ describe("the bar over the app's screens", () => {
     expect(navigate.mock.calls).toEqual([["calendar"]]);
   });
 
+  it("goes to a tab by the tabs in front, after others took their place", async () => {
+    await draw(chat);
+    // Someone changed chapter: the same tab, in a new set of them.
+    const fresh = vi.fn();
+    navigations.set("again", { ...fakeNavigation(), navigate: fresh });
+    await draw({ ...chat, name: "again" });
+    await press("Calendar");
+    expect(fresh.mock.calls).toEqual([["calendar"]]);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("folds it as that screen is read down, and opens it at the top", async () => {
     await draw(chat);
     scroll(0);
@@ -171,6 +184,7 @@ describe("the bar over the app's screens", () => {
     expect(vi.mocked(useRouter)().back).toHaveBeenCalledTimes(1);
 
     await draw(chat);
+    vi.setSystemTime(Date.now() + 1000);
     expect(find(/^Back/)).toEqual([]);
     // As it was left: folded, with the tab's button and its places.
     expect(bar()).toMatchObject({ current: "chat", leave: null, folded: true });

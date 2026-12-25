@@ -27,6 +27,7 @@ import {
   Option,
   Round,
   Search,
+  type SearchUse,
 } from "./bar-middle";
 import { BAR_EDGE, useMove } from "./bar-move";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
@@ -69,21 +70,21 @@ export type BarLeave = {
 };
 
 type BarProps<Key extends string> = {
-  /** The line that opens the bar. */
-  line: BarLine;
+  /** The line that opens the bar. Without one, Back stands there in words. */
+  line: BarLine | null;
   main: BarMain | null;
-  places: readonly BarPlace<Key>[];
+  places?: readonly BarPlace<Key>[];
   /** The place the screen in front is. */
-  current: Key | null;
-  onPlace: (key: Key) => void;
+  current?: Key | null;
+  onPlace?: (key: Key) => void;
   /** A finger has landed on a place (`Row`'s `onPressIn`). */
   onPlacePressIn?: (key: Key) => void;
   /**
    * One row: the place someone is in, the line, and the button as its symbol.
    * A list being read down folds it, and anything the other way opens it.
    */
-  folded: boolean;
-  onUnfold: () => void;
+  folded?: boolean;
+  onUnfold?: () => void;
   /** An opened page is in front: one row, with this first and no places. */
   leave?: BarLeave | null;
   /** In the line's place, the first of these a page has. */
@@ -121,11 +122,11 @@ type BarProps<Key extends string> = {
 export function Bar<Key extends string>({
   line,
   main,
-  places,
-  current,
+  places = [],
+  current = null,
   onPlace,
   onPlacePressIn,
-  folded,
+  folded = false,
   onUnfold,
   leave = null,
   holds,
@@ -147,18 +148,28 @@ export function Bar<Key extends string>({
         ? "fact"
         : options.length > 0
           ? "options"
-          : leave?.kind === "cancel"
-            ? "cancel"
+          : leave && (leave.kind === "cancel" || line === null)
+            ? "leave"
             : "line";
-  // The worded Cancel stands where the line does, so nothing leads it.
-  const led = one && middle !== "cancel";
+  // The way out in words stands where the line does, so nothing leads it.
+  const led = one && middle !== "leave";
   const row = useMove(one ? 1 : 0);
   const leads = useMove(led ? 1 : 0);
-  const short = useMove(folded && !page ? 1 : 0);
   const gone = useMove(away ? 1 : 0);
   const lift = useKeyboardLift(page && !away);
   const [width, setWidth] = useState(0);
-  const [searching, setSearching] = useState(false);
+  const [use, setUse] = useState<SearchUse>(null);
+  const [factNeeds, setFactNeeds] = useState(0);
+  // While someone types a search it has the bar. What it found may still be
+  // what the button is for (Copy emails), so then its symbol is back.
+  const hidden = use === "typing" || (use === "held" && !main?.symbol);
+  const taken = led ? 2 : 1;
+  const beside =
+    width -
+    BAR_EDGE * 2 -
+    factNeeds -
+    (options.length + taken) * BAR_EDGE -
+    (options.length + taken - 1) * size.barControl;
   const here = places.find((place) => place.key === current);
 
   const dock = useAnimatedStyle(() => ({
@@ -242,10 +253,8 @@ export function Bar<Key extends string>({
             {middle === "holds" ? (
               holds
             ) : search ? (
-              <Search search={search} away={away} onBusy={setSearching} />
-            ) : middle === "line" ? (
-              <Line line={line} />
-            ) : middle === "cancel" && leave ? (
+              <Search search={search} away={away} onUse={setUse} />
+            ) : middle === "leave" && leave ? (
               <Option
                 option={{
                   label: leave.label,
@@ -253,9 +262,11 @@ export function Bar<Key extends string>({
                   onPress: leave.onPress,
                 }}
               />
+            ) : middle === "line" ? (
+              line && <Line line={line} />
             ) : (
               <>
-                {fact ? <Fact fact={fact} /> : null}
+                {fact ? <Fact fact={fact} onNeeds={setFactNeeds} /> : null}
                 {options.map((option) => (
                   <Option
                     key={option.track ?? option.label}
@@ -267,9 +278,10 @@ export function Bar<Key extends string>({
             )}
           </Animated.View>
           <MainButton
-            main={searching ? null : main}
-            fold={short}
+            main={hidden ? null : main}
+            fold={(folded && !page) || use === "held"}
             most={width * MAIN_SHARE}
+            room={middle === "fact" && width > 0 ? beside : undefined}
           />
         </Animated.View>
         <Animated.View
@@ -297,7 +309,7 @@ export function Bar<Key extends string>({
                 }
                 accessibilityState={{ selected: on }}
                 {...pressTag(`${place.key} tab`)}
-                onPress={() => onPlace(place.key)}
+                onPress={() => onPlace?.(place.key)}
                 onPressIn={() => onPlacePressIn?.(place.key)}
                 style={({ pressed }) => [
                   styles.place,

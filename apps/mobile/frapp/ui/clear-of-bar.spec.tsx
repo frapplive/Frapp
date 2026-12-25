@@ -36,7 +36,7 @@ const SCROLLED = 120;
 
 describe("a field someone is typing in, over the bar", () => {
   let tree: ReactTestRenderer | undefined;
-  let onFocus: (() => void) | undefined;
+  let keeps: ReturnType<typeof useClearOfBar>;
   const content = {} as View;
   const scrollTo = vi.fn<(to: { y: number; animated: boolean }) => void>();
   const shows = new Set<() => void>();
@@ -76,13 +76,12 @@ describe("a field someone is typing in, over the bar", () => {
     } satisfies Field;
   };
   function Page({ on }: { on: boolean }) {
-    const moved = useClearOfBar(
+    keeps = useClearOfBar(
       useRef({ scrollTo } as unknown as ScrollView),
       useRef<View>(content),
       useRef({ y: SCROLLED, viewport: 700, content: 2000 }),
       on,
     );
-    onFocus = moved;
     return null;
   }
   const page = (on = true) =>
@@ -113,7 +112,7 @@ describe("a field someone is typing in, over the bar", () => {
     typeIn(200);
     keyboardShows();
     typeIn(500);
-    act(() => onFocus!());
+    act(() => keeps!.moved());
     // The phone's own scroll to it comes to rest first.
     expect(scrollTo).not.toHaveBeenCalled();
     act(() => void vi.advanceTimersByTime(timing.sheetSettle));
@@ -124,7 +123,8 @@ describe("a field someone is typing in, over the bar", () => {
     vi.mocked(Keyboard.isVisible).mockReturnValue(false);
     page();
     typeIn(500);
-    act(() => onFocus!());
+    act(() => keeps!.moved());
+    act(() => keeps!.grew(20));
     act(() => void vi.advanceTimersByTime(timing.sheetSettle));
     expect(scrollTo).not.toHaveBeenCalled();
   });
@@ -146,9 +146,24 @@ describe("a field someone is typing in, over the bar", () => {
     expect(100 - moved).toBeGreaterThanOrEqual(0);
   });
 
+  it("goes up a line with each line typed at its foot, so the line stays put", () => {
+    page();
+    typeIn(480);
+    act(() => keeps!.grew(20));
+    // Only as far as it grew, though more of it is under the bar.
+    expect(scrollTo.mock.calls).toEqual([
+      [{ y: SCROLLED + 20, animated: true }],
+    ]);
+    scrollTo.mockClear();
+    typeIn(200);
+    act(() => keeps!.grew(20));
+    act(() => keeps!.grew(-20));
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it("is not watched on a tab, whose bar the keyboard covers", () => {
     page(false);
-    expect(onFocus).toBeUndefined();
+    expect(keeps).toBeUndefined();
     typeIn(500);
     keyboardShows();
     expect(scrollTo).not.toHaveBeenCalled();

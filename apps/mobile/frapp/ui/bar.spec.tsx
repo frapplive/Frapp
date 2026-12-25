@@ -588,6 +588,22 @@ describe("the bar on an opened page", () => {
         {...props}
       />,
     );
+  /** How wide the button stands, its words measured at 120. */
+  const mainWidth = (label: string) => {
+    const measured = tree!.root.findAll(
+      (node) =>
+        node.type === (Text as unknown) &&
+        !!node.props.onLayout &&
+        node.props.children === label,
+    )[0]!;
+    act(() =>
+      measured.props.onLayout({ nativeEvent: { layout: { width: 120 } } }),
+    );
+    let node = pressable(label).parent;
+    while (node && !(flat(node.props.style ?? {}).overflow === "hidden"))
+      node = node.parent;
+    return flat(node!.props.style).width;
+  };
   const worded = (label: string) =>
     pressable(label)
       .findAllByType(Text)
@@ -680,6 +696,47 @@ describe("the bar on an opened page", () => {
     expect(sendBack).toHaveBeenCalledTimes(1);
   });
 
+  it("gives the button's words up before a fact's, down to its symbol", async () => {
+    const attend = {
+      label: "Take attendance",
+      symbol: "checkIn",
+      onPress: save,
+    } as const;
+    await page({ fact: { title: "38 of 50 here" }, main: attend });
+    const lay = (width: number) =>
+      act(() =>
+        tree!.root
+          .findAll(
+            (node) =>
+              typeof node.type === "string" && node.props.testID === "bar",
+          )[0]!
+          .props.onLayout({ nativeEvent: { layout: { width } } }),
+      );
+    const [needs] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        !!node.props.onLayout &&
+        node
+          .findAllByType(Text)
+          .some((each) => each.props.children === "38 of 50 here") &&
+        node.props.testID !== "bar",
+    );
+    act(() =>
+      needs!.props.onLayout({ nativeEvent: { layout: { width: 100 } } }),
+    );
+    lay(420);
+    expect(mainWidth("Take attendance")).toBeGreaterThan(120);
+    lay(292);
+    expect(mainWidth("Take attendance")).toBe(size.barControl);
+  });
+
+  it("words Back where there is nothing to ask or find", async () => {
+    await page({ line: null });
+    expect(worded(LEAVE.label)).toBe(true);
+    act(() => pressable(LEAVE.label).props.onPress());
+    expect(leaving).toHaveBeenCalledTimes(1);
+  });
+
   it("says why a choice can't be made yet, and does nothing", async () => {
     await page({ options: [{ ...SEND_BACK, unmet: "You're offline." }] });
     const choice = pressable("Send back");
@@ -769,10 +826,16 @@ describe("the bar on an opened page", () => {
       expect(pressables(CONTROL_WORDS.clearSearch)).toEqual([]);
     });
 
-    it("keeps the button away while it holds words, the keyboard down", async () => {
+    it("has the button's symbol beside the words it holds, the keyboard down", async () => {
+      const copy = { ...SAVE, label: "Copy emails", symbol: "copy" } as const;
+      await page({ search: search("ban"), main: copy });
+      expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(1);
+      expect(mainWidth("Copy emails")).toBe(size.barControl);
+      act(() => pressable("Copy emails").props.onPress());
+      expect(save).toHaveBeenCalledTimes(1);
+      // One with no symbol to fold to waits until they are gone.
       await page({ search: search("ban"), main: SAVE });
       expect(pressables("Save")).toEqual([]);
-      expect(pressables(CONTROL_WORDS.clearSearch)).toHaveLength(1);
     });
 
     it("is emptied by Android's back first, which then leaves the page", async () => {
@@ -916,6 +979,50 @@ describe("what a page asks of the bar", () => {
     await host(opened());
     act(() => pressable(CONTROL_WORDS.back).props.onPress());
     expect(vi.mocked(useRouter)().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a double tap as one, though another page is under the thumb by then", async () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    vi.useFakeTimers();
+    try {
+      await host([opened(), opened({ onBack: first }, "over")]);
+      act(() => pressable(CONTROL_WORDS.back).props.onPress());
+      await host([opened({ onBack: second })]);
+      act(() => pressable(CONTROL_WORDS.back).props.onPress());
+      expect(first).toHaveBeenCalledTimes(1);
+      expect(second).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(500);
+      act(() => pressable(CONTROL_WORDS.back).props.onPress());
+      expect(second).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks a page with work on it before Back takes it away", async () => {
+    const guard = vi.fn<(leave: () => void) => void>();
+    await host(opened({ guard }));
+    act(() => pressable(CONTROL_WORDS.back).props.onPress());
+    const { back } = vi.mocked(useRouter)();
+    expect(back).not.toHaveBeenCalled();
+    guard.mock.calls[0]![0]();
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives Back to a tab's own screen that asks for it", async () => {
+    const onBack = vi.fn();
+    const inTab = (bar: BarAsks) => (
+      <BarPlaceContext value="profile">
+        <BarTeller bar={bar} />
+      </BarPlaceContext>
+    );
+    await host(inTab({}));
+    expect(pressables("Back to Profile")).toEqual([]);
+    expect(box("bar").height).toBe(BAR_TALL);
+    await host(inTab({ onBack, backTo: "Profile" }));
+    act(() => pressable("Back to Profile").props.onPress());
+    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(box("bar").height).toBe(size.barRow);
   });
 
   it("says where Back goes when the page knows", async () => {

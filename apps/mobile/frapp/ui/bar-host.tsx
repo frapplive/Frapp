@@ -16,7 +16,7 @@ import { NavigationContext } from "expo-router/react-navigation";
 import { useMainActionTaken } from "@repo/hooks/main-action";
 import { backLabel, CONTROL_WORDS } from "@repo/validation";
 import type { BarLeave } from "./bar";
-import type { BarAsks } from "./bar-asks";
+import { type BarAsks, leavesItself } from "./bar-asks";
 import { BarInPlace } from "./bar-in-place";
 import type { BarMain } from "./bar-main";
 import type { BarFact, BarOption, BarSearch } from "./bar-middle";
@@ -28,6 +28,8 @@ type BarSays = {
   place: string | null;
   /** Goes to another tab, by the navigator that holds them. */
   toPlace: (key: string) => void;
+  /** Runs what takes this page away, once it has no work to lose. */
+  guard: (leave: () => void) => void;
   leave: BarLeave | null;
   main: BarMain | null;
   search: BarSearch | null;
@@ -79,6 +81,24 @@ const FOLD_AFTER = 32;
 /** How far back up before it opens again. */
 const UNFOLD_AFTER = 16;
 
+/** About how long one page takes to give way to the next (ms). */
+const PAGE_MOVES = 400;
+
+/**
+ * One press at a time: Back and the button stay under the thumb while the
+ * page changes, so the second tap of a double would be the next page's.
+ */
+function oneAtATime() {
+  let last = -Infinity;
+  return <Args extends unknown[]>(press: (...args: Args) => void) =>
+    (...args: Args) => {
+      const now = Date.now();
+      if (now - last < PAGE_MOVES) return;
+      last = now;
+      press(...args);
+    };
+}
+
 /**
  * Holds the phone's one bar over every screen (#9140), so it stays where it
  * is while the screens change under it: each screen says what it needs of
@@ -98,16 +118,24 @@ export function BarHost({
   const [folded, setFolded] = useState(false);
   const run = useRef(0);
   const [held] = useState(heldStore);
+  const [once] = useState(oneAtATime);
   const host = useMemo<Host>(
     () => ({
       held,
-      say: (id, says) =>
+      say: (id, says) => {
+        const { leave, main } = says;
+        const heard = {
+          ...says,
+          leave: leave && { ...leave, onPress: once(leave.onPress) },
+          main: main && { ...main, onPress: once(main.onPress) },
+        };
         setAsking((before) => {
           const next = new Map(before);
           next.delete(id);
-          next.set(id, says);
+          next.set(id, heard);
           return next;
-        }),
+        });
+      },
       leave: (id) =>
         setAsking((before) => {
           if (!before.has(id)) return before;
@@ -123,7 +151,7 @@ export function BarHost({
         else if (run.current > FOLD_AFTER) setFolded(true);
       },
     }),
-    [held],
+    [held, once],
   );
   const front = [...asking].at(-1) ?? null;
   const [last, setLast] = useState(front);
@@ -134,10 +162,12 @@ export function BarHost({
   if (front && front[1] !== last?.[1]) {
     setLast(front);
     const [, says] = front;
-    if (says.place !== null && says.place !== tab?.place) {
+    if (says.place !== null) {
+      // The newest, even for the same tab: the tabs may be other ones, after
+      // someone changes chapter.
       setTab(says);
       // Another place opens with its places showing.
-      setFolded(false);
+      if (says.place !== tab?.place) setFolded(false);
     }
   }
   const shown = front ?? last;
@@ -218,13 +248,16 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
   const id = useId();
   const says = place !== null && inFront;
   const asks: BarAsks = taken ? { ...bar, main: null } : bar;
-  const leaving = asks.onCancel ?? asks.onBack ?? (() => router.back());
+  const guard = asks.guard ?? ((leave: () => void) => leave());
+  const leaving =
+    asks.onCancel ?? (() => guard(asks.onBack ?? (() => router.back())));
+  const leaves = place === OPENED || leavesItself(asks);
 
   // The presses go through a ref, so a screen that hands new functions each
   // render doesn't tell the bar anything new.
-  const now = useRef({ asks, leaving });
+  const now = useRef({ asks, guard, leaving });
   useEffect(() => {
-    now.current = { asks, leaving };
+    now.current = { asks, guard, leaving };
   });
   const words = wordsOf(asks);
   const cancels = asks.onCancel !== undefined;
@@ -241,13 +274,13 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
     host.say(id, {
       place: typeof place === "string" ? place : null,
       toPlace: (key) => navigation?.navigate(key as never),
-      leave:
-        place === OPENED
-          ? {
-              ...wayOut(cancels, backTo),
-              onPress: () => now.current.leaving(),
-            }
-          : null,
+      guard: (leave) => now.current.guard(leave),
+      leave: leaves
+        ? {
+            ...wayOut(cancels, backTo),
+            onPress: () => now.current.leaving(),
+          }
+        : null,
       main: main
         ? {
             ...main,
@@ -268,7 +301,7 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
       })),
       holds,
     });
-  }, [host, says, place, id, words, cancels, navigation]);
+  }, [host, says, place, id, words, leaves, cancels, navigation]);
   useEffect(() => {
     if (!host || !says) return;
     return () => host.leave(id);
@@ -283,12 +316,9 @@ export function BarTeller({ bar }: { bar: BarAsks }) {
     <BarInPlace
       asks={asks}
       leave={
-        typeof place === "string"
-          ? null
-          : {
-              ...wayOut(cancels, asks.backTo),
-              onPress: leaving,
-            }
+        leaves || place === null
+          ? { ...wayOut(cancels, asks.backTo), onPress: leaving }
+          : null
       }
     />
   );

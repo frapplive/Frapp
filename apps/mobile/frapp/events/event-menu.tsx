@@ -59,7 +59,7 @@ export function useEventMenu({
       useMyPermissions().data?.permissions as readonly string[] | undefined,
       useViewerUserId(),
     ),
-    held: usePaidWriteHold().hold !== null,
+    hold: usePaidWriteHold().hold,
     remove: useDeleteEvent(),
     tell: tellAs("event-menu: line"),
     onDeleted,

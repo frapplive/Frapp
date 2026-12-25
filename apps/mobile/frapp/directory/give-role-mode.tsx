@@ -26,6 +26,11 @@ export function useGiveRoleMode(dir: Directory) {
   });
   return {
     ...mode,
+    /** Everyone is there to choose from, not only what a search had found. */
+    enter: () => {
+      dir.search.setQuery("");
+      mode.enter();
+    },
     checkbox: (row: DirectoryRow): ReactNode => (
       <Checkbox
         track="give-role-mode: choose"

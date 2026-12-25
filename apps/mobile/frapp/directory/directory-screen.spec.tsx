@@ -645,6 +645,15 @@ describe("giving a role to several on the phone", () => {
     );
   });
 
+  it("starts from everyone, not from what a search had found", async () => {
+    const setQuery = vi.fn();
+    const dir = state.dir as ReturnType<typeof directory>;
+    state.dir = { ...dir, search: { ...dir.search, setQuery } };
+    await draw();
+    await press(WORDS.giveRoleToSeveral);
+    expect(setQuery.mock.calls).toEqual([[""]]);
+  });
+
   it("shows a refusal's reason, and already held", async () => {
     await draw();
     await press(WORDS.giveRoleToSeveral);

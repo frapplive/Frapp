@@ -1052,6 +1052,14 @@ describe("an event's screen on the phone", () => {
       }),
   );
 
+  it("draws no Edit where the chapter is chat only, whoever made the event", () =>
+    asOfficer(async () => {
+      state.page = ready({ canEdit: false, phase: "past" });
+      await draw();
+      expect(menuRows()).not.toContain(EVENT_MENU_WORDS.edit);
+      expect(bar().main ?? null).toBeNull();
+    }));
+
   it("moves Edit to the menu while Start now has the bar", () =>
     asOfficer(async () => {
       state.page = ready({

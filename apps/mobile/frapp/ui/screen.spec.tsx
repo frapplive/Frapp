@@ -12,6 +12,11 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 
+const INSETS = vi.hoisted(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => INSETS,
+}));
+
 import { StyleSheet, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
@@ -287,5 +292,40 @@ describe("Screen's foot", () => {
     const { flexGrow, paddingBottom } = foot(true);
     expect(flexGrow).toBe(1);
     expect(paddingBottom).toBe(under(size.barRow));
+  });
+
+  it("is an opened page's on a tab's own screen that has a way back", () => {
+    act(() => {
+      tree = create(
+        <BarPlaceContext value="profile">
+          <Screen bar={{ onBack: vi.fn() }}>{null}</Screen>
+        </BarPlaceContext>,
+      );
+    });
+    const { paddingBottom } = StyleSheet.flatten(
+      list().contentContainerStyle as ViewStyle[],
+    ) as ViewStyle;
+    expect(paddingBottom).toBe(under(size.barRow));
+  });
+});
+
+describe("a screen with no header", () => {
+  afterEach(() => {
+    INSETS.top = 0;
+  });
+
+  it("still starts its content under the clock", () => {
+    INSETS.top = 59;
+    act(() => {
+      tree = create(<Screen>{null}</Screen>);
+    });
+    const [head] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        node.props.pointerEvents === "box-none",
+    );
+    expect(StyleSheet.flatten(head!.props.style as ViewStyle)).toMatchObject({
+      paddingTop: INSETS.top,
+    });
   });
 });

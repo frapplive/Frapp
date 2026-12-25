@@ -81,6 +81,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
                 label: POSTING_PAGE_WORDS.edit,
                 icon: "edit" as const,
                 disabled: hold.hold !== null,
+                detail: hold.hold ?? undefined,
                 onSelect: edit(ready.posting.id).onPress,
               },
             ]

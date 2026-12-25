@@ -40,13 +40,16 @@ export type BarMain = {
  */
 export function MainButton({
   main,
-  fold,
+  fold: folds,
   most,
+  room = Infinity,
 }: {
   main: BarMain | null;
-  fold: SharedValue<number>;
+  fold: boolean;
   /** The widest it gets. */
   most: number;
+  /** What a fact beside it leaves: it gives way before the fact is cut. */
+  room?: number;
 }) {
   const [words, setWords] = useState<{ of: string; width: number } | null>(
     null,
@@ -57,6 +60,9 @@ export function MainButton({
   const natural = measured
     ? Math.min(lead + words.width + tail, most > 0 ? most : Infinity)
     : null;
+  const fold = useMove(
+    folds || (main?.symbol && natural !== null && natural > room) ? 1 : 0,
+  );
   // Until its words are measured it is as wide as the last one was, and the
   // first is as wide as its words lay out: a button never grows from nothing.
   const [last, setLast] = useState(0);

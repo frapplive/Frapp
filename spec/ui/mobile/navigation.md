@@ -8,7 +8,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## The bar and its four tabs
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
-- The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it and a pushed screen can send it away. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
+- The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
 - There is no Home tab: chat is home. This is a locked decision; do not reintroduce one.
 
 ## Quick actions
@@ -31,6 +31,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.
 - The one exception is steps inside one route before the app (sign-in's email and code, finding, starting or joining a chapter): the iOS swipe can't step back through them, while the drawn back and Android's back can. Each path is one route because the house behind it is one drawing that never reloads between steps.
+- An opened page's way back is the bar's Back or Cancel, which every `Screen` has without asking (`lib/every-screen-has-a-way-back.spec.ts` fails a route without one).
 - Every drawn way back does what the gesture does, because a drawn control that went somewhere else would be two answers to one question.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
 - Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.
