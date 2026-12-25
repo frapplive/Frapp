@@ -11,16 +11,16 @@ vi.mock("@/lib/ai/availability", () => ({
 import { useMayAsk } from "./ask-access";
 
 let tree: ReactTestRenderer | null = null;
-let seen: AskAccess | null = null;
+const seen: { access?: AskAccess } = {};
 function Probe() {
-  seen = useMayAsk();
+  Object.assign(seen, { access: useMayAsk() });
   return null;
 }
 const draw = () => {
   act(() => {
     tree = create(<Probe />);
   });
-  return seen;
+  return seen.access;
 };
 
 /** Who has Frapp Intelligence on the phone, for every way into it (#7366). */
@@ -51,8 +51,8 @@ describe("useMayAsk", () => {
         returnTo: "/settings-page?page=roles",
       }),
     );
-    expect(seen).toBe("no");
+    expect(seen.access).toBe("no");
     act(() => rolePreviewStore.stop());
-    expect(seen).toBe("yes");
+    expect(seen.access).toBe("yes");
   });
 });
