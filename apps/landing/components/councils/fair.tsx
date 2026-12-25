@@ -24,7 +24,9 @@ export function Fair({ startUrl }: { startUrl: string }) {
           <p className={`${words.say} ${styles.say}`}>
             Students sign up once, and each chapter gets the ones who picked it.
           </p>
-          <div className={`${buttons.pair} ${styles.buttons}`}>
+          <div
+            className={`${buttons.pair} ${buttons.stacked} ${styles.buttons}`}
+          >
             <StartLink starts="council" href={startUrl} surface="hero" />
             <ShareButton surface="hero" to="council" path={ROUTES.councils} />
           </div>

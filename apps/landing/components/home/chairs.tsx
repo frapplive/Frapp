@@ -1,11 +1,14 @@
-import styles from "./chairs.module.css";
+import type { Initials } from "../building/chapter";
 import { tintFor, YOU } from "../building/people";
+import styles from "./chairs.module.css";
 
-const CHAPTER =
-  "CH MK SW TV DO NL LA AC JP BP EM KT RS HG PL WC FN YD PR GM OB XC QT ZR AB".split(
-    " ",
-  );
-/** The two people who were excused. */
+/** Everybody who came, from the front left. */
+// prettier-ignore
+const HERE: readonly Initials[] = [
+  "CH", "MK", "SW", "TV", "DO", "NL", "LA", "AC", "JP", "BP", "EM", "KT",
+  "RS", "HG", "PL", "WC", "FN", "YD", "PR", "GM", "OB", "XC", "QT",
+];
+/** The seats of the two who were excused. */
 const EMPTY_SEATS = [5, 21];
 
 type Row = { seats: number; y: number; apart: number; scale: number };
@@ -32,7 +35,7 @@ function Rows({
       scale: row.scale,
     })),
   );
-  const others = [...CHAPTER];
+  const others = [...HERE];
   return (
     <svg
       className={className}

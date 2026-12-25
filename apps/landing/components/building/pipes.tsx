@@ -3,6 +3,21 @@ import rooms from "./room.module.css";
 export type Point = readonly [x: number, y: number];
 export type Pipe = { path: string; ends: readonly Point[] };
 
+/** Across from one end, up or down at `turn`, and across to the other end. */
+export function stepped(
+  [fromX, fromY]: Point,
+  turn: number,
+  [toX, toY]: Point,
+  corner = 14,
+): string {
+  const down = Math.sign(toY - fromY);
+  const bend = Math.min(corner, Math.abs(toY - fromY) / 2);
+  if (bend < 1) return `M${fromX} ${fromY}H${toX}`;
+  const before = turn - Math.sign(turn - fromX) * bend;
+  const after = turn + Math.sign(toX - turn) * bend;
+  return `M${fromX} ${fromY}H${before}Q${turn} ${fromY} ${turn} ${fromY + down * bend}V${toY - down * bend}Q${turn} ${toY} ${after} ${toY}H${toX}`;
+}
+
 /** Gold pipes over a room, each drawing itself once the room is lit. */
 export function PipeDrawing({
   pipes,

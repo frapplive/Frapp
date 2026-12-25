@@ -46,7 +46,8 @@ export function PhoneFrame({
   className,
   children,
 }: {
-  time: string;
+  /** In the status bar, which a lock screen with a clock of its own leaves out. */
+  time?: string;
   /** What the screen shows, for somebody who can't see it. */
   label: string;
   className?: string;
@@ -59,9 +60,13 @@ export function PhoneFrame({
       aria-label={label}
     >
       <div className={styles.screen}>
-        <span className={styles.time}>{time}</span>
         <span className={styles.island} />
-        <StatusIcons />
+        {time ? (
+          <>
+            <span className={styles.time}>{time}</span>
+            <StatusIcons />
+          </>
+        ) : null}
         {children}
       </div>
     </div>
@@ -74,12 +79,15 @@ export function PhonePicture({
   picture,
   label,
   className,
+  preload = false,
   "data-pipe": pipe,
 }: {
   time: string;
   picture: StaticImageData;
   label: string;
   className?: string;
+  /** For a phone on the first screen of a page. */
+  preload?: boolean;
   "data-pipe"?: string;
 }) {
   return (
@@ -89,6 +97,7 @@ export function PhonePicture({
         src={picture}
         alt=""
         unoptimized
+        preload={preload}
         data-pipe={pipe}
       />
     </PhoneFrame>

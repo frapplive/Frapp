@@ -1,0 +1,35 @@
+/* Every size here is one of the phone's own points (`phone-frame.module.css`). */
+
+.top {
+  width: 100%;
+  margin-top: calc(54 * var(--pt));
+}
+/* From 40 points up the name's picture, which is empty there: room for the messages when you type. */
+.messages {
+  position: relative;
+  height: calc(674 * var(--pt));
+  margin-top: calc(-40 * var(--pt));
+  overflow: hidden;
+}
+.messages img {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+}
+/* The box is 90 tall with your words in it, and 50 without. */
+.messages[data-typing] img {
+  translate: 0 calc(-40 * var(--pt));
+}
+
+/* What hasn't come in yet is under the message box, and --most-below is the most that can be. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .messages img {
+    transform: translateY(
+      calc(min(var(--below), var(--most-below, 674)) * var(--pt))
+    );
+    transition:
+      transform 0.55s cubic-bezier(0.22, 0.8, 0.26, 1),
+      translate 0.3s cubic-bezier(0.22, 0.8, 0.26, 1);
+  }
+}

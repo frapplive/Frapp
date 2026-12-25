@@ -1,0 +1,214 @@
+.cloakroom {
+  --paint: #2f6f58;
+  --floor: #17332d;
+  --floor-height: 74px;
+  --lamp: radial-gradient(
+    56% 60% at 40% 44%,
+    rgba(150, 226, 170, 0.34),
+    transparent
+  );
+  --room-foot: 30px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: clamp(36px, 5.5vw, 84px);
+}
+.phone {
+  --phone-height: 668px;
+}
+.wall {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+
+/* A wooden rail for each row of hooks, with a name over every hook. */
+.hooks {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  row-gap: 44px;
+  margin-top: clamp(40px, 4.4vw, 60px);
+}
+.hooks li {
+  position: relative;
+  height: 146px;
+  text-align: center;
+}
+.hooks li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 29px;
+  background: linear-gradient(#e0b27f, #c08a58);
+}
+.hooks li::after {
+  content: "";
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  width: 6px;
+  height: 14px;
+  margin-left: -3px;
+  border-radius: 0 0 4px 4px;
+  background: #e9dfcf;
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3);
+}
+.hooks span {
+  position: relative;
+  display: block;
+  color: #2a1609;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+.hooks em {
+  position: absolute;
+  top: 43px;
+  right: -6px;
+  left: -6px;
+  /* Over the sleeve of the jacket beside it, where the hooks are close together. */
+  z-index: 3;
+  color: #e6f3ea;
+  font-weight: 500;
+  font-size: 13.5px;
+  font-style: normal;
+}
+.hooks svg {
+  position: absolute;
+  top: 32px;
+  left: 50%;
+  z-index: 1;
+  width: min(68px, 112%);
+  max-width: none;
+  height: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.24));
+}
+.hooks b {
+  position: absolute;
+  top: 82px;
+  right: 0;
+  left: 0;
+  z-index: 2;
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.hooks :is(svg, b) {
+  opacity: 0;
+}
+.hooks[data-here] :is(svg, b) {
+  opacity: 1;
+}
+
+/* The bench under them. */
+.bench {
+  height: 62px;
+  margin-top: auto;
+  border-radius: 5px 5px 0 0;
+  background:
+    linear-gradient(#d39a6b 0 8px, #a4693f 8px 24px, transparent 24px),
+    linear-gradient(
+      90deg,
+      transparent 4%,
+      #7a4a2c 0 6%,
+      transparent 0 94%,
+      #7a4a2c 0 96%,
+      transparent 0
+    );
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hooks :is(svg, b) {
+    translate: 0 -9px;
+    transition:
+      opacity 0.22s,
+      translate 0.22s;
+    transition-delay: calc(var(--turn) * 35ms);
+  }
+  .hooks[data-here] :is(svg, b) {
+    translate: none;
+  }
+}
+
+@media (min-width: 1240px) {
+  .hooks li:nth-child(13n + 1)::before {
+    border-radius: 4px 0 0 4px;
+  }
+  .hooks li:nth-child(13n)::before {
+    border-radius: 0 4px 4px 0;
+  }
+}
+@media (min-width: 900px) and (max-width: 1239px) {
+  .phone {
+    --phone-height: 600px;
+  }
+  .hooks {
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    row-gap: 16px;
+    padding-bottom: 32px;
+  }
+  .hooks li {
+    height: 130px;
+  }
+}
+/* On a phone, the phone comes between the words and the hooks. */
+@media (max-width: 899px) {
+  .cloakroom {
+    --floor-height: 0px;
+    --room-foot: 44px;
+  }
+  .columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .wall {
+    display: contents;
+  }
+  .phone {
+    --phone-height: 620px;
+    order: 1;
+    align-self: center;
+    margin-top: 32px;
+  }
+  .hooks {
+    order: 2;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    row-gap: 14px;
+    margin-top: 44px;
+  }
+  .hooks li {
+    height: 118px;
+  }
+  .hooks svg {
+    width: 56px;
+  }
+  .hooks span {
+    font-size: 13px;
+  }
+  .hooks b {
+    top: 72px;
+    font-size: 13px;
+  }
+  .hooks em {
+    font-size: 13px;
+    letter-spacing: -0.02em;
+  }
+  .bench {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .phone {
+    --phone-height: 540px;
+  }
+  .hooks span {
+    letter-spacing: -0.04em;
+  }
+}

@@ -1,8 +1,5 @@
 import { AskScene } from "../scenes/ask-scene";
-import { ChannelsPanelScene, ChannelsScene } from "../scenes/chat-scene";
 import { DocumentsScene } from "../scenes/documents-scene";
-import { EventsScene } from "../scenes/events-scene";
-import { MinutesSceneNarrow, MinutesScenePanel } from "../scenes/minutes-scene";
 import { TasksScene } from "../scenes/tasks-scene";
 import { Crest } from "../site/crest";
 import { PageLink } from "../site/recorded-link";
@@ -19,22 +16,10 @@ type Glow = { size: number; color: string; opacity: number } & Partial<
 
 /** The light behind each scene, as the canvas placed it on the 1280 panel. */
 const GLOWS: Record<FeatureKey, Glow[]> = {
-  chat: [
-    { size: 760, left: -200, top: -340, color: "#4b3b86", opacity: 0.9 },
-    { size: 520, right: -140, bottom: -280, color: "#6a4fc2", opacity: 0.45 },
-  ],
-  events: [
-    { size: 700, left: -220, top: -320, color: "#4b3b86", opacity: 0.8 },
-    { size: 620, right: -200, bottom: -340, color: "#23636e", opacity: 0.8 },
-  ],
   tasks: [
     { size: 640, left: 320, top: -380, color: "#4b3b86", opacity: 0.8 },
     { size: 560, right: -220, bottom: -300, color: "#23636e", opacity: 0.7 },
     { size: 480, left: -200, bottom: -280, color: "#8f4e3d", opacity: 0.5 },
-  ],
-  minutes: [
-    { size: 680, right: -200, top: -320, color: "#4b3b86", opacity: 0.75 },
-    { size: 560, left: -160, bottom: -320, color: "#8f4e3d", opacity: 0.45 },
   ],
   documents: [
     { size: 700, left: -240, bottom: -380, color: "#23636e", opacity: 0.75 },
@@ -70,14 +55,8 @@ function Glows({ feature, scale }: { feature: FeatureKey; scale: number }) {
 
 function WideScene({ feature }: { feature: FeatureKey }) {
   switch (feature) {
-    case "chat":
-      return <ChannelsPanelScene />;
-    case "events":
-      return <EventsScene />;
     case "tasks":
       return <TasksScene tall />;
-    case "minutes":
-      return <MinutesScenePanel />;
     case "documents":
       return <DocumentsScene />;
     case "ask":
@@ -87,14 +66,8 @@ function WideScene({ feature }: { feature: FeatureKey }) {
 
 function NarrowScene({ feature }: { feature: FeatureKey }) {
   switch (feature) {
-    case "chat":
-      return <ChannelsScene />;
-    case "events":
-      return <EventsScene narrow />;
     case "tasks":
       return <TasksScene narrow />;
-    case "minutes":
-      return <MinutesSceneNarrow />;
     case "documents":
       return <DocumentsScene narrow />;
     case "ask":
