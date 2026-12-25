@@ -5,14 +5,13 @@ import type {
 import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { minutesArrivalRoute } from "../resources/open-file";
 import {
-  CALENDAR_TASKS_PATH,
   CARD_CHANNEL_PATH,
   PLACE_PATHS,
   SCHOOL_AND_COUNCIL_PATH,
   SHELL_PATHS,
   TABS,
   bidVotePath,
-  calendarPostingPath,
+  tasksPostingPath,
   channelPath,
   directoryPath,
   eventPath,
@@ -74,7 +73,7 @@ export function notificationPath(
     case "task":
       return taskPath(opens.taskId);
     case "posting":
-      return calendarPostingPath(opens.postingId);
+      return tasksPostingPath(opens.postingId);
     case "minutes":
       // Read first, so they land where `minutesOpening` places them (#7811).
       // Web opens minutes that name no event too.
@@ -82,7 +81,7 @@ export function notificationPath(
         ? minutesArrivalRoute(opens.meetingId)
         : PLACE_PATH.calendar;
     case "tasks":
-      return CALENDAR_TASKS_PATH;
+      return SHELL_PATHS.tasks;
     case "member":
       return memberPath(opens.userId);
     case "invited":
@@ -133,12 +132,12 @@ export function screensOf(opens: NotificationDestination): readonly string[] {
     case "task":
       return ["task"];
     case "posting":
-      return ["calendar/posting", "posting"];
+      return ["tasks/posting", "posting"];
     case "minutes":
       // Their event's screen, their own, or a draft's editor.
       return ["event", "meeting", "minutes"];
     case "tasks":
-      return ["calendar/view"];
+      return ["tasks"];
     case "member":
       return ["directory/member"];
     case "invited":

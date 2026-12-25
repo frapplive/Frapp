@@ -17,10 +17,11 @@ import { COUNCIL_NOTICE_SCREENS } from "@repo/validation";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "@/frapp/shell/places";
 
 const SCREENS_BY_PATHNAME: Record<string, readonly string[]> = {
-  // Calendar shows the chapter's events and, on its Tasks view (the same
-  // route), the tasks waiting on the member, the suggested ones (#7460) and
-  // where the weekly recap push (#4985) lands, as Activity did before it.
-  [PLACE_PATHS.calendar]: ["events", "tasks", "activity", "ai_suggestions"],
+  // Calendar shows the chapter's events and, on their days, its tasks.
+  [PLACE_PATHS.calendar]: ["events", "tasks"],
+  // Tasks also lists the suggested ones (#7460), and is where the weekly
+  // recap push (#4985) lands.
+  [SHELL_PATHS.tasks]: ["tasks", "activity", "ai_suggestions"],
   [SHELL_PATHS.event]: ["events"],
   [SHELL_PATHS.task]: ["tasks"],
   // Points and service hours are the Profile tab's (3D7, #7439).

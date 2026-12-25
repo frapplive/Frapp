@@ -1,6 +1,6 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { describe, expect, it } from "vitest";
-import { paper, PAPERS, ticket } from "./paper";
+import { CARDS, paper, PAPERS, ticket } from "./paper";
 
 const ratio = (a: string, b: string) =>
   contrastRatio(parseHex(a)!, parseHex(b)!);
@@ -13,6 +13,15 @@ describe("ink reads on every paper", () => {
         expect(ratio(paper[ink], paper[sheet]), ink).toBeGreaterThanOrEqual(
           AA_NORMAL,
         );
+    },
+  );
+
+  it.each(CARDS.flatMap((name) => [name, `${name}End`] as const))(
+    "in light words on the %s card",
+    (card) => {
+      expect(ratio(paper.inkLight, paper[card])).toBeGreaterThanOrEqual(
+        AA_NORMAL,
+      );
     },
   );
 

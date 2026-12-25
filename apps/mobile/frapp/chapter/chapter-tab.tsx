@@ -31,12 +31,13 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
+import { layOf, NoteGrid, type NoteLay } from "../ui/notes";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { useFirstStepsNote } from "./first-steps";
-import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
+import { useNotes } from "./notes";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
 import { ChapterTiles } from "./tiles";
 

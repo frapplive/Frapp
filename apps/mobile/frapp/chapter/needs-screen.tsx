@@ -6,11 +6,12 @@ import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
+import { layOf, NoteGrid, type NoteLay } from "../ui/notes";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
 import { useFirstStepsNote } from "./first-steps";
-import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
+import { useNotes } from "./notes";
 
 /**
  * Everything that needs the member (#9142), opened from the two notes on top

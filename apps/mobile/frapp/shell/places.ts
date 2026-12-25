@@ -145,7 +145,9 @@ export const SHELL_PATHS = {
   eventNew: "/event-new",
   /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
   eventEdit: "/event-edit",
-  /** New task, pushed over Calendar's Tasks (#7008). */
+  /** Tasks, over Calendar (#9143): `tasksPostingPath` holds one of them. */
+  tasks: "/tasks",
+  /** New task, pushed over Tasks (#7008). */
   taskNew: "/task-new",
   /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
   resourceUpload: "/resource-upload",
@@ -155,7 +157,7 @@ export const SHELL_PATHS = {
   resourceFile: "/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/task-edit",
-  /** A posting up for grabs, pushed over Calendar's Tasks (#7840): `postingPath`. */
+  /** A posting up for grabs, pushed over Tasks (#7840): `postingPath`. */
   posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/channel-create",
@@ -603,37 +605,12 @@ export function minutesPath(meetingId: string): string {
   return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
-/** The address's name for the view Calendar opens on (`view=tasks`). */
-export const CALENDAR_VIEW_PARAM = "view";
-
 /** The address's name for the day Calendar opens on (`day=YYYY-MM-DD`). */
 export const CALENDAR_DAY_PARAM = "day";
 
-/**
- * Calendar on one day, `/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
- * with that day picked, where an old day's link (today's `calendar-day`,
- * web's `/events?day=`) lands.
- */
+/** Calendar from one day on, `/calendar?day=<YYYY-MM-DD>` (#7009). */
 export function calendarDayPath(day: string): string {
   return `${TABS.calendar.path}?${CALENDAR_DAY_PARAM}=${encodeURIComponent(day)}`;
-}
-
-/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
-export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
-
-/**
- * The address's name for the posting up for grabs Calendar's Tasks view
- * holds (`posting=<id>`, #7713), as web's `?posting=`.
- */
-export const CALENDAR_POSTING_PARAM = "posting";
-
-/**
- * Calendar's Tasks view on Whole chapter with one posting up for grabs
- * scrolled to and held, `/calendar?view=tasks&posting=<id>` (#7713):
- * where today's Activity posting link (`/activity?posting=`) lands.
- */
-export function calendarPostingPath(postingId: string): string {
-  return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
 }
 
 /** The address's name for the thread Ask shows: its key on this phone. */
@@ -760,6 +737,14 @@ export function taskEditPath(taskId: string): string {
 /** The address's name for the posting a posting's screen or its Edit shows. */
 export const POSTING_ID_PARAM = "posting";
 
+/**
+ * Tasks with one up for grabs scrolled to and held, `/tasks?posting=<id>`
+ * (#7713), as web's.
+ */
+export function tasksPostingPath(postingId: string): string {
+  return `${SHELL_PATHS.tasks}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** A posting up for grabs on its own screen, `/posting?posting=<id>` (#7840). */
 export function postingPath(postingId: string): string {
   return `${SHELL_PATHS.posting}?${POSTING_ID_PARAM}=${encodeURIComponent(postingId)}`;
@@ -819,7 +804,7 @@ export function isOwnPath(path: unknown): path is string {
 
 /**
  * A tab's path is opened by going down to the tabs, never pushed over them,
- * with or without the view it opens on (`CALENDAR_TASKS_PATH`).
+ * with or without the day it opens on (`calendarDayPath`).
  */
 export function isTabPath(path: string): boolean {
   const [page = ""] = path.split("?");
@@ -833,6 +818,7 @@ export function isTabPath(path: string): boolean {
  */
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.calendar,
+  SHELL_PATHS.tasks,
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,

@@ -342,7 +342,7 @@ describe("a section title that folds", () => {
   it("takes the finger across 44, along the whole line", async () => {
     const onFoldedChange = vi.fn();
     await drawFold(false, onFoldedChange);
-    expect(drawnHeight(line())).toBe(20);
+    expect(drawnHeight(line())).toBeLessThan(size.touch);
     expect(answers(line())).toBeGreaterThanOrEqual(size.touch);
     act(() => line().props.onPress());
     expect(onFoldedChange).toHaveBeenCalledWith(true);

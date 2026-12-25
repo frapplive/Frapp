@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Text } from "react-native";
 import { EMPTY_PLACES } from "@repo/validation";
 import type { CalendarData, CalendarPicks, CalendarTask } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
@@ -19,7 +20,6 @@ const state = vi.hoisted(() => ({
   nudge: vi.fn(),
   nudgeMany: vi.fn(),
   data: null as unknown,
-  opened: [] as string[],
   pushed: [] as string[],
   manage: false,
   tasks: [] as Record<string, unknown>[],
@@ -57,9 +57,6 @@ vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
 }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
-}));
-vi.mock("@/frapp/chat/open-link", () => ({
-  openBodyLink: (href: string) => state.opened.push(href),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -208,8 +205,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   }),
 }));
 
-import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
+import {
+  CALENDAR_WORDS,
+  DEFAULT_CALENDAR_PICKS,
+  readCalendarEvents,
+} from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
+import { TasksScreen } from "@/frapp/calendar/tasks-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
@@ -290,6 +292,7 @@ function calendar(
       task("housing", "Submit your spring housing form", 0),
       task("old", "Return the cash box", -3, "overdue"),
     ],
+    taskRows: state.tasks,
     birthdays: [],
     attendance: {
       invited: (fields) =>
@@ -307,13 +310,12 @@ function calendar(
 }
 
 /**
- * Calendar on the phone (#7002, #7003; R2Phones, R15Required): the same
- * days and rows as web, from `@repo/hooks/calendar-view`.
+ * Calendar on the phone (#9143) and the Tasks page it opens: the same days,
+ * rows and words as web, from `@repo/hooks/calendar-view`.
  */
 describe("the phone's Calendar", () => {
   beforeEach(() => {
     state.data = calendar();
-    state.opened = [];
     state.pushed = [];
     state.manage = false;
     state.tasks = [];
@@ -334,21 +336,24 @@ describe("the phone's Calendar", () => {
     tree = undefined;
   });
 
-  const draw = async () => {
+  const draw = async (screen = <CalendarScreen />) => {
+    act(() => tree?.unmount());
     await act(async () => {
-      tree = create(
-        <FrappUi>
-          <CalendarScreen />
-        </FrappUi>,
-      );
+      tree = create(<FrappUi>{screen}</FrappUi>);
     });
     return tree!;
   };
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  /** By its label, else by its own words where it has none. */
   const named = (start: string) =>
     pressables().find((node) =>
       (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
+    ) ??
+    pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === undefined &&
+        node.findAllByType(Text)[0]?.props.children === start,
     );
   const ending = (end: string) =>
     pressables().find((node) =>
@@ -357,10 +362,33 @@ describe("the phone's Calendar", () => {
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
-    await act(async () => node.props.onPress());
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
 
   const page = viewWord(() => tree!);
+  /** The days on the wall a screen reader finds, by what is on them. */
+  const dayWith = (what: string) => {
+    const [found] = tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityState?.selected !== undefined &&
+          (node.props.accessibilityLabel as string | undefined)?.includes(
+            `: `,
+          ) === true &&
+          node.props.accessibilityLabel.includes(what),
+      )
+      .filter((node) => {
+        for (let at = node.parent; at; at = at.parent)
+          if (at.props.importantForAccessibility === "no-hide-descendants")
+            return false;
+        return true;
+      });
+    return found;
+  };
+  const shown = `${CALENDAR_WORDS.shown}, `;
 
   it("goes quiet once drawn (#8114)", () =>
     expectSettles(
@@ -369,16 +397,21 @@ describe("the phone's Calendar", () => {
       </FrappUi>,
     ));
 
-  it("opens on Schedule: Today's tasks and the overdue row, then Mine's events", async () => {
+  it("opens on this week, with today's tasks, what is overdue and your events under it", async () => {
     await draw();
     const text = screenText(tree!);
+    expect(text).toContain("December");
     expect(text).toContain("Today");
-    expect(text).toContain("1 overdue task");
+    // One overdue task is drawn as itself.
+    expect(text).toContain("Return the cash box");
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Power Point Night");
     expect(text).not.toContain("Open game night");
     // Required of the viewer is stamped on its ticket.
     expect(ending(", Required")).toBeTruthy();
+    // On this week and today there is nowhere to go back to.
+    expect(named(CALENDAR_WORDS.today)).toBeUndefined();
+    expect(dayWith("House cleanup")).toBeUndefined();
   });
 
   it("opens an event's own menu on a long press (#7897)", async () => {
@@ -399,8 +432,7 @@ describe("the phone's Calendar", () => {
   it("opens an event's page", async () => {
     await draw();
     await press("Power Point Night");
-    expect(state.opened).toHaveLength(1);
-    expect(state.opened[0]).toContain("power");
+    expect(state.pushed).toEqual(["/event?id=power"]);
   });
 
   it("says today is empty only once the tasks are read", async () => {
@@ -428,7 +460,7 @@ describe("the phone's Calendar", () => {
     await draw();
     await press("New event");
     expect(state.pushed).toEqual(["/event-new"]);
-    await page.pick(TASK_VIEW_WORDS.yourTasks);
+    await draw(<TasksScreen />);
     expect(named("New event")).toBeUndefined();
     await press("New task");
     expect(state.pushed).toEqual(["/event-new", "/task-new"]);
@@ -452,10 +484,66 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual([]);
   });
 
-  it("goes to Tasks from the overdue row", async () => {
+  it("sums several overdue tasks up in one note, which opens Tasks", async () => {
+    state.data = calendar(
+      {},
+      {
+        tasks: [
+          task("old", "Return the cash box", -3, "overdue"),
+          task("older", "Hand back the keys", -5, "overdue"),
+        ],
+      },
+    );
     await draw();
-    await press("1 overdue task");
-    expect(screenText(tree!)).toContain("Nothing to do.");
+    expect(screenText(tree!)).not.toContain("Hand back the keys");
+    await press("2 overdue tasks");
+    expect(state.pushed).toEqual(["/tasks"]);
+  });
+
+  it("ticks a task on its day, and says what the box does", async () => {
+    state.tasks = [
+      taskRead("housing", "Submit your spring housing form", {
+        due_date: day(0),
+      }),
+    ];
+    state.data = calendar();
+    state.toasts = [];
+    await draw();
+    await press("Mark done: Submit your spring housing form");
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "housing" }),
+      { photoPaths: [] },
+    );
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+  });
+
+  it("clips what waits on an officer over today, and nowhere else", async () => {
+    state.permissions = ["tasks:manage"];
+    state.tasks = ["One", "Two", "Three"].map((title, n) =>
+      taskRead(`w${n}`, title, {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+    );
+    state.data = calendar();
+    await draw();
+    expect(screenText(tree!)).toContain(TASK_VIEW_WORDS.waitingOnYou);
+    expect(named("One, jordan finished it")).toBeDefined();
+    // Two stand here, and the page has them all.
+    expect(named("Three")).toBeUndefined();
+    await press(CALENDAR_WORDS.seeAll);
+    expect(state.pushed).toEqual(["/tasks"]);
+    await draw(<CalendarScreen initialDay={day(3)} />);
+    expect(screenText(tree!)).not.toContain(TASK_VIEW_WORDS.waitingOnYou);
+    state.permissions = [];
+    await draw(<CalendarScreen initialDay={day(0)} />);
+    expect(screenText(tree!)).not.toContain(TASK_VIEW_WORDS.waitingOnYou);
   });
 
   const taskRead = (
@@ -476,10 +564,7 @@ describe("the phone's Calendar", () => {
     ...extra,
   });
 
-  const openTasks = async () => {
-    await draw();
-    await page.pick(TASK_VIEW_WORDS.yourTasks);
-  };
+  const openTasks = () => draw(<TasksScreen />);
 
   it("lists a member's tasks by when they're due, opens one, and ticks one that needs no proof", async () => {
     state.tasks = [
@@ -566,7 +651,7 @@ describe("the phone's Calendar", () => {
       }),
     ];
     await openTasks();
-    await page.pick(TASK_VIEW_WORDS.givenTasks);
+    await page.pick(TASK_VIEW_WORDS.given);
     const row = named("Stack the chairs");
     const actions: { name: string; label: string }[] =
       row?.props.accessibilityActions ?? [];
@@ -614,12 +699,10 @@ describe("the phone's Calendar", () => {
     ];
     state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
-    // Whose tasks is part of the one list of views (#9141), and a member who
-    // manages none is offered only what they can see of the chapter's.
+    // A member who manages none is offered only what they can see of the
+    // chapter's.
     expect(await page.views()).toEqual([
-      "Schedule",
-      "Month",
-      TASK_VIEW_WORDS.yourTasks,
+      TASK_VIEW_WORDS.mine,
       TASK_VIEW_WORDS.upForGrabs,
     ]);
     await page.pick(TASK_VIEW_WORDS.upForGrabs);
@@ -637,7 +720,7 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
-  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
+  it("holds the posting a link names, on Up for grabs, past a long section's first rows (#7713)", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = Array.from({ length: 12 }, (_, index) => ({
       id: `o-${index}`,
@@ -647,13 +730,7 @@ describe("the phone's Calendar", () => {
       due_date: day(3),
       viewer_can_claim: true,
     }));
-    await act(async () => {
-      tree = create(
-        <FrappUi>
-          <CalendarScreen initialPosting="o-10" />
-        </FrappUi>,
-      );
-    });
+    await draw(<TasksScreen posting="o-10" />);
     const text = screenText(tree!);
     expect(text).toContain("Up for grabs");
     expect(text).not.toContain("Mine to do");
@@ -665,7 +742,6 @@ describe("the phone's Calendar", () => {
           ?.selected === true &&
         typeof node.props.accessibilityLabel === "string",
     );
-    // The Tasks view is selected too; of the rows, only the held one.
     expect(
       new Set(
         selected
@@ -806,15 +882,38 @@ describe("the phone's Calendar", () => {
     });
   });
 
-  it("shows the whole chapter and Required from the filter sheet", async () => {
+  it("shows everyone's from the word on the calendar's band", async () => {
     await draw();
-    await page.openFilter();
-    expect(screenText(tree!)).toContain("Shown on Calendar");
-    await press("Whole chapter");
+    await press(shown);
+    await press(CALENDAR_WORDS.chapter);
+    // Picked, it is put away and says so.
+    expect(screenText(tree!)).not.toContain(CALENDAR_WORDS.requiredOnly);
+    expect(named(shown)?.props.accessibilityLabel).toBe(
+      `${shown}${CALENDAR_WORDS.chapter}`,
+    );
     expect(screenText(tree!)).toContain("Open game night");
   });
 
-  it("lists the semester's required events with how each went, and the chip clears it", async () => {
+  it("takes a kind off the calendar, and stays open for the next", async () => {
+    await draw();
+    await press(shown);
+    const box = () => named("Tasks")!;
+    expect(box().props.accessibilityState).toEqual({ checked: true });
+    await press("Tasks");
+    expect(box().props.accessibilityState).toEqual({ checked: false });
+    expect(screenText(tree!)).not.toContain("Submit your spring housing form");
+    expect(screenText(tree!)).toContain("Power Point Night");
+  });
+
+  it("goes to Tasks from the same word", async () => {
+    await draw();
+    await press(shown);
+    await press(CALENDAR_WORDS.goToTasks);
+    expect(state.pushed).toEqual(["/tasks"]);
+    expect(screenText(tree!)).not.toContain(CALENDAR_WORDS.requiredOnly);
+  });
+
+  it("lists the semester's required events with how each went, and nothing else", async () => {
     state.data = calendar(
       { required: true },
       {
@@ -829,76 +928,58 @@ describe("the phone's Calendar", () => {
       },
     );
     await draw();
-    expect(screenText(tree!)).toContain("Earlier this semester");
+    expect(screenText(tree!)).toContain(CALENDAR_WORDS.earlier);
     expect(ending(", Missed")).toBeDefined();
-    expect(screenText(tree!)).not.toContain("overdue");
-    await press("Clear Required");
-    expect(screenText(tree!)).toContain("1 overdue task");
+    expect(screenText(tree!)).not.toContain("Return the cash box");
+    // Its dots are the same events: the open one has none to name it.
+    await press(CALENDAR_WORDS.openMonth);
+    expect(dayWith("House cleanup")).toBeDefined();
+    expect(dayWith("Power Point Night")).toBeUndefined();
   });
 
-  it("draws Month's dots and lists the chosen day under them", async () => {
+  it("starts the list at the day picked, and New event with it", async () => {
+    state.permissions = ["events:create", "events:update", "members:view"];
     await draw();
-    await page.pick("Month");
-    expect(screenText(tree!)).toContain("December");
-    const tomorrow = pressables().find((node) =>
-      (node.props.accessibilityLabel as string | undefined)?.includes(
-        "Power Point Night",
-      ),
-    );
-    expect(tomorrow).toBeDefined();
-    await act(async () => tomorrow!.props.onPress());
+    await press(CALENDAR_WORDS.openMonth);
+    await act(async () => dayWith("House cleanup")!.props.onPress());
+    const text = screenText(tree!);
+    expect(text).toContain("House cleanup");
+    expect(text).not.toContain("Power Point Night");
+    expect(text).not.toContain("Return the cash box");
+    await press("New event");
+    expect(state.pushed).toEqual([`/event-new?day=${day(3)}`]);
+    await press(CALENDAR_WORDS.today);
     expect(screenText(tree!)).toContain("Power Point Night");
-    await press("Next month");
-    expect(screenText(tree!)).toContain("January");
   });
 
-  it("comes back to the view, month and day it was left on, and Today goes home (#8644)", async () => {
-    const reopen = async (screen = <CalendarScreen />) => {
-      await act(async () => tree!.unmount());
-      await act(async () => {
-        tree = create(<FrappUi>{screen}</FrappUi>);
-      });
-    };
+  it("turns its page without moving the list, by the week or the month", async () => {
     await draw();
-    await page.pick("Month");
-    // Nowhere to go back to on this month.
-    expect(named("Today")).toBeUndefined();
-    await press("Next month");
-    await reopen();
+    await press(CALENDAR_WORDS.nextWeek);
+    expect(dayWith("House cleanup")).toBeDefined();
+    expect(screenText(tree!)).toContain("Power Point Night");
+    await press(CALENDAR_WORDS.openMonth);
+    await press(CALENDAR_WORDS.nextMonth);
     expect(screenText(tree!)).toContain("January");
-    await press("Today");
+    expect(screenText(tree!)).toContain("Power Point Night");
+    await press(CALENDAR_WORDS.closeMonth);
+    expect(named(CALENDAR_WORDS.nextWeek)).toBeDefined();
+  });
+
+  it("comes back to the page and day it was left on, and Today goes home (#8644)", async () => {
+    await draw();
+    await press(CALENDAR_WORDS.openMonth);
+    await press(CALENDAR_WORDS.nextMonth);
+    await draw();
+    expect(screenText(tree!)).toContain("January");
+    await press(CALENDAR_WORDS.today);
     expect(screenText(tree!)).toContain("December");
-    expect(named("Today")).toBeUndefined();
-    // A link's day wins over the month it was left on.
-    await reopen(
-      <CalendarScreen initialView="month" initialDay="2027-03-09" />,
-    );
+    expect(named(CALENDAR_WORDS.today)).toBeUndefined();
+    // A link's day wins over where it was left.
+    await draw(<CalendarScreen initialDay="2027-03-09" />);
     expect(screenText(tree!)).toContain("March");
   });
 
-  it("lists under Month's dots only what Required shows", async () => {
-    state.data = calendar({ required: true });
-    await draw();
-    await page.pick("Month");
-    const tomorrow = pressables().find((node) =>
-      (node.props.accessibilityLabel as string | undefined)?.includes(
-        "Power Point Night",
-      ),
-    );
-    // Power Point Night isn't required, so its day has no dot to name it.
-    expect(tomorrow).toBeUndefined();
-    const required = pressables().find((node) =>
-      (node.props.accessibilityLabel as string | undefined)?.includes(
-        "House cleanup",
-      ),
-    );
-    await act(async () => required!.props.onPress());
-    const text = screenText(tree!);
-    expect(text).toContain("House cleanup");
-    expect(text).not.toContain("Submit your spring housing form");
-  });
-
-  it("names a day's birthday aloud on Month", async () => {
+  it("draws a birthday as a line with a cake, and names it on its day", async () => {
     state.data = calendar(
       {},
       {
@@ -908,20 +989,14 @@ describe("the phone's Calendar", () => {
             key: "b1",
             title: "Jordan Ellis",
             userId: "u1",
-            day: day(5),
+            day: day(1),
           },
         ],
       },
     );
     await draw();
-    await page.pick("Month");
-    expect(
-      pressables().some((node) =>
-        (node.props.accessibilityLabel as string | undefined)?.endsWith(
-          ": Jordan Ellis's birthday",
-        ),
-      ),
-    ).toBe(true);
+    expect(screenText(tree!)).toContain("Jordan Ellis's birthday");
+    expect(dayWith("Jordan Ellis's birthday")).toBeDefined();
   });
 
   it("says the calendar couldn't load", async () => {

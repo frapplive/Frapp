@@ -19,7 +19,7 @@ import type { SaysToasts } from "./use-failure-line";
 import { useNudgeTasks } from "./use-task-nudges";
 
 /**
- * What Calendar's Tasks view decides and does, on web
+ * What the Tasks page decides and does, on web
  * (`apps/web/frapp/calendar/tasks-view.tsx`) and the phone
  * (`apps/mobile/frapp/calendar/tasks-view.tsx`), which only draw it. What
  * each scope lists is `calendarTaskView`; the tick is `useTaskTicks`.
@@ -27,7 +27,7 @@ import { useNudgeTasks } from "./use-task-nudges";
 
 /**
  * Which empty place a scope with nothing in it shows. Someone who can't manage
- * tasks sees only what is up for grabs under Whole chapter, so nothing there
+ * tasks sees only what is up for grabs under Everyone's, so nothing there
  * doesn't mean the chapter's board is clear.
  */
 export function tasksEmptyPlace(
@@ -94,7 +94,7 @@ export function taskRowLead(
 }
 
 /**
- * Nudge all on Whole chapter's Overdue heading (#8003; Paul's pick,
+ * Nudge all on Everyone's Overdue heading (#8003; Paul's pick,
  * 2026-12-15), an officer's: a confirm naming who it reaches, then one push
  * a person. Tasks nudged today are left out; once every one was, it reads
  * All nudged and waits. `held` is whether the chapter's writes are on hold.

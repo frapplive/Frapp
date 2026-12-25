@@ -66,15 +66,15 @@ function view(
 }
 
 describe("Calendar's Tasks view (#7004)", () => {
-  it("offers Given by you to an officer only", () => {
-    expect(taskViewScopes(false).map((s) => s.value)).toEqual([
-      "mine",
-      "chapter",
+  it("offers Given by you to an officer only, and names a member's last list for what is in it", () => {
+    expect(taskViewScopes(false)).toEqual([
+      { value: "mine", label: "Yours" },
+      { value: "chapter", label: "Up for grabs" },
     ]);
-    expect(taskViewScopes(true).map((s) => s.value)).toEqual([
-      "mine",
-      "given",
-      "chapter",
+    expect(taskViewScopes(true).map((s) => s.label)).toEqual([
+      "Yours",
+      "Given by you",
+      "Everyone's",
     ]);
   });
 
@@ -192,7 +192,7 @@ describe("Calendar's Tasks view (#7004)", () => {
     expect(handed.rows[0]).toMatchObject({ done: true, untick: null });
   });
 
-  it("shows a member nothing but Up for grabs under Whole chapter (Paul, #7004)", () => {
+  it("shows a member nothing of everyone's but Up for grabs (Paul, #7004)", () => {
     const sections = view(
       "chapter",
       [read("mine")],
@@ -577,7 +577,7 @@ describe("Calendar's Tasks view (#7004)", () => {
   });
 });
 
-describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
+describe("Nudge all on Everyone's Overdue heading (#8003)", () => {
   it("names every open overdue task of someone else's not nudged today, and its people once each", () => {
     const sections = view(
       "chapter",
@@ -654,7 +654,7 @@ describe("Nudge all on Whole chapter's Overdue heading (#8003)", () => {
   });
 });
 
-/** The Calendar tab's and row's count (#8300): Mine's Overdue and Today. */
+/** The Calendar row's count (#8300): their own Overdue and Today. */
 describe("dueTasks", () => {
   const count = (
     rows: Record<string, unknown>[],

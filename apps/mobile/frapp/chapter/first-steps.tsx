@@ -4,7 +4,7 @@ import { SHELL_PATHS } from "../shell/places";
 import { useInFront } from "../ui/in-front";
 import type { MenuEntry } from "../ui/menu";
 import { tellNoticeAs } from "../ui/toast";
-import { type NoteLay, PressedNote } from "./notes";
+import { type NoteLay, PressedNote } from "../ui/notes";
 
 const sayHide = tellNoticeAs("setup-row: line");
 

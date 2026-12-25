@@ -1,0 +1,78 @@
+import type { ReactNode } from "react";
+import { webLook } from "../look/web";
+import type { WallLook } from "./wall.look";
+import {
+  RING,
+  wallDayPicks,
+  type WallDayProps,
+  type WallProps,
+} from "./wall.model";
+
+const uiClass = webLook<WallLook>("wall");
+
+/** A month on the wall. What a press on a day does is the caller's. */
+export function Wall({ month, aside, letters, foot, children }: WallProps) {
+  return (
+    <div className={uiClass("frame")}>
+      <span aria-hidden="true" className={uiClass("far")} />
+      <span aria-hidden="true" className={uiClass("under")} />
+      <div className={uiClass("card")}>
+        <div className={uiClass("band")}>
+          <h2 className={uiClass("month")}>{month}</h2>
+          {aside}
+        </div>
+        <div className={uiClass("sheet")}>
+          <div aria-hidden="true" className={uiClass("letters")}>
+            {letters.map((letter, at) => (
+              <span key={at} className={uiClass("letter")}>
+                {letter}
+              </span>
+            ))}
+          </div>
+          {children}
+          {foot}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Seven days, side by side. */
+export function WallWeek({
+  className,
+  children,
+}: {
+  className?: string;
+  children: ReactNode;
+}) {
+  return <div className={uiClass("week", {}, className)}>{children}</div>;
+}
+
+/** One day: its number, the ring, and its dots. */
+export function WallDay(props: WallDayProps) {
+  const { number, dots, picked } = props;
+  return (
+    <span className={uiClass("day")}>
+      <span className={uiClass("number")}>
+        {picked ? (
+          <span aria-hidden="true" className={uiClass("ring")}>
+            <svg viewBox={RING.view} fill="none" preserveAspectRatio="none">
+              <path
+                d={RING.line}
+                strokeWidth={RING.width}
+                strokeLinecap="round"
+                className={uiClass("ringLine")}
+              />
+            </svg>
+          </span>
+        ) : null}
+        <span className={uiClass("digits", wallDayPicks(props))}>{number}</span>
+      </span>
+      <span aria-hidden="true" className={uiClass("dots")}>
+        {dots.map((dot, at) => (
+          <span key={at} className={uiClass("dot", { dot })} />
+        ))}
+      </span>
+    </span>
+  );
+}

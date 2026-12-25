@@ -13,15 +13,12 @@ import { Symbol } from "./symbol";
 export function DaySection({
   heading,
   date,
-  above,
   children,
 }: {
   /** "Today", "Saturday". */
   heading: string;
   /** "Thursday, December 3", "December 5", or nothing. */
   date?: string;
-  /** A quiet line above the rows: a birthday. */
-  above?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -34,7 +31,6 @@ export function DaySection({
         <Text style={styles.headingText}>{heading}</Text>
         {date ? <Text style={styles.date}>{`  ${date}`}</Text> : null}
       </Text>
-      {above}
       {children}
     </View>
   );
@@ -121,10 +117,10 @@ export function CircleButton({
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space[2] },
+  section: { gap: space[2.5] },
   // On the line a `Group` starts on (`screenInset`), as R2Phones draws it.
   heading: { paddingHorizontal: size.screenInset },
-  headingText: { ...text("label", "semibold"), color: color.text },
+  headingText: { ...text("title", "bold"), color: color.text },
   date: { ...text("label"), color: color.textMuted },
   circle: {
     width: size.icon,

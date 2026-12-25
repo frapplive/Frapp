@@ -18,14 +18,14 @@ import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
 
-const TITLE = text("label", "semibold");
+const TITLE = text("title", "bold");
 const LINK = {
   label: text("label", "semibold"),
   meta: text("meta", "semibold"),
 };
 
 /**
- * A fold and a link are a line of words, 20 or 19 points tall. A touch
+ * A fold and a link are a line of words, 24 to 19 points tall. A touch
  * answers across 44 up and down, and a little to each side, for a title or
  * a link of one short word ("Done").
  */
@@ -73,7 +73,7 @@ type SectionHeaderProps = {
 };
 
 /**
- * A section's title over its group: small, muted, in sentence case, with a
+ * A section's title over its group: in sentence case, with a quieter
  * count after it and at most one quiet action at the trailing edge (the
  * boards' `.sec`; R3Phones, "People 4 people · 1 done"). An emoji in the
  * title (a chat category's name) draws in Noto, as `Row`'s and `Header`'s do,
@@ -98,7 +98,7 @@ export function SectionHeader({
     ) ?? undefined;
   const inset = useOwnInset(size.screenInset);
   const titleStyle = [styles.title, quiet && styles.titleQuiet];
-  const drawn = emojiText(title, "label");
+  const drawn = emojiText(title, quiet ? "label" : "title");
   return (
     <View style={[styles.header, { paddingHorizontal: inset }]}>
       {onFoldedChange ? (

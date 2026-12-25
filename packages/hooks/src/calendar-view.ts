@@ -69,33 +69,28 @@ import { useViewerUserId } from "./use-user";
 import { usePointWords } from "./use-point-words";
 
 /**
- * The new Calendar's Schedule and Month (#7002, #7003; boards R2Schedule,
- * R2Month, R2Phones, R15Required): what each day lists, worked out once for
- * web and the phone, so both apps put the same rows on the same day in the
- * same order and say the same words.
+ * What the Calendar lists on each day (#9143), worked out once for web and the
+ * phone, so both put the same things on the same day in the same order and say
+ * the same words. The days on the wall over the list are `wall-calendar.ts`.
  *
- * - **Mine and Whole chapter.** `GET /v1/events` already returns only what
- *   the viewer may see, and takes no filter, so the scope is worked out
- *   here. Mine is the events that ask the viewer to come, required or
- *   optional (`useAttendanceOfViewer`), and their own tasks. Whole chapter
- *   adds every other event they can see and the tasks they handed out
+ * - **Yours and Everyone's.** `GET /v1/events` already returns only what the
+ *   viewer may see, and takes no filter, so the scope is worked out here.
+ *   Yours is the events that ask the viewer to come, required or optional
+ *   (`useAttendanceOfViewer`), and their own tasks. Everyone's adds every
+ *   other event they can see and the tasks they handed out
  *   (`selectCalendarTasks`' `assigned` groups).
  * - **Required** is the semester's required events from their own read
  *   (`useRequiredEvents`, the same rule as the standing's count): what is
  *   coming, then "Earlier this semester" with how each went. No count is
- *   drawn anywhere (R15Required). Tasks and birthdays leave while it is on.
- * - **Colour** is the event's type's `color_key`; an event with no type, or
- *   a type this build doesn't know, draws no colour.
- * - **Event types, Tasks and Birthdays** can each be hidden from the filter
- *   (R2Phones' "Shown on Calendar": the list of types is the legend and the
- *   filter).
+ *   drawn anywhere. Tasks and birthdays leave while it is on.
+ * - **Color** is the event's type's `color_key`; an event with no type, or
+ *   a type this build doesn't know, draws no color.
+ * - **Event types, Tasks and Birthdays** can each be hidden: the list of them
+ *   is the legend and the filter.
  *
  * The picks hold for the app's life on this device ({@link useCalendarPicks}),
- * not across a restart, and open on Mine.
+ * not across a restart, and open on Yours.
  */
-
-/** The Calendar's views. Tasks is built in 3A5 (#7004). */
-export type CalendarViewKey = "schedule" | "month" | "tasks";
 
 /** Whose things the Calendar shows. */
 export type CalendarScope = "mine" | "chapter";
@@ -106,24 +101,16 @@ export const CALENDAR_WORDS = {
   onNow: "on now",
   /** On the ticket coming up, once it is on. */
   nowUntil: (when: string) => `Now, until ${when}`,
-  views: "Calendar views",
-  schedule: "Schedule",
-  month: "Month",
   tasks: "Tasks",
-  scope: "Whose",
-  mine: "Mine",
-  chapter: "Whole chapter",
+  mine: "Yours",
+  chapter: "Everyone's",
   required: "Required",
   requiredOnly: "Required only",
-  /** The phone's Required chip's X (R15Required: "The chip clears it"). */
-  clearRequired: "Clear Required",
-  /** The phone's filter sheet (R2Phones, R15Required). */
+  /** The menu its word opens, and the kinds of thing in it. */
   shown: "Shown on Calendar",
-  /** The web filter's link: "8 event types shown", "5 of 8 event types shown". */
-  typesShown: (shown: number, total: number) =>
-    shown === total
-      ? `${total} event ${total === 1 ? "type" : "types"} shown`
-      : `${shown} of ${total} event types shown`,
+  whose: "Whose calendar",
+  goToTasks: "Go to Tasks",
+  seeAll: "See all",
   showTasks: "Tasks",
   showBirthdays: "Birthdays",
   event: "event",
@@ -145,12 +132,15 @@ export const CALENDAR_WORDS = {
   clearFilters: "Clear filters",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
+  previousWeek: "Previous week",
+  nextWeek: "Next week",
   previousMonth: "Previous month",
   nextMonth: "Next month",
+  /** The pull under the days. */
+  openMonth: "Show the whole month",
+  closeMonth: "Show one week",
   today: "Today",
   tasksDue: (count: number) => `${count} ${count === 1 ? "task" : "tasks"} due`,
-  more: (count: number) => `+${count}`,
-  filter: "Calendar filters",
   /** How the semester's required events went, by `RequiredEventDto.status`. */
   marks: {
     PRESENT: "Attended",
@@ -301,7 +291,74 @@ export const DEFAULT_CALENDAR_PICKS: CalendarPicks = {
   showBirthdays: true,
 };
 
-/** How many filters are on, for the phone's filter button. */
+/**
+ * What is showing, as Calendar's word says it: whose, or Required while only
+ * that is. `lit` is while anything is left out.
+ */
+export function calendarShown(picks: CalendarPicks): {
+  word: string;
+  lit: boolean;
+} {
+  return {
+    word: picks.required
+      ? CALENDAR_WORDS.required
+      : picks.scope === "mine"
+        ? CALENDAR_WORDS.mine
+        : CALENDAR_WORDS.chapter,
+    lit: calendarFilterCount(picks) > 0,
+  };
+}
+
+/** A kind of thing on Calendar: its picture, its dot, and whether it shows. */
+export interface CalendarKind {
+  key: string;
+  name: string;
+  picture: PictureName;
+  dot: EventTypeColorKey | "plain";
+  on: boolean;
+  show: (on: boolean) => void;
+}
+
+/** Every kind of thing there is to show, which is also what the dots mean. */
+export function calendarKinds({
+  types,
+  picks,
+  setPicks,
+}: Pick<CalendarData, "types" | "picks" | "setPicks">): CalendarKind[] {
+  return [
+    ...types.map(({ id, name, color }): CalendarKind => ({
+      key: id,
+      name,
+      picture: eventPicture({ name }),
+      dot: color ?? "plain",
+      on: !picks.hiddenTypes.has(id),
+      show: (on) => {
+        const hiddenTypes = new Set(picks.hiddenTypes);
+        if (on) hiddenTypes.delete(id);
+        else hiddenTypes.add(id);
+        setPicks({ hiddenTypes });
+      },
+    })),
+    {
+      key: "tasks",
+      name: CALENDAR_WORDS.showTasks,
+      picture: "checkedNote",
+      dot: "plain",
+      on: picks.showTasks,
+      show: (showTasks) => setPicks({ showTasks }),
+    },
+    {
+      key: "birthdays",
+      name: CALENDAR_WORDS.showBirthdays,
+      picture: "cake",
+      dot: "plain",
+      on: picks.showBirthdays,
+      show: (showBirthdays) => setPicks({ showBirthdays }),
+    },
+  ];
+}
+
+/** How many filters are on. */
 export function calendarFilterCount(picks: CalendarPicks): number {
   return (
     (picks.required ? 1 : 0) +
@@ -322,7 +379,7 @@ export function clearCalendarFilters({
 
 /**
  * The Calendar's picks, kept while a member leaves the Calendar and comes
- * back, on web and the phone alike (`kept-view.ts`). A restart opens on Mine
+ * back, on web and the phone alike (`kept-view.ts`). A restart opens on Yours
  * with everything shown.
  */
 function useCalendarPicks(): [
@@ -396,17 +453,10 @@ export type ScheduleRow =
       key: string;
       task: CalendarTask;
       meta: string;
-      /**
-       * How its circle reads: `late` once it is overdue (red), `today` for
-       * one due today and not yet late (brighter than the days ahead, so
-       * today's tasks stand out), `ahead` otherwise.
-       */
-      due: ScheduleTaskDue;
+      /** Its day is past, or its hour is. */
+      late: boolean;
     }
   | { kind: "birthday"; key: string; birthday: CalendarBirthday };
-
-/** How a Schedule task's circle reads: see the task row's `due`. */
-export type ScheduleTaskDue = "late" | "today" | "ahead";
 
 export interface ScheduleDay {
   /** `YYYY-MM-DD`. */
@@ -418,7 +468,7 @@ export interface ScheduleDay {
   rows: ScheduleRow[];
 }
 
-/** The overdue row under Today (R2Schedule): one row, never a list. */
+/** Two late tasks or more, under Today: one note, never a list. */
 export interface ScheduleOverdue {
   count: number;
   line: string;
@@ -451,6 +501,8 @@ export interface CalendarScheduleInput {
   minutesLines?: ReadonlyMap<string, string>;
   /** The chapter's word for points, on an event's line (#7551). */
   words?: PointWords;
+  /** The day the list opens on, `YYYY-MM-DD`: the one picked, or today. */
+  from?: string;
   now: Date;
 }
 
@@ -520,6 +572,12 @@ function eventMeta(
 
 function taskMeta(task: CalendarTask, now: Date): string {
   const today = localIsoDate(now);
+  if (task.day < today) {
+    const day = CALENDAR_WORDS.onlyDue(
+      formatWeekdayDay(parseBareDateLocalNoon(task.day), now) ?? task.day,
+    );
+    return task.kind === "assigned" ? `${day} · ${task.progress}` : day;
+  }
   const due =
     task.day === today
       ? CALENDAR_WORDS.dueToday(task.timeLabel)
@@ -622,7 +680,7 @@ export function eventsInScope(
       );
 }
 
-/** The tasks a scope shows: Mine is the viewer's own. */
+/** The tasks a scope shows: Yours is the viewer's own. */
 function tasksInScope(
   tasks: readonly CalendarTask[],
   scope: CalendarScope,
@@ -698,6 +756,8 @@ interface DayParts {
   events: Map<string, CalendarEvent[]>;
   birthdays: Map<string, CalendarBirthday[]>;
   tasks: Map<string, CalendarTask[]>;
+  /** How each of the semester's required events went, by event. */
+  marks: ReadonlyMap<string, RequiredMark>;
 }
 
 function fileBy<T>(items: readonly T[], dayOf: (item: T) => string) {
@@ -716,9 +776,7 @@ function fileBy<T>(items: readonly T[], dayOf: (item: T) => string) {
  * Required keeps only the events required of the viewer, and no tasks or
  * birthdays.
  */
-function dayParts(
-  input: Omit<CalendarScheduleInput, "requiredEvents">,
-): DayParts {
+function dayParts(input: Omit<CalendarScheduleInput, "from">): DayParts {
   const { picks, now } = input;
   const events = eventsInScope(input.events, picks.scope, input.invited).filter(
     (event) =>
@@ -735,6 +793,13 @@ function dayParts(
     events: eventsByDay(events, now),
     birthdays: fileBy(birthdays, (birthday) => birthday.day),
     tasks: fileBy(tasks, (task) => task.day),
+    marks: new Map(
+      (input.requiredEvents ?? []).flatMap(({ event, status }) => {
+        const id = readCalendarEvent(event)?.id;
+        const mark = requiredMark(status);
+        return id && mark ? [[id, mark] as const] : [];
+      }),
+    ),
   };
 }
 
@@ -761,6 +826,16 @@ export function calendarTaskOpenId(task: CalendarTask): string | undefined {
   return task.kind === "mine" ? task.taskId : task.assignees[0]?.taskId;
 }
 
+function taskScheduleRow(task: CalendarTask, now: Date): ScheduleRow {
+  return {
+    kind: "task",
+    key: task.key,
+    task,
+    meta: taskMeta(task, now),
+    late: isLate(task, now),
+  };
+}
+
 /**
  * One day's rows, in the order every list gives a day: its all-day events,
  * its birthdays, its tasks (due at a time first, by the time), then its
@@ -777,26 +852,18 @@ function rowsOfDay(
   >,
 ): ScheduleRow[] {
   const events = parts.events.get(day) ?? [];
+  const row = (event: CalendarEvent) =>
+    eventRow(event, types, input, parts.marks.get(event.id) ?? null, day);
   const tasks = [...(parts.tasks.get(day) ?? [])].sort(compareCalendarDayTasks);
   return [
-    ...events
-      .filter((event) => eventIsDated(event))
-      .map((event) => eventRow(event, types, input, null, day)),
+    ...events.filter((event) => eventIsDated(event)).map(row),
     ...(parts.birthdays.get(day) ?? []).map((birthday): ScheduleRow => ({
       kind: "birthday",
       key: birthday.key,
       birthday,
     })),
-    ...tasks.map((task): ScheduleRow => ({
-      kind: "task",
-      key: task.key,
-      task,
-      meta: taskMeta(task, input.now),
-      due: taskDue(task, input.now),
-    })),
-    ...events
-      .filter((event) => !eventIsDated(event))
-      .map((event) => eventRow(event, types, input, null, day)),
+    ...tasks.map((task) => taskScheduleRow(task, input.now)),
+    ...events.filter((event) => !eventIsDated(event)).map(row),
   ];
 }
 
@@ -811,38 +878,36 @@ function isOverdue(task: CalendarTask, today: string): boolean {
 }
 
 /**
- * A task row's circle: late when its day is past or the task reads Overdue
- * (a timed task past its time; a task with only a date is read by this
- * device's day, so it isn't late until tomorrow), the same word its label
- * and Calendar's Tasks give it.
+ * Late when its day is past or the task reads Overdue: a timed task past its
+ * time; one with only a date is read by this device's day, so it isn't late
+ * until tomorrow.
  */
-export function taskDue(task: CalendarTask, now: Date): ScheduleTaskDue {
-  const today = localIsoDate(now);
-  if (task.day < today || task.state === "overdue") return "late";
-  return task.day === today ? "today" : "ahead";
-}
+const isLate = (task: CalendarTask, now: Date) =>
+  isOverdue(task, localIsoDate(now)) || task.state === "overdue";
 
 /**
- * What Schedule lists, day by day, from today through
- * {@link SCHEDULE_DAYS_AHEAD}. Overdue tasks are one row under Today.
+ * What the Calendar lists, day by day, from the day picked through
+ * {@link SCHEDULE_DAYS_AHEAD} past it. From today, late tasks are one row
+ * under Today.
  */
 export function calendarSchedule(
   input: CalendarScheduleInput,
 ): CalendarSchedule {
   const { picks, now } = input;
   const today = localIsoDate(now);
+  const first = input.from ?? today;
   const types = typesById(input.types);
-  if (picks.required) {
+  if (picks.required && first === today) {
     return requiredSchedule(input, types, today);
   }
-  const first = today;
-  const last = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
+  const last = addIsoDays(first > today ? first : today, SCHEDULE_DAYS_AHEAD);
   const parts = dayParts(input);
   const overdueTasks = [...parts.tasks.values()]
     .flat()
     .filter((task) => isOverdue(task, today));
 
-  const listed = new Set<string>([today]);
+  // The day picked is listed whatever is on it, and today when it is passed.
+  const listed = new Set<string>([first, ...(first < today ? [today] : [])]);
   for (const map of [parts.events, parts.birthdays, parts.tasks]) {
     for (const [day, list] of map) {
       if (list.length > 0 && day >= first && day <= last) listed.add(day);
@@ -850,16 +915,16 @@ export function calendarSchedule(
   }
 
   let overdue: ScheduleOverdue | null = null;
-  if (overdueTasks.length > 0) {
+  // On a day gone by each late task is on its own day, and ahead of today
+  // there is no Today to put them under.
+  const late = first === today && overdueTasks.length === 1;
+  if (first === today && overdueTasks.length > 1) {
     const oldest = overdueTasks.reduce((a, b) => (b.day < a.day ? b : a));
-    const when =
-      formatWeekdayDay(parseBareDateLocalNoon(oldest.day), now) ?? oldest.day;
     overdue = {
       count: overdueTasks.length,
-      line:
-        overdueTasks.length === 1
-          ? CALENDAR_WORDS.onlyDue(when)
-          : CALENDAR_WORDS.oldestDue(when),
+      line: CALENDAR_WORDS.oldestDue(
+        formatWeekdayDay(parseBareDateLocalNoon(oldest.day), now) ?? oldest.day,
+      ),
     };
   }
 
@@ -869,27 +934,17 @@ export function calendarSchedule(
       [...listed].sort().map((day) => ({
         day,
         ...dayHeading(day, now),
-        rows: rowsOfDay(day, parts, types, input),
+        rows: [
+          // One late task is itself, over today's own.
+          ...(late && day === today
+            ? overdueTasks.map((task) => taskScheduleRow(task, now))
+            : []),
+          ...rowsOfDay(day, parts, types, input),
+        ],
       })),
       now,
     ),
     earlier: [],
-  };
-}
-
-/**
- * One day's rows by the viewer's picks, overdue tasks on their own day: the
- * day the phone's Month lists under its dots (R2Phones), by the same rule
- * the dots are drawn from.
- */
-export function calendarDay(
-  input: Omit<CalendarScheduleInput, "requiredEvents">,
-  day: string,
-): ScheduleDay {
-  return {
-    day,
-    ...dayHeading(day, input.now),
-    rows: rowsOfDay(day, dayParts(input), typesById(input.types), input),
   };
 }
 
@@ -957,7 +1012,7 @@ export interface MonthDay {
  * day, as Google Calendar's month leaves off a week with none of the month.
  */
 export function calendarMonth(
-  input: Omit<CalendarScheduleInput, "from" | "requiredEvents"> & {
+  input: Omit<CalendarScheduleInput, "from"> & {
     /** Any day in the month: `YYYY-MM-DD`. */
     month: string;
   },
@@ -995,7 +1050,7 @@ export function calendarMonth(
 }
 
 /** "December", or "January 2027" outside this year. */
-export function monthTitle(month: string, now: Date): string {
+function monthTitle(month: string, now: Date): string {
   const at = parseBareDateLocalNoon(month) ?? now;
   return at.toLocaleDateString(undefined, {
     month: "long",
@@ -1006,11 +1061,6 @@ export function monthTitle(month: string, now: Date): string {
 /** The first of the month `months` from `month`'s, as `YYYY-MM-DD`. */
 export function shiftMonth(month: string, months: number): string {
   return `${addIsoMonths(month, months).slice(0, 8)}01`;
-}
-
-/** Whether `month` is the one `now` is in: Today shows only on the others. */
-export function isThisMonth(month: string, now: Date): boolean {
-  return month.slice(0, 7) === localIsoDate(now).slice(0, 7);
 }
 
 /**
@@ -1082,6 +1132,8 @@ export function useCalendarData(
     events,
     types,
     tasks,
+    /** The same tasks as their read has them, for a note's box to tick. */
+    taskRows,
     birthdays,
     attendance,
     requiredEvents: requiredQuery.data,
@@ -1122,8 +1174,11 @@ export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
 export function useCalendarSchedule(
   data: CalendarData,
   now: Date,
+  /** The day it opens on. */
+  from: string,
 ): CalendarSchedule {
-  const day = localIsoDate(now);
+  // What is on now, and which ticket is next, change by the minute.
+  const minute = Math.floor(now.getTime() / 60_000);
   return useMemo(
     () =>
       calendarSchedule({
@@ -1137,9 +1192,9 @@ export function useCalendarSchedule(
         requiredEvents: data.requiredEvents,
         minutesLines: data.minutesLines,
         words: data.words,
+        from,
         now,
       }),
-    // `now` moves every render; the day is what changes the rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       data.events,
@@ -1151,48 +1206,8 @@ export function useCalendarSchedule(
       data.requiredEvents,
       data.minutesLines,
       data.words,
-      day,
-    ],
-  );
-}
-
-/** One day's rows from {@link useCalendarData}'s answer. */
-export function useCalendarDay(
-  data: CalendarData,
-  now: Date,
-  selected: string,
-): ScheduleDay {
-  const today = localIsoDate(now);
-  return useMemo(
-    () =>
-      calendarDay(
-        {
-          events: data.events,
-          tasks: data.tasks,
-          birthdays: data.birthdays,
-          types: data.types,
-          picks: data.picks,
-          invited: data.attendance.invited,
-          required: data.attendance.required,
-          minutesLines: data.minutesLines,
-          words: data.words,
-          now,
-        },
-        selected,
-      ),
-    // `now` moves every render; the day is what changes the rows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      data.events,
-      data.tasks,
-      data.birthdays,
-      data.types,
-      data.picks,
-      data.attendance,
-      data.minutesLines,
-      data.words,
-      selected,
-      today,
+      from,
+      minute,
     ],
   );
 }

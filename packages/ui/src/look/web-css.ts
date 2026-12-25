@@ -41,6 +41,7 @@ const DECLARE: {
   marginTop: (value) => `margin-top: ${space(value)}`,
   raise: (value) => `margin-top: calc(-1 * ${space(value)})`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
+  paddingBottom: (value) => `padding-bottom: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
   paddingRight: (value) => `padding-right: ${length(value)}`,
   width: (value) => `width: ${length(value)}`,
@@ -76,6 +77,7 @@ const DECLARE: {
       ),
     ].join(";\n    "),
   textWeight: (value) => `font-weight: ${token("font-weight", value)}`,
+  textAlign: (value) => `text-align: ${value}`,
   color: (value) => `color: ${colour(value)}`,
 };
 

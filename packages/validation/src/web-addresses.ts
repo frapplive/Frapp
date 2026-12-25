@@ -547,10 +547,10 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/task",
         params: { [P.events.task]: "id" },
       },
-      // A posting up for grabs, held in Calendar's Tasks (#7713).
+      // A posting up for grabs, held on Tasks (#7713).
       {
         when: [P.events.posting],
-        pathname: "/calendar",
+        pathname: "/tasks",
         params: { [P.events.posting]: "posting" },
         implied: [P.events.view, P.events.whose],
       },
@@ -609,12 +609,12 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         "The new-look phone has no screen that opens a task group or an Activity item by id: the link stays a web page there.",
       ]),
     ),
-    // A posting held in Calendar's Tasks (#7713), first as on web; then a
+    // A posting held on Tasks (#7713), first as on web; then a
     // task's own screen (#7007), whichever of Activity's ways named it.
     frapp: [
       {
         when: [P.activity.posting],
-        pathname: "/calendar",
+        pathname: "/tasks",
         params: { [P.activity.posting]: "posting" },
       },
       ...[P.activity.task, P.activity.review, P.activity.extension].map(
