@@ -6,6 +6,8 @@ import type { PictureName } from "@repo/theme/pictures";
  * no kind to look up. A name that says nothing gets the star.
  */
 const BY_WORD: readonly (readonly [PictureName, RegExp])[] = [
+  // A quiet day for somebody gets the plain star, whatever else it says.
+  ["star", /\b(memorial(?! day)|funeral|vigil|remembrance|in memory)\b/i],
   ["frame", /\b(photos?|composites?|headshots?|portraits?)\b/i],
   [
     "compass",
@@ -25,11 +27,11 @@ const BY_WORD: readonly (readonly [PictureName, RegExp])[] = [
   ],
   [
     "sneaker",
-    /\b(philanthrop\w*|service|volunteer\w*|community|clean.?ups?|fundrais\w*|charity|drives?|walks?|runs?|\d+k)\b/i,
+    /\b(philanthrop\w*|service (hours?|days?|projects?|trips?|events?)|days? of service|volunteer\w*|community|clean.?ups?|fundrais\w*|charity|drives?|walks?|runs?|\d+k)\b|^service$/i,
   ],
   [
     "mugs",
-    /\b(socials?|mixers?|part(y|ies)|formals?|dinners?|lunch(es)?|brunch(es)?|breakfasts?|barbecues?|bbqs?|tailgates?|coffee|networking|alumn\w*|parents?|family|(brother|sister)hood|date (night|party)|birthdays?)\b/i,
+    /\b(socials?|mixers?|part(y|ies)|formals?|dinners?|lunch(es)?|brunch(es)?|breakfasts?|barbecues?|bbqs?|tailgates?|coffee|networking|alumn\w*|parents?|family|\w+erhood|date (night|party)|birthdays?)\b/i,
   ],
   [
     "board",

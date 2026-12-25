@@ -7,13 +7,20 @@ import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
 import { S } from "./symbol";
 
+/** The days, what each is laid out in, and the column its name stands in. */
+export const DAYS_CLASS = "fr:@container/days fr:flex fr:flex-col fr:gap-5";
+export const DAY_CLASS =
+  "fr:flex fr:flex-col fr:gap-2 fr:@day-beside/days:flex-row fr:@day-beside/days:gap-0";
+export const DAY_NAME_CLASS = "fr:shrink-0 fr:@day-beside/days:w-day-column";
+
 /**
  * A list of days (R2Schedule, R15Required): each day's name and date in a
  * column before its rows, the rows in one group. Calendar's Schedule is the
  * first; any list that files things by day (a member's Hours, Points) can
  * take it.
  *
- * At the narrowest pane (576) the column still leaves the rows 400.
+ * In a list too narrow for both (Schedule beside an open event on a small
+ * laptop) the day stands over its rows, as on the phone.
  */
 export function DayList({
   label,
@@ -27,10 +34,7 @@ export function DayList({
   children: ReactNode;
 }) {
   return (
-    <div
-      aria-label={label}
-      className={cn("fr:flex fr:flex-col fr:gap-5", className)}
-    >
+    <div aria-label={label} className={cn(DAYS_CLASS, className)}>
       {children}
     </div>
   );
@@ -56,8 +60,13 @@ export function DaySection({
 }) {
   return (
     <section aria-label={date ? `${heading}, ${date}` : heading}>
-      <div className="fr:flex">
-        <div className="fr:w-day-column fr:shrink-0 fr:pt-3">
+      <div className={DAY_CLASS}>
+        <div
+          className={cn(
+            DAY_NAME_CLASS,
+            "fr:flex fr:items-baseline fr:gap-2 fr:@day-beside/days:block fr:@day-beside/days:pt-3",
+          )}
+        >
           <p
             className={cn(
               "fr:m-0 fr:text-label fr:font-semibold",

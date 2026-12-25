@@ -11,7 +11,9 @@ describe("eventPicture", () => {
     ["Intramural championship", "trophy"],
     ["Philanthropy 5K setup", "sneaker"],
     ["Highway cleanup", "sneaker"],
+    ["Service hours at the food bank", "sneaker"],
     ["Alumni networking night", "mugs"],
+    ["Brotherhood night", "mugs"],
     ["Composite photos", "frame"],
     ["Founders’ Day", "star"],
   ])("draws %s with the %s", (name, picture) => {
@@ -22,6 +24,20 @@ describe("eventPicture", () => {
     expect(eventPicture({ name: "Bowling", typeName: "Social" })).toBe("mugs");
     expect(eventPicture({ name: "Study hall", typeName: "Social" })).toBe(
       "lamp",
+    );
+  });
+
+  it("puts nothing cheerful on a quiet day, nor on a service that is not ours", () => {
+    for (const name of [
+      "Memorial service",
+      "Candlelight vigil",
+      "Funeral reception",
+      "Sunday service",
+    ])
+      expect(eventPicture({ name }), name).toBe("star");
+    expect(eventPicture({ name: "Memorial Day barbecue" })).toBe("mugs");
+    expect(eventPicture({ name: "Food bank", typeName: "Service" })).toBe(
+      "sneaker",
     );
   });
 

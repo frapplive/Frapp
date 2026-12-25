@@ -9,6 +9,7 @@
   "exports": {
     "./ui.css": "./src/ui.css",
     "./web/*": "./src/*/*.web.tsx",
+    "./states/*": "./src/*/*.states.ts",
     "./phone/*": "./src/*/*.phone.tsx"
   },
   "scripts": {
@@ -35,6 +36,7 @@
     }
   },
   "devDependencies": {
+    "@repo/color": "*",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@types/node": "^26.6.12",

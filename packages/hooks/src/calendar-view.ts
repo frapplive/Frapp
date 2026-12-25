@@ -388,7 +388,7 @@ export type ScheduleRow =
       required: boolean;
       /** Under Required's "Earlier this semester": how it went. */
       mark: RequiredMark | null;
-      /** On now (`eventOnAt`), which a screen reader hears. */
+      /** On now (`eventOnAt`). */
       on: boolean;
     }
   | {
@@ -542,14 +542,17 @@ function taskMeta(task: CalendarTask, now: Date): string {
 
 const A_DAY_MS = 24 * 60 * 60_000;
 
-/** Until when: an hour, or the day once that hour comes round before it. */
+/**
+ * Until when: an hour, or the day once that hour comes round before it,
+ * counted from now while it is on and from its own start otherwise.
+ */
 function eventUntil(event: CalendarEvent, on: boolean, now: Date) {
   const start = parseInstant(event.start_time);
   const end = parseInstant(event.end_time);
   if (!start || !end || eventIsDated(event)) return undefined;
-  const from = Math.max(start.getTime(), now.getTime());
+  const from = on ? now : start;
   const when =
-    end.getTime() - from < A_DAY_MS
+    end.getTime() - from.getTime() < A_DAY_MS
       ? formatTimeOfDay(end)
       : (formatWeekdayDay(end, now) ?? formatTimeOfDay(end));
   return on ? CALENDAR_WORDS.nowUntil(when) : CHANNELS_HOME_WORDS.until(when);
@@ -570,34 +573,34 @@ function eventWhere(
   const start = parseInstant(event.start_time)?.getTime() ?? 0;
   const end = parseInstant(event.end_time)?.getTime() ?? 0;
   const lasts = !!until && end - start >= A_DAY_MS;
-  const time = formatEventRowTime(event, now) ?? "";
-  const said = [
+  const place = [
     // "All day" is on the stub; the days it runs are not.
-    ...(eventIsDated(event) ? time.split(" · ").slice(1) : []),
+    ...(eventIsDated(event)
+      ? (formatEventRowTime(event, now) ?? "").split(" · ").slice(1)
+      : []),
     ...(lasts ? [until] : []),
     ...eventDetails(event, words),
   ]
     .join(" · ")
     // A ticket is narrow: "10 points" stays on one line.
     .replace(/(\d) (\S+)$/, "$1\u00a0$2");
-  return {
-    // The hours themselves, where there is nothing else to say.
-    place: said || (until ? time : undefined),
-    until: lasts ? undefined : until,
-  };
+  return { place: place || undefined, until: lasts ? undefined : until };
 }
 
 /**
  * The one ticket Schedule draws big: the first event that is on now, or else
- * the first timed one that isn't over.
+ * the first timed one still to start.
  */
-function withNext(days: ScheduleDay[]): ScheduleDay[] {
+function withNext(days: ScheduleDay[], now: Date): ScheduleDay[] {
   const events = days
     .flatMap((day) => day.rows)
     .filter((row) => row.kind === "event");
   const next =
     events.find((row) => row.on) ??
-    events.find((row) => !row.over && !eventIsDated(row.event));
+    events.find(({ event }) => {
+      const start = parseInstant(event.start_time);
+      return !!start && start > now && !eventIsDated(event);
+    });
   return days.map((day) => ({
     ...day,
     rows: day.rows.map((row) => (row === next ? { ...next, next: true } : row)),
@@ -658,7 +661,9 @@ function eventRow(
   const on = eventOnAt(
     event.start_time,
     event.end_time,
-    event.check_in_opens_minutes,
+    // A council's event has no check-in to open early: it is on once it
+    // starts, as Now has it (`visitsOnNow`).
+    event.council ? 0 : event.check_in_opens_minutes,
     now.getTime(),
     event,
   );
@@ -692,7 +697,8 @@ function eventRow(
     on,
     over: !!end && end <= now,
     next: false,
-    until,
+    // What it was carried over with already says when it ends.
+    until: said ? undefined : until,
   };
 }
 
@@ -874,6 +880,7 @@ export function calendarSchedule(
         ...dayHeading(day, now),
         rows: rowsOfDay(day, parts, types, input),
       })),
+      now,
     ),
     earlier: [],
   };
@@ -933,7 +940,7 @@ function requiredSchedule(
       }));
   return {
     overdue: null,
-    days: withNext(toDays(ahead, false)),
+    days: withNext(toDays(ahead, false), now),
     earlier: toDays(behind, true),
   };
 }

@@ -873,6 +873,11 @@ export const container = {
   propertyFold: 300,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
+  /**
+   * A list of days: each day's name stands beside its rows from here, and over
+   * them in a narrower pane, where a ticket needs the whole width.
+   */
+  dayBeside: 480,
 } as const;
 
 /**

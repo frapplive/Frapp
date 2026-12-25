@@ -92,6 +92,34 @@ describe("the ticket coming up", () => {
     ).toEqual([["On", "Now, until 4:00 PM"]]);
   });
 
+  it("passes over a calendar-only event under way, for the next to start", () => {
+    const fair = event("Open house", 0, 14, { calendar_only: true });
+    expect(big([fair, event("Chapter", 0, 16)], today(14, 30))).toEqual([
+      ["Chapter", "Until 5:00 PM"],
+    ]);
+    expect(big([fair], today(14, 30))).toEqual([]);
+  });
+
+  it("is a council's event only once it starts, as Now has it", () => {
+    const until = (now: Date) => {
+      const mixer = input([event("Mixer", 0, 19)], now);
+      const council = { name: "Council", mine: true, needed: 0 };
+      const events = mixer.events.map((one) => ({ ...one, council }));
+      return eventsOf(calendarSchedule({ ...mixer, events }).days)[0]!.until;
+    };
+    expect(until(today(18, 52))).toBe("Until 8:00 PM");
+    expect(until(today(19))).toBe("Now, until 8:00 PM");
+  });
+
+  it("says once when an event carried past midnight ends", () => {
+    const [ticket] = tickets(
+      [event("Formal", 0, 22, { end_time: at(1, 1) })],
+      new Date(2026, 11, 4, 0, 30),
+    );
+    expect(ticket).toMatchObject({ next: true, until: undefined });
+    expect(ticket!.place).toMatch(/until 1:00 AM/);
+  });
+
   it("moves on the moment an event ends, though its check-in stays open", () => {
     const evening = [event("Meeting", 0, 15), event("Dinner", 0, 19)];
     expect(big(evening, today(16, 5))).toEqual([["Dinner", "Until 8:00 PM"]]);
@@ -134,10 +162,25 @@ describe("what a ticket says", () => {
   });
 
   it("says the hours where there is no place and no points", () => {
-    const [ticket] = tickets([
-      event("Study hall", 1, 20, { location: null, point_value: 0 }),
+    const [big, small] = tickets(
+      [20, 21].map((hour) =>
+        event(`At ${hour}`, 1, hour, { location: null, point_value: 0 }),
+      ),
+    );
+    // The big one has a line of its own for when it ends.
+    expect(big).toMatchObject({ place: undefined, until: "Until 9:00 PM" });
+    expect(small!.place).toMatch(/9:00.*10:00/);
+  });
+
+  it("says a small ticket is on now, beside the big one and in Month", () => {
+    const now = new Date(2026, 11, 3, 15, 30);
+    const place = "Now, until 4:00 PM · Library · 5\u00a0points";
+    const [, too] = tickets([event("On", 0, 15), event("Too", 0, 15)], now);
+    expect(too).toMatchObject({ next: false, place });
+    const [row] = eventsOf([
+      calendarDay(input([event("On", 0, 15)], now), "2026-12-03"),
     ]);
-    expect(ticket!.place).toMatch(/8:00.*9:00/);
+    expect(eventTicket(row!)).toMatchObject({ next: false, place });
   });
 
   it("keeps an event past midnight to one evening", () => {
@@ -155,6 +198,11 @@ describe("what a ticket says", () => {
     expect(place(NOW)).toEqual([
       ["Until Sunday, December 6 · Library · 5\u00a0points", undefined],
     ]);
+    // Long over, it still ends on a day.
+    const [past] = eventsOf([
+      calendarDay(input([retreat], new Date(2026, 11, 20)), "2026-12-04"),
+    ]);
+    expect(eventTicket(past!).place).toMatch(/^Until Sunday, December 6/);
     // On its last day, the hour says enough.
     expect(place(new Date(2026, 11, 6, 9))[0]![0]).toMatch(/until 2:00 PM/);
   });
@@ -186,6 +234,27 @@ describe("what a ticket says", () => {
       color: "plain",
       stamp: { word: "Required", ink: "bad" },
     });
+  });
+
+  it("stamps how a required event went, in the ink that means it", () => {
+    const required = [
+      ["PRESENT", "Attended", "good"],
+      ["LATE", "Late", "plain"],
+      ["EXCUSED", "Excused", "plain"],
+      ["ABSENT", "Missed", "bad"],
+    ] as const;
+    for (const [status, word, ink] of required) {
+      const { earlier } = calendarSchedule({
+        ...input([event("Meeting", -1, 19)], NOW, true),
+        picks: { ...DEFAULT_CALENDAR_PICKS, required: true },
+        requiredEvents: [
+          { event: event("Meeting", -1, 19), status, excuse_pending: false },
+        ] as never,
+      });
+      expect(eventsOf(earlier).map((row) => eventTicket(row).stamp)).toEqual([
+        { word, ink },
+      ]);
+    }
   });
 
   it("is read out with that it is on now", () => {

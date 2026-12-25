@@ -19,12 +19,22 @@ function stampOf(row: { mark: RequiredMark | null; required: boolean }) {
     : undefined;
 }
 
+/**
+ * What stands under the title. The big ticket has a line of its own for when
+ * it ends; another says it here while it is on, and says its hours where there
+ * is nothing else to say.
+ */
+function placeOf({ next, on, place, until, meta }: EventRow) {
+  if (next || !until) return place;
+  return on ? [until, place].filter(Boolean).join(" · ") : (place ?? meta);
+}
+
 /** An event's row as the ticket either app draws (`@repo/ui`'s `Ticket`). */
 export function eventTicket(row: EventRow) {
   return {
     time: row.time,
     title: row.event.name,
-    place: row.place,
+    place: placeOf(row),
     until: row.until,
     color: row.color ?? "plain",
     picture: row.picture,

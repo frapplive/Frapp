@@ -1,3 +1,4 @@
+import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket as cuts } from "@repo/theme/paper";
 import type { ComponentType } from "react";
 import { StyleSheet } from "react-native";
@@ -69,6 +70,36 @@ describe.each(Object.entries(ticketStates))("%s", (_, { props, draws }) => {
     expect(words(draw(PhoneTicket, props))).toEqual(
       words(draw(WebTicket, props)),
     );
+  });
+});
+
+describe.each(Object.entries(ticketStates))("%s, read", (_, { props }) => {
+  it("has 4.5 to 1 on whatever paper each of its words is on", () => {
+    const drawn = draw(PhoneTicket, props);
+    const at = (part: string) =>
+      drawn
+        .findAll(({ props: { testID } }) => testID === `ticket.${part}`)
+        .slice(0, 1)
+        .map(({ props: { style } }) => StyleSheet.flatten(style));
+    const cut = cuts[props.color];
+    // Light falls across the body, so a word is read on either side of it.
+    const body = props.next
+      ? [paper.sheet, paper.sheetEnd]
+      : [cut.near, cut.far];
+    const stub = [props.over ? cut.near : cut.stub];
+    expect(at("body")[0]!.backgroundColor).toBe(body[0]);
+    expect(at("stub")[0]!.backgroundColor).toBe(stub[0]);
+    const on = {
+      ...{ hour: stub, under: stub },
+      ...{ title: body, place: body, until: body, stampWord: body },
+    };
+    for (const [part, sides] of Object.entries(on))
+      for (const { color } of at(part))
+        for (const side of sides)
+          expect(
+            contrastRatio(parseHex(color as string)!, parseHex(side)!),
+            part,
+          ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });
 
