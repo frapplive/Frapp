@@ -29,7 +29,6 @@ const RESOLVE: {
   left: step,
   marginTop: step,
   paddingVertical: step,
-  paddingHorizontal: step,
   paddingLeft: step,
   paddingRight: step,
   width: length,

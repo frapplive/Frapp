@@ -35,7 +35,7 @@ export const chatCardLook = look({
       },
       when: {
         holds: {
-          words: { paddingVertical: 3, paddingHorizontal: 3.5 },
+          words: { paddingVertical: 3, paddingLeft: 3.5, paddingRight: 3.5 },
           // Room on the left for the stripe.
           striped: { paddingVertical: 3, paddingLeft: 6, paddingRight: 3.5 },
           // Rows run edge to edge, clipped to the corners as a `Group`'s are.

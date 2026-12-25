@@ -21,9 +21,12 @@ const REPO_ROOT = path.resolve(
 );
 
 const linters = new Map();
+/** Where each config lives: an app by its name, or the shared components. */
+const home = (app) =>
+  path.join(REPO_ROOT, app === "ui" ? "packages" : "apps", app);
 function linter(app) {
   if (!linters.has(app)) {
-    linters.set(app, new ESLint({ cwd: path.join(REPO_ROOT, "apps", app) }));
+    linters.set(app, new ESLint({ cwd: home(app) }));
   }
   return linters.get(app);
 }
@@ -249,7 +252,7 @@ test("mobile: one action menu, never the system's", async () => {
 /** A snippet's fence messages (the syntax rules and the class check), with their rule. */
 async function fenceHits(app, file, code) {
   const eslint = linter(app);
-  const filePath = path.join(REPO_ROOT, "apps", app, file);
+  const filePath = path.join(home(app), file);
   const [result] = await eslint.lintText(code, { filePath });
   return result.messages
     .filter(
@@ -293,6 +296,30 @@ async function expectNone(app, file, cases, hitsOf = fenceHits) {
 const ARBITRARY = "No arbitrary Tailwind value";
 const COLOUR = "colour tokens only";
 const UNKNOWN = "Unknown class";
+
+test("a shared component's two drawings keep their own app's rules", async () => {
+  await expectEach(
+    "ui",
+    ["src/zz-probe/zz-probe.web.tsx"],
+    [
+      [div("fr:p-[13px]"), ARBITRARY],
+      [div("fr:bg-background"), UNKNOWN],
+      ['export const A = () => <div style={{ color: "#fff" }} />;', COLOUR],
+      ["export const A = () => <p>Done ✅</p>;", "No emoji"],
+    ],
+  );
+  await expectNone("ui", "src/zz-probe/zz-probe.web.tsx", [
+    div("ui-zz-probe-box fr:mt-2"),
+  ]);
+  await expectEach(
+    "ui",
+    ["src/zz-probe/zz-probe.phone.tsx"],
+    [
+      ['export const s = { backgroundColor: "#fff" };', COLOUR],
+      ["export const s = { fontSize: 13 };", "size tokens only"],
+    ],
+  );
+});
 
 test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
   await expectEach("web", NEW_WEB_FILES, [

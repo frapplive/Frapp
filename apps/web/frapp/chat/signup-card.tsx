@@ -211,13 +211,15 @@ export function SignupCard({
       </div>
       {headcount && canClaim && tally.mine.length > 0 ? (
         noteDraft === null ? (
-          <LinkButton
-            size="meta"
-            className="fr:mb-1 fr:self-start"
-            onClick={() => setNoteDraft(myNote)}
-          >
-            {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
-          </LinkButton>
+          <div>
+            <LinkButton
+              size="meta"
+              className="fr:mb-1"
+              onClick={() => setNoteDraft(myNote)}
+            >
+              {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
+            </LinkButton>
+          </div>
         ) : (
           <form
             className="fr:mb-1.5 fr:flex fr:items-center fr:gap-2"

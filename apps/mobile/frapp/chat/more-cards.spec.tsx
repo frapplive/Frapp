@@ -446,6 +446,22 @@ describe("the sign-up card", () => {
       });
     });
 
+    it("leaves the note as it was on Cancel", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+          actions: [answer("going", "late")],
+        } as Partial<ChatMessage>),
+      );
+      press(only("link", MORE_CARD_WORDS.editNote));
+      act(() => noteField().props.onChangeText("bringing a date"));
+      press(only("link", MORE_CARD_WORDS.cancel));
+      expect(answerCard).not.toHaveBeenCalled();
+      press(only("link", MORE_CARD_WORDS.editNote));
+      expect(noteField().props.value).toBe("late");
+    });
+
     it("offers no note, and takes no answer, where the viewer can't answer", () => {
       const { act: answerCard } = draw(
         message({

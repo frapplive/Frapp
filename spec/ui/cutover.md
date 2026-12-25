@@ -33,14 +33,14 @@ The old text is in Git history at `d12b766`.
 The new tree never imports old UI and draws only from its own tokens, so the sweep can delete the old code whole.
 Two CI checks hold the imports and one holds the tokens and CSS. None of them applies outside the new tree.
 
-- When a new screen needs something from behind the fence, move it into the new tree, or into a shared package if it is data or logic. Don't open the fence for it.
+- When a new screen needs something from behind the fence, move it into the new tree, into `packages/ui` if both apps draw it, or into another shared package if it is data or logic. Don't open the fence for it.
 - Only a spec is exempt, by its filename. A `*.config.ts` or a test helper in the new tree is checked, because a shipped file can import it.
 
 ### Imports
 
 - What is checked, fenced and open is listed in `scripts/ui-fence.cjs`. Web's `lib/` is fenced whole, but for the modules named one by one in `scripts/web-plumbing-modules.cjs`.
 - A module crosses only by being added to those lists by name. Never open a folder or a pattern, because a later file in it would cross unseen.
-- A shared package says who or what a thing is, and each app paints it from its own tokens. A package that reads the old theme fails every new screen that leads to it.
+- `packages/ui` holds the components both apps draw, on the same tokens ([its README](../../packages/ui/README.md)). Any other shared package says who or what a thing is, and each app paints it. A package that reads the old theme fails every new screen that leads to it.
 
 **Not caught:**
 

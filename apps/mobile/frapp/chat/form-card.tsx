@@ -76,7 +76,9 @@ export function FormCard({
       </CardType>
       <CardTitle text={payload.title} />
       {payload.description ? (
-        <CardLine>{emojiText(payload.description, "meta")}</CardLine>
+        <CardLine numberOfLines={3}>
+          {emojiText(payload.description, "meta")}
+        </CardLine>
       ) : null}
       <CardLine style={styles.facts}>
         {cardFacts(

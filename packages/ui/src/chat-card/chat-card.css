@@ -18,7 +18,8 @@
   }
   .ui-chat-card-frame:where(.ui-chat-card-frame--holds-words) {
     padding-block: var(--fr-spacing-3);
-    padding-inline: var(--fr-spacing-3_5);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
   }
   .ui-chat-card-frame:where(.ui-chat-card-frame--holds-striped) {
     padding-block: var(--fr-spacing-3);

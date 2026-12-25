@@ -20,7 +20,6 @@ const KEYS: {
   left: [2, "left: var(--fr-spacing-2)", space[2]],
   marginTop: [1.5, "margin-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingVertical: [3, "padding-block: var(--fr-spacing-3)", space[3]],
-  paddingHorizontal: [3.5, "padding-inline: var(--fr-spacing-3_5)", space[3.5]],
   paddingLeft: [6, "padding-left: var(--fr-spacing-6)", space[6]],
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
   width: ["full", "width: 100%", "100%"],

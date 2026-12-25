@@ -15,6 +15,10 @@ import type {
  * turns a look into CSS and `phone.ts` into a `StyleSheet`; a key or a token
  * the list doesn't have is a type error on both.
  *
+ * It never holds both a side and the shorthand over it (`paddingLeft` and
+ * `paddingHorizontal`): React Native lets the side win whichever comes later,
+ * and CSS the later one, so the two apps would draw one look differently.
+ *
  * The list grows by one key at a time, in the change whose component needs it.
  * It is for what a component looks like: how a screen lays its parts out stays
  * in the screen, as `fr:` classes on web and a `StyleSheet` on the phone.
@@ -34,7 +38,6 @@ export type Style = {
   left?: Space;
   marginTop?: Space;
   paddingVertical?: Space;
-  paddingHorizontal?: Space;
   paddingLeft?: Space;
   paddingRight?: Space;
   width?: Length;

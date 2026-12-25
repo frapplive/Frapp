@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import type { eventTypeColor } from "@repo/theme/tokens";
 
+/** An event type's colour, or `"plain"` where it has none. */
+export type EventStripe = keyof typeof eventTypeColor | "plain";
+
 export type ChatCardProps = {
-  /**
-   * An event's stripe down the left, in its type's colour, or `"plain"` where
-   * it has none. Polls and tasks have no stripe.
-   */
-  stripe?: keyof typeof eventTypeColor | "plain";
+  /** An event's stripe down the left. Polls and tasks have no stripe. */
+  stripe?: EventStripe;
   /** The card is a list of rows, which bring their own room. */
   flush?: boolean;
   children: ReactNode;

@@ -1,61 +1,51 @@
-import { color, eventTypeColor } from "@repo/theme/tokens";
 import type { ComponentType } from "react";
-import { StyleSheet } from "react-native";
 import {
   act,
   create,
   type ReactTestInstance,
   type ReactTestRenderer,
 } from "react-test-renderer";
+import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
+import { phoneLook } from "../look/phone";
+import { webLook } from "../look/web";
+import { chatCardLook, type ChatCardLook } from "./chat-card.look";
 import type { ChatCardProps } from "./chat-card.model";
 import { ChatCard as PhoneChatCard } from "./chat-card.phone";
 import { chatCardStates } from "./chat-card.states";
 import { ChatCard as WebChatCard } from "./chat-card.web";
 
-const NAME = "chat-card";
+const web = webLook<ChatCardLook>("chat-card");
+const phone = phoneLook(chatCardLook);
+type PartName = keyof typeof chatCardLook.parts;
 
 function draw(Card: ComponentType<ChatCardProps>, props: object) {
   let drawn: ReactTestRenderer;
   act(() => {
     drawn = create(<Card {...props}>words</Card>);
   });
-  return drawn!.root;
+  // Only what reaches the screen: the page's own elements, on either side.
+  return drawn!.root.findAll(({ type }) => typeof type === "string");
 }
 
-/** The parts drawn, by the class web gives each and the test ID the phone does. */
-const PARTS = {
-  web: (root: ReactTestInstance) =>
-    root
-      .findAll(({ type }) => typeof type === "string")
-      .map(({ props }) => String(props.className).split(" ")[0]!)
-      .map((at) => at.slice(`ui-${NAME}-`.length)),
-  phone: (root: ReactTestInstance) => [
-    ...new Set(
-      root
-        .findAll(({ props }) => typeof props.testID === "string")
-        .map(({ props }) => props.testID.slice(`${NAME}.`.length)),
-    ),
-  ],
-};
+const styleOf = ({ style }: ReactTestInstance["props"]) =>
+  JSON.stringify(StyleSheet.flatten(style));
 
 describe.each(Object.entries(chatCardStates))("%s", (_, { props, draws }) => {
-  it("draws its parts on web", () => {
-    expect(PARTS.web(draw(WebChatCard, props))).toEqual(draws);
+  const parts = Object.entries(draws) as [PartName, object][];
+
+  it("draws its parts on web, each picked as it should be", () => {
+    expect(
+      draw(WebChatCard, props).map((at) => at.props.className as string),
+    ).toEqual(parts.map(([part, picks]) => web(part, picks)));
   });
 
-  it("draws its parts on the phone", () => {
-    expect(PARTS.phone(draw(PhoneChatCard, props))).toEqual(draws);
+  it("draws its parts on the phone, each picked as it should be", () => {
+    // `react-native-web` hands an element one resolved style, so the props a
+    // drawing gave its view are read a level up, off the view itself.
+    const views = draw(PhoneChatCard, props).map((at) => at.parent!.props);
+    expect(views.map(styleOf)).toEqual(
+      parts.map(([part, picks]) => styleOf(phone(part, picks))),
+    );
   });
-});
-
-it("paints the stripe in the type's colour, or plain without one", () => {
-  const painted = (stripe: ChatCardProps["stripe"]) => {
-    const [at] = draw(PhoneChatCard, { stripe }).findAllByProps({
-      testID: `${NAME}.stripe`,
-    });
-    return StyleSheet.flatten(at!.props.style).backgroundColor;
-  };
-  expect(painted("coral")).toBe(eventTypeColor.coral);
-  expect(painted("plain")).toBe(color.lineStrong);
 });

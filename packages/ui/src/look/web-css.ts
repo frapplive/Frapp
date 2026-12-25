@@ -30,7 +30,6 @@ const DECLARE: {
   left: (value) => `left: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
-  paddingHorizontal: (value) => `padding-inline: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
   paddingRight: (value) => `padding-right: ${space(value)}`,
   width: (value) => `width: ${length(value)}`,

@@ -12,7 +12,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |

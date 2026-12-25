@@ -110,10 +110,12 @@ The list of jobs and how to watch them: `frapp-internal/services/scheduled-jobs.
 | `eslint-config` | Lint rules, the UI rules included | |
 | `formatting` | Dates, money, CSV | A date with no time is read as midnight UTC, which is the day before in America. Show one with the date-only helpers, and write one with `localIsoDate`, never `toISOString().slice(0, 10)`. Every CSV cell goes through `toCsvCell`, so that a name can't run as a formula |
 | `hooks` | Every read and write a screen makes | [`engineering.md` § Client reads and caching](../engineering.md#1-client-reads-and-caching) |
+| `house-scene` | The house on the sign-in and invite pages, drawn on a canvas | The phone shows a page built from it, not its code |
 | `observability` | Event names, error codes, PostHog setup | `./next` is anonymous. `./identified-posthog` is for web and phone only |
 | `org-archetypes` | Module catalog, organization types and their vocabulary, and the config a new chapter starts from | |
 | `theme` | Design tokens | The old theme is still in it until the sweep. New UI uses `tokens.ts` and `frapp.css` |
 | `typescript-config` | Shared compiler settings | |
+| `ui` | The components both apps draw, one folder each | Import `@repo/ui/web/<name>` on web and `@repo/ui/phone/<name>` on the phone. Its `README.md` says how a component is laid out |
 | `validation` | Limits, upload allowlists and form rules the API and clients share | |
 
 A package never imports an app, and an app never imports another app.

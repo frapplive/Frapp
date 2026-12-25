@@ -224,6 +224,10 @@ export function SignupCard({
               />
             </View>
             <CardLink label={MORE_CARD_WORDS.saveNote} onPress={saveNote} />
+            <CardLink
+              label={MORE_CARD_WORDS.cancel}
+              onPress={() => setNoteDraft(null)}
+            />
           </View>
         )
       ) : null}

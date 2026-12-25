@@ -18,11 +18,18 @@ export function CardTitle({ text: words }: { text: string }) {
 export function CardLine({
   children,
   style,
+  numberOfLines,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
+  /** The most lines it takes, for words a member wrote. */
+  numberOfLines?: number;
 }) {
-  return <Text style={[styles.line, style]}>{children}</Text>;
+  return (
+    <Text numberOfLines={numberOfLines} style={[styles.line, style]}>
+      {children}
+    </Text>
+  );
 }
 
 /**

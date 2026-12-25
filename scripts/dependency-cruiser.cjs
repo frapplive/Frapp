@@ -272,9 +272,13 @@ const sharedComponentRules = [
           severity: "error",
           comment:
             "A look, a model or a states list in packages/ui is read by both drawings, so it runs " +
-            "on neither platform: no React, React Native, Expo or Next. A type is fine.",
+            "on neither platform: no React, React Native, Expo or Next, and nothing that draws with " +
+            "them. A type is fine.",
           from: { path: SHARED_DECISION },
-          to: { path: PLATFORM, dependencyTypesNot: ["type-only"] },
+          to: {
+            path: `${PLATFORM}|^src/look/phone\\.ts$|\\.(web|phone)\\.tsx$`,
+            dependencyTypesNot: ["type-only"],
+          },
         },
         {
           name: "ui-drawings-stay-apart",
