@@ -51,8 +51,10 @@ const DECLARE: {
   color: (value) => `color: ${colour(value)}`,
 };
 
-const declarations = (style: Style) =>
-  Object.entries(style).map(([key, value]) =>
+/** A role says its own weight, so it is written first, whichever the look
+ * names first: the phone reads the two the same way. */
+const declarations = ({ text, ...style }: Style) =>
+  Object.entries({ ...(text && { text }), ...style }).map(([key, value]) =>
     (DECLARE[key as keyof Style] as (value: unknown) => string)(value),
   );
 

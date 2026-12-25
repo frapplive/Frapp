@@ -725,7 +725,7 @@ vi.mock("@expo-google-fonts/figtree", () => ({
 }));
 
 // The new tree imports one face per file, so only the faces it uses reach
-// its bundle (`frapp/theme.ts`); each file `require`s a TTF Node can't load.
+// its bundle (`frapp/font-faces.ts`); each file `require`s a TTF Node can't load.
 vi.mock("@expo-google-fonts/figtree/300Light", () => ({
   Figtree_300Light: "Figtree_300Light",
 }));

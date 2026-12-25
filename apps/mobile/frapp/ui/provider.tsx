@@ -15,7 +15,7 @@ import { LayerHost } from "./layer";
 
 /**
  * What the new Frapp's components read at runtime, beside the fixed tokens
- * in `../theme` (#6446).
+ * in `@repo/theme/phone` (#6446).
  *
  * - `accent`: the chapter's colour by role. The active chapter's stored
  *   palette, or the tokens' default (the house gold run through the same

@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../theme/vitest.setup.ts"],
   },
   define: { __DEV__: true, IS_REACT_ACT_ENVIRONMENT: true },
   resolve: {

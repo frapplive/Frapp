@@ -109,8 +109,34 @@ describe("a part of words", () => {
     });
   });
 
+  it("keeps its weight whichever of the two a style names first", () => {
+    const loud = look({
+      name: "loud",
+      variants: {},
+      parts: { name: { base: { textWeight: "bold", text: "body" } } },
+    });
+    const weights = cssOf(loud).match(/font-weight: .+;/g);
+    expect(weights?.at(-1)).toBe("font-weight: var(--fr-font-weight-bold);");
+    expect(StyleSheet.flatten(phoneLook(loud)("name").style)).toEqual({
+      ...text("body"),
+      fontFamily: font.bold,
+    });
+  });
+
   it("lays out as words, not as a column", () => {
     expect(cssOf(line)).not.toContain("display: flex");
+    // Nor does one whose role is only its options'.
+    const sized = look({
+      name: "sized",
+      variants: { size: ["small", "large"] },
+      parts: {
+        name: {
+          base: { color: "text" },
+          when: { size: { small: { text: "meta" }, large: { text: "body" } } },
+        },
+      },
+    });
+    expect(cssOf(sized)).not.toContain("display: flex");
   });
 });
 

@@ -90,7 +90,7 @@ export function look<
 
 /** Whether a part holds words, which each side lays out as words. */
 export const isWords = (it: Look, part: string) =>
-  it.parts[part]!.base.text !== undefined;
+  rulesOf(it, part).some(({ style }) => style.text !== undefined);
 
 /** One style, and the option it is for; no option is the part's own. */
 export type Rule = {
