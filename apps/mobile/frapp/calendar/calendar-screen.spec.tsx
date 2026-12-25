@@ -425,7 +425,7 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Power Point Night");
     expect(text).not.toContain("Open game night");
-    // Required of the viewer is stamped on its ticket.
+    // Required of the viewer is said on its ticket.
     expect(ending(", Required")).toBeTruthy();
     // On this week and today there is nowhere to go back to.
     expect(named(CALENDAR_WORDS.today)).toBeUndefined();
@@ -753,7 +753,7 @@ describe("the phone's Calendar", () => {
     );
   });
 
-  it("puts tabs to claim it on a flyer only for who may", async () => {
+  it("puts Claim on one up for grabs only for who may", async () => {
     state.manage = true;
     state.open = [true, false].map((can, n) => ({
       id: `o-${n}`,

@@ -24,7 +24,7 @@ import { useWarmRecord } from "@repo/hooks/place-reads";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { asRoute } from "@/lib/href";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { layOf, type NoteLay } from "@repo/ui/phone/note";
+import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -95,11 +95,11 @@ function EventTicket({
 function TaskNote({
   row,
   box,
-  lay,
+  size,
 }: {
   row: TaskRow;
   box: PaperBox | null;
-  lay: NoteLay;
+  size: NoteSize;
 }) {
   const router = useRouter();
   const warm = useWarmRecord();
@@ -120,7 +120,7 @@ function TaskNote({
       late={row.late && !box?.done}
       symbol="task"
       box={box}
-      lay={lay}
+      size={size}
       menu={menu}
       onPressIn={id ? () => warm({ kind: "task", id }) : undefined}
       onOpen={id ? () => router.push(asRoute(taskPath(id))) : undefined}
@@ -151,11 +151,11 @@ export function WaitingOnYou({
         }
       />
       <PaperGrid>
-        {first.map((row, at) => (
+        {first.map((row) => (
           <WaitingNote
             key={row.taskId}
             waiting={row}
-            lay={layOf(at, first.length)}
+            size={noteSize(first.length)}
           />
         ))}
       </PaperGrid>
@@ -193,7 +193,7 @@ function Day({
               line={overdue.line}
               late
               symbol="task"
-              lay={layOf(0, 1)}
+              size={noteSize(1)}
               onOpen={() => onTasks(overdue.whose)}
             />,
           ]}
@@ -204,12 +204,12 @@ function Day({
         if (tasks.length > 0) {
           return (
             <PaperGrid key={tasks[0]!.key}>
-              {tasks.map((row, at) => (
+              {tasks.map((row) => (
                 <TaskNote
                   key={row.key}
                   row={row}
                   box={held ? null : boxOf(entry, row)}
-                  lay={layOf(at, tasks.length)}
+                  size={noteSize(tasks.length)}
                 />
               ))}
             </PaperGrid>

@@ -40,6 +40,7 @@ import {
   CurrentMember,
   CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
+import type { MemberContext } from '../types/request-context.types';
 import {
   CreateInviteDto,
   InvitedListDto,
@@ -135,7 +136,7 @@ export class InviteController {
   @ApiOkResponse({ type: MyChapterLinkShareResponseDto })
   async getMyChapterLinkShare(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: { id: string },
+    @CurrentMember() member: MemberContext,
   ): Promise<MyChapterLinkShareResponseDto> {
     return {
       link: await this.inviteService.findMyChapterLinkShare(

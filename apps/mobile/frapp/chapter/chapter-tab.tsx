@@ -12,7 +12,7 @@ import {
   SHELL_WORDS,
   START_WORDS,
 } from "@repo/validation";
-import { layOf, type NoteLay } from "@repo/ui/phone/note";
+import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
 import { color, size, space } from "@repo/theme/phone";
@@ -86,7 +86,7 @@ export function ChapterTab() {
   const coming = [notes.state, steps.state].includes("coming");
   const waiting = [
     ...(steps.draw ? [steps.draw] : []),
-    ...notes.due.map((note) => (lay: NoteLay) => notes.drawDue(note, lay)),
+    ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
   ];
   const onTop = waiting.slice(0, ON_TOP);
   const more =
@@ -143,7 +143,7 @@ export function ChapterTab() {
             <View style={styles.notes}>
               {onTop.length > 0 ? (
                 <PaperGrid>
-                  {onTop.map((draw, at) => draw(layOf(at, onTop.length)))}
+                  {onTop.map((draw) => draw(noteSize(onTop.length)))}
                 </PaperGrid>
               ) : null}
               {more ? (

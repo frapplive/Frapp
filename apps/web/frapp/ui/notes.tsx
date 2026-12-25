@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { PaperBox } from "@repo/hooks/paper-box";
-import { Note, type NoteLay } from "@repo/ui/web/note";
+import { Note, type NoteSize } from "@repo/ui/web/note";
 import { EmojiText } from "./emoji";
 import type { MenuEntries } from "./menu";
 import { BoxPress, PressedPaper } from "./paper";
@@ -17,7 +17,7 @@ const BOX_CLASSES = {
 
 /**
  * A note under the pointer, the phone's `ui/notes.tsx` on web. One that is
- * open beside the list lies straight, with a ring round it.
+ * open beside the list has a ring round it.
  */
 export function PressedNote({
   title,
@@ -26,7 +26,7 @@ export function PressedNote({
   icon: Icon,
   lead,
   box = null,
-  lay = { size: "small" },
+  size = "small",
   menuLabel = title,
   current = false,
   ...press
@@ -41,7 +41,7 @@ export function PressedNote({
   lead?: ReactNode;
   box?: PaperBox | null;
   /** Among others in a page, or left out, small in the sidebar. */
-  lay?: NoteLay | { size: "small" };
+  size?: NoteSize | "small";
   /** Its right click. */
   menu?: MenuEntries;
   menuLabel?: string;
@@ -58,9 +58,7 @@ export function PressedNote({
       label={`${title}, ${line}`}
       menuLabel={menuLabel}
       current={current}
-      over={
-        box ? <BoxPress box={box} className={BOX_CLASSES[lay.size]} /> : null
-      }
+      over={box ? <BoxPress box={box} className={BOX_CLASSES[size]} /> : null}
     >
       <Note
         title={<EmojiText text={title} />}
@@ -72,13 +70,12 @@ export function PressedNote({
             <Icon
               aria-hidden="true"
               className={
-                lay.size === "small" ? "fr:size-icon-small" : "fr:size-icon"
+                size === "small" ? "fr:size-icon-small" : "fr:size-icon"
               }
             />
           )
         }
-        {...lay}
-        lean={current || lay.size === "small" ? undefined : lay.lean}
+        size={size}
       />
     </PressedPaper>
   );

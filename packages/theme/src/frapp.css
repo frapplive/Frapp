@@ -101,21 +101,21 @@
   --color-paper-ruled: #c5cbb4;
   --color-paper-margin: #dba176;
   --color-paper-ring: #c4553a;
-  --color-paper-sheet-fold: #cdc3b1;
-  --color-paper-yellow-fold: #d3b562;
-  --color-paper-peach-fold: #d49b7f;
-  --color-paper-wire: #87868f;
+  --color-paper-thread: #cdc3b1;
+  --color-paper-yellow-picked: #d3b562;
+  --color-paper-label: rgba(28, 27, 33, 0.08);
+  --color-paper-label-night: rgba(0, 0, 0, 0.28);
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #4a4853;
   --color-paper-ink-light: #fff5e2;
-  --color-paper-stamp-rust: #8f2f1a;
-  --color-paper-stamp-green: #24693d;
-  --color-paper-stamp-rust-light: #ffe2d5;
-  --color-paper-stamp-green-light: #bdf3d0;
-  --background-image-paper-sheet: linear-gradient(90deg, #fdf8ee, #e9dfcf);
-  --background-image-paper-yellow: linear-gradient(90deg, #fae6ad, #f3d684);
-  --background-image-paper-peach: linear-gradient(90deg, #fbd8c5, #f9cdb6);
-  --background-image-paper-coral: linear-gradient(90deg, #a85a43, #8f4936);
+  --color-paper-ink-rust: #8f2f1a;
+  --color-paper-ink-green: #1f5f38;
+  --color-paper-ink-rust-light: #ffe2d5;
+  --color-paper-ink-green-light: #bdf3d0;
+  --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
+  --background-image-paper-yellow: linear-gradient(180deg, #fae6ad, #f3d684);
+  --background-image-paper-peach: linear-gradient(180deg, #fbd8c5, #f9cdb6);
+  --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
   --color-dot-plain: #999083;
   --color-dot-amber: #B28C49;
   --color-dot-coral: #BB6759;
@@ -473,7 +473,7 @@
   --text-caption--letter-spacing: 0em;
 
   /* Shadows: what a layer over the page casts, and a slip of paper on it */
-  --shadow-paper: 0 5px 10px rgba(0, 0, 0, 0.42);
+  --shadow-paper: 0 4px 10px rgba(0, 0, 0, 0.3);
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);

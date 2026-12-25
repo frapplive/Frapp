@@ -18,8 +18,8 @@ export type TicketProps = {
   small?: boolean;
   /** Its time has passed. */
   over?: boolean;
-  /** A stamp: "Required", "Present". Its color never says it alone. */
-  stamp?: { word: string; ink: "good" | "bad" | "plain" };
+  /** What else it is, in a word: "Required", "Present". Its color never says it alone. */
+  label?: { word: string; ink: "good" | "bad" | "plain" };
 };
 
 /** "7:00 PM" is an hour and what goes under it; "All day" is only words. */
@@ -39,7 +39,7 @@ export function ticketPicks({
   next = false,
   small = false,
   over = false,
-  stamp,
+  label,
 }: TicketProps) {
   return {
     ...stubWords(time),
@@ -49,7 +49,7 @@ export function ticketPicks({
     cut: next ? "sheet" : color,
     state: over ? "over" : undefined,
     name: next && title.length > ONE_LINE ? "long" : undefined,
-    ink: stamp ? (`${stamp.ink}${next ? "Sheet" : ""}` as const) : undefined,
+    ink: label ? (`${label.ink}${next ? "Sheet" : ""}` as const) : undefined,
   } as const;
 }
 

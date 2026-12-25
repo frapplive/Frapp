@@ -7,7 +7,6 @@ import { camera } from "./camera";
 import { checkedNote } from "./checked-note";
 import { columns } from "./columns";
 import { compass } from "./compass";
-import { corkBoard } from "./cork-board";
 import { door } from "./door";
 import { drawer } from "./drawer";
 import { frame } from "./frame";
@@ -42,7 +41,6 @@ export const PICTURES = {
   checkedNote,
   columns,
   compass,
-  corkBoard,
   door,
   drawer,
   frame,
