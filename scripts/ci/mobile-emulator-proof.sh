@@ -65,14 +65,15 @@ case "$gallery" in
   *) echo "::error::the walk's photos never reached the emulator's gallery: $gallery"; exit 1 ;;
 esac
 
-# A recording of the first run only: screenrecord stops at 180 s, and the
-# screenshots each open takes cover the rest.
-adb shell screenrecord --time-limit 180 /sdcard/proof-run-1.mp4 &
-recorder=$!
-
-for i in $(seq 1 "$REPEATS"); do
-  run="$RESULTS/run-$i"
+# One run of the flow and the idle sample after it, left in $run.
+walk() {
   mkdir -p "$run"
+  # A recording of the first run only: screenrecord stops at 180 s, and the
+  # screenshots each open takes cover the rest.
+  if [ "$i" -eq 1 ]; then
+    adb shell screenrecord --time-limit 180 /sdcard/proof-run-1.mp4 &
+    recorder=$!
+  fi
   api_from="$(wc -l </tmp/web-walk-api.log 2>/dev/null || echo 0)"
   log_from="$(wc -l <"$RESULTS/logcat.txt")"
   started="$(date +%s)"
@@ -162,7 +163,30 @@ for i in $(seq 1 "$REPEATS"); do
   if [ "$i" -eq 1 ]; then
     kill "$recorder" 2>/dev/null || true
     sleep 2
-    adb pull /sdcard/proof-run-1.mp4 "$RESULTS/run-1/recording.mp4" || true
+    adb pull /sdcard/proof-run-1.mp4 "$run/recording.mp4" || true
+  fi
+}
+
+# Whether Android closed the app over one of Google's own packages: its WebView
+# was replaced, or its Play services, which the app gets fonts from, started
+# again. Not when the app had crashed or stopped answering by itself.
+google_closed_it() {
+  local log
+  log="$(tail -n "+$(( log_from + 1 ))" "$RESULTS/logcat.txt")"
+  ! grep -qE 'ANR in live\.frapp\.mobile|Process: live\.frapp\.mobile' <<<"$log" \
+    && grep -E 'Killing [0-9]+:live\.frapp\.mobile/[^:]*: .*com\.google\.android\.' <<<"$log"
+}
+
+for i in $(seq 1 "$REPEATS"); do
+  run="$RESULTS/run-$i"
+  walk
+  # That says nothing of the app, and a new emulator does it in its first
+  # minutes: both tries of a deploy's walk lost the app at sign-in on
+  # 2026-12-25. So the run starts again, once, now that Google's part is up.
+  if { [ "$code" -ne 0 ] || [ "$on" != home ]; } && google_closed_it; then
+    echo "::warning title=Android closed the app::one of Google's own packages went away under it, so run $i starts again. What the closed one left is in closed-$i"
+    mv "$run" "$RESULTS/closed-$i"
+    walk
   fi
 done
 
