@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet } from "react-native";
+import { useSettledPress } from "@/lib/use-settled-press";
 import { color, composerAnatomy, sendCorner } from "../theme";
 import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
@@ -21,6 +22,9 @@ const FILL = composerAnatomy.send;
  * A grey Send still takes a press, so its owner can say why;
  * `inert` is for one with nothing to say, because the reason is
  * already showing or something is on its way.
+ *
+ * What it sends is what the box holds once the keyboard has finished with
+ * it, the correction an iPhone makes at the tap included (`useSettledPress`).
  */
 export function SendButton({
   label,
@@ -54,6 +58,7 @@ export function SendButton({
   /** Dictation's Done, drawn as Send in its place (#7628), names itself. */
   testID?: string;
 }) {
+  const press = useSettledPress(onPress);
   return (
     <Pressable
       {...pressTag(track ?? label, ready ? undefined : "greyed")}
@@ -66,7 +71,7 @@ export function SendButton({
       // takes a press would otherwise be read as enabled.
       disabled={inert || undefined}
       hitSlop={SEND_REACH}
-      onPress={onPress}
+      onPress={press}
       onLongPress={onLongPress}
       accessibilityActions={
         onLongPress && longPressLabel

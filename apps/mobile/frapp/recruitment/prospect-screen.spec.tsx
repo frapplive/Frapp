@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { useRouter } from "expo-router";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -372,6 +373,29 @@ describe("a prospect on the phone", () => {
       candidateId: "p1",
       body: "Great at the cookout",
     });
+  });
+
+  // An iPhone's correction comes just behind the tap that makes it (#9105).
+  it("adds a note with the correction made as Add is tapped", async () => {
+    state.entry = entry([...MEMBER, "rush:notes", "rush:read_notes"]);
+    await draw();
+    vi.useFakeTimers();
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    try {
+      await type(WORDS.noteLabel("Owen Bradley"), "Met at mcdonalds");
+      await press(WORDS.addNote);
+      await type(WORDS.noteLabel("Owen Bradley"), "Met at McDonald’s");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(state.calls.addNoteAsync).toHaveBeenCalledExactlyOnceWith({
+        candidateId: "p1",
+        body: "Met at McDonald’s",
+      });
+    } finally {
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      vi.useRealTimers();
+    }
   });
 
   it("says a role that writes notes but can't read them can't see the others", async () => {

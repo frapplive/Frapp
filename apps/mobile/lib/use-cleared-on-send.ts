@@ -10,27 +10,11 @@ import type { TextInput } from "react-native";
 import { useLatestTrack } from "@/lib/use-latest-track";
 
 /**
- * How long after Send the native box's leftover copy of the sent text can
- * still arrive. A keystroke JS had not read yet comes within a frame or two.
- * iOS autocorrect can be slower: a correction pending as Send is tapped (the
- * underlined "thsy" that would become "that") is committed by the keyboard
- * after the send, putting the whole corrected message back in the box, and in
- * Paul's report (iOS, 2026-11-17) it landed after the 300ms retry had run.
- *
- * Nobody has measured how late it can come: three seconds is a guess, three
- * times the old window, and the match in `isCopyOfSent` is kept narrow so
- * the longer window costs little. react-native#29073 is the same race.
- *
- * A member's report (iOS staging, 2026-12-02) sent "Big <name>" with the name
- * waiting to be capitalised, and the box then held "Big <Name>" with Send
- * lit, so JS had taken the copy as typing. Two paths lead there, and the
- * report can't tell them apart: the copy came after this window, or an empty
- * change reached JS first and closed the window before the copy came. The
- * second is fixed (`isStaleEcho` lets an empty change pass without closing
- * it). The first isn't: a minute-long window was tried and turned away real
- * pastes, predictions and the first letters of the next message. Every copy
- * that reaches JS within a minute is now reported with how late it came
- * (`SENT_TEXT_RETURNED_EVENT`), so a recurrence shows which path it took.
+ * How long after Send a copy of the sent text is turned away. A guess: the
+ * correction and the last keystroke reach JS before the words are read
+ * (`useSettledPress`), and nobody has seen how late anything slower can come.
+ * A minute was tried and turned away real pastes, predictions and the first
+ * letters of the next message, so the match in `isCopyOfSent` is narrow too.
  */
 const COPY_WINDOW_MS = 3000;
 /**
@@ -41,17 +25,14 @@ const COPY_WINDOW_MS = 3000;
  */
 const CLEAR_RETRIES_MS = [100, 300, 700, 1500, COPY_WINDOW_MS] as const;
 /**
- * How long after Send a copy of the sent text is still reported
- * (`SENT_TEXT_RETURNED_EVENT`), though only `COPY_WINDOW_MS` of it is turned
- * away: long enough to see whether the copy that got through on 2026-12-02
- * came after the window.
+ * How long after Send a copy of the sent text is still reported, though only
+ * `COPY_WINDOW_MS` of it is turned away: long enough to see one that comes
+ * too late for the window.
  */
 const REPORT_WINDOW_MS = 60_000;
 /**
  * Reported when the box hands JS back a copy of the message just sent: how
- * late it came and whether it was turned away. Content-free, so a
- * recurrence on a current build says which of the two paths above it took
- * (`spec/behavior/observability.md` § Composer Telemetry).
+ * late it came and whether it was turned away. Content-free.
  */
 const SENT_TEXT_RETURNED_EVENT = "composer-sent-text-returned";
 /** Which box a report comes from. */
@@ -59,9 +40,16 @@ export type ClearedOnSendSurface = "chat" | "ask";
 /** The shortest message, in code points, that gets a copy check at all. */
 const ECHO_MIN = 3;
 
-/** The words of `text`, split on whitespace. */
+/**
+ * The words of `text`, split on whitespace, without the case and apostrophes
+ * a correction changes ("mcdonalds" back as "McDonald’s").
+ */
 function wordsOf(text: string): string[] {
-  return text.split(/\s+/).filter((word) => word !== "");
+  return text
+    .toLocaleLowerCase()
+    .replace(/['‘’]/g, "")
+    .split(/\s+/)
+    .filter((word) => word !== "");
 }
 
 /**
@@ -119,8 +107,8 @@ function isCopyOfSent(next: string, sent: string): boolean {
   if (now.length === 0) return false;
   if (was.length === 1) {
     if (now.length !== 1) return false;
-    const before = Array.from(was[0].toLocaleLowerCase());
-    const after = Array.from(now[0].toLocaleLowerCase());
+    const before = Array.from(was[0]);
+    const after = Array.from(now[0]);
     // Within a letter of the sent word's length, so the first letter of the
     // next message is never a short word's copy ("h" after "hey").
     if (Math.abs(before.length - after.length) > 1) return false;
@@ -140,20 +128,13 @@ function isCopyOfSent(next: string, sent: string): boolean {
  * A send empties the draft, and React Native passes that to the native field
  * as a `setTextAndSelection` command stamped with the last event count JS has
  * seen. The native field drops a command whose count is behind its own, so if
- * the keyboard had sent an event JS hadn't caught up with when Send was tapped
- * (the last keystroke, an autocorrect or a prediction settling), the clear is
- * thrown away and the sent text stays in the box. The draft then reads empty
- * while the box doesn't, the next keystroke reports the whole old text plus
- * the new letter, and the member can send it again (Winston on iOS,
- * 2026-11-12, #4632; react-native#37722, and Expensify's same composer bug in
- * Expensify/App#37896).
+ * the keyboard wrote something JS hadn't heard of when the words were read,
+ * the clear is thrown away and the sent text stays in the box, ready to go
+ * again (#4632; react-native#37722, and Expensify/App#37896).
  *
- * iOS autocorrect is a later form of the same thing (Paul, 2026-11-17): a
- * correction pending at the tap is committed after the send, and the whole
- * message comes back with the word fixed ("...do thsy" sent, "...do that"
- * back in the box), after the early retries. Reports on react-native#29073
- * say it doesn't always reach JS as a change; that is not checked on a device
- * here, so both are covered.
+ * `useSettledPress` closes the way that has been seen to happen: Send reads
+ * the words only once the keyboard's last change is in them. This is the net
+ * under it, for a change that comes later still:
  *
  * - A change carrying the box's copy of the sent text (`isCopyOfSent`) is
  *   turned away by `isStaleEcho`. The input then sees its text differ from
@@ -167,16 +148,17 @@ function isCopyOfSent(next: string, sent: string): boolean {
  *   already empty field changes nothing. After an edit's save hands back a
  *   non-empty draft there is no retry, so a silent copy there is not caught.
  *
- * The check runs within `COPY_WINDOW_MS` of the tap, while the draft is no
- * longer the sent text, unless the change reads as typing onto the draft (an
+ * The check can't work alone: a copy that comes in the same turn as the send
+ * finds the draft not yet emptied, and is taken for typing. That is how an
+ * iPhone's correction came back past it (#9105).
+ *
+ * It runs within `COPY_WINDOW_MS` of the send, while the draft is no longer
+ * the sent text, unless the change reads as typing onto the draft (an
  * edit's save hands the box back the member's draft, and that is theirs to
  * type on). The first change that isn't a copy closes the window, and so
  * does opening an edit (`endWindow`), so once the member has typed a letter
  * of the next message nothing is turned away. An empty change doesn't close
  * it: an empty box is nobody typing, and the copy can still follow it.
- *
- * What is sent is what the box showed at the tap, typo included: JS learns
- * of the correction only after the message has gone.
  */
 export function useClearedOnSend(
   inputRef: RefObject<TextInput | null>,

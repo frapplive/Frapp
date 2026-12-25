@@ -41,6 +41,7 @@ import {
   useFieldDictation,
 } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
+import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import type { ComposerAttach } from "./composer-attach";
 import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
 import { MentionList } from "./mention-list";
@@ -340,6 +341,18 @@ export function Composer({
   // even if a reply or an edit takes its place meanwhile: the words in it are
   // the note.
   const forwardOut = sending === "forward" || askPost?.posting === true;
+  // The box on screen empties with its words on a send: an iPhone can put
+  // them back after the clear. An edit's words are the message's own, so one
+  // opened just after a send is no copy of it.
+  const { markSent, isStaleEcho, endWindow } = useClearedOnSend(
+    field,
+    text,
+    "chat",
+  );
+  const editOf = editing?.messageId ?? null;
+  useEffect(() => {
+    if (editOf !== null) endWindow();
+  }, [editOf, endWindow]);
   const list = useMentionList({
     field,
     text,
@@ -517,7 +530,10 @@ export function Composer({
     askPost,
     holdsLongEdit: true,
     onHeldPress: dictating ? heardSend.hold : null,
-    onGo: voice.sent,
+    onGo: () => {
+      voice.sent();
+      markSent();
+    },
     onSend: ({ body, mentionPicks, rolePicks, words }) =>
       onSend({ body, mentionPicks, rolePicks, restoreText: words }),
     onSaveEdit,
@@ -550,6 +566,7 @@ export function Composer({
         stacked={model.shape === "stacked"}
         locked={model.fieldLocked}
         busy={busy}
+        isStaleEcho={isStaleEcho}
         onWords={(body) => {
           if (body && !editing) onTyping?.();
         }}
