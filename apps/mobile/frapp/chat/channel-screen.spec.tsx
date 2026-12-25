@@ -1410,13 +1410,146 @@ describe("a channel on the phone", () => {
         node.props.inverted === true && node.props.contentContainerStyle,
     )[0]!;
     const padded = flatStyle(list.props.contentContainerStyle) as {
-      paddingTop?: number;
       paddingBottom?: number;
     };
-    // Flipped, as the list is: its top is the foot, the composer's room.
-    expect(padded.paddingTop).toBe(90);
+    // The composer's room is under the list's foot (#9180).
+    const under = flatStyle(list.props.ListHeaderComponentStyle) as {
+      paddingBottom?: number;
+    };
+    expect(under.paddingBottom).toBe(90);
     // The head: the header's height and the gap under it.
     expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
+  });
+
+  describe("a conversation shorter than the screen (#9180)", () => {
+    /** The stub's window is this tall. */
+    const SCREEN = 874;
+    const timeline = () =>
+      tree!.root.find((node) => (node.type as unknown) === "FlatList");
+    /** The content fills the list, and its foot takes what is left over. */
+    const atTop = () =>
+      [
+        timeline().props.contentContainerStyle,
+        timeline().props.ListHeaderComponentStyle,
+      ].every(
+        (style) => (flatStyle(style) as { flexGrow?: number }).flexGrow === 1,
+      );
+    /** What the scroll view itself is told to hold in place. */
+    const holds = () => {
+      const { renderScrollComponent, maintainVisibleContentPosition } =
+        timeline().props;
+      return renderScrollComponent
+        ? renderScrollComponent({}).props.maintainVisibleContentPosition
+        : maintainVisibleContentPosition;
+    };
+    const FOOT = { minIndexForVisible: 0 };
+    const NEWEST = {
+      minIndexForVisible: 0,
+      autoscrollToTopThreshold: FOLLOW_ARRIVALS_WITHIN,
+    };
+    const measures = (height: number) =>
+      act(async () => timeline().props.onContentSizeChange(402, height));
+    const many = (count: number) =>
+      Array.from({ length: count }, (_, at) =>
+        message(
+          "u1",
+          `Words ${at}`,
+          new Date(1.79e12 + at * 6e4).toISOString(),
+        ),
+      );
+
+    it("starts under the header, every row drawn in the first pass", async () => {
+      await draw();
+      expect(atTop()).toBe(true);
+      expect(timeline().props.initialNumToRender).toBeGreaterThanOrEqual(3);
+    });
+
+    it("holds the list's foot in place, not a row, while it is short", async () => {
+      // The keyboard, a photo and the composer all move the rows' free space,
+      // and a held row would take the list with it.
+      await draw();
+      expect(holds()).toEqual(FOOT);
+      // The list itself counts from its rows, so it isn't told.
+      expect(timeline().props.maintainVisibleContentPosition).toBeUndefined();
+      await measures(SCREEN);
+      expect(holds()).toEqual(FOOT);
+    });
+
+    it("holds the reader's place from the moment it is taller than the screen, and the foot again once it isn't", async () => {
+      await draw();
+      await measures(SCREEN + 1);
+      expect(holds()).toEqual(NEWEST);
+      expect(timeline().props.renderScrollComponent).toBeUndefined();
+      await measures(SCREEN);
+      expect(holds()).toEqual(FOOT);
+    });
+
+    it("leaves a long conversation as it was, from its first frame", async () => {
+      state.chat = { ...state.chat, messages: many(60) };
+      await draw();
+      expect(atTop()).toBe(false);
+      expect(timeline().props.initialNumToRender).toBeUndefined();
+      expect(holds()).toEqual(NEWEST);
+      expect(timeline().props.ListHeaderComponentStyle).toBeUndefined();
+    });
+
+    it("asks for older messages a page at a time until it fills", async () => {
+      // The list itself asks once for each height, and a short one's never
+      // changes.
+      state.chat = { ...state.chat, hasOlder: true };
+      const page = async (next: Record<string, unknown>) =>
+        act(async () => {
+          state.chat = { ...state.chat, ...next };
+          state.rerender();
+        });
+      await draw();
+      expect(state.chat.loadOlder).not.toHaveBeenCalled();
+      await measures(SCREEN);
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(1);
+      await page({ isLoadingOlder: true });
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(1);
+      await page({ isLoadingOlder: false, messages: many(4) });
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(2);
+      await page({ isLoadingOlder: true });
+      await measures(SCREEN + 400);
+      await page({ isLoadingOlder: false });
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(2);
+    });
+
+    it("scrolls nowhere for a jump to a message already in sight", async () => {
+      const offsets: number[] = [];
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <ChannelScreen channelId="ch1" />
+          </FrappUi>,
+          {
+            createNodeMock: () => ({
+              focus: vi.fn(),
+              scrollToIndex: vi.fn(),
+              scrollToOffset: ({ offset }: { offset: number }) =>
+                offsets.push(offset),
+            }),
+          },
+        );
+      });
+      const lay = (node: ReturnType<typeof timeline>, height: number) =>
+        act(async () =>
+          node.props.onLayout({ nativeEvent: { layout: { height } } }),
+        );
+      await lay(timeline(), SCREEN);
+      for (const node of timeline().findAll(
+        (each) =>
+          (each.type as unknown) === "View" &&
+          typeof each.props.onLayout === "function",
+      ))
+        await lay(node, 60);
+      const oldest = (state.chat.messages as ChatMessage[])[0]!;
+      await act(async () => requestJump("ch1", oldest.id));
+      expect(state.scrolledTo).toContain(oldest.id);
+      expect(offsets.at(-1)).toBe(0);
+      expect(new Set(offsets)).toEqual(new Set([0]));
+    });
   });
 
   it("leaves the @ list out of the messages' room, so its rows never move them (#8369)", async () => {
@@ -1431,8 +1564,10 @@ describe("a channel on the phone", () => {
           node.props.inverted === true && node.props.contentContainerStyle,
       )[0]!;
       return (
-        flatStyle(list.props.contentContainerStyle) as { paddingTop?: number }
-      ).paddingTop;
+        flatStyle(list.props.ListHeaderComponentStyle) as {
+          paddingBottom?: number;
+        }
+      ).paddingBottom;
     };
     const blur = () =>
       (
@@ -2232,6 +2367,8 @@ describe("a channel on the phone", () => {
       expect(
         list!.findAll((node) => node.props.testID === "typing-row").length,
       ).toBeGreaterThan(0);
+      // Once the messages are taller than the screen (#9180).
+      await act(async () => list!.props.onContentSizeChange(402, 2000));
       expect(list!.props.maintainVisibleContentPosition).toEqual({
         minIndexForVisible: 0,
         autoscrollToTopThreshold: FOLLOW_ARRIVALS_WITHIN,

@@ -871,10 +871,13 @@ function Conversation({
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
-        <InRoom style={styles.emptyRoom}>
+        <InRoom>
           {/* It scrolls: with the keyboard up, a small phone has less room
               than the picture. */}
-          <ScrollView keyboardShouldPersistTaps="handled">
+          <ScrollView
+            style={styles.emptyPlace}
+            keyboardShouldPersistTaps="handled"
+          >
             <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
           </ScrollView>
           {/* Someone writing the first message still shows. */}
@@ -1058,8 +1061,8 @@ function Conversation({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
-  // The empty line at the top, who is typing over the composer.
-  emptyRoom: { justifyContent: "space-between" },
+  // As tall as the picture, so who is typing sits under it, as on web.
+  emptyPlace: { flexGrow: 0 },
   unavailable: {
     justifyContent: "center",
     paddingHorizontal: size.screenInset,

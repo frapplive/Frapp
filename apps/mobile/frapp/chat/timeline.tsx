@@ -13,8 +13,11 @@ import {
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -90,6 +93,24 @@ const MAINTAIN_POSITION = {
 } as const;
 
 /**
+ * The same, while the conversation is shorter than the screen: held to the
+ * list's foot, the content's first view, whose start never moves. Held to a
+ * row, as above, the list would be scrolled after the rows each time the free
+ * space under them changes: the keyboard, a photo, the composer. It is given
+ * to the scroll view alone (`renderShortScroll`), since the list counts from
+ * its rows. Never left off instead: iOS compares the held view with where it
+ * last saw it, so turning it on again would jump.
+ */
+const HOLD_FOOT = { minIndexForVisible: 0 } as const;
+
+const renderShortScroll = (props: ScrollViewProps) => (
+  <ScrollView {...props} maintainVisibleContentPosition={HOLD_FOOT} />
+);
+
+/** The shortest a row draws: one line of small words and the row's padding. */
+const SHORTEST_ROW = (text("meta").lineHeight ?? 0) + space[0.5] * 2;
+
+/**
  * How a drag down the messages puts the keyboard away: with the finger on
  * iOS, which the composer follows frame by frame (`KeyboardAvoidingArea`'s
  * `atScreenBottom`), and as the drag starts on Android, which has no
@@ -112,6 +133,10 @@ export function keyboardDismissFor(
  * The list is inverted, so it opens at the newest without a scroll, and
  * speaks to `useNewMessages` in rows oldest first by turning each index
  * round against the row count. Scrolling up loads older messages.
+ *
+ * A conversation shorter than the screen starts under the header and grows
+ * down (#9180): the list's foot takes the free space. Once it is taller than
+ * the screen the newest rests over the composer.
  *
  * A message held for its sheet (`kit.heldId`) is kept in view above it
  * (#6990): the list's foot makes room the sheet's height while it is open,
@@ -258,13 +283,41 @@ export function Timeline({
   // (`placedOffset`), so a row near the newest message asked to the top of
   // the screen leaves the list at the newest message, rather than the
   // header's height past it, the newest messages under the composer.
-  const drawn = useRef({ list: 0, foot: 0, rows: new Map<string, number>() });
+  const drawn = useRef({
+    list: 0,
+    foot: 0,
+    head: 0,
+    rows: new Map<string, number>(),
+  });
+  // Few enough rows that they may not fill the screen. They are all drawn in
+  // the first pass, so a full conversation never rests at the top for a
+  // moment while the rest of its rows draw; a longer one takes no part in
+  // any of this.
+  const { height: windowHeight } = useWindowDimensions();
+  const mostShort = Math.ceil(windowHeight / SHORTEST_ROW);
+  const mayBeShort = items.length <= mostShort;
+  // Whether the rows are taller than the screen, keyboard or not, once this
+  // conversation's have been measured.
+  const [measured, setMeasured] = useState({ channelId: "", tall: false });
+  const isMeasured = measured.channelId === channelId;
+  const short = mayBeShort && !(isMeasured && measured.tall);
+  const onContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      const tall = height > windowHeight;
+      setMeasured((was) =>
+        was.channelId === channelId && was.tall === tall
+          ? was
+          : { channelId, tall },
+      );
+    },
+    [windowHeight, channelId],
+  );
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
   const offsetOfRow = useCallback((index: number, placement: JumpPlacement) => {
-    const { list, foot, rows: lengths } = drawn.current;
+    const { list, foot, head, rows: lengths } = drawn.current;
     const drawnItems = itemsRef.current;
     const lengthOf = (at: number) => {
       const item = drawnItems[at];
@@ -272,9 +325,18 @@ export function Timeline({
     };
     const length = lengthOf(index);
     if (list <= 0 || length == null) return null;
+    // Every row in sight: there is nowhere to scroll, and iOS would take the
+    // list past its end if asked.
+    const { top, bottom } = chromeRef.current;
+    let whole: number | null = bottom + foot + head + space[2] + top;
+    for (let at = 0; at < drawnItems.length && whole !== null; at += 1) {
+      const each = lengthOf(at);
+      whole = each == null || whole > list ? null : whole + each;
+    }
+    if (whole !== null && whole <= list) return 0;
     // The list's foot is its content's start: the composer's room, then
     // the foot, then the rows newest first.
-    let start = chromeRef.current.bottom + foot;
+    let start = bottom + foot;
     for (let at = 0; at < index; at += 1) {
       const under = lengthOf(at);
       if (under == null) return null;
@@ -648,10 +710,24 @@ export function Timeline({
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
   }, [hasOlder, isLoadingOlder, olderError, loadOlder]);
 
+  // The list asks for older history once for each height its content has, and
+  // content that doesn't fill it is always as tall as the list: a short
+  // conversation asks for itself, a page at a time, until it fills or the
+  // history runs out, as web's does.
+  useEffect(() => {
+    if (short && isMeasured) onEndReached();
+  }, [short, isMeasured, items.length, onEndReached]);
+
   // The top of the inverted list: older history's state, then what is
   // held back from blocked members.
   const top = (
-    <View style={styles.top}>
+    <View
+      style={styles.top}
+      onLayout={(event) => {
+        drawn.current.head = event.nativeEvent.layout.height;
+        placeAgain();
+      }}
+    >
       {olderError ? (
         <View style={styles.olderFailed}>
           <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
@@ -710,6 +786,13 @@ export function Timeline({
                 ) : null}
               </View>
             }
+            // The composer's room goes with the free space, so a taller
+            // composer doesn't move the foot's start either.
+            ListHeaderComponentStyle={
+              mayBeShort
+                ? [styles.takesFreeSpace, { paddingBottom: chrome.bottom }]
+                : undefined
+            }
             onLayout={(event) => {
               drawn.current.list = event.nativeEvent.layout.height;
               placeAgain();
@@ -720,7 +803,12 @@ export function Timeline({
             onScrollBeginDrag={onScrollBeginDrag}
             onScrollEndDrag={onScrollEndDrag}
             onScrollToIndexFailed={onScrollToIndexFailed}
-            maintainVisibleContentPosition={MAINTAIN_POSITION}
+            initialNumToRender={mayBeShort ? mostShort : undefined}
+            onContentSizeChange={onContentSizeChange}
+            maintainVisibleContentPosition={
+              short ? undefined : MAINTAIN_POSITION
+            }
+            renderScrollComponent={short ? renderShortScroll : undefined}
             viewabilityConfigCallbackPairs={viewabilityPairs}
             keyboardShouldPersistTaps="handled"
             // A drag down the messages takes the keyboard with it, as in
@@ -732,8 +820,9 @@ export function Timeline({
             // Flipped, as the list is: its top is the foot, the composer's.
             contentContainerStyle={[
               styles.content,
+              mayBeShort && styles.takesFreeSpace,
               {
-                paddingTop: chrome.bottom,
+                paddingTop: mayBeShort ? 0 : chrome.bottom,
                 paddingBottom: space[2] + chrome.top,
               },
             ]}
@@ -916,6 +1005,8 @@ const styles = StyleSheet.create({
   // which the composer's room fills (`composerAnatomy.above`, #7626, and the
   // floating foot, #7834); the head adds the header's room to this.
   content: { paddingBottom: space[2] },
+  // The content fills the list, and the list's foot fills the content.
+  takesFreeSpace: { flexGrow: 1 },
   top: { gap: space[2], paddingTop: space[2] },
   olderFailed: {
     flexDirection: "row",

@@ -51,7 +51,8 @@ const LOAD_OLDER_WITHIN = 400;
 
 /**
  * A conversation's messages, oldest at the top and the newest at the
- * bottom, where it opens (R6Chat): a line for each day, one face and name
+ * bottom, where it opens (R6Chat), or from the top while they don't fill it
+ * (#9180): a line for each day, one face and name
  * for each run of a sender's messages, and the "New" line over the first
  * message the member hasn't read, with a pill pointing to it while it is
  * off screen (`useNewMessages`, as today's chat has it).
@@ -532,7 +533,7 @@ export function Timeline({
         <div
           role="list"
           aria-label={CHANNEL_VIEW_WORDS.conversation(name)}
-          className="fr:flex fr:min-h-full fr:flex-col fr:justify-end fr:pt-4 fr:pb-1"
+          className="fr:flex fr:flex-col fr:pt-4 fr:pb-1"
         >
           {olderError ? (
             <div className="fr:flex fr:items-center fr:justify-center fr:gap-3 fr:py-3 fr:text-meta fr:text-text-muted">

@@ -269,6 +269,85 @@ describe("Timeline's New line", () => {
   });
 });
 
+describe("where Timeline's messages rest (#9180)", () => {
+  // jsdom lays nothing out: the list here is as tall as each test says.
+  const size = { list: 600, rows: 0 };
+  let resized: () => void = () => {};
+  const spies: Array<{ mockRestore: () => void }> = [];
+  beforeEach(() => {
+    spies.push(
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockImplementation(() => size.list),
+      vi
+        .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+        .mockImplementation(() => Math.max(size.list, size.rows)),
+    );
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(changed: () => void) {
+          resized = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+    vi.unstubAllGlobals();
+  });
+  const list = () =>
+    screen.getByRole("list", {
+      name: CHANNEL_VIEW_WORDS.conversation("general"),
+    });
+  /** jsdom keeps any number it is given; a browser stops at the end. */
+  const scrolled = () =>
+    Math.min(
+      list().parentElement!.scrollTop,
+      Math.max(0, size.rows - size.list),
+    );
+  const said = (count: number) =>
+    Array.from({ length: count }, (_, at) =>
+      message(`m${at}`, `10:${String(at).padStart(2, "0")}`),
+    );
+
+  it("starts a short conversation at the top, with nothing pushing it to the foot", () => {
+    size.rows = 180;
+    draw(said(3), { mark: null });
+    expect(list().className).not.toMatch(/justify-end|min-h-full/);
+    expect(scrolled()).toBe(0);
+  });
+
+  it("rests on the newest from the message that takes it past the pane", () => {
+    size.rows = 580;
+    const { redraw } = draw(said(9), { mark: null });
+    expect(scrolled()).toBe(0);
+    size.rows = 640;
+    redraw({ rows: rows(said(10)) });
+    expect(scrolled()).toBe(40);
+  });
+
+  it("rests on the newest when a photo or a taller composer takes it past the pane", () => {
+    size.rows = 580;
+    draw(said(9), { mark: null });
+    size.rows = 900;
+    act(() => resized());
+    expect(scrolled()).toBe(300);
+    size.list = 500;
+    act(() => resized());
+    expect(scrolled()).toBe(400);
+    size.list = 600;
+  });
+
+  it("opens a long conversation at its newest", () => {
+    size.rows = 2400;
+    draw(said(40), { mark: null });
+    expect(scrolled()).toBe(1800);
+  });
+});
+
 describe("Timeline's older history (#7421)", () => {
   // jsdom lays nothing out, so each test here gives every element the
   // heights a list of its size would have on screen.
