@@ -15,13 +15,12 @@ import { FloatingHeader, TitleMark } from "@/frapp/ui/floating-header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 /**
  * The glass header over a conversation, an open file or a photo (#7834): the
  * one header that keeps its own way back.
  */
-const flat = (style: unknown): Record<string, unknown> =>
-  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
 
 let tree: ReactTestRenderer | undefined;
 const draw = async (ui: React.ReactElement) => {
@@ -73,7 +72,7 @@ describe("the floating header", () => {
     expect(glasses).toHaveLength(3);
     // The way back and More are circles, so a press lights a circle.
     for (const button of [glasses[0]!, glasses[2]!]) {
-      const style = flat(button.props.style);
+      const style = flatStyle(button.props.style);
       expect(style.borderRadius).toBe(radius.full);
       expect(style.width).toBe(style.height);
     }
@@ -139,10 +138,10 @@ describe("the floating header", () => {
       (node) => typeof node.type === "string" && node.props.testID === "glass",
     );
     for (const button of [back!, more!]) {
-      const { width } = flat(button.props.style);
+      const { width } = flatStyle(button.props.style);
       let side = button.parent!;
       while (typeof side.type !== "string") side = side.parent!;
-      expect(flat(side.props.style).minWidth).toBe(width);
+      expect(flatStyle(side.props.style).minWidth).toBe(width);
     }
   });
 

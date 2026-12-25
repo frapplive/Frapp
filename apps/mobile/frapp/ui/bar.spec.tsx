@@ -6,7 +6,6 @@ import {
   BackHandler,
   Keyboard,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   type ViewStyle,
@@ -49,9 +48,10 @@ import { PHONE_WORDS } from "@/frapp/ui/words";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbol } from "@/test/symbols";
+import { flatStyle } from "@/test/flat-style";
 
 const flat = (style: unknown) =>
-  StyleSheet.flatten(
+  flatStyle(
     (typeof style === "function"
       ? (style as (state: { pressed: boolean }) => unknown)({ pressed: false })
       : style) as ViewStyle,
