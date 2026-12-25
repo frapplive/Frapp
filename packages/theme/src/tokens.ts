@@ -8,7 +8,7 @@
  *
  * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
  *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
- * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
+ * - the phone reads this module through `./phone` (`@repo/theme/phone`), which
  *   only adds what React Native needs (a font family per weight, tracking in
  *   points).
  *
@@ -103,6 +103,9 @@ export const color = {
    */
   onHouseField: "rgba(20, 19, 23, 0.78)",
   onHouseButton: "rgba(11, 10, 13, 0.28)",
+
+  /** The well in the phone's bar that the line to ask or find sits in. */
+  barWell: "rgba(9, 8, 11, 0.42)",
 
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
@@ -288,7 +291,7 @@ export const faceTint = [
 /* -------------------------------------------------------------------------- */
 
 /**
- * Glass, for chrome only: the sidebar, bars, headers and the tab bar. Anything
+ * Glass, for chrome only: the sidebar, bars and headers. Anything
  * that is read sits on a solid pane (Paul, 2026-11-28). Only the Glass
  * primitive draws with these.
  *
@@ -520,24 +523,31 @@ export const size = {
    */
   screenInset: 14,
   /**
-   * The phone's floating tab bar and action bar, and the least either sits
+   * The phone's floating action bar, and the least it and the bar sit
    * above the foot of the screen where there is no home indicator to clear.
    */
   floatingBar: 62,
   floatingBarFoot: 22,
   /**
-   * A tab in the phone's tab bar: the lens its glyph and label sit on, the
-   * bar's height less `space[1]` above and below, so the lens sits an even
-   * margin inside the bar (#6707).
+   * A place in the phone's bar: the lens its glyph and label sit on, the
+   * row's height (`barPlaces`) less the `space[2]` under it.
    */
   tab: 54,
+  /**
+   * The phone's one bar (`frapp/ui/bar.tsx`): the row that holds the line
+   * and the screen's own button, the row of places under it, and a control
+   * in the first of them.
+   */
+  barRow: 56,
+  barPlaces: 62,
+  barControl: 46,
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
   /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
-  /** A round tile in the phone's plus sheet: one thing to start. */
-  quickAction: 56,
+  /** The chapter's mark at the top of its page on the phone. */
+  markLarge: 56,
   /** The widest a dialog gets on a phone. */
   dialogPhone: 320,
 
@@ -719,6 +729,21 @@ export const size = {
   dayColumn: 176,
   timeColumn: 72,
   /**
+   * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
+   * stub, the strip it tears along, whose half is the bite out of each edge,
+   * and the thing drawn in its corner. `Next` is the one coming up, which is
+   * bigger, and `Tall` holds a title of two lines over its picture.
+   */
+  ticket: 88,
+  ticketNext: 148,
+  ticketNextTall: 176,
+  ticketStub: 76,
+  ticketStubNext: 96,
+  ticketTear: 16,
+  ticketTearNext: 20,
+  ticketPicture: 78,
+  ticketPictureNext: 98,
+  /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
    * the office, the pledge class, and the graduation year. The name takes
    * what's left. Alumni have the year, their city, company and email (#8922).
@@ -729,7 +754,7 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
-  /** The event type's colour down an event row's edge, and a month chip's. */
+  /** The event type's colour down a month chip's edge. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */
   monthCell: 128,
@@ -772,6 +797,8 @@ export const radius = {
   hoverWord: 4,
   /** The top of a phone sheet. */
   sheet: 30,
+  /** The phone's bar, at two rows and grown open; one row is round. */
+  drop: 34,
   /**
    * A chat bubble, in the Bubbles density. Not in a member's
    * corners-and-spacing set: Bubbles is a pick of its own.
@@ -856,6 +883,13 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /** A ticket: a long name fits on one line from here. */
+  ticketWide: 560,
+  /**
+   * A list of days: each day's name stands beside its rows from here, and over
+   * them in a narrower pane, where a ticket needs the whole width.
+   */
+  dayBeside: 480,
 } as const;
 
 /**
@@ -1012,6 +1046,9 @@ export const type = {
   displaySmall: { size: 24, lineHeight: 30, weight: "light", tracking: -0.015 },
   /** The lead row of a page (what is on now, what is next), and a dialog's title. */
   heading: { size: 22, lineHeight: 28, weight: "semibold", tracking: -0.01 },
+  /** The hour on a ticket's stub, and on the stub of the one coming up. */
+  hour: { size: 24, lineHeight: 26, weight: "bold", tracking: -0.045 },
+  hourLarge: { size: 36, lineHeight: 40, weight: "bold", tracking: -0.045 },
   /** A file's or a card's name, a figure. */
   title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },
   /** A row's title on the phone. */
@@ -1035,7 +1072,7 @@ export type TypeRoleName = keyof typeof type;
  * each part is, how far apart, what type the words are set in, what Send
  * is filled with, and which glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
- * the phone's `theme.ts` re-exports it, so the two composers can't size or
+ * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *
@@ -1307,7 +1344,7 @@ export const layer = {
   wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
-  /** Floating chrome: the sidebar, the tab bar, an action bar. */
+  /** Floating chrome: the sidebar, the phone's bar, an action bar. */
   chrome: 20,
   /** A menu or a popover. */
   float: 40,
@@ -1342,6 +1379,8 @@ export const opacity = {
    * (#6680).
    */
   away: 0.55,
+  /** The thing drawn on a card whose time has passed. */
+  over: 0.7,
   /**
    * A link or a symbol under a finger: the phone's answer to a press where
    * there is no fill to change.

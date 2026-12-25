@@ -16,7 +16,6 @@ import { describe, expect, it } from "vitest";
 const PHONE_PRESS_NAME_RULES: PressNameRules = {
   elements: {
     Button: ["label"],
-    NewButton: ["thing"],
     IconButton: ["label"],
     LinkButton: ["label"],
     SendButton: ["label"],

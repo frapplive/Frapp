@@ -24,7 +24,7 @@ import { PRIVACY_LINK } from "@/lib/more/legal";
 import { useMeetGate } from "../ask/meet-sheet";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, font, space } from "../theme";
+import { color, font, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
@@ -56,13 +56,9 @@ export function IntelligenceScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={settingsPageById("intelligence").title}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={settingsPageById("intelligence").title} />}
     >
       {consent === undefined ? (
         consentRead.isError ? (

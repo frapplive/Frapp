@@ -12,8 +12,7 @@ import {
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
-import { space } from "../theme";
-import { Button } from "../ui/button";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -100,22 +99,16 @@ export function NewMinutesScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          title={WORDS.heading}
-          titleBelow
-          action={
-            <Button
-              variant="main"
-              label={WORDS.write}
-              pending={actions.starting}
-              unmet={actions.unmet}
-              onPress={() => void actions.write()}
-            />
-          }
-        />
-      }
+      bar={{
+        main: {
+          label: WORDS.write,
+          symbol: "edit",
+          pending: actions.starting,
+          unmet: actions.unmet,
+          onPress: () => void actions.write(),
+        },
+      }}
+      header={<Header title={WORDS.heading} />}
     >
       {body}
     </Screen>

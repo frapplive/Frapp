@@ -22,7 +22,7 @@ import {
   size,
   space,
   text,
-} from "../../theme";
+} from "@repo/theme/phone";
 import { pressState, pressTag } from "../../ui/press-name";
 import { useUi } from "../../ui/provider";
 import { Skeleton, SkeletonWords } from "../../ui/states";

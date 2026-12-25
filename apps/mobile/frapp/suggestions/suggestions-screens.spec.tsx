@@ -178,9 +178,8 @@ describe("the list (#8869)", () => {
     expect(router.push).toHaveBeenCalledWith("/suggestion?id=1");
   });
 
-  it("searches in the header, and says when nothing is found", async () => {
+  it("searches in the bar, and says when nothing is found", async () => {
     await draw(board(), <SuggestionsScreen />);
-    await press("Search suggestions");
     await type("Search 2 suggestions", "carpool");
     await typed();
     await settle();
@@ -195,7 +194,7 @@ describe("the list (#8869)", () => {
   it("offers the first one to a board with none, and nothing to sort", async () => {
     await draw(board({ suggestions: [] }), <SuggestionsScreen />);
     expect(text()).toContain(EMPTY_PLACES.suggestions.line);
-    expect(find("Search suggestions")).toHaveLength(0);
+    expect(find(/^Search/, "onChangeText")).toHaveLength(0);
     await press(EMPTY_PLACES.suggestions.add);
     expect(field(WORDS.titleLabel)).toBeDefined();
   });

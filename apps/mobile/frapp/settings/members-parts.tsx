@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 

@@ -31,7 +31,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
-import { Button, IconButton } from "../ui/button";
+import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -197,13 +197,13 @@ describe("the new Chat list's swipe to the last conversation", () => {
           title="Northfield"
           titleLabel="Northfield, the chapter's page"
           onTitle={() => pressed("title")}
-          action={
-            <IconButton
-              symbol="search"
-              label="Search"
-              onPress={() => pressed("icon")}
-            />
-          }
+          more={[
+            {
+              label: "Search",
+              icon: "search",
+              onSelect: () => pressed("icon"),
+            },
+          ]}
         />
         <SectionHeader
           title="Social"

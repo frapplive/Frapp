@@ -12,9 +12,8 @@ import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Header } from "../ui/header";
-import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Switch } from "../ui/switch";
@@ -44,37 +43,21 @@ export function TierScreen({ tierId }: { tierId: string | undefined }) {
   const data = useRolesPageData();
   const { words } = data;
   const tier = data.tiers.find((candidate) => candidate.id === tierId) ?? null;
-  const header = (title?: string, more?: readonly MenuEntry[]) => (
-    <Header
-      lead="back"
-      backTo={ROLES_PAGE_WORDS.title}
-      title={title ?? words.Singular}
-      more={more}
-    />
-  );
   const state = rolesViewState(data, "tiers", tier !== null);
   if (state !== "ready" || !tier) {
     return (
       <ScreenFallback
         state={state}
         data={data}
-        header={header()}
+        title={words.Singular}
         what={words.singular}
       />
     );
   }
-  return <TierBody key={tier.id} data={data} tier={tier} header={header} />;
+  return <TierBody key={tier.id} data={data} tier={tier} />;
 }
 
-function TierBody({
-  data,
-  tier,
-  header,
-}: {
-  data: RolesPageData;
-  tier: TierRow;
-  header: (title?: string, more?: readonly MenuEntry[]) => React.ReactNode;
-}) {
+function TierBody({ data, tier }: { data: RolesPageData; tier: TierRow }) {
   const { words } = data;
   const isOffline = useOffline();
   const router = useRouter();
@@ -88,7 +71,10 @@ function TierBody({
   const { tierRoles, rolesOpen } = view;
 
   return (
-    <Screen header={header(tier.name, menuEntries(view.menu))}>
+    <Screen
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+      header={<Header title={tier.name} more={menuEntries(view.menu)} />}
+    >
       <View style={rolesStyles.groups}>
         {view.lockedReason ? <ReadOnlyLine why={view.lockedReason} /> : null}
         <SavedField

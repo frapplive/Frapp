@@ -32,8 +32,8 @@ import {
   selectChannelAccessOptions,
   type ChannelAccessOption,
 } from "@repo/hooks/channel-access";
-import { color, size, space, text } from "../theme";
-import { Button } from "../ui/button";
+import { color, size, space, text } from "@repo/theme/phone";
+import type { BarMain } from "../ui/bar-main";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
@@ -48,20 +48,16 @@ import { toast } from "../ui/toast";
 function Frame({
   title,
   onClose,
-  action,
+  main,
   children,
 }: {
   title: string;
   onClose: () => void;
-  action?: ReactNode;
+  main?: BarMain;
   children: ReactNode;
 }) {
   return (
-    <Screen
-      header={
-        <Header lead="close" title={title} onLead={onClose} action={action} />
-      }
-    >
+    <Screen bar={{ onCancel: onClose, main }} header={<Header title={title} />}>
       <View style={styles.form}>{children}</View>
     </Screen>
   );
@@ -253,14 +249,11 @@ function FolderAccessForm({
     <Frame
       title={folder.name.split(" / ").at(-1) ?? folder.name}
       onClose={onClose}
-      action={
-        <Button
-          variant="main"
-          label={RESOURCES_WORDS.save}
-          pending={form.pending}
-          onPress={form.submit}
-        />
-      }
+      main={{
+        label: RESOURCES_WORDS.save,
+        pending: form.pending,
+        onPress: form.submit,
+      }}
     >
       <View style={styles.inset}>
         <Text style={styles.heading} accessibilityRole="header">
@@ -378,15 +371,12 @@ function FileAccessForm({
     <Frame
       title={doc.title}
       onClose={onClose}
-      action={
-        <Button
-          variant="main"
-          label={RESOURCES_WORDS.save}
-          pending={form.pending}
-          unmet={form.unmet}
-          onPress={form.submit}
-        />
-      }
+      main={{
+        label: RESOURCES_WORDS.save,
+        pending: form.pending,
+        unmet: form.unmet,
+        onPress: form.submit,
+      }}
     >
       <View style={styles.inset}>
         <Text style={styles.heading} accessibilityRole="header">

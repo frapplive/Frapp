@@ -5,7 +5,7 @@ import {
   SUGGESTION_WORDS as WORDS,
 } from "@repo/validation";
 import { ScreenBottomEdge } from "@/lib/keyboard";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { SendButton } from "../ui/send-button";
 import { tellAs } from "../ui/toast";
 import { WriteBox } from "../ui/write-box";

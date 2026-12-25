@@ -6,10 +6,9 @@ import {
   View,
 } from "react-native";
 import type { BrandMarkName } from "@repo/hooks";
-import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
@@ -239,29 +238,6 @@ export function Button({
   );
 }
 
-/**
- * The one create control: the white main button, worded "New
- * <thing>", the same on every page and on both apps. A page whose main
- * action isn't "New" uses a main `Button` that names the thing.
- */
-export function NewButton({
-  thing,
-  ...props
-}: Omit<ButtonProps, "variant" | "label"> & {
-  /** What it makes, in lower case: "event", "task", "folder". */
-  thing: string;
-}) {
-  // Its name is fixed wording whenever `thing` is (the coverage spec checks).
-  return (
-    <Button
-      variant="main"
-      label={newThingLabel(thing)}
-      {...props}
-      track={props.track ?? newThingLabel(thing)}
-    />
-  );
-}
-
 type IconButtonProps = {
   symbol: SymbolName;
   /** What it does, for a screen reader: "Back to Calendar", "More for this event". */
@@ -300,10 +276,9 @@ type IconButtonProps = {
   disabled?: boolean;
   /**
    * `large` is the touch size, 44. `small` is 32, for a row's own control;
-   * its touch area still reaches 44. `bar` is the tab bar's plus, the size
-   * of the bar it sits beside.
+   * its touch area still reaches 44.
    */
-  size?: ControlSize | "bar";
+  size?: ControlSize;
 };
 
 /** A round button that is only a symbol everyone reads the same. */
@@ -324,12 +299,7 @@ export function IconButton({
   // A slide that starts on the button, inside a screen-wide swipe (the Chat
   // list's), is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const press = useGuardedBySwipe(onPress) ?? undefined;
-  const shape =
-    step === "bar"
-      ? styles.iconBar
-      : step === "small"
-        ? styles.iconSmall
-        : styles.icon;
+  const shape = step === "small" ? styles.iconSmall : styles.icon;
   const tint = disabled
     ? color.textOff
     : tone === "on"
@@ -359,11 +329,7 @@ export function IconButton({
           (surface === "filled" ? styles.iconFilledHeld : styles.iconHeld),
       ]}
     >
-      <Symbol
-        name={symbol}
-        size={step === "bar" ? "large" : "regular"}
-        tint={tint}
-      />
+      <Symbol name={symbol} tint={tint} />
     </Pressable>
   );
   return surface === "glass" ? <Glass style={shape}>{face}</Glass> : face;
@@ -407,11 +373,6 @@ const styles = StyleSheet.create({
     width: size.controlSmall,
     height: size.controlSmall,
     borderRadius: radius.button,
-  },
-  iconBar: {
-    width: size.floatingBar,
-    height: size.floatingBar,
-    borderRadius: radius.full,
   },
   iconCentre: { alignItems: "center", justifyContent: "center" },
   iconHeld: { backgroundColor: color.fillActive },

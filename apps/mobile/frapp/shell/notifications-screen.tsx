@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -16,7 +16,7 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
@@ -149,10 +149,23 @@ export function NotificationsScreen() {
     } else press?.stayed();
   };
 
-  const group = (label: string, items: NotificationItem[]) =>
+  // Over the newest of them, and never the bar's button: people open this to
+  // read, and what it does can't be undone.
+  const readAll = (
+    <LinkButton
+      label={NOTIFICATIONS_WORDS.markAllRead}
+      disabled={list.readAllOff}
+      onPress={list.readAll}
+    />
+  );
+  const group = (
+    label: string,
+    items: NotificationItem[],
+    action?: ReactNode,
+  ) =>
     items.length === 0 ? null : (
       <View>
-        <SectionHeader title={label} />
+        <SectionHeader title={label} action={action} />
         <Group>
           {items.map((item) => {
             const { unread, person, time } = item;
@@ -197,19 +210,13 @@ export function NotificationsScreen() {
 
   return (
     <Screen
+      bar={{
+        backTo: SHELL_WORDS.chat,
+      }}
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={SHELL_WORDS.chat}
           title={NOTIFICATIONS_WORDS.title}
-          action={
-            <LinkButton
-              label={NOTIFICATIONS_WORDS.markAllRead}
-              disabled={list.readAllOff}
-              onPress={list.readAll}
-            />
-          }
           views={
             <ViewSwitch
               label={NOTIFICATIONS_WORDS.title}
@@ -258,8 +265,12 @@ export function NotificationsScreen() {
         />
       ) : (
         <View style={styles.groups}>
-          {group(NOTIFICATIONS_WORDS.today, list.today)}
-          {group(NOTIFICATIONS_WORDS.earlier, list.earlier)}
+          {group(NOTIFICATIONS_WORDS.today, list.today, readAll)}
+          {group(
+            NOTIFICATIONS_WORDS.earlier,
+            list.earlier,
+            list.today.length === 0 ? readAll : undefined,
+          )}
         </View>
       )}
     </Screen>

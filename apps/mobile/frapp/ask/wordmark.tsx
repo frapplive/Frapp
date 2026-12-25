@@ -1,6 +1,6 @@
 import { StyleSheet, Text } from "react-native";
 import { aroundAskName, ASK_COPY, ASK_NAME_PARTS } from "@repo/validation";
-import { color, text } from "../theme";
+import { color, text } from "@repo/theme/phone";
 
 /**
  * Frapp Intelligence's name as its own mark (#8548): "Frapp" in the text's

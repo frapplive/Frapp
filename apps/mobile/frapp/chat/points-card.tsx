@@ -2,7 +2,7 @@ import { MORE_CARD_WORDS } from "@repo/validation";
 import { StyleSheet, Text } from "react-native";
 import { pointsChange, type PointsPayload } from "@repo/chat-core/cards";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";

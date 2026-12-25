@@ -12,7 +12,7 @@ import {
 } from "@repo/chat-core/chat-backgrounds";
 import { AA_NORMAL, pairRatio, parseHex, relativeLuminance } from "@repo/color";
 import { ROLE_COLOR_PALETTE, ROLE_COLOR_SURFACES } from "@repo/validation";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * Chat backgrounds keep a message's text AA in the new look (#6851; Paul's

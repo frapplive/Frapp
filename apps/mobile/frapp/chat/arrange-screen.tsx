@@ -19,7 +19,7 @@ import {
 import { can } from "@repo/validation";
 import { selectCategories, selectChannels } from "@/lib/chat/channel-list";
 import { useConnection } from "@/lib/connection/use-connection";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -79,7 +79,7 @@ export function ArrangeChannelsScreen() {
     <Screen
       header={
         // Opened from Chat or from Settings, so back names neither.
-        <Header lead="back" title={WORDS.title} />
+        <Header title={WORDS.title} />
       }
     >
       {body}
@@ -216,15 +216,16 @@ function ArrangeList() {
         heading: true,
         // The default group always heads the list.
         fixed: entry.categoryId === null,
-        steps: { up: place > 0, down: place >= 0 && place < categoryIds.length - 1 },
+        steps: {
+          up: place > 0,
+          down: place >= 0 && place < categoryIds.length - 1,
+        },
       };
     }
     return {
       key: entry.key,
       steps: { up: index > 1, down: index < entries.length - 1 },
-      label: entry.isPrivate
-        ? WORDS.privateChannel(entry.name)
-        : entry.name,
+      label: entry.isPrivate ? WORDS.privateChannel(entry.name) : entry.name,
       title: entry.name,
       lead: (
         <Face name={entry.name} shape="thing" symbol="channel" size="small" />

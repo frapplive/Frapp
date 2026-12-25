@@ -6,8 +6,8 @@ import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
-import { size } from "../theme";
-import { Header } from "../ui/header";
+import { size } from "@repo/theme/phone";
+import { BarPlaceContext, OPENED } from "../ui/bar-host";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";
 
@@ -20,7 +20,7 @@ import { ErrorCard } from "../ui/states";
  * Its rules (#3378): each screen
  * of the new stack and each of its tabs sits in its own boundary
  * (`frappStackScreenLayout`, `frappTabScreenLayout`), so the rest of the app
- * keeps working; a pushed screen keeps a way back, a tab has the tab bar;
+ * keeps working; the bar under it is the way out;
  * each error object reaches Sentry once, tagged with the boundary and the
  * route; the fallback clears when the screen is opened for something else
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
@@ -75,16 +75,10 @@ export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-/** One screen's fallback: a way back on a pushed screen, none on a tab. */
-function FrappScreenError({
-  showBack,
-  retry,
-}: {
-  showBack: boolean;
-  retry: () => void;
-}) {
+/** One screen's fallback. The bar under it is the way out. */
+function FrappScreenError({ retry }: { retry: () => void }) {
   return (
-    <Screen header={showBack ? <Header lead="back" /> : undefined}>
+    <Screen>
       <View style={styles.card}>
         <FrappErrorCard onRetry={retry} />
       </View>
@@ -105,16 +99,24 @@ type ScreenLayoutProps = {
 
 /**
  * The new stack's `screenLayout`: every pushed screen in its own boundary,
- * with a way back. Module-level, as today's is: an inline arrow would be a
+ * with the bar's way back. Module-level, as today's is: an inline arrow would be a
  * new layout on every render and rebuild every mounted screen.
  */
 export function frappStackScreenLayout(props: ScreenLayoutProps): ReactElement {
-  return boundaryFor(props, "frapp-screen");
+  return (
+    <BarPlaceContext value={OPENED}>
+      {boundaryFor(props, "frapp-screen")}
+    </BarPlaceContext>
+  );
 }
 
-/** The new tabs' `screenLayout`: the tab bar under it is the way out. */
+/** The new tabs' `screenLayout`. */
 export function frappTabScreenLayout(props: ScreenLayoutProps): ReactElement {
-  return boundaryFor(props, "frapp-tab");
+  return (
+    <BarPlaceContext value={props.route.name}>
+      {boundaryFor(props, "frapp-tab")}
+    </BarPlaceContext>
+  );
 }
 
 function boundaryFor(
@@ -128,9 +130,7 @@ function boundaryFor(
       kind={kind}
       navigation={navigation}
     >
-      <UntilChecked route={route.name} pushed={kind === "frapp-screen"}>
-        {children}
-      </UntilChecked>
+      <UntilChecked route={route.name}>{children}</UntilChecked>
     </FrappScreenBoundary>
   );
 }
@@ -206,12 +206,7 @@ class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState> {
 
   render(): ReactNode {
     if (!this.state.failed) return this.props.children;
-    return (
-      <FrappScreenError
-        showBack={this.props.kind === "frapp-screen"}
-        retry={this.retry}
-      />
-    );
+    return <FrappScreenError retry={this.retry} />;
   }
 }
 

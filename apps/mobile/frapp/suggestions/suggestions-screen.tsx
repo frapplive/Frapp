@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   useSuggestionBoard,
   useSuggestionUpvote,
@@ -10,11 +10,7 @@ import {
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { editSuggestionPath, suggestionScreenPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { ActionBar } from "../ui/action-bar";
-import { useAndroidBack } from "../ui/android-back";
-import { IconButton } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -36,10 +32,9 @@ const TELL_UPVOTE = tellAs("suggestions: upvote");
 export function SuggestionsScreen() {
   const nav = useShellNav();
   const [chosen, setChosen] = useState<SuggestionView | null>(null);
-  /** What is typed in the search, or null while it is shut. */
-  const [typed, setTyped] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
   const [adding, setAdding] = useState(false);
-  const board = useSuggestionBoard(chosen, typed ?? "");
+  const board = useSuggestionBoard(chosen, typed);
   const upvote = useSuggestionUpvote(TELL_UPVOTE);
   const { read, items, view, query, total, turning } = board;
   const {
@@ -55,9 +50,6 @@ export function SuggestionsScreen() {
     setAdding(false);
     open(id);
   };
-  const shutSearch = useCallback(() => setTyped(null), []);
-  // Android's back shuts the search first, as the header's arrow does.
-  useAndroidBack(typed !== null ? shutSearch : undefined);
   const menus = useSuggestionMenus({
     team: board.team,
     onEdit: (id) => nav(editSuggestionPath(id)),
@@ -66,8 +58,7 @@ export function SuggestionsScreen() {
   });
 
   // The first day: nothing to sort or search.
-  const bare =
-    !read.isPending && !read.isError && total === 0 && typed === null;
+  const bare = !read.isPending && !read.isError && total === 0 && typed === "";
   const loadMore = ({ y, viewport, content }: ScreenScroll) => {
     if (!hasNextPage || isFetchingNextPage || moreFailed) return;
     if (content - y - viewport < viewport) void fetchNextPage();
@@ -81,45 +72,26 @@ export function SuggestionsScreen() {
         onScroll={loadMore}
         bar={
           // The empty place's own button makes the first one.
-          bare ? undefined : (
-            <ActionBar
-              main={{
-                label: WORDS.add,
-                symbol: "plus",
-                onPress: () => setAdding(true),
-              }}
-            />
-          )
+          bare
+            ? undefined
+            : {
+                main: {
+                  label: WORDS.add,
+                  symbol: "plus",
+                  onPress: () => setAdding(true),
+                },
+                search: {
+                  value: typed,
+                  onChange: setTyped,
+                  placeholder: WORDS.search(total),
+                },
+              }
         }
         header={
           <Header
-            lead="back"
             title={WORDS.titleShort}
-            onLead={typed === null ? undefined : shutSearch}
-            field={
-              typed === null ? undefined : (
-                <SearchField
-                  autoFocus
-                  onWash
-                  value={typed}
-                  onChange={setTyped}
-                  placeholder={WORDS.search(total)}
-                />
-              )
-            }
-            search={
-              bare || typed !== null ? undefined : (
-                <IconButton
-                  symbol="search"
-                  surface="glass"
-                  label={WORDS.search(0)}
-                  track="Search suggestions"
-                  onPress={() => setTyped("")}
-                />
-              )
-            }
             views={
-              bare || typed !== null ? undefined : (
+              bare || typed !== "" ? undefined : (
                 <ViewSwitch
                   label={WORDS.title}
                   track="Suggestion views"
@@ -153,7 +125,7 @@ export function SuggestionsScreen() {
           />
         ) : items.length === 0 ? (
           query ? (
-            <NothingFound query={query} onClear={shutSearch} />
+            <NothingFound query={query} onClear={() => setTyped("")} />
           ) : view === "unanswered" && !bare ? (
             <EmptyLine line={WORDS.noneUnanswered} />
           ) : (

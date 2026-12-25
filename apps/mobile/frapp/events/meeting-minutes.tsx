@@ -13,7 +13,7 @@ import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useOpenedAgain } from "../ui/opened-again";
@@ -86,13 +86,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   return (
     <Screen
       refreshable
-      header={
-        <Header
-          lead="back"
-          thing={posted ? posted.title : undefined}
-          more={more}
-        />
-      }
+      header={<Header thing={posted ? posted.title : undefined} more={more} />}
     >
       <View style={styles.body}>
         {posted && panels && head ? (

@@ -19,7 +19,7 @@ const UI = __dirname;
 
 /** Classes that are 44 or more on the side that is pressed. */
 const BIG_ENOUGH =
-  /fr:(\S+:)?(size|h|min-h)-(touch|control-large|row|row-compact|row-large|composer|quick-action)\b/;
+  /fr:(\S+:)?(size|h|min-h)-(touch|control-large|row|row-compact|row-large|composer|mark-large)\b/;
 
 /**
  * Controls that are not given the reach, by file and a word their opening

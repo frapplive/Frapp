@@ -47,7 +47,7 @@ import {
 } from "@/lib/use-notification-preferences-sync";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, timing } from "../theme";
+import { color, space, timing } from "@repo/theme/phone";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { MenuSheet, type MenuEntry } from "../ui/menu";
@@ -171,13 +171,9 @@ export function NotificationsScreen() {
     sync.quietHoursSync === "unread";
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={NOTIFICATION_PAGE_WORDS.back}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={NOTIFICATION_PAGE_WORDS.back} />}
     >
       <View style={styles.groups}>
         <Group setting="push">
@@ -495,13 +491,9 @@ export function ConversationsYouChangedScreen() {
   const { known, failed, retry, changed } = useChangedConversations();
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={NOTIFICATION_PAGE_WORDS.back}
-          title={NOTIFICATION_PAGE_WORDS.conversations}
-        />
-      }
+      bar={{ backTo: NOTIFICATION_PAGE_WORDS.back }}
+
+      header={<Header title={NOTIFICATION_PAGE_WORDS.conversations} />}
     >
       {failed ? (
         <ErrorCard

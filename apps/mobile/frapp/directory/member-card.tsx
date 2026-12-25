@@ -54,7 +54,7 @@ import {
 import { AdjustSheet } from "../settings/points-tools";
 import { channelPath } from "../shell/places";
 import { roleBand } from "@repo/theme/role-tint";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";

@@ -493,14 +493,14 @@ test("new-ui-no-legacy: on the phone, lib/ plumbing stays open but not its look 
 // a new-tree file that imports every subpath it exports, so the fence is
 // pinned to the paths those really resolve to: all fenced, but for the token
 // modules once #6444 adds them, the symbol register (#7952), the role tints
-// (#8176) and the empty screens' pictures (#9088).
+// (#8176), Frapp's pictures (#9088) and the phone's own styles.
 test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for the modules it opens by name", () => {
   const themeDir = path.join(REPO_ROOT, "packages/theme");
   const { exports } = JSON.parse(
     readFileSync(path.join(themeDir, "package.json"), "utf8"),
   );
   const OPEN =
-    /^\.\/src\/(tokens\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts|empty-art\/index\.ts)$/;
+    /^\.\/src\/((tokens|ink|paper)\.ts|frapp\.css|symbols\.ts|role-tint\.ts|crest\.ts|art\/(draw|empty\/index|pictures\/index)\.ts|phone\/(index|density)\.ts)$/;
   const subpaths = Object.entries(exports).map(([key, target]) => ({
     specifier: `@repo/theme/${key.slice(2)}`,
     file: path.basename(target),
@@ -601,6 +601,12 @@ function cruiseUi(workspace, files) {
   }
 }
 
+// The tokens as React Native styles sit outside `packages/ui`, so each
+// importer reaches them the way the real one does.
+const PHONE_THEME = {
+  "packages/theme/src/phone/index.ts": TS("export const text = 1;"),
+};
+
 const under = (dir, files) =>
   Object.fromEntries(
     Object.entries(files).map(([file, body]) => [`${dir}/${file}`, body]),
@@ -616,6 +622,40 @@ test("packages/ui: a decision runs on neither platform, and the two drawings sta
     "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/card/card.phone.tsx",
     "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/look/phone.ts",
   ]);
+});
+
+test("the phone's theme is out of reach of web, and of a decision", () => {
+  const probe = (up) =>
+    TS(
+      `import { text } from '${up}packages/theme/src/phone/index';\nexport const X = text;`,
+    );
+  const theme = "packages/theme/src/phone/index.ts";
+  assert.deepEqual(
+    cruiseUi("apps/web", {
+      ...PHONE_THEME,
+      "apps/web/src/a.ts": probe("../../../"),
+    }),
+    [`ui-own-side-only: src/a.ts -> ../../${theme}`],
+  );
+  assert.deepEqual(
+    cruiseUi("apps/mobile", {
+      ...PHONE_THEME,
+      "apps/mobile/src/a.ts": probe("../../../"),
+    }),
+    [],
+  );
+  assert.deepEqual(
+    cruiseUi("packages/ui", {
+      ...PHONE_THEME,
+      "packages/ui/src/a/a.look.ts": probe("../../../../"),
+      "packages/ui/src/a/a.web.tsx": probe("../../../../"),
+      "packages/ui/src/a/a.phone.tsx": probe("../../../../"),
+    }),
+    [
+      `ui-decisions-are-plain: src/a/a.look.ts -> ../theme/src/phone/index.ts`,
+      `ui-drawings-stay-apart: src/a/a.web.tsx -> ../theme/src/phone/index.ts`,
+    ],
+  );
 });
 
 test("each app takes its own side of packages/ui, and only that", () => {

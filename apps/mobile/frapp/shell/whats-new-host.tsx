@@ -12,7 +12,7 @@ import {
 } from "@repo/validation";
 import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";

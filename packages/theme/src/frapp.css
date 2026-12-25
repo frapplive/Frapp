@@ -31,6 +31,7 @@
   --color-control-mark: rgba(255, 255, 255, 0.46);
   --color-on-house-field: rgba(20, 19, 23, 0.78);
   --color-on-house-button: rgba(11, 10, 13, 0.28);
+  --color-bar-well: rgba(9, 8, 11, 0.42);
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-control: rgba(255, 255, 255, 0.09);
   --color-clear: rgba(0, 0, 0, 0);
@@ -80,6 +81,45 @@
   --color-event-lime: #c6e36b;
   --color-event-teal: #4fd1c5;
   --color-event-green: #7fdc97;
+
+  /* Paper, and the tickets cut from each event type's color */
+  --color-paper-sheet: #fdf8ee;
+  --color-paper-sheet-end: #e9dfcf;
+  --color-paper-ink: #1c140c;
+  --color-paper-ink-muted: #4a4853;
+  --color-paper-ink-light: #fff5e2;
+  --color-paper-stamp-rust: #8f2f1a;
+  --color-paper-stamp-green: #24693d;
+  --color-paper-stamp-rust-light: #ffe2d5;
+  --color-paper-stamp-green-light: #bdf3d0;
+  --background-image-paper-sheet: linear-gradient(90deg, #fdf8ee, #e9dfcf);
+  --color-ticket-stub-plain: #D4CBBD;
+  --color-ticket-plain: #665E5D;
+  --background-image-paper-ticket-plain: linear-gradient(90deg, #665E5D, #4D4647);
+  --color-ticket-stub-amber: #F3C673;
+  --color-ticket-amber: #755C3A;
+  --background-image-paper-ticket-amber: linear-gradient(90deg, #755C3A, #564430);
+  --color-ticket-stub-coral: #FF9687;
+  --color-ticket-coral: #7A4643;
+  --background-image-paper-ticket-coral: linear-gradient(90deg, #7A4643, #5A3536);
+  --color-ticket-stub-sky: #7BBFFF;
+  --color-ticket-sky: #3C597B;
+  --background-image-paper-ticket-sky: linear-gradient(90deg, #3C597B, #31425C);
+  --color-ticket-stub-pink: #F69AC6;
+  --color-ticket-pink: #764861;
+  --background-image-paper-ticket-pink: linear-gradient(90deg, #764861, #57364A);
+  --color-ticket-stub-sand: #DDC0A5;
+  --color-ticket-sand: #6A5951;
+  --background-image-paper-ticket-sand: linear-gradient(90deg, #6A5951, #4F4240);
+  --color-ticket-stub-lime: #CCE67A;
+  --color-ticket-lime: #626B3D;
+  --background-image-paper-ticket-lime: linear-gradient(90deg, #626B3D, #4A4E32);
+  --color-ticket-stub-teal: #61D6CB;
+  --color-ticket-teal: #306363;
+  --background-image-paper-ticket-teal: linear-gradient(90deg, #306363, #29494B);
+  --color-ticket-stub-green: #8CE0A1;
+  --color-ticket-green: #446850;
+  --background-image-paper-ticket-green: linear-gradient(90deg, #446850, #364C3E);
 
   /* Faces without a photo */
   --color-face-1: #3a2a22;
@@ -175,10 +215,13 @@
   --spacing-floating-bar: 62px;
   --spacing-floating-bar-foot: 22px;
   --spacing-tab: 54px;
+  --spacing-bar-row: 56px;
+  --spacing-bar-places: 62px;
+  --spacing-bar-control: 46px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
-  --spacing-quick-action: 56px;
+  --spacing-mark-large: 56px;
   --spacing-dialog-phone: 320px;
   --spacing-nav-row: 2.5rem;
   --spacing-nav-row-dense: 2rem;
@@ -241,6 +284,15 @@
   --spacing-status-button: 28px;
   --spacing-day-column: 176px;
   --spacing-time-column: 72px;
+  --spacing-ticket: 88px;
+  --spacing-ticket-next: 148px;
+  --spacing-ticket-next-tall: 176px;
+  --spacing-ticket-stub: 4.75rem;
+  --spacing-ticket-stub-next: 6rem;
+  --spacing-ticket-tear: 16px;
+  --spacing-ticket-tear-next: 20px;
+  --spacing-ticket-picture: 78px;
+  --spacing-ticket-picture-next: 98px;
   --spacing-office-column: 208px;
   --spacing-class-column: 144px;
   --spacing-year-column: 96px;
@@ -288,6 +340,7 @@
   --radius-bar: 3px;
   --radius-hover-word: 4px;
   --radius-sheet: 30px;
+  --radius-drop: 34px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
   --radius-button: 9999px;
@@ -301,6 +354,8 @@
   --container-two-up: 760px;
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
+  --container-ticket-wide: 560px;
+  --container-day-beside: 480px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
@@ -334,6 +389,14 @@
   --text-heading--line-height: 1.75rem;
   --text-heading--font-weight: 600;
   --text-heading--letter-spacing: -0.01em;
+  --text-hour: 1.5rem;
+  --text-hour--line-height: 1.625rem;
+  --text-hour--font-weight: 700;
+  --text-hour--letter-spacing: -0.045em;
+  --text-hour-large: 2.25rem;
+  --text-hour-large--line-height: 2.5rem;
+  --text-hour-large--font-weight: 700;
+  --text-hour-large--letter-spacing: -0.045em;
   --text-title: 1.0625rem;
   --text-title--line-height: 1.5rem;
   --text-title--font-weight: 600;
@@ -390,6 +453,7 @@
   --opacity-shown: 1;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
+  --opacity-over: 0.7;
   --opacity-pressed: 0.6;
   --opacity-in-flight: 0.6;
 

@@ -1,11 +1,23 @@
-import { color, eventTypeColor, radius, size, space } from "@repo/theme/tokens";
-import { StyleSheet, type ViewStyle } from "react-native";
+import { paper, ticket, turn, type TicketColour } from "@repo/theme/paper";
+import {
+  color,
+  eventTypeColor,
+  font,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
+import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 import {
   rulesOf,
   type Colour,
   type Length,
   type Look,
+  type Paper,
   type Picks,
+  type Radius,
   type Style,
   type Variants,
 } from "./look";
@@ -14,39 +26,99 @@ const isStep = (key: Length): key is keyof typeof space => key in space;
 const step = (key: keyof typeof space) => space[key];
 const length = (key: Length) =>
   key === "full" ? "100%" : isStep(key) ? space[key] : size[key];
-const colour = (key: Colour) =>
-  key.startsWith("event.")
-    ? eventTypeColor[key.slice("event.".length) as keyof typeof eventTypeColor]
-    : color[key as keyof typeof color];
+/** The families a color's name can open with; one with no family is `color`. */
+const FAMILY: Record<string, (name: string) => string> = {
+  event: (name) => eventTypeColor[name as keyof typeof eventTypeColor],
+  paper: (name) => paper[name as keyof typeof paper],
+  ticket: (name) => ticket[name as TicketColour].near,
+  ticketStub: (name) => ticket[name as TicketColour].stub,
+};
+const colour = (key: Colour) => {
+  const [family, name] = key.split(".") as [string, string?];
+  return name ? FAMILY[family]!(name) : color[key as keyof typeof color];
+};
+/** The flat color under the light on it, which is what shows without it. */
+const cutFrom = (key: Paper): PartStyle => {
+  const { near, far } =
+    key === "sheet"
+      ? { near: paper.sheet, far: paper.sheetEnd }
+      : ticket[key.slice("ticket.".length) as TicketColour];
+  return {
+    backgroundColor: near,
+    experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
+  };
+};
+/**
+ * A part is a view, words or a drawing's shape, and each takes what the others
+ * ignore. `react-native-svg` reads a shape's paints out of its style.
+ */
+type PartStyle = ViewStyle & TextStyle & { fill?: string; stroke?: string };
 const asIs = <T>(value: T) => value;
+const corner = (key: Radius) => radius[key];
 
+/** The keys that become a style of another name, or several. */
+type Spread = "text" | "textWeight" | "paper" | "rotate";
+/** What each other key becomes, by its own name. */
 const RESOLVE: {
-  [K in keyof Style]-?: (value: NonNullable<Style[K]>) => ViewStyle[K];
+  [K in Exclude<keyof Style, Spread>]-?: (
+    value: NonNullable<Style[K]>,
+  ) => PartStyle[K];
 } = {
   position: asIs,
   top: step,
   bottom: step,
   left: step,
+  right: step,
+  flexDirection: asIs,
+  flex: asIs,
+  alignItems: asIs,
+  alignSelf: asIs,
+  justifyContent: asIs,
+  gap: step,
   marginTop: step,
   paddingVertical: step,
   paddingLeft: step,
-  paddingRight: step,
+  paddingRight: length,
   width: length,
   maxWidth: length,
+  height: length,
+  minHeight: length,
   backgroundColor: colour,
+  fill: colour,
+  stroke: colour,
   borderColor: colour,
-  borderWidth: () => StyleSheet.hairlineWidth,
-  borderRadius: (key) => radius[key],
+  borderWidth: (key) => (key === "ink" ? 2 : StyleSheet.hairlineWidth),
+  borderRadius: corner,
+  borderTopLeftRadius: corner,
+  borderBottomLeftRadius: corner,
+  borderTopRightRadius: corner,
+  borderBottomRightRadius: corner,
+  opacity: (key) => opacity[key],
   overflow: asIs,
+  color: colour,
 };
 
-const resolve = (style: Style): ViewStyle =>
-  Object.fromEntries(
+const resolve = ({
+  text: role,
+  textWeight,
+  paper: cut,
+  rotate,
+  ...style
+}: Style): PartStyle => ({
+  ...(role && text(role)),
+  // Android picks a static face by its family, never by a weight.
+  ...(textWeight && { fontFamily: font[textWeight] }),
+  ...(cut && cutFrom(cut)),
+  ...(rotate && { transform: [{ rotate: `${turn[rotate]}deg` }] }),
+  ...Object.fromEntries(
     Object.entries(style).map(([key, value]) => [
       key,
-      (RESOLVE[key as keyof Style] as (value: unknown) => unknown)(value),
+      (RESOLVE[key as keyof typeof RESOLVE] as (value: unknown) => unknown)(
+        value,
+      ),
     ]),
-  );
+  ),
+});
 
 /**
  * A look on the phone: the props a part's view takes, which are its styles and
@@ -68,7 +140,7 @@ export function phoneLook<
       return [part, rules.map(({ of }, at) => ({ of, style: sheet[at]! }))];
     }),
   );
-  const drawn = new Map<string, { testID: string; style: ViewStyle[] }>();
+  const drawn = new Map<string, { testID: string; style: PartStyle[] }>();
   const variants = Object.keys(it.variants);
   return (part: P, picks: Picks<V> = {}) => {
     const key = [part, ...variants.map((name) => picks[name] ?? "")].join("|");

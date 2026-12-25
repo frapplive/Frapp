@@ -6,8 +6,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useGiveRoleMode as useSharedGiveRoleMode } from "@repo/hooks/give-role-mode";
-import { ActionBar } from "../ui/action-bar";
-import { Button } from "../ui/button";
+import type { BarAsks } from "../ui/bar-asks";
 import { Checkbox } from "../ui/checkbox";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -27,6 +26,11 @@ export function useGiveRoleMode(dir: Directory) {
   });
   return {
     ...mode,
+    /** Everyone is there to choose from, not only what a search had found. */
+    enter: () => {
+      dir.search.setQuery("");
+      mode.enter();
+    },
     checkbox: (row: DirectoryRow): ReactNode => (
       <Checkbox
         track="give-role-mode: choose"
@@ -41,42 +45,41 @@ export function useGiveRoleMode(dir: Directory) {
 }
 
 /**
- * The floating bar while the mode is on (R8Bulk on the phone): how many
- * are chosen, then Give a role, which opens the roles the viewer may give
- * (with a find line past eight) and gives the one picked. Once some saves
- * broke, "Try those again" sits beside it. The header's close leaves.
+ * The bar while the mode is on (R8Bulk on the phone): how many are chosen,
+ * then Give a role, which opens the roles the viewer may give (with a find
+ * line past eight) and gives the one picked. Once some saves broke, "Try
+ * those again" sits beside it. Its Cancel leaves the mode.
  */
-export function GiveRoleBar({
-  mode,
-  dir,
-}: {
-  mode: GiveRoleMode;
-  dir: Directory;
-}) {
+export function useGiveRoleBar(
+  mode: GiveRoleMode,
+  dir: Directory,
+): { bar: BarAsks; node: ReactNode } {
   const [picking, setPicking] = useState(false);
   const none = mode.chosen.size === 0;
-  return (
-    <>
-      <ActionBar
-        summary={{ title: WORDS.chosen(mode.chosen.size) }}
-        options={
-          mode.failedIds.length > 0 ? (
-            <Button
-              variant="quiet"
-              label={WORDS.retryFailed}
-              pending={mode.pending}
-              onPress={mode.retryFailed}
-            />
-          ) : undefined
-        }
-        main={{
-          label: WORDS.giveRole,
-          symbol: "invite",
-          unmet: none ? WORDS.pickSomeoneFirst : null,
-          pending: mode.pending,
-          onPress: () => setPicking(true),
-        }}
-      />
+  return {
+    bar: {
+      onCancel: mode.leave,
+      fact: { title: WORDS.chosen(mode.chosen.size) },
+      options:
+        mode.failedIds.length > 0
+          ? [
+              {
+                label: WORDS.retryFailed,
+                symbol: "history",
+                pending: mode.pending,
+                onPress: mode.retryFailed,
+              },
+            ]
+          : [],
+      main: {
+        label: WORDS.giveRole,
+        symbol: "invite",
+        unmet: none ? WORDS.pickSomeoneFirst : null,
+        pending: mode.pending,
+        onPress: () => setPicking(true),
+      },
+    },
+    node: (
       <Sheet
         scrolls={false}
         edge="flush"
@@ -97,6 +100,6 @@ export function GiveRoleBar({
           }}
         />
       </Sheet>
-    </>
-  );
+    ),
+  };
 }

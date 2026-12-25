@@ -8,7 +8,7 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { color, glass } from "@/frapp/theme";
+import { color, glass } from "@repo/theme/phone";
 import {
   EdgeBlur,
   Glass,

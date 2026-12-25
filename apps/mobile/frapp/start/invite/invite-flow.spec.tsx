@@ -149,7 +149,7 @@ import {
 import { pressByLabel } from "@/test/press-by-label";
 import { drawnText, screenText } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { FrappUi } from "../../ui/provider";
 import { JOIN_FLOW_PATH, joinFlowPath, SIGN_IN_FLOW_PATH } from "../paths";
 import { InviteFlow } from "./invite-flow";

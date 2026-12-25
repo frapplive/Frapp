@@ -32,7 +32,7 @@ import {
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { TextField } from "../ui/field";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";

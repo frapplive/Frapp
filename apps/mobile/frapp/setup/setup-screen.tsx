@@ -18,7 +18,7 @@ import {
 } from "../shell/places";
 import { CouncilNotice } from "../council/council-notice";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { useInFront } from "../ui/in-front";
 import { ProgressParts } from "../ui/progress";
@@ -58,15 +58,10 @@ export function SetupScreen() {
   }, [gone, router]);
   return (
     <Screen
+      bar={{ onBack: () => router.back() }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          onLead={() => router.back()}
-          thing={setup.title}
-          more={[hide]}
-        />
-      }
+      header={<Header thing={setup.title} more={[hide]} />}
     >
       <CouncilNotice />
       <View style={styles.page}>

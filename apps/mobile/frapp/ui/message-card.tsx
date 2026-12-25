@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
-import { color, text } from "../theme";
+import { color, text } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { LinkButton } from "./section-header";
 

@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
-import { color, size } from "../theme";
+import { color, size } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -71,8 +71,10 @@ function ListScreen({
   }
   return (
     <Screen
+      bar={{ backTo: backTo }}
+
       refreshable
-      header={<Header lead="back" backTo={backTo} title={title} />}
+      header={<Header title={title} />}
     >
       {body}
     </Screen>

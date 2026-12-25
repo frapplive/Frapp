@@ -6,7 +6,7 @@ import {
 } from "@repo/hooks";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
 import { EventTypesScreen } from "./event-types";

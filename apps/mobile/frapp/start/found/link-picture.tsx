@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import { linkPicture } from "@repo/house-scene/link-picture";
 import type { HouseView } from "@repo/house-scene/view";
-import { text } from "../../theme";
+import { text } from "@repo/theme/phone";
 
 /**
  * The top of the chapter's own house, with its letters on the flag, as the

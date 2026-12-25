@@ -4,7 +4,7 @@ import {
   PROFILE_RECORDS_WORDS as WORDS,
   pointsRecord,
 } from "@repo/hooks/profile-records";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";

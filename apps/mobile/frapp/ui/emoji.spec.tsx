@@ -18,7 +18,7 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { PRODUCTION_APP_ORIGIN } from "@repo/validation";
 import { type as typeRoles } from "@repo/theme/tokens";
-import { emoji as emojiSize, text } from "@/frapp/theme";
+import { emoji as emojiSize, text } from "@repo/theme/phone";
 import { Emoji, emojiImageUrl, emojiText } from "@/frapp/ui/emoji";
 import { Header } from "@/frapp/ui/header";
 import { Row } from "@/frapp/ui/row";
@@ -146,24 +146,15 @@ describe("Emoji on the phone", () => {
   });
 
   it("draws an emoji in a screen's title at the title's size, read out with the characters", () => {
-    const sizes = [
-      ["none", "displayLarge"],
-      ["back", "display"],
-      ["close", "displaySmall"],
-    ] as const;
-    for (const [lead, role] of sizes) {
-      const drawn = draw(<Header lead={lead} title="🏈 game day" />);
-      const [image] = images(drawn);
-      const style = Object.assign({}, ...[image!.props.style].flat());
-      expect(style.width).toBe(typeRoles[role].size * emojiSize.inText);
-      const title = drawn.root.findByProps({ accessibilityRole: "header" });
-      expect(title.props.accessibilityLabel).toBe("🏈 game day");
-      expect(Object.assign({}, ...[title.props.style].flat())).toMatchObject(
-        text(role),
-      );
-      act(() => drawn.unmount());
-    }
-    tree = undefined;
+    const drawn = draw(<Header title="🏈 game day" />);
+    const [image] = images(drawn);
+    const style = Object.assign({}, ...[image!.props.style].flat());
+    expect(style.width).toBe(typeRoles.displayLarge.size * emojiSize.inText);
+    const title = drawn.root.findByProps({ accessibilityRole: "header" });
+    expect(title.props.accessibilityLabel).toBe("🏈 game day");
+    expect(Object.assign({}, ...[title.props.style].flat())).toMatchObject(
+      text("displayLarge"),
+    );
   });
 
   it("names a title that opens something with the characters too", () => {

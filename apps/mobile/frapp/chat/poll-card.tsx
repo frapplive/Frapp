@@ -20,7 +20,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "../ui/choice-mark";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";

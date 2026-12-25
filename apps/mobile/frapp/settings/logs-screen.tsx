@@ -4,7 +4,7 @@ import {
   useChapterLogsSettings,
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";
@@ -85,11 +85,11 @@ export function LogsScreen({
 
   return (
     <Screen
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={WORDS.title}
           filter={
             logs.access.reads ? (

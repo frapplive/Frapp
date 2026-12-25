@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import type { usePresidencyClaim } from "@repo/hooks/presidency-claim";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Sheet } from "../ui/sheet";
 import { errorToast, toast } from "../ui/toast";
 

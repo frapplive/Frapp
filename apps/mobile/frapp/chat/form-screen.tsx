@@ -32,9 +32,7 @@ import {
 } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { useHeldChannelMessage } from "@/lib/chat/use-message-thread";
-import { color, radius, size, space, text } from "../theme";
-import { ActionBar } from "../ui/action-bar";
-import { Button } from "../ui/button";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Checkbox } from "../ui/checkbox";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
@@ -88,7 +86,7 @@ export function FormScreen({
   }, [page.gone, router]);
   if (!page.message || !page.payload) {
     return (
-      <Screen header={<Header lead="back" title={MORE_CARD_WORDS.form} />}>
+      <Screen header={<Header title={MORE_CARD_WORDS.form} />}>
         <EmptyLine line={FORM_PAGE_WORDS.gone} />
       </Screen>
     );
@@ -178,31 +176,24 @@ function FormFillScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          title={payload.title}
-          onLead={() =>
-            guard.attempt(() => {
-              fill.discard();
-              router.back();
-            })
-          }
-        />
-      }
-      bar={
-        fill.closed || (!fill.loaded && !fill.pending) ? undefined : (
-          <ActionBar
-            main={{
-              label: fill.sendLabel,
-              track: "form-screen: send label",
-              onPress: () => void fill.send(),
-              unmet: fill.sendUnmet,
-              pending: fill.sending,
-            }}
-          />
-        )
-      }
+      header={<Header title={payload.title} />}
+      bar={{
+        onBack: () =>
+          guard.attempt(() => {
+            fill.discard();
+            router.back();
+          }),
+        main:
+          fill.closed || (!fill.loaded && !fill.pending)
+            ? null
+            : {
+                label: fill.sendLabel,
+                track: "form-screen: send label",
+                onPress: () => void fill.send(),
+                unmet: fill.sendUnmet,
+                pending: fill.sending,
+              },
+      }}
     >
       <View style={styles.body}>
         <View style={styles.intro}>
@@ -572,9 +563,18 @@ function FormResponsesScreen({
 
   return (
     <Screen
+      bar={{
+        main: answeredAny
+          ? {
+              label: FORM_RESPONSES_WORDS.export,
+              symbol: "share",
+              pending: exporting,
+              onPress: () => void exportRows(),
+            }
+          : null,
+      }}
       header={
         <Header
-          lead="back"
           title={payload.title}
           views={
             answeredAny ? (
@@ -583,16 +583,6 @@ function FormResponsesScreen({
                 views={FORM_RESPONSES_VIEWS}
                 value={view}
                 onChange={setView}
-              />
-            ) : undefined
-          }
-          action={
-            answeredAny ? (
-              <Button
-                symbol="share"
-                label={FORM_RESPONSES_WORDS.export}
-                pending={exporting}
-                onPress={() => void exportRows()}
               />
             ) : undefined
           }

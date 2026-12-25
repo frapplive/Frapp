@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, opacity, radius, size } from "../theme";
+import { color, opacity, radius, size } from "@repo/theme/phone";
 import { Glass } from "./glass";
 import { Symbol, type SymbolName } from "./symbol";
 

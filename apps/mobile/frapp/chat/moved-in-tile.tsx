@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { MovedIn } from "@repo/hooks";
 import { JOIN_WORDS } from "@repo/validation";
-import { color, elevation, radius, size, space, text } from "../theme";
+import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 
 /**

@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/link-filing";
 import { ASK_LINK_WORDS, LINK_FILING_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/field";

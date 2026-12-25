@@ -25,7 +25,7 @@ import {
   sendAlbumPhotos,
   takeAlbumPhoto,
 } from "@/lib/photos/add-photos";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   type ActionFailure,

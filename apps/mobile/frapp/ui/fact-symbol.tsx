@@ -1,5 +1,5 @@
 import { StyleSheet, Text } from "react-native";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
 import { Symbol, type SymbolName } from "./symbol";
 

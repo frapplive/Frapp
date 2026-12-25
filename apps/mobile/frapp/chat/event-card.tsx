@@ -3,7 +3,7 @@ import type { EventPayload } from "@repo/chat-core/cards";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";

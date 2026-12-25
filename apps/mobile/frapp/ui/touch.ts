@@ -1,5 +1,5 @@
 import type { Insets } from "react-native";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 
 /** How far past one drawn edge a touch has to answer for the span to be 44. */
 const short = (drawn: number) =>

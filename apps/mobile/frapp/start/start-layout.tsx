@@ -12,8 +12,10 @@ import { doorLight } from "../house/door-light";
 import { HouseProvider } from "../house/house";
 import { frappStackScreenLayout } from "../root/frapp-error";
 import { MoveTiming } from "../shell/move-timer";
-import { color, timing } from "../theme";
+import { color, timing } from "@repo/theme/phone";
 import { AskHost } from "../ui/ask-host";
+import { Bar } from "../ui/bar";
+import { BarHost } from "../ui/bar-host";
 import { useHoldContent } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { Toaster } from "../ui/toast";
@@ -112,10 +114,14 @@ export function StartLayout({
       >
         <HouseProvider>
           <AwayProvider value={away}>
-            {/* Click to content (#7604), as in the shell. */}
-            <MoveTiming>
-              <Routes screenLayout={frappStackScreenLayout} />
-            </MoveTiming>
+            {/* For a page that opens from outside, as a council's code does:
+                the way back, with nothing to ask or find here. */}
+            <BarHost draw={(bar) => <Bar {...bar} line={null} />}>
+              {/* Click to content (#7604), as in the shell. */}
+              <MoveTiming>
+                <Routes screenLayout={frappStackScreenLayout} />
+              </MoveTiming>
+            </BarHost>
           </AwayProvider>
         </HouseProvider>
       </View>

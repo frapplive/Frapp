@@ -8,7 +8,7 @@ import {
   replyAnatomy,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";

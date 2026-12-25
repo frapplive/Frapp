@@ -30,7 +30,7 @@ import { useMessageMember } from "../directory/message-member";
 import { TakeOffStudyDialog } from "../profile/take-off-study";
 import { eventPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
@@ -73,7 +73,8 @@ export function StudyHoursScreen({
   if (!manages) {
     return (
       <Screen
-        header={<Header lead="back" backTo={PAGE.title} title={WORDS.title} />}
+        bar={{ backTo: PAGE.title }}
+        header={<Header title={WORDS.title} />}
       >
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </Screen>
@@ -104,25 +105,14 @@ function StudyListScreen() {
   const add = () => setForm("new");
   return (
     <Screen
+      bar={{
+        backTo: PAGE.title,
+        main: chatOnly
+          ? null
+          : { label: WORDS.add, symbol: "plus", unmet: hold, onPress: add },
+      }}
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={PAGE.title}
-          title={WORDS.title}
-          action={
-            chatOnly ? undefined : (
-              <IconButton
-                surface="glass"
-                symbol="plus"
-                label={WORDS.add}
-                disabled={hold !== null}
-                onPress={add}
-              />
-            )
-          }
-        />
-      }
+      header={<Header title={WORDS.title} />}
     >
       <View style={styles.page}>
         <View style={styles.inset}>
@@ -535,14 +525,9 @@ function StudyPersonScreen({
   }
   return (
     <Screen
+      bar={{ backTo: WORDS.title }}
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={WORDS.title}
-          title={person ? name : undefined}
-        />
-      }
+      header={<Header title={person ? name : undefined} />}
     >
       {body}
       <TakeOffStudyDialog off={off} />

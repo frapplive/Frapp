@@ -18,11 +18,9 @@ import {
 } from "@repo/hooks";
 import { useKeptView } from "@repo/hooks/kept-view";
 import {
-  RESOURCES_HEADER_LABELS,
   minutesFilterRows,
   resourcesHeaderActions,
   resourcesHeaderEntries,
-  resourcesHeaderShape,
   resourcesViewOptions,
   type ResourcesHeaderAction,
   type ResourcesView,
@@ -34,13 +32,13 @@ import { resourceUploadPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button, IconButton } from "../ui/button";
+import type { BarSearch } from "../ui/bar-middle";
 import { FilterButton } from "../ui/filter-button";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
-import { BackworkView } from "./backwork-view";
+import { useBackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -52,7 +50,7 @@ import { openPlace } from "./resource-rows";
 import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
-import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
+import { ResourcesSearch } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
 
 /** Each header action's symbol: web's `resources-page.tsx`. */
@@ -93,7 +91,6 @@ export function ResourcesScreen({
 }) {
   const { access } = useShellAccess();
   const views = resourcesViews(access);
-  const backwork = backworkViewer(access.permissions);
   const { hold, chatOnly } = usePaidWriteHold();
   const data = useResourcesData({ enabled: views.includes("documents") });
   const library = useResourceSearchLibrary(data.index);
@@ -108,6 +105,11 @@ export function ResourcesScreen({
   // The view picked, while this member still has it; else their first.
   const view: ResourcesView =
     picked && views.includes(picked) ? picked : views[0]!;
+  const backwork = useBackworkView({
+    on: view === "backwork",
+    viewer: backworkViewer(access.permissions),
+    hold,
+  });
   const placeAddress = `${folder ?? ""}\u0000${type ?? ""}`;
   const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
   const query = useDeferredValue(typed);
@@ -143,8 +145,9 @@ export function ResourcesScreen({
   const mayUpload = mayUploadDocuments(data.viewer);
 
   let body;
+  let search: BarSearch | null = null;
   if (view === "backwork") {
-    body = <BackworkView viewer={backwork} hold={hold} />;
+    body = backwork.body;
   } else if (data.failed) {
     body = (
       <View style={styles.inset}>
@@ -216,17 +219,16 @@ export function ResourcesScreen({
       ) : (
         <ResourcesTopView index={data.index} data={data} menu={menu} />
       );
-    // The field keeps its place in the tree whatever shows under it, so
-    // typing the first letter never takes the focus away from it.
+    search = {
+      value: typed,
+      onChange: setTyped,
+      placeholder: place
+        ? RESOURCES_WORDS.searchIn(place.label)
+        : RESOURCES_WORDS.searchAll(data.index.documents.length),
+    };
     body = (
       <>
         {place ? <ResourcesPlaceHead place={place} data={data} /> : null}
-        <ResourcesSearchField
-          index={data.index}
-          place={place ?? null}
-          value={typed}
-          onChange={setTyped}
-        />
         {list}
       </>
     );
@@ -245,13 +247,11 @@ export function ResourcesScreen({
     mayStartMinutes: false,
     backworkAdmin: false,
   });
-  const headerShape = resourcesHeaderShape(headerActions);
   const runHeader = (action: ResourcesHeaderAction) => {
     if (action === "new-folder") menu.newFolder(null);
   };
-  const only = headerShape === "button" ? headerActions[0] : undefined;
   // The place's own menu, and Select where more than one file can move; at
-  // the top, the header's actions when there are two.
+  // the top, the header's own actions.
   let more: MenuEntry[] | undefined;
   if (place) {
     more = [...menu.folderEntries(place)];
@@ -262,7 +262,7 @@ export function ResourcesScreen({
         onSelect: () => setSelecting(true),
       });
     }
-  } else if (headerShape === "menu") {
+  } else {
     more = resourcesHeaderEntries(headerActions, (action, label) => ({
       label,
       track: "resources-screen: label",
@@ -274,11 +274,23 @@ export function ResourcesScreen({
     <Screen
       refreshable
       keep={view === "backwork" ? "backwork" : `resources:${placeAddress}`}
+      bar={{
+        main:
+          mayUpload && view === "documents"
+            ? {
+                label: RESOURCES_WORDS.upload,
+                symbol: "upload",
+                onPress: () =>
+                  router.push(
+                    asRoute(resourceUploadPath(place?.folder?.name ?? null)),
+                  ),
+              }
+            : null,
+        search: view === "backwork" ? backwork.search : search,
+      }}
       header={
         <Header
-          lead="back"
           title={title}
-          titleBelow
           more={more}
           filter={
             view === "documents" && minutesList && minutesList.total > 0 ? (
@@ -287,32 +299,9 @@ export function ResourcesScreen({
               </FilterButton>
             ) : undefined
           }
-          status={
+          aside={
             view === "documents" ? (
-              <>
-                {only ? (
-                  <IconButton
-                    surface="glass"
-                    symbol={HEADER_SYMBOLS[only]}
-                    label={RESOURCES_HEADER_LABELS[only]}
-                    onPress={() => runHeader(only)}
-                  />
-                ) : null}
-                <DriveStatusButton enabled={data.viewer.manages} />
-              </>
-            ) : undefined
-          }
-          action={
-            mayUpload && view === "documents" ? (
-              <Button
-                variant="main"
-                label={RESOURCES_WORDS.upload}
-                onPress={() =>
-                  router.push(
-                    asRoute(resourceUploadPath(place?.folder?.name ?? null)),
-                  )
-                }
-              />
+              <DriveStatusButton enabled={data.viewer.manages} />
             ) : undefined
           }
           views={

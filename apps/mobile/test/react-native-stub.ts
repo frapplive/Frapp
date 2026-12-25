@@ -80,8 +80,7 @@ export const reactNativeStub = {
     hairlineWidth: 1,
   },
   useColorScheme: () => "dark",
-  // The tab bar's quick-actions panel spans the window (`glass-tab-bar.tsx`):
-  // an iPhone 17's 402pt.
+  // An iPhone 17's window, which the bar's panel measures (`bar-panel.tsx`).
   useWindowDimensions: () => ({
     width: 402,
     height: 874,

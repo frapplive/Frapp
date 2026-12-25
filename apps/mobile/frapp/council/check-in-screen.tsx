@@ -20,12 +20,11 @@ import { COUNCIL_CHECK_IN_NAME_MAX } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { SIGN_IN_FLOW_PATH } from "../start/paths";
 import { councilCheckInPath, HOME_PATH } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
@@ -101,15 +100,10 @@ export function CouncilCheckInScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          // Opened from the camera, nothing is under it.
-          onLead={() =>
-            router.canGoBack() ? router.back() : router.replace(HOME_PATH)
-          }
-        />
-      }
+      bar={{
+        onBack: () =>
+          router.canGoBack() ? router.back() : router.replace(HOME_PATH),
+      }}
     >
       {body}
     </Screen>

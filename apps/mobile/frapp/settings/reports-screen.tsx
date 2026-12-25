@@ -13,7 +13,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { useChapterModules } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -59,13 +59,9 @@ export function ReportsScreen({
   if (kind && access.exports) return <ReportScreen kind={kind} />;
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={WORDS.title} />}
     >
       <View style={styles.groups}>
         {/* Reports' own switch, as web's page (#7900). */}

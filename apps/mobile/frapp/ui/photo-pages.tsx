@@ -22,10 +22,19 @@ import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, space, text } from "../theme";
-import { FloatingBar } from "./action-bar";
+import {
+  color,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
+import { useFloatingBarBottom } from "./bar-foot";
 import { IconButton } from "./button";
-import { Header } from "./header";
+import { FloatingHeader } from "./floating-header";
+import { Glass } from "./glass";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
 import type { SymbolName } from "./symbol";
@@ -145,6 +154,7 @@ function Pages({
   actions: readonly PhotoAction[];
 }) {
   const insets = useSafeAreaInsets();
+  const foot = useFloatingBarBottom();
   const { width, height } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -308,8 +318,7 @@ function Pages({
         pointerEvents={chrome ? "box-none" : "none"}
         style={[styles.top, { paddingTop: insets.top + space[2] }, glass]}
       >
-        <Header
-          floating
+        <FloatingHeader
           lead="close"
           thing={MESSAGE_WORDS.thisPhoto}
           onLead={onClose}
@@ -324,19 +333,25 @@ function Pages({
           pointerEvents={chrome ? "box-none" : "none"}
           style={[StyleSheet.absoluteFill, glass]}
         >
-          <FloatingBar>
-            {actions.map((action) => (
-              <IconButton
-                key={action.label}
-                surface="inGlass"
-                symbol={action.symbol}
-                label={action.label}
-                track={action.track ?? action.label}
-                busy={action.busy}
-                onPress={action.onPress}
-              />
-            ))}
-          </FloatingBar>
+          <View
+            pointerEvents="box-none"
+            style={[styles.dock, { bottom: foot }]}
+          >
+            <View style={styles.bar} accessibilityRole="toolbar">
+              <Glass style={styles.glass} />
+              {actions.map((action) => (
+                <IconButton
+                  key={action.label}
+                  surface="inGlass"
+                  symbol={action.symbol}
+                  label={action.label}
+                  track={action.track ?? action.label}
+                  busy={action.busy}
+                  onPress={action.onPress}
+                />
+              ))}
+            </View>
+          </View>
         </Animated.View>
       ) : null}
       <Menu at={menuAt} entries={entries} onClose={() => setMenuAt(null)} />
@@ -345,6 +360,22 @@ function Pages({
 }
 
 const styles = StyleSheet.create({
+  dock: {
+    position: "absolute",
+    left: size.screenInset,
+    right: size.screenInset,
+    alignItems: "center",
+  },
+  bar: {
+    maxWidth: "100%",
+    height: size.floatingBar,
+    borderRadius: radius.full,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    paddingHorizontal: space[1.5],
+  },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: radius.full },
   viewer: { flex: 1 },
   ground: { backgroundColor: color.ground },
   top: { position: "absolute", top: 0, left: 0, right: 0 },

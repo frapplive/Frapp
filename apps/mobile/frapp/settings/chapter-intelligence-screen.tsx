@@ -5,7 +5,7 @@ import {
 } from "@repo/hooks/chapter-intelligence-settings";
 import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -99,13 +99,9 @@ export function ChapterIntelligenceScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={WORDS.title} />}
     >
       {body}
     </Screen>

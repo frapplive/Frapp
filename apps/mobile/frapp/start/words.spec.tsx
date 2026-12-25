@@ -5,7 +5,7 @@ import { EMAIL_CODE_COPY } from "@repo/hooks/auth-error-copy";
 import { REAL_NAME_COPY, START_WORDS } from "@repo/validation";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Field, TextField } from "../ui/field";
 import { OnHouseProvider } from "../ui/on-house";
 import { FrappUi } from "../ui/provider";

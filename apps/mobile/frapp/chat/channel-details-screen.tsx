@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { membersPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -33,7 +33,7 @@ export function ChannelDetailsScreen({ channelId }: { channelId: string }) {
   const nav = useShellNav();
   const title = channel ? `# ${channel.name}` : SIDE_PANE_WORDS.details;
   return (
-    <Screen refreshable header={<Header lead="back" title={title} />}>
+    <Screen refreshable header={<Header title={title} />}>
       {channel ? (
         <>
           <ChannelDetails

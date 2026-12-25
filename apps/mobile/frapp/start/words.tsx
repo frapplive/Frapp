@@ -9,7 +9,7 @@ import {
 import * as WebBrowser from "expo-web-browser";
 import { START_WORDS } from "@repo/validation";
 import { PRIVACY_LINK, TERMS_LINK } from "@/lib/more/legal";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { pressState, pressTag } from "../ui/press-name";
 import { useSays } from "../ui/says";
 import { Aside } from "./stage";

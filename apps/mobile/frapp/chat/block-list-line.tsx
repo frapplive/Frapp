@@ -5,7 +5,7 @@ import {
   blockListNotice,
 } from "@repo/chat-core/block-copy";
 import { CONTROL_WORDS, type BlockListStatus } from "@repo/validation";
-import { color, elevation, radius, size, space, text } from "../theme";
+import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { useConversationRoom } from "./screen-channel";

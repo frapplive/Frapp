@@ -1,5 +1,5 @@
 import type { ReactTestInstance } from "react-test-renderer";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { Symbol, type SymbolName } from "@/frapp/ui/symbol";
 
 /**

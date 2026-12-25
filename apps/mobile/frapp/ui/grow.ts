@@ -6,7 +6,7 @@ import {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { curve, motion } from "../theme";
+import { curve, motion } from "@repo/theme/phone";
 import { useUi } from "./provider";
 
 /** How far under its size a menu or a bubble starts before it grows. */

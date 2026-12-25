@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
-import { color, size, timing } from "../theme";
+import { color, size, timing } from "@repo/theme/phone";
 import { useUi } from "./provider";
 
 const LINE = 2;

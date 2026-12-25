@@ -92,6 +92,7 @@ export const OFFLINE_WORD = "Offline";
 /** The names of the controls a page header and a field carry. */
 export const CONTROL_WORDS = {
   search: "Search",
+  clear: "Clear",
   clearSearch: "Clear search",
   filter: "Filter",
   more: "More",

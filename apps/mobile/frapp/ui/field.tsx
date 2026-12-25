@@ -25,7 +25,7 @@ import {
   space,
   text,
   useEntryPad,
-} from "../theme";
+} from "@repo/theme/phone";
 import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
 import { useOnHouse } from "./on-house";
@@ -355,17 +355,33 @@ export function SearchField({
         style={[styles.searchInput, step === "small" && styles.searchSmallText]}
       />
       {value === "" ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={CONTROL_WORDS.clearSearch}
-          hitSlop={CLEAR_REACH}
+        <ClearButton
+          label={CONTROL_WORDS.clearSearch}
           onPress={() => onChange("")}
-          style={({ pressed }) => [styles.clear, pressed && styles.clearHeld]}
-        >
-          <Symbol name="close" size="small" tint={color.textMuted} />
-        </Pressable>
+        />
       )}
     </View>
+  );
+}
+
+/** Empties a one-line field, from its own trailing end. */
+export function ClearButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={CLEAR_REACH}
+      onPress={onPress}
+      style={({ pressed }) => [styles.clear, pressed && styles.clearHeld]}
+    >
+      <Symbol name="close" size="small" tint={color.textMuted} />
+    </Pressable>
   );
 }
 

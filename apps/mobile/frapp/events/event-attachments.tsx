@@ -41,7 +41,7 @@ import { minutesArrivalRoute } from "../resources/open-file";
 import { FileDetails } from "../resources/resource-details";
 import { useShareOneSheet } from "../resources/share-one-sheet";
 import { channelPath, eventPath, resourceFilePath } from "../shell/places";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { FactSymbol } from "../ui/fact-symbol";

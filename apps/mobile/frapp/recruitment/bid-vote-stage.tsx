@@ -11,7 +11,7 @@ import {
   RUSH_BID_VOTE_WORDS as WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
 import type { RushBidVoteAnswer } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -200,7 +200,7 @@ export function BidVoteStage({
 
 /**
  * What a runner may do once a name is over, under what came of it. The rest
- * of what they do is the screen's commit, in its action bar.
+ * of what they do is the screen's commit, in the bar.
  */
 function StageActions({
   view,
@@ -239,7 +239,7 @@ function StageActions({
 }
 
 /**
- * A runner's actions that are the screen's commit, for its action bar: what is
+ * A runner's actions that are the screen's commit, for the bar: what is
  * done to a name still being voted on or still to come, and to a day vote that
  * needs another day.
  */

@@ -9,7 +9,7 @@ import {
   type AskThinkingTurn,
   type AskWorkStep,
 } from "@repo/validation";
-import { color, opacity, space, text } from "../theme";
+import { color, opacity, space, text } from "@repo/theme/phone";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { usePointWords } from "@repo/hooks/use-point-words";

@@ -9,7 +9,7 @@ import {
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import type { RushProspectThreadProps } from "@repo/hooks/rush-prospect-pane";
 import { prospectPath } from "../shell/places";
-import { color, text } from "../theme";
+import { color, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Sheet } from "../ui/sheet";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";

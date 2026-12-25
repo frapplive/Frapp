@@ -30,7 +30,7 @@ import {
 } from "@repo/validation";
 import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
 import { WhenRow } from "../calendar/when-row";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { useFailureToast } from "../ui/failure-toast";
@@ -101,23 +101,17 @@ export function CouncilEventFormScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={editing ? WORDS.editTitle : WORDS.newTitle}
-          onLead={() => guard.attempt(form.close)}
-          action={
-            <Button
-              track={editing ? "Save council event" : "Create council event"}
-              variant="main"
-              label={editing ? WORDS.save : WORDS.create}
-              unmet={unmet}
-              pending={form.pending}
-              onPress={form.submit}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () => guard.attempt(form.close),
+        main: {
+          track: editing ? "Save council event" : "Create council event",
+          label: editing ? WORDS.save : WORDS.create,
+          unmet,
+          pending: form.pending,
+          onPress: form.submit,
+        },
+      }}
+      header={<Header title={editing ? WORDS.editTitle : WORDS.newTitle} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>

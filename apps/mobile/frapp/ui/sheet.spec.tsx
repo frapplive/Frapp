@@ -21,17 +21,12 @@ vi.mock("@repo/observability/identified-posthog", async (original) => ({
 
 import { captureUiEvent } from "@repo/observability/identified-posthog";
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { size, space } from "@/frapp/theme";
+import { size, space } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { LinkButton } from "@/frapp/ui/section-header";
-import {
-  QuickActions,
-  Sheet,
-  type SheetCommit,
-  SheetList,
-} from "@/frapp/ui/sheet";
+import { Sheet, type SheetCommit, SheetList } from "@/frapp/ui/sheet";
 import { flatStyle } from "@/test/flat-style";
 
 /**
@@ -52,16 +47,7 @@ describe("Sheet", () => {
       <FrappUi>
         <Text>The screen</Text>
         <Sheet open={open} onClose={onClose} label="New">
-          <QuickActions
-            actions={[
-              {
-                key: "event",
-                label: "New event",
-                symbol: "event",
-                onPress: vi.fn(),
-              },
-            ]}
-          />
+          <Button variant="quiet" label="New event" onPress={vi.fn()} />
         </Sheet>
       </FrappUi>
     );

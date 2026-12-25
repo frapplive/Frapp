@@ -11,7 +11,7 @@ import {
   radius,
   size,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { Glass } from "../ui/glass";
 import { Symbol } from "../ui/symbol";
 import { ScreenBottomEdge } from "@/lib/keyboard";

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { opacity } from "../theme";
+import { opacity } from "@repo/theme/phone";
 import { MessageCard } from "./message-card";
 import { accessibilityActionProps, type RowAction } from "./row-actions";
 import type { RowParts } from "./use-row-parts";

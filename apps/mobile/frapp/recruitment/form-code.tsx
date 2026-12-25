@@ -6,7 +6,7 @@ import {
   rushSignupUrl,
 } from "@repo/hooks/rush-signups";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { shareLink } from "../ui/share-link";

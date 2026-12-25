@@ -6,7 +6,7 @@ import {
   menorahGlyph,
   type FlairGlyph,
 } from "@repo/chat-core/holiday-flair";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 
 /**
  * The Holiday season's flair in the new chat (#6149, #6521; carried into
