@@ -700,9 +700,8 @@ describe("who voted", () => {
     await press(WORDS.whoVoted);
     expect(text()).toContain("Cole Bennett");
     expect(text()).toContain("Theo Lang");
-    await press("No 0");
-    expect(text()).toContain(WORDS.nobody);
-    expect(text()).not.toContain("Cole Bennett");
+    // Every answer is there at once, one under the other.
+    expect(text().indexOf("Theo Lang")).toBeLessThan(text().indexOf("No 0"));
   });
 
   it("names whose vote it is", async () => {

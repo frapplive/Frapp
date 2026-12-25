@@ -26,16 +26,15 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 
-import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { CouncilNotice } from "./council-notice";
 import { useDrawnRows } from "./drawn-rows";
 import { CandidateRows, ChapterRows, Stats } from "./recruitment-rows";
+import { ViewWord } from "../ui/view-word";
 import { CouncilCompareSheet, SeasonSheet } from "./recruitment-sheets";
 
 /**
@@ -209,21 +208,23 @@ export function CouncilRecruitmentScreen() {
       header={
         <Header
           title={WORDS.title}
-          views={
+          picture="nameTag"
+          view={
             page.allowed ? (
-              <ViewSwitch
+              <ViewWord
                 label={WORDS.views}
                 views={VIEWS}
                 value={view}
                 onChange={page.setView}
+                filter={
+                  people && view === "candidates"
+                    ? {
+                        count: page.filterCount,
+                        rows: <FilterRowsBody filters={page.filters} />,
+                      }
+                    : undefined
+                }
               />
-            ) : undefined
-          }
-          filter={
-            people && view === "candidates" ? (
-              <FilterButton count={page.filterCount}>
-                <FilterRowsBody filters={page.filters} />
-              </FilterButton>
             ) : undefined
           }
           more={more}

@@ -417,7 +417,7 @@ export function EventScreen({
       }}
       header={
         <Header
-          thing={page.status === "ready" ? page.event.name : undefined}
+          title={page.status === "ready" ? page.event.name : undefined}
           more={more}
         />
       }
@@ -715,9 +715,6 @@ function EventHead({
           ) : null}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={styles.name}>
-        {page.event.name}
-      </Text>
       {page.when ? (
         <Text style={styles.when}>
           {page.phase === "live" ? (
@@ -816,7 +813,6 @@ const styles = StyleSheet.create({
   },
   type: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   description: { ...text("body"), color: color.text, marginTop: space[2] },

@@ -38,13 +38,11 @@ import { color, size, space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -60,6 +58,7 @@ import { MARK_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
 import { StageBoard } from "./stage-board";
+import { ViewWord, ViewWordComing } from "../ui/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
 
 type ListView = "yours" | "everyone" | "board";
@@ -345,24 +344,26 @@ export function RecruitmentListScreen() {
       header={
         <Header
           title={term}
-          views={
-            // The switch comes with its counts, so its words never move.
+          picture="nameTag"
+          view={
+            // It comes with its counts, so its words never move.
             !entry.settled || (entry.show && onFirstTry(pipeline)) ? (
-              <SkeletonControl />
+              <ViewWordComing />
             ) : entry.show ? (
-              <ViewSwitch
+              <ViewWord
                 label={RUSH_BOARD_WORDS.views}
                 views={views}
                 value={view}
                 onChange={(next) => VIEW_PREFERENCE.set(next)}
+                filter={
+                  working
+                    ? {
+                        count: filterCount,
+                        rows: <FilterRowsBody filters={filters} />,
+                      }
+                    : undefined
+                }
               />
-            ) : undefined
-          }
-          filter={
-            working ? (
-              <FilterButton count={filterCount}>
-                <FilterRowsBody filters={filters} />
-              </FilterButton>
             ) : undefined
           }
           more={more}

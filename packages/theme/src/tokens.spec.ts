@@ -110,9 +110,9 @@ describe("web text-size scaling (rem units)", () => {
     "fieldMessage",
   ] as const;
 
-  it("emits all 15 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+  it("emits all 16 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
     const roles = Object.entries(type);
-    expect(roles).toHaveLength(15);
+    expect(roles).toHaveLength(16);
     for (const [key, role] of roles) {
       const sizeVar = `--text-${tokenName(key)}`;
       const lineVar = `${sizeVar}--line-height`;
@@ -233,6 +233,11 @@ describe("the brief's fixed values (#6444)", () => {
     ] as const) {
       expect(fontWeight[type[role].weight]).toBe(300);
     }
+  });
+
+  it("sets a phone page's name bold, over what the page holds (#9141)", () => {
+    expect(fontWeight[type.pageName.weight]).toBe(700);
+    expect(type.pageName.size).toBeGreaterThan(type.title.size);
   });
 
   it("sits the phone's tab lens an even step inside the floating bar (#6707)", () => {

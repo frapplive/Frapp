@@ -79,7 +79,7 @@ export function ArrangeChannelsScreen() {
     <Screen
       header={
         // Opened from Chat or from Settings, so back names neither.
-        <Header title={WORDS.title} />
+        <Header title={WORDS.title} picture="keyRack" />
       }
     >
       {body}

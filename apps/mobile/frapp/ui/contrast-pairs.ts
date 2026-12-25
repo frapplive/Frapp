@@ -31,17 +31,17 @@ export type PhoneContrastPair = ContrastPair<TextToken>;
 /**
  * How far down the wash a line of text sits, in points from the top of the
  * screen. The smallest status bar a phone has is 20 (an iPhone SE); a header
- * is at least `paneHeaderCompact` tall, and a list's first rows start a
+ * with its room is at least `HEADER` tall, and a list's first rows start a
  * section header's height under it. The top itself is measured too: content
  * scrolls up there under a page's name.
  */
 const SMALLEST_STATUS_BAR = 20;
+const HEADER = size.touch + space[3];
 const WASH_DEPTHS = {
   "the top of the wash": 0,
   "a header's depth": SMALLEST_STATUS_BAR,
-  "a section header's depth": SMALLEST_STATUS_BAR + size.paneHeaderCompact,
-  "a list's first rows":
-    SMALLEST_STATUS_BAR + size.paneHeaderCompact + space[7],
+  "a section header's depth": SMALLEST_STATUS_BAR + HEADER,
+  "a list's first rows": SMALLEST_STATUS_BAR + HEADER + space[7],
 } as const;
 
 /** The ground's opacity a fraction of the way down, between `Wash`'s stops. */

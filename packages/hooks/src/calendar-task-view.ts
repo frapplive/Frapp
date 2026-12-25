@@ -91,6 +91,10 @@ export const TASK_VIEW_WORDS = {
   mine: "Mine",
   given: "Given by you",
   chapter: "Whole chapter",
+  /** The same scopes as the phone's list of views names them (#9141). */
+  yourTasks: "Your tasks",
+  givenTasks: "Tasks given by you",
+  everyonesTasks: "Everyone's tasks",
   suggested: AI_SUGGESTION_COPY.listHeading,
   suggestedTasks: AI_SUGGESTION_COPY.waiting,
   minutes: AI_SUGGESTION_COPY.meetingFallback,
@@ -856,6 +860,25 @@ export function taskViewScopeOf(
   value: string | null | undefined,
 ): TaskViewScope {
   return value === "given" || value === "chapter" ? value : "mine";
+}
+
+/**
+ * The scopes as views of their own, for the phone's one list of Calendar's
+ * views. Someone who can't manage tasks sees only what is up for grabs of
+ * the rest of the chapter's, so that is what theirs is called.
+ */
+export function taskViewLists(
+  scopes: readonly { value: TaskViewScope }[],
+): { value: TaskViewScope; label: string }[] {
+  const manages = scopes.some(({ value }) => value === "given");
+  const label = {
+    mine: TASK_VIEW_WORDS.yourTasks,
+    given: TASK_VIEW_WORDS.givenTasks,
+    chapter: manages
+      ? TASK_VIEW_WORDS.everyonesTasks
+      : TASK_VIEW_WORDS.upForGrabs,
+  } satisfies Record<TaskViewScope, string>;
+  return scopes.map(({ value }) => ({ value, label: label[value] }));
 }
 
 /** The scopes the chip row offers this viewer. */

@@ -149,11 +149,11 @@ describe("Emoji on the phone", () => {
     const drawn = draw(<Header title="🏈 game day" />);
     const [image] = images(drawn);
     const style = Object.assign({}, ...[image!.props.style].flat());
-    expect(style.width).toBe(typeRoles.displayLarge.size * emojiSize.inText);
+    expect(style.width).toBe(typeRoles.pageName.size * emojiSize.inText);
     const title = drawn.root.findByProps({ accessibilityRole: "header" });
     expect(title.props.accessibilityLabel).toBe("🏈 game day");
     expect(Object.assign({}, ...[title.props.style].flat())).toMatchObject(
-      text("displayLarge"),
+      text("pageName"),
     );
   });
 

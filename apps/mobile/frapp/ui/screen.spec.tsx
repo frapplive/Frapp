@@ -22,6 +22,7 @@ import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { size, space } from "@repo/theme/phone";
 import { BarPlaceContext } from "./bar-host";
+import { Header } from "./header";
 import { Screen, useScrollToView } from "./screen";
 
 const VIEWPORT = 600;
@@ -319,13 +320,18 @@ describe("a screen with no header", () => {
     act(() => {
       tree = create(<Screen>{null}</Screen>);
     });
-    const [head] = tree!.root.findAll(
-      (node) =>
-        (node.type as unknown) === "View" &&
-        node.props.pointerEvents === "box-none",
-    );
-    expect(StyleSheet.flatten(head!.props.style as ViewStyle)).toMatchObject({
-      paddingTop: INSETS.top,
+    expect(
+      StyleSheet.flatten(list().contentContainerStyle as ViewStyle[]),
+    ).toMatchObject({ paddingTop: INSETS.top });
+  });
+});
+
+describe("a page's name (#9141)", () => {
+  it("is the first thing in the page, so it scrolls away with it", () => {
+    act(() => {
+      tree = create(<Screen header={<Header title="Calendar" />}>{null}</Screen>);
     });
+    const scrolled = tree!.root.findByType("ScrollView" as never);
+    expect(scrolled.findAllByType(Header)).toHaveLength(1);
   });
 });

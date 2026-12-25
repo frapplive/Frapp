@@ -114,7 +114,7 @@ export function PostingScreen({ postingId }: { postingId: string }) {
       }}
       header={
         <Header
-          thing={ready ? ready.posting.title : undefined}
+          title={ready?.posting.title}
           more={more.length > 0 ? more : undefined}
         />
       }
@@ -215,7 +215,6 @@ function PostingHead({ page }: { page: Ready }) {
     <TaskHeadView
       eyebrow={POSTING_PAGE_WORDS.eyebrow}
       facts={page.facts}
-      title={page.posting.title}
       due={page.due}
       dueUrgent={page.dueUrgent}
       meta={page.meta}

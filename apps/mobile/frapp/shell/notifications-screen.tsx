@@ -24,12 +24,12 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { notificationPath, screensOf } from "./notification-path";
 import { useShellAccess } from "./use-shell-access";
+import { ViewWord } from "../ui/view-word";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -217,8 +217,9 @@ export function NotificationsScreen() {
       header={
         <Header
           title={NOTIFICATIONS_WORDS.title}
-          views={
-            <ViewSwitch
+          picture="bell"
+          view={
+            <ViewWord
               label={NOTIFICATIONS_WORDS.title}
               value={filter}
               onChange={setFilter}

@@ -1,15 +1,16 @@
+import type { PictureName } from "@repo/theme/pictures";
 import type { ReactNode } from "react";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
-import { DirectoryPageBars } from "../directory/directory-bars";
+import { DirectoryBars } from "../directory/directory-bars";
 import { ProfileBars } from "../profile/profile-bars";
 import { ResourcesBars } from "../resources/resources-bars";
 import { LoadingScreen } from "../shell/loading-screen";
 import { RecordBars } from "../ui/record-bars";
-import { SkeletonControl } from "../ui/states";
+import { ViewWordComing } from "../ui/view-word";
 
 /**
  * The routes that draw themselves from what the phone kept while the access
@@ -34,8 +35,8 @@ const SCREEN_BARS: Partial<
     string,
     {
       title?: string;
-      views?: ReactNode;
-      headerFloats?: boolean;
+      picture?: PictureName;
+      view?: ReactNode;
       bars: ReactNode;
     }
   >
@@ -43,13 +44,18 @@ const SCREEN_BARS: Partial<
   event: { bars: <RecordBars label={EVENT_PAGE_WORDS.loading} /> },
   task: { bars: <RecordBars label={TASK_PAGE_WORDS.loading} /> },
   posting: { bars: <RecordBars label={POSTING_PAGE_WORDS.loading} /> },
-  profile: { headerFloats: true, bars: <ProfileBars /> },
+  profile: { bars: <ProfileBars /> },
   directory: {
     title: SHELL_PLACE_NAMES.directory,
-    views: <SkeletonControl />,
-    bars: <DirectoryPageBars />,
+    picture: "lanyard",
+    view: <ViewWordComing />,
+    bars: <DirectoryBars />,
   },
-  resources: { title: SHELL_PLACE_NAMES.resources, bars: <ResourcesBars /> },
+  resources: {
+    title: SHELL_PLACE_NAMES.resources,
+    picture: "drawer",
+    bars: <ResourcesBars />,
+  },
 };
 
 /**
@@ -68,11 +74,7 @@ export function UntilChecked({
   if (useGateOpen() || DRAWS_BEFORE_CHECK.has(route)) return children;
   const own = SCREEN_BARS[route];
   return (
-    <LoadingScreen
-      title={own?.title}
-      views={own?.views}
-      headerFloats={own?.headerFloats}
-    >
+    <LoadingScreen title={own?.title} picture={own?.picture} view={own?.view}>
       {own?.bars}
     </LoadingScreen>
   );

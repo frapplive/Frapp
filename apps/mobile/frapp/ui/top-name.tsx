@@ -101,7 +101,7 @@ export function TopName({
       </View>
       <View pointerEvents="box-none" style={[styles.side, styles.end]}>
         {marks}
-        {lone ? <HeaderMenu label={more} entries={entries} /> : null}
+        {lone ? <HeaderMenu surface="glass" label={more} entries={entries} /> : null}
       </View>
       <Menu at={menu.at} entries={entries} onClose={menu.close} centered />
     </View>
@@ -161,7 +161,11 @@ export function TopPlace({
       </Text>
       {marks}
       {entries.length > 0 ? (
-        <HeaderMenu label={moreLabel(title ?? place)} entries={entries} />
+        <HeaderMenu
+          surface="glass"
+          label={moreLabel(title ?? place)}
+          entries={entries}
+        />
       ) : null}
     </View>
   );

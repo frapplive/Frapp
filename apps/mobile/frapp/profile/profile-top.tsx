@@ -11,9 +11,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MEMBER_STATUS_TONE } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { type ProfileFigure } from "@repo/hooks/profile-records";
+import { SHELL_WORDS } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
-import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { Menu, type MenuEntry, MoreMenu, useMenu } from "../ui/menu";
 import { SkeletonWords } from "../ui/states";
 import { FigureBars } from "./profile-bars";
 
@@ -34,10 +35,13 @@ const POSTER_RATIO = 1.1;
  * your name, your status, and your three numbers.
  *
  * With a photo, the photo is a poster: it fills the screen's width from its
- * very top, under the status bar and the gear, and fades into the ground
- * where your name and status sit on it (BeReal's profile). With none, a
- * portrait: your initials on your tint at 128, centred, your name under it
- * (Telegram), so the page never stretches a placeholder across the top.
+ * very top, under the status bar, and fades into the ground where your name
+ * and status sit on it (BeReal's profile). With none, a portrait: your
+ * initials on your tint at 128, centred, your name under it (Telegram), so
+ * the page never stretches a placeholder across the top.
+ *
+ * The gear, with the page's menu, is at the end of your name's row, where a
+ * thumb reaches and nothing stands on the photo (#9141).
  *
  * A press on the photo opens its own short menu (take one, choose one,
  * remove it), where Telegram, Discord and Instagram put it. A press on
@@ -53,6 +57,7 @@ export function ProfileTop({
   statusComing,
   onStatus,
   photoEntries,
+  settingsEntries,
   points,
   hours,
   figuresComing,
@@ -71,6 +76,8 @@ export function ProfileTop({
   onStatus: () => void;
   /** The photo's menu: take, choose, remove. */
   photoEntries: readonly MenuEntry[];
+  /** The page's own menu, behind the gear. */
+  settingsEntries: readonly MenuEntry[];
   points: ProfileFigure | null;
   hours: ProfileFigure | null;
   /** The numbers are on their way, so their places are held. */
@@ -86,13 +93,24 @@ export function ProfileTop({
   const poster = photoUrl !== null;
   const who = (
     <View style={[styles.who, !poster && styles.centred]}>
-      <Text
-        style={[styles.name, poster ? styles.nameOnPoster : styles.nameCentred]}
-        accessibilityRole="header"
-        numberOfLines={2}
-      >
-        {name}
-      </Text>
+      <View style={styles.nameRow}>
+        {/* As wide as the gear, so a centred name stays centred. */}
+        {poster ? null : <View style={styles.gearsTwin} />}
+        <Text
+          style={[styles.name, !poster && styles.nameCentred]}
+          accessibilityRole="header"
+          numberOfLines={2}
+        >
+          {name}
+        </Text>
+        <View style={styles.gear}>
+          <MoreMenu
+            symbol="settings"
+            label={SHELL_WORDS.settings}
+            entries={settingsEntries}
+          />
+        </View>
+      </View>
       {status ? (
         <StatusLine status={status} onPress={onStatus} centred={!poster} />
       ) : statusComing ? (
@@ -157,7 +175,7 @@ export function ProfileTop({
 
   return (
     // Without a photo the screen already keeps the content clear of the
-    // status bar and the floating buttons (no bleed), so only a step here.
+    // status bar (no bleed), so only a step here.
     <View style={styles.portraitTop}>
       <Pressable
         accessibilityRole="button"
@@ -229,9 +247,9 @@ function Figure({
 }
 
 /**
- * The poster's shading: a little dark under the status bar and the gear so
- * they read on a bright photo, clear through the middle, then into the
- * ground at the foot, where the name sits.
+ * The poster's shading: a little dark under the status bar so the clock reads
+ * on a bright photo, clear through the middle, then into the ground at the
+ * foot, where the name sits.
  */
 function Fade({
   width,
@@ -242,7 +260,7 @@ function Fade({
   height: number;
   top: number;
 }) {
-  const head = Math.min(0.3, (top + size.paneHeaderCompact) / height);
+  const head = Math.min(0.3, (top + space[14]) / height);
   return (
     <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
       <Defs>
@@ -268,13 +286,25 @@ const TONE = {
 const styles = StyleSheet.create({
   pressed: { opacity: opacity.pressed },
   portraitTop: { alignItems: "center", gap: space[3], paddingTop: space[4] },
-  who: { gap: space[1], paddingHorizontal: size.screenInset },
+  who: {
+    alignSelf: "stretch",
+    gap: space[1],
+    paddingHorizontal: size.screenInset,
+  },
   centred: { alignItems: "center" },
   // Up over the photo's faded foot: the name's two lines and the status.
   onPoster: { marginTop: -(space[16] + space[4]) },
-  name: { color: color.text },
-  nameOnPoster: { ...text("displayLarge") },
-  nameCentred: { ...text("display", "light"), textAlign: "center" },
+  name: { flex: 1, ...text("pageName"), color: color.text },
+  nameCentred: { textAlign: "center" },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: space[2],
+    alignSelf: "stretch",
+  },
+  // A bare symbol's own edge is the screen's, not its touch area's.
+  gear: { marginRight: -space[2.5] },
+  gearsTwin: { width: size.touch - space[2.5] },
   status: {
     flexDirection: "row",
     alignItems: "center",

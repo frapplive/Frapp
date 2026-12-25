@@ -93,7 +93,7 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 
 | Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `filter-button.tsx` `FilterButton`; the main action, search and way back: `screen.tsx` `Screen`'s `bar` |
+| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action, search and way back: `screen.tsx` `Screen`'s `bar` |
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
 | Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `MenuSheet`, `LongPress`          |
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
@@ -104,8 +104,8 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 | A failed action              | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`    | `failure-toast.ts` `useFailureToast`, `toast.tsx` `errorToast`   |
 | A question or a destructive confirm | `dialog.tsx` `Dialog`                                      | `dialog.tsx` `Dialog`                                            |
 | Unsaved work                 | `unsaved-guard.tsx` `useUnsavedGuard`                             | `unsaved-guard.tsx` `useUnsavedGuard`; `Sheet`'s `changed`       |
-| A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                    |
-| Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`   |
+| A page's views, a short pick | `segments.tsx` `ViewSwitch`, `Choice`, `Tabs`                     | `view-word.tsx` `ViewWord`, `ViewSections`; `segments.tsx` `Choice` |
+| Filtering a list             | `FilterButton` + `active-filter-chips.tsx` `ActiveFilterChips`    | `ViewWord`'s `filter` + `active-filter-chips.tsx` `ActiveFilterChips` |
 
 Where frontend code lives and the conventions that aren't obvious from reading it. For realtime subscriptions, connection
 state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SKILL.md).

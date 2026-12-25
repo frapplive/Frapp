@@ -15,6 +15,7 @@ import {
 import type { ControlSize } from "./control-size";
 import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";
+import { pressTag } from "./press-name";
 import { SearchField, useFieldControl } from "./field";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
@@ -131,6 +132,8 @@ export type PickerOption<T extends string> = {
   lead?: ReactNode;
   /** How many it holds, after its words: a list's or a role's members (#8315). */
   count?: number;
+  /** A count that asks for action, in the warning color. */
+  countTone?: "warn";
   /** All of the row for a screen reader, when its label and count aren't. */
   spoken?: string;
   /**
@@ -341,10 +344,13 @@ export function PickerList<T extends string>({
   empty,
   note,
   label,
+  track,
 }: {
   value: T | null;
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
+  /** Records each press by its value, where the values are written in code. */
+  track?: string;
   /** Ticks each option this says is picked, in place of `value`'s one. */
   checked?: (value: T) => boolean;
   /** The search line's words, shown whatever the list's length. */
@@ -403,6 +409,7 @@ export function PickerList<T extends string>({
     return (
       <Pressable
         key={item.value}
+        {...pressTag(track && `${track}: ${item.value}`)}
         accessibilityRole={checked ? "checkbox" : "radio"}
         accessibilityLabel={[
           item.spoken ?? item.label,
@@ -439,7 +446,14 @@ export function PickerList<T extends string>({
           ) : null}
         </View>
         {item.count === undefined ? null : (
-          <Text style={styles.optionCount}>{item.count}</Text>
+          <Text
+            style={[
+              styles.optionCount,
+              item.countTone === "warn" && styles.optionCountWarn,
+            ]}
+          >
+            {item.count}
+          </Text>
         )}
         {picked ? (
           <Symbol name="check" size="small" tint={color.text} />
@@ -600,6 +614,7 @@ const styles = StyleSheet.create({
     color: color.textMuted,
     fontVariant: ["tabular-nums"],
   },
+  optionCountWarn: { color: color.warn },
   checkRoom: { width: size.iconSmall },
   // A run's heading, as a sheet's section heading reads.
   heading: {

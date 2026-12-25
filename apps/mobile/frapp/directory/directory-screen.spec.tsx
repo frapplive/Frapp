@@ -208,6 +208,11 @@ const listRows = () => [
 ];
 const openLists = () => press(new RegExp(`^${WORDS.lists}, `));
 /** Opens the lists' dropdown and picks the list whose row starts so. */
+/** The filters are the last row of the lists' own list (#9141). */
+const openFilter = async () => {
+  await openLists();
+  await press(/^Filter/);
+};
 const chooseList = async (name: string) => {
   await openLists();
   const row = tree!.root.findAll(
@@ -343,14 +348,14 @@ describe("the Directory on the phone", () => {
     });
     await draw();
     expect(text()).toContain("Class of 2018 and later");
-    await press(/^Filter/);
+    await openFilter();
     await press("Class year, To, Any year");
     expect(text()).toContain("Class year, to");
     await press("2022");
     expect(picked).toHaveBeenCalledWith({ to: "2022" });
   });
 
-  it("opens on Members, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
+  it("opens on Members, offers Alumni under the page's name, and Invited only to someone who can invite (#8315)", async () => {
     await draw();
     expect(text()).toContain(WORDS.members);
     await openLists();
@@ -385,7 +390,7 @@ describe("the Directory on the phone", () => {
     await chooseList(WORDS.alumni);
     expect(state.asked).toMatchObject({ list: "alumni", sort: null });
     // Sort is the Filter sheet's first row (#8315).
-    await press(/^Filter/);
+    await openFilter();
     await press(new RegExp(`^${WORDS.sortBy}`));
     await act(async () =>
       tree!.root
@@ -439,9 +444,9 @@ describe("the Directory on the phone", () => {
 
   it("keeps the sort in the Filter sheet, with the filters and how many are shown (#8315)", async () => {
     await draw();
-    // No sort pill beside the lists' dropdown and Filter.
+    // Nothing on the page says the plain order.
     expect(text()).not.toContain("Sorted by name");
-    await press(/^Filter/);
+    await openFilter();
     expect(text()).toContain(WORDS.sortBy);
     expect(text()).toContain("Status");
     expect(text()).toContain(WORDS.shownOf(3, 3));
@@ -467,7 +472,7 @@ describe("the Directory on the phone", () => {
     await draw();
     expect(text()).toContain("Sorted by graduation year");
     // Picked in the Filter sheet, then taken off by the chip's X.
-    await press(/^Filter/);
+    await openFilter();
     await press(new RegExp(`^${WORDS.sortBy}`));
     await press(/^Most points/);
     expect(state.asked?.sort).toBe("points:desc");

@@ -56,6 +56,7 @@ import {
 import { CouncilEventsScreen } from "@/frapp/council/events-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 const HOUR = 60 * 60_000;
 const from = (hours: number) =>
@@ -197,7 +198,7 @@ describe("a council's Calendar on the phone", () => {
     expect(words).toContain("8 each");
     await press(/^Hazing prevention/);
     expect(h.nav).toHaveBeenCalledWith(expect.stringContaining("e1"));
-    await press(WORDS.past);
+    await viewWord(() => tree!).pick(WORDS.past);
     expect(said()).toContain(EMPTY_PLACES.archive.line);
   });
 

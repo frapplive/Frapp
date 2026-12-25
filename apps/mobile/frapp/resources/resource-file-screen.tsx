@@ -99,7 +99,7 @@ export function ResourceFileScreen({
       header={
         <Header
           title={doc?.title ?? RESOURCES_WORDS.documents}
-          titleLine={
+          line={
             file
               ? RESOURCES_WORDS.fileIn(
                   classifyFile(file).label,

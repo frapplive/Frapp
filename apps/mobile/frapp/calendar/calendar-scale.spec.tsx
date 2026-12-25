@@ -136,6 +136,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 
 import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
+import { viewWord } from "@/test/view-word";
+import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -238,13 +240,6 @@ async function timedDraw(node: React.ReactElement): Promise<number> {
 
 const pressables = () =>
   tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
-const press = async (start: string) => {
-  const node = pressables().find((each) =>
-    (each.props.accessibilityLabel as string | undefined)?.startsWith(start),
-  );
-  if (!node) throw new Error(`Nothing to press named "${start}"`);
-  await act(async () => node.props.onPress());
-};
 
 afterEach(() => {
   act(() => tree?.unmount());
@@ -271,7 +266,7 @@ describe("the phone's Calendar for a 50-member chapter (3A10)", () => {
     state.data = calendar([], []);
     state.tasks = sixtyOpenTasks();
     const first = await timedDraw(<CalendarScreen initialView="tasks" />);
-    await press("Whole chapter");
+    await viewWord(() => tree!).pick(TASK_VIEW_WORDS.everyonesTasks);
     const started = performance.now();
     for (;;) {
       const more = pressables().find((node) =>

@@ -19,15 +19,18 @@ import {
 import { useKeptMemory } from "@repo/hooks/kept-view";
 import { MainActionPlace } from "@repo/hooks/main-action";
 import type { ScreenScroll } from "@/lib/screen-scroll";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, scrollbar, size, space } from "@repo/theme/phone";
+import { color, scrollbar, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./bar-foot";
 import { BarTeller, useBarScroll, useBarTab } from "./bar-host";
 import { type BarAsks, leavesItself } from "./bar-asks";
 import { useClearOfBar } from "./clear-of-bar";
+import { HeaderAway } from "./header-marks";
 import { PullToRefresh } from "./pull-to-refresh";
+import { TopShade } from "./top-shade";
 import { Wash } from "./wash";
 
 /**
@@ -60,6 +63,9 @@ export function useScrollToView(): (node: View | null) => void {
  */
 const ScreenNoticeContext = createContext<ReactNode>(null);
 export const ScreenNotice = ScreenNoticeContext.Provider;
+
+/** How far a page is read before its header's own marks are out of sight. */
+const HEADER_AWAY = space[3];
 
 /** The room left above a view scrolled to, so what is over it still shows. */
 const SCROLLED_ROOM = space[16];
@@ -156,7 +162,7 @@ function useKeptPlace(
 }
 
 type ScreenProps = {
-  /** The screen's `Header`. */
+  /** The screen's `Header`: the first thing in its content. */
   header?: ReactNode;
   /**
    * What the phone's one bar holds for it (`BarAsks`): its main button, its
@@ -164,16 +170,8 @@ type ScreenProps = {
    */
   bar?: BarAsks;
   /**
-   * The header floats over the content, which scrolls under it: a record's
-   * page, whose title is its first line of content (R3Phones).
-   * Otherwise the content starts under the header.
-   */
-  headerFloats?: boolean;
-  /**
-   * With `headerFloats`, the content starts at the screen's very top, under
-   * the status bar and the header's buttons: a photo that fills the top of
-   * your Profile (Paul, 2026-12-14). The content keeps what it draws there
-   * clear of the buttons itself.
+   * The content starts at the screen's very top, under the clock: a photo
+   * that fills the top of your Profile (Paul, 2026-12-14).
    */
   bleed?: boolean;
   /**
@@ -213,19 +211,18 @@ const NOTHING: BarAsks = {};
 
 /**
  * One phone screen in the new Frapp: the ground, Frapp's wash at the top,
- * the header inside the safe area (kept clear without one), the content scrolling, and room at the
- * foot for the phone's one bar, at two rows on a tab's own screen and one on
+ * the page scrolling from its name down, away under the clock (`TopShade`),
+ * and room at the foot for the phone's one bar, at two rows on a tab's own screen and one on
  * a page opened from there.
  *
  * It is also where Android's glass gets something to blur: with
- * `ANDROID_GLASS_BLURS` on, the content is the blur's target, and the
- * header's and the bar's glass read it from context. Glass inside the
+ * `ANDROID_GLASS_BLURS` on, the content is the blur's target, and the bar's
+ * glass reads it from context. Glass inside the
  * content can't blur what it sits in, so it is tinted (`BlurTarget`).
  */
 export function Screen({
   header,
   bar = NOTHING,
-  headerFloats = false,
   bleed = false,
   scrollRef,
   onScroll,
@@ -249,10 +246,14 @@ export function Screen({
   // as a scroll does, and a list that never scrolled still says its size.
   const at = useRef<ScreenScroll>({ y: 0, viewport: 0, content: 0 });
   const kept = useKeptPlace(scroller, at, keep);
+  const down = useSharedValue(0);
+  const [away, setAway] = useState(false);
   const tell = (change: Partial<ScreenScroll>) => {
     const was = at.current;
     at.current = { ...was, ...change };
     onScroll?.(at.current);
+    down.set(at.current.y);
+    setAway(at.current.y > HEADER_AWAY);
     kept.moved(was);
     // A list that only grew hasn't been read down, and one bouncing off its
     // end isn't being read back up.
@@ -263,33 +264,28 @@ export function Screen({
       barScroll(seen(at.current.y), seen(at.current.y) - seen(was.y));
     }
   };
-  const followed =
-    onScroll !== undefined ||
-    keep !== undefined ||
-    barScroll !== null ||
-    !isPlace;
-  const report = followed
-    ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-        const { contentOffset, layoutMeasurement, contentSize } =
-          event.nativeEvent;
-        tell({
-          y: contentOffset.y,
-          viewport: layoutMeasurement.height,
-          content: contentSize.height,
-        });
-      }
-    : undefined;
+  const report = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+    tell({
+      y: contentOffset.y,
+      viewport: layoutMeasurement.height,
+      content: contentSize.height,
+    });
+  };
   // The content inside the scroll view: a view is measured against it, so
   // its offset is where it sits in the content, whatever is scrolled.
   const inner = useRef<View>(null as unknown as View);
   const clearOfBar = useClearOfBar(scroller, inner, at, !isPlace);
-  const scrollToView = useCallback((node: View | null) => {
-    const list = scroller.current;
-    if (!node || !list || !inner.current) return;
-    node.measureLayout(inner.current, (_x, y) =>
-      scrollInside(list, inner.current, y - SCROLLED_ROOM),
-    );
-  }, []);
+  const scrollToView = useCallback(
+    (node: View | null) => {
+      const list = scroller.current;
+      if (!node || !list || !inner.current) return;
+      node.measureLayout(inner.current, (_x, y) =>
+        scrollInside(list, inner.current, y - insets.top - SCROLLED_ROOM),
+      );
+    },
+    [insets.top],
+  );
   const content = (
     <ScrollView
       ref={(node) => {
@@ -298,44 +294,28 @@ export function Screen({
       }}
       innerViewRef={inner}
       onScroll={report}
-      onLayout={
-        followed
-          ? (event) => tell({ viewport: event.nativeEvent.layout.height })
-          : undefined
-      }
-      onContentSizeChange={
-        followed
-          ? (_width, height) => {
-              clearOfBar?.grew(height - at.current.content);
-              tell({ content: height });
-            }
-          : undefined
-      }
+      onLayout={(event) => tell({ viewport: event.nativeEvent.layout.height })}
+      onContentSizeChange={(_width, height) => {
+        clearOfBar?.grew(height - at.current.content);
+        tell({ content: height });
+      }}
       onFocus={clearOfBar?.moved}
       onScrollBeginDrag={keep === undefined ? undefined : kept.letGo}
-      scrollEventThrottle={followed ? 16 : undefined}
+      scrollEventThrottle={16}
       style={styles.fill}
       contentContainerStyle={[
-        styles.content,
         fills && styles.fills,
-        { paddingBottom: barRoom },
-        headerFloats &&
-          (bleed
-            ? styles.bleed
-            : { paddingTop: insets.top + size.paneHeaderCompact }),
+        { paddingTop: bleed ? 0 : insets.top, paddingBottom: barRoom },
       ]}
       scrollEnabled={!locked}
       refreshControl={
         refreshable ? (
           <PullToRefresh
-            // Android draws its disc over the content from the scroll
-            // view's top, which a page's name covers. An iPhone draws
-            // its spinner in the gap the pull opens above the content, and
-            // an offset would push it down behind a photo that bleeds.
+            // The page starts behind the clock, and the spinner under it.
+            // An iPhone's is in the gap the pull opens, which over a photo
+            // that bleeds is already clear of it.
             progressViewOffset={
-              headerFloats && Platform.OS === "android"
-                ? insets.top + size.paneHeaderCompact
-                : undefined
+              bleed && Platform.OS === "ios" ? undefined : insets.top
             }
           />
         ) : undefined
@@ -346,6 +326,7 @@ export function Screen({
       keyboardDismissMode="on-drag"
       // The iPhone draws a black indicator for a light page (#6721).
       indicatorStyle={scrollbar.indicatorOnPhone}
+      scrollIndicatorInsets={{ top: insets.top }}
       // A field under the keyboard scrolls into view: the scroll
       // view insets itself on an iPhone, and the area around it lifts on
       // Android.
@@ -353,6 +334,8 @@ export function Screen({
     >
       <ScrollLock.Provider value={setLocked}>
         <ScrollToView.Provider value={scrollToView}>
+          <HeaderAway value={away}>{header}</HeaderAway>
+          {bleed ? null : <View style={styles.underHeader} />}
           {notice ? <View style={styles.notice}>{notice}</View> : null}
           {children}
         </ScrollToView.Provider>
@@ -364,34 +347,27 @@ export function Screen({
       {content}
     </KeyboardAvoidingArea>
   );
-  // With no header the content still starts under the clock.
-  const head =
-    header || !headerFloats ? (
-      <View
-        style={[
-          { paddingTop: insets.top },
-          headerFloats && styles.floatingHeader,
-        ]}
-        pointerEvents="box-none"
-      >
-        {header}
-      </View>
-    ) : null;
   return (
     <MainActionPlace>
       <GlassBackdrop value={target.backdrop}>
         <View style={styles.screen}>
           <Wash />
-          {headerFloats ? null : head}
           <BlurTarget
             blurs={target.blurs}
             onTarget={target.onTarget}
             style={styles.fill}
           >
             {lifted}
-            {overlay}
+            <TopShade y={down} />
+            {overlay ? (
+              <View
+                pointerEvents="box-none"
+                style={[styles.overlay, { top: insets.top }]}
+              >
+                {overlay}
+              </View>
+            ) : null}
           </BlurTarget>
-          {headerFloats ? head : null}
           <BarTeller bar={bar} />
         </View>
       </GlassBackdrop>
@@ -402,9 +378,8 @@ export function Screen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
-  content: { paddingTop: space[2] },
+  underHeader: { height: space[2] },
   fills: { flexGrow: 1 },
-  bleed: { paddingTop: 0 },
   notice: { paddingBottom: space[4] },
-  floatingHeader: { position: "absolute", top: 0, left: 0, right: 0 },
+  overlay: { position: "absolute", left: 0, right: 0, bottom: 0 },
 });

@@ -51,15 +51,16 @@ import { Face } from "../ui/face";
 import { Field } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
-import { Picker, PickerList, PickerPill } from "../ui/picker";
+import { PickerList, PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { ErrorCard, SkeletonControl } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { HoverWord } from "../ui/hover-word";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {
   useGiveRoleBar,
   useGiveRoleMode,
@@ -197,29 +198,11 @@ export function DirectoryScreen({
     setSort(null);
   };
 
-  // The lists, in one picker under the search (#8315): five presets in a
-  // switch were cut short at a phone's width (Paul, 2026-12-19, "super
-  // cramped"). A council that can't invite has the one list: no picker.
+  // The lists are the word under the name; a council that can't invite has
+  // the one list, so no word. Its place holds while they aren't known.
   const views = directoryViews(dir);
-  // The picker's place holds while its lists aren't known.
   const viewsComing =
     dir.status === "loading" && !(dir.council && !dir.can.invite);
-  const listPicker =
-    ordering || mode.on ? null : viewsComing ? (
-      <SkeletonControl size="button" />
-    ) : views.length < 2 ? null : (
-      <Picker
-        label={WORDS.lists}
-        value={list}
-        onChange={setList}
-        options={views.map(({ value, label, count, detail }) => ({
-          value,
-          label,
-          count,
-          detail,
-        }))}
-      />
-    );
 
   const myLink = useMyLinkItem(dir.can.invite);
   const rowActions = useDirectoryRowActions(dir);
@@ -268,6 +251,13 @@ export function DirectoryScreen({
   const copyEmails = useCopyEmails(dir.emails);
   const giving = useGiveRoleBar(mode, dir);
   const resting = !mode.on && !ordering;
+  const pickSort = (next: string) =>
+    setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next);
+  const [filtering, setFiltering] = useState(false);
+  // Sort is the sheet's first row (#8315).
+  const hasSheet =
+    list !== "invited" &&
+    (dir.sortOptions.length > 1 || dir.filters.length > 0);
 
   return (
     <Screen
@@ -282,6 +272,7 @@ export function DirectoryScreen({
                 ? WORDS.giveRoleToSeveral
                 : WORDS.title
           }
+          picture={ordering || mode.on ? undefined : "lanyard"}
           aside={
             resting && alone && myLink ? (
               <CopyButton
@@ -291,11 +282,31 @@ export function DirectoryScreen({
                 failed={WORDS.copyLinkFailed}
                 symbol={myLink.icon}
                 size="large"
-                surface="glass"
               />
             ) : undefined
           }
           more={resting && items.length > 0 ? items : undefined}
+          view={
+            // A search looks through every list at once.
+            !resting || dir.search.on ? undefined : viewsComing ? (
+              <ViewWordComing />
+            ) : (
+              <ViewWord
+                label={WORDS.lists}
+                views={views}
+                value={list}
+                onChange={setList}
+                filter={
+                  hasSheet
+                    ? {
+                        count: dir.filterCount,
+                        onOpen: () => setFiltering(true),
+                      }
+                    : undefined
+                }
+              />
+            )
+          }
         />
       }
       bar={
@@ -334,25 +345,19 @@ export function DirectoryScreen({
     >
       <View style={styles.body}>
         {list === "invited" ? (
-          <>
-            {listPicker ? <View style={styles.tools}>{listPicker}</View> : null}
-            <InvitedList
-              dir={dir}
-              onInvite={dir.can.invite ? () => setInviting(true) : undefined}
-            />
-          </>
+          <InvitedList
+            dir={dir}
+            onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+          />
         ) : (
           <ListBody
             dir={dir}
             list={list}
-            listPicker={listPicker}
             mode={mode}
             ordering={ordering}
             onEditOrder={() => setEditing(true)}
             onOpen={openMember}
-            onSort={(next) =>
-              setSort(next === DIRECTORY_DEFAULT_LIST_SORT ? null : next)
-            }
+            onSort={pickSort}
             onInvite={dir.can.invite ? () => setInviting(true) : undefined}
             menuFor={rowActions.menuFor}
           />
@@ -361,6 +366,14 @@ export function DirectoryScreen({
           <SchoolSection />
         ) : null}
       </View>
+      {hasSheet ? (
+        <DirectoryFilterSheet
+          dir={dir}
+          onSort={pickSort}
+          open={filtering}
+          onClose={() => setFiltering(false)}
+        />
+      ) : null}
       {rowActions.node}
       {giving.node}
       {dir.can.invite ? (
@@ -385,7 +398,7 @@ export function DirectoryScreen({
   );
 }
 
-/** Search, sort and filter, then the list the sort draws. */
+/** What is on, as chips, then the list the sort draws. */
 function ListBody({
   dir,
   list,
@@ -396,12 +409,9 @@ function ListBody({
   onSort,
   onInvite,
   menuFor,
-  listPicker,
 }: {
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
-  /** The lists' picker, first in the row under the search; null with one list. */
-  listPicker: ReactNode;
   mode: GiveRoleMode;
   /** Edit order is open: the order view, with no search, sort or filter. */
   ordering: boolean;
@@ -419,52 +429,30 @@ function ListBody({
     dir.sort !== DIRECTORY_DEFAULT_LIST_SORT
       ? dir.sortOptions.find((option) => option.value === dir.sort)
       : undefined;
-  // Sort is the Filter sheet's first row (#8315), so the row under the search
-  // holds the list, Filter and Edit order, one height (`frapp/controls-share-a-size`).
-  const sheet = dir.sortOptions.length > 1 || dir.filters.length > 0;
-  const tools = (
-    <View style={styles.tools}>
-      {!dir.search.on && (listPicker || sheet || dir.order.draggable) ? (
-        <View style={styles.pills}>
-          {listPicker}
-          {sheet ? <FilterSheetButton dir={dir} onSort={onSort} /> : null}
-          {dir.order.draggable ? (
-            <Button
-              variant="quiet"
-              symbol="edit"
-              label={ORDER_WORDS.editOrder}
-              onPress={onEditOrder}
-            />
-          ) : null}
-        </View>
-      ) : null}
-      {!dir.search.on && (on.length > 0 || sorted) ? (
-        <View style={styles.pills}>
-          {sorted ? (
-            <Chip
-              label={sorted.says}
-              onRemove={() => onSort(DIRECTORY_DEFAULT_LIST_SORT)}
-              removeLabel={WORDS.clearSort(sorted.label)}
-            />
-          ) : null}
-          {on.map((filter) => (
-            <Chip
-              key={filter.key}
-              label={filter.chip ?? filterValueLabel(filter)}
-              onRemove={() => filter.onChange(filter.anyValue)}
-              removeLabel={FILTER_CHIP_WORDS.remove(
-                filter.label,
-                filterValueLabel(filter),
-              )}
-            />
-          ))}
-          <Text style={styles.count}>
-            {WORDS.shownOf(dir.shown, dir.total)}
-          </Text>
-        </View>
-      ) : null}
-    </View>
-  );
+  const chips =
+    !ordering && !dir.search.on && (on.length > 0 || sorted) ? (
+      <View style={styles.chips}>
+        {sorted ? (
+          <Chip
+            label={sorted.says}
+            onRemove={() => onSort(DIRECTORY_DEFAULT_LIST_SORT)}
+            removeLabel={WORDS.clearSort(sorted.label)}
+          />
+        ) : null}
+        {on.map((filter) => (
+          <Chip
+            key={filter.key}
+            label={filter.chip ?? filterValueLabel(filter)}
+            onRemove={() => filter.onChange(filter.anyValue)}
+            removeLabel={FILTER_CHIP_WORDS.remove(
+              filter.label,
+              filterValueLabel(filter),
+            )}
+          />
+        ))}
+        <Text style={styles.count}>{WORDS.shownOf(dir.shown, dir.total)}</Text>
+      </View>
+    ) : null;
 
   let body: ReactNode;
   if (dir.status === "error") {
@@ -521,9 +509,18 @@ function ListBody({
       />
     );
   } else if (dir.classSections.length > 0) {
-    body = dir.classSections.map((section) => (
+    body = dir.classSections.map((section, at) => (
       <View key={section.key}>
-        <SectionHeader title={section.title} count={section.rows.length} />
+        <SectionHeader
+          title={section.title}
+          count={section.rows.length}
+          // The classes are what it orders, so it is on the first of them.
+          action={
+            at === 0 && dir.order.draggable ? (
+              <LinkButton label={ORDER_WORDS.editOrder} onPress={onEditOrder} />
+            ) : undefined
+          }
+        />
         <MemberRows
           rows={section.rows}
           onOpen={onOpen}
@@ -547,28 +544,30 @@ function ListBody({
 
   return (
     <>
-      {ordering ? null : tools}
+      {chips}
       {body}
     </>
   );
 }
 
 /**
- * The Filter button and its sheet (R15Directory's "The filter on the
- * phone"): Sorted by above the filters, the same rows in the same order as
- * web's panel, each with what it is set to; pressed, a row's choices take
- * the sheet's place and a pick comes back. Each takes effect as it is set,
- * so there is no Apply; the foot says how many the list now holds, with
- * Clear once a filter is on.
+ * The Directory's filters (R15Directory's "The filter on the phone"): Sorted
+ * by above the filters, the same rows in the same order as web's panel, each
+ * with what it is set to; pressed, a row's choices take the sheet's place and
+ * a pick comes back. Each takes effect as it is set, so there is no Apply;
+ * the foot says how many the list now holds, with Clear once a filter is on.
  */
-function FilterSheetButton({
+function DirectoryFilterSheet({
   dir,
   onSort,
+  open,
+  onClose,
 }: {
   dir: Directory;
   onSort: (sort: string) => void;
+  open: boolean;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
   // A range's From and To are each picked from their own list.
   const picked = dir.filters
@@ -584,94 +583,85 @@ function FilterSheetButton({
   const sortSays =
     dir.sortOptions.find((option) => option.value === dir.sort)?.label ?? "";
   const close = () => {
-    setOpen(false);
+    onClose();
     setPicking(null);
   };
   return (
-    <>
-      <Button
-        variant={dir.filterCount > 0 ? "quietOn" : "quiet"}
-        symbol="filter"
-        label={CONTROL_WORDS.filter}
-        count={dir.filterCount > 0 ? dir.filterCount : undefined}
-        onPress={() => setOpen(true)}
-      />
-      <Sheet
-        track="directory-screen: sort by"
-        // A picker's list scrolls by itself; the rows here can outgrow a small phone.
-        scrolls={picking === null}
-        edge="flush"
-        open={open}
-        onClose={close}
-        title={
-          picking === "sort"
-            ? WORDS.sortBy
-            : (picked?.title ?? CONTROL_WORDS.filter)
-        }
-      >
-        {picking === "sort" ? (
-          <PickerList
-            value={dir.sort}
-            options={dir.sortOptions.map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-            onPick={(next) => {
-              setPicking(null);
-              if (next !== dir.sort) onSort(next);
-            }}
-          />
-        ) : filter ? (
-          <PickerList
-            value={filter.value}
-            options={filter.options.map((option) => ({
-              value: option.value,
-              label: option.label,
-            }))}
-            onPick={(next) => {
-              setPicking(null);
-              filter.onChange(next);
-            }}
-          />
-        ) : (
-          <View>
-            {dir.sortOptions.length > 1 ? (
+    <Sheet
+      track="directory-screen: sort by"
+      // A picker's list scrolls by itself; the rows here can outgrow a small phone.
+      scrolls={picking === null}
+      edge="flush"
+      open={open}
+      onClose={close}
+      title={
+        picking === "sort"
+          ? WORDS.sortBy
+          : (picked?.title ?? CONTROL_WORDS.filter)
+      }
+    >
+      {picking === "sort" ? (
+        <PickerList
+          value={dir.sort}
+          options={dir.sortOptions.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          onPick={(next) => {
+            setPicking(null);
+            if (next !== dir.sort) onSort(next);
+          }}
+        />
+      ) : filter ? (
+        <PickerList
+          value={filter.value}
+          options={filter.options.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          onPick={(next) => {
+            setPicking(null);
+            filter.onChange(next);
+          }}
+        />
+      ) : (
+        <View>
+          {dir.sortOptions.length > 1 ? (
+            <Row
+              size="base"
+              title={WORDS.sortBy}
+              trailing={<Value words={sortSays} />}
+              onOpen={() => setPicking("sort")}
+            />
+          ) : null}
+          {dir.filters.map((row) =>
+            row.ends ? (
+              <RangeRow key={row.key} row={row} onPick={setPicking} />
+            ) : (
               <Row
+                key={row.key}
                 size="base"
-                title={WORDS.sortBy}
-                trailing={<Value words={sortSays} />}
-                onOpen={() => setPicking("sort")}
+                title={row.label}
+                trailing={<Value words={filterValueLabel(row)} />}
+                onOpen={() => setPicking(row.key)}
+              />
+            ),
+          )}
+          <View style={styles.sheetFoot}>
+            <Text style={styles.count}>
+              {WORDS.shownOf(dir.shown, dir.total)}
+            </Text>
+            {dir.filterCount > 0 ? (
+              <LinkButton
+                size="meta"
+                label={WORDS.clear}
+                onPress={dir.clearFilters}
               />
             ) : null}
-            {dir.filters.map((row) =>
-              row.ends ? (
-                <RangeRow key={row.key} row={row} onPick={setPicking} />
-              ) : (
-                <Row
-                  key={row.key}
-                  size="base"
-                  title={row.label}
-                  trailing={<Value words={filterValueLabel(row)} />}
-                  onOpen={() => setPicking(row.key)}
-                />
-              ),
-            )}
-            <View style={styles.sheetFoot}>
-              <Text style={styles.count}>
-                {WORDS.shownOf(dir.shown, dir.total)}
-              </Text>
-              {dir.filterCount > 0 ? (
-                <LinkButton
-                  size="meta"
-                  label={WORDS.clear}
-                  onPress={dir.clearFilters}
-                />
-              ) : null}
-            </View>
           </View>
-        )}
-      </Sheet>
-    </>
+        </View>
+      )}
+    </Sheet>
   );
 }
 
@@ -939,8 +929,8 @@ const OFFICE_SHARE = 0.33;
 const styles = StyleSheet.create({
   body: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
-  tools: { gap: space[2.5], paddingHorizontal: size.screenInset },
-  pills: {
+  chips: {
+    paddingHorizontal: size.screenInset,
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",

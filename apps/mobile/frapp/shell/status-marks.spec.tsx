@@ -88,8 +88,10 @@ vi.mock("@/frapp/face-paint", () => ({
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { color } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
+import { Glass } from "@/frapp/ui/glass";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { StatusMark } from "@/frapp/ui/status-mark";
 import { TopName } from "@/frapp/ui/top-name";
 import { fakeScreen } from "@/test/fake-screen";
@@ -431,6 +433,29 @@ describe("the new Frapp's status marks", () => {
       />,
     );
     expect(marks()).toHaveLength(1);
+    expect(over().findAllByType(StatusMark)).toHaveLength(0);
+  });
+
+  it("is bare in a header, and floats on glass once the page is read past it (#9141)", () => {
+    connection.state = "OFFLINE";
+    draw(<Screen header={<Header title="Calendar" />}>{null}</Screen>);
+    const read = (y: number) =>
+      act(() =>
+        tree!.root.findByType("ScrollView" as never).props.onScroll({
+          nativeEvent: {
+            contentOffset: { y },
+            layoutMeasurement: { height: 600 },
+            contentSize: { height: 3000 },
+          },
+        }),
+      );
+    expect(over().findAllByType(StatusMark)).toHaveLength(0);
+    expect(marks()[0]!.findAllByType(Glass)).toHaveLength(0);
+    read(200);
+    expect(marks()).toHaveLength(1);
+    expect(over().findAllByType(StatusMark)).toHaveLength(1);
+    expect(marks()[0]!.findAllByType(Glass)).toHaveLength(1);
+    read(0);
     expect(over().findAllByType(StatusMark)).toHaveLength(0);
   });
 
