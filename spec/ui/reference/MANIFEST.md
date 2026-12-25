@@ -47,6 +47,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - The web sidebar has Messages, Calendar, Resources and More. More holds Directory, Recruitment and Photos (2026-11-30, Photos 2026-12-11). Some boards still draw Directory in the sidebar.
 - On the web, what belongs to the chapter opens from its name at the top, and what is yours opens from the menu at the foot (2026-11-30).
 - On the phone, Directory, Resources, Recruitment and Photos are on the chapter's page. The fourth tab is named Profile (2026-11-30, Photos 2026-12-11).
+  Changed in #9142: the phone's tabs are Chapter, Chat, Calendar, Notifications and Profile. The chapter's page is the Chapter tab, the bell's list is the Notifications tab, and Messages opens from Chat's title. On both apps what is on or next is a ticket and what needs someone is a note.
 
 ### Calendar and meetings
 
@@ -71,7 +72,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - A member opens as a card floating beside what you pressed, in chat and in Directory. It replaces the side pane on R8Member and R8Exec and the page on R8Phones (2026-12-17).
 - Profile has no tabs. Your photo is a poster at the top, Points and Service hours are two numbers that each open a page, and one card holds the rest. A gear replaces "...". This replaces the layout on R9bBeside, R9bRecord, R9bHours, R9bPhones and R15Profile (2026-12-14).
 - Study hours were rebuilt, so the Study half of R15Profile, R15Empty and R9bRecord and the Study hours tab on R12Chapter and R12Phones no longer hold. A host marks who came to a session, the timer runs on the web and the phone, your study hours are a third number at the top of Profile, and study zones, points for studying and the weekly goal are gone (2026-12-22, #8758). What it does now: [`study-hours.md`](../../behavior/study-hours.md).
-- On the web, Settings is one list with no switch between two sides (2026-11-30). On the phone it is two lists: yours opens from Profile, the chapter's from the chapter's page. On the web its groups are "Your settings" and "Chapter settings", where the boards say User and Chapter. The chapter's own pages are "Chapter chat" and "Chapter Intelligence", so no two rows share a name (2026-12-10).
+- On the web, Settings is one list with no switch between two sides (2026-11-30). On the phone it is two lists: yours opens from Profile, the chapter's from the chapter's page (since #9142 the Chapter tab). On the web its groups are "Your settings" and "Chapter settings", where the boards say User and Chapter. The chapter's own pages are "Chapter chat" and "Chapter Intelligence", so no two rows share a name (2026-12-10).
 
 ### Recruitment
 

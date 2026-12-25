@@ -4,12 +4,14 @@ What a person or an agent changing the phone app's routes, links, launch or nati
 
 A line belongs here only if it is an invariant across more than one path, a deliberate choice that looks like a mistake, an accepted risk, or the reason a behaviour must not change.
 
-This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its four tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
+This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its five tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
-## The bar and its four tabs
+## The bar and its five tabs
+- Chapter, Chat, Calendar, Notifications and Profile ([#9142](https://github.com/frapplive/Frapp/issues/9142)). Every place of the chapter is on the Chapter tab, by name, so none is only behind a title or a "...": the Directory, Resources with its Minutes, Photos, Recruitment and the chapter's settings. A new one is a tile there, never a sixth tab. What is the member's own, their points and hours among it, is on Profile.
+- Messages is a page over Chat, not a tab: Chat's own title opens it, and the people in it stand over the channels.
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
 - The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
-- There is no Home tab: chat is home. This is a locked decision; do not reintroduce one.
+- Frapp opens on Chat. The Chapter tab stands first because it is the way to everything, not because it is home.
 
 ## Quick actions
 - An action is offered only when the server would let the member through: the module is on and the role holds the permission the endpoint behind it checks.
@@ -24,7 +26,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Global entries outside the tabs
 - Whether a member has Ask is the server's answer, not the build's (`useAiSurfaces`), so web and the phone can't disagree. Without it there is no Ask surface anywhere, and the `ask` route goes to Chat home.
-- Ask is a global entry, the bar's line on every tab (#9140), not a tab; it must not become a fifth tab.
+- Ask is a global entry, the bar's line on every tab (#9140), not a tab.
 - A question asked in the bar is handed to its thread's screen once and asked as that screen opens, never put in its field or its address, because the words are the member's own.
 - The `ask` route's `thread` is a key made on the device for this run of the app, never the thread's name, because a name is the member's own question. A key it doesn't know opens a blank thread.
 

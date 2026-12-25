@@ -1,0 +1,310 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { type useChapterTiles } from "@repo/hooks/chapter-tiles";
+import { useWarmPlace } from "@repo/hooks/place-reads";
+import type { PictureName } from "@repo/theme/pictures";
+import { Picture } from "@repo/ui/phone/drawing";
+import {
+  EMPTY_PLACES,
+  type EmptyPlaceName,
+  type ShellPlace,
+} from "@repo/validation";
+import { paper } from "@repo/theme/paper";
+import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
+import { PhotoSquare } from "../photos/photo-square";
+import type { ChapterDoor } from "../shell/chapter-doors";
+import { emojiText } from "../ui/emoji";
+import { EmptyArt } from "../ui/empty-art";
+import { Face } from "../ui/face";
+import { pressTag } from "../ui/press-name";
+
+type Tiles = ReturnType<typeof useChapterTiles>;
+type Shape = "wide" | "short" | "square";
+
+/** Each place's own empty scene, where it has nothing yet. */
+const EMPTY: Partial<Record<ShellPlace, EmptyPlaceName>> = {
+  directory: "directory",
+  resources: "documents",
+  photos: "photos",
+  recruitment: "recruitment",
+};
+
+/** A council's own doors have a picture each (`useChapterDoors`). */
+const COUNCIL_PICTURES: Partial<Record<string, PictureName>> = {
+  "council-calendar": "bunting",
+  "council-recruitment": "nameTag",
+};
+
+/**
+ * The chapter's places, each a tile that says and shows what is in it now:
+ * who is in the Directory, the newest thing in Resources, the newest album,
+ * and who to follow up with. A place with nothing in it shows its own empty
+ * scene. What each says is `useChapterTiles`, from the read its place makes.
+ */
+export function ChapterTiles({
+  doors,
+  tiles,
+  onOpenPath,
+}: {
+  doors: readonly ChapterDoor[];
+  tiles: Tiles;
+  onOpenPath: (path: string) => void;
+}) {
+  const warm = useWarmPlace();
+  // Two empty squares stand side by side, so all of a new chapter's do.
+  const fresh = tiles.directory.empty;
+  return (
+    <View style={styles.tiles}>
+      {doors.map((door) => {
+        const { place } = door;
+        return (
+          <Tile
+            key={door.key}
+            door={door}
+            onOpen={() => onOpenPath(door.path)}
+            // The place starts loading as the finger lands (#7607).
+            onPressIn={place ? () => warm(place) : undefined}
+            {...drawnAs(door, tiles, fresh)}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+type Drawn = {
+  shape: Shape;
+  line?: string;
+  count?: number;
+  empty?: EmptyPlaceName;
+  children?: ReactNode;
+};
+
+/** What a door's tile is drawn with. */
+function drawnAs(door: ChapterDoor, tiles: Tiles, fresh: boolean): Drawn {
+  const { place } = door;
+  if (!place) {
+    const picture = COUNCIL_PICTURES[door.key];
+    return picture
+      ? { shape: "square", children: <TilePicture name={picture} /> }
+      : { shape: "short" };
+  }
+  const { line, empty } = tiles[place as keyof Tiles];
+  const scene = empty ? EMPTY[place] : undefined;
+  if (scene)
+    return { shape: "square", line: EMPTY_PLACES[scene].line, empty: scene };
+  switch (place) {
+    case "directory":
+      return {
+        shape: "wide",
+        line,
+        children: <Faces faces={tiles.directory.faces} />,
+      };
+    case "resources":
+      return { shape: "square", line, children: <TilePicture name="papers" /> };
+    case "photos":
+      return {
+        shape: "square",
+        line,
+        children: <Prints prints={tiles.photos.prints} />,
+      };
+    default:
+      return {
+        shape: fresh ? "square" : "short",
+        line,
+        count: tiles.recruitment.toFollowUp,
+      };
+  }
+}
+
+function Tile({
+  door,
+  shape,
+  line,
+  count = 0,
+  empty,
+  onOpen,
+  onPressIn,
+  children,
+}: Drawn & {
+  door: ChapterDoor;
+  onOpen: () => void;
+  onPressIn?: () => void;
+}) {
+  const wide = shape !== "square";
+  const words = (
+    <View style={count > 0 && styles.besideCount}>
+      <Text style={styles.name}>{door.label}</Text>
+      {line ? (
+        <Text style={styles.line} numberOfLines={empty ? 2 : 1}>
+          {emojiText(line, "label")}
+        </Text>
+      ) : null}
+    </View>
+  );
+  return (
+    <Pressable
+      {...pressTag(`Chapter tile: ${door.key}`)}
+      accessibilityRole="button"
+      accessibilityLabel={[door.label, line].filter(Boolean).join(", ")}
+      onPress={onOpen}
+      onPressIn={onPressIn}
+      style={({ pressed }) => [
+        styles.tile,
+        wide ? styles.wide : styles.square,
+        { minHeight: HEIGHT[empty ? "empty" : shape] },
+        shape === "short" && styles.short,
+        pressed && styles.pressed,
+      ]}
+    >
+      {wide ? words : null}
+      {empty ? (
+        <View pointerEvents="none" style={styles.scene}>
+          <EmptyArt
+            name={EMPTY_PLACES[empty].art}
+            plus={false}
+            width={size.tile}
+          />
+        </View>
+      ) : (
+        children
+      )}
+      {wide ? null : words}
+      {count > 0 ? (
+        <View style={styles.count}>
+          <Text style={styles.countText}>{count}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** The first few of the chapter, the ones with a photo in front. */
+function Faces({ faces }: { faces: Tiles["directory"]["faces"] }) {
+  const { avatarTintFor } = useMemberDisplayNames();
+  return (
+    <View
+      style={styles.faces}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {faces.map((face) => (
+        <View key={face.user_id} style={styles.ring}>
+          <Face
+            size="large"
+            name={face.display_name}
+            src={face.avatar_url}
+            tint={avatarTintFor(face.user_id)}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function TilePicture({ name }: { name: PictureName }) {
+  return (
+    <View pointerEvents="none" style={styles.picture}>
+      <Picture name={name} style={styles.drawn} />
+    </View>
+  );
+}
+
+/** The newest albums' covers, as two prints; a camera where none has one. */
+function Prints({ prints }: { prints: Tiles["photos"]["prints"] }) {
+  if (prints.length === 0) return <TilePicture name="camera" />;
+  return (
+    <View pointerEvents="none" style={styles.prints}>
+      {prints.map(({ id, cover }, at) => (
+        <View
+          key={id}
+          style={[styles.print, at === 0 ? styles.under : styles.over]}
+        >
+          <PhotoSquare image={cover} cacheId={id} style={styles.photo} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const HEIGHT = {
+  wide: size.tileWide,
+  short: size.tileShort,
+  square: size.tile,
+  empty: size.tileEmpty,
+} as const;
+
+/** The ring round a face, as wide as the space it stands out by. */
+const RING = 3;
+
+const styles = StyleSheet.create({
+  tiles: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  tile: {
+    padding: space[3.5],
+    gap: space[1],
+    borderRadius: radius.pane,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.raised,
+    overflow: "hidden",
+  },
+  // As wide as the page, and half of it less the gap between two.
+  wide: { width: "100%", justifyContent: "space-between" },
+  square: { flexGrow: 1, flexBasis: "45%", justifyContent: "flex-end" },
+  short: { justifyContent: "center" },
+  pressed: { backgroundColor: color.fillHover },
+  name: { ...text("title", "semibold"), color: color.text },
+  line: { ...text("label"), color: color.textMuted },
+  besideCount: { paddingRight: size.count + space[2] },
+  count: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: space[3.5],
+    justifyContent: "center",
+  },
+  countText: {
+    ...text("meta", "bold"),
+    minWidth: size.count,
+    paddingHorizontal: space[1.5],
+    lineHeight: size.count,
+    borderRadius: radius.full,
+    overflow: "hidden",
+    textAlign: "center",
+    color: color.onMainButton,
+    backgroundColor: color.mainButton,
+  },
+  faces: { flexDirection: "row", marginLeft: -RING },
+  ring: {
+    borderWidth: RING,
+    borderRadius: radius.full,
+    borderColor: color.raised,
+    marginRight: -space[2.5],
+  },
+  picture: { flex: 1, alignItems: "center", justifyContent: "center" },
+  drawn: { width: size.pagePicture, height: size.pagePicture },
+  scene: { flex: 1, alignItems: "center", justifyContent: "center" },
+  prints: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  print: {
+    width: "48%",
+    padding: space[1],
+    paddingBottom: space[3],
+    borderRadius: radius.mark,
+    backgroundColor: paper.sheet,
+    ...elevation("paper"),
+  },
+  under: { transform: [{ rotate: "-8deg" }] },
+  over: { transform: [{ rotate: "6deg" }], marginLeft: -space[2] },
+  photo: { borderRadius: radius.bar },
+});

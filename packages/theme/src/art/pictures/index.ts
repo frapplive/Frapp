@@ -5,10 +5,12 @@ import { bunting } from "./bunting";
 import { camera } from "./camera";
 import { columns } from "./columns";
 import { compass } from "./compass";
+import { corkBoard } from "./cork-board";
 import { door } from "./door";
 import { drawer } from "./drawer";
 import { frame } from "./frame";
 import { gavel } from "./gavel";
+import { house } from "./house";
 import { keyRack } from "./key-rack";
 import { keys } from "./keys";
 import { lamp } from "./lamp";
@@ -17,6 +19,7 @@ import { mailbox } from "./mailbox";
 import { mugs } from "./mugs";
 import { nameTag } from "./name-tag";
 import { padlock } from "./padlock";
+import { papers } from "./papers";
 import { punchClock } from "./punch-clock";
 import { sneaker } from "./sneaker";
 import { star } from "./star";
@@ -35,10 +38,12 @@ export const PICTURES = {
   camera,
   columns,
   compass,
+  corkBoard,
   door,
   drawer,
   frame,
   gavel,
+  house,
   keyRack,
   keys,
   lamp,
@@ -47,6 +52,7 @@ export const PICTURES = {
   mugs,
   nameTag,
   padlock,
+  papers,
   punchClock,
   sneaker,
   star,

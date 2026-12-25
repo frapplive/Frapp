@@ -62,13 +62,14 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
-  CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
+  SHELL_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
@@ -96,7 +97,8 @@ import {
   resourceFilePath,
   taskPath,
   threadPath,
-  type TabKey,
+  TAB_KEYS,
+  tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
@@ -221,7 +223,7 @@ export function ChannelScreen({
   // recently opened, on focus (`lib/chat/last-channel.ts`).
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
-  const backTo = useBackTo(direct);
+  const backTo = useBackTo();
   const name = channel
     ? direct
       ? conversationTitle(channel, viewerId, byId)
@@ -312,27 +314,24 @@ export function ChannelScreen({
 }
 
 /**
- * What the way back names: the tab under this screen, read off the stack,
- * since a link tapped in a message replaces the conversation in front and
- * can open a direct one over Chat or a channel over Messages. Chat's list is
- * "Channels" and Messages' is "Messages"; any other screen under it is
- * plain "Back". With no stack to read (a spec), the tab its kind opens
- * from.
+ * What the way back names: Messages, or the tab under this screen, read off
+ * the stack. Any other screen under it is plain "Back". With no stack to read
+ * (a spec), Chat.
  */
-function useBackTo(direct: boolean): string | undefined {
+function useBackTo(): string | undefined {
   const navigation = useContext(NavigationContext);
   const route = useContext(NavigationRouteContext);
-  const fromKind = direct ? MESSAGES_PAGE_WORDS.title : CHANNEL_LIST_WORDS.list;
+  const council = useShellLook().access.kind === "council";
+  const fromKind = SHELL_WORDS.chat;
   if (!navigation || !route) return fromKind;
   const state = navigation.getState() as
     { type?: string; routes: readonly StackRoute[] } | undefined;
   if (!state || state.type !== "stack") return fromKind;
   const below = screenBelowName(state.routes, route.key);
+  if (below === "messages") return MESSAGES_PAGE_WORDS.title;
   // The tabs' route names are their keys in `places.ts`.
-  const tab = below as TabKey | null;
-  if (tab === "messages") return MESSAGES_PAGE_WORDS.title;
-  if (tab === "chat") return CHANNEL_LIST_WORDS.list;
-  return undefined;
+  const tab = TAB_KEYS.find((key) => key === below);
+  return tab && tabLabel(tab, council);
 }
 
 function Conversation({

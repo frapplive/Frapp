@@ -45,6 +45,7 @@ export const EMPTY_PLACES = {
   calendar: { art: "calendar", line: "Suspiciously free.", add: "New event" },
   /** One quiet day, under the phone's month. */
   day: { art: "calendar", line: "Wide open.", add: "New event", row: true },
+  needsYou: { art: "hammock", line: "Nothing to do. Enjoy it." },
   myTasks: {
     art: "hammock",
     line: "Nothing to do. Enjoy it.",

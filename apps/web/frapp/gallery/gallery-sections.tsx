@@ -3,8 +3,10 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { noteStates } from "@repo/ui/states/note";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { ChatCard } from "@repo/ui/web/chat-card";
+import { Note } from "@repo/ui/web/note";
 import { Ticket } from "@repo/ui/web/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
@@ -285,6 +287,23 @@ function Tickets() {
         {Object.entries(ticketStates).map(([state, { props }]) => (
           <Sample key={state} stack label={state}>
             <Ticket {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Notes() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(noteStates).map(([state, { props: note }]) => (
+          <Sample key={state} stack label={state}>
+            <Note
+              {...note}
+              lead={note.lead && <Face name="Devin Okafor" size="small" />}
+            />
           </Sample>
         ))}
       </div>
@@ -1666,6 +1685,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
+  { name: "Note", body: <Notes /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },

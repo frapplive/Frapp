@@ -7,6 +7,7 @@ import {
   formatEventRelativeWhen,
   formatEventStartsAt,
   formatEventRowTime,
+  formatEventStart,
   formatEventWhen,
 } from "./event-when";
 
@@ -75,6 +76,16 @@ describe("formatEventDayTime", () => {
     expect(formatEventDayTime(allDay("2026-12-01", "2026-12-04"), now)).toBe(
       "Tuesday, December 1 – Friday, December 4",
     );
+  });
+});
+
+describe("formatEventStart", () => {
+  it("is the hour of a timed event, and the word of one with none", () => {
+    expect(
+      formatEventStart({ start_time: new Date(2026, 10, 6, 19).toISOString() }),
+    ).toBe("7:00 PM");
+    expect(formatEventStart({ timing: "all_day" })).toBe("All day");
+    expect(formatEventStart({ timing: "time_tbd" })).toBe("Time TBD");
   });
 });
 

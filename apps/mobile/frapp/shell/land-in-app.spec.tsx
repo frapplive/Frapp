@@ -27,8 +27,8 @@ describe("landInApp", () => {
 
   it("goes to a tab straight", () => {
     const router = fakeRouter();
-    landInApp(router, TABS.messages.path);
-    expect(router.replace).toHaveBeenLastCalledWith(TABS.messages.path);
+    landInApp(router, TABS.notifications.path);
+    expect(router.replace).toHaveBeenLastCalledWith(TABS.notifications.path);
     landInApp(router, CALENDAR_TASKS_PATH);
     expect(router.replace).toHaveBeenLastCalledWith(CALENDAR_TASKS_PATH);
   });

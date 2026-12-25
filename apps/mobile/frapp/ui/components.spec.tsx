@@ -2465,11 +2465,14 @@ describe("the header", () => {
     expect(order()).toEqual([]);
   });
 
-  it("marks a door with a down chevron", async () => {
-    await draw(<Header title="Northfield" onTitle={vi.fn()} />);
-    expect(drawnSymbols(tree!.root).map((symbol) => symbol.name)).toEqual([
-      "expand",
-    ]);
+  it("points a door's chevron to its page, or down to a pick", async () => {
+    const marks = () => drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    await draw(<Header title="Messages" onTitle={vi.fn()} />);
+    expect(marks()).toEqual(["open"]);
+    await draw(
+      <Header title="Northfield" onTitle={vi.fn()} titleOpens="pick" />,
+    );
+    expect(marks()).toEqual(["expand"]);
   });
 
   it("draws no More for an empty menu, and nothing trailing on a bare header", async () => {

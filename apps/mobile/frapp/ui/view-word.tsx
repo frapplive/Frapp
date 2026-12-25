@@ -1,5 +1,11 @@
-import { type ReactNode, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { type ReactNode, type Ref, useRef, useState } from "react";
+import {
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { CONTROL_WORDS, filterButtonLabel, filtersOn } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "./beside";
@@ -38,6 +44,64 @@ type ViewWordProps<T extends string> = {
    */
   filter?: PageFilter | { count: number; onOpen: () => void };
 };
+
+/**
+ * What is showing, as a word with a chevron: `ViewWord`'s own, and the word of
+ * a list whose choices are a menu (Chat's channels). `lit` is the chapter's
+ * color, while a filter narrows it.
+ */
+export function ShownWord({
+  ref,
+  words,
+  lit = false,
+  waits = false,
+  label,
+  track,
+  open,
+  onPress,
+}: {
+  ref: Ref<View>;
+  words: string;
+  lit?: boolean;
+  /** A dot: another view has something waiting on someone. */
+  waits?: boolean;
+  label: string;
+  track: string;
+  /** Its list is open. */
+  open: boolean;
+  onPress: (event: GestureResponderEvent) => void;
+}) {
+  const accent = useAccent();
+  return (
+    <View ref={ref} collapsable={false} style={styles.anchor}>
+      <Pressable
+        testID="view-word"
+        {...pressTag(track)}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ expanded: open }}
+        onPress={onPress}
+        style={({ pressed }) => [
+          styles.word,
+          (pressed || open) && styles.pressed,
+        ]}
+      >
+        <Text
+          numberOfLines={1}
+          style={[styles.words, lit && { color: accent.text }]}
+        >
+          {emojiText(words, "body")}
+        </Text>
+        <Symbol
+          name="expand"
+          size="small"
+          tint={lit ? accent.text : color.textMuted}
+        />
+        {waits ? <View style={styles.waits} /> : null}
+      </Pressable>
+    </View>
+  );
+}
 
 /**
  * The view someone is in, as a word with a chevron: a page's second line, or
@@ -79,41 +143,22 @@ export function ViewWord<T extends string>({
     filter && "onOpen" in filter ? filter.onOpen() : setFiltering(true);
   return (
     <>
-      <View ref={word} collapsable={false} style={styles.anchor}>
-        <Pressable
-          testID="view-word"
-          {...pressTag(track ?? label)}
-          accessibilityRole="button"
-          accessibilityLabel={[
-            picks ? label : null,
-            ...words,
-            waits ? `${waits.label} ${waits.count}` : null,
-          ]
-            .filter(Boolean)
-            .join(", ")}
-          accessibilityState={{ expanded: at !== null || filtering }}
-          onPress={() =>
-            picks ? openBeside(word.current, setAt) : openFilter()
-          }
-          style={({ pressed }) => [
-            styles.word,
-            (pressed || at !== null) && styles.pressed,
-          ]}
-        >
-          <Text
-            numberOfLines={1}
-            style={[styles.words, on > 0 && { color: accent.text }]}
-          >
-            {emojiText(words.join(" · "), "body")}
-          </Text>
-          <Symbol
-            name="expand"
-            size="small"
-            tint={on > 0 ? accent.text : color.textMuted}
-          />
-          {waits ? <View style={styles.waits} /> : null}
-        </Pressable>
-      </View>
+      <ShownWord
+        ref={word}
+        words={words.join(" · ")}
+        lit={on > 0}
+        waits={waits !== undefined}
+        label={[
+          picks ? label : null,
+          ...words,
+          waits ? `${waits.label} ${waits.count}` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        track={track ?? label}
+        open={at !== null || filtering}
+        onPress={() => (picks ? openBeside(word.current, setAt) : openFilter())}
+      />
       <Beside at={at} label={label} onClose={close} align="start">
         <PickerList
           beside

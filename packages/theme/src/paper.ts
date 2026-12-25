@@ -10,6 +10,17 @@ export const paper = {
   /** A white sheet under the lamp, from its lit side to its far one. */
   sheet: "#fdf8ee",
   sheetEnd: "#e9dfcf",
+  /** A note to yourself, and one that is late. */
+  yellow: "#fae6ad",
+  yellowEnd: "#f3d684",
+  peach: "#fbd8c5",
+  peachEnd: "#f9cdb6",
+  /** The back of each, where a corner is folded over. */
+  sheetFold: "#cdc3b1",
+  yellowFold: "#d3b562",
+  peachFold: "#d49b7f",
+  /** A paper clip's wire. */
+  wire: "#87868f",
   /** Words on a sheet or on a bright color, and the quieter ones on a sheet. */
   ink: INK,
   inkMuted: "#4a4853",
@@ -21,6 +32,9 @@ export const paper = {
   stampRustLight: "#ffe2d5",
   stampGreenLight: "#bdf3d0",
 } as const;
+
+/** What a sheet can be cut from: each is lit from one side (`<name>End`). */
+export const PAPERS = ["sheet", "yellow", "peach"] as const;
 
 /** What a colored ticket darkens toward: the room at night, a little warm. */
 const NIGHT = "#1a141c";
@@ -55,4 +69,11 @@ export const ticket = {
 } as const satisfies Record<TicketColour, Ticket>;
 
 /** How far a thing laid by hand is turned, in degrees. */
-export const turn = { stamp: -4, picture: -3 } as const;
+export const turn = {
+  stamp: -4,
+  picture: -3,
+  /** Two notes side by side, and the clip on one. */
+  left: -1.2,
+  right: 1,
+  clip: 6,
+} as const;

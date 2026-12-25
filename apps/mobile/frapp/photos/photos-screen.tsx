@@ -38,7 +38,7 @@ const ALBUM_COLUMNS = 2;
 
 /**
  * Photos on the phone (#7694; `spec/behavior/photos.md` § Screens), from
- * its row on the chapter's page (P3HPhoneChapter): the chapter's albums,
+ * its tile on the Chapter tab: the chapter's albums,
  * newest first, two to a line, each its cover, its title and "12 photos"
  * (P3HPhonePhotos). Web's page (`apps/web/frapp/photos/photos-page.tsx`)
  * has the same albums and words.
@@ -49,7 +49,7 @@ const ALBUM_COLUMNS = 2;
  * (`can_edit`) has a long press: Rename, then Delete album, red, last and
  * confirmed. Offline, those rows stay and say why they can't be done.
  *
- * A council has no albums: its chapter's page draws no Photos row, and the
+ * A council has no albums: its tab has no Photos tile, and the
  * gate sends it away from this route (`CHAPTER_ONLY_PATHS`).
  */
 export function PhotosScreen() {

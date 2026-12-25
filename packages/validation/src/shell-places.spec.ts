@@ -4,7 +4,6 @@ import {
   askAboutLabel,
   BAR_WORDS,
   channelsHomeReads,
-  chapterPageLabel,
   hasShellPlace,
   mayOpenChapterSettings,
   SHELL_PLACE_NAMES,
@@ -150,14 +149,6 @@ describe("the shell's lines that carry a name (#6447)", () => {
     expect(askAboutLabel(" banquet ")).toBe(
       'Ask Frapp Intelligence about "banquet"',
     );
-  });
-
-  it("names the chapter's page for a screen reader, with or without a name", () => {
-    expect(chapterPageLabel("Northfield")).toBe(
-      "Northfield, the chapter's page",
-    );
-    expect(chapterPageLabel("  ")).toBe("The chapter's page");
-    expect(chapterPageLabel(undefined)).toBe("The chapter's page");
   });
 
   it("offers to ask by Frapp Intelligence's own name", () => {

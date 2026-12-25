@@ -116,6 +116,9 @@ const state = vi.hoisted(() => ({
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
 }));
 
+vi.mock("@repo/hooks/shell-look", () => ({
+  useShellLook: () => ({ access: { kind: "chapter" } }),
+}));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "member-a" }),
 }));
@@ -801,6 +804,7 @@ import {
   MUTE_FOR_A_WHILE_LABEL,
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
+  SHELL_WORDS,
   moreLabel,
   PHOTOS_COPY,
   REACTORS_WORDS,
@@ -4058,7 +4062,7 @@ describe("a channel on the phone", () => {
       expect(cards()).toHaveLength(0);
     });
 
-    it("goes by the name Messages shows, with the way back to Messages", async () => {
+    it("goes by the name Messages shows, with the way back to Chat", async () => {
       state.channels = [oneToOne];
       await draw();
       const text = screenText(tree!);
@@ -4066,8 +4070,7 @@ describe("a channel on the phone", () => {
       expect(
         pressables().some(
           (node) =>
-            node.props.accessibilityLabel ===
-            backLabel(MESSAGES_PAGE_WORDS.title),
+            node.props.accessibilityLabel === backLabel(SHELL_WORDS.chat),
         ),
       ).toBe(true);
       const field = tree!.root.find(
@@ -4288,17 +4291,18 @@ describe("a channel on the phone", () => {
       expect(timeline.props.name).toBe("Jordan Ellis");
     });
 
-    it("names the tab really under it, after a link replaced the conversation", async () => {
+    it("names what is really under it, after a link replaced the conversation", async () => {
       state.channels = [oneToOne];
-      const stack = (tab: string) => ({
+      const stack = (page: string | null) => ({
         getState: () => ({
           type: "stack",
           routes: [
             {
               key: "tabs",
               name: "(tabs)",
-              state: { index: 0, routes: [{ name: tab }] },
+              state: { index: 0, routes: [{ name: "chat" }] },
             },
+            ...(page ? [{ key: "page", name: page }] : []),
             { key: "here", name: "channel" },
           ],
         }),
@@ -4306,13 +4310,13 @@ describe("a channel on the phone", () => {
         isFocused: () => true,
         addListener: () => () => {},
       });
-      for (const [tab, to] of [
-        ["chat", CHANNEL_LIST_WORDS.list],
+      for (const [page, to] of [
+        [null, SHELL_WORDS.chat],
         ["messages", MESSAGES_PAGE_WORDS.title],
       ] as const) {
         await act(async () => {
           tree = create(
-            <NavigationContext.Provider value={stack(tab) as never}>
+            <NavigationContext.Provider value={stack(page) as never}>
               <NavigationRouteContext.Provider
                 value={{ key: "here", name: "channel" } as never}
               >

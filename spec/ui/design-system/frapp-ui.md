@@ -166,6 +166,7 @@ At a phone's width (a header below 472 in a pane that fills) the title holds a f
 The small, muted, sentence-case title over a group, with its count and at most one action, drawn as a link in the chapter's colour.
 A link with nothing to do right now ("Mark all read" with nothing unread) stays where it is, greyed.
 A section that folds shows a chevron after its name.
+`quiet` is for the name of a shelf of rows (a channel category): in the grey a count has, so the rows with something new are what stands out.
 
 ## Actions
 
@@ -204,8 +205,7 @@ On the phone it is the bar's own button (§ Bar), on a tab and on an opened page
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
 On the phone a page's filters are the last row of its `ViewWord`'s list instead, and the word says how many are on (§ ViewWord, [#9141](https://github.com/frapplive/Frapp/issues/9141)); a page with no views has the word Filter alone. The worded button is left for a list that isn't a page's own.
-The channel list is the one exception (#6670, 2026-12-05; the phone's Chat tab, #6980, 2026-12-06): its filters are two toggles and Fold all, which on web are also the list's right-click menu, so on both apps they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries (`channelListFilterMenu` in `@repo/hooks`). On the phone that menu ends, after a line, with Arrange channels for an officer who manages channels (#7696).
-The symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"); it shows no count, because the list under it already shows the filter that is on (Unread only's strip, or channels missing).
+The channel list is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, one `Menu` for both apps (`channelListFilterMenu` in `@repo/hooks`). On web it opens from a filter symbol at the right end of the line over the list, and from a right click on the list; the symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"). On the phone it opens from the word beside Messages ([#9142](https://github.com/frapplive/Frapp/issues/9142)): Everything, Unread or Not muted, in the chapter's colour while a filter is on, with New channel last for someone who may make one.
 A list's filter rows (`FilterRow`, `@repo/hooks/filter-rows`) are built once and drawn by both apps, so they match in wording and order. The filters that are on show as chips under the header, each with an X, and Clear all once there are two (`ActiveFilterChips`). Calendar and the minutes tabs don't do this yet.
 A list people switch between all day is a view, not a filter.
 
@@ -230,7 +230,8 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The title and the meta line each stay on one line and truncate. A row with `wrap`, such as a settings row, gives each up to two.
 - A row is never wrapped in a card; a `Group` is the edge around a set of rows.
 - A row with a menu opens it by right click or long press. On the phone, `more` also draws its "..." at the row's end, opening the same menu, so a person can see the menu is there; Resources' files and folders, Frapp Intelligence's All threads and Recruitment's prospect rows carry it (#7900).
-- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own. The phone's Chat tab channels and Messages are drawn this way, as R6Phones' `.ch` rows are (#7834).
+- A `Group` with `look="bare"` has no edge: its rows sit on the screen's background, unruled, and a pressed or current row fills a rounded patch of its own.
+- `look="ground"` is bare and runs the screen's width: the phone's channels ([#9142](https://github.com/frapplive/Frapp/issues/9142)). A channel is one quiet line, its symbol and its name, until something is new in it. Then its name is bold and white, the last thing said stands under it with who said it, and at the end are when and a dot, or a count where something addresses the member. Slack and Discord leave the last line out and Messages always has it; here it is there only while it is news. Unread only keeps the headings that have something new, shows only the people with something new over them, and ends with "Show all 12".
 
 ### Sortable
 
@@ -345,7 +346,16 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
 - The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
+
+### Note
+
+What waits on someone, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)).
+
+- What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip with a paper clip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
+- `strip` stands alone, `square` beside another, and `small` in web's sidebar, with no clip. Two or more lean a little, each its own way.
+- The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 
 ### MonthGrid
 
@@ -654,7 +664,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and what it asks of the bar at its foot (`bar`, § Bar).
 Content never sits under the notch, the home indicator or the bar.
-A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
+A screen people read and browse (the five tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
 ### Header
@@ -662,11 +672,11 @@ A thread whose composer waits at the foot `fills`: short content still reaches d
 The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/9141); Paul, 2026-12-24, of the title beside glass buttons: "It looks off to me"): its name, large and bold on the ground (`pageName`), and under it the view someone is in (§ ViewWord). The way back, the page's main button and its search are in the bar (§ Bar).
 
 - It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island.
-- Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (the bell atop Chat, Resources' Google Drive).
+- Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (Resources' Google Drive).
 - A record's own name is its page's: an event's, a task's, a meeting's. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
 - A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
-- A name that opens something has a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
+- A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.
 - A page can have one quiet line under its name (`line`): an open file's "PDF in House". A page about one person leads with their face (`lead`).
 - Your Profile has your photo for its top, so your name is under the photo and the gear is at the end of its row.
 
@@ -688,7 +698,7 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 
 | Where                                                                                                                  | What it holds                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the four places under them                                                                     |
+| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the five places under them                                                                     |
 | A page opened from there                                                                                               | Back, the line or the page's own search, and the page's button                                                                                                |
 | A page with something to answer                                                                                        | Back, the quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut |
 | A form, or a page being changed                                                                                        | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X                                                                     |
@@ -703,7 +713,7 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 - **The button** is the one thing most visits to that screen come to do, or the form's commit, for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture. Edit is the button of an event, a task or a posting with nothing else to do there; otherwise it is the first row of the page's "...".
 - **The page's own search** is typed in the bar, which rides up on the keyboard. While someone types it has the bar to itself but for the way back. With words left in it the page's button is back as its symbol, since what it does may be for what was found (Copy emails). Its X, or Android's back, empties it and puts the keyboard away. It says what it searches ("Search 26 members") where that fits, and Search where it doesn't.
 - **The way back** does what the swipe does. In a mode of the page (the Directory's Edit order, giving a role to several) the bar's way out and Android's back both leave the mode, and the swipe waits until it is over. Cancel asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
-- **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
+- **The places** are the five tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
 
 On a tab, reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
 On an opened page it rides on the keyboard, and the field being typed in is scrolled clear of it, so Save is never under either.

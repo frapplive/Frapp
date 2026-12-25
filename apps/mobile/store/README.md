@@ -338,7 +338,7 @@ Notifications are yours to control, with quiet hours built in.
 > its Waiting for review, `app/(app)/channel-create.tsx`). New claims, each
 > with its home: the calendar (Calendar tab), minutes (Resources' Minutes folder and an
 > event's Minutes; New minutes, `frapp/minutes/new-minutes-screen.tsx`), documents
-> (Resources), photo albums (Photos, on the chapter's page), inviting (the Directory's
+> (Resources), photo albums (Photos, on the Chapter tab), inviting (the Directory's
 > Invite, `frapp/directory/invite-sheet.tsx`) and giving out roles. **Recording** a meeting is
 > deliberately not claimed: whether it shows depends on the server's AI setting. The audio
 > it uploads is declared (§ Privacy questionnaire answers, owner's answer 2026-12-18).
@@ -507,7 +507,7 @@ states what a reviewer will actually be shown.
 | --- | --- |
 | A reviewer account that can sign in | The App Review login already exists in `frapp-prod`, carries the seed's namespace marker, and has the password entered in App Store Connect (#2309, done 2026-09-24). The **App Review seed** workflow, and Deploy production on an iPhone store build, set its password to the `production` environment's `APP_REVIEW_PASSWORD` on every run, so that secret must match App Store Connect ([`demo-data.md` § Production (App Review)](../../../docs/guides/demo-data.md#production-app-review), #8243). On the day of submission, seed: the seed makes that login, and only a login `auth` created or marked, the president of the demo chapter (namespace `a9900000`), and `verify` proves the sign-in lands there. Give App Review its email and password. Do not plan on an invite: 24h hardcoded, single-use, no override. The seed sets `subscription_status` `active`, without which paid-ops **writes** are refused (#2297) — reads are exempt (`chapter.guard.ts` returns early for `GET`/`HEAD`/`OPTIONS`), so every screen still loads |
 | *(nothing since 2026-12-22, #8758: study hours need no location)* | Seeded: the reviewer owes study hours and has some of their own, hosted and on their own timer (the required `pglite-migrations` CI check asserts it), so the Hours page isn't empty |
-| "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account, which the new look lists in its own **Messages** tab (2026-12-18; before the flip it was the Chat list's DIRECT section, hidden when empty). Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
+| "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account, which the new look lists in **Messages**, over Chat's channels (2026-12-25; before the flip it was the Chat list's DIRECT section, hidden when empty). Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
 | "Long-press any message from another member to report it or block them" | Seeded: #general and the chapter's other public channels carry ordinary text messages from other members, and `--reviewer` adds the treasurer's in the reviewer's DM, so a press and hold in #general offers **Report** and **Block <name>** (the new look's message sheet, `frapp/chat/message-sheet.tsx`, 2026-12-18). The required `pglite-migrations` CI check goes red, blocking the merge, if #general has no such message left. A reseed or a hand edit must keep at least one such message, **from another real member of the seeded chapter**, in a channel the reviewer can read. The system actor's posts — the welcome post, the audit bridge — offer Report only, never Block (it is unblockable by design), and the reviewer's own messages offer nothing, so a chapter whose only chat is system posts cannot show Guideline 1.2's block control at all. Any real member's message offers Block, including one from a member who joined after the app loaded its roster; the only other member it is withheld for is one a block attempt already proved has left the chapter. It inverts the `chat_messages` count in § Identity |
 | *(nothing — dues are not in the app)* | **Leave the reviewer with no invoices**, which `--reviewer` does and `verify` checks. A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen, but the API still sends a "New Invoice" notification when an invoice opens, and the phone lists it (tapping it opens You). An invoice-free reviewer never sees one. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
 
@@ -545,9 +545,9 @@ No in-app purchases.
 > **Why the paste changed (2026-12-18).** The bullets below were written for the app before
 > the new look and walked screens it no longer has: a More screen, Events and Tasks tabs, a
 > "Continue with email" button, Scan code, and a web-only list that is now on the phone.
-> What is true now, each checked in the new tree: the tabs are Chat, Calendar, Messages and
-> Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
-> chapter's page, opened by the chapter's name atop Chat; points and hours are Profile's
+> What is true now, each checked in the new tree: the tabs are Chapter, Chat, Calendar,
+> Notifications and Profile (`frapp/shell/places.ts` `TAB_KEYS`); the Directory and Resources are on the
+> Chapter tab; points and hours are Profile's
 > tabs; the sign-in screen offered Continue with Apple, Continue with Google, Email me a code
 > and "Have a password?" (`frapp/start/sign-in-steps.tsx`, `START_WORDS`; changed
 > 2026-12-22, above); the +

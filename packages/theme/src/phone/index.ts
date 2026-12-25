@@ -196,7 +196,7 @@ export function useOneEntryLine(role: TypeRoleName, pad = 0) {
 }
 
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */
-export function elevation(name: ShadowToken): Pick<ViewStyle, "boxShadow"> {
+export function elevation(name: ShadowToken): { boxShadow: string } {
   const { y, blur, color: shadowColor } = shadow[name];
   return { boxShadow: `0px ${y}px ${blur}px ${shadowColor}` };
 }

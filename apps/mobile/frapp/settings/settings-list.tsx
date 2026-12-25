@@ -43,7 +43,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { VersionLine } from "./version-line";
 
-/** Each list's title: Profile › Settings, the chapter's page › Chapter settings. */
+/** Each list's title: Profile › Settings, the Chapter tab › Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
   personal: SHELL_WORDS.settings,
   chapter: SHELL_PLACE_NAMES.chapterSettings,
@@ -134,7 +134,7 @@ function SettingRow({
  * Settings on the phone (cutover 3F, #6456; R12Phones): two lists, the same
  * pages in the same order and words as web's window (`settings-window.tsx`
  * in `apps/web/frapp/settings`). Profile › Settings holds User's pages, then
- * What's new and Terms and privacy; the chapter's page › Chapter settings
+ * What's new and Terms and privacy; the Chapter tab › Chapter settings
  * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *

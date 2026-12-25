@@ -8,7 +8,9 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Note as PaperNote } from "@repo/ui/phone/note";
 import { Ticket } from "@repo/ui/phone/ticket";
+import { noteStates } from "@repo/ui/states/note";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
@@ -474,6 +476,26 @@ export function Lists({ say }: { say: Say }) {
               <Note>{state}</Note>
             </View>
           ))}
+        </Stack>
+      </Section>
+      <Section title="Note">
+        <Stack>
+          {Object.entries(noteStates).map(
+            ([
+              state,
+              {
+                props: { lead, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <PaperNote
+                  {...props}
+                  lead={lead && <Face name="Devin Okafor" size="small" />}
+                />
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
         </Stack>
       </Section>
       <Section title="Section header">

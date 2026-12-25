@@ -59,9 +59,11 @@ export function Ticket(props: TicketProps) {
           "fr:@ticket-wide/ticket:min-h-0",
         )}
       >
-        <span className={uiClass("picture", { size, state })}>
-          <Picture name={picture} className={uiClass("art")} />
-        </span>
+        {size === "small" ? null : (
+          <span className={uiClass("picture", { size, state })}>
+            <Picture name={picture} className={uiClass("art")} />
+          </span>
+        )}
         <span className={uiClass("title", { size }, "fr:line-clamp-2")}>
           {title}
         </span>
