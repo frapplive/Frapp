@@ -5,224 +5,143 @@ import type {
   ComposerBoxPart,
   ComposerModel,
 } from "@repo/chat-core/composer-model";
-import {
-  color,
-  composerAnatomy as anatomy,
-  radius,
-  size,
-  text,
-} from "@repo/theme/phone";
-import { Glass } from "../ui/glass";
-import { Symbol } from "../ui/symbol";
-import { ScreenBottomEdge } from "@/lib/keyboard";
+import { color, composerAnatomy, size, space, text } from "@repo/theme/phone";
+import { DropFoot } from "../ui/drop-foot";
+import { Symbol, type SymbolName } from "../ui/symbol";
 
 /**
- * Where the composer stands. It owns its bottom edge: a gap over the
- * keyboard, following it frame by frame, a drag included, or clear of the
- * home bar (#7626, #8028). The screens it sits in add nothing under it, and
- * its margins pass touches through to the messages under them (#7834).
- */
-export function ComposerFoot({
-  children,
-  testID,
-}: {
-  children: ReactNode;
-  testID?: string;
-}) {
-  return (
-    <ScreenBottomEdge
-      gap={anatomy.edge}
-      pointerEvents="box-none"
-      style={styles.wrap}
-      testID={testID}
-    >
-      {children}
-    </ScreenBottomEdge>
-  );
-}
-
-/**
- * The box (#7627): one row, or two real rows (Paul, 2026-12-14), the words
- * on top and the tools under them, never one row left to wrap, which on the
- * phone squeezed into a line and pushed Send off the edge. The model says
- * which, and what is in each. Under the words, the plus (or dictation's
- * cancel) sits at the start and the rest at the end, as Claude's app draws
- * it.
+ * The composer's box: the phone's bar, holding the words (`DropFoot`). The
+ * model says which parts are in it. While dictation listens the X is in
+ * Back's place, the voice in the well, and the words heard stand over them.
  *
- * The words row is the same element in both shapes and the field keeps its
- * key in it, so the field is never moved or remounted and keeps its focus (a
- * focused field taken out of its parent loses it on iOS). What waits to be
- * sent sits over the words (#8179, #8187, #8755) in places of its own, so it
- * comes and goes without moving that row.
+ * What waits to be sent (#8179, #8187, #8755), and everything said about it,
+ * sits over the words in places of its own, so it comes and goes without
+ * moving the field.
  */
 export function ComposerBox({
   model,
   parts,
-  quote,
-  card,
-  uploads,
+  over,
 }: {
   model: ComposerModel;
   /** Each part the model may name, keyed by its name. */
   parts: Record<ComposerBoxPart, ReactNode>;
-  /** What is being replied to, changed, forwarded or posted, or `null`. */
-  quote: ReactNode;
-  /** The card waiting to be sent, or `null`. */
-  card: ReactNode;
-  /** The photos waiting to be sent, or `null`. */
-  uploads: ReactNode;
+  /** What stands over the words. */
+  over: ReactNode;
 }) {
-  const tools = model.rows?.tools ?? null;
-  const lead = tools?.[0] === "plus" || tools?.[0] === "cancel" ? 1 : 0;
+  const has = (part: ComposerBoxPart) => model.box.includes(part);
+  const listening = has("cancel");
   return (
-    <View testID="composer-box">
-      {/* A plain view: an animated frame would grow from its top while
-          the box stands on its foot, lifting the box off the keyboard, or
-          sinking it under, until the animation caught up (Paul,
-          2026-12-19). */}
-      <View
-        style={[
-          styles.bar,
-          (model.plus !== null || model.shape === "stacked") &&
-            styles.barWithPlus,
-        ]}
-        testID="composer-bar"
-      >
-        {/* The box is glass, as the tab bar is (R6Phones' `.bar`, #7834):
-            the messages pass under it. Behind everything in it, and the
-            shape's corner clips its blur. */}
-        <Glass style={styles.glass} />
-        {quote}
-        {card}
-        {uploads}
-        <View style={styles.row} testID="composer-row">
-          {(model.rows?.words ?? model.box).map((part) => parts[part])}
-        </View>
-        {tools ? (
-          <View style={styles.row} testID="composer-tools">
-            {tools.slice(0, lead).map((part) => parts[part])}
-            {tools.includes("level") ? null : (
-              <View key="spacer" style={styles.spacer} />
-            )}
-            {tools.slice(lead).map((part) => parts[part])}
-          </View>
-        ) : null}
-      </View>
+    <DropFoot
+      testID="composer"
+      over={
+        <>
+          {over}
+          {listening ? parts.heard : null}
+        </>
+      }
+      start={listening ? parts.cancel : undefined}
+      lead={has("plus") ? parts.plus : null}
+      tail={has("mic") ? parts.mic : null}
+      after={
+        <>
+          {has("stop") ? parts.stop : null}
+          {has("send") ? parts.send : null}
+        </>
+      }
+    >
+      {listening ? parts.level : parts.field}
+    </DropFoot>
+  );
+}
+
+/** What stands in the well where nothing can be written: a symbol and why. */
+function InPlaceOfWords({
+  symbol,
+  label,
+  children,
+}: {
+  symbol: SymbolName;
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={label}
+      style={styles.why}
+      testID="composer-why"
+    >
+      <Symbol name={symbol} size="small" tint={color.textMuted} />
+      {children}
     </View>
   );
 }
 
 /**
- * The line in the composer's place where the member can't post (a read-only
- * channel, the audit log, a thread they can't reply in): the composer's
- * glass box with the reason in it, floating where the composer would, and
- * clear of the home bar as the composer is (#7626, #7834).
+ * The foot where the member can't post (a read-only channel, the audit log, a
+ * thread they can't reply in): the same bar with the reason in the words'
+ * place, and the way back beside it (#7626, #7834). `over` is what stands
+ * over it all the same: what they scheduled before.
  */
-export function ComposerRefusal({ line }: { line: string }) {
+export function ComposerRefusal({
+  line,
+  over,
+}: {
+  line: string;
+  over?: ReactNode;
+}) {
   return (
-    <ComposerFoot>
-      <Glass style={styles.refusal}>
-        <Text style={styles.refusalWords}>{line}</Text>
-      </Glass>
-    </ComposerFoot>
+    <DropFoot over={over}>
+      <InPlaceOfWords symbol="lock">
+        <Text style={styles.words}>{line}</Text>
+      </InPlaceOfWords>
+    </DropFoot>
   );
 }
 
 /**
- * The box in the composer's place while the member is timed out or muted
- * where they are (#8299, `composerHold`): the composer's glass box, with
- * what holds it and how long is left, and no plus or Send. The draft stays
- * with the screen, so it is back in the box when this goes. Web's is
- * `ComposerHeld` in its `composer-held.tsx`.
+ * The foot while the member is timed out or muted where they are (#8299,
+ * `composerHold`): what holds it and how long is left, and no plus or Send.
+ * The draft stays with the screen, so it is back in the box when this goes.
+ * Web's is `ComposerHeld` in its `composer-held.tsx`.
  */
-export function ComposerHeld({ hold }: { hold: ComposerHold }) {
+export function ComposerHeld({
+  hold,
+  over,
+}: {
+  hold: ComposerHold;
+  over?: ReactNode;
+}) {
   return (
-    <ComposerFoot>
-      <View
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={hold.label}
-        testID="composer-held"
+    <DropFoot over={over}>
+      <InPlaceOfWords
+        symbol={hold.kind === "timeout" ? "time" : "mute"}
+        label={hold.label}
       >
-        <Glass style={styles.held}>
-          <Symbol
-            name={hold.kind === "timeout" ? "time" : "mute"}
-            size="small"
-            tint={color.textMuted}
-          />
-          <Text style={styles.heldTitle} numberOfLines={1}>
-            {hold.title}
-          </Text>
-          {hold.detail ? (
-            <Text style={styles.heldLeft}>{hold.detail}</Text>
-          ) : null}
-        </Glass>
-      </View>
-    </ComposerFoot>
+        <Text style={styles.words}>{hold.title}</Text>
+        {hold.detail ? <Text style={styles.left}>{hold.detail}</Text> : null}
+      </InPlaceOfWords>
+    </DropFoot>
   );
 }
 
-// Every size, gap and colour here is the composer's anatomy
-// (`composerAnatomy`), the same values web's stylesheet is written from.
 const styles = StyleSheet.create({
-  wrap: {
-    paddingHorizontal: size.screenInset,
-    paddingTop: anatomy.above,
-  },
-  // One line of words fills the box exactly: the field is a control tall,
-  // its line centred by `fieldPad`, so the words sit level with the plus and
-  // Send. As it grows they stay at its foot, as web's do.
-  bar: {
-    gap: anatomy.rowGap,
-    minHeight: anatomy.height,
-    paddingLeft: anatomy.fieldStart,
-    paddingRight: anatomy.inset,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
-    // A field's edge, over the glass: an input's edge holds 3:1 (#6684).
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.fieldEdge,
-  },
-  // The box's glass, under its parts, in the box's own corner; the box draws
-  // the edge, so the glass draws none of its own.
-  glass: {
-    position: "absolute",
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: radius[anatomy.corner],
-    borderWidth: 0,
-  },
-  // The plus sits at the field's start, so the bar's inset is the send's.
-  barWithPlus: { paddingLeft: anatomy.inset },
-  // A row of the box: the one row at rest, or the words and the tools
-  // under them while writing (#7627).
-  row: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
-  spacer: { flex: 1 },
-  refusal: {
-    minHeight: anatomy.height,
-    justifyContent: "center",
-    paddingHorizontal: anatomy.fieldStart,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
-  },
-  refusalWords: {
-    ...text("meta"),
-    color: color.textMuted,
-    textAlign: "center",
-  },
-  held: {
-    minHeight: anatomy.height,
+  why: {
+    flex: 1,
+    minHeight: size.control,
     flexDirection: "row",
     alignItems: "center",
-    gap: anatomy.gap,
-    paddingHorizontal: anatomy.fieldStart,
-    paddingVertical: anatomy.inset,
-    borderRadius: radius[anatomy.corner],
+    gap: space[2],
   },
-  heldTitle: { ...text("body", "semibold"), color: color.text, flex: 1 },
-  heldLeft: {
+  words: {
+    ...text("body"),
+    color: color.textMuted,
+    flex: 1,
+    paddingVertical: composerAnatomy.fieldPad,
+  },
+  left: {
     ...text("body"),
     color: color.textMuted,
     fontVariant: ["tabular-nums"],

@@ -184,7 +184,7 @@ describe("Glass", () => {
 });
 
 /**
- * The blur under a floating header (#7834, Paul's device test 2026-12-14):
+ * The blur under a page's name (#7834, Paul's device test 2026-12-14):
  * messages never read sharp under the clock or through the header's glass.
  */
 describe("EdgeBlur", () => {

@@ -112,7 +112,10 @@ const RECORDER_DEVICE = "apps/mobile/lib/minutes/recorder/device.ts";
 /** Where Ask's dictation asks for the microphone and speech recognition. */
 const DICTATION_SPEECH = "apps/mobile/lib/dictation/speech.ts";
 /** Where Take photo asks for the camera, for chat and albums (#6464). */
-const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: "requestCameraPermissionsAsync(" };
+const CAMERA_PHOTO = {
+  file: "apps/mobile/lib/chat/attachment-upload.ts",
+  call: "requestCameraPermissionsAsync(",
+};
 /**
  * Location: study zones asked for it, and they went in #8758. Its declarations stay while the
  * app is on this `expo.version`, because check-mobile-native-version.mjs refuses a native change
@@ -122,7 +125,10 @@ const CAMERA_PHOTO = { file: "apps/mobile/lib/chat/attachment-upload.ts", call: 
 const RETIRED_LOCATION = {
   with: "0.20.0",
   issue: "#8773",
-  requestCalls: ["requestForegroundPermissionsAsync(", "requestBackgroundPermissionsAsync("],
+  requestCalls: [
+    "requestForegroundPermissionsAsync(",
+    "requestBackgroundPermissionsAsync(",
+  ],
 };
 
 /**
@@ -172,8 +178,8 @@ const RETIRED_LOCATION = {
  */
 export const IOS_PURPOSE_STRINGS = new Map([
   [
-    // The camera takes a photo for chat (the camera in the composer's
-    // field), an album's Add photos and the profile photo, through
+    // The camera takes a photo for chat (Take a photo in the composer's
+    // plus), an album's Add photos and the profile photo, through
     // expo-image-picker's `requestCameraPermissionsAsync` in
     // `apps/mobile/lib/chat/attachment-upload.ts` (#6464). The new look has
     // no Scan code (#7005), so since #8191 (2026-12-18) the text names only
@@ -213,7 +219,10 @@ export const IOS_PURPOSE_STRINGS = new Map([
     "NSPhotoLibraryAddUsageDescription",
     {
       text: "Frapp saves a chapter photo to your library when you tap Save on it.",
-      requestedBy: { file: "apps/mobile/lib/save-photos.ts", call: "requestPermissionsAsync(" },
+      requestedBy: {
+        file: "apps/mobile/lib/save-photos.ts",
+        call: "requestPermissionsAsync(",
+      },
     },
   ],
   [
@@ -225,7 +234,10 @@ export const IOS_PURPOSE_STRINGS = new Map([
     "NSMicrophoneUsageDescription",
     {
       text: "Frapp uses the microphone when you tap the mic to dictate a message or a question to Frapp Intelligence, and when an officer records a chapter meeting to write its minutes. It listens only after you tap.",
-      requestedBy: { file: RECORDER_DEVICE, call: "requestRecordingPermissionsAsync(" },
+      requestedBy: {
+        file: RECORDER_DEVICE,
+        call: "requestRecordingPermissionsAsync(",
+      },
     },
   ],
   [
@@ -276,11 +288,26 @@ export const IOS_BACKGROUND_MODES = ["audio"];
  * show, so the recorder asks for it before it records.
  */
 export const ANDROID_RUNTIME_PERMISSIONS = new Map([
-  ["android.permission.RECORD_AUDIO", { file: RECORDER_DEVICE, call: "requestRecordingPermissionsAsync(" }],
-  ["android.permission.MODIFY_AUDIO_SETTINGS", { file: RECORDER_DEVICE, call: "setAudioModeAsync(" }],
-  ["android.permission.POST_NOTIFICATIONS", { file: RECORDER_DEVICE, call: "requestNotificationPermissionsAsync(" }],
-  ["android.permission.FOREGROUND_SERVICE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
-  ["android.permission.FOREGROUND_SERVICE_MICROPHONE", { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" }],
+  [
+    "android.permission.RECORD_AUDIO",
+    { file: RECORDER_DEVICE, call: "requestRecordingPermissionsAsync(" },
+  ],
+  [
+    "android.permission.MODIFY_AUDIO_SETTINGS",
+    { file: RECORDER_DEVICE, call: "setAudioModeAsync(" },
+  ],
+  [
+    "android.permission.POST_NOTIFICATIONS",
+    { file: RECORDER_DEVICE, call: "requestNotificationPermissionsAsync(" },
+  ],
+  [
+    "android.permission.FOREGROUND_SERVICE",
+    { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" },
+  ],
+  [
+    "android.permission.FOREGROUND_SERVICE_MICROPHONE",
+    { file: RECORDER_DEVICE, call: "allowsBackgroundRecording" },
+  ],
   ["android.permission.CAMERA", CAMERA_PHOTO],
   ["android.permission.ACCESS_FINE_LOCATION", { retired: RETIRED_LOCATION }],
   ["android.permission.ACCESS_COARSE_LOCATION", { retired: RETIRED_LOCATION }],
@@ -295,12 +322,21 @@ export const ANDROID_RUNTIME_PERMISSIONS = new Map([
 export const ANDROID_TEMPLATE_PERMISSIONS = new Map([
   ["android.permission.INTERNET", "the app talks to the API and Supabase"],
   ["android.permission.VIBRATE", "notifications vibrate"],
-  ["android.permission.SYSTEM_ALERT_WINDOW", "the template's; nothing in the app draws over other apps"],
+  [
+    "android.permission.SYSTEM_ALERT_WINDOW",
+    "the template's; nothing in the app draws over other apps",
+  ],
   // Both capped at SDK 32. expo-image-picker's requestMediaLibraryPermissionsAsync
   // asks for both on Android 12 and below, and reports refused if either is
   // undeclared, so neither can be removed while chat photos and s15 pick.
-  ["android.permission.READ_EXTERNAL_STORAGE", "the media-library request on Android 12 and below"],
-  ["android.permission.WRITE_EXTERNAL_STORAGE", "the media-library request on Android 12 and below"],
+  [
+    "android.permission.READ_EXTERNAL_STORAGE",
+    "the media-library request on Android 12 and below",
+  ],
+  [
+    "android.permission.WRITE_EXTERNAL_STORAGE",
+    "the media-library request on Android 12 and below",
+  ],
 ]);
 
 /**
@@ -331,7 +367,10 @@ export const REQUIRED_REASON_APIS = {
     /\b(?:f?getattrlist(?:bulk|at)?)\s*\(/,
     /\b(?:[fl]?stat|fstatat)\s*\(/,
   ],
-  NSPrivacyAccessedAPICategorySystemBootTime: [/\bsystemUptime\b/, /\bmach_absolute_time\s*\(/],
+  NSPrivacyAccessedAPICategorySystemBootTime: [
+    /\bsystemUptime\b/,
+    /\bmach_absolute_time\s*\(/,
+  ],
   NSPrivacyAccessedAPICategoryDiskSpace: [
     /\bNSURLVolume(?:AvailableCapacity(?:ForImportantUsage|ForOpportunisticUsage)?|TotalCapacity)Key\b/,
     /\bvolume(?:AvailableCapacity(?:ForImportantUsage|ForOpportunisticUsage)?|TotalCapacity)Key\b/,
@@ -340,7 +379,10 @@ export const REQUIRED_REASON_APIS = {
     /\bf?statv?fs\s*\(/,
   ],
   NSPrivacyAccessedAPICategoryActiveKeyboards: [/\bactiveInputModes\b/],
-  NSPrivacyAccessedAPICategoryUserDefaults: [/\bNSUserDefaults\b/, /\bUserDefaults\b/],
+  NSPrivacyAccessedAPICategoryUserDefaults: [
+    /\bNSUserDefaults\b/,
+    /\bUserDefaults\b/,
+  ],
 };
 
 /**
@@ -368,7 +410,9 @@ const SKIP_DIRS = new Set(["node_modules", "android", "ReactAndroid"]);
 /** Problems with the Info.plist's purpose strings, against IOS_PURPOSE_STRINGS. */
 export function purposeStringProblems(infoPlist, roster = IOS_PURPOSE_STRINGS) {
   const problems = [];
-  const shipped = Object.keys(infoPlist ?? {}).filter((key) => key.includes("UsageDescription"));
+  const shipped = Object.keys(infoPlist ?? {}).filter((key) =>
+    key.includes("UsageDescription"),
+  );
   for (const key of shipped.sort()) {
     const expected = roster.get(key);
     if (!expected) {
@@ -384,7 +428,9 @@ export function purposeStringProblems(infoPlist, roster = IOS_PURPOSE_STRINGS) {
   for (const [key, entry] of roster) {
     if (shipped.includes(key)) continue;
     if (entry.retired) {
-      problems.push(`iOS ships no ${key}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`);
+      problems.push(
+        `iOS ships no ${key}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`,
+      );
     } else if (!entry.linkedBy) {
       problems.push(
         `iOS ships no ${key}, but ${entry.requestedBy.file} requests the permission: iOS terminates an app that asks without a purpose string`,
@@ -400,10 +446,15 @@ export function purposeStringProblems(infoPlist, roster = IOS_PURPOSE_STRINGS) {
 }
 
 /** Problems with the Info.plist's `UIBackgroundModes`, against IOS_BACKGROUND_MODES. */
-export function backgroundModeProblems(infoPlist, modes = IOS_BACKGROUND_MODES) {
+export function backgroundModeProblems(
+  infoPlist,
+  modes = IOS_BACKGROUND_MODES,
+) {
   const shipped = infoPlist?.UIBackgroundModes ?? [];
   if (!Array.isArray(shipped)) {
-    return [`iOS ships UIBackgroundModes = ${JSON.stringify(shipped)}, which is not a list`];
+    return [
+      `iOS ships UIBackgroundModes = ${JSON.stringify(shipped)}, which is not a list`,
+    ];
   }
   const problems = [];
   for (const mode of [...new Set(shipped)].sort()) {
@@ -414,7 +465,10 @@ export function backgroundModeProblems(infoPlist, modes = IOS_BACKGROUND_MODES) 
     }
   }
   for (const mode of modes) {
-    if (!shipped.includes(mode)) problems.push(`iOS no longer ships the ${JSON.stringify(mode)} background mode the roster lists`);
+    if (!shipped.includes(mode))
+      problems.push(
+        `iOS no longer ships the ${JSON.stringify(mode)} background mode the roster lists`,
+      );
   }
   return problems;
 }
@@ -442,7 +496,11 @@ export function withoutComments(source) {
     } else if (source[i] === '"' || source[i] === "'" || source[i] === "`") {
       const quote = source[i];
       let j = i + 1;
-      while (j < source.length && source[j] !== quote && (quote === "`" || source[j] !== "\n")) {
+      while (
+        j < source.length &&
+        source[j] !== quote &&
+        (quote === "`" || source[j] !== "\n")
+      ) {
         j += source[j] === "\\" ? 2 : 1;
       }
       out += quote + quote;
@@ -461,14 +519,20 @@ export function withoutComments(source) {
  * repo-relative path to its text (null when the file is missing). A call that
  * survives only in a comment doesn't count.
  */
-export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS]) {
+export function requesterProblems(
+  readSource,
+  rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS],
+) {
   const problems = [];
   for (const roster of rosters) {
     for (const [key, entry] of roster) {
       // Neither has a requester: linkedApiProblems and retiredProblems check them.
       if (entry.linkedBy || entry.retired) continue;
       // `alsoRequestedBy`: a second surface asking for the same permission.
-      for (const { file, call } of [entry.requestedBy ?? entry, ...(entry.alsoRequestedBy ?? [])]) {
+      for (const { file, call } of [
+        entry.requestedBy ?? entry,
+        ...(entry.alsoRequestedBy ?? []),
+      ]) {
         const source = readSource(file);
         if (source === null) {
           problems.push(`${key}: its requester ${file} no longer exists`);
@@ -488,7 +552,10 @@ export function requesterProblems(readSource, rosters = [IOS_PURPOSE_STRINGS, AN
  * (`{ file, text }`). One is allowed only on the version it retired under, and only while nothing
  * asks for the permission.
  */
-export function retiredProblems({ version, sources }, rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS]) {
+export function retiredProblems(
+  { version, sources },
+  rosters = [IOS_PURPOSE_STRINGS, ANDROID_RUNTIME_PERMISSIONS],
+) {
   const problems = [];
   for (const [key, { retired }] of rosters.flatMap((roster) => [...roster])) {
     if (!retired) continue;
@@ -499,7 +566,8 @@ export function retiredProblems({ version, sources }, rosters = [IOS_PURPOSE_STR
     }
     for (const { file, text } of sources) {
       for (const call of retired.requestCalls) {
-        if (!text.includes(call) || !withoutComments(text).includes(call)) continue;
+        if (!text.includes(call) || !withoutComments(text).includes(call))
+          continue;
         problems.push(
           `${key}: ${file} calls ${call.replace(/\($/, "")}, but the roster says its feature is gone. Write a purpose for the new one and give the entry a requestedBy instead of retired`,
         );
@@ -518,7 +586,8 @@ export function nativeSourcesUse(dir, symbol) {
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name) && walk(path)) return true;
       } else if (entry.isFile() && NATIVE_SOURCE.test(entry.name)) {
-        if (withoutComments(readFileSync(path, "utf8")).includes(symbol)) return true;
+        if (withoutComments(readFileSync(path, "utf8")).includes(symbol))
+          return true;
       }
     }
     return false;
@@ -539,7 +608,10 @@ export function appSources(root) {
       if (entry.isDirectory()) {
         if (!APP_SKIP_DIRS.has(entry.name)) walk(path);
       } else if (entry.isFile() && APP_SOURCE.test(entry.name)) {
-        out.push({ file: relative(root, path).replaceAll("\\", "/"), text: readFileSync(path, "utf8") });
+        out.push({
+          file: relative(root, path).replaceAll("\\", "/"),
+          text: readFileSync(path, "utf8"),
+        });
       }
     }
   };
@@ -554,7 +626,10 @@ export function appSources(root) {
  * must still be linked, its pod must still use the symbol Apple flags, and
  * nothing in the app may call the request its text says the app never makes.
  */
-export function linkedApiProblems({ pods, sources }, roster = IOS_PURPOSE_STRINGS) {
+export function linkedApiProblems(
+  { pods, sources },
+  roster = IOS_PURPOSE_STRINGS,
+) {
   const problems = [];
   for (const [key, entry] of roster) {
     if (!entry.linkedBy) continue;
@@ -610,15 +685,24 @@ export function androidPermissionProblems(
   }
   const problems = [];
   for (const [permission, entry] of runtime) {
-    if (entries.some(({ name, remove }) => name === permission && !remove)) continue;
+    if (entries.some(({ name, remove }) => name === permission && !remove))
+      continue;
     problems.push(
       entry.retired
         ? `the Android manifest doesn't declare ${permission}: its feature is gone, so take the entry off the roster too (${entry.retired.issue})`
         : `the Android manifest doesn't declare ${permission}, which a screen requests at runtime`,
     );
   }
-  const declared = [...new Set(entries.filter((entry) => !entry.remove).map((entry) => entry.name))].sort();
-  const removals = [...new Set(entries.filter((entry) => entry.remove).map((entry) => entry.name))].sort();
+  const declared = [
+    ...new Set(
+      entries.filter((entry) => !entry.remove).map((entry) => entry.name),
+    ),
+  ].sort();
+  const removals = [
+    ...new Set(
+      entries.filter((entry) => entry.remove).map((entry) => entry.name),
+    ),
+  ].sort();
   for (const permission of declared) {
     if (!runtime.has(permission) && !template.has(permission)) {
       problems.push(
@@ -657,7 +741,9 @@ export function androidPermissionProblems(
 /** The required-reason categories a source file's text uses. */
 export function requiredReasonCategories(source, apis = REQUIRED_REASON_APIS) {
   return Object.keys(apis)
-    .filter((category) => apis[category].some((pattern) => pattern.test(source)))
+    .filter((category) =>
+      apis[category].some((pattern) => pattern.test(source)),
+    )
     .sort();
 }
 
@@ -672,9 +758,12 @@ export function linkedIosPods({ expoModules, reactNativeConfig }) {
     if (dir && !pods.has(dir)) pods.set(dir, { packageName, dir });
   };
   for (const module of expoModules?.modules ?? []) {
-    for (const pod of module.pods ?? []) add(module.packageName, pod.podspecDir);
+    for (const pod of module.pods ?? [])
+      add(module.packageName, pod.podspecDir);
   }
-  for (const [packageName, dependency] of Object.entries(reactNativeConfig?.dependencies ?? {})) {
+  for (const [packageName, dependency] of Object.entries(
+    reactNativeConfig?.dependencies ?? {},
+  )) {
     const podspec = dependency?.platforms?.ios?.podspecPath;
     if (podspec) add(packageName, dirname(podspec));
   }
@@ -690,8 +779,13 @@ export function linkedIosPods({ expoModules, reactNativeConfig }) {
  * be found, which the caller reports.
  */
 export function reactNativeCoreCategories(rubySource) {
-  const body = rubySource?.match(/def self\.get_core_accessed_apis\b([\s\S]*?)\n\s*end\b/)?.[1] ?? "";
-  return [...new Set(body.match(/NSPrivacyAccessedAPICategory\w+/g) ?? [])].sort();
+  const body =
+    rubySource?.match(
+      /def self\.get_core_accessed_apis\b([\s\S]*?)\n\s*end\b/,
+    )?.[1] ?? "";
+  return [
+    ...new Set(body.match(/NSPrivacyAccessedAPICategory\w+/g) ?? []),
+  ].sort();
 }
 
 /** The categories a pod directory's native sources use, and whether it ships a manifest. */
@@ -708,9 +802,14 @@ export function scanPod(dir, apis = REQUIRED_REASON_APIS) {
       }
       if (entry.name.endsWith(".xcprivacy")) hasManifest = true;
       if (!entry.isFile() || !NATIVE_SOURCE.test(entry.name)) continue;
-      for (const category of requiredReasonCategories(readFileSync(path, "utf8"), apis)) {
+      for (const category of requiredReasonCategories(
+        readFileSync(path, "utf8"),
+        apis,
+      )) {
         if (!categories.has(category)) categories.set(category, []);
-        categories.get(category).push(relative(dir, path).replaceAll("\\", "/"));
+        categories
+          .get(category)
+          .push(relative(dir, path).replaceAll("\\", "/"));
       }
     }
   };
@@ -755,15 +854,26 @@ export function requiredReasonProblems(
         );
         continue;
       }
-      categories = categories.filter((category) => !reactNativeCore.includes(category));
+      categories = categories.filter(
+        (category) => !reactNativeCore.includes(category),
+      );
     } else if (pod.hasManifest) {
       continue;
     }
     if (categories.length === 0) continue;
-    found.set(pod.packageName, [...new Set([...(found.get(pod.packageName) ?? []), ...categories])].sort());
+    found.set(
+      pod.packageName,
+      [
+        ...new Set([...(found.get(pod.packageName) ?? []), ...categories]),
+      ].sort(),
+    );
   }
-  const shippedManifest = new Set(scanned.filter((pod) => pod.hasManifest).map((pod) => pod.packageName));
-  for (const [packageName, categories] of [...found].sort(([a], [b]) => a.localeCompare(b))) {
+  const shippedManifest = new Set(
+    scanned.filter((pod) => pod.hasManifest).map((pod) => pod.packageName),
+  );
+  for (const [packageName, categories] of [...found].sort(([a], [b]) =>
+    a.localeCompare(b),
+  )) {
     const expected = manifestless.get(packageName);
     if (!expected) {
       const why =
@@ -808,7 +918,11 @@ export function swiftPackageFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /\.(podspec|rb)$/.test(entry.name))
-    .filter((entry) => SWIFT_PACKAGE_CALL.test(readFileSync(join(dir, entry.name), "utf8").replace(/^\s*#.*$/gm, "")))
+    .filter((entry) =>
+      SWIFT_PACKAGE_CALL.test(
+        readFileSync(join(dir, entry.name), "utf8").replace(/^\s*#.*$/gm, ""),
+      ),
+    )
     .map((entry) => entry.name)
     .sort();
 }
@@ -844,21 +958,29 @@ export function declaredCategories(config) {
  */
 export function expoCli(root) {
   const mobileDir = join(root, MOBILE_DIR);
-  const expoDir = dirname(createRequire(join(mobileDir, "package.json")).resolve("expo/package.json"));
+  const expoDir = dirname(
+    createRequire(join(mobileDir, "package.json")).resolve("expo/package.json"),
+  );
   const env = { ...process.env, CI: "1", EXPO_NO_TELEMETRY: "1" };
   // app.config.js refuses an EAS production profile without Firebase config.
   // The shell running this may have inherited one, so resolve as plain CI does.
   delete env.EAS_BUILD_PROFILE;
   delete env.EAS_BUILD_PLATFORM;
   return (bin, args) => {
-    const result = spawnSync(process.execPath, [join(expoDir, "bin", bin), ...args], {
-      cwd: mobileDir,
-      env,
-      encoding: "utf8",
-      maxBuffer: 256 * 1024 * 1024,
-    });
+    const result = spawnSync(
+      process.execPath,
+      [join(expoDir, "bin", bin), ...args],
+      {
+        cwd: mobileDir,
+        env,
+        encoding: "utf8",
+        maxBuffer: 256 * 1024 * 1024,
+      },
+    );
     if (result.status !== 0) {
-      throw new Error(`expo ${bin} ${args.join(" ")} exited ${result.status}:\n${result.stderr || result.error}`);
+      throw new Error(
+        `expo ${bin} ${args.join(" ")} exited ${result.status}:\n${result.stderr || result.error}`,
+      );
     }
     return JSON.parse(result.stdout);
   };
@@ -869,7 +991,9 @@ export function main(root = process.cwd(), run = expoCli(root)) {
   // one exists, and keeps what a stale Info.plist already says: a purpose
   // string left there hides the plugin default a clean build would ship. The
   // tree is generated and gitignored, so the gate reads only a clean checkout.
-  const generated = ["ios", "android"].filter((dir) => existsSync(join(root, MOBILE_DIR, dir)));
+  const generated = ["ios", "android"].filter((dir) =>
+    existsSync(join(root, MOBILE_DIR, dir)),
+  );
   if (generated.length > 0) {
     return {
       checked: null,
@@ -890,15 +1014,26 @@ export function main(root = process.cwd(), run = expoCli(root)) {
     };
   }
 
-  const reactNativeConfig = run("autolinking", ["react-native-config", "--platform", "ios", "--json"]);
+  const reactNativeConfig = run("autolinking", [
+    "react-native-config",
+    "--platform",
+    "ios",
+    "--json",
+  ]);
   const pods = linkedIosPods({
     expoModules: run("autolinking", ["resolve", "--platform", "ios", "--json"]),
     reactNativeConfig,
   });
   const declared = declaredCategories(config);
   const setupProblems = [];
-  if (pods.length === 0) setupProblems.push("autolinking listed no iOS pods, so the required-reason scan read nothing");
-  if (declared.length === 0) setupProblems.push("ios.privacyManifests declares no required-reason categories");
+  if (pods.length === 0)
+    setupProblems.push(
+      "autolinking listed no iOS pods, so the required-reason scan read nothing",
+    );
+  if (declared.length === 0)
+    setupProblems.push(
+      "ios.privacyManifests declares no required-reason categories",
+    );
   if (!reactNativeConfig?.reactNativePath) {
     setupProblems.push(
       "autolinking's react-native-config report names no reactNativePath, so react-native's own pods went unscanned. Has the Expo CLI output changed shape?",
@@ -916,13 +1051,22 @@ export function main(root = process.cwd(), run = expoCli(root)) {
     swiftPackageFiles: swiftPackageFiles(pod.dir),
   }));
   const aggregation = reactNativeConfig?.reactNativePath
-    ? join(reactNativeConfig.reactNativePath, "scripts/cocoapods/privacy_manifest_utils.rb")
+    ? join(
+        reactNativeConfig.reactNativePath,
+        "scripts/cocoapods/privacy_manifest_utils.rb",
+      )
     : null;
   const reactNativeCore =
-    aggregation && existsSync(aggregation) ? reactNativeCoreCategories(readFileSync(aggregation, "utf8")) : [];
+    aggregation && existsSync(aggregation)
+      ? reactNativeCoreCategories(readFileSync(aggregation, "utf8"))
+      : [];
 
   return {
-    checked: { purposeStrings: IOS_PURPOSE_STRINGS.size, pods: pods.length, declared },
+    checked: {
+      purposeStrings: IOS_PURPOSE_STRINGS.size,
+      pods: pods.length,
+      declared,
+    },
     violations: [
       ...setupProblems,
       ...purposeStringProblems(modResults.ios.infoPlist),

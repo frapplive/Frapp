@@ -9,7 +9,7 @@ const tell = tellAs("photo-save: line");
 export const usePhotoSaver = () => useSavePhotos(tell);
 
 /**
- * Save, in a photo viewer's glass bar and menu (`PhotoPages` `actions`):
+ * Save, the main button of a photo viewer's bar (`PhotoPages` `actions`):
  * the action the chat, album and task viewers all have (#6770;
  * `spec/behavior/photos.md` § What a member sees and does, "Saving to the
  * phone"). None on a build without the media library. It is busy while its
@@ -23,6 +23,7 @@ export function savePhotoAction(
 ): PhotoAction | null {
   if (!saver.available || saveKey === null || photos.length === 0) return null;
   return {
+    main: true,
     symbol: "download",
     label: `Save to ${CAMERA_ROLL_NAME}`,
     track: "Save photo",

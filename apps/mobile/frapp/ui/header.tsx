@@ -32,7 +32,7 @@ type HeaderProps = {
   titleLabel?: string;
   /**
    * One quiet line under a title that is a door, and what a press on it
-   * opens. Under a title with a face (`titleIcon`) it is only words.
+   * opens. Under any other title it is only words.
    */
   titleLine?: string;
   onTitleLine?: () => void;
@@ -170,15 +170,22 @@ export function Header({
             </View>
           </View>
         ) : title ? (
-          <Text
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            // The name gives way last: a long one takes a second line.
-            numberOfLines={2}
-            style={[styles.fill, styles.titleText]}
-          >
-            {emojiText(title, TITLE)}
-          </Text>
+          <View style={styles.fill}>
+            <Text
+              accessibilityRole="header"
+              accessibilityLabel={title}
+              // The name gives way last: a long one takes a second line.
+              numberOfLines={2}
+              style={styles.titleText}
+            >
+              {emojiText(title, TITLE)}
+            </Text>
+            {titleLine ? (
+              <Text numberOfLines={1} style={styles.titleLineText}>
+                {titleLine}
+              </Text>
+            ) : null}
+          </View>
         ) : (
           <View style={styles.fill} />
         )}

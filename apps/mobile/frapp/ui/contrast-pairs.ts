@@ -1,7 +1,7 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
 import {
-  COMPOSER_QUIET_INK,
+  DROP_QUIET_INK,
   CONVERSATION_QUIET_INK,
   SEARCH_FLOOR_ON_WASH,
   SECTION_HEADER_INK,
@@ -33,7 +33,7 @@ export type PhoneContrastPair = ContrastPair<TextToken>;
  * screen. The smallest status bar a phone has is 20 (an iPhone SE); a header
  * is at least `paneHeaderCompact` tall, and a list's first rows start a
  * section header's height under it. The top itself is measured too: content
- * scrolls up there under a floating header.
+ * scrolls up there under a page's name.
  */
 const SMALLEST_STATUS_BAR = 20;
 const WASH_DEPTHS = {
@@ -144,7 +144,7 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
       backdrop,
     );
     // A conversation's times, marks and day line (#6909): its oldest rows
-    // scroll up under the floating header, where the wash is strongest.
+    // scroll up under a page's name, where the wash is strongest.
     add(
       "A conversation's time, mark or day line",
       tokenOf(CONVERSATION_QUIET_INK),
@@ -218,8 +218,8 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   // The composer's box is the same glass (#7834, #8087).
   add(
     "The composer's placeholder",
-    tokenOf(COMPOSER_QUIET_INK),
-    COMPOSER_QUIET_INK,
+    tokenOf(DROP_QUIET_INK),
+    DROP_QUIET_INK,
     on,
     stack,
   );

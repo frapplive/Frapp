@@ -192,20 +192,14 @@ describe("dictation in Ask's field on the phone", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("puts the words in where the cursor was, with nothing to put back", async () => {
+  it("puts the words in the field, with nothing to put back", async () => {
     act(() => {
-      tree = create(<Field start="Who drives? Bring cones." />);
+      tree = create(<Field />);
     });
-    const [input] = byLabel(ASK_COPY.placeholder);
-    await act(async () =>
-      input!.props.onSelectionChange({
-        nativeEvent: { selection: { start: 12, end: 12 } },
-      }),
-    );
     await press(DICTATION_COPY.dictate);
     await act(async () => state.options!.onText("Rides at six."));
     const [after] = byLabel(ASK_COPY.placeholder);
-    expect(after!.props.value).toBe("Who drives? Rides at six. Bring cones.");
+    expect(after!.props.value).toBe("Rides at six.");
     expect(
       tree!.root.findAll((node) => node.props.testID === "composer-dictated"),
     ).toHaveLength(0);

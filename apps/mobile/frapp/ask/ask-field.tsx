@@ -1,5 +1,5 @@
 import { type RefObject, useState } from "react";
-import { StyleSheet, Text, type TextInput, View } from "react-native";
+import { StyleSheet, type TextInput, View } from "react-native";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import {
   ASK_ATTACH_COPY,
@@ -11,23 +11,19 @@ import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
 import { useFocusWhenPicked } from "@/lib/photo-pick";
+import { composerAnatomy as anatomy, space } from "@repo/theme/phone";
+import { Round } from "../ui/bar-middle";
 import {
-  color,
-  composerAnatomy as anatomy,
-  radius,
-  space,
-  text,
-} from "@repo/theme/phone";
-import {
-  DictationControl,
   DictationHeard,
   DictationLevel,
+  DictationMic,
   DictationOver,
   DictationStop,
 } from "../ui/dictation";
+import { DropFoot, dropParts } from "../ui/drop-foot";
+import { DropWords } from "../ui/drop-words";
 import { holdHoverWord, useHoverWord } from "../ui/hover-word";
 import { SendButton } from "../ui/send-button";
-import { WriteBox } from "../ui/write-box";
 import {
   AskAttachedChips,
   AskAttachPlus,
@@ -50,26 +46,22 @@ function sayRefused(line: string | null) {
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
  * question or a request, typed or said in one place. Web's
- * `frapp/ask/ask-field.tsx` mirrored, less the mic (web has none). One row
- * at the screen's foot, as every chat's is, on a new thread too. It grows
- * with what is typed, up to the field's tallest. Return is a new line, as in every phone's chat; Send
- * sends. No mark leads it (Paul, 2026-12-19: "get this star out").
+ * `frapp/ask/ask-field.tsx` mirrored, less the mic (web has none). It is the
+ * bar, as every chat's box is (`DropFoot`), and grows with what is typed.
  *
  * Dictation (#5276) is the chat composer's, from the same parts: the mic
- * before Send; while it listens, the words heard over cancel, the voice
- * line, Stop and Send; Frapp then tidies them and puts them in where the
- * cursor was. Send while it listens stops it and sends what was heard.
+ * while nothing is written, and a row in the plus after; while it listens, the words heard over cancel,
+ * the voice line, Stop and Send; Frapp then tidies them and puts them in
+ * where the cursor was. Send while it listens stops it and sends what was
+ * heard.
  *
  * Its plus attaches chats, events and tasks (Paul, 2026-12-19), each from
- * its searchable sheet; they sit as chips at the top of the box with the
- * record the screen's ⋯ opened it on (`useAskAttachments`), as web's do.
+ * its searchable sheet; they sit as chips over the words with the record the
+ * thread was started from (`useAskAttachments`), as web's do.
  *
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered (R15Ask: "Send is greyed"). A press on it then says
  * why, as a greyed button does.
- *
- * Under the box, one muted line says answers can be wrong (#7739). Its
- * owner's foot spaces the two.
  */
 export function AskField({
   field,
@@ -123,125 +115,121 @@ export function AskField({
     onSend();
   };
   const heardSend = useSendWhenHeard({ voice, target: null, send });
+  const written = value.trim().length > 0;
   // While it listens, Send is ready: it stops and sends what was heard.
-  const blocked = waiting !== null || (!dictating && value.trim().length === 0);
+  const blocked = waiting !== null || (!dictating && !written);
 
-  const sendButton = (
-    <View key="send" ref={anchor} collapsable={false}>
-      <SendButton
-        label={ASK_COPY.send}
-        ready={!blocked}
-        why={waiting}
-        glyph="send"
-        onPress={() => {
-          if (waiting !== null) say(waiting);
-          else if (dictating) heardSend.hold();
-          else if (!blocked) send();
-        }}
-      />
-      {reason}
-    </View>
-  );
-  // Why a try ended short, over the box once it is over.
-  const notice = dictating ? null : voice.dictation.notice;
+  const canDictate = voice.dictation.available && voice.roomLeft > 0;
+  const dictate = () => {
+    // The field lets go first, so the keyboard goes with it.
+    field.current?.blur();
+    voice.start();
+  };
+
   return (
     <>
-      {notice !== null ? (
-        <DictationOver
-          notice={notice}
-          fullText={DICTATION_COPY.notice.full}
-          onDismiss={voice.dictation.dismiss}
-        />
-      ) : null}
-      <View style={styles.floor}>
-        <WriteBox
-          field={field}
-          layout="row"
-          value={value}
-          onChange={onChange}
-          onSelectionChange={voice.noteSelection}
-          placeholder={ASK_COPY.placeholder}
-          label={ASK_COPY.placeholder}
-          maxLength={ASK_QUESTION_MAX_LENGTH}
-          plus={
+      <DropFoot
+        testID="ask-field"
+        over={
+          <>
+            {/* Why a try ended short, once it is over. */}
+            {!dictating && voice.dictation.notice !== null ? (
+              <View style={[dropParts.line, styles.notice]}>
+                <DictationOver
+                  notice={voice.dictation.notice}
+                  fullText={DICTATION_COPY.notice.full}
+                  onDismiss={voice.dictation.dismiss}
+                />
+              </View>
+            ) : null}
+            <AskFieldPhotos photos={photos} pending={photoPick.pending} />
+            {attach.chips.length > 0 ? (
+              <View style={[dropParts.card, styles.chips]}>
+                <AskAttachedChips
+                  chips={attach.chips}
+                  onRemove={attach.remove}
+                />
+              </View>
+            ) : null}
+            {dictating ? (
+              <DictationHeard
+                live={voice.dictation.live}
+                before={voice.around.before}
+                after={voice.around.after}
+                tidying={phase === "cleaning"}
+              />
+            ) : null}
+          </>
+        }
+        start={
+          dictating ? (
+            <Round
+              testID="ask-cancel"
+              label={DICTATION_COPY.cancel}
+              symbol={anatomy.glyph.stop}
+              onPress={heardSend.cancel}
+            />
+          ) : undefined
+        }
+        lead={
+          dictating ? null : (
             <AskAttachPlus
               kinds={attachKinds}
               full={attach.full}
               photosFull={photos.full}
+              onDictate={written && canDictate ? dictate : null}
               onChoose={setPicking}
               onPhoto={(source) => {
                 void photoPick.pick(source).then(sayRefused);
               }}
             />
-          }
-          top={
-            attach.chips.length > 0 ||
-            photos.chips.length > 0 ||
-            photoPick.pending ? (
-              <View style={styles.top}>
-                <AskAttachedChips
-                  chips={attach.chips}
-                  onRemove={attach.remove}
+          )
+        }
+        tail={
+          !dictating && !written && canDictate ? (
+            <DictationMic testID="ask-mic" onPress={dictate} />
+          ) : null
+        }
+        after={
+          <>
+            {phase === "listening" ? (
+              <DictationStop onPress={voice.dictation.finish} />
+            ) : null}
+            {!written && !dictating ? null : (
+              <View ref={anchor} collapsable={false}>
+                <SendButton
+                  label={ASK_COPY.send}
+                  ready={!blocked}
+                  why={waiting}
+                  glyph="send"
+                  onPress={() => {
+                    if (waiting !== null) say(waiting);
+                    else if (dictating) heardSend.hold();
+                    else if (!blocked) send();
+                  }}
                 />
-                <AskFieldPhotos photos={photos} pending={photoPick.pending} />
+                {reason}
               </View>
-            ) : null
-          }
-          mic={
-            voice.dictation.available ? (
-              <DictationControl
-                testID="ask-mic"
-                label={DICTATION_COPY.dictate}
-                glyph={anatomy.glyph.mic}
-                onPress={() => {
-                  // The field lets go first, so the keyboard goes with it.
-                  field.current?.blur();
-                  voice.start();
-                }}
-              />
-            ) : null
-          }
-          send={sendButton}
-          dictating={
-            dictating
-              ? {
-                  heard: (
-                    <DictationHeard
-                      live={voice.dictation.live}
-                      before={voice.around.before}
-                      after={voice.around.after}
-                      tidying={phase === "cleaning"}
-                      fit="box"
-                    />
-                  ),
-                  tools: [
-                    <DictationControl
-                      key="cancel"
-                      testID="ask-cancel"
-                      label={DICTATION_COPY.cancel}
-                      glyph={anatomy.glyph.stop}
-                      onPress={heardSend.cancel}
-                    />,
-                    phase === "listening" ? (
-                      <DictationLevel key="level" live={voice.dictation.live} />
-                    ) : (
-                      <View key="level" style={styles.fill} />
-                    ),
-                    phase === "listening" ? (
-                      <DictationStop
-                        key="stop"
-                        label={DICTATION_COPY.stop}
-                        onPress={voice.dictation.finish}
-                      />
-                    ) : null,
-                    sendButton,
-                  ],
-                }
-              : null
-          }
-        />
-      </View>
-      <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
+            )}
+          </>
+        }
+      >
+        {dictating ? (
+          <DictationLevel live={voice.dictation.live} />
+        ) : (
+          <DropWords
+            field={field}
+            value={value}
+            empty={value.length === 0}
+            onChangeText={onChange}
+            onSelectionChange={(event) =>
+              voice.noteSelection(event.nativeEvent.selection)
+            }
+            placeholder={ASK_COPY.placeholder}
+            maxLength={ASK_QUESTION_MAX_LENGTH}
+          />
+        )}
+      </DropFoot>
       <AskAttachSheet
         kind={picking}
         attach={attach}
@@ -252,10 +240,6 @@ export function AskField({
 }
 
 const styles = StyleSheet.create({
-  disclaimer: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  // The thread scrolls behind the box, whose own fill is see-through.
-  floor: { borderRadius: radius.composer, backgroundColor: color.ground },
-  fill: { flex: 1, minHeight: space[1] },
-  top: { gap: space[1.5] },
-  note: { ...text("meta"), color: color.textMuted },
+  notice: { marginBottom: space[2] },
+  chips: { marginBottom: space[2] },
 });

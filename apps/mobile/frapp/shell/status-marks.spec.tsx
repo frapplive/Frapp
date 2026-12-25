@@ -88,10 +88,10 @@ vi.mock("@/frapp/face-paint", () => ({
 import { StatusLayer, StatusMarksProvider } from "@/frapp/shell/status-marks";
 import { color } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
-import { FloatingHeader } from "@/frapp/ui/floating-header";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { StatusMark } from "@/frapp/ui/status-mark";
+import { TopName } from "@/frapp/ui/top-name";
 import { fakeScreen } from "@/test/fake-screen";
 import { screenText } from "@/test/screen-text";
 
@@ -138,11 +138,11 @@ describe("the new Frapp's status marks", () => {
     vi.mocked(usePathname).mockReturnValue("/");
   });
 
-  /** A conversation's floating header, as the channel screen draws it. */
+  /** A conversation's name, as the channel screen draws it. */
   const chatHeader = (
-    <FloatingHeader
-      title="Dev Log"
-      more={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
+    <TopName
+      name="Dev Log"
+      entries={[{ label: "Search", icon: "search", onSelect: vi.fn() }]}
     />
   );
   const app = (screen: React.ReactNode) => (

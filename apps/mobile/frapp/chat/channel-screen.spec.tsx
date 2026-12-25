@@ -1086,12 +1086,12 @@ describe("a channel on the phone", () => {
   };
   const pressables = () =>
     tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
-  const press = async (label: string) => {
+  const press = async (label: string, event?: object) => {
     const node = pressables().find(
       (each) => each.props.accessibilityLabel === label,
     );
     if (!node) throw new Error(`No button "${label}"`);
-    await act(async () => node.props.onPress());
+    await act(async () => node.props.onPress(event));
   };
   const count = (words: string) =>
     screenText(tree!)
@@ -1368,7 +1368,7 @@ describe("a channel on the phone", () => {
     });
   });
 
-  it("floats its glass header and composer over the list, which keeps their room at its ends (#7834)", async () => {
+  it("floats its name and composer over the list, which keeps their room at its ends (#7834)", async () => {
     await draw();
     const byTestId = (id: string) =>
       tree!.root.findAll(
@@ -1376,14 +1376,14 @@ describe("a channel on the phone", () => {
       )[0]!;
     const header = byTestId("conversation-header");
     const foot = byTestId("conversation-foot");
-    // The header is its pieces of glass: the way back, the channel's pill,
-    // and the menu, which leads with Search.
-    expect(
-      header.findAll(
-        (node) =>
-          typeof node.type === "string" && node.props.testID === "glass",
-      ),
-    ).toHaveLength(3);
+    // The only glass is the bar's, where the words and the way back are.
+    const glasses = (node: typeof header) =>
+      node.findAll(
+        (each) =>
+          typeof each.type === "string" && each.props.testID === "glass",
+      );
+    expect(glasses(header)).toHaveLength(0);
+    expect(glasses(foot)).toHaveLength(1);
     expect(
       foot.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toHaveLength(1);
@@ -1432,11 +1432,11 @@ describe("a channel on the phone", () => {
             .filter(Boolean),
         ) as { height?: number }
       ).height;
-    // The list opens: the foot grows by it and the gap under it, and the
-    // list says how much of that floats.
+    // The list opens: the foot grows by it, and the list says how much of
+    // that is its own.
     await act(async () => {
       byTestId("conversation-foot").props.onLayout({
-        nativeEvent: { layout: { height: 90 + 200 + space[2] } },
+        nativeEvent: { layout: { height: 90 + 200 } },
       });
       byTestId("composer-list-over").props.onLayout({
         nativeEvent: { layout: { height: 200 } },
@@ -1709,16 +1709,13 @@ describe("a channel on the phone", () => {
     expect(state.cursorActive.at(-1)).toBe(true);
   });
 
-  it("sends the draft from the composer, and greys Send while it is empty", async () => {
+  it("sends the draft from the composer, and offers no Send while it is empty (#9140)", async () => {
     await draw();
     const send = () =>
       pressables().find(
         (node) => node.props.accessibilityLabel === COMPOSER_WORDS.send,
       )!;
-    // Grey, and a press says why rather than nothing (#7626, as web's).
-    expect(send().props.accessibilityState.disabled).toBe(true);
-    await press(COMPOSER_WORDS.send);
-    expect(state.chat.send).not.toHaveBeenCalled();
+    expect(send()).toBeUndefined();
     act(() => tree?.unmount());
 
     state.chat = { ...state.chat, draft: "On my way" };
@@ -1969,7 +1966,7 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    const box = tree!.root.findByProps({ testID: "composer-held" });
+    const box = tree!.root.findByProps({ testID: "composer-why" });
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
   });
@@ -3956,20 +3953,22 @@ describe("a channel on the phone", () => {
     ).toEqual([]);
   });
 
-  it("opens the channel's details from its title, and a direct conversation's title opens nothing", async () => {
+  it("opens the channel's details from its name's menu, and a direct conversation has none", async () => {
     await draw();
-    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+    await press(moreLabel("general"), { nativeEvent: { pageX: 0, pageY: 0 } });
+    await press(CHANNEL_DETAILS_LABEL);
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
       "/channel-details?channel=ch1",
     );
     act(() => tree!.unmount());
     state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
     await draw();
+    await press(moreLabel("Sam Rivera"), {
+      nativeEvent: { pageX: 0, pageY: 0 },
+    });
     expect(
       pressables().filter(
-        (node) =>
-          node.props.accessibilityLabel ===
-          SIDE_PANE_WORDS.detailsOf("# general"),
+        (node) => node.props.accessibilityLabel === CHANNEL_DETAILS_LABEL,
       ),
     ).toHaveLength(0);
   });
@@ -4486,7 +4485,7 @@ describe("a channel on the phone", () => {
       await draw({ resume: true });
       expect(state.scrolledTo).toEqual(["m1"]);
       // `viewPosition: 1` is the top of the screen on the inverted list.
-      // At the top of what shows: under the glass header, not behind it
+      // At the top of what shows: under the name, not behind it
       // (#7834).
       expect(state.placements).toEqual([
         { viewPosition: 1, animated: false, viewOffset: expect.any(Number) },
@@ -4764,11 +4763,11 @@ describe("a channel on the phone", () => {
       meetingState.meeting = null;
     });
 
-    it("marks the channel's title as a door with a right chevron", async () => {
+    it("marks the channel's name as a door to its menu", async () => {
       await draw();
       const cues = drawnSymbols(tree!.root).map((symbol) => symbol.name);
-      expect(cues.filter((name) => name === "open")).toHaveLength(1);
-      expect(cues.filter((name) => name === "expand")).toHaveLength(0);
+      expect(cues.filter((name) => name === "expand")).toHaveLength(1);
+      expect(cues.filter((name) => name === "open")).toHaveLength(0);
     });
 
     it("goes to a loaded message the route names, lights it, and takes the name off", async () => {

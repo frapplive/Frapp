@@ -91,9 +91,9 @@ export type ComposerInput = {
    */
   adds: { photos: boolean; gif: boolean; forms: number };
   /**
-   * The member is writing (#7627). The phone's field has focus. Web's has
-   * words in it instead: a press on a tool takes a web field's focus, and a
-   * box that changed shape under the press would move the tool away from it.
+   * The member is writing (#7627): there are words in the field. Focus alone
+   * isn't it, since a press on a tool takes the field's focus, and a box that
+   * changed shape under the press would move the tool away from it.
    */
   focused: boolean;
   /**
@@ -103,19 +103,22 @@ export type ComposerInput = {
    */
   multiline: boolean;
   /**
-   * Whether this shell draws two rows while typing (#7627, Paul's shape C,
-   * 2026-12-10): the phone's does; web's does while its box is narrower than
-   * `composerAnatomy.stackBelow` (#8151), and otherwise stays one row and
-   * grows.
+   * Whether this shell puts the tools under the words while someone writes.
+   * Web's does while its box is narrower than `composerAnatomy.stackBelow`
+   * (#8151). The phone's box is its bar, one row that grows with the words
+   * (#9140); it had two rows from 2026-12-10 (#7627) until then.
    */
   stacks: boolean;
   /**
-   * What this shell could put in the box beside Send, before the model
-   * decides whether it may: the mic (the phone, where it has a
-   * recogniser, #7628) and the camera (the phone, where the plus takes
-   * photos, #6503). Web offers neither.
+   * Whether an empty box is drawn without Send, which joins it with the first
+   * word (the phone's, as Messages and WhatsApp do). Web's Send always shows.
    */
-  offers: { mic: boolean; camera: boolean };
+  restsWithoutSend: boolean;
+  /**
+   * Whether this shell has a mic to put in the box (the phone, where it has a
+   * recogniser, #7628), before the model decides whether it may.
+   */
+  offers: { mic: boolean };
   /** Dictation: off, listening to the member, or with Frapp to be tidied. */
   dictation: "idle" | "listening" | "tidying";
   /** Characters the field has left for dictated words. */
@@ -139,19 +142,12 @@ export type ComposerPart = "drop" | "status" | "dictated" | "box";
  * `cancel` and Send.
  */
 export type ComposerBoxPart =
-  | "plus"
-  | "field"
-  | "camera"
-  | "mic"
-  | "send"
-  | "cancel"
-  | "heard"
-  | "level"
-  | "stop";
+  "plus" | "field" | "mic" | "send" | "cancel" | "heard" | "level" | "stop";
 
 /**
- * The box's shape (#7627): one row (plus, field, the rest, Send), or two
- * while the member writes, the words on top and the tools under them.
+ * The box's shape (#7627): one row (plus, field, the rest, Send), or two, the
+ * words on top and the tools under them: a narrow web box while the member
+ * writes, and the phone's while dictation listens.
  */
 export type ComposerShape = "row" | "stacked";
 
@@ -310,42 +306,36 @@ export function composerModel(input: ComposerInput): ComposerModel {
 
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
-  // The mic adds to what is written (an edit too, as today's app), never
-  // to the note carried with a forward, a card or an answer being posted,
-  // and only while the field has room.
+  // The mic gives way to Send once there are words, as in Messages and
+  // WhatsApp, and never adds to the note carried with a forward or an answer
+  // being posted.
   const mic =
     input.offers.mic &&
     input.canSend &&
     (!carrying || card) &&
     !fieldLocked &&
     input.sending === null &&
-    input.roomLeft > 0;
-  // The camera sits beside the mic only while nothing is written (#6464),
-  // and only where the plus could add a photo.
-  const camera =
-    input.offers.camera &&
-    addsPhotos &&
-    input.adds.photos &&
+    input.roomLeft > 0 &&
     input.text.trim().length === 0;
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
   const tools: ComposerBoxPart[] = [
-    ...(camera ? (["camera"] as const) : []),
     ...(mic ? (["mic"] as const) : []),
-    "send",
+    // A change emptied of its words keeps Save, grey, to say why.
+    ...(input.restsWithoutSend && empty && !editing ? [] : (["send"] as const)),
   ];
-  // Two rows while the member writes or dictates, or once the words run
-  // past one line, a reply, edit or forward over the field, or
-  // photos waiting in the box; one row at rest. A line of status or a dictation notice
-  // doesn't stack it, and neither does an empty field's placeholder. Focus,
-  // not the keyboard: a hardware keyboard never raises the soft one.
+  // Two rows while dictation listens, and in a box that stacks while the
+  // member writes, once the words run past one line, or with a reply, edit or
+  // forward over the field or photos waiting in the box. A line of status or a
+  // dictation notice doesn't stack it, and neither does an empty field's
+  // placeholder.
   const wrote = input.text.length > 0;
   const stacked =
-    input.stacks &&
-    (dictating ||
-      input.focused ||
-      (input.multiline && wrote) ||
-      input.target !== null ||
-      files > 0);
+    dictating ||
+    (input.stacks &&
+      (input.focused ||
+        (input.multiline && wrote) ||
+        input.target !== null ||
+        files > 0));
   const dictationTools: ComposerBoxPart[] =
     input.dictation === "listening"
       ? ["cancel", "level", "stop", "send"]
@@ -418,7 +408,8 @@ export const COMPOSER_AT_REST: ComposerInput = {
   focused: false,
   multiline: false,
   stacks: false,
-  offers: { mic: false, camera: false },
+  restsWithoutSend: false,
+  offers: { mic: false },
   dictation: "idle",
   roomLeft: 1,
   dictated: false,

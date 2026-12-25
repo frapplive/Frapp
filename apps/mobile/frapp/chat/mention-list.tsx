@@ -15,7 +15,7 @@ import {
   roleColorOrNull,
 } from "@repo/validation";
 import { FrappIntelligenceMark } from "../ask/wordmark";
-import { color, size, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -28,12 +28,11 @@ import {
 
 /**
  * The `@` and `+` list on the phone (#6996, R6Composer's rows), floating
- * just above the composer's bar at its width, as web's floats over its
- * field: each person's face, name and title, a line, then each role's
+ * at the top of the composer's bar, over the words: each person's face, name and title, a line, then each role's
  * symbol, name and how many it reaches; or the events, tasks and documents
- * `+` links, each with its symbol and its quiet fact. It is drawn on the
- * menu's own surface and rows (`menuParts`), as web's list is drawn with its
- * menu's, so it reads as the plus's twin.
+ * `+` links, each with its symbol and its quiet fact, in the menu's own rows
+ * (`menuParts`), so it reads as the plus's twin. It draws no surface: it
+ * stands in the bar's glass, or in the card its form gives it.
  *
  * A tap picks. The keyboard stays up: the first tap picks rather than only
  * dismissing it (`keyboardShouldPersistTaps`). Unlike web's it is capped
@@ -65,7 +64,7 @@ export function MentionList({
       testID="mention-list"
       accessibilityRole="list"
       accessibilityLabel={label}
-      style={[menuParts.surface, styles.list]}
+      style={styles.list}
     >
       <ScrollView keyboardShouldPersistTaps="always" bounces={false}>
         {rows.map((row, index) => {
@@ -255,7 +254,7 @@ function Trailing({ words }: { words: string | null }) {
 }
 
 const styles = StyleSheet.create({
-  list: { maxHeight: size.pickerList },
+  list: { maxHeight: size.pickerList, padding: space[1.5] },
   glyph: {
     width: size.faceSmall,
     height: size.faceSmall,
@@ -269,7 +268,7 @@ const styles = StyleSheet.create({
     maxWidth: "50%",
     flexShrink: 0,
     ...text("small"),
-    color: color.textFaint,
+    color: color.textMuted,
   },
   overdue: { color: color.bad },
 });

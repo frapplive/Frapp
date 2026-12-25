@@ -121,7 +121,7 @@ model is `packages/chat-core/src/composer-model.ts`, its states `composer-states
 `composerAnatomy`.
 
 What blocks a merge, all in required jobs: each contract spec draws its shell in every shared state and
-checks the parts, Send, the press, the glyph and the anatomy's sizes (`COMPOSER_SIZED_PARTS`: another
+checks the parts, Send, the press, the glyph and its surface's sizes (`COMPOSER_SIZED_PARTS`: another
 size token passes the token lint, so the size is measured); a glyph the anatomy names is read from it in
 a registered shell (lint); and `scripts/ui-pairs.test.mjs` (in `npm run check:ui-rules`) holds the
 register to the tree. A PR that changes one shell alone is not blocked (Paul, 2026-12-13): the

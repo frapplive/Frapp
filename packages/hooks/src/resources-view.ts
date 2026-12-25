@@ -125,6 +125,8 @@ export const RESOURCES_WORDS = {
   fromDrive: "Google Drive",
   top: "Top of Documents",
   close: "Close",
+  /** Under an open file's name on the phone: "PDF in Bylaws". */
+  fileIn: (kind: string, place: string) => `${kind} in ${place}`,
   /** The Drive mark after a synced file's title, for a screen reader. */
   fromDriveMark: "From Google Drive",
   /** The file viewer (3C7, #7299; boards R4File, R4FileWide). */

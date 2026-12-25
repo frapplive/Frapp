@@ -10,7 +10,7 @@ import { MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
-import { color, size } from "@repo/theme/phone";
+import { color, composerAnatomy } from "@repo/theme/phone";
 import { BarInPlace } from "../ui/bar-in-place";
 import { FrappUi } from "../ui/provider";
 import { NoteComposer, recorderBar } from "./recorder-bar";
@@ -278,8 +278,8 @@ describe("the note box over the keyboard", () => {
     expect(box().props.onSubmitEditing).toBeUndefined();
     // The whole notes' limit, not an agenda item's 200 characters.
     expect(box().props.maxLength).toBe(MEETING_NOTES_MAX_LENGTH);
-    // It grows with its words up to the tall field's tallest, then scrolls.
-    expect(flat(box().props.style).maxHeight).toBe(size.fieldAreaTall);
+    // It grows with its words up to a message box's tallest, then scrolls.
+    expect(flat(box().props.style).maxHeight).toBe(composerAnatomy.fieldMax);
   });
 
   it("saves with the arrow, which is grey and still while the box is empty, and stays open for the next note", () => {

@@ -25,26 +25,24 @@ import { buildPollMessage } from "./polls";
  * model can't drift either. Every state offers the plus a photo picker and
  * a GIF picker; a shell gives its own composer whatever that takes.
  *
- * Since #7627 the two shells differ where Paul asked them to: the phone's
- * box stacks into two rows while the member writes and offers the camera
- * and the mic, and web's has neither and stays one row unless it is too
- * narrow for one (#8151; its own spec draws that). So the box and its
- * shape are written out per surface, and `inputFor` adds what a surface
- * offers to a state's input. A state only one surface can reach (the phone
- * listening) names it in `only`.
+ * The two shells differ where Paul asked them to: the phone's box is its bar
+ * (#9140), with Back beside it, a mic while nothing is written and Send once
+ * something is; web's has Send always and no mic, and puts its tools under the
+ * words only where it is too narrow for one row (#8151; its own spec draws
+ * that). So the box is written out per surface, and `inputFor` adds what a
+ * surface offers to a state's input. A state only one surface can reach (the
+ * phone listening) names it in `only`.
  */
 export type ComposerSurface = "web" | "phone";
 
 /**
- * The parts whose size the anatomy sets, each by its `composerAnatomy` key
- * (#7629). Each app's contract test measures them in every state it draws:
- * Send and the plus a control across, the box a composer high. A shell that
- * gives one of them another size token fails there, though its token is legal.
+ * The parts each surface's spec measures, and the size each is (#7629): web's
+ * by its key in `composerAnatomy`, the phone's by its key in the theme's
+ * `size`, because its box is its bar (#9140) and Send is the bar's main button.
  */
 export const COMPOSER_SIZED_PARTS = {
-  send: "control",
-  plus: "control",
-  box: "height",
+  web: { send: "control", plus: "control", box: "height" },
+  phone: { send: "barControl", plus: "control", box: "barControl" },
 } as const;
 
 /**
@@ -53,10 +51,10 @@ export const COMPOSER_SIZED_PARTS = {
  */
 export const COMPOSER_SURFACES: Record<
   ComposerSurface,
-  Pick<ComposerInput, "stacks" | "offers">
+  Pick<ComposerInput, "stacks" | "restsWithoutSend" | "offers">
 > = {
-  web: { stacks: false, offers: { mic: false, camera: false } },
-  phone: { stacks: true, offers: { mic: true, camera: true } },
+  web: { stacks: false, restsWithoutSend: false, offers: { mic: false } },
+  phone: { stacks: false, restsWithoutSend: true, offers: { mic: true } },
 };
 
 export type ComposerState = {
@@ -73,9 +71,9 @@ export type ComposerState = {
     uploads?: true;
     /** A card waits inside the box, over the words. */
     card?: true;
-    /** The box's parts start to end on each surface (stacked: the field first). */
+    /** The box's parts start to end on each surface. */
     box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
-    /** The phone's shape; web's, with room, is one row. */
+    /** Two rows only while the phone listens; web's, with room, is one. */
     shape: ComposerShape;
     send: "ready" | "off";
     press: SendPress;
@@ -221,7 +219,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "camera", "mic", "send"],
+        phone: ["plus", "field", "mic"],
       },
       shape: "row",
       send: "off",
@@ -236,7 +234,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
       shape: "row",
       send: "ready",
@@ -251,9 +249,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -266,9 +264,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -282,9 +280,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "off",
       press: "say",
       glyph: "send",
@@ -300,9 +298,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "off",
       press: "say",
       glyph: "send",
@@ -316,9 +314,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       quote: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -333,9 +331,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       uploads: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "off",
       press: "say",
       glyph: "send",
@@ -347,8 +345,8 @@ const COMPOSER_STATES: readonly ComposerState[] = [
     {
       parts: ["box"],
       quote: true,
-      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
-      shape: "stacked",
+      box: { web: ["field", "send"], phone: ["field", "send"] },
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "save",
@@ -361,7 +359,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -374,7 +372,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       quote: true,
       box: { web: ["field", "send"], phone: ["field", "send"] },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -388,9 +386,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       card: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "mic", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -404,9 +402,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       card: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -423,9 +421,9 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       card: true,
       box: {
         web: ["plus", "field", "send"],
-        phone: ["field", "plus", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
-      shape: "stacked",
+      shape: "row",
       send: "off",
       press: "say",
       glyph: "send",
@@ -437,7 +435,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed, hold: W.hold },
     {
       parts: ["status", "box"],
-      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
+      box: { web: ["field", "send"], phone: ["field", "send"] },
       shape: "row",
       send: "off",
       press: "wait",
@@ -451,7 +449,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "mic", "send"],
+        phone: ["plus", "field", "send"],
       },
       shape: "row",
       send: "off",
@@ -466,7 +464,7 @@ const COMPOSER_STATES: readonly ComposerState[] = [
       parts: ["box"],
       box: {
         web: ["plus", "field", "send"],
-        phone: ["plus", "field", "camera", "mic", "send"],
+        phone: ["plus", "field", "mic"],
       },
       shape: "row",
       send: "off",

@@ -139,14 +139,13 @@ Its narrow width is the page beside chat.
 
 ### Glass
 
-Chrome only: the sidebar, headers, the phone's bars, and the phone's composer box.
+Chrome only: the sidebar, headers, and the phone's bar in each of its shapes, the box to write in included.
 Never under something that is read, and never inside content: what is read over the composer (a status line) sits on a solid card above its glass.
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
-The composer box keeps a field's edge over its glass.
-A floating header's buttons each sit in round glass of their own, which clips their press to the circle.
+On the phone, nothing at the top of a page is glass.
 
 ### Wash
 
@@ -458,8 +457,8 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 
 On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
 
-- The photo fills the screen on the ground. Over it float the floating header's glass (the close at the top left, whose and when with "2 of 3" in the middle, the `⋯` at the right) and the photo's actions in a small glass toolbar at the foot: Share, Copy Image, Save, Reply and Go to message in chat; Copy Image and Save in an album and a task. The close and `⋯` are named for the photo ("Close this photo"), not for whose it is. Share, Copy Image and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the glass is hidden. The viewer's header draws none of the app's status marks: those stay over every layer.
-- A swipe pages. A tap hides the glass and leaves the photo; another brings it back. A photo that couldn't load keeps the glass up, and still drags away.
+- The photo fills the screen on the ground. Its name stands small at the top on no glass (`TopName`: in a chat whose, with when and "2 of 3" on the line under it), and its actions are the phone's bar at the foot (#9140): the close where Back is, two quiet round buttons, and Save, which is what most people open a photo to do. In chat the two are Reply and Share; Copy Image is the one in an album and a task. What the bar has no room for is in the menu the name opens. The close is named for the photo ("Close this photo"), not for whose it is. Share, Copy Image and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the bar is hidden. The viewer draws none of the app's status marks: those stay over every layer.
+- A swipe pages. A tap hides the name and the bar and leaves the photo; another brings them back. A photo that couldn't load keeps them up, and still drags away.
 - Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ui/zoom-photo.tsx`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
 - Dragging a fitted photo up or down moves it and thins the dark, showing where it came from; past `gesture.dismiss` (100) a selection tick says letting go closes it, and a flick away faster than `gesture.fling` closes it from short of that. Short, or flicked back towards the middle, it springs back.
 - A long press opens the same actions as the menu at the finger, with the firm tap a long press has everywhere.
@@ -651,10 +650,18 @@ The top of a phone screen: its title, its views, and the few things about the wh
 A tab's own screen opens on its large title.
 A menu of one row is that row's own round button, never a "..." of one; a greyed or a red row keeps its menu.
 A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
-A page about one person can lead with their face (`titleIcon`), their name in the text face and one quiet line under it (`titleLine`): a prospect's "Bid given Monday".
-A conversation's header (a channel, a direct conversation, a thread, New message), an open file's and a photo's is `FloatingHeader`, which leads with its own way back since their foot is taken. It floats as three separate pieces of glass, as iOS draws its own bars: the way back in a round glass button on its own, the title centred in a glass pill with the channel's mark or the person's face before it (`TitleMark`, `Face`), and a round glass More that leads with Search. A press lights the whole circle or the whole pill. The channel's next meeting is a small second line in the pill. Frapp Intelligence's header has its wordmark in the pill, with an open thread's name as the small second line, and one glass pill of two buttons on the right, All threads and New thread, in place of More. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). Under the clock and the header the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down the header and gone just under it, so a message is part readable beside the title and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the composer's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the header, with its composer at its foot.
-_Changed 2026-12-14 (Paul's device test of #7834 and his pick "one round ··· on the right"): until then the header was one glass capsule holding every button (R6Phones' `.vtop`), with no blur under it, and Search was its own button._
-_Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence's header has the two-button pill instead of More._
+A page can have one quiet line under its title (`titleLine`): an open file's "PDF in House". A page about one person can lead with their face too (`titleIcon`), their name in the text face: a prospect's "Bid given Monday".
+### TopName
+
+The top of a page whose content runs up under the clock: a channel, a direct conversation, Frapp Intelligence and a photo ([#9141](https://github.com/frapplive/Frapp/issues/9141); Messages, WhatsApp and Telegram open a conversation from its name).
+The name is small and in the middle, on no glass, with the channel's mark or the person's face before it. A press on it opens the page's menu under its middle, and the chevron says so. A name with nothing behind it has no chevron and isn't a button.
+One quiet line can stand under it: the channel's next meeting, which opens the meeting, or the open thread's name in Frapp Intelligence.
+A thread of a channel is part of a page, so it has `TopPlace` instead: "Thread in #general" at the start, and its "..." at the end.
+Neither has a way back, which is in the bar (§ Bar).
+
+In a channel, a direct conversation and a thread the messages scroll under it, and under the box to write in, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834).
+Under the clock and the name the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down and gone just under the name, so a message is part readable beside it and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the box's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are.
+New message is a form: a plain `Header` with its To under it, and the box at its foot.
 
 ### Bar
 
@@ -667,6 +674,9 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 | A page with something to answer | Back, the quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut |
 | A form, or a page being changed | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X |
 | A meeting being recorded | Back and the recorder: its level, the time, and Pause |
+| A page for writing (a conversation, a thread, New message, Frapp Intelligence, a suggestion, a note about the meeting) | Back, the well the words are typed in, and Send (§ DropFoot) |
+| An open file | Back, the page being read ("Page 3 of 14"), and Save or share, or Open in Google Drive for a file kept there |
+| A photo | The close, two quiet actions, and Save (§ Viewer) |
 | A page inside a tab (your Points, inside Profile) | The same as an opened page, and Back returns to the tab |
 | A page opened from outside the app, before sign-in (a council's check-in) | Back in words, since there is nothing to ask or find |
 
@@ -678,10 +688,25 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 
 On a tab, reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
 On an opened page it rides on the keyboard, and the field being typed in is scrolled clear of it, so Save is never under either.
-A conversation, New message, Frapp Intelligence and an open file have a box or a header of their own, so under them it waits below the edge.
+A page for writing and a photo draw it themselves, in the same place, so under them the shared one waits below the edge.
 It is one height at any text size: its words stop growing at 1.3 times.
 With Reduce Motion nothing in it slides or grows: one shape fades into the next.
 `BarHost` draws it once, over the whole stack; a screen only says what it needs (`Screen`'s `bar`). An opened page has its way back without asking, one that failed to load included.
+
+### DropFoot
+
+The bar's shape on a page for writing (`ui/drop-foot.tsx`, `DropWords` in `ui/drop-words.tsx`; Messages, WhatsApp and Telegram were the comparables): the same glass, with Back, a well for the words, and Send in the button's place.
+It rides on the keyboard frame by frame and grows upward over the messages, six lines at most, and Back and Send stay at its foot.
+Words that don't fit on a line between Back and Send take the whole width, with Back, the plus and Send in a row under them, until they are sent or emptied (Paul, 2026-12-10, [#7627](https://github.com/frapplive/Frapp/issues/7627): two rows while writing; ChatGPT and Claude do the same).
+
+- The well holds the plus, the words and the mic. While there is nothing to send the mic is there and Send isn't; once there is, Send takes its place, and dictation is the plus's Dictate row. Dictated words land where the cursor was.
+- While it listens, Back's place holds an X that throws the words away, and the well shows what is heard, the level and Stop.
+- What the words go with stands over them, inside the glass: what is being replied to or changed, photos on their way, a card, the `@` list, what is scheduled. A refusal stands there too.
+- A place nobody can write in just now says why in the well ("Only officers can post here"), with no plus, mic or Send.
+- With larger text its six lines take more of the screen, up to one and a half times.
+- Taking a photo is a row of the plus.
+
+A meeting's note opens in the same box over the recorder, with no Back, since the page's own bar has it.
 
 ### BarPanel
 

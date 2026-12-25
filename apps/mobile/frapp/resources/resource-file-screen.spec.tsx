@@ -337,12 +337,7 @@ describe("the phone's file viewer", () => {
     await draw("budget");
     const text = screenText(tree!);
     expect(text).toContain("can't be previewed yet");
-    // The Drive mark after the name, read as words.
-    expect(
-      tree!.root.findAll(
-        (node) => node.props.accessibilityLabel === "From Google Drive",
-      ).length,
-    ).toBeGreaterThan(0);
+    expect(named("Save or share")).toBeDefined();
     await press("Open in Google Drive");
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
       "https://docs.google.com/spreadsheets/d/drive-1",
@@ -356,19 +351,10 @@ describe("the phone's file viewer", () => {
     expect(state.documentOptions.at(-1)).toEqual({ enabled: false });
   });
 
-  it("says from its name where it is and who can see it, so More has no Details (#7974)", async () => {
+  it("says under its name what it is and where, and in Details who can see it (#7974)", async () => {
     await draw("bylaws");
+    expect(screenText(tree!)).toContain("PDF in House");
     await press("More for Chapter bylaws");
-    expect(named("Save or share")).toBeDefined();
-    expect(named("Details")!.props.accessibilityRole).toBe("button");
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          node.props.accessibilityRole === "menuitem" &&
-          node.props.accessibilityLabel === "Details",
-      ),
-    ).toEqual([]);
-    await press("Close");
     await press("Details");
     const text = screenText(tree!);
     expect(text).toContain("Morgan Ellis");

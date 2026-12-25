@@ -20,7 +20,8 @@ import {
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
 import { editMentionPicks } from "@repo/validation";
-import { color, radius, size, space, text } from "@repo/theme/phone";
+import { color, size, space, text } from "@repo/theme/phone";
+import { BAR_EDGE } from "../ui/bar-move";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
@@ -47,7 +48,7 @@ type Step =
 
 /**
  * What the member has scheduled here (R15Messages, #4956), web's
- * `ScheduledLine`: a line over the box while there is any, "2 scheduled
+ * `ScheduledLine`: a line over the words while there is any, "2 scheduled
  * messages · next tomorrow at 9:00 AM" with how many didn't send, which
  * opens the list in a sheet. Each row is its time and its words on one
  * line, or, for one that didn't send, why, in the bad colour; a press opens
@@ -105,34 +106,28 @@ export function ScheduledLine({
   return (
     <>
       {line ? (
-        <View pointerEvents="box-none" style={styles.lineWrap}>
-          <Pressable
-            testID="scheduled-line"
-            accessibilityRole="button"
-            accessibilityLabel={
-              line.failed > 0
-                ? `${line.label}, ${SCHEDULE_COPY.notSent(line.failed)}`
-                : line.label
-            }
-            onPress={() => setStep({ kind: "list" })}
-            style={({ pressed }) => [
-              menuParts.surface,
-              styles.line,
-              pressed && styles.pressed,
-            ]}
-          >
-            <Symbol name="remind" size="small" tint={color.textMuted} />
-            <Text style={styles.lineWords} numberOfLines={1}>
-              {line.label}
-              {line.failed > 0 ? (
-                <Text style={styles.bad}>
-                  {` · ${SCHEDULE_COPY.notSent(line.failed)}`}
-                </Text>
-              ) : null}
-            </Text>
-            <Symbol name="open" size="small" tint={color.textMuted} />
-          </Pressable>
-        </View>
+        <Pressable
+          testID="scheduled-line"
+          accessibilityRole="button"
+          accessibilityLabel={
+            line.failed > 0
+              ? `${line.label}, ${SCHEDULE_COPY.notSent(line.failed)}`
+              : line.label
+          }
+          onPress={() => setStep({ kind: "list" })}
+          style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+        >
+          <Symbol name="remind" size="small" tint={color.textMuted} />
+          <Text style={styles.lineWords} numberOfLines={1}>
+            {line.label}
+            {line.failed > 0 ? (
+              <Text style={styles.bad}>
+                {` · ${SCHEDULE_COPY.notSent(line.failed)}`}
+              </Text>
+            ) : null}
+          </Text>
+          <Symbol name="open" size="small" tint={color.textMuted} />
+        </Pressable>
       ) : null}
       <Sheet
         scrolls={false}
@@ -315,11 +310,13 @@ function EditScheduled({
           />
         </Field>
         {list.open ? (
-          <MentionList
-            rows={list.rows}
-            mentions={mentions}
-            onPick={list.pick}
-          />
+          <View style={menuParts.surface}>
+            <MentionList
+              rows={list.rows}
+              mentions={mentions}
+              onPick={list.pick}
+            />
+          </View>
         ) : null}
         <WhenFields
           words={{ day: SCHEDULE_COPY.date, time: SCHEDULE_COPY.time }}
@@ -341,23 +338,16 @@ function EditScheduled({
 }
 
 const styles = StyleSheet.create({
-  lineWrap: {
-    paddingHorizontal: size.screenInset,
-    alignItems: "flex-start",
-  },
-  // Read over the messages, which pass under the composer, so solid (the
-  // glass rule, #6445), as what is read over the box is.
+  // The whole width of the bar, its words level with what is written under it.
   line: {
     flexDirection: "row",
     alignItems: "center",
-    gap: space[1.5],
+    gap: space[2.5],
     minHeight: size.touch,
-    paddingVertical: space[1],
-    paddingHorizontal: space[3],
-    borderRadius: radius.full,
+    paddingHorizontal: BAR_EDGE + size.controlInset,
   },
-  pressed: { backgroundColor: color.held },
-  lineWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
+  pressed: { backgroundColor: color.fillActive },
+  lineWords: { ...text("meta"), flex: 1, color: color.text },
   bad: { color: color.bad },
   list: { gap: space[3], paddingBottom: space[2] },
   note: { ...text("meta"), color: color.textMuted },

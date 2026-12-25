@@ -13,6 +13,7 @@ import {
   useSuggestionUpvote,
 } from "@repo/hooks/use-suggestions";
 import {
+  moreLabel,
   SUGGESTION_WORDS as WORDS,
   type Suggestion,
   type SuggestionCard,
@@ -28,8 +29,8 @@ import {
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { FloatingHeader } from "../ui/floating-header";
-import { LongPress, type MenuEntry } from "../ui/menu";
+import { BackInBar } from "../ui/drop-foot";
+import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { ProgressBar } from "../ui/progress";
 import { PullToRefresh } from "../ui/pull-to-refresh";
 import { LinkButton } from "../ui/section-header";
@@ -53,7 +54,8 @@ const TELL_UPVOTE = tellAs("suggestions: upvote");
  * asks for, who in your chapter wants it, and what every chapter says about
  * it, with the comment box at its foot. Frapp's team sees each chapter's
  * upvotes instead, and its box answers as Frapp. It stands in a
- * conversation's frame, as a thread does; holding a comment opens its menu.
+ * conversation's frame, as a thread does, with its title and menu in its
+ * content; holding a comment opens its menu.
  */
 export function SuggestionScreen({
   id,
@@ -148,7 +150,11 @@ export function SuggestionScreen({
               list.current?.scrollToEnd({ animated: true });
             }}
           >
-            <Ask card={card} suggestion={suggestion} />
+            <Ask
+              card={card}
+              suggestion={suggestion}
+              entries={menus.cardMenu(card)}
+            />
             {suggestion?.chapters ? (
               <ChapterUpvotes suggestion={suggestion} />
             ) : team ? null : (
@@ -169,15 +175,7 @@ export function SuggestionScreen({
 
   return (
     <>
-      <ConversationFrame
-        header={
-          <FloatingHeader
-            backTo={WORDS.title}
-            title={WORDS.one}
-            more={card ? menus.cardMenu(card) : undefined}
-          />
-        }
-      >
+      <ConversationFrame backTo={WORDS.title}>
         <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
           <ConversationStage
             foot={
@@ -187,7 +185,9 @@ export function SuggestionScreen({
                   id={suggestion.id}
                   asFrapp={team}
                 />
-              ) : null
+              ) : (
+                <BackInBar />
+              )
             }
           >
             {body}
@@ -212,19 +212,24 @@ export function SuggestionScreen({
 function Ask({
   card,
   suggestion,
+  entries,
 }: {
   card: SuggestionCard;
   suggestion: Suggestion | null;
+  entries: readonly MenuEntry[];
 }) {
   return (
     <View style={styles.ask}>
-      <Text
-        accessibilityRole="header"
-        accessibilityLabel={card.title}
-        style={styles.title}
-      >
-        {emojiText(card.title, "displaySmall")}
-      </Text>
+      <View style={styles.head}>
+        <Text
+          accessibilityRole="header"
+          accessibilityLabel={card.title}
+          style={styles.title}
+        >
+          {emojiText(card.title, "displaySmall")}
+        </Text>
+        <MoreMenu label={moreLabel(WORDS.one)} entries={entries} />
+      </View>
       <View style={styles.by}>
         <WhoFace author={card.author} />
         <Text style={styles.byline}>
@@ -366,7 +371,8 @@ const styles = StyleSheet.create({
   waiting: { paddingHorizontal: size.screenInset },
   content: { paddingHorizontal: size.screenInset, gap: space[4] },
   ask: { gap: space[3] },
-  title: { ...text("displaySmall"), color: color.text },
+  head: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
+  title: { flex: 1, ...text("displaySmall"), color: color.text },
   by: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
   byline: { flex: 1, ...text("meta"), color: color.textMuted },
   who: { ...text("meta", "semibold"), color: color.text },

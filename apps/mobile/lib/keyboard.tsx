@@ -540,24 +540,21 @@ function LiftedArea({
  * `gap` over the keyboard while it is up and clear of the home bar while it is
  * down, and moves smoothly between the two, a drag included (#8028).
  *
- * Down, the larger of the bottom inset and `gap`: a phone with a home bar
- * keeps clear of it, one without still keeps `gap` off the edge. Up past the
- * inset, the inset plus `gap`: the area rose by the keyboard less the inset,
- * so the field sits `gap` over the keyboard. While the keyboard is lower than
- * the inset (the last of a close, or a drag that has nearly taken it down)
- * the field rides `gap` over it until it reaches its resting place, so the
- * field's foot, from the screen's bottom, is the larger of its resting pad
- * and the keyboard plus `gap`, with no step anywhere.
+ * The field's foot, from the screen's bottom, is the larger of where it rests
+ * (clear of the home bar, and never closer to the edge than `rests`) and the
+ * keyboard plus `gap`, with no step anywhere. The area under it has already
+ * risen by `keyboardLift`, so this is what is left.
  */
 export function followedBottomPad(
   keyboardHeight: number,
   bottomInset: number,
   gap: number,
+  rests: number = gap,
 ): number {
   "worklet";
-  return Math.max(
-    Math.max(bottomInset, gap),
-    Math.min(Math.max(0, keyboardHeight), bottomInset) + gap,
+  return (
+    Math.max(bottomInset, rests, Math.max(0, keyboardHeight) + gap) -
+    keyboardLift(keyboardHeight, bottomInset)
   );
 }
 
@@ -574,14 +571,16 @@ export function screenBottomPad({
   keyboardUp,
   bottomInset,
   gap,
+  rests = gap,
   os,
 }: {
   keyboardUp: boolean;
   bottomInset: number;
   gap: number;
+  rests?: number;
   os: typeof Platform.OS;
 }): number {
-  if (!keyboardUp) return Math.max(bottomInset, gap);
+  if (!keyboardUp) return Math.max(bottomInset, rests);
   return os === "ios" ? gap : bottomInset + gap;
 }
 
@@ -589,20 +588,24 @@ export function screenBottomPad({
  * The foot of an `atScreenBottom` area that has no `SafeAreaView` under it:
  * a view that pads its own bottom edge as the keyboard comes and goes
  * (`followedBottomPad` on a store build, frame by frame; `screenBottomPad` on
- * the fallback path). The composer draws inside it, and so does Ask's field.
+ * the fallback path). `gap` is over the keyboard; `rests`, the least over the
+ * screen's edge without it, where that differs. The phone's box to write in
+ * stands on it (`../frapp/ui/drop-foot.tsx`).
  */
 export function ScreenBottomEdge({
   gap,
+  rests = gap,
   style,
   children,
   ...viewProps
-}: ViewProps & { gap: number; children: ReactNode }) {
+}: ViewProps & { gap: number; rests?: number; children: ReactNode }) {
   const keyboardController = loadKeyboardController();
   if (keyboardController) {
     return (
       <FollowedBottomEdge
         {...viewProps}
         gap={gap}
+        rests={rests}
         style={style}
         keyboardController={keyboardController}
       >
@@ -611,7 +614,7 @@ export function ScreenBottomEdge({
     );
   }
   return (
-    <FallbackBottomEdge {...viewProps} gap={gap} style={style}>
+    <FallbackBottomEdge {...viewProps} gap={gap} rests={rests} style={style}>
       {children}
     </FallbackBottomEdge>
   );
@@ -622,6 +625,7 @@ function FollowedBottomEdge({
   ...props
 }: ViewProps & {
   gap: number;
+  rests: number;
   keyboardController: KeyboardControllerModule;
   children: ReactNode;
 }) {
@@ -634,15 +638,21 @@ function FollowedBottomEdge({
 
 function SeatedEdge({
   gap,
+  rests,
   style,
   seat,
   children,
   ...viewProps
-}: ViewProps & { gap: number; seat: Seat; children: ReactNode }) {
+}: ViewProps & {
+  gap: number;
+  rests: number;
+  seat: Seat;
+  children: ReactNode;
+}) {
   const keyboard = seat.height;
   const { bottom } = useSafeAreaInsets();
   const pad = useAnimatedStyle(() => ({
-    paddingBottom: followedBottomPad(keyboard.get(), bottom, gap),
+    paddingBottom: followedBottomPad(keyboard.get(), bottom, gap, rests),
   }));
   return (
     <Animated.View {...viewProps} style={[style, pad]}>
@@ -653,16 +663,18 @@ function SeatedEdge({
 
 function FallbackBottomEdge({
   gap,
+  rests,
   style,
   children,
   ...viewProps
-}: ViewProps & { gap: number; children: ReactNode }) {
+}: ViewProps & { gap: number; rests: number; children: ReactNode }) {
   const keyboardUp = useKeyboardUp();
   const { bottom } = useSafeAreaInsets();
   const paddingBottom = screenBottomPad({
     keyboardUp,
     bottomInset: bottom,
     gap,
+    rests,
     os: Platform.OS,
   });
   return (

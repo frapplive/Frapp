@@ -345,7 +345,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(field().props.value).toBe("ride with @Ben Castil");
   });
 
-  it("stands the list on the box, out of the box, inside the foot so it scrolls on Android", async () => {
+  it("stands the list over the words, inside the bar so it scrolls on Android", async () => {
     await draw();
     await focus();
     await type("ride with @be");
@@ -360,12 +360,12 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(
       over.findAll((node) => node.props.testID === "mention-list"),
     ).not.toHaveLength(0);
-    const box = tree!.root.findAll(
-      (node) => node.props.testID === "composer-box",
-    )[0]!;
-    expect(
-      box.findAll((node) => node.props.testID === "mention-list"),
-    ).toHaveLength(0);
+    const inside = (id: string) =>
+      tree!.root
+        .findAll((node) => node.props.testID === id)[0]!
+        .findAll((node) => node.props.testID === "mention-list");
+    expect(inside("drop")).not.toHaveLength(0);
+    expect(inside("drop-well")).toHaveLength(0);
   });
 
   it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {

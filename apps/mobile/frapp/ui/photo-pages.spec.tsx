@@ -66,7 +66,7 @@ describe("PhotoPages", () => {
   const actions: PhotoAction[] = [
     { label: "Reply", symbol: "reply", onPress: reply },
   ];
-  const draw = () => {
+  const draw = (offered: readonly PhotoAction[] = actions) => {
     act(() => {
       tree = create(
         <FrappUi>
@@ -77,7 +77,7 @@ describe("PhotoPages", () => {
             onClose={onClose}
             title="Tess Vaughn"
             meta="Today at 6:40 PM"
-            actions={actions}
+            actions={offered}
           />
         </FrappUi>,
       );
@@ -117,7 +117,48 @@ describe("PhotoPages", () => {
           typeof node.type === "string" &&
           node.props.accessibilityLabel === moreLabel(MESSAGE_WORDS.thisPhoto),
       ),
-    ).not.toHaveLength(0);
+    ).toHaveLength(0);
+  });
+
+  it("holds two actions and the main one in the bar, and all of them in its name's menu", () => {
+    const say = (label: string, main?: boolean): PhotoAction => ({
+      label,
+      symbol: "copy",
+      onPress: vi.fn(),
+      main,
+    });
+    const drawn = draw([
+      say("Reply"),
+      say("Share"),
+      say("Save to Photos", true),
+      say("Copy Image"),
+    ]);
+    const bar = drawn.root.findByProps({ testID: "photo-viewer-actions" });
+    const buttons = (within: typeof bar) =>
+      within
+        .findAll((node) => (node.type as unknown) === "Pressable")
+        .map((node) => node.props.accessibilityLabel);
+    expect(buttons(bar)).toEqual([
+      closeLabel(MESSAGE_WORDS.thisPhoto),
+      "Reply",
+      "Share",
+      "Save to Photos",
+    ]);
+    const [name] = drawn.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === moreLabel(MESSAGE_WORDS.thisPhoto),
+    );
+    act(() => name!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }));
+    expect(
+      drawn.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityRole === "menuitem",
+        )
+        .map((node) => node.props.accessibilityLabel),
+    ).toEqual(["Reply", "Share", "Save to Photos", "Copy Image"]);
   });
 
   it("closes on a drag past the point, with a tick there, and springs back short of it", () => {

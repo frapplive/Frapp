@@ -195,8 +195,6 @@ export function useResourceMenu(
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
-    /** The open file's own menu: its name already says its Details. */
-    options?: { opened?: boolean },
   ): MenuEntry[] =>
     menuEntries(
       fileMenu(doc, {
@@ -205,7 +203,7 @@ export function useResourceMenu(
         viewer: data.viewer,
         platform: "phone",
         starred: starredOf(stars, { kind: "document", id: doc.id }),
-      }).filter((row) => !options?.opened || row.action !== "details"),
+      }),
       (action) =>
         menu.fileAction(doc, action, {
           open: openFile,

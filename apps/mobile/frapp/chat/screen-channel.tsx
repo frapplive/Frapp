@@ -26,6 +26,7 @@ import {
   GlassBackdrop,
   useBlurTarget,
 } from "../ui/glass";
+import { BackInBar, DropBackPlace } from "../ui/drop-foot";
 import { Wash } from "../ui/wash";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ChatBackground } from "./chat-background";
@@ -127,21 +128,27 @@ export function ChannelMissing({
           retrying={channels.isFetching}
           onRetry={() => void channels.refetch()}
         />
+        <BackInBar />
       </InRoom>
     );
   }
-  return gone ? (
-    <InRoom>
-      <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
-    </InRoom>
-  ) : (
-    <WaitingOn channelId={channelId} />
+  return (
+    <>
+      {gone ? (
+        <InRoom>
+          <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+        </InRoom>
+      ) : (
+        <WaitingOn channelId={channelId} />
+      )}
+      <BackInBar />
+    </>
   );
 }
 
 /**
- * How much of a conversation its floating chrome covers (#7834): the glass
- * header over its top, and the composer over its foot. The messages
+ * How much of a conversation its floating chrome covers (#7834): its name
+ * over the top, and the composer over its foot. The messages
  * scroll under both, so the list pads its ends by these and anything that
  * doesn't scroll (a loading, empty or failed state) sits inside them.
  */
@@ -185,17 +192,23 @@ const FOOT_THINS = space[8];
  * all of it, and its header floating over the top (#7834), so the messages
  * scroll under it, blurred under the header and the clock (`EdgeBlur`). Not
  * `Screen`, whose content is one scroll view: a conversation is its own
- * inverted list with the composer at its foot (`ConversationStage`).
+ * inverted list with the composer at its foot (`ConversationStage`). The
+ * composer is the bar, so the way back is in it (`DropFoot`); where there is
+ * nothing to write in, the page draws `BackInBar`.
  *
  * It is also where Android's glass gets something to blur, as `Screen`
  * gives it: with `ANDROID_GLASS_BLURS` on, the conversation is the blur's
- * target, and the header's glass reads it from context.
+ * target.
  */
 export function ConversationFrame({
   header,
+  backTo,
   children,
 }: {
-  header: ReactNode;
+  /** Its name (`TopName`); a page whose title is in its content has none. */
+  header?: ReactNode;
+  /** Where Back goes, when the page knows: "Channels". */
+  backTo?: string;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -206,38 +219,40 @@ export function ConversationFrame({
     (headerHeight ?? insets.top + HEADER_ABOVE + size.touch) + HEADER_BELOW;
   const room = useMemo(() => ({ top, bottom: 0 }), [top]);
   return (
-    <GlassBackdrop value={target.backdrop}>
-      <View style={styles.screen}>
-        {/* The blur under the clock and the header: over the conversation,
+    <DropBackPlace to={backTo}>
+      <GlassBackdrop value={target.backdrop}>
+        <View style={styles.screen}>
+          {/* The blur under the clock and the header: over the conversation,
             under the header, and outside the blur's target on Android. A
             screen reader skips it. */}
-        <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
-        {/* First for a screen reader, so it starts on the way back and the
-            title; drawn over the conversation and the blur by its order. */}
-        <View
-          pointerEvents="box-none"
-          style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}
-          onLayout={(event: LayoutChangeEvent) =>
-            setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
-          }
-          testID="conversation-header"
-        >
-          {header}
-        </View>
-        {/* Glass in the conversation can't blur the target it sits in:
+          <EdgeBlur height={top - HEADER_BELOW + BLUR_BELOW} />
+          {/* First for a screen reader, so it starts on the title; drawn over
+            the conversation and the blur by its order. */}
+          <View
+            pointerEvents="box-none"
+            style={[styles.head, { paddingTop: insets.top + HEADER_ABOVE }]}
+            onLayout={(event: LayoutChangeEvent) =>
+              setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
+            }
+            testID="conversation-header"
+          >
+            {header}
+          </View>
+          {/* Glass in the conversation can't blur the target it sits in:
             the composer gets its own (`ConversationStage`). */}
-        <BlurTarget
-          blurs={target.blurs}
-          onTarget={target.onTarget}
-          style={styles.fill}
-        >
-          <RoomContext.Provider value={room}>
-            <Wash />
-            {children}
-          </RoomContext.Provider>
-        </BlurTarget>
-      </View>
-    </GlassBackdrop>
+          <BlurTarget
+            blurs={target.blurs}
+            onTarget={target.onTarget}
+            style={styles.fill}
+          >
+            <RoomContext.Provider value={room}>
+              <Wash />
+              {children}
+            </RoomContext.Provider>
+          </BlurTarget>
+        </View>
+      </GlassBackdrop>
+    </DropBackPlace>
   );
 }
 
