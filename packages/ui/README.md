@@ -22,12 +22,18 @@ This is where a shared component goes from now on. Most still have a file in eac
 - The phone's file is `.phone.tsx`, never `.native.tsx`. Metro picks `.web` and `.native` files by itself, and for `expo export --platform web` it would pick web's drawing for the phone app.
 - Nothing here reads data. A screen passes it in; hooks stay in `@repo/hooks`.
 
+## A drawing
+
+Pictures are data, in `packages/theme/src/art/`: whole scenes for empty places in `empty/`, single things in `pictures/`. `src/drawing/` turns either into SVG on both sides, so a picture is drawn once and never exported per app.
+
 ## A look
 
-- The keys are React Native's style names, from the closed list in [`src/look/look.ts`](src/look/look.ts). The values are names of tokens in `packages/theme/src/tokens.ts`. Anything else is a type error.
+- The keys are React Native's style names, and `text` and `textWeight` for a type role and its weight, from the closed list in [`src/look/look.ts`](src/look/look.ts). The values are names of tokens in `packages/theme/src/tokens.ts`. Anything else is a type error.
 - A key the list doesn't have is added there, in `web-css.ts`, in `phone.ts` and in `look.spec.ts`, in the change whose component needs it.
 - Later wins: a part's own style, then each option in the order `variants` lists the variants.
-- On web every part lays out as a React Native view does, a column whose children stretch. A child that should keep its own width asks for it (`fr:self-start`).
+- A part is a box, words, or a shape inside a drawing. One that names a `text` role, in its own style or an option's, holds words: a `Text` on the phone and a plain block on web. One that names a `fill` or a `stroke` is a shape. `look.ts` says which keys each takes.
+- On web a box lays out as a React Native view does, a column whose children stretch. A child that should keep its own width asks for it (`fr:self-start`).
+- `paper` cuts a box from paper: a flat color with light falling across it. Its colors are in `packages/theme/src/paper.ts`.
 - How a screen arranges its parts is not a look. It stays in the screen, as `fr:` classes on web and a `StyleSheet` on the phone. On web a caller's class wins over the look.
 
 `npm run check:dep-cruiser` holds the edges: a look or a model runs on neither platform, the two drawings never import each other's side, and each app imports only its own.

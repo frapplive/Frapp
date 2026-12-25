@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol, type SymbolName } from "../ui/symbol";
 
 /**

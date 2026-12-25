@@ -17,8 +17,7 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
-import { color, size, text } from "../theme";
-import { ActionBar } from "../ui/action-bar";
+import { color, size, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
@@ -27,7 +26,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet, SheetList } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { clearFailure, tellAs } from "../ui/toast";
 import { BidVoteList } from "./bid-vote-list";
 import { BidVoteNamesSheet } from "./bid-vote-names-sheet";
@@ -46,7 +45,7 @@ const untell = () => clearFailure(FAILURE);
  * vote in it (`voteId` is `null`) reads as a vote that is gone.
  *
  * What it draws is `rushBidVoteView`'s, the same as web's page. A runner's
- * actions are here in the phone's places: the action bar for what the moment
+ * actions are here in the phone's places: the bar for what the moment
  * is for, the header's menu for ending it.
  */
 export function BidVoteScreen({ voteId }: { voteId: string | null }) {
@@ -65,7 +64,7 @@ export function BidVoteScreen({ voteId }: { voteId: string | null }) {
   const { view } = page;
   if (!view || moduleOff) {
     return (
-      <Screen header={<Header lead="back" title={WORDS.title} />}>
+      <Screen header={<Header title={WORDS.title} />}>
         {modules.status === "offline" || modules.status === "error" ? (
           <ErrorCard
             title={RUSH_BOARD_WORDS.cantOpen(term)}
@@ -102,6 +101,17 @@ function StaysAwake() {
   useKeepAwake("bid-vote", { suppressDeactivateWarnings: true });
   return null;
 }
+
+/** Each control's symbol, where the bar has no room for its words. */
+const BID_VOTE_SYMBOLS: Record<RushBidVoteAction["key"], SymbolName> = {
+  open: "vote",
+  close: "lock",
+  next: "goTo",
+  skip: "goTo",
+  again: "repeat",
+  extend: "time",
+  end: "done",
+};
 
 function Vote({
   view: drawn,
@@ -153,47 +163,37 @@ function Vote({
       <Screen
         refreshable
         header={
-          view.layout === "list" ? (
-            <Header
-              lead="back"
-              title={view.titleLine}
-              thing={WORDS.title}
-              more={more}
-            />
-          ) : (
-            <Header
-              lead="close"
-              title={view.titleLine}
-              thing={WORDS.title}
-              onTitle={view.rail ? () => setListing(true) : undefined}
-              titleLabel={WORDS.bidReady}
-              more={more}
-            />
-          )
+          <Header
+            title={view.titleLine}
+            thing={WORDS.title}
+            onTitle={
+              view.layout !== "list" && view.rail
+                ? () => setListing(true)
+                : undefined
+            }
+            titleLabel={WORDS.bidReady}
+            more={more}
+          />
         }
-        bar={
-          main ? (
-            <ActionBar
-              main={{
+        bar={{
+          main: main
+            ? {
                 label: main.label,
                 track: `Bid vote: ${main.key}`,
                 unmet: main.why,
                 pending: main.disabled && main.why === null,
                 onPress: () => take(main),
-              }}
-              options={options.map((action) => (
-                <Button
-                  key={action.key}
-                  label={action.label}
-                  track={`Bid vote: ${action.key}`}
-                  unmet={action.why}
-                  pending={action.disabled && action.why === null}
-                  onPress={() => take(action)}
-                />
-              ))}
-            />
-          ) : undefined
-        }
+              }
+            : null,
+          options: options.map((action) => ({
+            label: action.label,
+            symbol: BID_VOTE_SYMBOLS[action.key],
+            track: `Bid vote: ${action.key}`,
+            unmet: action.why,
+            pending: action.disabled && action.why === null,
+            onPress: () => take(action),
+          })),
+        }}
       >
         {body}
       </Screen>

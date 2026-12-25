@@ -28,7 +28,7 @@ import {
   TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
 } from "../start/paths";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";

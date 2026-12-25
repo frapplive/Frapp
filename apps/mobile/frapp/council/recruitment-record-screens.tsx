@@ -17,7 +17,7 @@ import { useCouncilRecruitmentSeason } from "@repo/hooks/use-council-recruitment
 import { councilCandidatePath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Face } from "../ui/face";
@@ -65,9 +65,7 @@ function Waiting({
       </Skeleton>
     );
   }
-  return (
-    <Screen header={<Header lead="back" backTo={WORDS.title} />}>{body}</Screen>
-  );
+  return <Screen bar={{ backTo: WORDS.title }}>{body}</Screen>;
 }
 
 /**
@@ -93,7 +91,7 @@ export function CouncilCandidateScreen({
   const name = councilCandidateName(candidate);
   return (
     // Pushed from the list or from a chapter, so the arrow just says Back.
-    <Screen header={<Header lead="back" thing={name} />}>
+    <Screen header={<Header thing={name} />}>
       <View style={styles.body}>
         <Who
           lead={<Face size="large" name={name} />}
@@ -247,9 +245,11 @@ export function CouncilRecruitmentChapterScreen({
   const picked = councilPicked(page.data.candidates, chapterId, page.ended);
   return (
     <Screen
+      bar={{ backTo: WORDS.title }}
+
       refreshable
       onScroll={(at) => rows.grow(at, picked.length)}
-      header={<Header lead="back" backTo={WORDS.title} thing={chapter.name} />}
+      header={<Header thing={chapter.name} />}
     >
       <View style={styles.body}>
         <Who lead={<MemberMark chapter={chapter} />} name={chapter.name} />

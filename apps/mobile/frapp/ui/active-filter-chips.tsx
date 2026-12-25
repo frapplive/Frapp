@@ -6,7 +6,7 @@ import {
   type FilterRow,
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "./chip";
 import { Picker } from "./picker";
 import { LinkButton } from "./section-header";

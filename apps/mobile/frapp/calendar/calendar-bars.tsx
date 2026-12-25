@@ -1,30 +1,29 @@
 import { StyleSheet, View } from "react-native";
 import { CALENDAR_WORDS } from "@repo/hooks";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
-import { Skeleton, SkeletonHeading, SkeletonRow } from "../ui/states";
+import {
+  Skeleton,
+  SkeletonHeading,
+  SkeletonRow,
+  SkeletonTicket,
+} from "../ui/states";
 
-/** Rows on each day, today first. */
+/** Tickets on each day, today first. */
 const DAYS = [2, 1, 2] as const;
 
-/** Schedule while it loads: each day's name over its rows. */
+/** Schedule while it loads: each day's name over its tickets. */
 export function ScheduleBars() {
   return (
     <Skeleton label={CALENDAR_WORDS.loading}>
       <View style={styles.days}>
-        {DAYS.map((rows, day) => (
+        {DAYS.map((tickets, day) => (
           <View key={day} style={styles.day}>
             <SkeletonHeading />
-            <Group>
-              {Array.from({ length: rows }, (_, row) => (
-                <SkeletonRow
-                  key={row}
-                  lead="time"
-                  width={row === 0 ? "long" : "medium"}
-                />
-              ))}
-            </Group>
+            {Array.from({ length: tickets }, (_, ticket) => (
+              <SkeletonTicket key={ticket} next={day + ticket === 0} />
+            ))}
           </View>
         ))}
       </View>
@@ -50,5 +49,5 @@ export function TasksBars() {
 
 const styles = StyleSheet.create({
   days: { gap: space[4] },
-  day: { gap: space[2] },
+  day: { gap: space[2.5] },
 });

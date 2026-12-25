@@ -13,10 +13,8 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { accent, color, size, space } from "@/frapp/theme";
-import { ActionBar } from "@/frapp/ui/action-bar";
+import { color } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
-import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";
 import {
   LongPress,
   type MenuEntry,
@@ -25,8 +23,6 @@ import {
 } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
 import { useUnsavedGuard } from "@/frapp/ui/unsaved-guard";
-import { PHONE_WORDS } from "@/frapp/ui/words";
-import { drawnSymbol } from "@/test/symbols";
 
 const flat = (style: unknown): Record<string, unknown> =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
@@ -78,14 +74,6 @@ describe("what a press feels like", () => {
     expect(vi.mocked(Haptics.impactAsync).mock.calls).toEqual([
       [Haptics.ImpactFeedbackStyle.Light],
     ]);
-  });
-
-  it("the action bar's commit is felt too", async () => {
-    const onPress = vi.fn();
-    await draw(<ActionBar main={{ label: "Take attendance", onPress }} />);
-    act(() => pressable("Take attendance").props.onPress());
-    expect(onPress).toHaveBeenCalledTimes(1);
-    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
   });
 
   it("a quiet button is not a commit, and is not felt", async () => {
@@ -430,142 +418,6 @@ describe("the menu", () => {
     expect(tree!.root.findAllByProps({ accessibilityRole: "menu" })).toEqual(
       [],
     );
-  });
-});
-
-describe("the tab bar", () => {
-  const tabs = [
-    { key: "chat", label: "Chat", symbol: "chat" },
-    { key: "calendar", label: "Calendar", symbol: "calendar" },
-    { key: "messages", label: "Messages", symbol: "messages" },
-    { key: "profile", label: "Profile", symbol: "profile" },
-  ] as const;
-
-  it("puts the tab you are on on the grey lens, its word in the chapter's colour, and only that one", async () => {
-    palette.value = {
-      "--accent-primary": "#111111",
-      "--accent-hover": "#222222",
-      "--accent-ring": "#333333",
-      "--accent-subtle-bg": "#444444",
-      "--accent-border": "#555555",
-      "--accent-text": "#666666",
-      "--accent-on-primary": "#777777",
-    };
-    const real = await vi.importActual<
-      typeof import("@repo/chapter-theme/accent-vars")
-    >("@repo/chapter-theme/accent-vars");
-    palette.value = real.readChapterAccent(palette.value) as never;
-    await draw(
-      <GlassTabBar
-        tabs={tabs}
-        current="calendar"
-        onTab={vi.fn()}
-        onPlus={vi.fn()}
-      />,
-    );
-    expect(pressable("Calendar").props.accessibilityState).toEqual({
-      selected: true,
-    });
-    expect(drawnStyle(pressable("Calendar")).backgroundColor).toBe(color.held);
-    expect(drawnStyle(pressable("Chat")).backgroundColor).toBeUndefined();
-    const word = (label: string) =>
-      pressable(label)
-        .findAllByType(Text)
-        .find((t) => t.props.children === label)!;
-    expect(flat(word("Calendar").props.style).color).toBe("#666666");
-    expect(flat(word("Chat").props.style).color).toBe(color.textMuted);
-    const glyph = (label: string) => drawnSymbol(pressable(label));
-    expect(glyph("Calendar").color).toBe("#666666");
-    expect(glyph("Chat").color).toBe(color.textMuted);
-    // The lens fills its slot an even step inside the bar.
-    const bar = pressable("Calendar").parent!;
-    expect(flat(bar.props.style)).toMatchObject({
-      paddingHorizontal: space[1],
-    });
-    expect(pressable("Chat").props.accessibilityState).toEqual({
-      selected: false,
-    });
-  });
-
-  it("draws the house gold until a chapter's palette is there", async () => {
-    await draw(<GlassTabBar tabs={tabs} current="chat" onTab={vi.fn()} />);
-    const word = pressable("Chat")
-      .findAllByType(Text)
-      .find((t) => t.props.children === "Chat")!;
-    expect(flat(word.props.style).color).toBe(accent.text);
-  });
-
-  it("wears a tab's count, says it, and draws nothing at zero", async () => {
-    await draw(
-      <GlassTabBar
-        tabs={[
-          { ...tabs[0], count: { value: 120, spoken: "120 pings" } },
-          { ...tabs[1], count: { value: 0, spoken: "0 due" } },
-        ]}
-        current="chat"
-        onTab={vi.fn()}
-      />,
-    );
-    const counts = tree!.root.findAll(
-      (node) => node.props.testID === "unread-count",
-    );
-    expect(counts).toHaveLength(1);
-    expect(texts()).toContain("99+");
-    expect(pressable("Chat, 120 pings")).toBeTruthy();
-    // Large text stops at 1.3x, so the count can't be pushed out of the pill.
-    const word = pressable("Chat, 120 pings")
-      .findAllByType(Text)
-      .find((t) => t.props.children === "Chat")!;
-    expect(word.props.maxFontSizeMultiplier).toBe(1.3);
-    expect(pressable("Calendar")).toBeTruthy();
-  });
-
-  it("keeps the count on its own symbol's corner, inside its tab", async () => {
-    // Paul's iPhone, 2026-12-19: a percentage put Calendar's count past its
-    // tab, under the Messages tab beside it, where it read as Messages'.
-    await draw(
-      <GlassTabBar
-        tabs={[tabs[0], { ...tabs[1], count: { value: 3, spoken: "3 due" } }]}
-        current="chat"
-        onTab={vi.fn()}
-      />,
-    );
-    let corner = tree!.root.find(
-      (node) => node.props.testID === "unread-count",
-    );
-    while (flat(corner.props.style)?.position !== "absolute") {
-      corner = corner.parent!;
-    }
-    let holder = corner.parent!;
-    while (!flat(holder.props.style)?.width) holder = holder.parent!;
-    const box = flat(holder.props.style);
-    const place = flat(corner.props.style);
-    expect(box).toMatchObject({
-      width: size.iconLarge,
-      height: size.iconLarge,
-    });
-    expect(typeof place.left).toBe("number");
-    expect(place.left).toBeGreaterThan(0);
-    expect(place.left).toBeLessThan(size.iconLarge);
-  });
-
-  it("draws the plus only when it opens something", async () => {
-    await draw(<GlassTabBar tabs={tabs} current="chat" onTab={vi.fn()} />);
-    expect(
-      tree!.root.findAllByProps({ accessibilityLabel: PHONE_WORDS.plus }),
-    ).toEqual([]);
-    const onPlus = vi.fn();
-    await act(async () => tree!.unmount());
-    await draw(
-      <GlassTabBar
-        tabs={tabs}
-        current="chat"
-        onTab={vi.fn()}
-        onPlus={onPlus}
-      />,
-    );
-    act(() => pressable(PHONE_WORDS.plus).props.onPress());
-    expect(onPlus).toHaveBeenCalledTimes(1);
   });
 });
 

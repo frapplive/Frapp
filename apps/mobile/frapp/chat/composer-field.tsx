@@ -14,7 +14,7 @@ import {
   text,
   useEntryPad,
   useOneEntryLine,
-} from "../theme";
+} from "@repo/theme/phone";
 import { COMPOSER_QUIET_INK } from "../ui/on-wash";
 import type { useFieldChips } from "./field-chips";
 import type { useMentionList } from "./use-mention-list";

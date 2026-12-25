@@ -57,7 +57,7 @@ import {
 } from "../shell/places";
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -208,13 +208,9 @@ export function ReportQueueScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={channelId ? undefined : CHAT_TITLE}
-          title={CHAPTER_CHAT_WORDS.reports}
-        />
-      }
+      bar={{ backTo: channelId ? undefined : CHAT_TITLE }}
+
+      header={<Header title={CHAPTER_CHAT_WORDS.reports} />}
     >
       {body}
     </Screen>

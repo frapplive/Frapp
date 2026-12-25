@@ -46,7 +46,7 @@ import {
 import { useShellAccess } from "../shell/use-shell-access";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -87,11 +87,7 @@ function Waiting({ read }: { read: ReturnType<typeof useCouncilEvent> }) {
       </Skeleton>
     );
   }
-  return (
-    <Screen header={<Header lead="back" backTo={SHELL_PLACE_NAMES.calendar} />}>
-      {body}
-    </Screen>
-  );
+  return <Screen bar={{ backTo: SHELL_PLACE_NAMES.calendar }}>{body}</Screen>;
 }
 
 /**
@@ -174,15 +170,10 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
 
   return (
     <Screen
+      bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_PLACE_NAMES.calendar}
-          thing={event.name}
-          more={more}
-        />
-      }
+      header={<Header thing={event.name} more={more} />}
     >
       <View style={styles.body}>
         <ReadOnlyRow />
@@ -372,7 +363,7 @@ export function CouncilEventChapterScreen({
   if (!read.data) return <Waiting read={read} />;
   if (!chapter) {
     return (
-      <Screen header={<Header lead="back" backTo={read.data.name} />}>
+      <Screen bar={{ backTo: read.data.name }}>
         <EmptyLine line={WORDS.chapterGone} />
       </Screen>
     );
@@ -501,8 +492,10 @@ function ChapterBody({
 
   return (
     <Screen
+      bar={{ backTo: event.name }}
+
       refreshable
-      header={<Header lead="back" backTo={event.name} title={chapter.name} />}
+      header={<Header title={chapter.name} />}
     >
       <View style={styles.body}>
         {over && !event.check_in_used ? null : (

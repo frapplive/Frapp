@@ -4,7 +4,7 @@ import { readSystemAuditPayload } from "@repo/chat-core/cards";
 import type { ChatDensity } from "@repo/chat-core/density";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { opacity, space } from "../theme";
+import { opacity, space } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 import { albumOfferActions, type AlbumOfferKit } from "./album-offer";
 import { linkActions } from "./message-body";

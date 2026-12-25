@@ -67,7 +67,7 @@ import { REPLY_QUOTE_STATES } from "@repo/hooks/reply-quote-states";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
-import { accent, color, opacity } from "../theme";
+import { accent, color, opacity } from "@repo/theme/phone";
 import { openChatFile } from "./message-files";
 import { MessageRow, type RowKit } from "./message-row";
 

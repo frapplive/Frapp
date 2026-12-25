@@ -23,8 +23,8 @@ import {
 } from "@repo/chat-core/find-times";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
-import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { color, size, space, text } from "@repo/theme/phone";
+import { IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
@@ -142,27 +142,19 @@ export function FindTimeScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={FIND_TIME_FORM_WORDS.title}
-          onLead={() =>
-            guard.attempt(() => {
-              kept.drop();
-              onClose();
-            })
-          }
-          action={
-            <Button
-              variant="main"
-              label={FIND_TIME_FORM_WORDS.send}
-              unmet={null}
-              pending={kept.posting}
-              onPress={submit}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () =>
+          guard.attempt(() => {
+            kept.drop();
+            onClose();
+          }),
+        main: {
+          label: FIND_TIME_FORM_WORDS.send,
+          pending: kept.posting,
+          onPress: submit,
+        },
+      }}
+      header={<Header title={FIND_TIME_FORM_WORDS.title} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>

@@ -22,7 +22,7 @@ import {
   space,
   text,
   timing,
-} from "../theme";
+} from "@repo/theme/phone";
 import { touchReach } from "./touch";
 import { hoverWordFailure } from "@repo/validation";
 import { Layer } from "./layer";

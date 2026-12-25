@@ -12,7 +12,7 @@ import {
   COUNCIL_REFERENCE_MAX,
 } from "@repo/validation";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import {
   actionFailure,

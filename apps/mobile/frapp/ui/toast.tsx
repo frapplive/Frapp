@@ -18,7 +18,15 @@ import {
   ERROR_CARD_WORDS,
   toastSpokenLine,
 } from "@repo/validation";
-import { color, lifted, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  lifted,
+  motion,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useUi } from "./provider";

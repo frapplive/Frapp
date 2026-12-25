@@ -7,7 +7,7 @@ import {
 import { useTakeMainAction } from "@repo/hooks/main-action";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { EmptyArt } from "./empty-art";
 import { pressTag } from "./press-name";
@@ -20,8 +20,8 @@ import { pressTag } from "./press-name";
  *
  * Pass `onAdd` only for someone who can add it: without it there is no button
  * and no + in the picture. A tap on the picture does what the button does.
- * While a screen shows one with a button, its header's worded button steps
- * aside (`main-action.ts`); a round + stays.
+ * While a screen shows one with a button, the bar's main button steps
+ * aside (`main-action.ts`).
  *
  * What went wrong, is gone, or isn't this person's stays an `EmptyLine`.
  */

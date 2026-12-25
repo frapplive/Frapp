@@ -44,7 +44,7 @@ import { NewEventScreen } from "../events/event-form-screen";
 import { CALENDAR_TASKS_PATH, PLACE_PATHS, eventPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Face, FaceStack } from "../ui/face";

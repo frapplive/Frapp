@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { asRoute } from "@/lib/href";
 import { eventPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { LinkButton } from "../ui/section-header";

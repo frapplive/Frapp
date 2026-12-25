@@ -49,7 +49,6 @@ This page replaced a 35,040-word spec of the old look in December 2026 (#8487). 
 ### s06 Events list
 
 - An event that started on an earlier day and is still on, or still takes check-ins, also sits on today, so a member walking in after midnight finds it; the rule is `eventRunsIntoToday` in `@repo/formatting`, shared with web.
-- The Calendar keeps its own create button and doesn't rely on the tab bar's quick-actions +, because a member can take that off their panel.
 
 ### s07 Event detail
 

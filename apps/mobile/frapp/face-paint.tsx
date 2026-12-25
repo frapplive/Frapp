@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { memberAvatarPaintBySlot } from "@repo/hooks/member-avatar-color";
 import { MemberAvatarPaintContext } from "@repo/hooks/member-avatar-paint";
-import { faceTint } from "./theme";
+import { faceTint } from "@repo/theme/phone";
 
 /**
  * The new Frapp's paint for a member with no photo: their stable slot in the

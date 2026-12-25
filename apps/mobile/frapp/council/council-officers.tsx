@@ -6,7 +6,7 @@ import {
   MEMBER_CONTACT_COPY,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
 import { EmptyPlace } from "../ui/empty-place";

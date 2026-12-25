@@ -2,7 +2,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type { RushCompareCell } from "@repo/hooks/rush-duplicate";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 
 /**

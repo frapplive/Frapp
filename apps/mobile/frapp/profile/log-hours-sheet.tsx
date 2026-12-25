@@ -11,7 +11,7 @@ import {
 import { SERVICE_DESCRIPTION_MAX_LENGTH } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { pickProofPhoto, uploadProofPhoto } from "@/lib/more/service-proof";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";

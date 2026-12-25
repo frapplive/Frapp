@@ -22,7 +22,7 @@ import {
   notesSaveStatusLine,
 } from "@repo/validation";
 import { minutesPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";

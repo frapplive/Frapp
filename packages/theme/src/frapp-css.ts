@@ -28,6 +28,7 @@ import {
   type,
   wash,
 } from "./tokens";
+import { paper, ticket } from "./paper";
 
 /**
  * `frapp.css`, written from `tokens.ts` (UI cutover Stage 1, #6444).
@@ -86,6 +87,8 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceMedium",
   "faceLarge",
   "faceCard",
+  "ticketStub",
+  "ticketStubNext",
   "faceStage",
   "stageFoot",
   "facePortrait",
@@ -147,6 +150,26 @@ export function frappThemeVars(): readonly (readonly [
       Object.entries(eventTypeColor).map(
         ([key, value]) => [`--color-event-${tokenName(key)}`, value] as const,
       ),
+    ],
+    [
+      "Paper, and the tickets cut from each event type's color",
+      [
+        ...Object.entries(paper).map(
+          ([key, value]) => [`--color-paper-${tokenName(key)}`, value] as const,
+        ),
+        [
+          "--background-image-paper-sheet",
+          `linear-gradient(90deg, ${paper.sheet}, ${paper.sheetEnd})`,
+        ] as const,
+        ...Object.entries(ticket).flatMap(([key, { stub, near, far }]) => [
+          [`--color-ticket-stub-${key}`, stub] as const,
+          [`--color-ticket-${key}`, near] as const,
+          [
+            `--background-image-paper-ticket-${key}`,
+            `linear-gradient(90deg, ${near}, ${far})`,
+          ] as const,
+        ]),
+      ],
     ],
     [
       "Faces without a photo",

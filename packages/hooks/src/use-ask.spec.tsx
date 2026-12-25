@@ -7,6 +7,7 @@ import { createFrappClient } from "@repo/api-sdk";
 import {
   ASK_COPY,
   ASK_STREAM_VERSION,
+  ASK_SUGGESTED_QUESTIONS_MAX,
   encodeAskStreamEvent,
   type AskAnswer,
   type AskStreamEvent,
@@ -17,6 +18,7 @@ import {
   askTurnsInChannel,
   placeAskTurns,
   useAskSuggestions,
+  useWarmAskSuggestions,
   type AskExchange,
 } from "./use-ask";
 import { AskThreadsProvider, useAsk } from "./ask-threads";
@@ -1161,8 +1163,10 @@ describe("the Ask hooks", () => {
       const { result } = renderHook(() => useAskSuggestions(), {
         wrapper: wrapper({ GET }),
       });
-      // Nothing to show while it loads: the screen opens plain.
+      // Nothing to show while it loads: the screen opens plain, knowing only
+      // how much room to hold.
       expect(result.current.suggestions).toEqual([]);
+      expect(result.current.coming).toBe(ASK_SUGGESTED_QUESTIONS_MAX);
       await waitFor(() =>
         expect(result.current.suggestions).toEqual(suggestions),
       );
@@ -1202,8 +1206,32 @@ describe("the Ask hooks", () => {
       await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
       // The old rows are not shown while the new ones are on their way.
       expect(result.current.suggestions).toEqual([]);
+      expect(result.current.coming).toBe(first.length);
       release(ok({ suggestions: second }));
       await waitFor(() => expect(result.current.suggestions).toEqual(second));
+      expect(result.current.coming).toBe(0);
+    });
+
+    it("can be read as a finger lands on what opens it, and is there when it opens", async () => {
+      const suggestions = [
+        { kind: "points", text: "How many points do I have?", request: false },
+      ];
+      const GET = vi.fn().mockResolvedValue(ok({ suggestions }));
+      const { result, rerender } = renderHook(
+        ({ enabled }: { enabled: boolean }) => ({
+          warm: useWarmAskSuggestions(),
+          ...useAskSuggestions({ enabled }),
+        }),
+        { wrapper: wrapper({ GET }), initialProps: { enabled: false } },
+      );
+      expect(result.current.coming).toBe(0);
+      result.current.warm();
+      await waitFor(() =>
+        expect(result.current.suggestions).toEqual(suggestions),
+      );
+      rerender({ enabled: true });
+      expect(result.current).toMatchObject({ suggestions, coming: 0 });
+      expect(GET).toHaveBeenCalledTimes(1);
     });
 
     it("does not read until the screen is open", () => {

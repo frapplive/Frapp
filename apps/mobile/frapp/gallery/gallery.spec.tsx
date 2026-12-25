@@ -12,7 +12,7 @@ vi.mock("expo-router", () => ({
 }));
 
 import { Gallery } from "@/frapp/gallery/gallery";
-import { scrollbar } from "@/frapp/theme";
+import { scrollbar } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 
 /**
@@ -68,7 +68,7 @@ describe("the gallery", () => {
         "What the system draws",
       ],
     ],
-    ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "Tab bar"]],
+    ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "The bar"]],
   ])("draws its %s view, every section of it", async (view, sections) => {
     await act(async () => {
       tree = create(

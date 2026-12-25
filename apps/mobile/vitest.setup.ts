@@ -621,7 +621,7 @@ vi.mock("react-native-reanimated", () => {
         before.current = now;
       });
     },
-    // A spec can read what an animation was asked for (the tab bar fold).
+    // A spec can read what an animation was asked for (the bar's fold).
     withTiming: vi.fn(<T>(value: T) => value),
     withRepeat: vi.fn(<T>(value: T) => value),
     withDelay: vi.fn(<T>(_delay: number, value: T) => value),
@@ -647,7 +647,7 @@ vi.mock("react-native-reanimated", () => {
       out: (easing: (t: number) => number) => easing,
       bezier: () => (t: number) => t,
     },
-    // Linear between the stops, held at the ends, as the tab bar's fold
+    // Linear between the stops, held at the ends, as the bar's fold
     // (#4904) reads it: enough for a spec to read the drawn geometry.
     interpolate: (value: number, input: number[], output: number[]) => {
       if (value <= input[0]) return output[0];
@@ -662,7 +662,7 @@ vi.mock("react-native-reanimated", () => {
     // Setup's live mark zooms in; join's views and setup's steps fade in.
     ZoomIn: entering({ animation: "ZoomIn" }),
     FadeIn: entering({ animation: "FadeIn" }),
-    // The quick-actions panel and its scrim fade out as they close.
+    // A layer fades out as it closes.
     FadeOut: entering({ animation: "FadeOut" }),
     // The new Frapp's sheet rises from the foot and leaves the same way
     // (`frapp/ui/sheet.tsx`).
@@ -725,7 +725,7 @@ vi.mock("@expo-google-fonts/figtree", () => ({
 }));
 
 // The new tree imports one face per file, so only the faces it uses reach
-// its bundle (`frapp/theme.ts`); each file `require`s a TTF Node can't load.
+// its bundle (`frapp/font-faces.ts`); each file `require`s a TTF Node can't load.
 vi.mock("@expo-google-fonts/figtree/300Light", () => ({
   Figtree_300Light: "Figtree_300Light",
 }));
@@ -805,7 +805,7 @@ vi.mock("expo-notifications", () => ({
 }));
 
 // `react-native-svg` ships untranspiled source, so importing any component that
-// draws a glyph — the tab bar (#937 S2) or the task checkbox (C3) — fails to
+// draws a glyph — the bar (#937 S2) or the task checkbox (C3) — fails to
 // parse under vitest with `SyntaxError: Unexpected token 'typeof'`. Mocked
 // suite-wide for the same reason `expo-router` is: a spec should be able to
 // import a component without pulling a native module graph in.

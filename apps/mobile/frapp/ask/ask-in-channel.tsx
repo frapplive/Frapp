@@ -21,7 +21,7 @@ import {
 } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { touchReach } from "../ui/touch";
 import { useMayAsk } from "./ask-access";

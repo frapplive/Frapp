@@ -29,6 +29,7 @@ import {
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import {
+  NEW_ACTION_LABELS,
   PREVIEW_WORDS,
   SHELL_WORDS,
   SUGGESTION_WORDS,
@@ -37,6 +38,7 @@ import {
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
+import { newActionPath, useNewActionKeys } from "../shell/new-actions";
 import {
   SHELL_PATHS,
   editProfilePath,
@@ -44,7 +46,7 @@ import {
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { CardBars, ProfileBars } from "./profile-bars";
 import { useAndroidBack } from "../ui/android-back";
 import { Header } from "../ui/header";
@@ -216,6 +218,7 @@ export function ProfileScreen({
       onSelect: () => void signOut(),
     },
   ];
+  const mayLog = useNewActionKeys().includes("logHours");
   const gear = { label: SHELL_WORDS.settings };
 
   if (!profile) {
@@ -353,6 +356,16 @@ export function ProfileScreen({
 
   return (
     <Screen
+      bar={{
+        main: mayLog
+          ? {
+              label: NEW_ACTION_LABELS.logHours,
+              symbol: "hours",
+              onPress: () => open(newActionPath("logHours")),
+            }
+          : null,
+      }}
+
       refreshable
       headerFloats
       bleed={typeof photoSrc === "string"}

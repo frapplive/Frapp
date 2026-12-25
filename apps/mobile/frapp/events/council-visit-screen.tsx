@@ -32,7 +32,7 @@ import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { EventHead, Headline } from "../council/event-rows";
 import { MemberMark } from "../council/recruitment-rows";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
 import { Button, IconButton } from "../ui/button";
 import { Face } from "../ui/face";
@@ -76,14 +76,10 @@ export function CouncilVisitScreen({ eventId }: { eventId: string }) {
   }
   return (
     <Screen
+      bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_PLACE_NAMES.calendar}
-          thing={visit?.name}
-        />
-      }
+      header={<Header thing={visit?.name} />}
     >
       {body}
     </Screen>

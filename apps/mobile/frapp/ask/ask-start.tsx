@@ -7,7 +7,8 @@ import {
   askGreeting,
   type AskSuggestion,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
+import { pressTag } from "../ui/press-name";
 import { Symbol } from "../ui/symbol";
 import { AskQuestionBubble } from "./ask-answer";
 
@@ -34,6 +35,38 @@ function AskGreeting({
     >
       <Text style={styles.day}>{askDayLine(now)}</Text>
       <Text style={styles.hello}>{askGreeting(now, displayName)}</Text>
+    </View>
+  );
+}
+
+/** Things this member could ask right now, a row each: here and in the bar. */
+export function AskSuggestions({
+  suggestions,
+  onPick,
+}: {
+  suggestions: readonly AskSuggestion[];
+  onPick: (suggestion: AskSuggestion) => void;
+}) {
+  if (suggestions.length === 0) return null;
+  return (
+    <View>
+      {suggestions.map((suggestion, index) => (
+        <Pressable
+          key={suggestion.text}
+          {...pressTag("Ask suggestion")}
+          accessibilityRole="button"
+          accessibilityLabel={suggestion.text}
+          onPress={() => onPick(suggestion)}
+          style={({ pressed }) => [
+            styles.suggestion,
+            index > 0 && styles.suggestionRule,
+            pressed && styles.suggestionPressed,
+          ]}
+        >
+          <Text style={styles.suggestionWords}>{suggestion.text}</Text>
+          <Symbol name="open" size="small" tint={color.textMuted} />
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -86,26 +119,7 @@ export function AskStart({
       ) : (
         <AskGreeting displayName={displayName} hidden={mode === "deciding"} />
       )}
-      {suggestions.length > 0 ? (
-        <View>
-          {suggestions.map((suggestion, index) => (
-            <Pressable
-              key={suggestion.text}
-              accessibilityRole="button"
-              accessibilityLabel={suggestion.text}
-              onPress={() => onPick(suggestion)}
-              style={({ pressed }) => [
-                styles.suggestion,
-                index > 0 && styles.suggestionRule,
-                pressed && styles.suggestionPressed,
-              ]}
-            >
-              <Text style={styles.suggestionWords}>{suggestion.text}</Text>
-              <Symbol name="open" size="small" tint={color.textMuted} />
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <AskSuggestions suggestions={suggestions} onPick={onPick} />
     </View>
   );
 }

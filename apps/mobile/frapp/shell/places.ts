@@ -91,7 +91,6 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
   chapter: "/chapter",
-  search: "/search",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
   channel: "/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
@@ -140,7 +139,7 @@ export const SHELL_PATHS = {
   posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/channel-create",
-  /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
+  /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
   notifications: "/notifications",
   ask: "/ask",
@@ -843,35 +842,37 @@ export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilEventNew,
 ];
 
-/** Each quick action's symbol on the plus sheet. */
-export const NEW_ACTION_SYMBOLS: Record<NewActionKey, SymbolName> = {
+/** Each new action's symbol in the bar's Start. */
+export const NEW_ACTION_SYMBOLS: Record<PhoneNewActionKey, SymbolName> = {
   newMinutes: "minutes",
-  search: "search",
   newEvent: "event",
   newTask: "task",
   invite: "invite",
   message: "message",
-  hostCheckIn: "checkIn",
   logHours: "hours",
   study: "study",
   upload: "upload",
 };
 
+type NotOnPhone = "hostCheckIn" | "search";
+
 /**
- * The New list's actions the new Frapp offers: all but Host check-in. There
- * are no codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
- * officer's Take attendance on the event's screen.
+ * The New list's actions the phone's bar starts: all but Host check-in and
+ * Search. There are no codes in the new Frapp (Paul, 2026-12-06, #7005):
+ * attendance is the officer's Take attendance on the event's screen. Search
+ * is the bar itself (#9140).
  */
-export function plusSheetActions<T extends string>(
+export function phoneNewActions<T extends string>(
   available: readonly T[],
-): Exclude<T, "hostCheckIn">[] {
+): Exclude<T, NotOnPhone>[] {
   return available.filter(
-    (key): key is Exclude<T, "hostCheckIn"> => key !== "hostCheckIn",
+    (key): key is Exclude<T, NotOnPhone> =>
+      key !== "hostCheckIn" && key !== "search",
   );
 }
 
-/** What the new Frapp's New offers: every action but Host check-in. */
-export type PlusSheetActionKey = Exclude<NewActionKey, "hostCheckIn">;
+/** What the phone's bar starts (`phoneNewActions`). */
+export type PhoneNewActionKey = Exclude<NewActionKey, NotOnPhone>;
 
 /**
  * Points and hours' Waiting for review (#7897 row 12), where an approver's

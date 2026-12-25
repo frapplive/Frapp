@@ -18,12 +18,13 @@ import {
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { MenuSheet, MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
+import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -217,16 +218,20 @@ function GoneLine({ what }: { what: string }) {
 export function ScreenFallback({
   state,
   data,
-  header,
+  title,
   what,
 }: {
   state: "loading" | "failed" | "gone" | "ready";
   data: RolesPageData;
-  header: ReactNode;
+  /** The page's title until the thing's own name is read. */
+  title?: string;
   what: string;
 }) {
   return (
-    <Screen header={header}>
+    <Screen
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+      header={<Header title={title} />}
+    >
       {state === "loading" ? (
         <ScreenSkeleton />
       ) : state === "failed" ? (

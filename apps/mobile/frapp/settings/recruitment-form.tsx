@@ -34,7 +34,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
@@ -137,9 +137,10 @@ function FormScreen() {
     null,
   );
   const [replacing, setReplacing] = useState(false);
-  const header = (
-    <Header lead="back" backTo={RECRUITMENT_TITLE} title={WORDS.form.title} />
-  );
+  const top = {
+    bar: { backTo: RECRUITMENT_TITLE },
+    header: <Header title={WORDS.form.title} />,
+  };
   const form = editor.form;
   let body = null;
   if (editor.query.isError) {
@@ -321,7 +322,7 @@ function FormScreen() {
     );
   }
   return (
-    <Screen header={header}>
+    <Screen {...top}>
       {body}
       <Sheet
         track="recruitment-form: qr name"
@@ -397,12 +398,13 @@ function FormScreen() {
  */
 function QuestionScreen({ item }: { item: string }) {
   const editor = useInterestFormEditor({ tell });
-  const header = (
-    <Header lead="back" backTo={WORDS.form.title} title={WORDS.question} />
-  );
+  const top = {
+    bar: { backTo: WORDS.form.title },
+    header: <Header title={WORDS.question} />,
+  };
   if (editor.query.isError) {
     return (
-      <Screen header={header}>
+      <Screen {...top}>
         <ErrorCard
           title={WORDS.form.loadFailed}
           error={editor.query.error}
@@ -411,9 +413,9 @@ function QuestionScreen({ item }: { item: string }) {
       </Screen>
     );
   }
-  if (!editor.settings) return <Screen header={header}>{null}</Screen>;
+  if (!editor.settings) return <Screen {...top}>{null}</Screen>;
   return (
-    <Screen header={header}>
+    <Screen {...top}>
       <QuestionBody item={item} editor={editor} />
     </Screen>
   );

@@ -9,6 +9,7 @@
   "exports": {
     "./ui.css": "./src/ui.css",
     "./web/*": "./src/*/*.web.tsx",
+    "./states/*": "./src/*/*.states.ts",
     "./phone/*": "./src/*/*.phone.tsx"
   },
   "scripts": {
@@ -23,14 +24,19 @@
     "react": "19.2.3"
   },
   "peerDependencies": {
-    "react-native": "*"
+    "react-native": "*",
+    "react-native-svg": "*"
   },
   "peerDependenciesMeta": {
     "react-native": {
       "optional": true
+    },
+    "react-native-svg": {
+      "optional": true
     }
   },
   "devDependencies": {
+    "@repo/color": "*",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
     "@types/node": "^26.6.12",

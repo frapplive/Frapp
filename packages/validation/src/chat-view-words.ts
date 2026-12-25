@@ -708,8 +708,10 @@ export const NEW_MESSAGE_WORDS = {
   offline:
     "You're offline. You can start a conversation once you're back online.",
   startFailed: "Couldn't start the conversation.",
-  /** The pencil while a message started earlier is still kept. */
+  /** Web's pencil while a message started earlier is still kept. */
   draftKept: "New message, draft kept",
+  /** The same on the phone, whose button says it in words. */
+  keepWriting: "Keep writing",
   /** For a screen reader, as the list under the field changes. */
   resultCount: (count: number) =>
     count === 1 ? "1 result" : `${count} results`,

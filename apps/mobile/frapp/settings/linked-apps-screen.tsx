@@ -23,7 +23,7 @@ import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { useGoogleCalendarConnection } from "@/lib/events/google-calendar-connect";
 import { useDiscordLinkConnection } from "@/lib/settings/discord-link-connect";
 import { settingsPageRoute } from "../shell/places";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { useCopying } from "../ui/copy";
@@ -124,13 +124,9 @@ export function LinkedAppsScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={settingsPageById("linked-apps").title}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={settingsPageById("linked-apps").title} />}
     >
       <View>
         {chapterName ? <SectionHeader title={chapterName} /> : null}

@@ -78,7 +78,7 @@ describe("a link in a message, on the phone's new chat", () => {
   });
 
   it("pushes the channel over whatever is in front", () => {
-    route.pathname = "/search";
+    route.pathname = "/directory";
     openBodyLink("https://app.frapp.live/chat?channel=c1&message=m1");
     expect(router.push).toHaveBeenCalledWith(AT_MESSAGE);
     expect(router.replace).not.toHaveBeenCalled();

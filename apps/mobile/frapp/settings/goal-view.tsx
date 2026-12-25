@@ -8,7 +8,7 @@ import { goalTypedMax } from "@repo/hooks/module-settings";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
@@ -126,7 +126,9 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
   }
   return (
     <Screen
-      header={<Header lead="back" backTo={PAGE_TITLE} title={goal.label} />}
+      bar={{ backTo: PAGE_TITLE }}
+
+      header={<Header title={goal.label} />}
     >
       {body}
     </Screen>

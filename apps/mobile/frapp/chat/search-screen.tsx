@@ -16,13 +16,12 @@ import {
 } from "@repo/hooks/use-conversation-search";
 import { isDirectChannel, SIDE_PANE_WORDS } from "@repo/validation";
 import { channelPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
@@ -146,22 +145,16 @@ export function SearchScreen({ channelId }: { channelId: string }) {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={name ? (direct ? name : `# ${name}`) : undefined}
-          thing={SIDE_PANE_WORDS.search}
-          field={
-            <SearchField
-              autoFocus
-              onWash
-              value={search.query}
-              onChange={search.setQuery}
-              placeholder={SIDE_PANE_WORDS.searchPlaceholder}
-            />
-          }
-        />
-      }
+      bar={{
+        backTo: name ? (direct ? name : `# ${name}`) : undefined,
+        search: {
+          autoFocus: true,
+          value: search.query,
+          onChange: search.setQuery,
+          placeholder: SIDE_PANE_WORDS.searchPlaceholder,
+        },
+      }}
+      header={<Header title={SIDE_PANE_WORDS.search} />}
     >
       <View style={styles.filters}>
         <View style={styles.filterRow}>

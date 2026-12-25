@@ -38,8 +38,7 @@ import {
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
-import { IconButton } from "../ui/button";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
@@ -76,11 +75,9 @@ export type ListedConversation = {
  * conversation opens pushed over the tab, in the same screen a channel
  * does, with the way back to Messages.
  *
- * The pencil in its header starts a new message (#6989, step 4e2), pushed
- * over the tab as its own screen (`NewMessageScreen`), as iMessage,
- * WhatsApp and Signal open theirs from a pencil atop the list. While a
- * message started earlier is still kept, the pencil wears the chapter's
- * colour and says so (`NEW_MESSAGE_WORDS.draftKept`), as web's does.
+ * The bar's button starts a new message (#6989, step 4e2), pushed over the
+ * tab as its own screen (`NewMessageScreen`). While a message started
+ * earlier is still kept, the button says so instead.
  *
  * A swipe left anywhere on the tab brings back the conversation the member
  * last had open, at their place, as the Chat tab's does (#7161,
@@ -112,23 +109,16 @@ export function MessagesTab() {
   );
   return swipe.area(
     <Screen
+      bar={{
+        main: {
+          label: draftKept ? NEW_MESSAGE_WORDS.keepWriting : NEW_MESSAGE_TITLE,
+          track: NEW_MESSAGE_TITLE,
+          symbol: "compose",
+          onPress: startNew,
+        },
+      }}
       refreshable
-      header={
-        <Header
-          title={MESSAGES_PAGE_WORDS.title}
-          action={
-            <IconButton
-              surface="glass"
-              symbol="compose"
-              label={
-                draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
-              }
-              tone={draftKept ? "on" : "plain"}
-              onPress={startNew}
-            />
-          }
-        />
-      }
+      header={<Header title={MESSAGES_PAGE_WORDS.title} />}
     >
       <MessagesList
         onOpen={(channelId) => open(channelPath(channelId))}

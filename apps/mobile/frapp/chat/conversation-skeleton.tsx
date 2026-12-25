@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { CONVERSATION_SKELETON_SHAPES } from "@repo/chat-core/conversation-skeleton";
 import type { ChatDensity } from "@repo/chat-core/density";
 import { CHANNEL_VIEW_WORDS } from "@repo/validation";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Skeleton, SkeletonLine } from "../ui/states";
 
 /**

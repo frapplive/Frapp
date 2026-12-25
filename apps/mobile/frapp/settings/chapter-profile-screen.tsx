@@ -29,7 +29,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -74,13 +74,9 @@ export function ChapterProfilePageScreen({
   if (opened) {
     return (
       <Screen
-        header={
-          <Header
-            lead="back"
-            backTo={WORDS.title}
-            title={CHAPTER_PROFILE_VIEW_TITLES[opened]}
-          />
-        }
+        bar={{ backTo: WORDS.title }}
+
+        header={<Header title={CHAPTER_PROFILE_VIEW_TITLES[opened]} />}
       >
         <View style={styles.groups}>
           <ViewBody view={opened} settings={settings} />
@@ -90,13 +86,9 @@ export function ChapterProfilePageScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={WORDS.title} />}
     >
       <Overview settings={settings} />
     </Screen>

@@ -14,7 +14,14 @@ import Animated, {
 } from "react-native-reanimated";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { useTypingRow, type TypingFace } from "@repo/hooks";
-import { color, radius, size, space, text, typingDots } from "../theme";
+import {
+  color,
+  radius,
+  size,
+  space,
+  text,
+  typingDots,
+} from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 

@@ -9,7 +9,7 @@ import {
   type WhoChoice,
   type WhoSubmit,
 } from "@repo/hooks/event-who-choices";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";

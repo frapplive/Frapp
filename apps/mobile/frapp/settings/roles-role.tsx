@@ -53,7 +53,7 @@ import {
 } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { HOME_PATH, settingsPageRoute } from "../shell/places";
-import { color, radius, scrollbar, size, space, text } from "../theme";
+import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
@@ -100,16 +100,7 @@ export function RoleScreen({ roleId }: { roleId: string | undefined }) {
   const role = data.roles.find((candidate) => candidate.id === roleId) ?? null;
   const state = rolesViewState(data, "roles", role !== null);
   if (state !== "ready" || !role) {
-    return (
-      <ScreenFallback
-        state={state}
-        data={data}
-        header={
-          <Header lead="back" backTo={ROLES_PAGE_WORDS.title} thing="role" />
-        }
-        what="role"
-      />
-    );
+    return <ScreenFallback state={state} data={data} what="role" />;
   }
   return <RoleBody key={role.id} data={data} role={role} />;
 }
@@ -127,14 +118,8 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={ROLES_PAGE_WORDS.title}
-          title={role.name}
-          more={menuEntries(view.menu)}
-        />
-      }
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+      header={<Header title={role.name} more={menuEntries(view.menu)} />}
     >
       <View style={rolesStyles.groups}>
         {everyone ? (

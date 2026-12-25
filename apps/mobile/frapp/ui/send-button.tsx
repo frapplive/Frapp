@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet } from "react-native";
 import { useSettledPress } from "@/lib/use-settled-press";
-import { color, composerAnatomy, sendCorner } from "../theme";
+import { color, composerAnatomy, sendCorner } from "@repo/theme/phone";
 import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";

@@ -15,7 +15,7 @@ import {
 } from "@repo/hooks/signed-in-devices";
 import { CONTROL_WORDS } from "@repo/validation";
 import type { SymbolName } from "@repo/theme/symbols";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -89,14 +89,10 @@ export function DevicesScreen() {
   const list = devices.data;
   return (
     <Screen
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={title}
-        />
-      }
+      header={<Header title={title} />}
     >
       {list === undefined ? (
         devices.isError ? (

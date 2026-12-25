@@ -14,7 +14,7 @@ vi.mock("expo-router", () => ({ useRouter: () => ({ back: vi.fn() }) }));
 
 import { CONTROL_WORDS } from "@repo/validation";
 import { Gallery } from "@/frapp/gallery/gallery";
-import { size } from "@/frapp/theme";
+import { size } from "@repo/theme/phone";
 import { Button, IconButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
 import { SearchField } from "@/frapp/ui/field";
@@ -283,7 +283,7 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it("a page title's door: its chevron, drawn 16", async () => {
-    await draw(<Header title="Bylaws" onTitle={vi.fn()} lead="none" />);
+    await draw(<Header title="Bylaws" onTitle={vi.fn()} />);
     const chevron = pressable("Bylaws", "button");
     expect(drawnHeight(chevron)).toBe(16);
     expect(answers(chevron)).toBeGreaterThanOrEqual(size.touch);

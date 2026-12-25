@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flatStyle } from "@/test/flat-style";
-import { timing } from "../theme";
+import { timing } from "@repo/theme/phone";
 import { DoorLight, doorLight } from "./door-light";
 
 vi.mock("./house-still", async (actual) => ({

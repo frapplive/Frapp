@@ -9,7 +9,6 @@ import {
 } from "react";
 import {
   Keyboard,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -49,15 +48,13 @@ import {
   size,
   space,
   text,
-} from "../theme";
-import type { MainAction } from "./action-bar";
+} from "@repo/theme/phone";
+import type { BarMain } from "./bar-main";
 import { Button, IconButton } from "./button";
 import { EdgeTaken } from "./edge";
 import { Layer } from "./layer";
-import { pressTag } from "./press-name";
 import { useUi } from "./provider";
 import { LinkButton } from "./section-header";
-import { Symbol, type SymbolName } from "./symbol";
 import { useUnsavedGuard } from "./unsaved-guard";
 
 /** How far down a drag must go, or how fast, before letting go closes the sheet. */
@@ -66,9 +63,9 @@ const CLOSE_VELOCITY = 900;
 
 /**
  * A sheet's commit: the form's one main action, the same shape as the
- * action bar's on a screen, and red where it destroys (Remove).
+ * bar's on a screen, and red where it destroys (Remove).
  */
-export type SheetCommit = MainAction & { danger?: boolean };
+export type SheetCommit = BarMain & { danger?: boolean };
 
 type SheetProps = {
   open: boolean;
@@ -81,7 +78,7 @@ type SheetProps = {
    * 2026-12-17 and 2026-12-18: a pick saves as it is tapped, so there is
    * nothing to finish), a quiet Cancel in the chapter's colour on a form.
    * A form's title takes a second line when it needs one, since it often
-   * carries a name. A sheet headed by its own thing (the plus, a file's
+   * carries a name. A sheet headed by its own thing (a file's
    * menu) passes none, and `label` instead.
    */
   title?: string;
@@ -154,7 +151,7 @@ type SheetProps = {
   onStepBack?: () => void;
   /**
    * The form's commit, at the sheet's foot: one main pill in the middle
-   * with its options beside it, as the action bar draws a screen's
+   * with its options beside it, as the bar draws a screen's
    * (Paul, 2026-12-17). It stays outside the scroll and above
    * the keyboard.
    */
@@ -171,8 +168,8 @@ type SheetProps = {
 };
 
 /**
- * A sheet over what is under it: a pick, a short form, a thing's details,
- * or the plus (R10Phones, R9bPhones). Solid, like every layer that is read
+ * A sheet over what is under it: a pick, a short form or a thing's details
+ * (R10Phones, R9bPhones). Solid, like every layer that is read
  * (Paul, 2026-12-01). It draws the three parts every sheet shares, so no
  * sheet lays them out by hand (#8192):
  *
@@ -534,47 +531,6 @@ export function SheetList({
   );
 }
 
-export type QuickAction = {
-  key: string;
-  label: string;
-  /** Unused: a quick action is named by its `key` (#8313). */
-  track?: string;
-  symbol: SymbolName;
-  onPress: () => void;
-};
-
-/**
- * The plus sheet's grid: the things a member starts most, three to a row,
- * each a round tile with its words under it (R10Phones, "The plus").
- */
-export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
-  return (
-    <View style={styles.grid}>
-      {actions.map((action) => (
-        <Pressable
-          key={action.key}
-          {...pressTag(action.key)}
-          accessibilityRole="button"
-          accessibilityLabel={action.label}
-          onPress={action.onPress}
-          style={styles.cell}
-        >
-          {({ pressed }) => (
-            <>
-              <View style={[styles.tile, pressed && styles.tilePressed]}>
-                <Symbol name={action.symbol} size="large" />
-              </View>
-              <Text style={styles.cellLabel} numberOfLines={1}>
-                {action.label}
-              </Text>
-            </>
-          )}
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 /**
  * A `short` sheet's share of the screen: about where a phone's keyboard
  * reaches (R6Phones; Paul, 2026-11-18: a message's options "should just
@@ -672,25 +628,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.bar,
     backgroundColor: color.sheetGrabber,
   },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    rowGap: space[5],
-    paddingTop: space[4],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  cell: { width: "33.333%", alignItems: "center", gap: space[2] },
-  tile: {
-    width: size.quickAction,
-    height: size.quickAction,
-    borderRadius: radius.full,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.fillActive,
-  },
-  tilePressed: { backgroundColor: color.held },
-  cellLabel: { ...text("meta", "semibold"), color: color.text },
 });

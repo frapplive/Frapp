@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { emojiImagePath, splitEmoji } from "@repo/chat-core/emoji-image";
 import { type as typeRoles, type TypeRoleName } from "@repo/theme/tokens";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { emoji as emojiSize } from "../theme";
+import { emoji as emojiSize } from "@repo/theme/phone";
 
 /**
  * One emoji on the phone, drawn as Google's Noto image so it looks the same

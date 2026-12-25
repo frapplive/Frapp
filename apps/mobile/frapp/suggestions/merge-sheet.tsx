@@ -7,7 +7,7 @@ import {
   nothingMatchesLine,
   type SuggestionCard,
 } from "@repo/validation";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";

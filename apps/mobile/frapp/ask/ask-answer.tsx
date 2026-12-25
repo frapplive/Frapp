@@ -31,7 +31,7 @@ import {
   MESSAGE_MENU_WORDS,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { CopyButton } from "../ui/copy-button";

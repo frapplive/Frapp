@@ -4,7 +4,7 @@ import { TASK_ACTION_LABELS } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";

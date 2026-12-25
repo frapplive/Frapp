@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, size, space, text } from "../../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Card, CardRow, Opens, RowWords } from "../find/over-panel";
 

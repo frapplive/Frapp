@@ -10,7 +10,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { ChapterMark } from "../../shell/chapter-mark";
 import { landInApp } from "../../shell/land-in-app";
-import { accent, color, opacity, text, timing } from "../../theme";
+import { accent, color, opacity, text, timing } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { useFailureToast } from "../../ui/failure-toast";
 import { AccentPreview } from "../../ui/provider";

@@ -244,7 +244,7 @@ import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { Face } from "@/frapp/ui/face";
-import { composerAnatomy } from "@/frapp/theme";
+import { composerAnatomy } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { errorCopy } from "@repo/hooks/error-copy";

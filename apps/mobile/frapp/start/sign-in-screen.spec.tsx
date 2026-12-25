@@ -44,7 +44,7 @@ import { nextFieldTakesKeyboard } from "@/test/next-field";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { MoveTiming } from "../shell/move-timer";
-import { color, timing } from "../theme";
+import { color, timing } from "@repo/theme/phone";
 import { contentAway } from "../ui/content-ready";
 import { FrappUi } from "../ui/provider";
 import { SignInScreen } from "./sign-in-screen";

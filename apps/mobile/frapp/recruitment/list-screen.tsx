@@ -1,3 +1,4 @@
+import { newThingLabel } from "@repo/validation";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -33,10 +34,9 @@ import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { NewButton } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
@@ -330,11 +330,21 @@ export function RecruitmentListScreen() {
     <Screen
       refreshable
       keep={`recruitment:${view}`}
+      bar={{
+        main:
+          access.add && entry.show && !hold.chatOnly
+            ? {
+                label: newThingLabel(RUSH_BOARD_WORDS.prospect),
+                track: "New prospect",
+                symbol: "invite",
+                unmet: hold.hold,
+                onPress: () => setAdding(true),
+              }
+            : null,
+      }}
       header={
         <Header
-          lead="back"
           title={term}
-          titleBelow
           views={
             // The switch comes with its counts, so its words never move.
             !entry.settled || (entry.show && onFirstTry(pipeline)) ? (
@@ -353,15 +363,6 @@ export function RecruitmentListScreen() {
               <FilterButton count={filterCount}>
                 <FilterRowsBody filters={filters} />
               </FilterButton>
-            ) : undefined
-          }
-          action={
-            access.add && entry.show && !hold.chatOnly ? (
-              <NewButton
-                thing={RUSH_BOARD_WORDS.prospect}
-                unmet={hold.hold}
-                onPress={() => setAdding(true)}
-              />
             ) : undefined
           }
           more={more}

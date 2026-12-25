@@ -31,7 +31,7 @@ import {
 } from "@repo/validation";
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
@@ -142,10 +142,10 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
     : undefined;
   return (
     <Screen
+      bar={{ backTo: name }}
+
       refreshable
-      header={
-        <Header lead="back" backTo={name} title={SIDE_PANE_WORDS.pinned} />
-      }
+      header={<Header title={SIDE_PANE_WORDS.pinned} />}
     >
       {/* Its rows read their `@` words against the chapter's names and
           roles, as the channel's do (#7602). */}

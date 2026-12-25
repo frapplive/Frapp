@@ -21,7 +21,7 @@ import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
@@ -189,16 +189,11 @@ export function CouncilFormScreen() {
 
   return (
     <Screen
+      bar={{ backTo: COUNCIL_RECRUITMENT_WORDS.title }}
+
       refreshable
       keep="council-recruitment:form"
-      header={
-        <Header
-          lead="back"
-          title={WORDS.title}
-          backTo={COUNCIL_RECRUITMENT_WORDS.title}
-          more={more}
-        />
-      }
+      header={<Header title={WORDS.title} more={more} />}
     >
       <CouncilNotice />
       <View style={styles.strips}>

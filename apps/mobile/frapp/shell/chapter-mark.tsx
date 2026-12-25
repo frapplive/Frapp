@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 
 /**
@@ -91,8 +91,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   large: {
-    width: size.quickAction,
-    height: size.quickAction,
+    width: size.markLarge,
+    height: size.markLarge,
     borderRadius: radius.group,
   },
   house: {

@@ -4,7 +4,7 @@ import {
   scheduleAtParts,
   scheduleParts,
 } from "@repo/hooks/scheduled-message-times";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Beside, type Box } from "./beside";
 import { Button } from "./button";
 import { DateField, TimeField } from "./date-field";

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 import type { FoundFlow } from "@repo/hooks/use-found-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, radius, size, space } from "../../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { pressTag } from "../../ui/press-name";
 import { AwayProvider, useAway } from "../away";

@@ -15,7 +15,7 @@ import {
   RUSH_CONTACT_KIND_PAST,
   RUSH_CONTACT_NOTE_MAX,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea } from "../ui/field";

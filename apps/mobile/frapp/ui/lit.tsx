@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { StyleSheet, Text } from "react-native";
 import { litParts } from "@repo/hooks/lit-words";
 import type { TypeRoleName } from "@repo/theme/tokens";
-import { radius } from "../theme";
+import { radius } from "@repo/theme/phone";
 import { Emoji, emojiText } from "./emoji";
 import { useAccent } from "./provider";
 

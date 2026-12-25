@@ -20,11 +20,11 @@ import {
   type AskHistoryMade,
 } from "@repo/validation";
 import { TABS, askThreadPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
-import { Button, IconButton } from "../ui/button";
+import { color, size, space, text } from "@repo/theme/phone";
+import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Field, SearchField, TextField } from "../ui/field";
+import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -112,23 +112,23 @@ export function AskThreadsScreen({ showing }: { showing: string | null }) {
 
   return (
     <Screen
+      bar={{
+        main: {
+          label: ASK_COPY.new_thread,
+          symbol: "compose",
+          onPress: () => show(startThread()),
+        },
+        search:
+          searching && rows.length > 0
+            ? {
+                value: query,
+                onChange: setQuery,
+                placeholder: ASK_THREADS_COPY.search,
+              }
+            : null,
+      }}
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={ASK_COPY.name}
-          title={ASK_THREADS_COPY.title}
-          action={
-            <IconButton
-              symbol="compose"
-              label={ASK_COPY.new_thread}
-              track="New thread"
-              surface="glass"
-              onPress={() => show(startThread())}
-            />
-          }
-        />
-      }
+      header={<Header title={ASK_THREADS_COPY.title} />}
     >
       {rows.length === 0 && list.isPending ? (
         <Skeleton label={ASK_THREADS_COPY.title}>
@@ -148,15 +148,6 @@ export function AskThreadsScreen({ showing }: { showing: string | null }) {
         <EmptyPlace place="askThreads" onAdd={() => show(startThread())} />
       ) : (
         <View style={styles.groups}>
-          {searching ? (
-            <View style={styles.search}>
-              <SearchField
-                value={query}
-                onChange={setQuery}
-                placeholder={ASK_THREADS_COPY.search}
-              />
-            </View>
-          ) : null}
           {days.length === 0 ? (
             <NothingFound query={query} onClear={() => setQuery("")} />
           ) : (

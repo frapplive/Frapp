@@ -1,5 +1,5 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
-import { accent, color, glass, size, space, wash } from "../theme";
+import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
 import {
   COMPOSER_QUIET_INK,
   CONVERSATION_QUIET_INK,
@@ -174,8 +174,8 @@ add(
 
 // The floating bars' glass over content: blurred (an iPhone before iOS 26,
 // and Android 12 and later where the chrome has a blur target, #7834) and
-// tinted (older Android, and Android glass with no target: the tab bar). The system's own glass (iOS 26) is not here:
-// it dims by itself, and only a screen can say how much.
+// tinted (older Android, and Android glass with no target: the bar). The system's own glass (iOS 26) is not here: it dims by itself, and
+// only a screen can say how much.
 const GLASS_FILLS = { blur: glass.fill, tinted: glass.fillSolid } as const;
 for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   const stack = [MID_CONTENT, fill, glass.sheen];
@@ -183,14 +183,31 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   add("A tab's label", "textMuted", color.textMuted, on, stack);
   add(
     "The selected tab's label",
-    "accentText",
-    accent.text,
+    "text",
+    color.text,
     `the held lens on ${on}`,
     [...stack, color.held],
   );
-  add("An action bar's title", "text", color.text, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
-  // In a thread's header, and in the plus sheet's line.
+  const well = [...stack, color.barWell];
+  const inWell = `the bar's line on ${on}`;
+  add(
+    "The line that opens the bar",
+    "textMuted",
+    color.textMuted,
+    inWell,
+    well,
+  );
+  add("Words left on the bar's line", "text", color.text, inWell, well);
+  add(
+    "The gold half of Frapp Intelligence's name on the bar's line",
+    "houseGold",
+    color.houseGold,
+    inWell,
+    well,
+  );
+  add("A fact in the bar", "text", color.text, on, stack);
+  add("The line under it", "textMuted", color.textMuted, on, stack);
+  // In a thread's header.
   add(
     "The gold half of Frapp Intelligence's name",
     "houseGold",
@@ -212,7 +229,13 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   const stack = [color.text, glass.fillSolid, glass.sheen];
   const on = "tinted glass, over light content";
   add("A tab's label", "textMuted", color.textMuted, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  add(
+    "The line under a fact in the bar",
+    "textMuted",
+    color.textMuted,
+    on,
+    stack,
+  );
 }
 
 export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;

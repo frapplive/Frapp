@@ -1,13 +1,17 @@
-import type { ReactNode } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { useRef, type ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   CALENDAR_WORDS,
   calendarTaskAccessibleLabel,
   calendarTaskMenuTarget,
+  dayRuns,
+  eventTicket,
+  eventTicketLabel,
   nothingOnSchedule,
   useMemberDisplayNames,
   type CalendarSchedule,
+  type EventRow,
   type ScheduleDay,
   type ScheduleRow,
 } from "@repo/hooks";
@@ -15,18 +19,18 @@ import { recordMentionToken } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { openBodyLink } from "../chat/open-link";
 import { councilVisitPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
-import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { Ticket } from "@repo/ui/phone/ticket";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";
+import { useOwnInset } from "../ui/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FactSymbol } from "../ui/fact-symbol";
-import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
+import { DaySection, TaskCircle } from "../ui/day-list";
 import { Face } from "../ui/face";
-import { Group } from "../ui/row";
+import { useThingMenu } from "../ui/menu";
+import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { Symbol } from "../ui/symbol";
 
@@ -43,55 +47,49 @@ function openTask(id: string) {
   openBodyLink(recordMentionToken("task", id));
 }
 
-/** One row of a day, the phone's half of web's `ScheduleView` rows. */
-function ScheduleRowView({
+/** An event's ticket, the phone's half of web's `EventTicket`. */
+function EventTicket({
   row,
   menu,
 }: {
-  row: ScheduleRow;
+  row: EventRow;
   /** The event menu's rows (#7897): a long press opens them. */
-  menu?: ReturnType<typeof useEventMenu>;
+  menu: ReturnType<typeof useEventMenu>;
 }) {
   const warm = useWarmRecord();
   const router = useRouter();
-  if (row.kind === "event") {
-    const { council } = row.event;
-    return (
-      <TimeRow
-        // A council's event is the council's to change, so it has no menu.
-        menu={council ? undefined : menu?.entriesFor(row.event)}
-        time={row.time}
-        color={row.color}
-        title={row.event.name}
-        meta={row.meta}
-        onOpen={() =>
-          council
-            ? router.push(asRoute(councilVisitPath(row.event.id)))
-            : openEvent(row.event.id)
+  const { id, council } = row.event;
+  const label = eventTicketLabel(row);
+  const box = useRef<View>(null);
+  // A council's event is the council's to change, so it has no menu.
+  const thing = useThingMenu(council ? undefined : menu.entriesFor(row.event), {
+    label,
+    box,
+  });
+  return (
+    <View
+      ref={box}
+      collapsable={false}
+      style={{ marginHorizontal: useOwnInset(size.screenInset) }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        {...thing.actions}
+        onPress={() =>
+          council ? router.push(asRoute(councilVisitPath(id))) : openEvent(id)
         }
-        onPressIn={
-          council ? undefined : () => warm({ kind: "event", id: row.event.id })
+        onPressIn={council ? undefined : () => warm({ kind: "event", id })}
+        onLongPress={thing.onLongPress}
+        style={({ pressed }) =>
+          (pressed || thing.isOpen) && { opacity: opacity.pressed }
         }
-        outline={row.now}
-        outlineWord={row.now ? CALENDAR_WORDS.rowNow[row.now] : undefined}
-        trailing={
-          row.mark ? (
-            <StatusSymbol status={row.mark.status} word={row.mark.word} />
-          ) : row.required ? (
-            // A fact, not a control (#7897): its word on a tap.
-            <FactSymbol
-              icon="attendance"
-              word={EVENT_PAGE_WORDS.facts.required}
-            />
-          ) : undefined
-        }
-      />
-    );
-  }
-  if (row.kind === "task") {
-    return <ScheduleTaskRow row={row} />;
-  }
-  return null;
+      >
+        <Ticket {...eventTicket(row)} />
+      </Pressable>
+      {thing.node}
+    </View>
+  );
 }
 
 /** A task's row: opens its screen; a long press is its menu (#8003). */
@@ -108,7 +106,7 @@ function ScheduleTaskRow({
   const warm = useWarmRecord();
   const menu = useTaskRowMenu(target?.taskId, target?.group ?? false);
   return (
-    <TimeRow
+    <Row
       menu={menu}
       lead={
         <TaskCircle overdue={row.due === "late"} today={row.due === "today"} />
@@ -168,21 +166,32 @@ export function ScheduleDayView({
       )}
     >
       {rows.length > 0 || overdue ? (
-        <Group>
+        <View style={styles.rows}>
           {overdue ? (
-            <TimeRow
-              key="overdue"
-              title={CALENDAR_WORDS.overdue(overdue.count)}
-              meta={overdue.line}
-              onOpen={onOverdue}
-              trailing={<Symbol name="open" tint={color.textMuted} />}
-            />
+            <Group>
+              <Row
+                title={CALENDAR_WORDS.overdue(overdue.count)}
+                meta={overdue.line}
+                onOpen={onOverdue}
+                trailing={<Symbol name="open" tint={color.textMuted} />}
+              />
+            </Group>
           ) : null}
-          {rows.map((row) => (
-            <ScheduleRowView key={row.key} row={row} menu={menu} />
-          ))}
+          {dayRuns(rows).map((run) =>
+            run.tickets ? (
+              run.rows.map((row) => (
+                <EventTicket key={row.key} row={row} menu={menu} />
+              ))
+            ) : (
+              <Group key={run.rows[0]!.key}>
+                {run.rows.map((row) => (
+                  <ScheduleTaskRow key={row.key} row={row} />
+                ))}
+              </Group>
+            ),
+          )}
           {menu.dialogs}
-        </Group>
+        </View>
       ) : birthdays.length === 0 && empty ? (
         <Group>
           {waiting ? (
@@ -262,6 +271,7 @@ export function ScheduleView({
 
 const styles = StyleSheet.create({
   days: { gap: space[4] },
+  rows: { gap: space[2.5] },
   birthday: {
     flexDirection: "row",
     alignItems: "center",

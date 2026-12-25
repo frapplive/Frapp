@@ -17,7 +17,7 @@ import {
   stayOnPlayer,
 } from "@/lib/chat/video-player";
 import { loadWebView } from "@/lib/webview";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol } from "../ui/symbol";
 
 /** The Open Graph image's shape, held before it loads so the row never jumps. */

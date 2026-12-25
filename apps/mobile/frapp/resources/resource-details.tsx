@@ -6,7 +6,7 @@ import {
   type ResourceDocumentRow,
   type ResourcesIndex,
 } from "@repo/hooks";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { FileFacts } from "./file-facts";

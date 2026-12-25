@@ -10,7 +10,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * A conversation's notification levels, then how long to mute it for, or

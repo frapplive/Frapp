@@ -6,7 +6,7 @@ import {
   type AskLinkMark,
 } from "@repo/validation";
 import { openBodyLink } from "../chat/open-link";
-import { color, font, size, space } from "../theme";
+import { color, font, size, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { pressTag } from "../ui/press-name";
 import { useAccent } from "../ui/provider";

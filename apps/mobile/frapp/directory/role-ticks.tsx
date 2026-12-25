@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { MEMBER_ROLES_WORDS } from "@repo/hooks/member-roles";
 import { nothingMatchesLine } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/field";

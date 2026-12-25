@@ -13,13 +13,16 @@ import {
   useCouncilEvents,
 } from "@repo/hooks/use-council-events";
 import { useNowDate } from "@repo/hooks/use-now";
-import { hasCouncilCalendar, SHELL_PLACE_NAMES } from "@repo/validation";
+import {
+  hasCouncilCalendar,
+  SHELL_PLACE_NAMES,
+  newThingLabel,
+} from "@repo/validation";
 import { councilEventPath, SHELL_PATHS } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
-import { NewButton } from "../ui/button";
+import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -108,9 +111,18 @@ export function CouncilEventsScreen() {
     <Screen
       refreshable
       keep={`council-calendar:${view}`}
+      bar={{
+        main: manage
+          ? {
+              label: newThingLabel(WORDS.event),
+              track: "New event",
+              symbol: "event",
+              onPress: () => nav(SHELL_PATHS.councilEventNew),
+            }
+          : null,
+      }}
       header={
         <Header
-          lead="back"
           title={SHELL_PLACE_NAMES.calendar}
           views={
             allowed ? (
@@ -119,14 +131,6 @@ export function CouncilEventsScreen() {
                 views={VIEWS}
                 value={view}
                 onChange={setView}
-              />
-            ) : undefined
-          }
-          action={
-            manage ? (
-              <NewButton
-                thing={WORDS.event}
-                onPress={() => nav(SHELL_PATHS.councilEventNew)}
               />
             ) : undefined
           }

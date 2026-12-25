@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import type { useResourceMenu } from "./resource-menu";

@@ -21,7 +21,7 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { shareNamedFile } from "@/lib/more/document-file";
-import { space, size } from "../theme";
+import { space, size } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
@@ -53,9 +53,9 @@ export function ReportScreen({ kind }: { kind: ReportKindKey }) {
   const hold = useConnection().isOffline ? CHAT_CARD_WORDS.offline : null;
   return (
     <Screen
-      header={
-        <Header lead="back" backTo={WORDS.title} title={WORDS.kinds[kind]} />
-      }
+      bar={{ backTo: WORDS.title }}
+
+      header={<Header title={WORDS.kinds[kind]} />}
     >
       <View style={styles.stack}>
         <View>

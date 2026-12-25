@@ -8,7 +8,7 @@ import type {
 import { RUSH_BID_VOTE_WORDS as WORDS } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteNames } from "@repo/hooks/use-rush-bid-vote";
 import type { RushBidVoteAnswer } from "@repo/validation";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Tabs } from "../ui/segments";

@@ -70,7 +70,7 @@ import { START_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { HOME_PATH } from "../../shell/places";
-import { timing } from "../../theme";
+import { timing } from "@repo/theme/phone";
 import { MoreMenu } from "../../ui/menu";
 import { FrappUi } from "../../ui/provider";
 import { Toaster } from "../../ui/toast";

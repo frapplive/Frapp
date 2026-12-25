@@ -36,7 +36,7 @@ vi.mock("./house-still", async (actual) => ({
 import * as router from "expo-router";
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
 import { WORDS_WAIT_MS } from "@repo/hooks/house-behind";
-import { timing } from "../theme";
+import { timing } from "@repo/theme/phone";
 import { HouseProvider, useHouse } from "./house";
 
 const { __blur, __refocus } = router as unknown as Record<

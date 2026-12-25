@@ -15,7 +15,7 @@ import {
 } from "@repo/chat-core/report-copy";
 import { useReportMessage } from "@repo/hooks";
 import { REPORT_DETAILS_MAX_LENGTH } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Field, TextArea } from "../ui/field";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
