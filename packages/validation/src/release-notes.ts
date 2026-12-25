@@ -89,6 +89,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Start a council on the web or your phone.",
       "Councils can invite a chapter that isn't on Frapp yet, by an officer's email.",
       "You can paste your sign in code on iPhone.",
+      "Empty pages have their own drawings now, with a button to add the first thing.",
+      "Search finds people and events before you finish typing the name.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
