@@ -226,6 +226,19 @@ export type ComposerModel = {
   } | null;
 };
 
+/**
+ * Where the phone's dictation starts from: the mic in the well, which gives
+ * way to Send once there are words, as in Messages and WhatsApp, or then a
+ * row of the plus. Where no plus has that row (New message, an edit) the mic
+ * stays. Every phone box asks this, Frapp Intelligence's too.
+ */
+export function dictationPlace(
+  words: string,
+  plusHasRow: boolean,
+): "well" | "plus" {
+  return words.trim().length > 0 && plusHasRow ? "plus" : "well";
+}
+
 export function composerModel(input: ComposerInput): ComposerModel {
   const editing = input.target === "edit";
   const card = input.target === "card";
@@ -306,10 +319,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
 
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
-  // The mic gives way to Send once there are words, as in Messages and
-  // WhatsApp, where the plus has a row for it; with no such plus (New message,
-  // an edit) it stays. It never adds to the note carried with a forward or an
-  // answer being posted.
+  // It never adds to the note carried with a forward or an answer being
+  // posted.
   const mic =
     input.offers.mic &&
     input.canSend &&
@@ -317,7 +328,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
     !fieldLocked &&
     input.sending === null &&
     input.roomLeft > 0 &&
-    (input.text.trim().length === 0 || plus !== "menu");
+    dictationPlace(input.text, plus === "menu") === "well";
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
   const tools: ComposerBoxPart[] = [
     ...(mic ? (["mic"] as const) : []),

@@ -15,7 +15,7 @@ import { color, opacity, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Option, Round } from "../ui/bar-middle";
 import { BAR_WORD_MAX_SCALE } from "../ui/bar-words";
-import { DropFoot, dropParts } from "../ui/drop-foot";
+import { DropBackPlace, DropFoot, dropParts } from "../ui/drop-foot";
 import { DropWords } from "../ui/drop-words";
 import { Layer } from "../ui/layer";
 import { SendButton } from "../ui/send-button";
@@ -226,7 +226,7 @@ function Trouble({ title, meta }: { title: string; meta?: string }) {
  * the keyboard already up. It grows with what is typed; Return is a new
  * line and the arrow saves the note, which lands in the list above with its
  * time. It stays open for the next note, as a chat's composer does, and
- * leaves with the keyboard. What was typed and not saved stays in the box
+ * leaves with the keyboard, or by its Back. What was typed and not saved stays in the box
  * for next time (`useRecordingScreen` holds it).
  *
  * While the recording goes on its foot still says so: the dot, the clock
@@ -261,33 +261,35 @@ export function NoteComposer({
         style={styles.fill}
       >
         <View pointerEvents="none" style={styles.fill} />
-        <DropFoot
-          over={<ComposerMark view={view} levels={levels} />}
-          after={
-            <SendButton
-              testID="save-note"
-              label={RECORDING_SCREEN_WORDS.saveNote}
-              ready={ready}
-              why={null}
-              glyph="send"
-              inert={!ready}
-              onPress={() => {
-                if (screen.add()) onAdded();
-              }}
+        <DropBackPlace onPress={onClose}>
+          <DropFoot
+            over={<ComposerMark view={view} levels={levels} />}
+            after={
+              <SendButton
+                testID="save-note"
+                label={RECORDING_SCREEN_WORDS.saveNote}
+                ready={ready}
+                why={null}
+                glyph="send"
+                inert={!ready}
+                onPress={() => {
+                  if (screen.add()) onAdded();
+                }}
+              />
+            }
+          >
+            <DropWords
+              autoFocus
+              onBlur={onClose}
+              value={screen.draft}
+              empty={screen.draft.length === 0}
+              onChangeText={screen.write}
+              placeholder={RECORDING_SCREEN_WORDS.addNote}
+              accessibilityLabel={RECORDING_SCREEN_WORDS.addNoteLabel}
+              maxLength={MEETING_NOTES_MAX_LENGTH}
             />
-          }
-        >
-          <DropWords
-            autoFocus
-            onBlur={onClose}
-            value={screen.draft}
-            empty={screen.draft.length === 0}
-            onChangeText={screen.write}
-            placeholder={RECORDING_SCREEN_WORDS.addNote}
-            accessibilityLabel={RECORDING_SCREEN_WORDS.addNoteLabel}
-            maxLength={MEETING_NOTES_MAX_LENGTH}
-          />
-        </DropFoot>
+          </DropFoot>
+        </DropBackPlace>
       </KeyboardAvoidingArea>
     </Layer>
   );

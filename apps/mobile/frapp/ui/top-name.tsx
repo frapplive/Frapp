@@ -4,7 +4,8 @@ import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
 import { useHeaderMarks } from "./header-marks";
-import { Menu, type MenuEntry, MoreMenu, useMenu } from "./menu";
+import { HeaderMenu, loneEntry } from "./header-menu";
+import { Menu, type MenuEntry, useMenu } from "./menu";
 import { pressTag } from "./press-name";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
@@ -23,7 +24,8 @@ type TopLine = {
  * thread with Frapp Intelligence, a photo): its name, small and in the
  * middle, on no glass. A press on it opens the page's menu, and the chevron
  * says so, as Messages and WhatsApp open a conversation from its name. The
- * way back is in the bar at the foot (#9141).
+ * way back is in the bar at the foot (#9141). A menu of one row is that row's
+ * own button beside the name (`HeaderMenu`).
  *
  * The page draws the blur under it (`EdgeBlur`). The row either side of the
  * name takes no touch.
@@ -50,7 +52,9 @@ export function TopName({
   const marks = useHeaderMarks();
   const menu = useMenu();
   const door = useRef<View>(null);
-  const opens = entries.length > 0;
+  const lone = loneEntry(entries);
+  const opens = entries.length > 0 && !lone;
+  const more = of ? moreLabel(of) : CONTROL_WORDS.more;
   const open: typeof menu.openAt = (event) => menu.openAt(event, door.current);
   return (
     <View pointerEvents="box-none" style={styles.row}>
@@ -84,7 +88,7 @@ export function TopName({
             <Pressable
               {...pressTag("Page name: menu")}
               accessibilityRole="button"
-              accessibilityLabel={of ? moreLabel(of) : CONTROL_WORDS.more}
+              accessibilityLabel={more}
               accessibilityState={{ expanded: menu.at !== null }}
               onPress={open}
               hitSlop={SMALL_SYMBOL_REACH}
@@ -97,6 +101,7 @@ export function TopName({
       </View>
       <View pointerEvents="box-none" style={[styles.side, styles.end]}>
         {marks}
+        {lone ? <HeaderMenu label={more} entries={entries} /> : null}
       </View>
       <Menu at={menu.at} entries={entries} onClose={menu.close} centered />
     </View>
@@ -155,7 +160,9 @@ export function TopPlace({
         {place}
       </Text>
       {marks}
-      <MoreMenu label={moreLabel(title ?? place)} entries={entries} />
+      {entries.length > 0 ? (
+        <HeaderMenu label={moreLabel(title ?? place)} entries={entries} />
+      ) : null}
     </View>
   );
 }
@@ -173,8 +180,13 @@ const styles = StyleSheet.create({
   },
   // Each side keeps a button's room, so the name stays in the middle whether
   // or not the status mark is up.
-  side: { width: size.touch },
-  end: { alignItems: "flex-end" },
+  side: { minWidth: size.touch },
+  end: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: space[2],
+  },
   middle: { flex: 1, alignItems: "center" },
   door: {
     flexDirection: "row",

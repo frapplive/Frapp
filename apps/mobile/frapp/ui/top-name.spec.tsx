@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -31,7 +31,9 @@ afterEach(() => {
 
 const entries = [
   { label: "Search", icon: "search" as const, onSelect: vi.fn() },
+  { label: "Members", icon: "people" as const, onSelect: vi.fn() },
 ];
+beforeEach(() => entries.forEach((entry) => entry.onSelect.mockClear()));
 
 describe("the name at the top of a conversation (#9141)", () => {
   it("is a heading on no glass, whose press opens the page's menu", () => {
@@ -45,6 +47,25 @@ describe("the name at the top of a conversation (#9141)", () => {
     expect(entries[0]!.onSelect).toHaveBeenCalledTimes(1);
     // Never the channel's own name.
     expect(pressNames(tree!.root).join()).not.toContain("general");
+  });
+
+  it("opens the menu from anywhere on the name, not only its chevron", () => {
+    draw(<TopName name="general" entries={entries} />);
+    const [name] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessible === false,
+    );
+    act(() => name!.props.onPress(at));
+    expect(byLabel("Search")).toHaveLength(1);
+  });
+
+  it("gives a menu of one row that row's own button, on glass", () => {
+    draw(<TopName name="Frapp Intelligence" entries={entries.slice(0, 1)} />);
+    expect(byLabel("More for Frapp Intelligence")).toHaveLength(0);
+    expect(glass()).toHaveLength(1);
+    act(() => byLabel("Search")[0]!.props.onPress());
+    expect(entries[0]!.onSelect).toHaveBeenCalledTimes(1);
   });
 
   it("is only a name where there is no menu", () => {
@@ -103,6 +124,8 @@ describe("the top of a page that is part of another", () => {
         .accessibilityRole,
     ).toBe("header");
     expect(byLabel("More for Who has the keys?")).toHaveLength(1);
+    // Round, on glass, as every page's is: messages pass under it.
+    expect(glass()).toHaveLength(1);
   });
 
   it("is no second heading on a page that draws its own title", () => {

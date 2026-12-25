@@ -1,8 +1,10 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from "react";
@@ -15,7 +17,7 @@ import { Round } from "./bar-middle";
 import { BAR_EDGE } from "./bar-move";
 import { BarTeller } from "./bar-host";
 import { Glass } from "./glass";
-import { oneAtATime, useSettle } from "./one-press";
+import { useOnePress, useSettle } from "./one-press";
 
 /** The way out of a page whose foot is a box to write in. */
 type DropBack = {
@@ -25,7 +27,14 @@ type DropBack = {
   onPress?: () => void;
 };
 
-const DropBackContext = createContext<DropBack | null>(null);
+type DropPlace = DropBack & {
+  /** A box to write in is up, and holds the way back. */
+  held: boolean;
+  /** Its box says it is up, until the returned function is called. */
+  hold: () => () => void;
+};
+
+const DropBackContext = createContext<DropPlace | null>(null);
 
 /** Gives a page's foot its way back (`DropFoot`, `BackInBar`). */
 export function DropBackPlace({
@@ -33,17 +42,27 @@ export function DropBackPlace({
   onPress,
   children,
 }: DropBack & { children: ReactNode }) {
-  const back = useMemo(() => ({ to, onPress }), [to, onPress]);
+  const [boxes, setBoxes] = useState(0);
+  const hold = useCallback(() => {
+    setBoxes((up) => up + 1);
+    return () => setBoxes((up) => up - 1);
+  }, []);
+  const held = boxes > 0;
+  const back = useMemo(
+    () => ({ to, onPress, held, hold }),
+    [to, onPress, held, hold],
+  );
   return <DropBackContext value={back}>{children}</DropBackContext>;
 }
 
 /**
- * The phone's bar on a page with nothing to write in (a conversation still
- * loading, one that is gone), so the way back is where it always is.
+ * The phone's bar while a page for writing has no box to write in (it is
+ * still loading, or gone), so the way back is where it always is. The page's
+ * frame draws it (`ConversationFrame`), so no state can be left without one.
  */
 export function BackInBar() {
   const back = useContext(DropBackContext);
-  if (!back) return null;
+  if (!back || back.held) return null;
   return <BarTeller bar={{ backTo: back.to, onBack: back.onPress }} />;
 }
 
@@ -99,9 +118,11 @@ export function DropFoot({
 }) {
   const router = useRouter();
   const back = useContext(DropBackContext);
-  const [once] = useState(oneAtATime);
+  const once = useOnePress();
   const [tall, setTall] = useState(false);
   const leads = Boolean(start ?? back);
+  const hold = back?.hold;
+  useLayoutEffect(() => hold?.(), [hold]);
   const afterStart = useSettle();
   const started = Boolean(start);
   useEffect(() => {

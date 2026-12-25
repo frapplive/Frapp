@@ -30,17 +30,18 @@ export function ComposerBox({
   over: ReactNode;
 }) {
   const has = (part: ComposerBoxPart) => model.box.includes(part);
-  const listening = has("cancel");
+  // Listening, or tidying what was heard.
+  const dictating = has("cancel");
   return (
     <DropFoot
       testID="composer"
       over={
         <>
           {over}
-          {listening ? parts.heard : null}
+          {dictating ? parts.heard : null}
         </>
       }
-      start={listening ? parts.cancel : undefined}
+      start={dictating ? parts.cancel : undefined}
       lead={has("plus") ? parts.plus : null}
       tail={has("mic") ? parts.mic : null}
       after={
@@ -52,7 +53,7 @@ export function ComposerBox({
         ) : null
       }
     >
-      {listening ? parts.level : parts.field}
+      {has("level") ? parts.level : dictating ? null : parts.field}
     </DropFoot>
   );
 }

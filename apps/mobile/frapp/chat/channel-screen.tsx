@@ -99,7 +99,6 @@ import {
   type TabKey,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { BackInBar } from "../ui/drop-foot";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
@@ -840,7 +839,6 @@ function Conversation({
           </Text>
           <Text style={styles.unavailableBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
         </View>
-        <BackInBar />
       </InRoom>
     );
   }

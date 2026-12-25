@@ -44,7 +44,7 @@ vi.mock("@/lib/dictation/use-dictation", () => ({
   useDictationLive: (live: { get: () => unknown }) => live.get(),
 }));
 
-import { ASK_COPY } from "@repo/validation";
+import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
@@ -228,6 +228,49 @@ describe("dictation in Ask's field on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.testID === "composer-dictated"),
     ).toHaveLength(0);
+  });
+
+  // The mic is gone with the first word, so this is the only way to go on.
+  it("dictates on to a question already started from its plus, where the cursor was", async () => {
+    act(() => {
+      tree = create(<Field start="Who drives? Bring cones." />);
+    });
+    expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(0);
+    act(() =>
+      byLabel(ASK_COPY.placeholder)[0]!.props.onSelectionChange({
+        nativeEvent: { selection: { start: 12, end: 12 } },
+      }),
+    );
+    await act(async () =>
+      byLabel(ASK_ATTACH_COPY.attach)[0]!.props.onPress({
+        nativeEvent: { pageX: 0, pageY: 0 },
+      }),
+    );
+    await press(DICTATION_COPY.dictate);
+    expect(state.start).toHaveBeenCalledOnce();
+    await act(async () => state.options!.onText("Rides at six."));
+    expect(byLabel(ASK_COPY.placeholder)[0]!.props.value).toBe(
+      "Who drives? Rides at six. Bring cones.",
+    );
+  });
+
+  it("stops the voice line and its clock while Frapp tidies what it heard", async () => {
+    act(() => {
+      tree = create(<Field />);
+    });
+    const level = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "composer-level",
+      ).length;
+    state.phase = "listening";
+    await redraw();
+    expect(level()).toBe(1);
+    state.phase = "cleaning";
+    await redraw();
+    expect(level()).toBe(0);
+    expect(byLabel(DICTATION_COPY.cancel)).toHaveLength(1);
   });
 
   it("says why a try ended, with Open Settings where the mic is off", async () => {

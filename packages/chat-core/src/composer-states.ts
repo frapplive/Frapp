@@ -31,7 +31,7 @@ import { buildPollMessage } from "./polls";
  * words only where it is too narrow for one row (#8151; its own spec draws
  * that). So the box is written out per surface, and `inputFor` adds what a
  * surface offers to a state's input. A state only one surface can reach (the
- * phone listening) names it in `only`.
+ * phone dictating) names it in `only`.
  */
 export type ComposerSurface = "web" | "phone";
 
@@ -478,6 +478,19 @@ const COMPOSER_STATES: readonly ComposerState[] = [
     {
       parts: ["box"],
       box: { web: [], phone: ["heard", "cancel", "level", "stop", "send"] },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+    "phone",
+  ),
+  state(
+    "tidying what was heard",
+    { text: W.typed, focused: true, dictation: "tidying" },
+    {
+      parts: ["box"],
+      box: { web: [], phone: ["heard", "cancel", "send"] },
       shape: "stacked",
       send: "ready",
       press: "send",

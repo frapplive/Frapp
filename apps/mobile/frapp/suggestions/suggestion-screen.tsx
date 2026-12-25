@@ -28,7 +28,6 @@ import {
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { BackInBar } from "../ui/drop-foot";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "../ui/progress";
 import { TopPlace } from "../ui/top-name";
@@ -189,9 +188,7 @@ export function SuggestionScreen({
                   id={suggestion.id}
                   asFrapp={team}
                 />
-              ) : (
-                <BackInBar />
-              )
+              ) : null
             }
           >
             {body}

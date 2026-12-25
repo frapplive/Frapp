@@ -128,21 +128,15 @@ export function ChannelMissing({
           retrying={channels.isFetching}
           onRetry={() => void channels.refetch()}
         />
-        <BackInBar />
       </InRoom>
     );
   }
-  return (
-    <>
-      {gone ? (
-        <InRoom>
-          <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
-        </InRoom>
-      ) : (
-        <WaitingOn channelId={channelId} />
-      )}
-      <BackInBar />
-    </>
+  return gone ? (
+    <InRoom>
+      <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+    </InRoom>
+  ) : (
+    <WaitingOn channelId={channelId} />
   );
 }
 
@@ -193,8 +187,8 @@ const FOOT_THINS = space[8];
  * scroll under it, blurred under the header and the clock (`EdgeBlur`). Not
  * `Screen`, whose content is one scroll view: a conversation is its own
  * inverted list with the composer at its foot (`ConversationStage`). The
- * composer is the bar, so the way back is in it (`DropFoot`); where there is
- * nothing to write in, the page draws `BackInBar`.
+ * composer is the bar, so the way back is in it (`DropFoot`), and while there
+ * is no composer the shared bar has it (`BackInBar`).
  *
  * It is also where Android's glass gets something to blur, as `Screen`
  * gives it: with `ANDROID_GLASS_BLURS` on, the conversation is the blur's
@@ -250,6 +244,7 @@ export function ConversationFrame({
               {children}
             </RoomContext.Provider>
           </BlurTarget>
+          <BackInBar />
         </View>
       </GlassBackdrop>
     </DropBackPlace>

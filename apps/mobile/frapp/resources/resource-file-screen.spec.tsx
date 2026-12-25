@@ -337,6 +337,7 @@ describe("the phone's file viewer", () => {
     await draw("budget");
     const text = screenText(tree!);
     expect(text).toContain("can't be previewed yet");
+    expect(text).toContain(", from Google Drive");
     expect(named("Save or share")).toBeDefined();
     await press("Open in Google Drive");
     expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(

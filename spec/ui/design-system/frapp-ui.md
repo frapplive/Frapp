@@ -706,7 +706,7 @@ Words that don't fit on a line between Back and Send take the whole width, with 
 - With larger text its six lines take more of the screen, up to one and a half times.
 - Taking a photo is a row of the plus.
 
-A meeting's note opens in the same box over the recorder, with no Back, since the page's own bar has it.
+A meeting's note opens in the same box over the recorder, and its Back closes it.
 
 ### BarPanel
 

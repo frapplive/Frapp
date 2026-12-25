@@ -13,8 +13,10 @@ import { composerAnatomy, size } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { screenText } from "@/test/screen-text";
 import { BAR_EDGE } from "./bar-move";
+import { Round } from "./bar-middle";
 import { BackInBar, DropBackPlace, DropFoot } from "./drop-foot";
 import { DropWords } from "./drop-words";
+import { useOnePress } from "./one-press";
 import { FrappUi } from "./provider";
 
 let tree: ReactTestRenderer | undefined;
@@ -158,7 +160,11 @@ describe("the bar where a page is for writing (#9140)", () => {
     draw(
       <DropBackPlace to="Channels">
         <DropFoot tail={<Text>Mic</Text>} after={null}>
-          <DropWords value={"\n"} empty={false} placeholder="Message #general" />
+          <DropWords
+            value={"\n"}
+            empty={false}
+            placeholder="Message #general"
+          />
         </DropFoot>
       </DropBackPlace>,
     );
@@ -209,6 +215,62 @@ describe("the bar where a page is for writing (#9140)", () => {
         Number(well.minHeight) +
         Number(drop.paddingBottom),
     ).toBe(size.barRow);
+  });
+
+  // Back is in the same place on the page under this one, which has a bar of
+  // its own: a thread's channel, the list a suggestion was opened from.
+  it("leaves one page for a double tap whose second lands on the next page's Back", () => {
+    const under = vi.fn();
+    const Under = () => {
+      const once = useOnePress();
+      return (
+        <Round symbol="back" label="Back under it" onPress={once(under)} />
+      );
+    };
+    draw(
+      <>
+        <Under />
+        <DropBackPlace to="general">
+          <DropFoot>
+            <Words />
+          </DropFoot>
+        </DropBackPlace>
+      </>,
+    );
+    act(() => button("Back to general")!.props.onPress());
+    act(() => button("Back under it")!.props.onPress());
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(under).not.toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    act(() => button("Back under it")!.props.onPress());
+    expect(under).toHaveBeenCalledTimes(1);
+  });
+
+  it("has one way back at a time: the shared bar's until a box to write in is up", () => {
+    const at = (writes: boolean) => (
+      <DropBackPlace to="Channels">
+        {writes ? (
+          <DropFoot>
+            <Words />
+          </DropFoot>
+        ) : null}
+        <BackInBar />
+      </DropBackPlace>
+    );
+    const backs = () =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === "Back to Channels",
+      ).length;
+    draw(at(false));
+    expect([backs(), byId("drop").length]).toEqual([1, 0]);
+    draw(at(true));
+    expect([backs(), byId("drop").length]).toEqual([1, 1]);
+    draw(at(false));
+    expect([backs(), byId("drop").length]).toEqual([1, 0]);
   });
 
   it("gives a page with nothing to write in its way back, and only a page that has one", () => {

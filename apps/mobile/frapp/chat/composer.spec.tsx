@@ -2020,7 +2020,9 @@ describe("the phone's composer against the shared composer states", () => {
       await act(async () => send().props.onPress());
       if (s.input.dictation !== "idle") {
         // Dictating, Send stops listening and sends once the words land.
-        expect(state.dictation.finish).toHaveBeenCalledOnce();
+        expect(state.dictation.finish).toHaveBeenCalledTimes(
+          s.input.dictation === "listening" ? 1 : 0,
+        );
         expect(handlers.onSend).not.toHaveBeenCalled();
         state.dictation.phase = "idle";
         await act(async () => {

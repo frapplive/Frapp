@@ -281,13 +281,17 @@ vi.mock("@/frapp/ask/ask-access", () => ({
   useMayAsk: () => askAccess.current,
 }));
 // Send later's line and hook read the scheduled list (their own spec).
-vi.mock("./scheduled", () => ({
-  Scheduled: ({
-    children,
-  }: {
-    children: (line: React.ReactNode) => React.ReactNode;
-  }) => children(null),
-}));
+const scheduled = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("./scheduled", async () => {
+  const { Text } = await import("react-native");
+  return {
+    Scheduled: ({
+      children,
+    }: {
+      children: (line: React.ReactNode) => React.ReactNode;
+    }) => children(scheduled.line ? <Text>{scheduled.line}</Text> : null),
+  };
+});
 // What signing in left to settle reads the account's devices (its own spec).
 vi.mock("./signed-in-card", () => ({ SignedInCard: "SignedInCard" }));
 // Asking from the composer (#8076): no Ask unless a test hands one.
@@ -982,6 +986,7 @@ describe("a channel on the phone", () => {
   beforeEach(() => {
     state.refreshedMentions = [];
     state.hold = null;
+    scheduled.line = null;
     state.important.total = 0;
     state.important.next = null;
     vi.clearAllMocks();
@@ -1949,11 +1954,14 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
     ];
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
     expect(screenText(tree!)).toContain("read-only");
+    // What they scheduled before is still theirs to open and delete.
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   // #8299: timed out here, the composer gives way to the box, which says
@@ -1966,6 +1974,7 @@ describe("a channel on the phone", () => {
       label: "Timed out, 42 minutes left",
       endsAt: Date.now() + 42 * 60_000,
     };
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
@@ -1973,6 +1982,7 @@ describe("a channel on the phone", () => {
     const box = tree!.root.findByProps({ testID: "composer-why" });
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   it("adds a reaction on someone else's chip and takes back the member's own", async () => {
@@ -3952,6 +3962,12 @@ describe("a channel on the phone", () => {
     expect(text).toContain(CHANNEL_UNAVAILABLE_TITLE);
     expect(text).toContain(CHANNEL_UNAVAILABLE_BODY);
     expect(text).not.toContain("Count me in");
+    // With no box to hold it, the way back is the shared bar's.
+    expect(
+      pressables().filter((node) =>
+        /^Back/.test(String(node.props.accessibilityLabel)),
+      ),
+    ).toHaveLength(1);
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);

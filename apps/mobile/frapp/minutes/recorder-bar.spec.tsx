@@ -318,6 +318,17 @@ describe("the note box over the keyboard", () => {
     expect(remove).toHaveBeenCalled();
   });
 
+  it("leads with Back, which closes it", () => {
+    drawComposer();
+    const [back] = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === "Back",
+    );
+    act(() => back!.props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("still says the recording is on, since the box covers the bar", () => {
     drawComposer({ kind: "recording", clock: "4:12" });
     expect(screenText(tree!)).toContain("4:12");

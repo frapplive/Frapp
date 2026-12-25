@@ -35,9 +35,10 @@ import { useFloatingBarBottom } from "./bar-foot";
 import { MainButton } from "./bar-main";
 import { Round } from "./bar-middle";
 import { BAR_EDGE } from "./bar-move";
-import { Glass } from "./glass";
+import { EdgeBlur, Glass } from "./glass";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
+import { useOnePress } from "./one-press";
 import type { SymbolName } from "./symbol";
 import { TopName } from "./top-name";
 import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";
@@ -79,6 +80,9 @@ export type PhotoAction = {
   /** What most people open a photo to do: the bar's own button. */
   main?: boolean;
 };
+
+/** How far under the name its blur is gone (`EdgeBlur`). */
+const BLUR_BELOW = space[4];
 
 /** How many quiet actions stand in the bar beside the main one. */
 const ROUNDS = 2;
@@ -180,6 +184,8 @@ function Pages({
   const [barWidth, setBarWidth] = useState(0);
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
+  const once = useOnePress();
+  const top = insets.top + space[2];
   const total = pages.length;
   const page = pages[index]!;
   const zoomed = zoomedId === page.id;
@@ -331,8 +337,10 @@ function Pages({
       <Animated.View
         testID="photo-viewer-top"
         pointerEvents={chrome ? "box-none" : "none"}
-        style={[styles.top, { paddingTop: insets.top + space[2] }, glass]}
+        style={[styles.top, { paddingTop: top }, glass]}
       >
+        {/* A photo as tall as the screen runs under the name. */}
+        <EdgeBlur height={top + size.touch + BLUR_BELOW} />
         <TopName
           name={title}
           of={MESSAGE_WORDS.thisPhoto}
@@ -355,7 +363,7 @@ function Pages({
             symbol="close"
             label={closeLabel(MESSAGE_WORDS.thisPhoto)}
             track="Close"
-            onPress={onClose}
+            onPress={once(onClose)}
           />
           <View style={styles.apart} />
           {rounds.map((action) => (

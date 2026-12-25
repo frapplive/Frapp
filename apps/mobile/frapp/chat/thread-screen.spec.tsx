@@ -96,13 +96,17 @@ vi.mock("./forward-picker", () => ({
   },
 }));
 // Send later's line and hook read the scheduled list (their own spec).
-vi.mock("./scheduled", () => ({
-  Scheduled: ({
-    children,
-  }: {
-    children: (line: React.ReactNode) => React.ReactNode;
-  }) => children(null),
-}));
+const scheduled = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("./scheduled", async () => {
+  const { Text } = await import("react-native");
+  return {
+    Scheduled: ({
+      children,
+    }: {
+      children: (line: React.ReactNode) => React.ReactNode;
+    }) => children(scheduled.line ? <Text>{scheduled.line}</Text> : null),
+  };
+});
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
@@ -444,6 +448,7 @@ describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.hold = null;
+    scheduled.line = null;
     vi.clearAllMocks();
     state.pickerMembers = [];
     state.gifsAvailable = true;
@@ -1016,6 +1021,7 @@ describe("a thread on the phone", () => {
       label: "Timed out, 42 minutes left",
       endsAt: Date.now() + 42 * 60_000,
     };
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
@@ -1023,14 +1029,17 @@ describe("a thread on the phone", () => {
     const box = tree!.root.findByProps({ testID: "composer-why" });
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   it("says where the member can't reply, in place of the box", async () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: false },
     ];
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("general"));
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
     expect(
       tree!.root.findAll(
         (node) =>

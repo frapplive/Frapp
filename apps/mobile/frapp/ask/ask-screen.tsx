@@ -64,7 +64,6 @@ import {
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { BackInBar } from "../ui/drop-foot";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { TopName } from "../ui/top-name";
 import { useMayAsk } from "./ask-access";
@@ -130,7 +129,6 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
         }
       >
         <AskLoading />
-        <BackInBar />
       </ConversationFrame>
     );
   }
@@ -348,7 +346,6 @@ function AskThread({ threadKey }: { threadKey: string }) {
                       onRetry={thread.readAgain}
                     />
                   )}
-                  <BackInBar />
                 </InRoom>
               ) : (
                 <ConversationStage foot={foot}>

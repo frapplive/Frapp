@@ -1,5 +1,6 @@
 import { type RefObject, useState } from "react";
 import { StyleSheet, type TextInput, View } from "react-native";
+import { dictationPlace } from "@repo/chat-core/composer-model";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import {
   ASK_ATTACH_COPY,
@@ -50,10 +51,10 @@ function sayRefused(line: string | null) {
  * `frapp/ask/ask-field.tsx` mirrored, less the mic (web has none). It is the
  * bar, as every chat's box is (`DropFoot`), and grows with what is typed.
  *
- * Dictation (#5276) is the chat composer's, from the same parts: the mic
- * while nothing is written, and a row in the plus after; while it listens, the words heard over cancel,
- * the voice line, Stop and Send; Frapp then tidies them and puts them in
- * where the cursor was. Send while it listens stops it and sends what was
+ * Dictation (#5276) is the chat composer's, from the same parts and in the
+ * same place (`dictationPlace`); while it listens, the words heard over
+ * cancel, the voice line, Stop and Send; Frapp then tidies them and puts them
+ * in where the cursor was. Send while it listens stops it and sends what was
  * heard.
  *
  * Its plus attaches chats, events and tasks (Paul, 2026-12-19), each from
@@ -122,7 +123,10 @@ export function AskField({
   // While it listens, Send is ready: it stops and sends what was heard.
   const blocked = waiting !== null || (!dictating && !written);
 
-  const canDictate = voice.dictation.available && voice.roomLeft > 0;
+  const dictates =
+    voice.dictation.available && voice.roomLeft > 0
+      ? dictationPlace(value, true)
+      : null;
   const dictate = () => {
     // The field lets go first, so the keyboard goes with it.
     field.current?.blur();
@@ -180,7 +184,7 @@ export function AskField({
               kinds={attachKinds}
               full={attach.full}
               photosFull={photos.full}
-              onDictate={written && canDictate ? dictate : null}
+              onDictate={dictates === "plus" ? dictate : null}
               onChoose={setPicking}
               onPhoto={(source) => {
                 void photoPick.pick(source).then(sayRefused);
@@ -189,7 +193,7 @@ export function AskField({
           )
         }
         tail={
-          !dictating && !written && canDictate ? (
+          !dictating && dictates === "well" ? (
             <DictationMic
               testID="ask-mic"
               onPress={() => {
@@ -222,9 +226,9 @@ export function AskField({
           )
         }
       >
-        {dictating ? (
+        {phase === "listening" ? (
           <DictationLevel live={voice.dictation.live} />
-        ) : (
+        ) : dictating ? null : (
           <DropWords
             field={field}
             value={value}

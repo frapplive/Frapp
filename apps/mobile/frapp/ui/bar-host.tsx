@@ -22,7 +22,7 @@ import { BarInPlace } from "./bar-in-place";
 import type { BarMain } from "./bar-main";
 import type { BarFact, BarOption, BarSearch } from "./bar-middle";
 import { useInFront } from "./in-front";
-import { oneAtATime } from "./one-press";
+import { useOnePress } from "./one-press";
 
 /** What the screen in front asks of the bar, as the bar hears it. */
 type BarSays = {
@@ -107,7 +107,7 @@ export function BarHost({
   const [folded, setFolded] = useState(false);
   const run = useRef(0);
   const [held] = useState(heldStore);
-  const [once] = useState(oneAtATime);
+  const once = useOnePress();
   const host = useMemo<Host>(
     () => ({
       held,

@@ -283,6 +283,8 @@ export function useResourceMenu(
       minutesOpeningRoute(minutesOf(meetingId)),
     minutesSettled: minutesMeetings.settled,
     shareFile,
+    /** Opens a page of Drive's over this one. */
+    openPage,
     moveFiles: menu.moveFiles,
     newFolder: menu.newFolder,
     dialogs,

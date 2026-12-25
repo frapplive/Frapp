@@ -757,8 +757,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
 
     it("offers no new thread on one that is still blank", async () => {
       await draw();
-      await press(moreLabel(ASK_COPY.name));
-      expect(labelled(ASK_THREADS_COPY.title)).toHaveLength(1);
+      expect(labelled(moreLabel(ASK_COPY.name))).toHaveLength(0);
       expect(labelled(ASK_COPY.new_thread)).toHaveLength(0);
     });
 
@@ -773,10 +772,12 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
 
     it("opens every thread over this one, blank or not", async () => {
       await draw();
-      await pick(ASK_THREADS_COPY.title);
+      // On a blank one it is a button of its own, not a menu of one row.
+      await press(ASK_THREADS_COPY.title);
       expect(router.push).toHaveBeenCalledWith(askThreadsPath("k1"));
       unmount();
       state.exchanges = [turn()];
+      state.title = "Formal and the van";
       await draw();
       await press(moreLabel(ASK_COPY.name));
       expect(labelled(ASK_THREADS_COPY.title)).toHaveLength(1);

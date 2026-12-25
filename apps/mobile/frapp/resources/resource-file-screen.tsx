@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
@@ -13,7 +12,11 @@ import {
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
-import { classifyFile, driveLink } from "@repo/hooks/document-library";
+import {
+  classifyFile,
+  driveLink,
+  isDriveCopy,
+} from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
@@ -23,7 +26,6 @@ import { BarTeller } from "../ui/bar-host";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { errorToast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { ImageFile } from "./image-file";
 import { viewerDraws } from "./open-file";
@@ -99,7 +101,11 @@ export function ResourceFileScreen({
           title={doc?.title ?? RESOURCES_WORDS.documents}
           titleLine={
             file
-              ? RESOURCES_WORDS.fileIn(classifyFile(file).label, backTo)
+              ? RESOURCES_WORDS.fileIn(
+                  classifyFile(file).label,
+                  backTo,
+                  isDriveCopy(file),
+                )
               : undefined
           }
           more={file && index ? menu.fileEntries(index, file) : undefined}
@@ -114,7 +120,7 @@ export function ResourceFileScreen({
           fact: reading
             ? { title: RESOURCES_WORDS.pageOf(reading.page, reading.pages) }
             : null,
-          ...(file ? fileActions(file, () => menu.shareFile(file)) : {}),
+          ...(file ? fileActions(file, menu) : {}),
         }}
       />
       {menu.dialogs}
@@ -131,25 +137,23 @@ type Reading = { page: number; pages: number } | null;
  */
 function fileActions(
   doc: ResourceDocumentRow,
-  onShare: () => void,
+  menu: Pick<ReturnType<typeof useResourceMenu>, "shareFile" | "openPage">,
 ): Pick<BarAsks, "main" | "options"> {
   const drive = driveLink(doc);
+  const share = {
+    label: PHONE_DOWNLOAD_LABEL,
+    symbol: "share" as const,
+    onPress: () => menu.shareFile(doc),
+  };
   if (!drive || viewerDraws(doc, { drawsPdf: canDrawPdf() })) {
-    return {
-      main: { label: PHONE_DOWNLOAD_LABEL, symbol: "share", onPress: onShare },
-    };
+    return { main: share };
   }
   return {
     main: {
       label: RESOURCE_MENU_LABELS["open-in-drive"],
-      onPress: () =>
-        void WebBrowser.openBrowserAsync(drive).catch(() =>
-          errorToast({ line: RESOURCES_WORDS.cantOpen }),
-        ),
+      onPress: () => menu.openPage(drive),
     },
-    options: [
-      { label: PHONE_DOWNLOAD_LABEL, symbol: "share", onPress: onShare },
-    ],
+    options: [share],
   };
 }
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 
 /** About how long one page takes to give way to the next (ms). */
 const PAGE_MOVES = 400;
@@ -16,6 +16,22 @@ export function oneAtATime() {
       last = now;
       press(...args);
     };
+}
+
+/**
+ * The app's one of it (`FrappUi`). Back is in the same place on every page,
+ * and in what opens over one, so the second tap is often another bar's: the
+ * conversation under a photo that just closed, the list under a thread.
+ */
+export const OnePressContext = createContext<ReturnType<
+  typeof oneAtATime
+> | null>(null);
+
+/** The app's one press at a time, or this part's own, outside `FrappUi`. */
+export function useOnePress() {
+  const app = useContext(OnePressContext);
+  const [own] = useState(oneAtATime);
+  return app ?? own;
 }
 
 /**
