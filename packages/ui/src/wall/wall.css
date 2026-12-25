@@ -205,7 +205,7 @@
     font-weight: var(--fr-font-weight-regular);
   }
   .ui-wall-digits:where(.ui-wall-digits--tone-today) {
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
   }
   .ui-wall-dots {
     position: relative;

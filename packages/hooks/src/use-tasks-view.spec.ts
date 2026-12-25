@@ -72,7 +72,7 @@ describe("how the page is drawn", () => {
       drawn("waiting", "mine:overdue", "mine:later", "done", "up-for-grabs"),
     ).toEqual({
       main: ["notes: waiting 0", "pad: mine:overdue 1, mine:later 2, done 3"],
-      aside: ["flyers: up-for-grabs 4"],
+      aside: ["offers: up-for-grabs 4"],
     });
   });
 
@@ -85,7 +85,7 @@ describe("how the page is drawn", () => {
 
   it("leaves nothing aside when there is nothing for it to stand beside", () => {
     expect(drawn("up-for-grabs", "last-year")).toEqual({
-      main: ["flyers: up-for-grabs 0", "rows: last-year 1"],
+      main: ["offers: up-for-grabs 0", "rows: last-year 1"],
       aside: [],
     });
   });

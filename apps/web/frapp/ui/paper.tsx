@@ -16,13 +16,12 @@ export const PAPER_CLASS =
 export const PAPER_CURRENT_CLASS =
   "fr:ring-2 fr:ring-text fr:ring-offset-2 fr:ring-offset-pane";
 
-/** Where a second press lies over the paper: on its box, or its tabs. */
+/** Where a second press lies over the paper: on its box, or its button. */
 export const OVER_PAPER_CLASS =
   "fr:absolute fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent";
 
 /**
- * Something cut from paper under the pointer (a note, a line of a pad, a
- * flyer), the phone's `ui/paper.tsx` on web. It goes to `href`, or a press is
+ * Something cut from paper under the pointer (a note, a line of a pad), the phone's `ui/paper.tsx` on web. It goes to `href`, or a press is
  * `onOpen`'s. What else there is to press on it is `over`: a button of its own
  * beside the paper's and not inside it, so a keyboard finds both.
  */
@@ -61,9 +60,7 @@ export function PressedPaper({
     "aria-label": label,
     className: cn(
       PAPER_CLASS,
-      part
-        ? FOCUS_INSIDE_CLASS
-        : cn("fr:h-full fr:rounded-control", FOCUS_CLASS),
+      part ? FOCUS_INSIDE_CLASS : cn("fr:h-full fr:rounded-group", FOCUS_CLASS),
       current && !part && PAPER_CURRENT_CLASS,
     ),
   };

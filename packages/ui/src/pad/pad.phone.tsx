@@ -51,8 +51,9 @@ export function PadHeading({ children, count, late }: PadHeadingProps) {
         accessibilityRole="header"
       >
         {children}
+        {count ? "  " : null}
+        {count ? <Text {...ui("headingCount")}>{count}</Text> : null}
       </Text>
-      {count ? <Text {...ui("headingCount")}>{count}</Text> : null}
     </View>
   );
 }

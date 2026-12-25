@@ -3,13 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
-import { flyerStates } from "@repo/ui/states/flyer";
 import { noteStates } from "@repo/ui/states/note";
 import { padLineStates } from "@repo/ui/states/pad";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
-import { Flyer } from "@repo/ui/web/flyer";
 import { Note } from "@repo/ui/web/note";
 import { Pad, PadHeading, PadLine } from "@repo/ui/web/pad";
 import { Ticket } from "@repo/ui/web/ticket";
@@ -332,20 +330,6 @@ function Pads() {
         </Pad>
       </Sample>
     </Samples>
-  );
-}
-
-function Flyers() {
-  return (
-    <div className="fr:@container">
-      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(flyerStates).map(([state, { props }]) => (
-          <Sample key={state} stack label={state}>
-            <Flyer {...props} />
-          </Sample>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -1741,7 +1725,6 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Ticket", body: <Tickets /> },
   { name: "Note", body: <Notes /> },
   { name: "Pad", body: <Pads /> },
-  { name: "Flyer", body: <Flyers /> },
   { name: "Wall", body: <Walls /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },

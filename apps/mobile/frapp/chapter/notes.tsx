@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { type NoteLay } from "@repo/ui/phone/note";
+import { type NoteSize } from "@repo/ui/phone/note";
 import { CouncilAnswerSheet } from "../council/council-answer-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { REMIND_TIMES } from "../chat/when-times";
@@ -87,7 +87,7 @@ function pathOf(row: NeedsYouRow): string | null {
 /**
  * What needs the member (`useNeedsYou`, one rule with web), as notes: a task
  * and a reminder have a box to tick, and what somebody else asks is a
- * white slip with a clip. A note opens its thing, a hold hides a card or
+ * white slip. A note opens its thing, a hold hides a card or
  * moves a reminder, and what a note opens in place is in `sheets`, drawn once
  * beside them.
  */
@@ -158,7 +158,7 @@ export function useNotes(onOpenPath: (path: string) => void) {
     ];
   };
 
-  const draw = (drawn: DrawnNeedsYou, lay: NoteLay, due: boolean) => {
+  const draw = (drawn: DrawnNeedsYou, size: NoteSize, due: boolean) => {
     const { row } = drawn;
     const path = pathOf(row);
     return (
@@ -175,7 +175,7 @@ export function useNotes(onOpenPath: (path: string) => void) {
           tick: ticks.tick,
           clear: writes.clear,
         })}
-        lay={lay}
+        size={size}
         menu={menuOf(row, due)}
         onPressIn={
           row.kind === "task"
@@ -202,9 +202,9 @@ export function useNotes(onOpenPath: (path: string) => void) {
     due: ticks.rows,
     /** Reminders still to come. */
     ahead: list?.reminders ?? NONE,
-    drawDue: (drawn: DrawnNeedsYou, lay: NoteLay) => draw(drawn, lay, true),
-    drawAhead: (row: NeedsYouRow, lay: NoteLay) =>
-      draw({ row, done: false }, lay, false),
+    drawDue: (drawn: DrawnNeedsYou, size: NoteSize) => draw(drawn, size, true),
+    drawAhead: (row: NeedsYouRow, size: NoteSize) =>
+      draw({ row, done: false }, size, false),
     sheets: (
       <>
         <WhenMenu

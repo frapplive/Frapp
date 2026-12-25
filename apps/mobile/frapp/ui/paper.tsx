@@ -17,7 +17,7 @@ export type PaperAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
 };
 
 /**
- * Something cut from paper under a finger (a note, a line of a pad, a flyer):
+ * Something cut from paper under a finger (a note, a line of a pad):
  * a press opens it and a hold is its menu. What else there is to press on it
  * is `over`: a press of its own beside the paper's and not inside it, so a
  * screen reader finds both.
@@ -105,17 +105,27 @@ export function BoxPress({
   );
 }
 
-/** Paper laid out: one alone has the whole width, and more are in twos. */
-export function PaperGrid({ children }: { children: readonly ReactNode[] }) {
+/**
+ * Paper laid out: one alone has the whole width, and more are in twos, or one
+ * under another as `strips`.
+ */
+export function PaperGrid({
+  strips = false,
+  children,
+}: {
+  strips?: boolean;
+  children: readonly ReactNode[];
+}) {
+  const across = strips ? 1 : 2;
   const rows: ReactNode[][] = [];
-  for (let at = 0; at < children.length; at += 2)
-    rows.push(children.slice(at, at + 2) as ReactNode[]);
+  for (let at = 0; at < children.length; at += across)
+    rows.push(children.slice(at, at + across));
   return (
     <View style={styles.grid}>
       {rows.map((row, at) => (
         <View key={at} style={styles.pair}>
           {row}
-          {row.length === 1 && children.length > 1 ? (
+          {row.length < across && children.length > 1 ? (
             <View style={styles.one} />
           ) : null}
         </View>
@@ -130,7 +140,7 @@ const BOX_REACH = size.touch + space[2];
 const styles = StyleSheet.create({
   sheet: { flexGrow: 1 },
   current: {
-    borderRadius: radius.bar,
+    borderRadius: radius.group,
     outlineWidth: 2,
     outlineOffset: 2,
     outlineColor: color.text,

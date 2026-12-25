@@ -110,7 +110,7 @@ export const wallLook = look({
       when: {
         tone: {
           outside: { color: "paper.inkMuted", textWeight: "regular" },
-          today: { color: "paper.stampRust" },
+          today: { color: "paper.inkRust" },
         },
       },
     },

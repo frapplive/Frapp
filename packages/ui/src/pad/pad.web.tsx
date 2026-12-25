@@ -43,13 +43,21 @@ export function Pad({ children }: PadProps) {
 
 export function PadHeading({ children, count, late }: PadHeadingProps) {
   return (
-    <div className={uiClass("heading")}>
+    <div className={uiClass("heading", {}, "fr:block")}>
       <h2
-        className={uiClass("headingWord", { line: late ? "late" : undefined })}
+        className={uiClass(
+          "headingWord",
+          { line: late ? "late" : undefined },
+          "fr:inline",
+        )}
       >
         {children}
       </h2>
-      {count ? <span className={uiClass("headingCount")}>{count}</span> : null}
+      {count ? (
+        <span className={uiClass("headingCount", {}, "fr:ml-2 fr:inline")}>
+          {count}
+        </span>
+      ) : null}
     </div>
   );
 }

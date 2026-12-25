@@ -176,6 +176,7 @@ All live in `interface/decorators/`.
 | Decorator | Effect |
 |-----------|--------|
 | `@CurrentUser('id')`, `@CurrentChapterId()` | Read `request.appUser` / `request.chapterId` |
+| `@CurrentMember()` | Reads `request.member`, typed `MemberContext`: the membership's `id` and `role_ids`, nothing else |
 | `@RequirePermissions(...)` / `@RequireAnyOfPermissions(...)` | `PermissionsGuard` metadata (all-of / one-of) |
 | `@RequireModule('key')` | `ChapterGuard` rejects writes when the chapter has disabled that paid module. Reads still pass. Use it only for toggleable paid modules |
 | `@FreeTier()` | Marks a write that works whether or not the chapter pays (chat, paying, safety, taking your own things away). `subscription.decorator.spec.ts` pins the roster. Semantics: api-architecture.md §2 "Subscription enforcement" |

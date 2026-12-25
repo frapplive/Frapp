@@ -1280,7 +1280,7 @@ export type Shadow = {
 
 export const shadow = {
   /** A slip of paper lying on the page: a note. */
-  paper: { y: 5, blur: 10, color: "rgba(0, 0, 0, 0.42)" },
+  paper: { y: 4, blur: 10, color: "rgba(0, 0, 0, 0.3)" },
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */
@@ -1484,6 +1484,11 @@ export const timing = {
   hoverWordShown: 2400,
   /** The phone: the same, for a word with a second line to read. */
   hoverWordDetailShown: 4000,
+  /**
+   * The phone: how long a chat's sizes rest (the keyboard or a sheet has
+   * closed) before one that all fits is brought back to its start (#9180).
+   */
+  chatFitsAgain: 100,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
   /** How long a search may take before the page says it isn't working. */

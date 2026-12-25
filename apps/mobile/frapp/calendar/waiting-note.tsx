@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { useMemberDisplayNames } from "@repo/hooks";
 import type { WaitingOnYou } from "@repo/hooks/calendar-task-view";
 import { useWarmRecord } from "@repo/hooks/place-reads";
-import type { NoteLay } from "@repo/ui/phone/note";
+import type { NoteSize } from "@repo/ui/phone/note";
 import { asRoute } from "@/lib/href";
 import { taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
@@ -16,10 +16,10 @@ import { PressedNote } from "../ui/notes";
  */
 export function WaitingNote({
   waiting,
-  lay,
+  size,
 }: {
   waiting: WaitingOnYou;
-  lay: NoteLay;
+  size: NoteSize;
 }) {
   const { taskId, title, line, from } = waiting;
   const router = useRouter();
@@ -41,7 +41,7 @@ export function WaitingNote({
           />
         ) : undefined
       }
-      lay={lay}
+      size={size}
       menu={menu}
       onPressIn={() => warm({ kind: "task", id: taskId })}
       onOpen={() => router.push(asRoute(taskPath(taskId)))}

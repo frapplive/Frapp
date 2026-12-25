@@ -4,10 +4,12 @@ import type { TicketLook } from "./ticket.look";
 import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
 
 const uiClass = webLook<TicketLook>("ticket");
+/** With no room for the picture, the words have its place. */
+const NARROW_CLASS = "fr:@max-ticket-narrow/ticket:pr-0";
 
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
-  const { title, place, until, picture, next, stamp } = props;
+  const { title, place, until, picture, next, label } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
@@ -24,7 +26,8 @@ export function Ticket(props: TicketProps) {
           <path d={TEAR.stub} className={uiClass("tearStub", stub)} />
           <path d={TEAR.body} className={uiClass("tearBody", { cut })} />
         </svg>
-        <span className={uiClass("seam")}>
+        {/* A pixel under each bite, so no line shows between them. */}
+        <span className={uiClass("seam", {}, "fr:-my-px")}>
           <svg className={uiClass("line")}>
             <rect
               width="50%"
@@ -70,7 +73,13 @@ export function Ticket(props: TicketProps) {
             <Picture name={picture} className={uiClass("art")} />
           </span>
         )}
-        <span className={uiClass("title", { size }, "fr:line-clamp-2")}>
+        <span
+          className={uiClass(
+            "title",
+            { size },
+            `fr:line-clamp-2 ${NARROW_CLASS}`,
+          )}
+        >
           {title}
         </span>
         {place ? (
@@ -78,18 +87,18 @@ export function Ticket(props: TicketProps) {
             className={uiClass(
               "place",
               { size },
-              next ? "fr:line-clamp-3" : "fr:line-clamp-2",
+              `${next ? "fr:line-clamp-3" : "fr:line-clamp-2"} ${NARROW_CLASS}`,
             )}
           >
             {place}
           </span>
         ) : null}
         {next && until ? (
-          <span className={uiClass("until")}>{until}</span>
+          <span className={uiClass("until", {}, NARROW_CLASS)}>{until}</span>
         ) : null}
-        {stamp ? (
-          <span className={uiClass("stamp", { ink })}>
-            <span className={uiClass("stampWord", { ink })}>{stamp.word}</span>
+        {label ? (
+          <span className={uiClass("label", { ink })}>
+            <span className={uiClass("labelWord", { ink })}>{label.word}</span>
           </span>
         ) : null}
       </span>

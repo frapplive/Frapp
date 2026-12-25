@@ -72,13 +72,13 @@ describe("nowOrNext (#8304)", () => {
     });
   });
 
-  it("stamps the member's own mark on it once it is taken", () => {
+  it("labels it with the member's own mark once it is taken", () => {
     const marked = nowOrNext(
       [meeting({ checked_in: true })],
       upcoming,
       at(21, 19, 6),
     )!.rows[0]!;
-    expect(homeEventTicket(marked).stamp).toEqual({
+    expect(homeEventTicket(marked).label).toEqual({
       word: "Checked in",
       ink: "good",
     });
