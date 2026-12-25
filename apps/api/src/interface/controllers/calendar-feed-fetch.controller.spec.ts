@@ -16,6 +16,7 @@ import {
   UNVERIFIED_BEARER_THROTTLER,
 } from '../guards/custom-throttler.guard';
 import { NotFoundError, UnavailableError } from '#domain/errors/domain-error';
+import { listenForTests } from '#test/helpers/listen-app';
 
 jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
@@ -56,7 +57,7 @@ describe('GET /v1/calendar-feed/feed.ics', () => {
     }).compile();
     app = moduleRef.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterEach(async () => {

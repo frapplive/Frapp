@@ -32,14 +32,14 @@ import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-import { ALERT_CONFIGS } from "../deploy-alert.mjs";
+import { DEPLOY_JOB_NAME, WORKFLOW_FILE, WORKFLOW_LABEL } from "../deploy-alert.mjs";
 import { BETA_HOST } from "../../../apps/web/lib/release-ring.js";
 import { evaluate, workflowFiles, workflowJobs, workflowKeys, workflowSteps } from "./helpers/workflow-yaml.mjs";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 // The dispatch: validation, the call, the tag and the report.
 const CALLER = join(REPO_ROOT, ".github", "workflows", "deploy-production.yml");
-// The job it calls, shared with staging since #2805.
+// The job it calls.
 const SHARED = join(REPO_ROOT, ".github", "workflows", "_deploy.yml");
 const fileName = (path) => path.split("/").pop();
 const INPUT_SHA = "${{ inputs.sha }}";
@@ -464,9 +464,6 @@ describe("an empty sha resolves inside validate (#3114)", () => {
 describe("DEPLOY_SHA is sourced per step, not somewhere in the file", () => {
   const steps = () => sharedSteps();
   const carriers = () => steps().filter((step) => step.env.has("DEPLOY_SHA"));
-  // Staging's served-commit check verifies the PLANNED commit, which is the
-  // one staging already served when the plan deploys no API.
-  const PLANNED = new Map([["Verify staging serves the commit", "${{ steps.plan.outputs.verify_sha }}"]]);
   const PRODUCTION_CARRIERS = [
     "Check out the commit being deployed",
     "Build the API image",
@@ -483,14 +480,14 @@ describe("DEPLOY_SHA is sourced per step, not somewhere in the file", () => {
     for (const name of PRODUCTION_CARRIERS) {
       assert.ok(names.includes(name), `"${name}" no longer passes DEPLOY_SHA (found: ${names.join(", ")})`);
     }
-    assert.ok(names.length >= 10, `expected at least 10 steps passing DEPLOY_SHA, found ${names.length}`);
+    assert.ok(names.length >= 9, `expected at least 9 steps passing DEPLOY_SHA, found ${names.length}`);
   });
 
   it("gives every one of them the called job's sha input", () => {
     for (const step of carriers()) {
       assert.equal(
         step.env.get("DEPLOY_SHA"),
-        PLANNED.get(step.name) ?? INPUT_SHA,
+        INPUT_SHA,
         `step "${step.name}" passes DEPLOY_SHA as "${step.env.get("DEPLOY_SHA")}"`,
       );
     }
@@ -537,7 +534,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",
     "Verify production serves the commit",
-    "Check the API answers its clients (production)",
+    "Check the API answers its clients",
     "Upload the commit to Vercel production (web + landing)",
     "Watch the new API revision, and roll back if it fails (production)",
     "Give the beta ring this web build",
@@ -564,18 +561,18 @@ describe("a production deploy gives the beta ring its web build", () => {
   it("points the address the web app names at the deployment just uploaded", () => {
     assert.equal(beta.env.get("VERCEL_ALIAS"), BETA_HOST);
     const upload = find("Upload the commit to Vercel production (web + landing)");
-    assert.match(upload.body, /id: upload-production/);
+    assert.match(upload.body, /id: upload$/m);
     assert.match(upload.body, /"web_id=\$\(grep -oP '\^vercel_deployment_id\\\[frapp-web\\\]/);
     assert.equal(
       beta.env.get("VERCEL_DEPLOYMENT_ID"),
-      "${{ steps.upload-production.outputs.web_id }}",
+      "${{ steps.upload.outputs.web_id }}",
     );
   });
 
   // #7341: a watch that puts the old API back fails the job, so beta keeps the web app that fits it.
   it("comes last, only after everything before it passed, and fails the deploy when the address can't be moved", () => {
     assert.equal(sharedSteps().at(-1).name, beta.name);
-    assert.equal(beta.if, "${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}");
+    assert.equal(beta.if, "${{ !inputs.dry_run && inputs.scope != 'migrations-only' }}");
     // A person may have rolled the API back during the watch, which then passes.
     assert.match(beta.body, /set -euo pipefail\n\s+node "\$TRUSTED_CI\/verify-served-commit\.mjs"\n\s+node "\$TRUSTED_CI\/assign-vercel-alias\.mjs"/);
     assert.equal(beta.env.get("DEPLOY_SHA"), "${{ inputs.sha }}");
@@ -609,7 +606,7 @@ describe("the dry run rehearses the build and ships nothing", () => {
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",
     "Verify production serves the commit",
-    "Check the API answers its clients (production)",
+    "Check the API answers its clients",
     "Upload the commit to Vercel production (web + landing)",
     "Watch the new API revision, and roll back if it fails (production)",
     "Give the beta ring this web build",
@@ -644,10 +641,11 @@ describe("the dry run rehearses the build and ships nothing", () => {
 
   // The rehearsal is the only thing that has ever executed the write first, so
   // a migrations-only run (still a write) and a dry run both need it.
-  // Production rehearses on every run; staging when something is pending
-  // (#7639). Gated on nothing else: not dry_run, not scope.
-  it("the rehearsal, the fence and the stack run on every production run, and gated on nothing else", () => {
+  // Gated on nothing: not dry_run, not scope, not on something pending.
+  it("the preflight, the rehearsal, the fence and the stack run on every run", () => {
     for (const name of [
+      "Provider guardrail preflight",
+      "List the pending migrations",
       "Start disposable Supabase stack",
       "Rehearse the migration against the environment's applied state",
       STEP_NAME,
@@ -655,20 +653,13 @@ describe("the dry run rehearses the build and ships nothing", () => {
     ]) {
       const step = byName().get(name);
       assert.ok(step, `step "${name}" not found`);
-      assert.equal(
-        step.if,
-        "inputs.environment == 'production' || steps.pending.outputs.count != '0'",
-        `"${name}"'s condition changed`,
-      );
+      assert.equal(step.if ?? null, null, `"${name}" gained a condition`);
     }
-    assert.equal(byName().get("Provider guardrail preflight")?.if, "inputs.environment == 'production'");
-    assert.equal(byName().get("List the pending migrations")?.if ?? null, null, "the pending list gained a condition");
     assert.doesNotMatch(withoutComments(readFileSync(SHARED, "utf8")), /continue-on-error/);
   });
 
   // `link` already ran in the dry run, so a config.toml it rewrote must stop the run
-  // before the apply, on a dry run and a migrations-only run too, and on staging,
-  // whose every merge is the first run a CLI bump gets.
+  // before the apply, on a dry run and a migrations-only run too.
   it("the pre-apply config.toml assert is gated on nothing", () => {
     const step = byName().get("Assert supabase config was not rewritten by link (before the apply)");
     assert.ok(step, "the pre-apply config.toml assert is missing");
@@ -680,7 +671,6 @@ describe("the dry run rehearses the build and ships nothing", () => {
     const call = callerJob("deploy").keys.get("with");
     assert.equal(call.get("dry_run"), "${{ inputs.dry_run_only }}");
     assert.equal(call.get("scope"), "${{ inputs.scope }}");
-    assert.equal(call.get("environment"), "production");
   });
 
   // Steps are not the whole story. `release` mints and PUSHES the `vX.Y.Z` tag,
@@ -739,17 +729,15 @@ describe("installs run before any secret, and the trust split holds", () => {
     assert.notEqual(i, -1, `the shared deploy job has no step named "${name}"`);
     return i;
   };
-  const INJECTS = ["Inject staging secrets from Infisical", "Inject production secrets from Infisical"];
+  const INJECT = "Inject production secrets from Infisical";
 
-  it("installs the deployed commit's dependencies before either injection", () => {
+  it("installs the deployed commit's dependencies before the injection", () => {
     const checkout = sharedSteps()[at("Checkout the commit to deploy")];
     assert.match(checkout.body, /uses:\s*actions\/checkout@/);
     assert.match(checkout.body, /ref:\s*\$\{\{ inputs\.sha \}\}/);
     for (const install of ["Install dependencies", "Install Vercel CLI"]) {
       assert.ok(at("Checkout the commit to deploy") < at(install), `"${install}" runs before the checkout`);
-      for (const inject of INJECTS) {
-        assert.ok(at(install) < at(inject), `"${install}" runs after "${inject}" (#2801)`);
-      }
+      assert.ok(at(install) < at(INJECT), `"${install}" runs after "${INJECT}" (#2801)`);
       assert.ok(at(install) < at("Move the workspace to the trusted ref"));
     }
     // Nothing that reads a secret runs before the installs but the guard,
@@ -778,7 +766,7 @@ describe("installs run before any secret, and the trust split holds", () => {
       "Provider guardrail preflight",
       "Keep a trusted copy of the served-commit check",
       "Record the job's environment names before Infisical adds to them",
-      ...INJECTS,
+      INJECT,
     ]) {
       assert.ok(move < at(name) && at(name) < detach, `"${name}" runs outside the trusted window`);
     }
@@ -795,7 +783,7 @@ describe("installs run before any secret, and the trust split holds", () => {
     const verifiers = sharedSteps().filter((s) => /verify-served-commit\.mjs/.test(s.body));
     assert.deepEqual(
       verifiers.map((s) => s.name),
-      ["Verify staging serves the commit", "Verify production serves the commit", "Give the beta ring this web build"],
+      ["Verify production serves the commit", "Give the beta ring this web build"],
     );
     for (const step of verifiers) {
       assert.equal(step.env.get("TRUSTED_CI"), dir, `"${step.name}" reads another copy`);
@@ -849,34 +837,24 @@ describe("installs run before any secret, and the trust split holds", () => {
   // live API right after it is verified. Before any upload, so a failure ships
   // no frontend behind an API its clients can't use; under the verify step's
   // own condition, so it runs whenever that does.
-  it("checks the API's clients from the trusted copy, right after each served-commit check", () => {
+  it("checks the API's clients from the trusted copy, right after the served-commit check", () => {
     const copy = sharedSteps()[at("Keep a trusted copy of the served-commit check")];
     const checks = sharedSteps().filter((s) => /smoke-deployed-api\.mjs/.test(s.body));
-    assert.deepEqual(
-      checks.map((s) => s.name),
-      ["Check the API answers its clients (staging)", "Check the API answers its clients (production)"],
-    );
-    const verifies = ["Verify staging serves the commit", "Verify production serves the commit"];
-    for (const [i, step] of checks.entries()) {
-      const verify = sharedSteps()[at(verifies[i])];
-      assert.equal(at(step.name), at(verifies[i]) + 1, `"${step.name}" runs right after "${verifies[i]}"`);
-      assert.equal(step.if, verify.if, `"${step.name}" runs whenever "${verifies[i]}" does`);
-      assert.equal(step.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `"${step.name}" reads another copy`);
-      assert.match(step.body, /run: node "\$TRUSTED_CI\/smoke-deployed-api\.mjs"/);
-      assert.doesNotMatch(step.body, /node scripts\/ci\/smoke-deployed-api/, `"${step.name}" runs the deployed tree's copy`);
-      // The dashboard origins come from the trusted ref's source, not the deployed tree's.
-      assert.equal(step.env.get("TRUSTED_SHA"), "${{ github.sha }}");
-      // The key it calls the function with is the one the injection already
-      // gave every step; the step names no secret of its own.
-      assert.doesNotMatch(step.body, /secrets\./, `"${step.name}" passes a secret the job didn't already hold`);
-      for (const upload of ["Upload web + landing to staging", "Upload the commit to Vercel production (web + landing)"]) {
-        assert.ok(at(step.name) < at(upload), `"${step.name}" must run before "${upload}"`);
-      }
-    }
-    assert.equal(checks[0].env.get("TARGET_ENVIRONMENT"), "staging");
-    assert.equal(checks[0].env.get("SERVICE_LABEL"), "frapp-api-staging");
-    assert.equal(checks[1].env.get("TARGET_ENVIRONMENT"), "production");
-    assert.equal(checks[1].env.get("SERVICE_LABEL"), "frapp-api-prod");
+    assert.deepEqual(checks.map((s) => s.name), ["Check the API answers its clients"]);
+    const [step] = checks;
+    const verify = sharedSteps()[at("Verify production serves the commit")];
+    assert.equal(at(step.name), at(verify.name) + 1);
+    assert.equal(step.if, verify.if, "it runs whenever the served-commit check does");
+    assert.equal(step.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), "it reads another copy");
+    assert.match(step.body, /run: node "\$TRUSTED_CI\/smoke-deployed-api\.mjs"/);
+    assert.doesNotMatch(step.body, /node scripts\/ci\/smoke-deployed-api/, "it runs the deployed tree's copy");
+    // The dashboard origins come from the trusted ref's source, not the deployed tree's.
+    assert.equal(step.env.get("TRUSTED_SHA"), "${{ github.sha }}");
+    // The key it calls the function with is the one the injection already
+    // gave every step; the step names no secret of its own.
+    assert.doesNotMatch(step.body, /secrets\./, "it passes a secret the job didn't already hold");
+    assert.ok(at(step.name) < at("Upload the commit to Vercel production (web + landing)"));
+    assert.equal(step.env.get("SERVICE_LABEL"), "frapp-api-prod");
   });
 
   it("checks the source maps from the trusted copy, after the uploads, on a real full production run only", () => {
@@ -884,24 +862,24 @@ describe("installs run before any secret, and the trust split holds", () => {
     const checks = sharedSteps().filter((s) => /verify-sentry-sourcemaps\.mjs/.test(s.body));
     assert.deepEqual(
       checks.map((s) => s.name),
-      ["Check Sentry has this commit's source maps (staging)", "Check Sentry has this commit's source maps (production)"],
+      ["Check Sentry has this commit's source maps"],
     );
     // They judge what was uploaded. Only production's API watch, and the
     // beta ring's web app, which waits for it, follow them.
-    assert.deepEqual(sharedSteps().slice(-4, -2).map((s) => s.name), checks.map((s) => s.name));
+    assert.deepEqual(sharedSteps().slice(-3, -2).map((s) => s.name), checks.map((s) => s.name));
     for (const step of checks) {
       assert.equal(step.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `"${step.name}" reads another copy`);
       assert.match(step.body, /run: node "\$TRUSTED_CI\/verify-sentry-sourcemaps\.mjs"/);
       assert.equal(step.env.get("DEPLOY_SHA"), INPUT_SHA);
       assert.ok(at(step.name) > at("Check out the commit being deployed"));
     }
-    const production = checks[1];
-    assert.equal(production.if, "${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}");
+    const [production] = checks;
+    assert.equal(production.if, "${{ !inputs.dry_run && inputs.scope != 'migrations-only' }}");
     assert.equal(production.env.has("TARGET_ENVIRONMENT"), false, "the script never names the environment");
     assert.equal(production.env.get("SOURCEMAPS_SINCE"), "${{ steps.builds-start.outputs.at }}");
     assert.equal(production.env.get("API_BUILT"), "true");
     assert.equal(production.env.get("FRONTENDS_BUILT"), "true");
-    assert.match(production.body, /^\s*id: sourcemaps-production$/m);
+    assert.match(production.body, /^\s*id: sourcemaps$/m);
   });
 
   // #7641: production's API watch is a step of this job, never a job of its
@@ -916,7 +894,7 @@ describe("installs run before any secret, and the trust split holds", () => {
     // (served commit, client checks, Vercel) is what the watch must undo.
     assert.equal(
       watch.if,
-      "${{ !cancelled() && inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' && steps.cloud-run.outcome == 'success' }}",
+      "${{ !cancelled() && !inputs.dry_run && inputs.scope != 'migrations-only' && steps.cloud-run.outcome == 'success' }}",
     );
     assert.match(watch.body, /run: node "\$TRUSTED_CI\/api-watch\.mjs"/);
     assert.equal(watch.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"));
@@ -983,18 +961,13 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     return i;
   };
 
-  // Staging's injection sits between them, and the two never both run.
-  it("records the baseline immediately before the two injections", () => {
+  it("records the baseline immediately before the injection", () => {
     const record = indexOf((s) => s.body.includes("scripts/ci/record-env-baseline.mjs"), "records the baseline");
-    const staging = steps()[record + 1];
-    const production = steps()[record + 2];
-    assert.match(staging.body, USES_INFISICAL);
-    assert.match(staging.body, /env-slug:\s*"staging"/);
-    assert.equal(staging.if, "inputs.environment == 'staging'");
+    const production = steps()[record + 1];
     assert.match(production.body, USES_INFISICAL);
     assert.match(production.body, /env-slug:\s*"prod"/);
-    assert.equal(production.if, "inputs.environment == 'production'");
-    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 2);
+    assert.equal(production.if ?? null, null);
+    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 1);
   });
 
   it("hands every Vercel step the file the record step wrote", () => {
@@ -1002,7 +975,7 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     const written = record.env.get("VERCEL_BUILD_ENV_BASELINE");
     assert.match(written ?? "", /^\$\{\{ runner\.temp \}\}\//, "outside the checkout, so nothing uploads it");
     const vercel = steps().filter((s) => s.body.includes("scripts/ci/deploy-vercel.mjs"));
-    assert.equal(vercel.length, 4, "expected build and upload, for preview and for production");
+    assert.equal(vercel.length, 2, "expected build and upload");
     for (const step of vercel) {
       assert.equal(step.env.get("VERCEL_BUILD_ENV_BASELINE"), written, `"${step.name}" reads another file`);
     }
@@ -1143,7 +1116,7 @@ describe("SHA validation runs before the production environment (run 34234768094
     assert.equal(deploy.keys.get("needs"), "[validate, approve]");
     assert.equal(deploy.keys.get("uses"), "./.github/workflows/_deploy.yml");
     // Without it the called job reads production's secrets empty (#2804,
-    // run 36479856561 on staging); workflow-secrets-scope rule E pins it too.
+    // run 36479856561); workflow-secrets-scope rule E pins it too.
     assert.equal(deploy.keys.get("secrets"), "inherit", "the call passes secrets: inherit");
     assert.equal(callerJob("desktop").keys.get("needs"), "[validate, approve, deploy]");
     assert.equal(callerJob("app-review-seed").keys.get("needs"), "[validate, approve, deploy, release, mobile-plan]");
@@ -1152,8 +1125,8 @@ describe("SHA validation runs before the production environment (run 34234768094
     for (const job of ["approve", "app-review-seed", "lake"]) assert.equal(callerJob(job).keys.get("environment").get("deployment"), "false", job);
     const shared = workflowJobs(SHARED);
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
-    assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
-    assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
+    assert.equal(shared[0].keys.get("environment"), "production");
+    assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-production");
   });
 
   it("no workflow a person can start reaches a production job without the owner's click", () => {
@@ -1177,7 +1150,6 @@ describe("SHA validation runs before the production environment (run 34234768094
     }
     assert.deepEqual(gated.sort(), [
       "app-review-seed.yml seed",
-      "backfill-moved-ai-text.yml backfill",
       "deploy-production.yml app-review-seed",
       "deploy-production.yml desktop",
       "deploy-production.yml lake",
@@ -1188,17 +1160,17 @@ describe("SHA validation runs before the production environment (run 34234768094
     ]);
   });
 
-  it("refuses a production re-run, which would skip the click, and lets staging re-run", () => {
+  it("refuses a re-run, which would skip the click", () => {
     const guard = extractStepScript(SHARED, "Check the inputs, and that the environment's secrets reached this job");
-    const attempt = (TARGET_ENVIRONMENT, GITHUB_RUN_ATTEMPT) =>
+    const attempt = (GITHUB_RUN_ATTEMPT) =>
       spawnSync("bash", ["-c", guard], {
         encoding: "utf8",
         env: {
-          PATH: process.env.PATH, TARGET_ENVIRONMENT, GITHUB_RUN_ATTEMPT, DEPLOY_SHA: "a".repeat(40), DRY_RUN: "false", SCOPE: "full",
+          PATH: process.env.PATH, GITHUB_RUN_ATTEMPT, DEPLOY_SHA: "a".repeat(40), DRY_RUN: "false", SCOPE: "full",
           HAS_INFISICAL_MACHINE_IDENTITY_ID: "true", HAS_INFISICAL_CLIENT_SECRET: "true", HAS_VERCEL_API_KEY: "true",
         },
       }).status;
-    assert.deepEqual([attempt("production", "1"), attempt("production", "2"), attempt("staging", "2")], [0, 1, 0]);
+    assert.deepEqual([attempt("1"), attempt("2")], [0, 1]);
     // The whole run is refused in `validate`, before the owner is asked for nothing.
     const start = (GITHUB_RUN_ATTEMPT) =>
       spawnSync("bash", ["-c", extractStepScript(CALLER, "Refuse a re-run")], { env: { PATH: process.env.PATH, GITHUB_RUN_ATTEMPT } }).status;
@@ -1212,7 +1184,6 @@ describe("SHA validation runs before the production environment (run 34234768094
     });
     for (const [file, jobId] of [
       ["app-review-seed.yml", "seed"],
-      ["backfill-moved-ai-text.yml", "backfill"],
       ["deploy-production.yml", "app-review-seed"],
       ["deploy-production.yml", "desktop"],
       ["deploy-production.yml", "lake"],
@@ -1302,7 +1273,6 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(alert.name, "Report deploy outcome and alert on failure");
     assert.equal(alert.if, ALERT_IF);
     assert.match(alert.body, /run:\s*node scripts\/ci\/deploy-alert\.mjs/);
-    assert.equal(alert.env.get("ALERT_CONFIG"), "deploy-production");
     assert.equal(alert.env.get("DEPLOY_NEEDS"), "${{ toJSON(needs) }}");
     assert.equal(alert.env.get("HEAD_SHA"), VALIDATED_SHA);
     assert.equal(alert.env.get("RUN_ID"), "${{ github.run_id }}");
@@ -1329,19 +1299,14 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
     assert.equal(sourcemaps.env.get("SOURCEMAPS"), "${{ needs.deploy.outputs.sourcemaps }}");
     assert.equal(sourcemaps.env.get("SOURCEMAPS_CHECKED"), "${{ needs.deploy.outputs.sourcemaps-checked }}");
     assert.equal(sourcemaps.env.get("GITHUB_TOKEN"), "${{ secrets.GITHUB_TOKEN }}");
-    assert.equal(sourcemaps.env.get("TARGET_ENVIRONMENT"), "production");
     assert.equal(sourcemaps.env.get("DEPLOY_SHA"), VALIDATED_SHA);
   });
 
-  it("matches the alert config it selects", () => {
-    const config = ALERT_CONFIGS["deploy-production"];
-    assert.equal(config.workflowFile, ".github/workflows/deploy-production.yml");
-    assert.equal(config.workflowLabel, workflowKeys(CALLER).get("name"));
-    assert.equal(config.workflowLabel, "Deploy production");
-    assert.equal(config.gateJob, null, "validate failing costs nothing and must never alert");
-    assert.deepEqual(config.deployJobs, ["deploy"]);
+  it("matches the workflow the alert names", () => {
+    assert.equal(WORKFLOW_FILE, ".github/workflows/deploy-production.yml");
+    assert.equal(WORKFLOW_LABEL, workflowKeys(CALLER).get("name"));
+    assert.equal(WORKFLOW_LABEL, "Deploy production");
     assert.equal(callerJob("deploy").keys.get("uses"), "./.github/workflows/_deploy.yml");
-    assert.ok(config.alert.labels.includes("P1"));
   });
 
   // A deploy job that never ran a step fails or cancels like one that broke.
@@ -1349,7 +1314,7 @@ describe("deploy-outcome alerts on a failed production deploy", () => {
   // job's display name, not from an output of the called job: a failed call
   // may not carry its outputs back.
   it("files nothing for a deploy job that never started, found by the caller's job name", () => {
-    assert.equal(ALERT_CONFIGS["deploy-production"].quietWhenNeverStarted, callerJob("deploy").keys.get("name"));
+    assert.equal(DEPLOY_JOB_NAME, callerJob("deploy").keys.get("name"));
     assert.doesNotMatch(withoutComments(readFileSync(CALLER, "utf8")), /needs\.deploy\.outputs\.started/);
     assert.equal(workflowJobs(SHARED)[0].keys.get("outputs").has("started"), false);
   });
@@ -1404,7 +1369,7 @@ describe("the shared job is the only thing that migrates or ships production", (
       const other = withoutComments(readFileSync(join(dir, file), "utf8"));
       assert.doesNotMatch(other, /node scripts\/run-migration\.mjs/, `${file} applies migrations`);
       assert.doesNotMatch(other, /deploy-cloud-run\.mjs/, `${file} deploys the API`);
-      assert.doesNotMatch(other, /DEPLOY_TARGET: production/, `${file} ships the production frontends`);
+      assert.doesNotMatch(other, /node scripts\/ci\/deploy-vercel\.mjs/, `${file} ships the production frontends`);
     }
   });
 });

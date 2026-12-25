@@ -29,7 +29,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -41,6 +41,7 @@ import {
   TypeScreen,
   VocabularyScreen,
 } from "./chapter-profile-about";
+import { CouncilMatches } from "./council-matches";
 import { ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField } from "./saved-field";
 import {
@@ -122,6 +123,12 @@ function ViewBody({
       return <TypeScreen settings={settings} />;
     case "vocabulary":
       return <VocabularyScreen settings={settings} />;
+    case "council-officers":
+      return (
+        <ConfigGate settings={settings}>
+          <CouncilMatches alone />
+        </ConfigGate>
+      );
   }
 }
 

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  isSettingsPath,
   useGroups,
   useIsPermissionHidden,
   useViewerDisplayName,
@@ -38,10 +39,16 @@ import {
   outsideTiersHeading,
   transferPresidencyConfirm,
 } from "@repo/validation";
+import {
+  backToAddress,
+  closeToAddress,
+  pushAddressHref,
+} from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -59,6 +66,7 @@ import {
   failed,
   menuEntries,
 } from "./roles-parts";
+import { ROLES_PATH, rolesViewAddress } from "./roles-address";
 import { RoleView } from "./roles-role";
 import { TierView } from "./roles-tier";
 
@@ -72,6 +80,38 @@ function placeOf(view?: SettingsPageView, item?: string): Place {
   if (view === "tier" || view === "role") return { view, item };
   if (view === "groups" || view === "transfer") return { view };
   return { view: "page" };
+}
+
+/** A place's own address, so a reload, a link and the browser's Back find it. */
+function placeAddress(place: Place): string {
+  if (place.view === "page") return ROLES_PATH;
+  return "item" in place
+    ? rolesViewAddress(place.view, place.item)
+    : rolesViewAddress(place.view);
+}
+
+/**
+ * Moves between the page's views by their addresses. Back goes to what this
+ * one was opened over in Settings, or to the list. A save that ends after the
+ * member has gone elsewhere moves nothing.
+ */
+function usePlaces() {
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  const open = (next: Place) => {
+    if (here.current) pushAddressHref(placeAddress(next));
+  };
+  const back = () => {
+    if (!here.current) return;
+    const under = (address: string) => isSettingsPath(address.split("?")[0]!);
+    if (!backToAddress(under)) closeToAddress(ROLES_PATH);
+  };
+  return { open, back };
 }
 
 const opens = (
@@ -95,7 +135,7 @@ const opens = (
  * (Paul, 2026-11-12).
  *
  * A tier, a role, Groups and Transfer presidency open inside the window
- * with Back above them, and a search result or a link lands on one
+ * with Back above them, each at its own address
  * (`?view=tier|role|groups|transfer&item=<id>`).
  *
  * Every read here takes `members:view` (`GET /v1/roles`, `/v1/role-tiers`,
@@ -114,15 +154,9 @@ export function RolesPage({
   view?: SettingsPageView;
   item?: string;
 }) {
-  const [trail, setTrail] = useState<Place[]>(() => {
-    const opened = placeOf(view, item);
-    return opened.view === "page" ? [opened] : [{ view: "page" }, opened];
-  });
   const data = useRolesPageData();
-  const place = trail[trail.length - 1]!;
-  const open = (next: Place) => setTrail([...trail, next]);
-  const back = () =>
-    setTrail(trail.length > 1 ? trail.slice(0, -1) : [{ view: "page" }]);
+  const place = placeOf(view, item);
+  const { open, back } = usePlaces();
 
   if (context.permissions === undefined || context.permissions === null) {
     return <OverviewSkeleton />;
@@ -444,7 +478,9 @@ function GroupsView({
           onRetry={() => void groups.refetch()}
         />
       ) : lists.length === 0 ? (
-        <EmptyLine>{ROLES_PAGE_WORDS.groupsEmpty}</EmptyLine>
+        <Group>
+          <EmptyPlace place="groups" />
+        </Group>
       ) : (
         <>
           {lists.map((list) => (

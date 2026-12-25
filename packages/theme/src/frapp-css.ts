@@ -28,6 +28,7 @@ import {
   type,
   wash,
 } from "./tokens";
+import { paper, ticket } from "./paper";
 
 /**
  * `frapp.css`, written from `tokens.ts` (UI cutover Stage 1, #6444).
@@ -59,7 +60,8 @@ export function tokenName(key: string | number): string {
 
 const px = (value: number): string => (value === 0 ? "0px" : `${value}px`);
 
-const rem = (value: number): string => (value === 0 ? "0rem" : `${value / 16}rem`);
+const rem = (value: number): string =>
+  value === 0 ? "0rem" : `${value / 16}rem`;
 
 /**
  * Text-bearing size and height tokens emitted in `rem` so controls, rows,
@@ -85,6 +87,8 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "faceMedium",
   "faceLarge",
   "faceCard",
+  "ticketStub",
+  "ticketStubNext",
   "faceStage",
   "stageFoot",
   "facePortrait",
@@ -94,6 +98,7 @@ const REM_SIZES: ReadonlySet<SizeToken> = new Set([
   "countSmall",
   "fieldArea",
   "fieldAreaTall",
+  "fieldMessage",
 ]);
 
 /**
@@ -145,6 +150,26 @@ export function frappThemeVars(): readonly (readonly [
       Object.entries(eventTypeColor).map(
         ([key, value]) => [`--color-event-${tokenName(key)}`, value] as const,
       ),
+    ],
+    [
+      "Paper, and the tickets cut from each event type's color",
+      [
+        ...Object.entries(paper).map(
+          ([key, value]) => [`--color-paper-${tokenName(key)}`, value] as const,
+        ),
+        [
+          "--background-image-paper-sheet",
+          `linear-gradient(90deg, ${paper.sheet}, ${paper.sheetEnd})`,
+        ] as const,
+        ...Object.entries(ticket).flatMap(([key, { stub, near, far }]) => [
+          [`--color-ticket-stub-${key}`, stub] as const,
+          [`--color-ticket-${key}`, near] as const,
+          [
+            `--background-image-paper-ticket-${key}`,
+            `linear-gradient(90deg, ${near}, ${far})`,
+          ] as const,
+        ]),
+      ],
     ],
     [
       "Faces without a photo",
@@ -313,31 +338,31 @@ export function frappThemeVars(): readonly (readonly [
     ],
     [
       "Shadows: only a layer above the page casts one",
-      Object.entries(shadow).map(
-        ([key, value]) =>
+      Object.entries(shadow)
+        .map(
+          ([key, value]) =>
+            [`--shadow-${tokenName(key)}`, shadowCss(value)] as const,
+        )
+        .concat(
+          // A lifted layer's shadow: its light along the top edge, then the
+          // shadow its level casts.
+          Object.entries(lift).map(
+            ([key, level]) =>
+              [
+                `--shadow-lift-${tokenName(key)}`,
+                `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
+              ] as const,
+          ),
+        )
+        .concat([
+          // A filled field's own fill, laid inside it. Autofill clips the
+          // field's background to its words, so while it lasts the fill is
+          // drawn by this instead (`renderFrappBase`).
           [
-            `--shadow-${tokenName(key)}`,
-            shadowCss(value),
+            "--shadow-field-autofill",
+            `inset 0 0 0 100vmax ${color.fillControl}`,
           ] as const,
-      ).concat(
-        // A lifted layer's shadow: its light along the top edge, then the
-        // shadow its level casts.
-        Object.entries(lift).map(
-          ([key, level]) =>
-            [
-              `--shadow-lift-${tokenName(key)}`,
-              `inset 0 1px 0 ${liftShine}, ${shadowCss(shadow[level.shadow])}`,
-            ] as const,
-        ),
-      ).concat([
-        // A filled field's own fill, laid inside it. Autofill clips the
-        // field's background to its words, so while it lasts the fill is
-        // drawn by this instead (`renderFrappBase`).
-        [
-          "--shadow-field-autofill",
-          `inset 0 0 0 100vmax ${color.fillControl}`,
-        ] as const,
-      ]),
+        ]),
     ],
     [
       "Layers",
@@ -378,7 +403,10 @@ export function frappThemeVars(): readonly (readonly [
           "--default-transition-timing-function",
           `cubic-bezier(${curve[motion.micro.curve].join(", ")})`,
         ] as const,
-        ["--animate-spin", `frapp-spin ${timing.spin}ms linear infinite`] as const,
+        [
+          "--animate-spin",
+          `frapp-spin ${timing.spin}ms linear infinite`,
+        ] as const,
         [
           "--animate-breathe",
           `frapp-breathe ${motion.signature.duration}ms ease-in-out infinite alternate`,

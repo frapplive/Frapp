@@ -12,7 +12,6 @@ import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { SupabaseModule } from './modules/supabase/supabase.module';
 import { HealthModule } from './modules/health/health.module';
-import { RouteSpeedModule } from './modules/route-speed/route-speed.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UserModule } from './modules/user/user.module';
 import { MemberDeviceModule } from './modules/member-device/member-device.module';
@@ -75,7 +74,6 @@ import { AnalyticsModule } from './modules/analytics/analytics.module';
 import { ScheduledJobsModule } from './modules/scheduled-jobs/scheduled-jobs.module';
 import { DiscordLinkModule } from './modules/discord-link/discord-link.module';
 import { ClientPolicyModule } from './modules/client-policy/client-policy.module';
-import { DevLogModule } from './modules/dev-log/dev-log.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AiConsentModule } from './modules/ai-consent/ai-consent.module';
 import { NewFrappPreviewModule } from './modules/new-frapp-preview/new-frapp-preview.module';
@@ -120,7 +118,6 @@ import { validateEnv } from './config/env.validation';
     ScheduleModule.forRoot(),
     SupabaseModule,
     HealthModule,
-    RouteSpeedModule,
     AuthModule,
     UserModule,
     MemberDeviceModule,
@@ -179,7 +176,6 @@ import { validateEnv } from './config/env.validation';
     ScheduledJobsModule,
     DiscordLinkModule,
     ClientPolicyModule,
-    DevLogModule,
     AiModule,
     AiConsentModule,
     NewFrappPreviewModule,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useChatOnly } from "@repo/hooks";
 import { schoolPiecesLine } from "@repo/validation";
 import {
   COUNCIL_SCHOOL_WORDS as WORDS,
@@ -23,13 +24,13 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { Dialog, DialogCancel } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import {
-  EmptyLine,
   ErrorCard,
   Skeleton,
   SkeletonHeading,
@@ -48,6 +49,8 @@ import { SchoolPageBody } from "./school-page-body";
 export function SchoolSection() {
   const { access } = useShellAccess();
   const allowed = canShareWithSchool(access);
+  // A council that isn't paying can stop sharing, and nothing else here.
+  const readOnly = useChatOnly();
   const school = useSchoolShares({ enabled: allowed });
   const stop = useStopSharing(tellAs("School section"));
   /** The one being changed, `"new"`, or closed. */
@@ -72,11 +75,15 @@ export function SchoolSection() {
   }
   const { shares } = school.data;
   const entriesOf = (share: SchoolShare): MenuEntry[] => [
-    {
-      label: WORDS.change,
-      icon: <S.edit />,
-      onSelect: () => setEditing(share),
-    },
+    ...(readOnly
+      ? []
+      : [
+          {
+            label: WORDS.change,
+            icon: <S.edit />,
+            onSelect: () => setEditing(share),
+          },
+        ]),
     {
       label: WORDS.stop,
       icon: <S.close />,
@@ -90,11 +97,20 @@ export function SchoolSection() {
         title={WORDS.section}
         count={shares.length > 0 ? shares.length : undefined}
         action={
-          <LinkButton onClick={() => setEditing("new")}>{WORDS.add}</LinkButton>
+          readOnly || shares.length === 0 ? undefined : (
+            <LinkButton onClick={() => setEditing("new")}>
+              {WORDS.add}
+            </LinkButton>
+          )
         }
       />
       {shares.length === 0 ? (
-        <EmptyLine>{WORDS.none}</EmptyLine>
+        <Group>
+          <EmptyPlace
+            place="schoolShares"
+            onAdd={readOnly ? undefined : () => setEditing("new")}
+          />
+        </Group>
       ) : (
         <Group aria-label={WORDS.section}>
           {shares.map((share) => {

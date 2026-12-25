@@ -13,9 +13,10 @@ import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { changeSuggestionPath, meetingMinutesPartPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Tabs } from "../ui/segments";
 import {
@@ -49,6 +50,7 @@ export function MeetingMinutesScreen({ meetingId }: { meetingId: string }) {
   const minutes = useMeetingMinutes(meetingId);
   const minutesMenu = useMinutesMenu({ view: "event" });
   const [tab, setTab] = useState<EventPageTab | null>(null);
+  useOpenedAgain(() => setTab(null));
 
   const elsewhere = minutes.status === "elsewhere" ? minutes.meeting : null;
   useEffect(() => {

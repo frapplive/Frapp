@@ -122,6 +122,13 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "council_review.own_council",
   "council_review.decided",
   "council_review.no_school_email",
+  // Matching a council's job (#8921) to a role deleted since the list loaded.
+  "council_officer.role",
+  // Asking to join a council (#8757): one that isn't at the caller's school,
+  // an ask another officer answered first, or an invite email that didn't send.
+  "join_request.council_not_found",
+  "join_request.gone",
+  "join_request.invite_not_sent",
   // Affiliations and PNM records (#5974): a link step the other side or a
   // race already took, a chapter whose school isn't confirmed, a council
   // with no recruitment, a season or record that isn't there (or isn't

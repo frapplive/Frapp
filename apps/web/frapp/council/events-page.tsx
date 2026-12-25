@@ -14,12 +14,12 @@ import {
   councilEventIsGone,
   useCouncilEvent,
   useCouncilEvents,
+  useCouncilCalendarAccess,
 } from "@repo/hooks/use-council-events";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { useNowDate } from "@repo/hooks/use-now";
 import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import {
-  canManageCouncilCalendar,
   hasCouncilCalendar,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
@@ -32,8 +32,10 @@ import {
 } from "@/lib/address/address";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack } from "../shell/place-address";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
+import { EmptyPlace } from "../ui/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -61,7 +63,7 @@ export function CouncilEventsPage() {
   const page = shellPage(PAGE_PATHS.councilCalendar);
   const { access } = useShellAccess();
   const allowed = hasCouncilCalendar(access);
-  const manage = canManageCouncilCalendar(access);
+  const { manage, names } = useCouncilCalendarAccess(access);
   const single = useWindowForm() !== "wide";
   const onClose = page.closes ? () => router.push(CHAT_PATH) : undefined;
   const eventId = params.get(PARAMS.event);
@@ -80,6 +82,7 @@ export function CouncilEventsPage() {
         key={eventId}
         eventId={eventId}
         manage={manage}
+        names={names}
         single={single}
         onClose={onClose}
       />
@@ -155,11 +158,12 @@ function CalendarPane({
       </Skeleton>
     );
   } else if (months.length === 0) {
-    body = (
-      <EmptyLine>
-        {view === "past" ? WORDS.nonePast : WORDS.noneUpcoming}
-      </EmptyLine>
-    );
+    body =
+      view === "past" ? (
+        <EmptyPlace place="archive" />
+      ) : (
+        <EmptyPlace place="councilEvents" onAdd={onNew} />
+      );
   } else {
     body = months.map((month) => (
       <section key={month.key} className="fr:flex fr:flex-col fr:gap-2">
@@ -215,7 +219,10 @@ function CalendarPane({
         }
         onClose={onClose}
       />
-      <PaneBody keep={`council-calendar:${view}`}>{body}</PaneBody>
+      <PaneBody keep={`council-calendar:${view}`}>
+        <ReadOnlyRow />
+        {body}
+      </PaneBody>
     </Pane>
   );
 }
@@ -224,11 +231,13 @@ function CalendarPane({
 function EventPlace({
   eventId,
   manage,
+  names,
   single,
   onClose,
 }: {
   eventId: string;
   manage: boolean;
+  names: boolean;
   single: boolean;
   onClose?: () => void;
 }) {
@@ -238,7 +247,7 @@ function EventPlace({
   const read = useCouncilEvent(eventId);
   const event = read.data;
   const editing = manage && params.get(PARAMS.edit) !== null;
-  const chapterId = manage && !editing ? params.get(PARAMS.chapter) : null;
+  const chapterId = names && !editing ? params.get(PARAMS.chapter) : null;
   const back = useRecordBack({
     to: title,
     onBack: () => closeAddress([PARAMS.event, PARAMS.chapter, PARAMS.edit]),
@@ -294,6 +303,7 @@ function EventPlace({
       <CouncilEventPane
         event={event}
         manage={manage}
+        names={names}
         openChapterId={chapter?.id ?? null}
         onOpenChapter={(id) =>
           chapter

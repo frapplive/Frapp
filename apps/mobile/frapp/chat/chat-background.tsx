@@ -28,7 +28,7 @@ import {
   type ConversationBackground,
 } from "@repo/chat-core/chat-backgrounds";
 import { useChapterLetters } from "@repo/hooks/conversation-background";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { useUi } from "../ui/provider";
 
 /**

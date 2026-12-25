@@ -9,7 +9,7 @@ import {
   type ContactEmailRow,
 } from "@repo/hooks/use-contact-email";
 import { failureLine } from "@repo/hooks/error-copy";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { EmailCodeSheet } from "../ui/email-code-sheet";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";

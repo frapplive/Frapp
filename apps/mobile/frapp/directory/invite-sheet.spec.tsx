@@ -16,6 +16,10 @@ const state = vi.hoisted(() => ({
   links: [] as Record<string, unknown>[],
   makeLink: vi.fn(),
   makeOwnLink: vi.fn(),
+  asks: {} as Record<string, unknown>,
+  invite: vi.fn(),
+  dismiss: vi.fn(),
+  retryAsks: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -71,6 +75,16 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
     isPending: false,
   }),
 }));
+// Who asked to join a council (#8757); its rules are its own spec's.
+vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-join-requests")>()),
+  useJoinRequests: () => state.asks,
+}));
+// Who asked to join a council (#8757); its rules are its own spec's.
+vi.mock("@repo/hooks/use-join-requests", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-join-requests")>()),
+  useJoinRequests: () => state.asks,
+}));
 
 import { Share } from "react-native";
 import * as Clipboard from "expo-clipboard";
@@ -82,7 +96,7 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -122,6 +136,17 @@ const field = () => fields()[0]!;
 beforeEach(() => {
   vi.clearAllMocks();
   state.links = [];
+  state.asks = {
+    rows: [],
+    loading: false,
+    failed: false,
+    error: null,
+    retry: state.retryAsks,
+    retrying: false,
+    inviting: () => false,
+    invite: state.invite,
+    dismiss: state.dismiss,
+  };
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -496,6 +521,43 @@ describe("who hasn't joined yet, on the phone", () => {
 
   it("says so when nobody is waiting", async () => {
     await draw(<InvitedList dir={dir([])} />);
-    expect(text()).toContain(WORDS.noInvites);
+    expect(text()).toContain(EMPTY_PLACES.invites.line);
+  });
+
+  it("lists who asked to join a council with nobody invited, to invite or dismiss (#8757)", async () => {
+    const sam = {
+      id: "ask-1",
+      name: "Sam Reyes",
+      school_email: "sam@northfield.edu",
+      asked_at: now.toISOString(),
+    };
+    state.asks = { ...state.asks, rows: [sam] };
+    await draw(<InvitedList dir={dir([])} />);
+    expect(text()).toContain("Asked to join");
+    expect(text()).toContain("sam@northfield.edu");
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
+    await press("Invite Sam Reyes");
+    expect(state.invite).toHaveBeenCalledWith(sam);
+    await press("Actions for Sam Reyes");
+    await press("Dismiss");
+    expect(state.dismiss).toHaveBeenCalledWith(sam);
+  });
+
+  it("says nobody is invited only once it knows nobody asked", async () => {
+    state.asks = { ...state.asks, loading: true };
+    await draw(<InvitedList dir={dir([])} />);
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
+    act(() => tree?.unmount());
+    state.asks = {
+      ...state.asks,
+      loading: false,
+      failed: true,
+      error: { statusCode: 503, message: "down" },
+    };
+    await draw(<InvitedList dir={dir([])} />);
+    expect(text()).toContain("Couldn't load who asked to join");
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
+    await press("Try again");
+    expect(state.retryAsks).toHaveBeenCalled();
   });
 });

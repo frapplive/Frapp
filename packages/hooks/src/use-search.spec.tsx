@@ -1,8 +1,11 @@
-import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient } from "@tanstack/react-query";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isSearchRunnable, useSearch } from "./use-search";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+
+const { captureUiEvent } = vi.hoisted(() => ({ captureUiEvent: vi.fn() }));
+vi.mock("@repo/observability/identified-posthog", () => ({ captureUiEvent }));
 
 const SEARCH_ENDPOINT = "/v1/search";
 
@@ -32,6 +35,7 @@ describe("useSearch", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
+    captureUiEvent.mockClear();
   });
 
   it("returns search payload when the API request succeeds", async () => {
@@ -59,6 +63,24 @@ describe("useSearch", () => {
       timedOut: false,
       timedOutSources: [],
     });
+  });
+
+  it("fails while offline rather than waiting unsaid, and asks again once back", async () => {
+    const mockClient = {
+      GET: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    };
+    onlineManager.setOnline(false);
+    try {
+      const { result } = renderHook(() => useSearch("alice"), {
+        wrapper: createWrapper(queryClient, mockClient),
+      });
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      mockClient.GET.mockResolvedValue({ data: {}, response: mockResponse() });
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("does not reuse cached results from a different chapter for the same query", async () => {
@@ -289,6 +311,10 @@ describe("useSearch", () => {
       expect(result.current.data?.timedOutSources).toEqual([
         "messages",
         "events",
+      ]);
+      // Recorded with what ran out of time, never what was searched (#8591).
+      expect(captureUiEvent.mock.calls).toEqual([
+        ["search-cut-short", { sources: "messages,events" }],
       ]);
     });
 

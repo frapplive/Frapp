@@ -3,6 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { ticketStates } from "@repo/ui/states/ticket";
+import { ChatCard } from "@repo/ui/web/chat-card";
+import { Ticket } from "@repo/ui/web/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -10,13 +13,7 @@ import { Chip, EventDot } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
@@ -46,7 +43,6 @@ import { errorToast, toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { CONTRAST_EXEMPT, CONTRAST_PAIRS, pairRatio } from "./contrast-pairs";
 import { LONG_META, LONG_NAME, PEOPLE, Sample, Samples } from "./gallery-kit";
-import { HouseSection } from "./gallery-house";
 
 /**
  * The gallery's sections: every component of the new web tree in every
@@ -255,7 +251,7 @@ function MessageCards() {
   return (
     <Samples>
       <Sample label="an event: its type's stripe">
-        <CardShell stripe="sky">
+        <ChatCard stripe="sky">
           <CardType>Event · Brotherhood</CardType>
           <CardTitle text="Power Point Night" />
           <CardLine>
@@ -264,20 +260,35 @@ function MessageCards() {
           <div className="fr:mt-2.5 fr:flex fr:justify-end">
             <CardLink href="#">Open event</CardLink>
           </div>
-        </CardShell>
+        </ChatCard>
       </Sample>
       <Sample label="a type with no colour, and no stripe at all">
-        <CardShell stripe="plain">
+        <ChatCard stripe="plain">
           <CardType>Event</CardType>
           <CardTitle text="Chapter meeting" />
-        </CardShell>
-        <CardShell>
+        </ChatCard>
+        <ChatCard>
           <CardType>Task · To do</CardType>
           <CardTitle text={`Wash the kitchen rags ${PARTY}`} />
           <CardLine>For you · Due Saturday · 5 points</CardLine>
-        </CardShell>
+        </ChatCard>
       </Sample>
     </Samples>
+  );
+}
+
+/** Every state its spec draws, two up where there is room. */
+function Tickets() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(ticketStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <Ticket {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1654,10 +1665,10 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
+  { name: "Ticket", body: <Tickets /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },
-  { name: "Chapter house", body: <HouseSection /> },
   { name: "Empty line, Error card and Skeleton", body: <States /> },
   { name: "Toast", body: <Toasts /> },
   { name: "Unsaved-changes guard", body: <UnsavedGuard /> },

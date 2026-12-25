@@ -21,7 +21,7 @@ import {
   failedSendNotice,
   type FailedSendToasts,
 } from "@repo/chat-core/failed-send-notice";
-import { slashCommandOf } from "@repo/chat-core/slash-step";
+import { slashBareStep, slashCommandOf } from "@repo/chat-core/slash-step";
 import {
   askMentionQuestion,
   COMPOSER_WORDS,
@@ -47,7 +47,7 @@ import { useRefreshTaskMentionsAfterSend } from "./task-mentions";
 export type ComposerEdit = {
   /** The message being changed. */
   of: string;
-  /** Its words as the edit opened, so an unchanged Save just closes. */
+  /** Its words as the edit opened. */
   opened: string;
   links: readonly RecordMentionPick[];
   people: readonly MentionPick[];
@@ -121,6 +121,8 @@ export function useComposerState({
   const editing = target?.kind === "edit" ? target : null;
   const [editHeld, setEdit] = useState<ComposerEdit | null>(null);
   const [editText, setEditText] = useState("");
+  /** What this edit has saved so far, when more was typed while it saved. */
+  const [editSaved, setEditSaved] = useState<string | null>(null);
   const rostered = roster.members.length > 0 || roster.roles.length > 0;
   if (!editing) {
     if (editHeld) setEdit(null);
@@ -138,6 +140,7 @@ export function useComposerState({
         origins,
       );
       setEditText(shown.text);
+      setEditSaved(null);
       setEdit({
         of: editing.messageId,
         opened: shown.text,
@@ -175,12 +178,14 @@ export function useComposerState({
     waitingKey.current = targetKey;
     failedSend.current?.waiting(targetKey);
   }, [targetKey]);
-  // The draft as it is now, for a late answer to read: the member may have
-  // written again while it was out.
+  // The draft and the edit as they are now, for a late answer to read: the
+  // member may have written again while it was out.
   const draftNow = useRef(draft);
+  const editNow = useRef(editText);
   useEffect(() => {
     draftNow.current = draft;
-  }, [draft]);
+    editNow.current = editText;
+  }, [draft, editText]);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -193,6 +198,8 @@ export function useComposerState({
     target,
     targetKey,
     edit,
+    /** What the message holds, so a Save that changes nothing just closes. */
+    editOpened: edit ? (editSaved ?? edit.opened) : null,
     text,
     held: heldLine?.of === heldFor ? heldLine.line : null,
     said,
@@ -209,6 +216,15 @@ export function useComposerState({
       setSaid(null);
       if (editing) setEditText(next);
       else onDraft(next);
+    },
+    /**
+     * An edit saved as `words`. Whether that was all of it: with more typed
+     * while it saved, the edit stays open for another Save (#8849).
+     */
+    editWent: (words: string) => {
+      if (editNow.current.trim() === words) return true;
+      setEditSaved(words);
+      return false;
     },
     /** Empties the draft as what it held goes, for {@link isEmptyNow} to read at once. */
     emptyDraft: () => {
@@ -251,6 +267,13 @@ export type ComposerFiles<Taken> = {
   drop?: (taken: Taken) => void;
   waitingNow: () => number;
 };
+
+/**
+ * What became of a message that left the box at once. One that couldn't be
+ * queued says what goes back with it: the reply it carried (#9020).
+ */
+export type ComposerSent =
+  { queued: true } | { queued: false; giveBack: () => void };
 
 /** A message on its way, for the app to send. */
 export type ComposerMessage = {
@@ -309,8 +332,12 @@ export function useComposerSend<Taken>(
     onStep?: (
       step: Extract<ComposerSendStep, { kind: "form" | "run" }>,
     ) => void;
-    /** `false` says it wasn't taken, and the box keeps everything. */
-    onSend: (message: ComposerMessage) => void | false;
+    /**
+     * `false` says it wasn't taken, and the box keeps everything. A promise
+     * has the box emptied here, and what it held put back if the message
+     * couldn't be queued; with neither, the app empties it.
+     */
+    onSend: (message: ComposerMessage) => void | false | Promise<ComposerSent>;
     onSaveEdit?: (
       messageId: string,
       text: string,
@@ -330,6 +357,30 @@ export function useComposerSend<Taken>(
   const { target, targetKey, text, hold, say, onDraft, refreshTaskMentions } =
     state;
   const { sendNowRef, failedSend, waitingKey } = state.refs;
+
+  /**
+   * Empties the box as what it held goes, keeping all of it to put back if
+   * it fails: the words, their picks (#6844) and the files. It goes back
+   * only into a box still on screen that nobody has written in or added to.
+   */
+  const takeOut = () => {
+    const held = picks.heldPicks();
+    const taken = files.take();
+    state.emptyDraft();
+    picks.clearPicks();
+    return {
+      untouched: () => state.isEmptyNow() && files.waitingNow() === 0,
+      putBack: () => {
+        files.putBack(taken);
+        onDraft(text);
+        picks.restorePicks(held);
+      },
+      drop: () => files.drop?.(taken),
+    };
+  };
+  // The newest message sent: an earlier one that fails after it stays gone,
+  // or sending it again would land it after the one that followed it.
+  const newestSend = useRef(0);
 
   /** One thing on its way that can fail and stay in the box. */
   const go = (
@@ -383,7 +434,7 @@ export function useComposerSend<Taken>(
     const step = composerSendStep({
       text,
       target,
-      editOpened: state.edit?.opened ?? null,
+      editOpened: state.editOpened,
       bodyFor: picks.bodyFor,
       files: files.count,
       names,
@@ -414,8 +465,8 @@ export function useComposerSend<Taken>(
           (stillWaits) => {
             refreshTaskMentions(step.body);
             // Only this edit closes, never a reply or another edit started
-            // while its save was on its way.
-            if (!stillWaits) return;
+            // while its save was on its way, nor words typed meanwhile.
+            if (!stillWaits || !state.editWent(step.words)) return;
             picks.clearPicks();
             onCancelTarget();
           },
@@ -486,7 +537,25 @@ export function useComposerSend<Taken>(
         hold(null);
         say(null);
         refreshTaskMentions(step.body);
-        picks.clearPicks();
+        const mine = ++newestSend.current;
+        if (!taken) {
+          picks.clearPicks();
+          return;
+        }
+        const box = takeOut();
+        void taken.then((sent) => {
+          if (
+            sent.queued ||
+            newestSend.current !== mine ||
+            !state.isShown() ||
+            !box.untouched()
+          ) {
+            box.drop();
+            return;
+          }
+          box.putBack();
+          sent.giveBack();
+        });
       }
     }
   };
@@ -498,33 +567,32 @@ export function useComposerSend<Taken>(
   const scheduleAt = (at: Date): Promise<void> => {
     if (!sendLater) return Promise.resolve();
     const of = targetKey;
-    const words = composerWords(text, Boolean(commands));
+    // Held or left out as Send holds or leaves it out (#8850).
+    const bare = slashBareStep(text);
+    const typed = commands && bare?.kind === "drop" ? "" : text.trim();
+    const words = composerWords(typed);
     const body = picks.bodyFor(words);
-    // What the box held, put back whole if it fails: the words, their picks
-    // (#6844) and the files.
-    const held = picks.heldPicks();
-    let taken: Taken | null = null;
-    const drop = () => {
-      if (taken !== null) files.drop?.(taken);
-    };
+    let box: ReturnType<typeof takeOut> | null = null;
     return scheduleFromComposer({
       sendLater,
       inFlight: scheduling,
       hold: state.setScheduleOut,
-      refusal: sendLaterRefusal({
-        text: text.trim(),
-        files: files.count,
-        uploading: files.uploading,
-        failedUpload: files.failedUpload,
-        command: Boolean(commands) && slashCommandOf(text) !== null,
-        // A question for Frapp is never posted (#4713); while it isn't
-        // known whether this member has Ask, it is held the same way.
-        asksFrapp:
-          ask !== null &&
-          ask.access !== "no" &&
-          askMentionQuestion(text.trim(), names) !== null,
-        offline: sendLater.offline,
-      }),
+      refusal:
+        (bare?.kind === "held" ? bare.line : null) ??
+        sendLaterRefusal({
+          text: typed,
+          files: files.count,
+          uploading: files.uploading,
+          failedUpload: files.failedUpload,
+          command: Boolean(commands) && slashCommandOf(text) !== null,
+          // A question for Frapp is never posted (#4713); while it isn't
+          // known whether this member has Ask, it is held the same way.
+          asksFrapp:
+            ask !== null &&
+            ask.access !== "no" &&
+            askMentionQuestion(text.trim(), names) !== null,
+          offline: sendLater.offline,
+        }),
       send: {
         text: body,
         attachments: files.ready,
@@ -538,24 +606,18 @@ export function useComposerSend<Taken>(
       // screen, and Send's hold here doesn't, so left in the box they could
       // go twice after a look elsewhere.
       clear: () => {
-        taken = files.take();
         hold(null);
         say(null);
         onGo?.();
-        state.emptyDraft();
-        picks.clearPicks();
+        box = takeOut();
       },
-      untouched: () => state.isEmptyNow() && files.waitingNow() === 0,
-      restore: () => {
-        if (taken !== null) files.putBack(taken);
-        onDraft(text);
-        picks.restorePicks(held);
-      },
-      discard: drop,
+      untouched: () => box?.untouched() ?? false,
+      restore: () => box?.putBack(),
+      discard: () => box?.drop(),
       shown: state.isShown,
       report: state.toasts.schedule,
       scheduled: () => {
-        drop();
+        box?.drop();
         refreshTaskMentions(body);
       },
       replyStaged: () => waitingKey.current === of,

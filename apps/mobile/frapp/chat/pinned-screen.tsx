@@ -31,13 +31,14 @@ import {
 } from "@repo/validation";
 import { withFailureMessage } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
@@ -114,7 +115,7 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
     body = (
       <View style={styles.list}>
         {shown.length === 0 && hidden === 0 ? (
-          <EmptyLine line={SIDE_PANE_WORDS.noPins} />
+          <EmptyPlace place="pinned" />
         ) : null}
         {shown.map((message) => (
           <PinnedMessage

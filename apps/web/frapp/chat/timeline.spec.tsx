@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,13 +16,19 @@ import {
 import type { BlockState, ThreadRow } from "@repo/chat-core/blocks";
 import { DELETED_MESSAGE_PLACEHOLDER } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
+import {
+  LIST_RESTS_AFTER_MS,
+  NEW_MESSAGES_DIVIDER_LABEL,
+  newMessagesPillLabel,
+  type NewMessagesMark,
+} from "@repo/hooks";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import {
   CHANNEL_VIEW_WORDS,
   JOIN_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
+import type { ConversationChecks } from "./conversation-checks";
 import type { RowKit } from "./message-row";
 import { scrollWithin } from "../ui/scroll-within";
 import { Timeline } from "./timeline";
@@ -114,9 +121,20 @@ const KIT: RowKit = {
   openThread: null,
   retry: vi.fn(),
   discard: vi.fn(),
+  replay: null,
   jumpTo: vi.fn(),
   act: null,
   memberCount: null,
+};
+
+/** What the conversation checks of its list (`conversation-checks.spec.tsx`). */
+const CHECKS: ConversationChecks = {
+  send: (going) => going(""),
+  letGo: vi.fn(),
+  changed: vi.fn(),
+  setList: vi.fn(),
+  moved: vi.fn(),
+  setTypists: vi.fn(),
 };
 
 /** Read up to 10:30; two messages from others since. */
@@ -144,6 +162,9 @@ function draw(
       isLoadingOlder={false}
       olderError={false}
       loadOlder={loadOlder}
+      follow={0}
+      endJump={vi.fn()}
+      checks={CHECKS}
       {...overrides}
       {...extra}
     />
@@ -330,6 +351,53 @@ describe("Timeline's older history (#7421)", () => {
       expect(loadOlder).not.toHaveBeenCalled();
       cleanup();
     }
+  });
+});
+
+describe("the floating day (#9021)", () => {
+  const box = (top: number, height: number) =>
+    ({ top, height, bottom: top + height }) as DOMRect;
+  /** The list, with its first message's day line scrolled off the top. */
+  function scrolledPastItsDay() {
+    draw([message("a", "10:00"), message("b", "11:00")], { mark: null });
+    const list = screen.getByRole("list").parentElement as HTMLElement;
+    vi.spyOn(list, "getBoundingClientRect").mockReturnValue(box(0, 400));
+    vi.spyOn(list, "clientHeight", "get").mockReturnValue(400);
+    vi.spyOn(list, "scrollHeight", "get").mockReturnValue(2000);
+    list.querySelectorAll<HTMLElement>("[data-row-index]").forEach((row, n) => {
+      row.getBoundingClientRect = () => box(n * 60 - 10, 60);
+    });
+    const line = list.querySelector<HTMLElement>("[data-day-line]")!;
+    line.getBoundingClientRect = () => box(-40, 30);
+    return (top: number, how?: "wheel") => {
+      if (how) fireEvent.wheel(list);
+      list.scrollTop = top;
+      fireEvent.scroll(list);
+      act(() => vi.advanceTimersByTime(20));
+    };
+  }
+  const day = () => document.querySelector('[data-slot="floating-day"]');
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("shows while the list moves, and goes once it is at rest", () => {
+    const scrollTo = scrolledPastItsDay();
+    scrollTo(700, "wheel");
+    expect(day()?.textContent).toBe(
+      dayDividerLabel(message("a", "10:00").created_at),
+    );
+    expect(day()?.getAttribute("data-shown")).toBe("true");
+    act(() => vi.advanceTimersByTime(LIST_RESTS_AFTER_MS));
+    expect(day()?.getAttribute("data-shown")).toBe("false");
+  });
+
+  it("stays away while the list moves by itself, as it does on opening", () => {
+    const scrollTo = scrolledPastItsDay();
+    scrollTo(700);
+    expect(day()?.getAttribute("data-shown")).toBe("false");
   });
 });
 
@@ -593,6 +661,9 @@ describe("reply quotes", () => {
         isLoadingOlder={false}
         olderError={false}
         loadOlder={vi.fn()}
+        follow={0}
+        endJump={vi.fn()}
+        checks={CHECKS}
       />
     );
   }
@@ -744,7 +815,7 @@ describe("what this member asked Frapp here (#7370)", () => {
   });
 });
 
-describe("an answer to what this member just asked stays in view (#8076)", () => {
+describe("what this member just sent or asked stays in view (#8076)", () => {
   // jsdom lays nothing out: the list is 400 tall and holds `height`, and
   // its scroll position clamps the way a browser's does.
   const spies: Array<{ mockRestore: () => void }> = [];
@@ -785,7 +856,10 @@ describe("an answer to what this member just asked stays in view (#8076)", () =>
   const scroller = () => screen.getByRole("list").parentElement as HTMLElement;
   const jumpPill = () =>
     screen.queryByRole("button", { name: /jump to latest/i });
-  const messages = [message("a", "10:00"), message("b", "10:10")];
+  let messages: ChatMessage[];
+  beforeEach(() => {
+    messages = [message("a", "10:00"), message("b", "10:10")];
+  });
 
   it("a turn just asked takes the timeline to the bottom and draws no Jump pill", () => {
     const { redraw } = draw(messages, { mark: null });
@@ -799,6 +873,134 @@ describe("an answer to what this member just asked stays in view (#8076)", () =>
     redraw({ rows: rows(messages) });
     expect(box.top).toBe(1600);
     expect(jumpPill()).toBeNull();
+  });
+
+  it("what this member sends takes them to it from wherever they had scrolled, and nothing else does", () => {
+    const { redraw } = draw(messages, { mark: null });
+    const scrollUp = () => {
+      box.top = 500;
+      fireEvent.scroll(scroller());
+    };
+    const own = { sender_id: VIEWER } as const;
+    scrollUp();
+    // From someone else, or from this member's phone.
+    messages.push(message("c", "10:20"), message("d", "10:21", own));
+    redraw({ rows: rows(messages) });
+    expect(box.top).toBe(500);
+    // One of theirs from before, still unsent, that the outbox put back.
+    messages.push(message("e", "10:22", { ...own, _status: "pending" }));
+    redraw({ rows: rows(messages) });
+    expect(box.top).toBe(500);
+    redraw({ rows: rows(messages), follow: 1 });
+    expect(box.top).toBe(1600);
+    // It lands, and grows the list under them.
+    box.height = 2100;
+    messages.push(message("f", "10:23", { ...own, _status: "pending" }));
+    redraw({ rows: rows(messages), follow: 1 });
+    expect(box.top).toBe(1700);
+    // The server has it: it isn't sent a second time.
+    scrollUp();
+    messages[5] = message("f", "10:23", own);
+    redraw({ rows: rows(messages), follow: 1 });
+    expect(box.top).toBe(500);
+  });
+
+  const unsent = () =>
+    message("mine", "11:40", { sender_id: VIEWER, _status: "pending" });
+  describe.each<[string, number, () => void]>([
+    ["sent a message", 1, () => void messages.push(unsent())],
+    ["asked Frapp", 0, () => void (askTurns.places = [turn("t1")])],
+  ])("once they %s", (_what, follow, sendOrAsk) => {
+    // All of these are unread, and so are older ones that aren't loaded yet.
+    const older = [message("a", "10:00"), message("b", "10:40")];
+    beforeEach(() => {
+      messages = [message("c", "11:00"), message("d", "11:30")];
+      vi.mocked(scrollWithin).mockClear();
+    });
+    const endJump = vi.fn();
+    const go = (redraw: ReturnType<typeof draw>["redraw"]) => {
+      endJump.mockClear();
+      sendOrAsk();
+      redraw({ rows: rows(messages), endJump, follow });
+      expect(endJump).toHaveBeenCalled();
+    };
+    const stayed = () => {
+      expect(rowUnderNewLine()).not.toBeNull();
+      expect(scrollWithin).not.toHaveBeenCalled();
+      expect(box.top).toBe(1600);
+    };
+
+    it("stay there when the count of what they hadn't read comes in after", () => {
+      const { redraw } = draw(messages, { mark: null, endJump });
+      go(redraw);
+      redraw({ rows: rows(messages), mark: MARK, follow });
+      stayed();
+    });
+
+    it.each([
+      ["the conversation opened on", false],
+      ["they pressed the pill for", true],
+    ])(
+      "stay there when the older messages land that the line %s is among",
+      (_why, pressed) => {
+        const reading = { hasOlder: true, olderMayHoldCursor: true, endJump };
+        const { redraw, loadOlder } = draw(messages, reading);
+        expect(loadOlder).toHaveBeenCalled();
+        if (pressed) {
+          fireEvent.click(
+            screen.getByRole("button", {
+              name: newMessagesPillLabel(MARK.count, "up"),
+            }),
+          );
+        }
+        go(redraw);
+        redraw({
+          rows: rows([...older, ...messages]),
+          hasOlder: false,
+          olderMayHoldCursor: false,
+          follow,
+        });
+        stayed();
+      },
+    );
+  });
+
+  it("stays at one sent before the first rows were here, and gives up a jump", () => {
+    const endJump = vi.fn();
+    draw([message("c", "11:00"), unsent()], { endJump, follow: 1 });
+    expect(rowUnderNewLine()).not.toBeNull();
+    expect(box.top).toBe(1600);
+    expect(endJump).toHaveBeenCalledOnce();
+  });
+
+  it("still opens on the New line, and keeps a jump, over one from before that is still unsent", () => {
+    const endJump = vi.fn();
+    const inHistory = { hasOlder: true, olderMayHoldCursor: true };
+    const newer = [message("c", "11:00"), message("d", "11:30")];
+    const opens: Array<(redraw: ReturnType<typeof draw>["redraw"]) => void> = [
+      // The count of what they hadn't read comes in after it.
+      (redraw) => redraw({ rows: rows([...newer, unsent()]), mark: MARK }),
+      // It was put back before the page the line is on.
+      (redraw) => {
+        redraw({ rows: rows([...newer, unsent()]), mark: MARK, ...inHistory });
+        redraw({
+          rows: rows([message("b", "10:20"), ...newer, unsent()]),
+          mark: MARK,
+        });
+      },
+    ];
+    for (const open of opens) {
+      const { redraw } = draw(newer, { mark: null, endJump });
+      redraw({ rows: rows([...newer, unsent()]) });
+      expect(scrollWithin).not.toHaveBeenCalled();
+      open(redraw);
+      expect(scrolledRows().map((row) => row.textContent)).toEqual([
+        expect.stringContaining("words of c"),
+      ]);
+      expect(endJump).not.toHaveBeenCalled();
+      vi.mocked(scrollWithin).mockClear();
+      cleanup();
+    }
   });
 
   it("keeps following the answer as it grows below, past the at-bottom margin at once", () => {

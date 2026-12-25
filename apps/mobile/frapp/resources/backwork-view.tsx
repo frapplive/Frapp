@@ -17,10 +17,11 @@ import {
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { FilterButton } from "../ui/filter-button";
@@ -28,7 +29,7 @@ import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import type { SymbolName } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useShareOneSheet } from "./share-one-sheet";
@@ -87,18 +88,8 @@ export function BackworkView({
       </Skeleton>
     );
   } else if (library.rows.length === 0) {
-    body = (
-      <View style={styles.empty}>
-        <Text accessibilityRole="header" style={styles.title}>
-          {BACKWORK_WORDS.noFiles}
-        </Text>
-        <Text style={styles.line}>
-          {viewer.uploads
-            ? BACKWORK_WORDS.noFilesUploader
-            : BACKWORK_WORDS.noFilesMember}
-        </Text>
-      </View>
-    );
+    // Uploading is on the web alone, so nothing is offered here.
+    body = <EmptyPlace place="backwork" />;
   } else {
     body = (
       <>
@@ -171,11 +162,11 @@ function BackworkList({
   const lines = useMemo(() => results.map(backworkRowLines), [results]);
   if (results.length === 0) {
     return (
-      <EmptyLine
+      <NothingFound
+        query={query}
         line={BACKWORK_WORDS.noMatch}
-        action={
-          <LinkButton label={BACKWORK_WORDS.clearAll} onPress={onClear} />
-        }
+        label={BACKWORK_WORDS.clearAll}
+        onClear={onClear}
       />
     );
   }
@@ -351,13 +342,6 @@ const styles = StyleSheet.create({
   },
   fill: { flex: 1 },
   section: { gap: space[1] },
-  empty: {
-    alignItems: "center",
-    gap: space[1.5],
-    paddingTop: space[16],
-    paddingHorizontal: size.screenInset,
-  },
-  title: { ...text("heading"), color: color.text, textAlign: "center" },
   line: { ...text("label"), color: color.textMuted },
   lines: { gap: space[3], paddingBottom: space[4] },
   detail: { flexDirection: "row", alignItems: "baseline", gap: space[5] },

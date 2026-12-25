@@ -1,0 +1,47 @@
+/* The name goes in here, under Frapp's ping asking for it. */
+
+.form {
+  display: flex;
+  gap: 8px;
+  margin: 16px var(--card-pad) 0;
+  padding: 5px 5px 5px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 99px;
+}
+.form:focus-within {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.3);
+}
+.form input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: #fff;
+  font-size: 17px;
+  line-height: 44px;
+}
+.form input::placeholder {
+  color: rgba(255, 255, 255, 0.76);
+}
+
+@media (max-width: 899px) {
+  .form {
+    margin-top: 12px;
+    padding-left: 16px;
+  }
+}
+/* Room for all of "Your chapter's name" on the narrowest phones. */
+@media (max-width: 359px) {
+  .form {
+    gap: 6px;
+    padding-left: 13px;
+  }
+  .form input {
+    font-size: 16px;
+  }
+  .form button {
+    padding: 0 13px;
+  }
+}

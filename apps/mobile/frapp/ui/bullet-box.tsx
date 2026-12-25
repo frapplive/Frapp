@@ -6,7 +6,14 @@ import {
   bulletSplit,
   bulletTextOf,
 } from "@repo/validation";
-import { color, radius, size, space, text, useEntryPad } from "../theme";
+import {
+  color,
+  radius,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "@repo/theme/phone";
 import { useAccent } from "./provider";
 
 type Caret = { start: number; end: number };

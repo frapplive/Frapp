@@ -12,7 +12,7 @@ import {
   COUNCIL_REFERENCE_MAX,
 } from "@repo/validation";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import {
   actionFailure,
@@ -26,7 +26,7 @@ import { toast } from "../ui/toast";
 
 /**
  * Where the Frapp team's check of this council stands (#8756), at the top
- * of its Chat and its Chapters: the phone's form of web's bar over every
+ * of its Chat, its Chapters and its setup page: the phone's form of web's bar over every
  * page (`apps/web/frapp/council/council-notice-bar.tsx`), in the same words
  * by the same rule (`councilNoticeView`). It sits in the page rather than
  * floating, so it never covers a title. Draws nothing in a chapter.

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
 import { rushClosedStrip } from "@repo/hooks/rush-close";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { StatusSymbol } from "../ui/status-symbol";
 
 /**

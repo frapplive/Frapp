@@ -35,7 +35,7 @@ export type StagedPhoto = StagedUpload & PhotoPreview;
  * - Signing out, changing account and changing chapter drop everything and
  *   stop its uploads (`dropAllStagedPhotos`, from `FrappProvider`, beside the
  *   kept form drafts): the API refuses a link asked for under another
- *   sign-in or chapter. A file already on its way finishes and lands nowhere.
+ *   sign-in or chapter. A file already on its way stops there.
  * - Three go up at once: enough to fill LTE, few enough to finish in order.
  */
 export const stagedPhotos = stagedUploads<PhotoPreview>({ atOnce: 3 });

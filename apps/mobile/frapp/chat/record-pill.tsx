@@ -7,7 +7,7 @@ import {
   type LinkedMentionKind,
 } from "@repo/hooks";
 import { recordMentionToken } from "@repo/validation";
-import { color, font } from "../theme";
+import { color, font } from "@repo/theme/phone";
 import { OnAccentContext } from "./on-accent";
 import { openBodyLink } from "./open-link";
 

@@ -2,6 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { FrappLink, SuggestionCard } from '@repo/validation';
 import type { PlanCancellation } from '#domain/repositories/plan-cancellation.repository.interface';
 import type {
+  ChapterReferral,
+  PlanCredit,
+} from '#domain/repositories/plan-credit.repository.interface';
+import type {
   ActivityCardReads,
   ActivityItemRead,
   ActivityItemSnooze,
@@ -35,7 +39,9 @@ import type {
   ChapterActivationMilestone,
   ChapterAiSettings,
   ChapterAuditLog,
+  ChapterCouncilEmailOffRow,
   ChapterCouncilEvent,
+  ChapterCouncilMatches,
   ChapterCouncilRoleRow,
   ChapterCustomField,
   ChapterDirectoryEntry,
@@ -89,6 +95,7 @@ import type {
   ContactEmails,
   CorpusCandidate,
   CorpusSource,
+  CouncilChapterInviteRow,
   CouncilChapterRow,
   CouncilCheckInResult,
   CouncilEvent,
@@ -97,6 +104,9 @@ import type {
   CouncilEventCount,
   CouncilEventGoing,
   CouncilEventPerson,
+  CouncilInvitePick,
+  CouncilJobRole,
+  CouncilOfficerRow,
   CouncilPnmAccessLogRow,
   CouncilRecruitmentSeason,
   CouncilReview,
@@ -119,10 +129,14 @@ import type {
   GifFavorite,
   GoogleCalendarConnection,
   GoogleCalendarOAuthState,
+  ImportantMessageRow,
   InterestFormSubmission,
   InterestFormVerification,
   Invite,
   InviteShare,
+  JoinRequest,
+  LakeChapterWeek,
+  LakeState,
   Meeting,
   MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
@@ -148,6 +162,7 @@ import type {
   Notification,
   NotificationPreference,
   OpenCouncilReviewResult,
+  OpenJoinRequest,
   OpenTask,
   PhotoAlbum,
   PhotoAlbumPhoto,
@@ -173,6 +188,7 @@ import type {
   ScheduledNotificationDispatch,
   School,
   SchoolChapter,
+  SchoolCouncil,
   SchoolEmailDomain,
   SchoolEmailVerification,
   SchoolMember,
@@ -282,6 +298,16 @@ export type BillingReminderRow = {
   claimed_at: string;
 };
 
+/** `20261224071727` (#8877): who brought whom in. */
+export type ChapterReferralRow = ChapterReferral & {
+  from_chapter_id: string;
+};
+
+export type PlanCreditRow = PlanCredit & {
+  claimed_at: string | null;
+  told_at: string | null;
+};
+
 /** What an officer said on the cancel screen. */
 export type PlanCancellationRow = PlanCancellation & {
   created_at: string;
@@ -320,6 +346,7 @@ export interface Database {
       chapter_activation_milestones: TableDefinition<ChapterActivationMilestone>;
       chapter_ai_settings: TableDefinition<ChapterAiSettings>;
       chapter_audit_log: TableDefinition<ChapterAuditLog>;
+      chapter_council_email_off: TableDefinition<ChapterCouncilEmailOffRow>;
       chapter_council_roles: TableDefinition<ChapterCouncilRoleRow>;
       chapter_custom_fields: TableDefinition<ChapterCustomField>;
       chapter_directory: TableDefinition<ChapterDirectoryEntry>;
@@ -337,6 +364,8 @@ export interface Database {
       chapter_interest_forms: TableDefinition<ChapterInterestForm>;
       chapter_pledge_classes: TableDefinition<PledgeClass>;
       chapter_points_config: TableDefinition<ChapterPointsConfig>;
+      /** `20261224071727` (#8877): which chapter brought which in. */
+      chapter_referrals: TableDefinition<ChapterReferralRow>;
       chapter_release_rings: TableDefinition<ChapterReleaseRing>;
       chapter_service_config: TableDefinition<ChapterServiceConfig>;
       chapter_workflows: TableDefinition<ChapterWorkflow>;
@@ -364,11 +393,13 @@ export interface Database {
       chat_thread_follows: TableDefinition<ChatThreadFollow>;
       contact_email_codes: TableDefinition<ContactEmailCode>;
       corpus_sources: TableDefinition<CorpusSource>;
+      council_chapter_invites: TableDefinition<CouncilChapterInviteRow>;
       council_chapters: TableDefinition<CouncilChapterRow>;
       council_event_chapters: TableDefinition<CouncilEventChapterRow>;
       council_event_check_ins: TableDefinition<CouncilEventCheckInRow>;
       council_event_going: TableDefinition<CouncilEventGoing>;
       council_events: TableDefinition<CouncilEvent>;
+      council_invite_picks: TableDefinition<CouncilInvitePick>;
       council_pnm_access_log: TableDefinition<CouncilPnmAccessLogRow>;
       council_recruitment_seasons: TableDefinition<CouncilRecruitmentSeason>;
       council_reviews: TableDefinition<CouncilReview>;
@@ -391,6 +422,7 @@ export interface Database {
       interest_form_verifications: TableDefinition<InterestFormVerification>;
       invite_shares: TableDefinition<InviteShare>;
       invites: TableDefinition<Invite>;
+      join_requests: TableDefinition<JoinRequest>;
       meeting_action_item_messages: TableDefinition<MeetingActionItemMessageLink>;
       meeting_action_item_tasks: TableDefinition<MeetingActionItemTaskLink>;
       meeting_date_reminders: TableDefinition<MeetingDateReminder>;
@@ -418,6 +450,8 @@ export interface Database {
       photo_albums: TableDefinition<PhotoAlbum>;
       /** `20261224035629` (#8877): what officers said when canceling. */
       plan_cancellations: TableDefinition<PlanCancellationRow>;
+      /** `20261224071727` (#8877): free months given, and why. */
+      plan_credits: TableDefinition<PlanCreditRow>;
       pnm_council_registrations: TableDefinition<PnmCouncilRegistration>;
       pnm_duplicate_dismissals: TableDefinition<PnmDuplicateDismissal>;
       pnm_interests: TableDefinition<PnmInterest>;
@@ -486,6 +520,14 @@ export interface Database {
     };
     Functions: {
       /**
+       * `20261224180051` (#9071). A founder's own council invites, as links
+       * that wait on the new chapter's answer.
+       */
+      accept_council_chapter_invites: {
+        Args: { p_chapter_id: string; p_email: string };
+        Returns: CouncilChapterRow[];
+      };
+      /**
        * `20261128174419` (#6061 step 2). Activity's poll, sign-up and form
        * cards, the caller's votes and answers on them and every claim on the
        * sign-ups, in one round trip; service role only.
@@ -502,8 +544,8 @@ export interface Database {
       };
       /**
        * `20261129193915` (#6061 step 2). Activity's event lists (invited,
-       * made, ended), the Alumni role and the caller's attendance on them, in
-       * one round trip; service role only.
+       * made, ended) and the caller's attendance on them, in one round trip;
+       * service role only.
        */
       activity_event_reads: {
         Args: {
@@ -662,6 +704,11 @@ export interface Database {
         };
         Returns: ServiceEntry[];
       };
+      /** `20261224123530` (#8757) — true when the ask is new. */
+      ask_to_join: {
+        Args: { p_chapter_id: string; p_user_id: string };
+        Returns: boolean;
+      };
       /** `20261110170000` (#3939) — `p_assignments` is `jsonb`; `returns setof members`. */
       assign_member_pledge_classes: {
         Args: { p_chapter_id: string; p_assignments: PledgeClassAssignment[] };
@@ -773,6 +820,25 @@ export interface Database {
           p_since?: string | null;
         };
         Returns: ChapterCouncilEvent[];
+      };
+      /** `20261224093712` (#8921). A chapter's answers to each job, and its roles. */
+      chapter_council_matches: {
+        Args: { p_chapter_id: string; p_labels: string[] };
+        Returns: ChapterCouncilMatches;
+      };
+      /** `20261224180051` (#8873). Whether anybody ever got into the chapter. */
+      chapter_was_used: {
+        Args: { p_chapter_id: string };
+        Returns: boolean;
+      };
+      /**
+       * `20261224075748` (#8969). What each chapter's people did, week by
+       * week from the Monday of `p_from`, without `p_team`'s accounts.
+       * Service role only.
+       */
+      chapter_weeks: {
+        Args: { p_from: string; p_team: string[] };
+        Returns: LakeChapterWeek[];
       };
       /**
        * `20261220233710` (#8451). Strips `user:<p_user_id>` from every channel's
@@ -886,6 +952,11 @@ export interface Database {
       claim_corpus_sources: {
         Args: { p_fingerprint: string; p_now: string; p_limit: number };
         Returns: CorpusSource[];
+      };
+      /** `20261224180051` (#9071). Chapter invites whose email is due, each claimed for one try. */
+      claim_council_chapter_invites: {
+        Args: { p_limit: number; p_invite_id?: string };
+        Returns: CouncilChapterInviteRow[];
       };
       /** `20261224062312` (#8916). Link notices that are due, each claimed for one try. */
       claim_council_link_notices: {
@@ -1102,6 +1173,11 @@ export interface Database {
         Args: { p_council_id: string };
         Returns: Json;
       };
+      /** `20261224093712` (#8921). Which of these chapters' roles do each job. */
+      council_job_roles: {
+        Args: { p_chapter_ids: string[]; p_labels: string[] };
+        Returns: CouncilJobRole[];
+      };
       council_master_list: {
         Args: {
           p_council_id: string;
@@ -1109,6 +1185,16 @@ export interface Database {
           p_actor_user_id: string;
         };
         Returns: Json;
+      };
+      /** `20261224093712` (#8921). Whether someone does one of these jobs. */
+      council_officer_self: {
+        Args: { p_chapter_id: string; p_user_id: string; p_labels: string[] };
+        Returns: { officer: boolean; email_shared: boolean }[];
+      };
+      /** `20261224093712` (#8921). Who does each job in an approved council's chapters. */
+      council_officers: {
+        Args: { p_council_id: string; p_labels: string[] };
+        Returns: CouncilOfficerRow[];
       };
       council_review_facts: {
         Args: { p_council_id: string };
@@ -1559,6 +1645,28 @@ export interface Database {
         };
         Returns: ChannelReadReceipt[];
       };
+      /**
+       * `20261224123531` (#8757). Makes the user a member of the school by an
+       * address already proved. Answers `{ ok, reason, member_id }`. Service
+       * role only.
+       */
+      hold_school_address: {
+        Args: {
+          p_user_id: string;
+          p_school_id: string;
+          p_email: string;
+          p_via: SchoolMember['verified_via'];
+        };
+        Returns: Json;
+      };
+      /**
+       * `20261224075748` (#8969). How each chapter stands tonight, without
+       * `p_team`'s accounts, and every deleted account. Service role only.
+       */
+      lake_state: {
+        Args: { p_team: string[] };
+        Returns: LakeState;
+      };
       leave_group_dm: {
         Args: {
           p_channel_id: string;
@@ -1661,6 +1769,20 @@ export interface Database {
         Returns: string[];
       };
       /**
+       * `20261224093712` (#8921). Matches a council's job to the chapter's roles, or
+       * says it has none; neither clears the answer.
+       */
+      match_chapter_council_role: {
+        Args: {
+          p_chapter_id: string;
+          p_label: string;
+          p_role_ids: string[];
+          p_none: boolean;
+          p_set_by: string;
+        };
+        Returns: undefined;
+      };
+      /**
        * `20261112165050` (#720) — retrieval candidates for one chapter, for a
        * member of it only.
        */
@@ -1730,6 +1852,11 @@ export interface Database {
         Args: { p_link_hash: string; p_actor: string };
         Returns: OpenCouncilReviewResult;
       };
+      /** `20261224123530` (#8757) — `returns jsonb`. */
+      open_join_requests: {
+        Args: { p_chapter_id: string };
+        Returns: OpenJoinRequest[];
+      };
       /** `20261223155246`: see `cast_rush_bid_vote`. */
       open_rush_bid_vote_name: {
         Args: { p_chapter_id: string; p_name_id: string };
@@ -1798,9 +1925,12 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261222165646`. What `read_chapter_people` answers, plus the channel,
-       * its newest `p_limit` messages, the reactions, files and link images on
-       * them, and the messages its photo background rests on. Null for a caller who is no member of the chapter; only
+       * `20261222165646`, the strip's rows since `20261225030919` (#8804). What
+       * `read_chapter_people` answers, plus the channel, its newest `p_limit`
+       * messages, the reactions, files and link images on them, the messages
+       * its photo background rests on, and the newest `p_important_limit`
+       * flagged Important since `p_important_since` with which of them the
+       * caller has seen. Null for a caller who is no member of the chapter; only
        * `user_id` and a null `channel` for a channel that isn't the chapter's.
        * Rows only: the service decides who may see the channel.
        */
@@ -1810,6 +1940,8 @@ export interface Database {
           p_chapter_id: string;
           p_channel_id: string;
           p_limit: number;
+          p_important_since: string;
+          p_important_limit: number;
         };
         Returns:
           | ({
@@ -1817,6 +1949,8 @@ export interface Database {
               channel: ChatChannel;
               messages: ChatMessage[];
               background_lines: ChatMessage[];
+              important: ImportantMessageRow[];
+              important_seen: { message_id: string }[];
               blocked_user_ids: string[];
               actions: ChatMessageAction[];
               attachments: (ChatMessageAttachment & {
@@ -1957,6 +2091,11 @@ export interface Database {
           minutes: MeetingSummary[];
           events: Event[];
         } | null;
+      };
+      /** `20261224071727` (#8877). */
+      record_chapter_referral: {
+        Args: { p_new_chapter: string; p_slug: string };
+        Returns: boolean;
       };
       /**
        * `20261205014255` (#6611). Records a member's use of an app today, or
@@ -2290,6 +2429,11 @@ export interface Database {
         };
         Returns: string[];
       };
+      /** `20261224123530` (#8757) — `returns jsonb`. */
+      school_councils: {
+        Args: { p_school_id: string; p_user_id: string };
+        Returns: SchoolCouncil[];
+      };
       /**
        * `20261224030340` (#8915). The schools an address proves: its closest
        * verified domain, several when they share it; suspended schools
@@ -2297,6 +2441,14 @@ export interface Database {
        */
       school_ids_for_email: {
         Args: { p_email: string };
+        Returns: string[];
+      };
+      /**
+       * `20261224030340` (#8915). The schools an email domain proves; none for
+       * a graduate's host. Suspended schools included. Service role only.
+       */
+      schools_for_email_domain: {
+        Args: { p_domain: string };
         Returns: string[];
       };
       /**
@@ -2356,6 +2508,29 @@ export interface Database {
           p_limit: number;
         };
         Returns: ChatMessage[];
+      };
+      /**
+       * `20261225015515` (#9019). Event search: a word of the name starts with
+       * each word typed, or the full-text query matches the name or
+       * description. Name matches first, then soonest ahead. One chapter only;
+       * at most 50 rows, the caller decides which of them may be seen.
+       */
+      search_events: {
+        Args: {
+          p_chapter_id: string;
+          p_query: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Event[];
+      };
+      /**
+       * `20261225015515` (#9019). Member search by display name, matched as
+       * `search_events` matches a name. One chapter only; at most 50 rows.
+       */
+      search_members: {
+        Args: { p_chapter_id: string; p_query: string; p_limit?: number };
+        Returns: Member[];
       };
       /**
        * `20261124182353` (#5929). Schools by name, short name or alias for
@@ -2593,6 +2768,15 @@ export interface Database {
           p_audio_seconds?: number;
         };
         Returns: string;
+      };
+      settle_chapter_referrals: {
+        Args: {
+          p_members: number;
+          p_weeks: number;
+          p_months: number;
+          p_yearly: number;
+        };
+        Returns: number;
       };
       /** `20261223155246`: see `cast_rush_bid_vote`. Null settles every chapter's. */
       settle_due_rush_bid_votes: {

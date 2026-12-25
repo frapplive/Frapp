@@ -1,5 +1,10 @@
 import { SETTINGS_PAGES } from "@repo/hooks/settings-pages";
-import { WEB_ADDRESS_PARAMS, webAddressRow } from "@repo/validation";
+import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  SPACE_LINK_PARAM,
+  webAddressRow,
+} from "@repo/validation";
+import { PLACE_PATHS } from "./pages";
 
 /**
  * The code's own words in the new tree's addresses: every route folder
@@ -50,6 +55,15 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Where `?new=` is a form that is open for as long as the address has it, not a
+ * mark the page takes off: closing it is going back to the page under it.
+ */
+const FORMS_IN_ADDRESS: readonly string[] = [
+  PLACE_PATHS.messages,
+  PLACE_PATHS.calendar,
+];
+
+/**
  * The name a move's span carries for the page at an address (#7604): the
  * route's template and the parameters that open something on it, never a
  * value from the address. `/meetings/8c1e…?tab=notes` is
@@ -58,23 +72,36 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
  * code's, never a member's.
  *
  * `of` is what the marker re-arms on: the address as it is, so another
- * channel in the same place is another move. It is never sent.
+ * channel in the same place is another move. `unmarked` is it without the
+ * marks a page takes off once it has acted on them (`ONE_SHOT_ADDRESS_PARAMS`),
+ * so that is none. One the name has stays: its screen is another without it.
+ * Neither is ever sent.
  */
 export function moveScreenFor(
   pathname: string,
   search: string,
-): { screen: string; of: string } {
+): { screen: string; of: string; unmarked: string } {
   const params = new URLSearchParams(search);
   const row = webAddressRow(pathname);
   const path = row ? row.path : templateOf(pathname);
   // A jump to a message, and the one-shot handshakes, move nothing.
   const opens = (row?.params ?? []).filter(
-    (key) => key !== WEB_ADDRESS_PARAMS.chat.message && params.has(key),
+    (key) => key !== ONE_SHOT_ADDRESS_PARAMS.message && params.has(key),
   );
   const parts = [...segmentsOf(path), ...opens].filter(Boolean);
+  const unmarked = new URLSearchParams(params);
+  // The gate's own, before any page is drawn (`use-space-from-link.ts`).
+  unmarked.delete(SPACE_LINK_PARAM);
+  for (const mark of Object.values(ONE_SHOT_ADDRESS_PARAMS)) {
+    const holds =
+      opens.includes(mark) ||
+      (mark === ONE_SHOT_ADDRESS_PARAMS.new && FORMS_IN_ADDRESS.includes(path));
+    if (!holds) unmarked.delete(mark);
+  }
   return {
     screen: parts.length ? parts.join("/") : "home",
     of: `${pathname}?${params.toString()}`,
+    unmarked: `${pathname}?${unmarked.toString()}`,
   };
 }
 

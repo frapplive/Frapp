@@ -13,7 +13,8 @@ import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
+import { tellOpenedAgain } from "../ui/opened-again";
 
 /**
  * An event's screen on the phone (#7005), web's `EventPage`
@@ -100,10 +101,15 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("expo-router", () => ({
-  useFocusEffect: () => undefined,
-  useRouter: () => ({ back: vi.fn(), push: state.push }),
-}));
+vi.mock("expo-router", async () => {
+  const { useEffect } = await import("react");
+  return {
+    // In front for as long as it is drawn.
+    useFocusEffect: (effect: () => undefined | (() => void)) =>
+      useEffect(effect, [effect]),
+    useRouter: () => ({ back: vi.fn(), push: state.push }),
+  };
+});
 // Marking is `take-attendance.spec.tsx`'s; here it only stands in People.
 vi.mock("./take-attendance", async () => {
   const { Text } = await import("react-native");
@@ -1569,6 +1575,18 @@ describe("an event's screen on the phone", () => {
       lines.indexOf(MINUTES_PAGE_COPY.people.came),
     );
     expect(lines).toContain("Name b");
+  });
+
+  it("goes back to its first tab when a notice opens it where it is", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    await draw();
+    await pickTab("Tasks");
+    expect(screenText(tree!)).toContain("Book the hall");
+    act(() => tellOpenedAgain());
+    const text = screenText(tree!);
+    expect(text).not.toContain("Book the hall");
+    expect(text).toContain("Formal moves to Saturday, February 20.");
   });
 
   it("shows nothing about tasks until their marks are read (3B3)", async () => {

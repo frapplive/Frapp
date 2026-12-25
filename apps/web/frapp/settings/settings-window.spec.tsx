@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   prefetch: vi.fn(),
   warm: vi.fn(),
+  scrollWithin: vi.fn(),
   ring: undefined as string | undefined,
   chatOnly: false,
 }));
@@ -81,9 +82,26 @@ vi.mock("./meetings-page", () => ({
 vi.mock("./points-page", () => ({
   PointsPage: () => <p>points page</p>,
 }));
-vi.mock("./recruitment-page", () => ({
-  RecruitmentPage: () => <p>recruitment page</p>,
-}));
+// Its rows are drawn at once, as they are when the page's reads are cached.
+vi.mock("./recruitment-page", async () => {
+  const { useState } = await import("react");
+  const { ScrollToSetting } = await import("./scroll-to-setting");
+  function RecruitmentPage() {
+    const [inner, setInner] = useState(false);
+    if (inner) return <p>recruitment inner page</p>;
+    return (
+      <>
+        <button type="button" onClick={() => setInner(true)}>
+          recruitment page
+        </button>
+        <div data-setting="card-channel" />
+        <ScrollToSetting />
+      </>
+    );
+  }
+  return { RecruitmentPage };
+});
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: state.scrollWithin }));
 vi.mock("./chapter-intelligence-page", () => ({
   ChapterIntelligencePage: () => <p>chapter intelligence page</p>,
 }));
@@ -232,11 +250,11 @@ describe("the Settings window", () => {
     expect(screen.getByText("chat page: blocked")).toBeInTheDocument();
   });
 
-  it("gives a council its profile, Roles and Logs under Chapter (#7695)", () => {
+  it("gives a council its profile, billing, Roles and Logs under Chapter (#7695)", () => {
     state.permissions = ["*"];
     state.council = true;
     render(<SettingsWindow area="personal" />);
-    // The User pages, then the council's three: what its routes serve.
+    // The User pages, then the council's own: what its routes serve.
     expect(
       list()
         .getAllByRole("button")
@@ -250,6 +268,7 @@ describe("the Settings window", () => {
       "Account",
       "Signed-in devices",
       "Council profile",
+      "Plan and billing",
       "Roles and permissions",
       "Logs",
     ]);
@@ -584,6 +603,74 @@ describe("the Settings window", () => {
     await userEvent.click(list().getByRole("button", { name: "Logs" }));
     rerender(<SettingsWindow area="personal" slug="chat" />);
     expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it("opens each view of a page at its top, and goes back to where the one under it was (#8955)", async () => {
+    state.permissions = ["*"];
+    const path = "/settings/chapter/recruitment";
+    window.history.replaceState(null, "", path);
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    const { rerender } = render(
+      <SettingsWindow area="chapter" slug="recruitment" />,
+    );
+    const column = screen
+      .getByRole("heading", { level: 1 })
+      .closest("section")!;
+    const moveTo = (search: string) => {
+      window.history.replaceState(null, "", `${path}${search}`);
+      rerender(<SettingsWindow area="chapter" slug="recruitment" />);
+      return scrollTo.mock.lastCall?.[0];
+    };
+    const scroll = (top: number) => {
+      column.scrollTop = top;
+      fireEvent.scroll(column);
+    };
+    scroll(250);
+    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 0 });
+    scroll(90);
+    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
+    scroll(40);
+    expect(moveTo("?view=tier&item=t-1")).toEqual({ top: 90 });
+    expect(moveTo("")).toEqual({ top: 250 });
+    // Opened again, it is a new visit.
+    expect(moveTo("?view=role&item=r-1")).toEqual({ top: 0 });
+  });
+
+  it("stays at the row a notice named, over the window's own return to the top (#8526)", () => {
+    state.permissions = ["*"];
+    window.history.replaceState(
+      null,
+      "",
+      "/settings/chapter/recruitment?setting=card-channel",
+    );
+    const moves: string[] = [];
+    Element.prototype.scrollTo = vi.fn(() => void moves.push("top"));
+    state.scrollWithin.mockImplementation(() => void moves.push("row"));
+    render(<SettingsWindow area="chapter" slug="recruitment" />);
+    expect(moves.at(-1)).toBe("row");
+    expect(window.location.search).toBe("");
+  });
+
+  it("opens the page over a tool and a search left open when a notice names its row (#8526)", async () => {
+    state.permissions = ["*"];
+    const path = "/settings/chapter/recruitment";
+    window.history.replaceState(null, "", path);
+    const { rerender } = render(
+      <SettingsWindow area="chapter" slug="recruitment" />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "recruitment page" }),
+    );
+    await userEvent.type(
+      screen.getByPlaceholderText("Search settings"),
+      "logs",
+    );
+    state.scrollWithin.mockReset();
+    window.history.replaceState(null, "", `${path}?setting=card-channel`);
+    rerender(<SettingsWindow area="chapter" slug="recruitment" />);
+    expect(screen.getByText("recruitment page")).toBeInTheDocument();
+    expect(state.scrollWithin).toHaveBeenCalledTimes(1);
   });
 
   it("names the tab for the page the address shows", async () => {

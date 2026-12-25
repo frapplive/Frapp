@@ -1,13 +1,6 @@
 import * as Sentry from "@sentry/react-native";
 import { onlineManager } from "@tanstack/react-query";
-import { NavigationContext } from "expo-router/react-navigation";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useSyncExternalStore,
-} from "react";
+import { useEffect, useLayoutEffect } from "react";
 import {
   MOVE_SPAN_OP,
   createContentGate,
@@ -17,6 +10,7 @@ import {
   type MoveRecord,
   type StallRecord,
 } from "@repo/observability";
+import { useInFront } from "./in-front";
 
 /**
  * Click to content on the phone (#7604, `spec/behavior/observability.md`
@@ -64,10 +58,8 @@ function send(move: MoveRecord): void {
 /** The one timer the new phone look runs. */
 export const phoneMoveTimer = createMoveTimer({ now, onMove: send });
 
-/** The next frame, or the next turn where there are no frames (tests). */
-export function nextFrame(run: () => void): void {
-  if (typeof requestAnimationFrame === "undefined") setTimeout(run, 0);
-  else requestAnimationFrame(() => run());
+function nextFrame(run: () => void): void {
+  requestAnimationFrame(() => run());
 }
 
 /** A stalled screen, told to Sentry (#8053). */
@@ -116,11 +108,17 @@ export function contentUncovered(): void {
  * The route's marker, mounted once over every new-look screen
  * (`shell/move-timer.tsx`): `screen` is a route name (`moveScreenFor`),
  * `of` what re-arms it (the route with its parameters), never sent.
+ * `unmarked` is `of` without the marks a screen takes off its own route, which
+ * re-arm nothing as they go.
  */
-export function useContentReady(screen: string, of: string): void {
+export function useContentReady(
+  screen: string,
+  of: string,
+  unmarked = of,
+): void {
   useEffect(() => {
-    gate.arm(screen, of);
-  }, [screen, of]);
+    gate.arm(screen, of, unmarked);
+  }, [screen, of, unmarked]);
 }
 
 /**
@@ -129,29 +127,7 @@ export function useContentReady(screen: string, of: string): void {
  * holds the one on top. A layout effect, so a skeleton drawn in the same
  * commit as the route's marker holds before the marker arms.
  */
-export function useHoldContent(): void {
-  const focused = useFocusedOrAlone();
-  useLayoutEffect(() => (focused ? gate.hold() : undefined), [focused]);
-}
-
-/** Focused, or drawn outside any navigator (the launch's still screen). */
-function useFocusedOrAlone(): boolean {
-  const navigation = useContext(NavigationContext);
-  const subscribe = useCallback(
-    (onChange: () => void) => {
-      if (!navigation) return () => undefined;
-      const offFocus = navigation.addListener("focus", onChange);
-      const offBlur = navigation.addListener("blur", onChange);
-      return () => {
-        offFocus();
-        offBlur();
-      };
-    },
-    [navigation],
-  );
-  return useSyncExternalStore(
-    subscribe,
-    () => navigation?.isFocused() ?? true,
-    () => true,
-  );
+export function useHoldContent(showing = true): void {
+  const holds = useInFront() && showing;
+  useLayoutEffect(() => (holds ? gate.hold() : undefined), [holds]);
 }

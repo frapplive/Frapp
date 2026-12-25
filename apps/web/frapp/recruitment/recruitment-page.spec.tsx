@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { openedFrom } from "@/tests/opened-from";
 import { createFrappClient } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
@@ -70,6 +71,8 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => state.pushAddress(changes),
   replaceAddress: (changes: unknown) => state.replaceAddress(changes),
   closeAddress: (names: unknown) => state.closeAddress(names),
+  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
+  backToPage: () => false,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -79,6 +82,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
+  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("./bid-vote-page", () => ({
   BidVotePage: (props: { voteId: string }) => (
@@ -625,14 +629,12 @@ describe("Recruitment's board (R14Board)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps every stage's column with a zero, and says so in New, before the first prospect", () => {
+  it("keeps every stage's column with a zero, over the empty place, before the first prospect", () => {
     state.pipeline = { ...bigPipeline(), candidates: [] };
     render(<RecruitmentPage />);
+    expect(screen.getByText(EMPTY_PLACES.recruitment.line)).toBeInTheDocument();
     expect(
-      within(column("New")).getByText("No prospects yet."),
-    ).toBeInTheDocument();
-    expect(
-      within(column("New")).getByRole("button", { name: "Add a prospect" }),
+      screen.getByRole("button", { name: "New prospect" }),
     ).toBeInTheDocument();
     expect(within(column("Bid ready")).getByText("0")).toBeInTheDocument();
     expect(screen.getByText("0 open")).toBeInTheDocument();
@@ -1034,9 +1036,9 @@ describe("Recruitment's List (3G2, #7473)", () => {
     state.layout = "list";
     state.pipeline = { ...bigPipeline(), candidates: [] };
     render(<RecruitmentPage />);
-    expect(screen.getByText("No prospects yet.")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.recruitment.line)).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Add a prospect" }),
+      screen.getByRole("button", { name: "New prospect" }),
     ).toBeInTheDocument();
   });
 

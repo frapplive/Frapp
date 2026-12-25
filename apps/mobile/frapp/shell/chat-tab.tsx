@@ -3,15 +3,10 @@ import type { ScrollView } from "react-native";
 import type { UnreadJumpTarget } from "@repo/hooks/unread-jump";
 import { useKeepHomeHeights } from "@/lib/launch/kept-shell-provider";
 import { useUnreadJump } from "@/lib/chat/use-unread-jump";
-import { useListChapters, usePermissionList } from "@repo/hooks";
+import { usePermissionList } from "@repo/hooks";
 import { HomePlacesProvider, useKeptHomePlaces } from "@repo/hooks/home-places";
 import { useShellLook } from "@repo/hooks/shell-look";
-import {
-  SHELL_WORDS,
-  can,
-  chapterPageLabel,
-  hasCouncilChapters,
-} from "@repo/validation";
+import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
 import { AwayCard } from "../chat/away-card";
 import { ChannelList } from "../chat/channel-list";
 import { NowOrNext } from "../chat/home-cards";
@@ -22,7 +17,7 @@ import { useSwipeToLast } from "../chat/swipe-to-last";
 import { UnreadPill } from "../chat/unread-pill";
 import { CouncilNotice } from "../council/council-notice";
 import { SetupRow } from "../setup/setup-row";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
@@ -30,7 +25,6 @@ import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { AskRows } from "./ask-rows";
 import { BellButton } from "./bell-button";
-import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
 import { useLandingThen } from "./land-in-app";
 import { SHELL_PATHS, channelPath } from "./places";
 import { useShellNav } from "./use-shell-nav";
@@ -44,9 +38,7 @@ import { useShellNav } from "./use-shell-nav";
  * over the channels (#8548).
  *
  * The name opens the chapter's page, where today it opens a menu of two
- * (Paul, 2026-11-30, 11:50 AM). It is a door only while that page has
- * something on it; for a member with nothing behind it the name is a plain
- * title (R15Shell, "A member in one chapter").
+ * (Paul, 2026-11-30, 11:50 AM).
  *
  * Under it, the chapter's channels (#6851); a channel opens pushed over the
  * tab, with the way back to the list. A launch into the new Frapp opens the
@@ -60,8 +52,7 @@ import { useShellNav } from "./use-shell-nav";
 export function ChatTab() {
   const open = useShellNav();
   // As this phone last saw them until the live answers land (#8691).
-  const { chapter, places, access } = useShellLook();
-  const memberships = useListChapters().data;
+  const { chapter } = useShellLook();
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
   // A landing from outside the app's stack opens its page over the tab
   // (`land-in-app.ts`), ahead of the launch jump.
@@ -112,13 +103,6 @@ export function ChatTab() {
     </>
   );
   const arranges = can("channels:manage", usePermissionList());
-  const chapterSettings = useHasChapterSettings();
-  const door = chapterPageHasRows(
-    places,
-    Array.isArray(memberships) ? memberships.length : 0,
-    chapterSettings,
-    hasCouncilChapters(access),
-  );
   return swipe.area(
     <Screen
       refreshable
@@ -128,7 +112,7 @@ export function ChatTab() {
       header={
         <Header
           title={name}
-          onTitle={door ? () => open(SHELL_PATHS.chapter) : undefined}
+          onTitle={() => open(SHELL_PATHS.chapter)}
           titleLabel={chapterPageLabel(chapter?.name)}
           search={
             <IconButton

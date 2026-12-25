@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { ChoiceMark } from "./choice-mark";
 import { pressTag } from "./press-name";
 
@@ -44,7 +44,7 @@ export function Checkbox({
    * steps, #7914), as web's `line-through` span draws it.
    */
   struck?: boolean;
-  /** For an end-to-end flow that ticks it (the Terms box, `terms-checkbox`). */
+  /** For an end-to-end flow that ticks it. */
   testID?: string;
 }) {
   return (

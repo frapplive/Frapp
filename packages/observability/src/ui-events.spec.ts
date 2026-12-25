@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   bindPostHogAdapterForTests,
   captureUiEvent,
   createMemoryPostHogAdapter,
-  recordFailedRequest,
+  record,
+  recordCall,
   applyAnalyticsOptOut,
 } from "./posthog-adapter";
+import { setRecorder, type Recorder } from "./recorder";
 import {
   codeWordName,
   foldPressTarget,
@@ -157,42 +159,154 @@ describe("captureUiEvent", () => {
     applyAnalyticsOptOut(false);
   });
 
-  it("records a failed request by its route pattern, without /v1/", () => {
+  it("sends a call that failed by its route pattern, without /v1/, and no other", () => {
     const { adapter, calls } = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(adapter);
     applyAnalyticsOptOut(false);
-    recordFailedRequest({
-      route: "/v1/invites/chapter-link",
+    const call = {
       method: "GET",
+      route: "/v1/invites/chapter-link",
+      requestId: "req_1",
+      chapterId: null,
+      waitedMs: 0,
+      batch: false,
+    };
+    const refused = {
+      outcome: "refused",
       status: 409,
       code: "invite.expired",
-    });
-    expect(calls.at(-1)).toEqual({
-      type: "capture",
-      event: "request-failed",
-      properties: {
-        route: "invites/chapter-link",
-        method: "GET",
-        status: 409,
-        code: "invite.expired",
-      },
-    });
-    recordFailedRequest({
-      route: "/v1/users/me",
-      method: "DELETE",
+    } as const;
+    recordCall(call)(refused);
+    recordCall({ ...call, route: "/v1/users/me", method: "DELETE" })({
+      outcome: "timed_out",
       status: null,
       code: null,
     });
-    expect(calls.at(-1)).toEqual({
-      type: "capture",
-      event: "request-failed",
-      properties: { route: "users/me", method: "DELETE", status: "none" },
-    });
+    const captured = () => calls.filter(({ type }) => type === "capture");
+    expect(captured()).toEqual([
+      {
+        type: "capture",
+        event: "request-failed",
+        properties: {
+          route: "invites/chapter-link",
+          method: "GET",
+          status: 409,
+          code: "invite.expired",
+        },
+      },
+      {
+        type: "capture",
+        event: "request-failed",
+        properties: { route: "users/me", method: "DELETE", status: "none" },
+      },
+    ]);
+    recordCall(call)({ outcome: "ok", status: 200, code: null });
+    recordCall(call)({ outcome: "abandoned", status: null, code: null });
+    // Its reads go out by themselves and say so then.
+    recordCall({ ...call, batch: true })(refused);
+    // The recorder's own post never records that it failed.
+    recordCall({ ...call, route: "/v1/rows" })(refused);
+    expect(captured()).toHaveLength(2);
   });
 
   it("drops a sheet name built from data", () => {
     expect(
       pickUiEventProperties("sheet-opened", { sheet: "someone@example.com" }),
     ).toEqual({});
+  });
+});
+
+describe("the recorder's tap", () => {
+  const ended = vi.fn();
+  const recorder = {
+    uiEvent: vi.fn(),
+    fact: vi.fn(),
+    call: vi.fn(() => ended),
+  };
+  const heard = () => setRecorder(recorder as unknown as Recorder);
+  const call = {
+    method: "POST",
+    route: "/v1/tasks",
+    requestId: "req_1",
+    chapterId: "c1",
+    waitedMs: 0,
+    batch: false,
+  };
+  afterEach(() => {
+    vi.clearAllMocks();
+    setRecorder(null);
+    bindPostHogAdapterForTests(null);
+    applyAnalyticsOptOut(false);
+  });
+
+  it("hears everything with no PostHog key, and with PostHog told to stop", () => {
+    heard();
+    for (const optedOut of [false, true]) {
+      bindPostHogAdapterForTests(null);
+      applyAnalyticsOptOut(optedOut);
+      vi.clearAllMocks();
+      captureUiEvent("toast-shown", {
+        toast: "Link copied",
+        tone: "done",
+        why: "not one of its keys",
+      });
+      expect(recorder.uiEvent.mock.calls).toEqual([
+        ["toast-shown", { toast: "Link copied", tone: "done" }, undefined],
+      ]);
+      record("contact-email", { action: "send", ok: true });
+      expect(recorder.fact.mock.calls).toEqual([
+        ["contact-email", { action: "send", ok: true }],
+      ]);
+      const error = new TypeError("Failed to fetch");
+      recordCall(call)({ outcome: "failed", status: 502, code: null });
+      recordCall(call)({ outcome: "failed", status: null, code: null, error });
+      expect(recorder.call.mock.calls).toEqual([[call], [call]]);
+      expect(ended.mock.calls).toEqual([
+        [{ outcome: "failed", code: "502" }],
+        [{ outcome: "failed", error }],
+      ]);
+      // The call's own row says it failed. There is no second one.
+      expect(recorder.uiEvent).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("gives PostHog a fact it has an event for, once, and no other", () => {
+    const { adapter, calls } = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(adapter);
+    heard();
+    record("contact-email", { action: "send", ok: true });
+    record("something-new", { ok: true });
+    expect(calls).toEqual([
+      {
+        type: "capture",
+        event: "contact-email",
+        properties: { action: "send", ok: true },
+      },
+    ]);
+    expect(recorder.fact).toHaveBeenCalledTimes(2);
+    expect(recorder.uiEvent).not.toHaveBeenCalled();
+  });
+
+  it("alone gets what a file failed with", () => {
+    const { adapter, calls } = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(adapter);
+    heard();
+    const error = new TypeError("/private/photo.jpg");
+    const properties = { kind: "network", status: "none", code: "TypeError" };
+    captureUiEvent("upload-failed", properties, error);
+    expect(recorder.uiEvent.mock.calls).toEqual([
+      ["upload-failed", properties, error],
+    ]);
+    expect(calls).toEqual([
+      { type: "capture", event: "upload-failed", properties },
+    ]);
+  });
+
+  it("does nothing where an app set up no recorder", () => {
+    expect(() => {
+      captureUiEvent("toast-shown", { toast: "Link copied", tone: "done" });
+      record("contact-email", { action: "send", ok: true });
+      recordCall(call)({ outcome: "failed", status: 502, code: null });
+    }).not.toThrow();
   });
 });

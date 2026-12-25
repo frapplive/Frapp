@@ -483,8 +483,8 @@ function markProfileFor(
  *   profile, and turns the switch off when it hides its letters. A short name
  *   the founder typed is never replaced.
  *
- * Both setups read this, web's wizard and mobile's create-chapter, so the
- * same name leaves both forms holding the same short name and switch.
+ * Web and the phone both read this, so the same name leaves both holding the
+ * same short name and switch.
  */
 export function orgMarkFieldsFor(
   nextName: string | null | undefined,

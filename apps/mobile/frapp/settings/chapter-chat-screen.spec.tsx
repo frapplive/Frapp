@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { Alert } from "react-native";
 
@@ -102,6 +103,7 @@ import {
   chatReportFixture as report,
 } from "@repo/hooks/chapter-chat-fixtures";
 import { AskHost } from "@/frapp/ui/ask-host";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -413,10 +415,19 @@ describe("the phone's Chapter › Chat", () => {
       expect(screenText(tree!)).not.toContain("can't review");
     });
 
+    it("goes back to Open when a notice opens it where it is", async () => {
+      state.reports = { open: [report()], dismissed: [] };
+      await draw(<ReportQueueScreen />);
+      await press("Dismissed");
+      expect(screenText(tree!)).not.toContain("Devin Okafor");
+      await act(async () => tellOpenedAgain());
+      expect(screenText(tree!)).toContain("Devin Okafor");
+    });
+
     it("says an empty status", async () => {
       state.reports = { open: [] };
       await draw(<ReportQueueScreen />);
-      expect(screenText(tree!)).toContain("No open reports.");
+      expect(screenText(tree!)).toContain(EMPTY_PLACES.reports.line);
     });
   });
 });

@@ -40,7 +40,7 @@ import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -114,6 +114,9 @@ export function ResourcesScreen({
   const place = data.index
     ? placeFromAddress(data.index, folder, type)
     : undefined;
+  // A folder's own page before its library is read: still not the top, so it
+  // offers no Backwork that its page couldn't be left from once it opens.
+  const placeUnread = !data.index && (folder !== null || type !== null);
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files (3C6, #7298).
   const [selecting, setSelecting] = useState(false);
@@ -122,7 +125,11 @@ export function ResourcesScreen({
     `resources:${placeAddress}:minutes`,
     "all",
   );
-  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+  const {
+    list: minutesList,
+    reads: minutesReads,
+    reread: rereadMinutes,
+  } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -164,7 +171,7 @@ export function ResourcesScreen({
       />
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
+    body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
     const list =
       minutesList && place && isMinutesPlace(place) && !selecting ? (
@@ -180,6 +187,7 @@ export function ResourcesScreen({
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reads={minutesReads}
             reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");
@@ -195,6 +203,7 @@ export function ResourcesScreen({
           query={query}
           menu={menu}
           now={now}
+          onClear={() => setTyped("")}
         />
       ) : place ? (
         <ResourcesPlaceList
@@ -269,6 +278,7 @@ export function ResourcesScreen({
         <Header
           lead="back"
           title={title}
+          titleBelow
           more={more}
           filter={
             view === "documents" && minutesList && minutesList.total > 0 ? (
@@ -306,7 +316,7 @@ export function ResourcesScreen({
             ) : undefined
           }
           views={
-            place || views.length < 2 ? undefined : (
+            place || placeUnread || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={RESOURCES_WORDS.views}
                 views={resourcesViewOptions(views)}

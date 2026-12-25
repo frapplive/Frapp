@@ -7,6 +7,7 @@ import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
 import { usePaneHeaderFold } from "./narrow";
+import { useOnHouse } from "./on-house";
 
 /**
  * A round button that is only a symbol. Its `label` is required: it is the
@@ -20,7 +21,7 @@ import { usePaneHeaderFold } from "./narrow";
  * a press does nothing, and the focus stays where it was.
  */
 const ICON_BUTTON_CLASS =
-  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:border-0 fr:p-0 fr:transition-colors fr:disabled:cursor-default fr:disabled:text-text-off fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:text-text-off fr:data-[state=open]:text-text fr:aria-pressed:text-text";
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:p-0 fr:transition-colors fr:disabled:cursor-default fr:disabled:text-text-off fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:text-text-off fr:data-[state=open]:text-text fr:aria-pressed:text-text";
 
 const ICON_BUTTON_TONE_CLASSES = {
   plain: "fr:text-text-muted fr:hover:text-text",
@@ -40,6 +41,10 @@ const ICON_BUTTON_SURFACE_CLASSES = {
   filled:
     "fr:bg-fill-control fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:disabled:hover:bg-fill-control fr:aria-disabled:hover:bg-fill-control fr:aria-disabled:active:bg-fill-control fr:data-[state=open]:bg-fill-control-pressed fr:aria-pressed:bg-fill-control-pressed",
 } as const;
+
+/** Over the house (`on-house.ts`): the quiet button's floor and edge, and its height. */
+const ICON_BUTTON_ON_HOUSE_CLASS =
+  "fr:size-control-large fr:border fr:border-control-edge fr:bg-on-house-button fr:hover:bg-fill-control-hover fr:active:bg-fill-control-pressed fr:data-[state=open]:bg-fill-control-pressed";
 
 /**
  * The button corner, or the corner of a button that sits flush in a rounded
@@ -64,13 +69,19 @@ const iconButtonClass = (
   tone: keyof typeof ICON_BUTTON_TONE_CLASSES,
   surface: keyof typeof ICON_BUTTON_SURFACE_CLASSES,
   corner: keyof typeof ICON_BUTTON_CORNER_CLASSES = "button",
+  onHouse = false,
 ): string =>
   cn(
     ICON_BUTTON_CLASS,
     ICON_BUTTON_CORNER_CLASSES[corner],
-    ICON_BUTTON_SIZE_CLASSES[size],
     ICON_BUTTON_TONE_CLASSES[tone],
-    ICON_BUTTON_SURFACE_CLASSES[surface],
+    onHouse
+      ? ICON_BUTTON_ON_HOUSE_CLASS
+      : cn(
+          "fr:border-0",
+          ICON_BUTTON_SIZE_CLASSES[size],
+          ICON_BUTTON_SURFACE_CLASSES[surface],
+        ),
     FOCUS_CLASS,
     REACH_CLASS,
     "fr:[&>svg]:size-icon",
@@ -127,6 +138,8 @@ export function IconButton({
   // title keeps its letters beside them (#7817); a finger still gets 44
   // from the reach.
   const drawn = usePaneHeaderFold() === "tight" ? "small" : size;
+  // The small one stands inside something else there (a toast's Dismiss).
+  const onHouse = useOnHouse() && size === "base";
   return (
     <HoverWord word={quietLabel ? null : (word ?? label)} side={wordSide}>
       <button
@@ -136,7 +149,10 @@ export function IconButton({
         // Read by a folding pane header, which never hides a control that
         // is on behind its "..." without saying so (#6763).
         data-tone={tone === "on" ? "on" : undefined}
-        className={cn(iconButtonClass(drawn, tone, surface, corner), className)}
+        className={cn(
+          iconButtonClass(drawn, tone, surface, corner, onHouse),
+          className,
+        )}
         {...props}
       >
         {children}

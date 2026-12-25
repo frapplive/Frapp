@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { captureLandingCta } from "../../lib/posthog/client";
+import type { LandingCta } from "../../lib/posthog/events";
 
 /** True when the visitor asked for less motion; scenes then show their end state. */
 export function prefersStill(): boolean {
@@ -12,7 +14,7 @@ export function prefersStill(): boolean {
 }
 
 /**
- * Starts a scene the first time 30% of it is on screen, or it fills 30% of the
+ * Starts a scene the first time 20% of it is on screen, or it fills 20% of the
  * screen (or at once, for reduced motion or a browser without
  * IntersectionObserver).
  */
@@ -28,13 +30,13 @@ export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolea
       const t = window.setTimeout(() => setRun(true), 0);
       return () => window.clearTimeout(t);
     }
-    // Starts once 30% of the scene is on screen, or once it fills 30% of the
-    // screen: a scene taller than the screen (the phone Minutes card is about
-    // 960px) never shows 30% of itself on the first screen, and sat blank.
+    // Starts once 20% of the scene is on screen, or once it fills 20% of the
+    // screen: a scene taller than the screen never shows much of itself on the
+    // first one, and sat blank.
     const seen = (e: IntersectionObserverEntry) => {
       if (!e.isIntersecting) return false;
       const screen = e.rootBounds?.height ?? window.innerHeight;
-      return e.intersectionRect.height >= 0.3 * Math.min(e.boundingClientRect.height, screen);
+      return e.intersectionRect.height >= 0.2 * Math.min(e.boundingClientRect.height, screen);
     };
     const io = new IntersectionObserver(
       (entries) => {
@@ -66,8 +68,11 @@ export function useSequence(run: boolean, steps: [number, () => void][]): void {
   }, [run, timeline]);
 }
 
-/** Cycles `0..count-1` every `every` ms while running, until the visitor picks one. */
-export function usePicker(run: boolean, count: number, every: number) {
+/**
+ * Cycles `0..count-1` every `every` ms while running, until the visitor picks
+ * one. Only their pick is recorded, as `cta`.
+ */
+export function usePicker(run: boolean, count: number, every: number, cta: LandingCta) {
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(false);
   useEffect(() => {
@@ -78,6 +83,7 @@ export function usePicker(run: boolean, count: number, every: number) {
   return {
     index,
     pick: (n: number) => {
+      captureLandingCta(cta, "scene");
       setPicked(true);
       setIndex(n);
     },

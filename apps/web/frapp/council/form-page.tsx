@@ -23,6 +23,7 @@ import {
 } from "../recruitment/qr-code";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { ConfirmDelete } from "../settings/roles-parts";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { CopyButton } from "../ui/copy-button";
@@ -142,6 +143,7 @@ export function CouncilFormPage({
         onClose={onClose}
       />
       <PaneBody keep="council-recruitment:form">
+        <ReadOnlyRow />
         {settings && shown && url ? (
           <>
             <Standing page={page} settings={settings} />

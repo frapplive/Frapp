@@ -450,6 +450,40 @@ describe("what another page opened closes to it (#8669)", () => {
     expect(nav.entries).not.toContain("/events?event=e1");
   });
 
+  it.each([
+    ["An event", "/events?event=e1"],
+    ["A task", "/events?task=t1"],
+  ])(
+    "%s closed from its full page goes Back past its panel, which Forward opens again (#9011)",
+    async (_what, address) => {
+      await fromChannel(address);
+      go(`${address}&full=1`);
+      const left = [...nav.entries];
+      // The browser's own list of the tab's history, which jsdom hasn't.
+      vi.stubGlobal("navigation", {
+        currentEntry: { index: left.length - 1 },
+        entries: () =>
+          left.map((entry, index) => ({
+            index,
+            url: `${window.location.origin}${entry}`,
+            sameDocument: true,
+          })),
+      });
+      const back = vi
+        .spyOn(window.history, "go")
+        .mockImplementation((by = 0) => {
+          nav.entries.splice(nav.entries.length + by);
+          nav.go(nav.entries.at(-1)!, "replace");
+        });
+      await press("Close to Chat");
+      expect(back).toHaveBeenCalledWith(-2);
+      expect(nav.address).toBe("/chat?channel=c1");
+      expect(nav.entries).toEqual(left.slice(0, -2));
+      back.mockRestore();
+      vi.unstubAllGlobals();
+    },
+  );
+
   it("a posting closes to the channel", async () => {
     await fromChannel("/events?posting=p1");
     expect(screen.getByText("A posting")).toBeTruthy();

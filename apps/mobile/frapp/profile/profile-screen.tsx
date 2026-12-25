@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { BackHandler, StyleSheet, Text, View } from "react-native";
-import { useIsFocused, useRouter } from "expo-router";
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS,
   useActivityStanding,
@@ -44,8 +44,9 @@ import {
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { CardBars, ProfileBars } from "./profile-bars";
+import { useAndroidBack } from "../ui/android-back";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { Group } from "../ui/row";
@@ -155,25 +156,8 @@ export function ProfileScreen({
     words,
   });
   // Android's back on Points or Hours goes back to the profile, as the
-  // header's arrow does, rather than out of the app. Only while this tab is
-  // in front (every tab stays mounted), and one subscription for the page's
-  // life reading the latest `pickTab`: re-subscribing on each render would
-  // put it above a sheet opened on the page, which must answer back first
-  // (`ui/layer.tsx` says why).
-  const focused = useIsFocused();
-  const onPage = shownTab !== "about" && focused;
-  const backToProfile = useRef(() => pickTab("about"));
-  useEffect(() => {
-    backToProfile.current = () => pickTab("about");
-  });
-  useEffect(() => {
-    if (!onPage) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      backToProfile.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, [onPage]);
+  // header's arrow does, rather than out of the app.
+  useAndroidBack(shownTab !== "about" ? () => pickTab("about") : undefined);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 

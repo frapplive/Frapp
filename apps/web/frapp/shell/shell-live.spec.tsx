@@ -7,6 +7,7 @@ const live = vi.hoisted(() => ({
   table: vi.fn(),
   bidVote: vi.fn(),
   recorder: vi.fn(() => null),
+  reports: vi.fn(),
   access: { kind: "chapter", enabledModules: { rush: true } } as {
     kind?: string;
     enabledModules?: Record<string, boolean>;
@@ -25,6 +26,7 @@ vi.mock("./use-bid-vote-live", () => ({
 vi.mock("@repo/hooks", () => ({
   useMarkNotificationScreensSeen: () => {},
   useMyChatTimeout: () => {},
+  useReportQueueFollowsNotices: live.reports,
 }));
 vi.mock("@/lib/auth/use-frapp-user", () => ({
   useFrappUser: () => ({ userId: "user-1" }),
@@ -64,11 +66,13 @@ describe("the shell's live bindings", () => {
     const app = screen.getByText("the app");
     expect(live.chat).not.toHaveBeenCalled();
     expect(live.table).not.toHaveBeenCalled();
+    expect(live.reports).not.toHaveBeenCalled();
     expect(live.recorder).not.toHaveBeenCalled();
 
     view.rerender(at(true));
     expect(live.chat).toHaveBeenCalled();
     expect(live.table).toHaveBeenCalled();
+    expect(live.reports).toHaveBeenCalled();
     // The meeting recorder runs above every page (#8011).
     expect(live.recorder).toHaveBeenCalled();
     expect(screen.getByText("the app")).toBe(app);

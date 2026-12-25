@@ -21,9 +21,12 @@ const REPO_ROOT = path.resolve(
 );
 
 const linters = new Map();
+/** Where each config lives: an app by its name, or the shared components. */
+const home = (app) =>
+  path.join(REPO_ROOT, app === "ui" ? "packages" : "apps", app);
 function linter(app) {
   if (!linters.has(app)) {
-    linters.set(app, new ESLint({ cwd: path.join(REPO_ROOT, "apps", app) }));
+    linters.set(app, new ESLint({ cwd: home(app) }));
   }
   return linters.get(app);
 }
@@ -249,7 +252,7 @@ test("mobile: one action menu, never the system's", async () => {
 /** A snippet's fence messages (the syntax rules and the class check), with their rule. */
 async function fenceHits(app, file, code) {
   const eslint = linter(app);
-  const filePath = path.join(REPO_ROOT, "apps", app, file);
+  const filePath = path.join(home(app), file);
   const [result] = await eslint.lintText(code, { filePath });
   return result.messages
     .filter(
@@ -293,6 +296,30 @@ async function expectNone(app, file, cases, hitsOf = fenceHits) {
 const ARBITRARY = "No arbitrary Tailwind value";
 const COLOUR = "colour tokens only";
 const UNKNOWN = "Unknown class";
+
+test("a shared component's two drawings keep their own app's rules", async () => {
+  await expectEach(
+    "ui",
+    ["src/zz-probe/zz-probe.web.tsx"],
+    [
+      [div("fr:p-[13px]"), ARBITRARY],
+      [div("fr:bg-background"), UNKNOWN],
+      ['export const A = () => <div style={{ color: "#fff" }} />;', COLOUR],
+      ["export const A = () => <p>Done ✅</p>;", "No emoji"],
+    ],
+  );
+  await expectNone("ui", "src/zz-probe/zz-probe.web.tsx", [
+    div("ui-zz-probe-box fr:mt-2"),
+  ]);
+  await expectEach(
+    "ui",
+    ["src/zz-probe/zz-probe.phone.tsx"],
+    [
+      ['export const s = { backgroundColor: "#fff" };', COLOUR],
+      ["export const s = { fontSize: 13 };", "size tokens only"],
+    ],
+  );
+});
 
 test("web new tree: no arbitrary value, raw colour or unknown class", async () => {
   await expectEach("web", NEW_WEB_FILES, [
@@ -864,7 +891,10 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
       'export const A = () => <View><CopyWordsButton value="a" /><Button label="b" onPress={f} /></View>;',
       'function Resend() { const f = useF(); return <Button size="small" label="a" onPress={f} />; }\nexport const A = () => <View><Resend /><Button label="b" onPress={f} /></View>;',
     ]) {
-      assert.ok(has(await sizeHits("mobile", file, code), SHARE), `${file}: ${code}`);
+      assert.ok(
+        has(await sizeHits("mobile", file, code), SHARE),
+        `${file}: ${code}`,
+      );
     }
   }
   await expectNone(
@@ -888,7 +918,9 @@ test("mobile new tree: controls side by side share one height (#8315)", async ()
   await expectNone(
     "mobile",
     MOBILE_FILE,
-    ['export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;'],
+    [
+      'export const A = () => <View><Button size="small" label="a" onPress={f} /><Picker label="b" /></View>;',
+    ],
     sizeHits,
   );
 });
@@ -922,7 +954,9 @@ test("web new tree: controls side by side in a row share one height (#8315)", as
   await expectNone(
     "web",
     "frapp/gallery/x.tsx",
-    ['export const A = () => <div className="fr:flex"><Button>a</Button><Picker label="b" /></div>;'],
+    [
+      'export const A = () => <div className="fr:flex"><Button>a</Button><Picker label="b" /></div>;',
+    ],
     sizeHits,
   );
 });
@@ -1035,7 +1069,7 @@ test("mobile new tree: tokens only", async () => {
   // #6444); legacy keeps its own rules.
   const raw =
     'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
-  assert.notDeepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.notDeepEqual(await uiHits("mobile", "frapp/font-faces.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
 });
 
@@ -1239,6 +1273,8 @@ const NEW_TREE_DIRS = [
 ];
 const IN_NEW_TREE =
   /^apps\/(web|mobile)\/(frapp\/|app\/(.*\/)?\(frapp\)\/)|^apps\/mobile\/app\/\((app|auth)\)\//;
+/** Where the components both apps draw live: their few `fr:` classes count too. */
+const SHARED_COMPONENTS = "packages/ui/src/";
 const STYLESHEET = /\.(css|pcss|scss|sass|less)$/;
 
 // `@repo/theme/frapp.css` is the stylesheet generated from the new tree's
@@ -1255,6 +1291,9 @@ const SHEET_IMPORTS = [
   "tailwindcss/preflight.css",
   "tailwindcss/utilities.css",
   "@repo/theme/frapp.css",
+  // The components both apps draw, generated from looks that hold token names
+  // only (`packages/ui`).
+  "@repo/ui/ui.css",
 ];
 
 /** A stylesheet's top-level statements, comments dropped: `{ prelude, block }`. */
@@ -1310,7 +1349,7 @@ function sheetStatementProblem({ prelude, block }) {
       const target = /^@source\s+["']([^"']*)["']$/.exec(prelude)?.[1];
       if (target === undefined) return `"${prelude}", which is not a path`;
       const scanned = `${path.posix.join(path.posix.dirname(NEW_TREE_SHEET), target)}/`;
-      return IN_NEW_TREE.test(scanned)
+      return IN_NEW_TREE.test(scanned) || scanned === SHARED_COMPONENTS
         ? null
         : `an @source that leaves the new tree ("${target}")`;
     }
@@ -1375,7 +1414,8 @@ const SHEET_SETUP =
   "@layer theme, base, components, utilities;\n" +
   '@import "tailwindcss/theme.css" layer(theme) prefix(fr);\n' +
   '@import "tailwindcss/utilities.css" layer(utilities) source(none);\n' +
-  '@source "./";\n@source "../app/(frapp)";\n';
+  '@source "./";\n@source "../app/(frapp)";\n' +
+  '@source "../../../packages/ui/src";\n';
 
 test("new tree CSS: one stylesheet, and only its own Tailwind build in it", () => {
   const sheet = (extra) => ({ [NEW_TREE_SHEET]: `${SHEET_SETUP}${extra}` });
@@ -1456,6 +1496,11 @@ test("new tree CSS: the real tree passes", () => {
   const sheets = newTreeSheets();
   assert.deepEqual(Object.keys(sheets), [NEW_TREE_SHEET]);
   assert.deepEqual(cssFenceProblems(sheets), []);
+  // Without this line a class only a shared component uses is never built.
+  assert.match(
+    sheets[NEW_TREE_SHEET],
+    /@source "\.\.\/\.\.\/\.\.\/packages\/ui\/src";/,
+  );
 });
 
 test("what a phone's AbortSignal lacks is refused wherever the phone app loads it", async () => {

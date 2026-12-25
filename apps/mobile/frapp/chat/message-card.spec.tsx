@@ -141,7 +141,7 @@ import {
   minutesCardLine,
   recordMentionToken,
 } from "@repo/validation";
-import { color, eventTypeColor, opacity } from "@/frapp/theme";
+import { color, eventTypeColor, opacity } from "@repo/theme/phone";
 import { StyleSheet } from "react-native";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
@@ -367,14 +367,14 @@ describe("the event card", () => {
     const { tree: coral } = draw(
       message({ kind: "event", payload: EVENT_PAYLOAD }),
     );
-    const stripe = coral.root.findByProps({ testID: "card-stripe-coral" });
+    const stripe = coral.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.coral);
 
     data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
     const { tree: plain } = draw(
       message({ kind: "event", payload: EVENT_PAYLOAD }),
     );
-    const flat = plain.root.findByProps({ testID: "card-stripe-plain" });
+    const flat = plain.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(flat.props.style)).toContain(color.lineStrong);
   });
 });
@@ -912,9 +912,9 @@ describe("every other card", () => {
       } as Partial<ChatMessage>),
     );
     expect(text()).toContain("Sign up for the car wash");
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
-      0,
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).toHaveLength(0);
   });
 
   it("keeps its one line when its payload doesn't read", () => {
@@ -972,7 +972,7 @@ describe("a card in the row", () => {
     );
     expect(dimmed).toHaveLength(1);
     expect(
-      dimmed[0]!.findAllByProps({ testID: "message-card" }).length,
+      dimmed[0]!.findAllByProps({ testID: "chat-card.frame" }).length,
     ).toBeGreaterThan(0);
     expect(
       tree!.root.findAll(
@@ -1100,9 +1100,9 @@ describe("a card in the row", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }), {
       density: "bubbles",
     });
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).not.toEqual(
-      [],
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).not.toEqual([]);
     expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
   });
 });
@@ -1152,6 +1152,18 @@ describe("a document sent with Send in chat (#8187)", () => {
     expect(data.opened).toEqual([recordMentionToken("document", DOC)]);
   });
 
+  it("names it once, on the card, in every density (#8971)", () => {
+    data.documentRead = read({ title: "Risk management policy" });
+    for (const density of ["cozy", "compact", "bubbles"] as const) {
+      draw(sent("Read section 4"), { density });
+      expect(text().split("Risk management policy")).toHaveLength(2);
+      expect(text().split("Read section 4")).toHaveLength(2);
+      expect(tree!.root.findAllByProps({ testID: "document-pill" })).toEqual(
+        [],
+      );
+    }
+  });
+
   it("says Private document with a lock, never the name, to a reader who can't open it", () => {
     data.documentRead = read({ state: "hidden" });
     draw(sent());
@@ -1193,7 +1205,7 @@ describe("the minutes card (#7285)", () => {
     expect(text()).toContain(MINUTES_LINE);
     // In the event type's colour, as web's: the board's yellow is a
     // Chapter meeting's type.
-    const stripe = tree!.root.findByProps({ testID: "card-stripe-amber" });
+    const stripe = tree!.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
     const [open] = controls("button", MINUTES_CARD_WORDS.open);
     press(open!);
@@ -1240,9 +1252,9 @@ describe("the minutes card (#7285)", () => {
     expect(
       tree!.root.findAllByProps({ testID: "bubble-theirs" }).length,
     ).toBeGreaterThan(0);
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
-      1,
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).toHaveLength(1);
   });
 
   it("offers no Open once the event was deleted", () => {
@@ -1271,6 +1283,17 @@ describe("an event that leaves people out, sent here (#8279)", () => {
     date: null,
     author: null,
     ...extra,
+  });
+
+  it("says it is private once, on the card, over its note (#8971)", () => {
+    data.documentRead = read({ state: "hidden" });
+    for (const density of ["cozy", "compact", "bubbles"] as const) {
+      draw(sent("Anything is useful"), { density });
+      expect(text().split("Private event")).toHaveLength(2);
+      // The pill joins its words with a no-break space.
+      expect(text()).not.toMatch(/an\sevent/);
+      expect(text().split("Anything is useful")).toHaveLength(2);
+    }
   });
 
   it("draws the whole event card, from the reader's own read, for a reader it invites", () => {

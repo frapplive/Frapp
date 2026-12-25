@@ -1,0 +1,181 @@
+.hall {
+  --paint: linear-gradient(112deg, #4a3a8c, #7e4350 58%, #8f4e3d);
+  --floor: #2c1a28;
+  --lamp: radial-gradient(
+    50% 70% at 28% 40%,
+    rgba(255, 226, 190, 0.32),
+    transparent
+  );
+  --floor-height: 100px;
+  --room-foot: 180px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(44px, 5.5vw, 88px);
+}
+.words {
+  order: 2;
+}
+
+/* Cork, in a wooden frame. */
+.board {
+  position: relative;
+  padding: 30px;
+  border-radius: 8px;
+  background:
+    radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1.5px) 0 0 / 9px 9px,
+    #6b3d28;
+  box-shadow:
+    inset 0 0 40px rgba(0, 0, 0, 0.35),
+    0 0 0 11px #c48a62,
+    0 0 0 13px #7a4a31,
+    0 34px 60px rgba(0, 0, 0, 0.35);
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 24px 22px;
+}
+.note {
+  position: relative;
+  display: flex;
+  grid-column: span 2;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 30px 18px 16px;
+  border-radius: 3px;
+  background: var(--paper);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.28);
+  color: #231a12;
+  transform: rotate(var(--tilt));
+}
+.note:nth-child(1) {
+  --paper: #fff3dc;
+  --tilt: -0.8deg;
+}
+.note:nth-child(2) {
+  --paper: #8fd3e0;
+  --tilt: 1deg;
+}
+.note:nth-child(3) {
+  --paper: #b9adf6;
+  --tilt: 0.7deg;
+}
+.note:nth-child(4) {
+  --paper: #f4a582;
+  --tilt: -1deg;
+}
+.note:nth-child(5) {
+  --paper: #f4cb63;
+  --tilt: 0.8deg;
+}
+/* The pin. */
+.note::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: calc(50% - 6px);
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #b9b2c4 60%, #7d7589);
+  box-shadow: 0 3px 3px rgba(0, 0, 0, 0.35);
+}
+.note b {
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.note:nth-child(-n + 2) {
+  grid-column: span 3;
+  gap: 26px;
+  padding: 34px 22px 18px;
+}
+.note:nth-child(-n + 2) b {
+  font-size: clamp(21px, 1.9vw, 27px);
+  letter-spacing: -0.025em;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.upvote {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 32px;
+  margin-left: -3px;
+  border: 1.5px solid rgba(35, 26, 18, 0.42);
+  border-radius: 99px;
+}
+.upvote[data-on] {
+  border-color: #4358d0;
+  background: #4358d0;
+  color: #fff;
+}
+.add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 56px;
+  margin-top: 26px;
+  border: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 18px;
+  text-decoration: none;
+}
+.add:hover {
+  border-color: #fff;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+@media (max-width: 899px) {
+  .hall {
+    --floor-height: 70px;
+    --room-foot: 120px;
+  }
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 44px;
+  }
+  .words {
+    order: 0;
+  }
+  .board {
+    margin: 0 8px;
+    padding: 18px 16px;
+  }
+  .notes {
+    gap: 16px 14px;
+  }
+  .note,
+  .note:nth-child(2) {
+    grid-column: span 3;
+    gap: 16px;
+    padding: 26px 13px 13px;
+  }
+  .note:nth-child(1) {
+    grid-column: span 6;
+  }
+  .note b,
+  .note:nth-child(2) b {
+    font-size: 17.5px;
+  }
+  .note:nth-child(1) b {
+    font-size: 22px;
+  }
+  .add {
+    min-height: 52px;
+    margin-top: 18px;
+    font-size: 17px;
+  }
+}

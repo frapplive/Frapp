@@ -207,8 +207,7 @@ function readOtherCard(message: ChatMessage): DrawnCard | null {
 /**
  * The words a card's sender typed with it, or `null` for none: a document or
  * an event sent with Send in chat carries its note in what it read, and every
- * other card's is {@link cardNote}. Web draws it above the card. The phone
- * reads only whether there is one, and draws the message's own words (#8971).
+ * other card's is {@link cardNote}. Both apps draw it above the card.
  */
 export function drawnCardNote(
   message: Pick<ChatMessage, "content" | "kind" | "payload">,

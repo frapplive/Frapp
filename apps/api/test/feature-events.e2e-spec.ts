@@ -16,6 +16,7 @@ import { PermissionsGuard } from '../src/interface/guards/permissions.guard';
 import { createSupabaseMock } from './helpers/supabase-mock.factory';
 import { configureApp } from '../src/bootstrap';
 import { createGuardStubs, AllowAllGuard } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 /**
  * Feature events (#593) through the real `AppModule`: the global
@@ -71,7 +72,7 @@ describe('Feature events (e2e)', () => {
 
     app = moduleFixture.createNestApplication();
     configureApp(app);
-    await app.init();
+    await listenForTests(app);
   });
 
   afterAll(async () => {

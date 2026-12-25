@@ -97,7 +97,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
 
 /**
@@ -668,6 +668,9 @@ describe("the phone composer's + list (R6Composer)", () => {
     await type("+ri");
     await pickRow(0);
     await send();
+    // From its first letter: the same words whole, this soon, would be the
+    // box handing back what was sent (`useClearedOnSend`).
+    await type("+");
     await type("+Ride list for formal");
     await send();
     expect(onSend).toHaveBeenLastCalledWith(
@@ -871,6 +874,50 @@ describe("Frapp in the phone's @ list", () => {
       "@Maya Kim and @Cabinet at 7!",
       [{ user_id: "u3", label: "Maya Kim" }],
       [{ kind: "role", id: CABINET, label: "Cabinet" }],
+    );
+  });
+
+  it("keeps a link picked in an edit before the chapter's names come in (#8791)", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const editing = (names: ComposerMentions) => (
+      <FrappUi>
+        <Composer
+          placeholder="Message # general"
+          draft=""
+          onDraft={vi.fn()}
+          onSend={vi.fn()}
+          canSend
+          error={null}
+          mentions={names}
+          target={{
+            kind: "edit",
+            messageId: "m3",
+            text: "@Maya Kim see",
+            mentioned: ["u3"],
+          }}
+          onCancelTarget={vi.fn()}
+          onSaveEdit={onSaveEdit}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      tree = create(editing({ ...MENTIONS, members: [], roles: [] }));
+    });
+    await focus();
+    await type("@Maya Kim see +ri");
+    await pickRow(0);
+    await act(async () => tree!.update(editing(MENTIONS)));
+    const save = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === COMPOSER_WORDS.saveEdit,
+    );
+    await act(async () => save.props.onPress());
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m3",
+      `@Maya Kim see ${taskMentionToken(RIDE)}`,
+      [{ user_id: "u3", label: "Maya Kim" }],
+      [],
     );
   });
 });

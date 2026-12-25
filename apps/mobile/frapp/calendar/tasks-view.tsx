@@ -1,5 +1,4 @@
 import { router } from "expo-router";
-import { useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -16,7 +15,7 @@ import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
   taskRowLead,
-  tasksViewNothing,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -28,18 +27,19 @@ import { LastYearRowView } from "./last-year";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
 import { CircleButton, TaskCircle } from "../ui/day-list";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
-import { useInFront } from "../ui/header-marks";
+import { useInFront } from "../ui/in-front";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
-import { useScrollToView } from "../ui/screen";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ScrolledTo } from "../ui/scrolled-to";
+import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -74,11 +74,16 @@ export function TasksView({
   view,
   scope,
   onScope,
+  onNew,
+  unmet,
   posting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
+  /** New task, for someone who may give one, and why it can't be pressed. */
+  onNew?: () => void;
+  unmet?: string | null;
   posting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
@@ -102,7 +107,13 @@ export function TasksView({
   } else if (view.loading) {
     body = <TasksBars />;
   } else if (sections.length === 0) {
-    body = <EmptyLine line={tasksViewNothing(scope, view)} />;
+    body = (
+      <EmptyPlace
+        place={tasksEmptyPlace(scope, view)}
+        onAdd={onNew}
+        unmet={unmet}
+      />
+    );
   } else {
     body = sections.map((section, sectionAt) => (
       <TasksSection
@@ -233,7 +244,9 @@ function TaskViewRowView({
   );
   if (row.kind === "open") {
     return held ? (
-      <HeldOpenRow row={row} claims={claims} />
+      <ScrolledTo>
+        <OpenRow row={row} claims={claims} held />
+      </ScrolledTo>
     ) : (
       <OpenRow row={row} claims={claims} />
     );
@@ -349,30 +362,6 @@ function Tick({
 }
 
 type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
-
-/**
- * The posting a link named (#7713): its row held, and the screen scrolled
- * to it once it is laid out.
- */
-function HeldOpenRow({ row, claims }: { row: OpenTaskRow; claims: Claims }) {
-  const node = useRef<View | null>(null);
-  const scrollTo = useScrollToView();
-  const scrolled = useRef(false);
-  return (
-    <View
-      ref={node}
-      collapsable={false}
-      // Once, on its first layout, so it is measured where it sits.
-      onLayout={() => {
-        if (scrolled.current) return;
-        scrolled.current = true;
-        scrollTo(node.current);
-      }}
-    >
-      <OpenRow row={row} claims={claims} held />
-    </View>
-  );
-}
 
 function OpenRow({
   row,

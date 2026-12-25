@@ -109,11 +109,9 @@ function trackedAnswer(outcome: PushAskOutcome) {
 }
 
 /**
- * Onboarding's notifications step: s03 for a member who joined, and chapter
- * setup for the officer who created the chapter (#3351). Both ask the same
- * way, so the decision, the push read and the two answers live here once.
- * "Turn on" is `answerPushAsk()` in `primer.ts`, which shows the OS prompt
- * through `acceptPrimer()` (also what s16 Settings' push switch calls), or
+ * Joining's notifications step (`frapp/start/invite/notifications-step.tsx`):
+ * the decision, the push read and the two answers. "Turn on" is `answerPushAsk()` in `primer.ts`, which shows the OS prompt
+ * through `acceptPrimer()` (also what Settings' push switch calls), or
  * opens the phone's settings when no prompt can appear.
  *
  * `showPrimer` stays false until the stored decision and the push state have

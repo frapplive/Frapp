@@ -18,19 +18,20 @@ import {
   councilStarterLine,
   meetingWhenLabel,
 } from "@repo/validation";
-import { FrappMark, JoinHeading } from "../onboarding/join/join-frame";
-import { useJoinSession } from "../onboarding/join/join-session";
-import { SignInWays } from "../onboarding/join/sign-in-ways";
 import {
   keepTokenForReturn,
   useReturnedToken,
 } from "../recruitment/public/fragment-token";
+import { SignInHere } from "../start/sign-in-here";
+import { useStartSession } from "../start/use-start-session";
 import { Button } from "../ui/button";
+import { pressAttributes } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { Window } from "../ui/window";
+import { Heading } from "./heading";
 
 /** Where the link's token waits while a sign-in leaves the page and comes back. */
 const RETURN_KEY = "frapp.council-review.return";
@@ -47,7 +48,7 @@ const RETURN_KEY = "frapp.council-review.return";
  */
 export function CouncilReviewPage() {
   const token = useReturnedToken(RETURN_KEY);
-  const session = useJoinSession();
+  const session = useStartSession();
 
   if (token === undefined || session.state === "checking") {
     return (
@@ -72,21 +73,13 @@ export function CouncilReviewPage() {
   }
   if (session.state === "signed-out") {
     return (
-      <Frame>
-        <JoinHeading
-          mark={<FrappMark />}
-          title={WORDS.title}
-          line={WORDS.signInLine}
-        />
-        <div className="fr:flex fr:flex-col fr:gap-3">
-          <SignInWays
-            returnTo={COUNCIL_REVIEW_PATH}
-            onStart={() => keepTokenForReturn(RETURN_KEY, token)}
-            onSignedIn={session.recheck}
-            screen={COUNCIL_REVIEW_PATH}
-          />
-        </div>
-      </Frame>
+      <SignInHere
+        title={WORDS.title}
+        line={WORDS.signInLine}
+        path={COUNCIL_REVIEW_PATH}
+        onStart={() => keepTokenForReturn(RETURN_KEY, token)}
+        onSignedIn={session.recheck}
+      />
     );
   }
   return (
@@ -124,11 +117,7 @@ function Reading() {
 
 /** Nothing to answer here, and why: the link is dead, or it's their council. */
 function Refused({ title, line }: { title: string; line: string }) {
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-2">
-      <JoinHeading gold eyebrow={WORDS.team} title={title} line={line} />
-    </div>
-  );
+  return <Heading eyebrow={WORDS.team} title={title} line={line} />;
 }
 
 function LinkGone() {
@@ -178,10 +167,23 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
       WORDS.startedBy,
       councilStarterLine(review.started_by_name, review.started_title),
     ],
-    [WORDS.schoolEmail, review.started_by_email],
+    [
+      WORDS.schoolEmail,
+      review.started_by_email && (
+        <Reference track={WORDS.schoolEmail} text={review.started_by_email} />
+      ),
+    ],
     [WORDS.addsDomain, review.adds_domain],
-    [WORDS.toCheck, review.reference && <Reference text={review.reference} />],
-    [WORDS.sentSince, review.proof && <Reference text={review.proof} />],
+    [
+      WORDS.toCheck,
+      review.reference && (
+        <Reference track={WORDS.toCheck} text={review.reference} />
+      ),
+    ],
+    [
+      WORDS.sentSince,
+      review.proof && <Reference track={WORDS.sentSince} text={review.proof} />,
+    ],
     [WORDS.otherCouncils, others || WORDS.none],
     [WORDS.chapters, String(review.chapters_on_frapp)],
     [
@@ -194,14 +196,11 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
   const settled = review.status !== "waiting";
   return (
     <>
-      <div className="fr:flex fr:flex-col fr:gap-2">
-        <JoinHeading
-          gold
-          eyebrow={WORDS.team}
-          title={review.council_name}
-          line={`${review.school_name} · ${WORDS.started(meetingWhenLabel(review.started_at))}`}
-        />
-      </div>
+      <Heading
+        eyebrow={WORDS.team}
+        title={review.council_name}
+        line={`${review.school_name} · ${WORDS.started(meetingWhenLabel(review.started_at))}`}
+      />
       <Group>
         {facts.map(([label, value]) =>
           value ? (
@@ -269,15 +268,20 @@ function Facts({ token, review }: { token: string; review: CouncilReview }) {
   );
 }
 
-/** What a council gave to check, a link when it is one (`councilReferenceHref`). */
-function Reference({ text }: { text: string }) {
+/**
+ * What there is to check a council by, a link when it is one
+ * (`councilReferenceHref`). Its press is recorded by its row's label.
+ */
+function Reference({ track, text }: { track: string; text: string }) {
   const href = councilReferenceHref(text);
   if (!href) return text;
   return (
     <a
+      {...pressAttributes(track)}
       href={href}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
+      {...(href.startsWith("mailto:")
+        ? null
+        : { target: "_blank", rel: "noopener noreferrer nofollow" })}
       className="fr:text-text fr:underline fr:underline-offset-4"
     >
       {text}

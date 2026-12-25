@@ -54,10 +54,11 @@ import {
 import { AdjustSheet } from "../settings/points-tools";
 import { channelPath } from "../shell/places";
 import { roleBand } from "@repo/theme/role-tint";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
 import { HoverWord } from "../ui/hover-word";
@@ -285,7 +286,7 @@ export function MemberCard({
   );
 }
 
-export const MEMBER_MENU_ICONS = {
+const MEMBER_MENU_ICONS = {
   role: "people",
   adjust: "points",
   restore: "retry",
@@ -301,7 +302,7 @@ export const MEMBER_MENU_ICONS = {
 } as const satisfies Record<MemberMenuIcon, SymbolName>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
-export const MEMBER_SAY: MemberPageSay = {
+const MEMBER_SAY: MemberPageSay = {
   toast: tellAs("member-card: line"),
   failedLine: (title, error) => toastLine(title, errorCopy(error)),
 };
@@ -604,7 +605,9 @@ function PointsHistory({
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : lines.length === 0 ? (
-        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints(words)} />
+        <Group>
+          <EmptyPlace place="pointsHistory" />
+        </Group>
       ) : (
         <Group>
           {lines.map((line) => (

@@ -62,7 +62,7 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, entryText, size, space, text } from "../theme";
+import { color, entryText, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";

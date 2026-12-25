@@ -12,7 +12,7 @@ import {
 } from "@repo/chat-core/chat-backgrounds";
 import { AA_NORMAL, pairRatio, parseHex, relativeLuminance } from "@repo/color";
 import { ROLE_COLOR_PALETTE, ROLE_COLOR_SURFACES } from "@repo/validation";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * Chat backgrounds keep a message's text AA in the new look (#6851; Paul's
@@ -22,10 +22,7 @@ import { color } from "../theme";
  * over the same ground. The text colours the phone's new chat draws straight
  * on the conversation, measured against every pixel colour a built-in can
  * produce at its brightest (`chatBackgroundPaintSamples`) and against the
- * brightest pixel a photo can leave under its scrim (a pure white one). The
- * legacy look's guard is
- * `apps/web/components/chat/chat-background-contrast.spec.ts`; the paints
- * are the same, the text tokens are not.
+ * brightest pixel a photo can leave under its scrim (a pure white one).
  *
  * The text tokens are white at an alpha, so each is flattened over the
  * pixel it sits on (`pairRatio`). A chapter's own colour as text (a link, a

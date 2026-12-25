@@ -25,6 +25,7 @@ import {
   type RecorderState,
   type RecordingSubject,
 } from "./recorder-machine";
+import { recordUpload, recordUploadFailure } from "./upload-record";
 
 /**
  * Runs the meeting recorder (`spec/behavior/meetings.md` § Recording in the
@@ -1588,24 +1589,29 @@ export class MeetingRecorderController {
   ): Promise<"sent" | "failed" | "refused" | "cancelled"> {
     const onProgress = (sent: number, total: number) =>
       this.dispatch({ type: "upload_progress", sent, total });
-    if (this.device.sendFile) {
+    const sendFile = this.device.sendFile?.bind(this.device);
+    if (sendFile) {
       held.handedOff = true;
       await this.rememberTarget();
       let answer: { status: number; body: string };
       try {
-        answer = await this.device.sendFile(
-          uri,
-          signedUploadUrl(api.supabaseUrl, held.upload),
-          {
-            contentType: held.upload.contentType,
-            onProgress,
-            signal: abort.signal,
-          },
+        answer = await recordUpload(
+          () =>
+            sendFile(uri, signedUploadUrl(api.supabaseUrl, held.upload), {
+              contentType: held.upload.contentType,
+              onProgress,
+              signal: abort.signal,
+            }),
+          { byThePhone: true },
         );
-      } catch {
-        return abort.signal.aborted ? "cancelled" : "failed";
+      } catch (error) {
+        if (abort.signal.aborted) return "cancelled";
+        recordUploadFailure(error);
+        return "failed";
       }
-      return storageAnswer(answer);
+      const ended = storageAnswer(answer);
+      if (ended !== "sent") recordUploadFailure(answer);
+      return ended;
     }
     try {
       await this.send(this.device.source(uri, size), held.upload, {
@@ -1620,6 +1626,7 @@ export class MeetingRecorderController {
       return "sent";
     } catch (error) {
       if (abort.signal.aborted) return "cancelled";
+      recordUploadFailure(error);
       if (
         isNetworkFailure(error) ||
         (error instanceof ResumableUploadError && error.failure === "network")

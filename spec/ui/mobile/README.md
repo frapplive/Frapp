@@ -4,7 +4,7 @@ What someone changing the phone app has to know about where it runs, and can't g
 
 ## Run paths: Expo Go vs EAS
 
-Development runs in Expo Go. Members run store builds, and Frapp Staging is a build of its own. Expo Go lacks some native packages, and an older store build lacks the ones added after it while still taking new JavaScript over the air. So:
+Development runs in Expo Go. Members run store builds. Expo Go lacks some native packages, and an older store build lacks the ones added after it while still taking new JavaScript over the air. So:
 
 - A package that isn't in every one of those is imported only through its own module, which checks where it is running first. Lint refuses a direct import and names the module to use.
 - Not in Expo Go, where importing them crashes it: `expo-notifications`, `@react-native-google-signin/google-signin`, `expo-speech-recognition` and `react-native-keyboard-controller`. `expo-audio` is in Expo Go, but without the background recording the meeting recorder needs.

@@ -9,15 +9,22 @@
   "exports": {
     "./tailwind": "./src/tailwind.config.ts",
     "./tokens": "./src/tokens.ts",
+    "./ink": "./src/ink.ts",
+    "./paper": "./src/paper.ts",
+    "./phone": "./src/phone/index.ts",
+    "./phone-density": "./src/phone/density.ts",
     "./frapp.css": "./src/frapp.css",
+    "./frapp-css": "./src/frapp-css.ts",
     "./signet.css": "./src/signet.css",
     "./signet": "./src/signet.ts",
     "./member-avatar-tint": "./src/member-avatar-tint.ts",
     "./glass": "./src/glass.ts",
     "./nav-glyphs": "./src/nav-glyphs.ts",
-    "./chat-backgrounds": "./src/chat-backgrounds.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
+    "./drawing": "./src/art/draw.ts",
+    "./empty-art": "./src/art/empty/index.ts",
+    "./pictures": "./src/art/pictures/index.ts",
     "./role-tint": "./src/role-tint.ts"
   },
   "scripts": {
@@ -28,8 +35,19 @@
     "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts"
   },
   "dependencies": {
-    "@repo/chat-core": "*",
     "@repo/color": "*"
+  },
+  "peerDependencies": {
+    "expo-secure-store": "*",
+    "react-native": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo-secure-store": {
+      "optional": true
+    },
+    "react-native": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@repo/chapter-theme": "*",
@@ -39,6 +57,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^26.6.12",
     "postcss": "^8.5.32",
+    "react-native-web": "~0.21.0",
     "tailwindcss": "^4.3.3",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

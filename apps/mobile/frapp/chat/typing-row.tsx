@@ -14,7 +14,14 @@ import Animated, {
 } from "react-native-reanimated";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { useTypingRow, type TypingFace } from "@repo/hooks";
-import { color, radius, size, space, text, typingDots } from "../theme";
+import {
+  color,
+  radius,
+  size,
+  space,
+  text,
+  typingDots,
+} from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 
@@ -39,13 +46,21 @@ export function TypingRow({
   blockState,
   viewerId,
   named = true,
+  onTypists,
 }: {
   typingUsers: readonly string[];
   blockState: BlockState;
   viewerId: string | null;
   named?: boolean;
+  /** Told who it draws; null in a thread, which checks nothing. */
+  onTypists: Parameters<typeof useTypingRow>[3];
 }) {
-  const { line, faces } = useTypingRow(typingUsers, blockState, viewerId);
+  const { line, faces } = useTypingRow(
+    typingUsers,
+    blockState,
+    viewerId,
+    onTypists,
+  );
   const [first, second] = faces;
   const face = (typist: TypingFace, step: "base" | "small") => (
     <Face name={typist.name} src={typist.src} tint={typist.tint} size={step} />
@@ -91,7 +106,7 @@ export function TypingRow({
  * The three dots, pulsing in turn (`typingDots`); held still at a steady
  * grey while the device asks for less motion.
  */
-function TypingDots() {
+export function TypingDots() {
   const reduce = useReducedMotion();
   const one = useSharedValue<number>(typingDots.still);
   const two = useSharedValue<number>(typingDots.still);

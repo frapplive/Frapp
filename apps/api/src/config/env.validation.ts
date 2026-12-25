@@ -3,12 +3,12 @@ import {
   isProductionSupabaseUrl,
 } from '@repo/validation';
 import { validateClientPolicyEnv } from '../application/services/client-policy.service';
-import { validateDevLogEnv } from '../application/services/dev-log.service';
 import { validateAiEnv } from './ai-config';
 import { validateAiSpendEnv } from './ai-spend-config';
 import { validateAiStoredTextEnv } from './ai-stored-text-config';
 import { validateCalendarFeedEnv } from './calendar-feed-config';
 import { validateFrappTeamEnv } from './frapp-team-config';
+import { validateFreeMonthsEnv } from './free-months-config';
 import { validateGoogleCalendarEnv } from './google-calendar-config';
 import { validateGoogleDriveEnv } from './google-drive-config';
 import { classifySupabaseKey } from './supabase-key';
@@ -22,7 +22,7 @@ const REQUIRED_ENV_VARS = [
 
 // Optional (not validated at boot): the pseudonymous-analytics pipeline (#464)
 // degrades to a no-op provider when these are unset, so local dev / tests / CI
-// boot without them. In staging/production they are provisioned via Infisical
+// boot without them. In production they are provisioned via Infisical
 // (see docs/internal/environment/ENV_REFERENCE.md):
 //   - ANALYTICS_HMAC_SALT  per-environment salt for hmac_sha256(salt, user_id)
 //   - POSTHOG_API_KEY      enables the PostHog Node lifecycle adapter
@@ -66,11 +66,6 @@ const REQUIRED_ENV_VARS = [
 // switch the gate off silently. Rules: validateClientPolicyEnv.
 //   - MOBILE_MIN_VERSION_IOS / MOBILE_MIN_VERSION_ANDROID
 //   - MOBILE_UPDATE_URL_IOS / MOBILE_UPDATE_URL_ANDROID
-//
-// Also optional (#4145): the team's Dev log channel. Unset, the route answers
-// 404. Set, all three are checked here, because a half-set trio would read as
-// "off" and hide the typo. Rules: validateDevLogEnv.
-//   - DEV_LOG_TOKEN_SHA256 / DEV_LOG_CHAPTER_ID / DEV_LOG_CHANNEL_ID
 //
 // Also optional: the AI features. With no provider credential and no
 // AI_PROVIDER=scripted, every AI route answers 404 and the gateway makes no
@@ -120,6 +115,11 @@ const REQUIRED_ENV_VARS = [
 // view:
 //   - FRAPP_TEAM_EMAILS  sign-in addresses, separated by commas; checked at boot
 //
+// Also optional (#8877): when a chapter that was brought in counts as up and
+// running (config/free-months-config.ts). Unset, nobody gets free months. Its
+// numbers are private:
+//   - FREE_MONTHS_RULE   three whole numbers; checked at boot
+//
 // Also optional (#4631): GIFs in chat. Unset, GET /v1/gifs/availability says
 // off and both clients hide the GIF picker. Not checked at boot.
 //   - KLIPY_API_KEY      the KLIPY app key (infrastructure/gifs/)
@@ -162,11 +162,6 @@ export function validateEnv(config: Record<string, unknown>) {
     throw new Error(clientPolicyProblems.join(' '));
   }
 
-  const devLogProblems = validateDevLogEnv(config);
-  if (devLogProblems.length > 0) {
-    throw new Error(devLogProblems.join(' '));
-  }
-
   const calendarFeedProblems = validateCalendarFeedEnv(config);
   if (calendarFeedProblems.length > 0) {
     throw new Error(calendarFeedProblems.join(' '));
@@ -175,6 +170,11 @@ export function validateEnv(config: Record<string, unknown>) {
   const frappTeamProblems = validateFrappTeamEnv(config);
   if (frappTeamProblems.length > 0) {
     throw new Error(frappTeamProblems.join(' '));
+  }
+
+  const freeMonthsProblems = validateFreeMonthsEnv(config);
+  if (freeMonthsProblems.length > 0) {
+    throw new Error(freeMonthsProblems.join(' '));
   }
 
   const googleCalendarProblems = validateGoogleCalendarEnv(config);
@@ -200,9 +200,8 @@ export function validateEnv(config: Record<string, unknown>) {
   }
 
   // Production invite emails are built from APP_URL. https: alone still
-  // allows https://app.staging.frapp.live, which would send the first cohort
-  // to staging. Unset APP_URL keeps the production-origin fallback in
-  // invite-link.util.ts. The Docker image does not copy .github/, so the
+  // allows any other host, which would send every invite there. Unset APP_URL
+  // keeps the production-origin fallback in invite-link.util.ts. The Docker image does not copy .github/, so the
   // production Supabase host is identified by @repo/validation (pinned to
   // environments.json in that package's tests).
   const supabaseUrl = config.SUPABASE_URL;

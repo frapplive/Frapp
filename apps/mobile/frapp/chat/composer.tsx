@@ -29,7 +29,7 @@ import {
   type MentionRolePick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
-import { composerAnatomy as anatomy } from "../theme";
+import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
@@ -41,6 +41,7 @@ import {
   useFieldDictation,
 } from "@/lib/dictation/use-field-dictation";
 import { useSendWhenHeard } from "@/lib/dictation/use-send-when-heard";
+import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import type { ComposerAttach } from "./composer-attach";
 import { DictationHeard, DictationLevel, DictationStop } from "../ui/dictation";
 import { MentionList } from "./mention-list";
@@ -339,8 +340,9 @@ export function Composer({
   // and words written meanwhile aren't emptied with the note. The field waits
   // even if a reply or an edit takes its place meanwhile: the words in it are
   // the note.
-  const forwardOut =
-    sending === "forward" || Boolean(answer && askPost?.posting);
+  const forwardOut = sending === "forward" || askPost?.posting === true;
+  // The box on screen empties with its words on a send.
+  const { markSent, isStaleEcho } = useClearedOnSend(field, text, "chat");
   const list = useMentionList({
     field,
     text,
@@ -349,8 +351,8 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
     edit: edit && {
-      // Read again once the names are in, so its picks start again.
-      key: edit.rostered ? `${edit.of}:names` : edit.of,
+      key: edit.of,
+      rostered: edit.rostered,
       links: edit.links,
       people: edit.people,
       roles: edit.roles,
@@ -423,7 +425,7 @@ export function Composer({
     needsSaid: composer.needsSaid,
     canSend: canSend && !composer.scheduleOut,
     busy,
-    sending: answer && askPost?.posting ? "post" : sending,
+    sending: askPost?.posting ? "post" : sending,
     asking:
       Boolean(ask?.send) &&
       ask?.access === "yes" &&
@@ -518,7 +520,10 @@ export function Composer({
     askPost,
     holdsLongEdit: true,
     onHeldPress: dictating ? heardSend.hold : null,
-    onGo: voice.sent,
+    onGo: () => {
+      voice.sent();
+      markSent();
+    },
     onSend: ({ body, mentionPicks, rolePicks, words }) =>
       onSend({ body, mentionPicks, rolePicks, restoreText: words }),
     onSaveEdit,
@@ -551,6 +556,7 @@ export function Composer({
         stacked={model.shape === "stacked"}
         locked={model.fieldLocked}
         busy={busy}
+        isStaleEcho={isStaleEcho}
         onWords={(body) => {
           if (body && !editing) onTyping?.();
         }}

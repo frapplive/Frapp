@@ -92,8 +92,6 @@ export const ROLES_PAGE_WORDS = {
   deleteFailed: (name: string) => `Couldn't delete ${name}`,
   moveFailed: (name: string) => `Couldn't move ${name}`,
   deleted: (name: string) => `${name} was deleted`,
-  // Groups (#6317): the lists Frapp keeps from member details.
-  groupsEmpty: "No class year or major has members yet.",
   groupsFailed: "Couldn't load groups",
   groupKinds: {
     pledge_class: "Classes",

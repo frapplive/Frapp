@@ -11,7 +11,7 @@ import {
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   useFailureToast,
@@ -75,10 +75,6 @@ export function ReportAnswerSheet({
   // answer with no receipt keeps none of its text.
   const keepsText = aiReportKeepsText(policy, subject, receipt);
 
-  const close = () => {
-    if (!report.isPending) onClose();
-  };
-
   async function send() {
     if (!reason || keepsText === null || report.isPending) return;
     setFailure(null);
@@ -109,9 +105,10 @@ export function ReportAnswerSheet({
   return (
     <Sheet
       open
-      onClose={close}
+      onClose={onClose}
       title={AI_REPORT_COPY.titles[subject]}
       changed={reason !== initialReason || note.trim().length > 0}
+      busy={report.isPending}
       commit={{
         label: AI_REPORT_COPY.send,
         unmet: reason ? null : AI_REPORT_COPY.reasonNeeded,

@@ -42,6 +42,7 @@ describe('ChapterGuard', () => {
     chapterId: undefined as unknown,
     subscriptionStatus: undefined as unknown,
     enabledModules: undefined as unknown,
+    tenantKind: undefined as unknown,
     ...overrides,
   });
 
@@ -570,10 +571,13 @@ describe('ChapterGuard', () => {
         member: { id: 'member-1', role_ids: [] },
         chapter: { subscription_status: 'active', kind: 'council' },
       });
+      const request = buildRequest();
 
       await expect(
-        guard.canActivate(mockExecutionContext(buildRequest())),
+        guard.canActivate(mockExecutionContext(request)),
       ).resolves.toBe(true);
+      // What a route both kinds use tells them apart by.
+      expect(request.tenantKind).toBe('council');
     });
 
     it('refuses a chapter tenant on a council route', async () => {

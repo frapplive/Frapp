@@ -4,6 +4,7 @@ import { buildResourceIndex, resourceAudienceLabel } from "./resources-browse";
 import {
   isMinutesPlace,
   minutesList,
+  type MinutesReads,
   type useMinutesList,
 } from "./resources-minutes";
 import type { ResourceViewer } from "./resource-menu";
@@ -248,6 +249,8 @@ export function minutesListMocks(
   source: {
     meetings: MeetingRow[];
     toWrite: ActivityMinutesToWrite[];
+    /** How the list's own reads stand; read when left out. */
+    minutesReads?: MinutesReads;
     rereadMinutes: () => void;
   },
   /** Read lazily, so it may name a constant the spec declares below. */
@@ -258,6 +261,7 @@ export function minutesListMocks(
       meetings: source.meetings,
       byId: new Map(source.meetings.map((row) => [row.id, row])),
       settled: true,
+      failed: false,
       refetch: source.rereadMinutes,
     }),
     useMinutesList: ({
@@ -267,6 +271,7 @@ export function minutesListMocks(
       now,
     }: Parameters<typeof useMinutesList>[0]) => ({
       reread: source.rereadMinutes,
+      reads: source.minutesReads ?? "read",
       list:
         place && isMinutesPlace(place)
           ? minutesList({

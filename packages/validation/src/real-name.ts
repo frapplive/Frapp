@@ -1,15 +1,11 @@
 import { DISPLAY_NAME_MAX_LENGTH } from "./field-limits";
 import { needsName } from "./onboarding-you";
-import {
-  nameParts,
-  namePartsTooLong,
-  type NameParts,
-} from "./name-parts";
+import { nameParts, namePartsTooLong, type NameParts } from "./name-parts";
 import { PROFILE_FIELD_COPY } from "./profile-copy";
 
 /**
- * A member's real first and last name (Paul, 2026-12-17, #8209). Setup's
- * Your room asks both, on the web and the phone, and the API checks the same
+ * A member's real first and last name (Paul, 2026-12-17, #8209). The
+ * name step asks both, on the web and the phone, and the API checks the same
  * rule (`PATCH /v1/users/me`), so the two can't disagree on what a name is.
  *
  * A part is letters from any language, with the spaces, hyphens,
@@ -85,7 +81,7 @@ export function realNameReady(parts: NameParts): boolean {
 }
 
 /**
- * What Your room's two boxes start with. A confirmed name is the member's
+ * What the name step's two boxes start with. A confirmed name is the member's
  * own and shows as it is. Otherwise the name sign-in carried, split
  * (`nameParts`): Apple's first and last as Apple sent them, Google's one
  * string split at the last word, for the member to check. A stand-in sign-in
@@ -106,7 +102,7 @@ export function realNameStart(me: {
 /**
  * Whether this account still owes setup's name: it has never confirmed a
  * first and last name (`users.name_confirmed_at`). Every member did once
- * after 2026-12-17, so the app shows Your room to each again, filled in.
+ * after 2026-12-17, so the app shows the name step to each again, filled in.
  * Only an answer that says so owes it: a read without the field (an API
  * from before it) never sends anyone back.
  */

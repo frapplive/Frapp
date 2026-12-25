@@ -183,6 +183,11 @@ export interface ChatActionContext {
    * content-derived (see `outbox-analytics.ts`).
    */
   track?: (event: string, properties?: AnalyticsProperties) => void;
+  /**
+   * A message was sent with no connection, so no call to the API says that it
+   * waits, and `track`, which calls the API, can't either.
+   */
+  onHeld?: () => void;
 }
 
 /** Serializes uploaded attachment claims for `POST /v1/channels/{id}/messages`. */
@@ -216,6 +221,10 @@ function patchRowCache(
     messageCacheKey(target.channelId, target.threadRootId),
     updater,
   );
+}
+
+function isOffline(ctx: ChatActionContext): boolean {
+  return (ctx.net ?? browserNetworkState).isOffline();
 }
 
 /** Analytics must not fail a send or turn a committed write into `{ ok: false }`. */
@@ -549,14 +558,17 @@ export interface SendMessageArgs {
    */
   onQueued?: () => void;
   /**
-   * How many prior attempts have already failed for this message — for
-   * analytics only. `ctx.outbox.enqueue`'s return value always reports
-   * `attempts: 0` (every enqueue is a fresh `put`, including a retry's
-   * re-enqueue of the same `clientId`), so a retry/flush resend passes the
-   * outbox row's real count through here rather than reading the reset
-   * value. Omitted (a first-time compose send) reads as `0`.
+   * How many tries of this message have already failed, for analytics only. A
+   * resend writes the outbox row afresh, so a retry or flush passes the row's
+   * count through here. Omitted (a first-time compose send) reads as `0`.
    */
   priorAttempts?: number;
+  /**
+   * When the outbox first took this message, which a retry or flush passes
+   * through for the same reason. It keeps the message's place in the queue
+   * when its try fails, and `elapsed_ms` says how long it waited in all.
+   */
+  queuedAt?: number;
 }
 
 /**
@@ -587,6 +599,38 @@ export const POSTED_OUTBOX_WARNING =
   "The message was sent, but this device couldn't finish saving it. Don't send it again — check the channel first.";
 
 /**
+ * How long a send counts as still going; after that it counts as lost. The API
+ * client gives a chat send 10 seconds (`REQUEST_TIMEOUT_MS.watched`), but only
+ * from when the sign-in token is read, and the phone's read of it has no
+ * limit, so a send can hang for good.
+ */
+export const SEND_WAIT_MS = 30_000;
+
+/**
+ * The sends still going, by `client_message_id`. A message stays in the outbox
+ * until its POST is answered, so a flush finds it there meanwhile, and this is
+ * how it knows not to post it again. Each says whether the send ended in time,
+ * and none reject.
+ */
+const sendsUnderWay = new Map<string, Promise<boolean>>();
+
+/** How many sends have left {@link sendsUnderWay}. */
+let sendsOver = 0;
+
+/** Waits for a send, and says whether it ended within {@link SEND_WAIT_MS}. */
+async function waitForSend(send: Promise<unknown>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), SEND_WAIT_MS);
+  });
+  try {
+    return await Promise.race([send.then(() => true as const), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Optimistic send + idempotent invoke. Identity is sourced from `ctx.userId`
  * (the authenticated session) — never the client payload.
  *
@@ -599,6 +643,24 @@ export async function sendMessage(
   ctx: ChatActionContext,
   args: SendMessageArgs,
 ): Promise<SendMessageResult> {
+  const clientId = args.clientMessageId ?? randomClientId();
+  const send = queueAndPost(ctx, clientId, args);
+  const going = waitForSend(send)
+    .catch(() => true)
+    .finally(() => {
+      sendsOver += 1;
+      // Unless a second send of it has begun, such as a second tap on Retry.
+      if (sendsUnderWay.get(clientId) === going) sendsUnderWay.delete(clientId);
+    });
+  sendsUnderWay.set(clientId, going);
+  return send;
+}
+
+async function queueAndPost(
+  ctx: ChatActionContext,
+  clientId: string,
+  args: SendMessageArgs,
+): Promise<SendMessageResult> {
   if (!ctx.userId) {
     ctx.toast?.({
       title: "You're signed out",
@@ -607,7 +669,6 @@ export async function sendMessage(
     });
     return {};
   }
-  const clientId = args.clientMessageId ?? randomClientId();
 
   // A prior attempt already merged the server row (POST ok, `dequeue` failed).
   // Do not upsert a second pending card; just finish bookkeeping. Flush and
@@ -668,12 +729,15 @@ export async function sendMessage(
     rolePicks: args.rolePicks?.length ? [...args.rolePicks] : null,
   } as const;
 
+  const attempts = args.priorAttempts ?? 0;
   let enqueued: OutboxRow;
   try {
     enqueued = await ctx.outbox.enqueue({
       clientId,
       channelId: args.channelId,
       body: args.content,
+      attempts,
+      queuedAt: args.queuedAt ?? Date.now(),
       ...intent,
     });
   } catch (err) {
@@ -685,13 +749,15 @@ export async function sendMessage(
     throw err;
   }
   args.onQueued?.();
-  const attempts = args.priorAttempts ?? 0;
   emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.queued, {
     channel_id: args.channelId,
     attempts,
   });
   // Offline: the row is safely queued; the reconnect flush will POST it.
-  if ((ctx.net ?? browserNetworkState).isOffline()) return {};
+  if (isOffline(ctx)) {
+    ctx.onHeld?.();
+    return {};
+  }
 
   let sent: RawChatMessage | undefined;
   try {
@@ -1044,6 +1110,7 @@ function sendArgsFromOutbox(row: OutboxRow): SendMessageArgs {
     rolePicks: row.rolePicks ?? null,
     clientMessageId: row.clientId,
     priorAttempts: row.attempts,
+    queuedAt: row.queuedAt,
     keepDraft: true,
   };
 }
@@ -1076,17 +1143,68 @@ export async function discardOutboxRow(
   });
 }
 
+/** How many flushes have been asked for, which numbers them. */
+let flushesAsked = 0;
+
+/** The flush that now sends each channel's held messages: the last asked for. */
+const channelFlushes = new Map<string, number>();
+
 /**
- * Strictly sequential flush of the queued outbox (oldest first). Idempotent at
- * the server thanks to the partial unique index on `(channel_id, sender_id,
- * client_message_id)`.
+ * Sends the queued outbox. Idempotent at the server thanks to the partial
+ * unique index on `(channel_id, sender_id, client_message_id)`.
+ *
+ * Both apps ask for one from two places on a reconnect (the network is back,
+ * the open channel is live), and two at once posted every held message twice
+ * (#9094). So the last one asked for takes each channel over: it has the
+ * clients of the member and chapter now open, and reads the queue as it is.
+ *
+ * Channels don't wait for each other, because the phone's queue holds every
+ * chapter's.
  */
 export async function flushOutbox(ctx: ChatActionContext): Promise<void> {
-  if (!ctx.userId) return;
-  if ((ctx.net ?? browserNetworkState).isOffline()) return;
-  const rows = await ctx.outbox.listQueued();
-  for (const row of rows) {
-    await sendMessage(ctx, sendArgsFromOutbox(row));
+  if (!ctx.userId || isOffline(ctx)) return;
+  const flush = (flushesAsked += 1);
+  const queued = await ctx.outbox.listQueued();
+  const channels = new Set(queued.map((row) => row.channelId));
+  await Promise.all([...channels].map((id) => flushChannel(ctx, id, flush)));
+}
+
+/** Sends one channel's queued messages, oldest first, one at a time. */
+async function flushChannel(
+  ctx: ChatActionContext,
+  channelId: string,
+  flush: number,
+): Promise<void> {
+  if ((channelFlushes.get(channelId) ?? 0) > flush) return;
+  channelFlushes.set(channelId, flush);
+  const takenOver = () => channelFlushes.get(channelId) !== flush;
+  const tried = new Set<string>();
+  const lost = new Set<string>();
+  try {
+    while (!isOffline(ctx) && !takenOver()) {
+      // Read again for each message: it may have gone, or been discarded,
+      // while the one before it was on its way.
+      const before = sendsOver;
+      const queued = await ctx.outbox.listQueued();
+      // A send that ended during the read may still be in the list.
+      if (sendsOver !== before || takenOver()) continue;
+      const left = queued.filter(
+        (row) => row.channelId === channelId && !tried.has(row.clientId),
+      );
+      // What hung once may hang again, so it goes after the rest.
+      const row = left.find(({ clientId }) => !lost.has(clientId)) ?? left[0];
+      if (!row) return;
+      const going = sendsUnderWay.get(row.clientId);
+      if (going) {
+        // Not this flush's try: still queued once it is over, it is sent then.
+        if (!(await going)) lost.add(row.clientId);
+      } else {
+        tried.add(row.clientId);
+        await waitForSend(sendMessage(ctx, sendArgsFromOutbox(row)));
+      }
+    }
+  } finally {
+    if (!takenOver()) channelFlushes.delete(channelId);
   }
 }
 

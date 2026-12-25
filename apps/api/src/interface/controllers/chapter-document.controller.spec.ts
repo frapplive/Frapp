@@ -1,4 +1,6 @@
 import { TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { configureApp } from '../../bootstrap';
 import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory';
 import { ChapterDocumentController } from './chapter-document.controller';
 import { ChapterDocumentService } from '../../application/services/chapter-document.service';
@@ -12,10 +14,12 @@ import {
 } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { InternalFaultError } from '#domain/errors/domain-error';
+import { listenForTests } from '#test/helpers/listen-app';
 
 describe('ChapterDocumentController', () => {
   let controller: ChapterDocumentController;
   let service: ChapterDocumentService;
+  let module: TestingModule;
 
   const mockChapterDocumentService = {
     requestUploadUrl: jest.fn(),
@@ -25,7 +29,7 @@ describe('ChapterDocumentController', () => {
   const mockChat = { sendRecordMention: jest.fn() };
 
   beforeEach(async () => {
-    const module: TestingModule = await createUnguardedTestingModule({
+    module = await createUnguardedTestingModule({
       controllers: [ChapterDocumentController],
       providers: [
         {
@@ -188,7 +192,7 @@ describe('ChapterDocumentController', () => {
         'user-1',
         undefined,
         undefined,
-        'true',
+        true,
       );
       expect(findByChapter).toHaveBeenLastCalledWith(
         'chapter-123',
@@ -196,13 +200,22 @@ describe('ChapterDocumentController', () => {
         undefined,
         { minutes: true },
       );
-      await controller.list('chapter-123', 'user-1', undefined, undefined, '1');
-      expect(findByChapter).toHaveBeenLastCalledWith(
-        'chapter-123',
-        'user-1',
-        undefined,
-        { minutes: false },
-      );
+    });
+
+    // Through a real request: the app's own pipe runs before the route's.
+    it('refuses a minutes that is neither true nor false (#8649)', async () => {
+      const findByChapter = jest.fn().mockResolvedValue([]);
+      Object.assign(mockChapterDocumentService, { findByChapter });
+      const app = module.createNestApplication();
+      configureApp(app);
+      await listenForTests(app);
+      const list = (minutes: string) =>
+        request(app.getHttpServer()).get(`/v1/documents?minutes=${minutes}`);
+      await list('1').expect(400);
+      expect(findByChapter).not.toHaveBeenCalled();
+      await list('true').expect(200);
+      expect(findByChapter.mock.calls[0]?.at(-1)).toEqual({ minutes: true });
+      await app.close();
     });
   });
 

@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, useWindowDimensions, type View } from "react-native";
-import { space, timing } from "../theme";
+import { space, timing } from "@repo/theme/phone";
 import { SHORT_SHEET_SHARE } from "../ui/sheet";
 
 /**
@@ -214,7 +214,7 @@ export function useHeldInView(
 }
 
 /** Where `view` is drawn in the window, or `null` where it can't say. */
-function frameOf(view: View | null): Promise<Frame | null> {
+export function frameOf(view: View | null): Promise<Frame | null> {
   return new Promise((resolve) => {
     if (!view || typeof view.measureInWindow !== "function") {
       resolve(null);

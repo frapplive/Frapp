@@ -81,6 +81,8 @@ describe("leaveWhenSignedOutElsewhere", () => {
       ["/check-in", 0],
       ["/f/sigma-spring", 0],
       ["/no-such-page", 1],
+      ["/school", 0],
+      ["/council-review", 0],
     ] as const) {
       assign.mockClear();
       vi.stubGlobal("location", { pathname: path, assign });

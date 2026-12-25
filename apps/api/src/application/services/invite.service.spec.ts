@@ -237,8 +237,10 @@ describe('InviteService', () => {
       sendCouncilFormReceiptEmail: jest.fn().mockResolvedValue(true),
       sendInterestFormPushedUpEmail: jest.fn().mockResolvedValue(true),
       sendCouncilAskEmail: jest.fn().mockResolvedValue(true),
+      sendCouncilChapterInviteEmail: jest.fn().mockResolvedValue(true),
       sendSuggestionEmail: jest.fn().mockResolvedValue(true),
       sendBillingReminderEmail: jest.fn(),
+      sendJoinRequestEmail: jest.fn(),
       sendPlanCanceledEmail: jest.fn(),
     };
     mockConfig = { get: jest.fn().mockReturnValue(undefined) };
@@ -280,6 +282,7 @@ describe('InviteService', () => {
       findBySubscriptionId: jest.fn(),
       findByCustomerId: jest.fn(),
       claimSubscriptionId: jest.fn(),
+      replaceSubscriptionId: jest.fn(),
       findAwaitingSubscription: jest.fn(),
       findBilled: jest.fn().mockResolvedValue([]),
       updatePaletteIfSeedUnchanged: jest.fn(),
@@ -1226,6 +1229,9 @@ describe('InviteService', () => {
           chapter_id: 'ch-1',
           member_count: 41,
           sent_at: '2024-01-01',
+          designation: null,
+          founded_year: null,
+          school_short: null,
         });
         expect(mockMemberRepo.countByChapter).toHaveBeenCalledWith('ch-1');
         expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
@@ -1261,6 +1267,52 @@ describe('InviteService', () => {
           expect(mockMemberRepo.countByChapter).not.toHaveBeenCalled();
         },
       );
+
+      describe("the chapter's plaque", () => {
+        const PLAQUE = {
+          designation: 'Epsilon Chi',
+          founded_at: 1919,
+          school_short: 'RPI',
+        };
+        const PLAQUE_KEYS = ['designation', 'founded_year', 'school_short'];
+
+        beforeEach(() => {
+          mockChapterRepo.findById.mockResolvedValue(chapter(PLAQUE));
+        });
+
+        it('is on a live link, with no second chapter read', async () => {
+          await expect(service.details('preview-token')).resolves.toMatchObject(
+            {
+              state: 'live',
+              designation: 'Epsilon Chi',
+              founded_year: 1919,
+              school_short: 'RPI',
+            },
+          );
+          expect(mockChapterRepo.findById).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+          ['expired', { expires_at: '2020-01-01T00:00:00.000Z' }],
+          ['used', { used_at: '2024-01-02' }],
+          ['off', { used_at: '2024-01-02', revoked_at: '2024-01-02' }],
+        ])('is left out of a link that is %s', async (state, overrides) => {
+          mockInviteRepo.findByToken.mockResolvedValue(invite(overrides));
+          const details = await service.details(
+            'preview-token',
+            new Date('2024-01-05'),
+          );
+          expect(details.state).toBe(state);
+          for (const key of PLAQUE_KEYS)
+            expect(details).not.toHaveProperty(key);
+        });
+
+        it('is not on the signed-in preview', async () => {
+          const preview = await service.preview('preview-token');
+          for (const key of PLAQUE_KEYS)
+            expect(preview).not.toHaveProperty(key);
+        });
+      });
 
       it('answers 404 for a dead invite older than the dead card keeps it', async () => {
         mockInviteRepo.findByToken.mockResolvedValue(
@@ -1746,7 +1798,7 @@ describe('InviteService', () => {
           code: 'legal.acceptance_required',
         }),
       });
-      // The same link works once they tick the box.
+      // The same link works once they agree.
       expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
       expect(mockMemberRepo.create).not.toHaveBeenCalled();
     });

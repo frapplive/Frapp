@@ -619,7 +619,7 @@ export class StudyHoursService {
 }
 
 /** Whether `row` holds in the week that starts on `week`. */
-export function standsIn(row: StudyHourRequirement, week: string): boolean {
+function standsIn(row: StudyHourRequirement, week: string): boolean {
   return (
     row.starts_on <= week &&
     (row.ends_on === null || row.ends_on > week) &&

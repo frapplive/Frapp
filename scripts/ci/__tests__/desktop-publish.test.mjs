@@ -563,7 +563,7 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
   const api = readFileSync(join(repo, "apps/api/src/domain/constants/desktop-updates.ts"), "utf8");
   const workflow = readFileSync(join(repo, ".github/workflows/desktop-release.yml"), "utf8");
-  const builder = readFileSync(join(repo, "apps/desktop/electron-builder.base.yml"), "utf8");
+  const builder = readFileSync(join(repo, "apps/desktop/electron-builder.yml"), "utf8");
   const controller = readFileSync(join(repo, "apps/api/src/interface/controllers/desktop-update.controller.ts"), "utf8");
   const gcp = readFileSync(join(repo, "scripts/gcp/lib.sh"), "utf8");
   const deployProduction = readFileSync(join(repo, ".github/workflows/deploy-production.yml"), "utf8");
@@ -576,7 +576,7 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const bucket = written("DESKTOP_BUCKET");
   // Deploy production's desktop job writes the same one.
   assert.equal(/^ +DESKTOP_BUCKET: (\S+)$/m.exec(deployProduction)?.[1], bucket);
-  assert.equal(/^  production: '([^']+)',$/m.exec(api)?.[1], bucket);
+  assert.equal(/^export const DESKTOP_RELEASES_BUCKET = '([^']+)';$/m.exec(api)?.[1], bucket);
   assert.match(gcp, new RegExp(`^DESKTOP_RELEASES_BUCKET_PRODUCTION="${bucket}"$`, "m"));
   assert.equal(/^export const DESKTOP_RELEASES_PREFIX = '([^']+)';$/m.exec(api)?.[1], PREFIX);
   assert.ok(api.includes(`const RELEASE_FILE = ${SERVED_FILE};`), "the API's file-name rule is SERVED_FILE");
@@ -587,7 +587,7 @@ test("the workflow, this script and the API name the same bucket and prefix", ()
   const host = /^GCP_PRODUCTION_HOST="([^"]+)"$/m.exec(gcp)?.[1];
   assert.equal(written("DESKTOP_UPDATE_URL"), `https://${host}/v1/desktop/updates`);
   // The app is packaged under the name and id its packaging file gives it
-  // (apps/desktop/src/shared/variant.spec.ts holds those to the app).
+  // (apps/desktop/src/shared/identity.spec.ts holds those to the app).
   const packaging = readFileSync(join(repo, "apps/desktop", written("DESKTOP_BUILDER_CONFIG")), "utf8");
   assert.match(packaging, new RegExp(`^productName: ${written("DESKTOP_APP_NAME")}$`, "m"));
   assert.match(packaging, new RegExp(`^appId: ${written("DESKTOP_APP_ID").replaceAll(".", "\\.")}$`, "m"));

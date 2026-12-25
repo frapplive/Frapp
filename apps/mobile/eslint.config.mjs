@@ -22,10 +22,24 @@ const nativeModuleImport = {
     "Dynamic import() of a non-Expo-Go native module is still an import. Go through the isolation module (@/lib/keyboard, @/lib/notifications/push, @/lib/apple-auth, @/lib/google-auth, @/lib/minutes/recorder/device, @/lib/dictation/speech, @/lib/webview, @/lib/media-library).",
 };
 
+/** The manipulator's own ways to render a picture; specs may mock them. */
+const pictureRender = {
+  selector:
+    "ImportDeclaration[source.value='expo-image-manipulator'] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier, ImportSpecifier[imported.name=/anipulat/][importKind!='type'])",
+  message:
+    "Render a picture with withImage from @/lib/render-image. On Android a render is lost when its context is garbage-collected before it is done (#9010).",
+};
+
 /** @type {import("eslint").Linter.Config[]} */
 export default [
-  // Written by scripts/build-pdf-viewer.cjs on every Metro start; gitignored.
-  { ignores: ["lib/pdf-viewer/viewer-html.generated.js"] },
+  // Written by scripts/build-pdf-viewer.cjs and scripts/build-house-page.cjs on
+  // every Metro start; gitignored.
+  {
+    ignores: [
+      "lib/pdf-viewer/viewer-html.generated.js",
+      "lib/house/house-page.generated.js",
+    ],
+  },
   ...reactInternalConfig,
   {
     // CommonJS config files Node loads: the app's own, each Xcode
@@ -65,6 +79,7 @@ export default [
         // because a second config object setting the rule would replace it.
         ...mobileUiSyntaxExcept([]),
         nativeModuleImport,
+        pictureRender,
       ],
       "no-restricted-imports": [
         "error",
@@ -156,7 +171,7 @@ export default [
     // The new tree (UI cutover, #6440) draws from its own tokens only
     // (spec/ui/cutover.md § The fence): no colour, size or face written where
     // a token belongs. The values live in `@repo/theme/tokens` (#6444), so
-    // no file here is exempt, frapp/theme.ts included: it only adapts them.
+    // no file here is exempt.
     // Restates the native-module guard, as below.
     files: NEW_TREE_FILES,
     rules: {
@@ -165,6 +180,7 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...newTreeMobileSyntax,
         nativeModuleImport,
+        pictureRender,
       ],
     },
   },
@@ -190,6 +206,7 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...newTreeMobileSyntaxExcept(except),
         nativeModuleImport,
+        pictureRender,
       ],
     },
   })),
@@ -200,6 +217,7 @@ export default [
     ...mobileUiSyntaxExcept([]),
     ...newTreeMobileSyntax,
     nativeModuleImport,
+    pictureRender,
   ]),
   {
     // Specs use emoji as members' own content (a reaction, a message body);
@@ -226,6 +244,7 @@ export default [
         ...mobileUiSyntaxExcept([]),
         ...systemAlert,
         nativeModuleImport,
+        pictureRender,
       ],
     },
   },

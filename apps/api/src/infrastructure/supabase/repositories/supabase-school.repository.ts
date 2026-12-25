@@ -11,6 +11,7 @@ import type {
 } from '#domain/repositories/school.repository.interface';
 import type {
   ConfirmSchoolVerificationResult,
+  HoldSchoolAddressResult,
   School,
   SchoolChapterListing,
   SchoolEmailVerification,
@@ -272,6 +273,30 @@ export class SupabaseSchoolRepository implements ISchoolRepository {
     });
     if (error) throw new SupabaseQueryError(error);
     return [...new Set(data ?? [])];
+  }
+
+  async findSchoolIdsForDomain(domain: string): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc(
+      'schools_for_email_domain',
+      { p_domain: domain },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return [...new Set(data ?? [])];
+  }
+
+  async holdSignInAddress(
+    userId: string,
+    schoolId: string,
+    email: string,
+  ): Promise<HoldSchoolAddressResult> {
+    const { data, error } = await this.supabase.rpc('hold_school_address', {
+      p_user_id: userId,
+      p_school_id: schoolId,
+      p_email: email,
+      p_via: 'sso',
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data as unknown as HoldSchoolAddressResult;
   }
 
   async findChaptersAtSchools(

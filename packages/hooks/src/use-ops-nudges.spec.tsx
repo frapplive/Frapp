@@ -93,7 +93,7 @@ describe("useDismissOpsNudge serialization", () => {
     });
   });
 
-  // Hide setup is gone on the press, and back if the save fails (#6563).
+  // Hide first steps is gone on the press, and back if the save fails (#6563).
   it("marks this chapter's membership at once, and Undo unmarks it", async () => {
     let finish: (() => void) | undefined;
     const PATCH = vi.fn(

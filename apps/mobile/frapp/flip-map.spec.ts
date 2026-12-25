@@ -15,6 +15,8 @@ import {
   type OldRoute,
   type ReadMinutes,
 } from "./flip-map";
+import { PUSHES } from "@/test/notifications-told";
+import { notificationPath } from "./shell/notification-path";
 import { SHELL_PATHS } from "./shell/places";
 
 vi.mock("@/lib/onboarding/chapter-wizard/invite-link", () => ({
@@ -99,6 +101,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
     { review: "t-1" },
     { extension: "t-1" },
     { new: "1" },
+    { view: "hours" },
     { item: "i-1" },
   ],
   "/tasks": [{ task: "t-1" }],
@@ -130,6 +133,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
     { screen: "chat_reports" },
     { screen: "council_link" },
     { screen: "council_chapters" },
+    { screen: "rush_settings" },
   ],
   "/photo-album": [{ id: "a-1" }, { id: "a-1", add: "1" }],
   "/preferences": [{ page: "account" }, { page: "account", from: "link" }],
@@ -144,7 +148,7 @@ const SAMPLES: Readonly<Record<string, Record<string, string>[]>> = {
 describe("the inventory of today's routes", () => {
   it("lists every route today's app answered, once", () => {
     expect(LEGACY_PHONE_ROUTES).toHaveLength(51);
-    expect(LEGACY_AUTH_ROUTES).toHaveLength(7);
+    expect(LEGACY_AUTH_ROUTES).toHaveLength(8);
     const all = [...LEGACY_PHONE_ROUTES, ...LEGACY_AUTH_ROUTES];
     expect(new Set(all).size).toBe(all.length);
   });
@@ -288,61 +292,30 @@ describe("minutes open where they live, read or not", () => {
 });
 
 describe("every push lands on a screen", () => {
-  const PUSHES: [string, unknown][] = [
-    ["a channel", { target: { screen: "chat", channelId: "c-1" } }],
-    [
-      "a message",
-      { target: { screen: "chat", channelId: "c-1" }, messageId: "m-1" },
-    ],
-    [
-      "a thread reply",
-      { target: { screen: "chat", channelId: "c-1", threadRootId: "r-1" } },
-    ],
-    ["an event", { target: { screen: "events", eventId: "e-1" } }],
-    ["events", { target: { screen: "events" } }],
-    [
-      "minutes posted",
-      { target: { screen: "events", eventId: "e-1", meetingId: "m-1" } },
-    ],
-    ["a task", { target: { screen: "tasks", taskId: "t-1" } }],
-    [
-      "a task to review",
-      { target: { screen: "tasks", taskId: "t-1", view: "review" } },
-    ],
-    [
-      "a request for time",
-      { target: { screen: "tasks", taskId: "t-1", view: "extension" } },
-    ],
-    ["tasks", { target: { screen: "tasks" } }],
-    ["points", { target: { screen: "points" } }],
-    ["billing", { target: { screen: "billing" } }],
-    ["service hours", { target: { screen: "service" } }],
-    ["members", { target: { screen: "members" } }],
-    ["suggestions", { target: { screen: "ai_suggestions" } }],
-    [
-      "suggestions from minutes",
-      {
-        target: {
-          screen: "ai_suggestions",
-          sourceType: "meeting",
-          sourceId: "m-1",
-        },
-      },
-    ],
-    ["the weekly recap", { target: { screen: "activity" } }],
-    ["a prospect", { target: { screen: "rush", candidateId: "cand-1" } }],
-    ["a vote on bids", { target: { screen: "bid_vote", voteId: "v-1" } }],
-    ["a chat report", { target: { screen: "chat_reports" } }],
-    ["a council's invite", { target: { screen: "council_link" } }],
-    ["a chapter's request", { target: { screen: "council_chapters" } }],
-    ["one this build doesn't know", { target: { screen: "nope" } }],
-    ["no target", {}],
-  ];
-
   it.each(PUSHES)("%s", (_label, data) => {
     const target = resolveNotificationTarget(data);
     const arrival = expectLands(target);
     expect(arrival.path).not.toMatch(/^\/x\//);
+  });
+
+  it("opens hours to approve where the list opens them", () => {
+    const arrival = landing(
+      resolveNotificationTarget({
+        target: { screen: "activity", view: "hours", entryId: "h-1" },
+      }),
+    );
+    expect(arrival).toEqual({
+      path: notificationPath({ to: "service-review" }),
+    });
+  });
+
+  it("opens the stopped cards' push at the card channel's setting (#8526)", () => {
+    const arrival = landing(
+      resolveNotificationTarget({ target: { screen: "rush_settings" } }),
+    );
+    expect(arrival.path).toBe(
+      "/settings-page?page=recruitment&setting=card-channel",
+    );
   });
 
   it("opens a thread reply over its channel", () => {

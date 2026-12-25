@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   isNewChapter,
+  isOptionalSetupLine,
   SETUP_CHECKLIST_DAYS,
+  SETUP_LINE_KEYS,
   setupLinesFor,
 } from "./setup-checklist";
 
@@ -28,6 +30,35 @@ describe("setupLinesFor (#6563)", () => {
       "members",
       "roles",
       "event",
+    ]);
+  });
+
+  it("gives a council its own lines and none of a chapter's (#8757)", () => {
+    const ifc = { kind: "council", recruitmentModel: "open_bidding" } as const;
+    expect(setupLinesFor(["*"], {}, ifc)).toEqual([
+      "council-chapters",
+      "council-officers",
+      "council-season",
+      "council-form",
+      "council-school",
+    ]);
+    expect(setupLinesFor(["members:invite"], {}, ifc)).toEqual([
+      "council-officers",
+    ]);
+  });
+
+  it.each(["none", null, undefined] as const)(
+    "asks a council whose recruitment is %s for no season or form",
+    (recruitmentModel) => {
+      expect(
+        setupLinesFor(["*"], {}, { kind: "council", recruitmentModel }),
+      ).toEqual(["council-chapters", "council-officers", "council-school"]);
+    },
+  );
+
+  it("is finished without a school address, and nothing else", () => {
+    expect(SETUP_LINE_KEYS.filter(isOptionalSetupLine)).toEqual([
+      "council-school",
     ]);
   });
 });

@@ -76,6 +76,8 @@ describe("useSendMeetingTranscript", () => {
     expect(await send()).toEqual({ ok: true });
     expect(api.calls).toEqual([
       "GET /v1/meetings/{id}/notes",
+      // The save's own read: no screen here holds the notes.
+      "GET /v1/meetings/{id}/notes",
       "PUT /v1/meetings/{id}/notes",
       "GET /v1/meetings/{id}",
       "POST /v1/meetings/{id}/draft",
@@ -83,7 +85,6 @@ describe("useSendMeetingTranscript", () => {
     const joined = "Dues talk\n\nTess: Call to order";
     expect(api.PUT.mock.calls[0]![1].body).toEqual({ notes: joined });
     expect(api.POST.mock.calls[0]![1].body).toMatchObject({
-      notes: joined,
       expected_updated_at: "2026-12-16T01:00:00Z",
     });
   });

@@ -22,9 +22,8 @@ const RUNNING_CHECKS = [
   // `npm run check:ui-rules`. ESLint and TypeScript are not here, whatever the
   // name says: `clean-checkout-typecheck` runs both, once (#8636);
   // `npm run build -w apps/api` (`nest build`, as the API image runs it);
-  // `npm run build -w apps/desktop` and `npm run build:staging -w apps/desktop`
-  // (Frapp and Frapp Staging shell builds); landing, `apps/desktop`,
-  // `frapp-console` (when `changes.console` matches), plus `@repo/validation`, `@repo/color`,
+  // `npm run build -w apps/desktop` (the desktop shell); landing, `apps/desktop`,
+  // plus `@repo/validation`, `@repo/color`,
   // `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`,
   // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
   // plus `npm run check:brand-assets`.
@@ -125,9 +124,8 @@ const RUNNING_CHECKS = [
   // Its `changes.pglite` filter must list every file the check reads, or a
   // missed input merges green. ROLLOUT: same caveat as ci-scripts-tests.
   "pglite-migrations",
-  // NOT here on purpose: `console-machine` (path-gated on `changes.console`,
-  // Ubuntu 24.04 machine script check, #6610), and `main-caches` (cache-warming
-  // on queue-tested `main` pushes only).
+  // NOT here on purpose: `main-caches` (cache-warming on queue-tested `main`
+  // pushes only).
 ];
 
 /**
@@ -165,12 +163,12 @@ export const DOCS_CHECKS = [];
 // doesn't belong here: a PR cannot change that answer, so requiring one froze the
 // repo in #1373 (frapp-internal/releases/required-checks.mdx § Required Status Checks).
 export const DRIFT_CHECKS = [
-  // No migration this change introduces sorts before a version staging or
+  // No migration this change introduces sorts before a version
   // production has already applied; the Supabase CLI refuses that outright
   // (#1373). It reads only introduced migrations, so a PR can always answer it
   // (frapp-internal/database/migration-drift.mdx). ROLLOUT: same caveat as
   // ci-scripts-tests; a green run on a migration-free change proves only that the job
-  // starts, and the evidence both projects are readable is the
+  // starts, and the evidence production is readable is the
   // `migration-snapshot.yml` publish summary (#2518).
   "migration-order",
   // The migrations a PR adds apply to a disposable stack rebuilt at production's

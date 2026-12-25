@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { useNotifications } from "@repo/hooks";
 import { notificationsLabel } from "@repo/validation";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 
 /**

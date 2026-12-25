@@ -40,9 +40,8 @@ export type LandingPostHogInitOptions = Pick<
 >;
 
 /**
- * `production`, `staging` or `development`, derived at build from Vercel's
- * `VERCEL_ENV`. Staging and production share one PostHog project (Paul,
- * 2026-12-02), so every event carries it as `environment`.
+ * `production` or `development`, derived at build from Vercel's
+ * `VERCEL_ENV`. Every event carries it as `environment`.
  */
 export function landingPostHogEnvironment(): string {
   return process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT ?? "development";

@@ -33,9 +33,6 @@ describe("the chapter's word for points across the new tree's copy (#7551)", () 
   it("words Profile's Points tab, one and many", () => {
     expect(PROFILE_RECORDS_WORDS.pointsUnit(1, MERITS)).toBe("merit");
     expect(PROFILE_RECORDS_WORDS.pointsUnit(164, MERITS)).toBe("merits");
-    expect(PROFILE_RECORDS_WORDS.noPoints(MERITS)).toBe(
-      "No merits yet this semester.",
-    );
     expect(PROFILE_RECORDS_WORDS.theirPointsFailed(MERITS)).toBe(
       "Their merits didn't load",
     );

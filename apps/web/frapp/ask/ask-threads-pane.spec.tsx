@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { AskThreadRow } from "@repo/hooks";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 
@@ -125,12 +126,9 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
     ).toBeNull();
   });
 
-  it("says when there is nothing yet, and for how long chats are kept (R15Ask)", () => {
+  it("shows its empty place when there is nothing yet (#9088)", () => {
     draw();
-    expect(screen.getByText("No threads yet")).toBeInTheDocument();
-    expect(
-      screen.getByText("Kept for 90 days. Only you can see these."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.askThreads.line)).toBeInTheDocument();
   });
 
   it("groups threads by day, each with its time, its questions and what it made", () => {
@@ -253,7 +251,7 @@ describe("All threads on the web (R11History, #7369, #8548)", () => {
     expect(screen.queryByText("chat 1")).toBeNull();
     await userEvent.clear(search);
     await userEvent.type(search, "zebra");
-    expect(screen.getByText("No threads match")).toBeInTheDocument();
+    expect(screen.getByText('Nothing for "zebra"')).toBeInTheDocument();
   });
 
   it("says when the list could not load, over the threads this browser holds", () => {

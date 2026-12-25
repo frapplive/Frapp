@@ -243,7 +243,7 @@ Frapp already answers 1.2 inside a chapter ([`chat/README.md` § Report and bloc
 
 | Requirement | Inside a chapter (today) | On campus (this design) |
 |---|---|---|
-| Accept terms before posting | The Terms checkbox before a membership is created ([`legal.md`](legal.md)) | Verifying a school email doesn't create a chapter membership, so **campus verification asks for the same acceptance** if the person hasn't accepted the current version. That checkbox reads "I'm 18 or older and agree to…" (`LEGAL_ACCEPTANCE_LABEL`), so campus verification also attests 18+, and an under-18 student can't verify ([§ 9](#9-open-questions-for-paul)) |
+| Accept terms before posting | The Terms, before a membership is created ([`legal.md`](legal.md)) | Verifying a school email doesn't create a chapter membership, so **campus verification asks for the same acceptance** if the person hasn't accepted the current version. The Terms line (`START_WORDS.terms`) also confirms the minimum age, so a student under it can't verify ([§ 9](#9-open-questions-for-paul)) |
 | Filter | The Terms, report, block and officer removal; no pre-post filter | The same, **plus** the automatic hide on independent reports ([§ 5.3](#53-report)) and new-account limits ([§ 5.6](#56-rate-limits-and-new-accounts)). Still no pre-post content filter (Paul, 2026-09-28) |
 | Report | Per-chapter officer queue | Campus queue ([§ 5.2](#52-who-moderates)) with a 24-hour escalation to staff |
 | Block | Chapter-scoped, silent | Person-level on campus surfaces, silent ([§ 5.4](#54-block)) |

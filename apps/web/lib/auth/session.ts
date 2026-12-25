@@ -1,5 +1,6 @@
 "use client";
 
+import { getRecorder } from "@repo/observability/identified-posthog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { resetObservabilityOnLogout } from "@/lib/observability/reset";
 import {
@@ -36,6 +37,8 @@ export async function signOutCurrentSession(
   closeShellCache();
   // The same race for the chat backgrounds this browser keeps (#8037).
   clearKeptChatBackgrounds();
+  // While the session still works: what it recorded last goes with it.
+  await getRecorder()?.signOut();
   try {
     const supabase = createSupabaseBrowserClient();
     await supabase.auth.signOut(
@@ -43,10 +46,11 @@ export async function signOutCurrentSession(
     );
   } catch (error) {
     // A sign-out that threw leaves the member signed in on this page, with no
-    // identity change to reopen the store: reopen it, or nothing is kept for
-    // the rest of the tab. The rows are already gone and come back from the
-    // next answers.
+    // identity change to reopen the store or to start the recorder again: do
+    // both, or neither keeps anything for the rest of the tab. The store's rows
+    // are already gone and come back from the next answers.
     reopenShellCache();
+    getRecorder()?.stayed();
     throw error;
   }
   resetObservabilityOnLogout();

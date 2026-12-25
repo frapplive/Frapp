@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
+import type { PictureName } from "@repo/theme/pictures";
 import {
   addIsoDays,
   addIsoMonths,
@@ -23,7 +24,8 @@ import {
   EVENT_ALL_DAY_LABEL,
   attendanceFieldsOf,
   eventIsDated,
-  eventPagePhase,
+  CHANNELS_HOME_WORDS,
+  eventOnAt,
   eventTimingFieldsOf,
   eventTypeColorKeyOrNull,
   minutesScheduleLine,
@@ -49,6 +51,7 @@ import {
   visitAsksMe,
   type CouncilVisit,
 } from "./council-visits";
+import { eventPicture } from "./event-picture";
 import { onFirstTry } from "./first-try";
 import { useKeptShell, useWhileOut } from "./kept-shell";
 import { useKeptView } from "./kept-view";
@@ -99,11 +102,10 @@ export type CalendarScope = "mine" | "chapter";
 
 export const CALENDAR_WORDS = {
   title: "Calendar",
-  /**
-   * What an outlined event row says to a screen reader only: the outline is
-   * the sign on screen (Paul, 2026-12-14: "indicators over words").
-   */
-  rowNow: { live: "on now", soon: "starting soon" },
+  /** Read out with an event's name while it is on. */
+  onNow: "on now",
+  /** On the ticket coming up, once it is on. */
+  nowUntil: (when: string) => `Now, until ${when}`,
   views: "Calendar views",
   schedule: "Schedule",
   month: "Month",
@@ -138,8 +140,9 @@ export const CALENDAR_WORDS = {
   birthday: calendarBirthdayLabel,
   earlier: "Earlier this semester",
   nothingToday: "Nothing on today.",
-  nothingRequired: "No required events this semester.",
-  nothingThisDay: "Nothing on this day.",
+  /** Filters are on, and hid everything. */
+  nothingFits: "Nothing fits these filters.",
+  clearFilters: "Clear filters",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
   previousMonth: "Previous month",
@@ -308,6 +311,15 @@ export function calendarFilterCount(picks: CalendarPicks): number {
   );
 }
 
+/** The way back when the filters hid everything, or nothing with none on. */
+export function clearCalendarFilters({
+  picks,
+  setPicks,
+}: Pick<CalendarData, "picks" | "setPicks">): (() => void) | undefined {
+  if (calendarFilterCount(picks) === 0) return undefined;
+  return () => setPicks({ ...DEFAULT_CALENDAR_PICKS, scope: picks.scope });
+}
+
 /**
  * The Calendar's picks, kept while a member leaves the Calendar and comes
  * back, on web and the phone alike (`kept-view.ts`). A restart opens on Mine
@@ -362,18 +374,22 @@ export type ScheduleRow =
       time: string;
       /** "7:00 – 9:00 PM · Library · 5 points". */
       meta: string;
-      /** `meta` opens with the time; "Minutes posted" doesn't. */
-      timeInMeta: boolean;
+      /** The same without the hour its ticket's stub already says. */
+      place: string | undefined;
+      /** The thing drawn on its ticket. */
+      picture: PictureName;
+      /** Its end has passed. */
+      over: boolean;
+      /** The one Schedule draws big: on now, or else the next to start. */
+      next: boolean;
+      until: string | undefined;
       color: EventTypeColorKey | null;
       /** Required of the viewer: its row says so, outside Required. */
       required: boolean;
       /** Under Required's "Earlier this semester": how it went. */
       mark: RequiredMark | null;
-      /**
-       * On now (the event page's own `live`), or starting within the hour:
-       * the row is outlined, no words added (Paul, 2026-12-14).
-       */
-      now: ScheduleNow;
+      /** On now (`eventOnAt`). */
+      on: boolean;
     }
   | {
       kind: "task";
@@ -391,39 +407,6 @@ export type ScheduleRow =
 
 /** How a Schedule task's circle reads: see the task row's `due`. */
 export type ScheduleTaskDue = "late" | "today" | "ahead";
-
-/** An event row's outline: on now, starting soon, or neither. */
-export type ScheduleNow = "live" | "soon" | null;
-
-/** How soon "starting soon" is: within the hour. */
-const SCHEDULE_SOON_MS = 60 * 60_000;
-
-/**
- * Whether an event is on now, by the event page's own rule
- * (`eventPagePhase`: its check-in window, or its days for a dated one), or
- * starts within {@link SCHEDULE_SOON_MS}.
- */
-export function scheduleNow(event: CalendarEvent, now: Date): ScheduleNow {
-  const at = now.getTime();
-  const phase = eventPagePhase(
-    event.start_time,
-    event.end_time,
-    event.check_in_opens_minutes ?? null,
-    at,
-    event,
-  );
-  if (phase === "live") return "live";
-  if (phase !== "upcoming" || eventIsDated(event)) return null;
-  const start = parseInstant(event.start_time)?.getTime();
-  if (start === undefined) return null;
-  if (start <= at) {
-    // Started, with no check-in to open (on the calendar only): on now
-    // until it ends.
-    const end = parseInstant(event.end_time)?.getTime();
-    return end !== undefined && at < end ? "live" : null;
-  }
-  return start - at <= SCHEDULE_SOON_MS ? "soon" : null;
-}
 
 export interface ScheduleDay {
   /** `YYYY-MM-DD`. */
@@ -510,20 +493,27 @@ function dayHeading(day: string, now: Date): { heading: string; date: string } {
   };
 }
 
-function eventMeta(
+/** What an event's row says after its hours: where, for whom, for how much. */
+function eventDetails(
   event: CalendarEvent,
-  now: Date,
   words: PointWords = DEFAULT_POINT_WORDS,
-): string {
+): string[] {
   return [
-    formatEventRowTime(event, now),
     event.location,
     event.council?.name,
     event.council?.needed
       ? COUNCIL_VISIT_WORDS.fromUs(event.council.needed)
       : null,
     event.point_value ? formatPoints(event.point_value, words) : null,
-  ]
+  ].filter((detail) => !!detail) as string[];
+}
+
+function eventMeta(
+  event: CalendarEvent,
+  now: Date,
+  words?: PointWords,
+): string {
+  return [formatEventRowTime(event, now), ...eventDetails(event, words)]
     .filter(Boolean)
     .join(" · ");
 }
@@ -550,10 +540,77 @@ function taskMeta(task: CalendarTask, now: Date): string {
   return task.kind === "assigned" ? `${due} · ${task.progress}` : due;
 }
 
-function typeColors(
+const A_DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * Until when: an hour, or the day once that hour comes round before it,
+ * counted from now while it is on and from its own start otherwise.
+ */
+function eventUntil(event: CalendarEvent, on: boolean, now: Date) {
+  const start = parseInstant(event.start_time);
+  const end = parseInstant(event.end_time);
+  if (!start || !end || eventIsDated(event)) return undefined;
+  const from = on ? now : start;
+  const when =
+    end.getTime() - from.getTime() < A_DAY_MS
+      ? formatTimeOfDay(end)
+      : (formatWeekdayDay(end, now) ?? formatTimeOfDay(end));
+  return on ? CALENDAR_WORDS.nowUntil(when) : CHANNELS_HOME_WORDS.until(when);
+}
+
+/**
+ * What a ticket says under the title and beside its stub, which has the hour.
+ * Only the ticket coming up has a line for when it ends, so one that lasts for
+ * days says it here, whichever ticket it is on.
+ */
+function eventWhere(
+  event: CalendarEvent,
+  on: boolean,
+  now: Date,
+  words?: PointWords,
+): { place: string | undefined; until: string | undefined } {
+  const until = eventUntil(event, on, now);
+  const start = parseInstant(event.start_time)?.getTime() ?? 0;
+  const end = parseInstant(event.end_time)?.getTime() ?? 0;
+  const lasts = !!until && end - start >= A_DAY_MS;
+  const place = [
+    // "All day" is on the stub; the days it runs are not.
+    ...(eventIsDated(event)
+      ? (formatEventRowTime(event, now) ?? "").split(" · ").slice(1)
+      : []),
+    ...(lasts ? [until] : []),
+    ...eventDetails(event, words),
+  ]
+    .join(" · ")
+    // A ticket is narrow: "10 points" stays on one line.
+    .replace(/(\d) (\S+)$/, "$1\u00a0$2");
+  return { place: place || undefined, until: lasts ? undefined : until };
+}
+
+/**
+ * The one ticket Schedule draws big: the first event that is on now, or else
+ * the first timed one still to start.
+ */
+function withNext(days: ScheduleDay[], now: Date): ScheduleDay[] {
+  const events = days
+    .flatMap((day) => day.rows)
+    .filter((row) => row.kind === "event");
+  const next =
+    events.find((row) => row.on) ??
+    events.find(({ event }) => {
+      const start = parseInstant(event.start_time);
+      return !!start && start > now && !eventIsDated(event);
+    });
+  return days.map((day) => ({
+    ...day,
+    rows: day.rows.map((row) => (row === next ? { ...next, next: true } : row)),
+  }));
+}
+
+function typesById(
   types: readonly CalendarType[],
-): Map<string, EventTypeColorKey | null> {
-  return new Map(types.map((type) => [type.id, type.color]));
+): ReadonlyMap<string, CalendarType> {
+  return new Map(types.map((type) => [type.id, type]));
 }
 
 /** Whether a type filter lets the event through: an untyped one always shows. */
@@ -591,7 +648,7 @@ function stillOpen(task: CalendarTask): boolean {
 
 function eventRow(
   event: CalendarEvent,
-  colors: Map<string, EventTypeColorKey | null>,
+  types: ReadonlyMap<string, CalendarType>,
   input: Pick<
     CalendarScheduleInput,
     "required" | "now" | "minutesLines" | "words"
@@ -599,28 +656,49 @@ function eventRow(
   mark: RequiredMark | null,
   day: string,
 ): ScheduleRow {
-  const minutes = input.minutesLines?.get(event.id);
+  const { now, words } = input;
+  const type = event.event_type_id ? types.get(event.event_type_id) : undefined;
+  const on = eventOnAt(
+    event.start_time,
+    event.end_time,
+    // A council's event has no check-in to open early: it is on once it
+    // starts, as Now has it (`visitsOnNow`).
+    event.council ? 0 : event.check_in_opens_minutes,
+    now.getTime(),
+    event,
+  );
+  const { place, until } = eventWhere(event, on, now, words);
+  const end = parseInstant(event.end_time);
+  // The minutes posted, or that it was carried onto today from yesterday
+  // (`eventsByDay`'s `now`), as today's agenda says it ("Started yesterday ·
+  // until 1:00 AM"): said whole on the row and the ticket.
+  const said =
+    input.minutesLines?.get(event.id) ??
+    (day === localIsoDate(now) && eventRunsIntoToday(event, now)
+      ? [formatContinuingRowTime(event, now), event.location]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined);
   return {
     kind: "event",
     key: `event:${event.id}:${day}`,
     event,
     time: eventTime(event, input.now),
-    // Carried onto today from yesterday (`eventsByDay`'s `now`): its row says
-    // so, as today's agenda does ("Started yesterday · until 1:00 AM").
-    meta: minutes
-      ? minutes
-      : day === localIsoDate(input.now) && eventRunsIntoToday(event, input.now)
-        ? [formatContinuingRowTime(event, input.now), event.location]
-            .filter(Boolean)
-            .join(" · ")
-        : eventMeta(event, input.now, input.words),
-    timeInMeta: !minutes,
-    color: event.event_type_id
-      ? (colors.get(event.event_type_id) ?? null)
-      : null,
+    meta: said ?? eventMeta(event, now, words),
+    place: said ?? place,
+    picture: eventPicture({
+      name: event.name,
+      typeName: type?.name,
+      council: !!event.council,
+    }),
+    color: type?.color ?? null,
     required: input.required(event.attendance),
     mark,
-    now: mark ? null : scheduleNow(event, input.now),
+    on,
+    over: !!end && end <= now,
+    next: false,
+    // What it was carried over with already says when it ends.
+    until: said ? undefined : until,
   };
 }
 
@@ -701,7 +779,7 @@ export function calendarTaskOpenId(task: CalendarTask): string | undefined {
 function rowsOfDay(
   day: string,
   parts: DayParts,
-  colors: Map<string, EventTypeColorKey | null>,
+  types: ReadonlyMap<string, CalendarType>,
   input: Pick<
     CalendarScheduleInput,
     "required" | "now" | "minutesLines" | "words"
@@ -712,7 +790,7 @@ function rowsOfDay(
   return [
     ...events
       .filter((event) => eventIsDated(event))
-      .map((event) => eventRow(event, colors, input, null, day)),
+      .map((event) => eventRow(event, types, input, null, day)),
     ...(parts.birthdays.get(day) ?? []).map((birthday): ScheduleRow => ({
       kind: "birthday",
       key: birthday.key,
@@ -727,7 +805,7 @@ function rowsOfDay(
     })),
     ...events
       .filter((event) => !eventIsDated(event))
-      .map((event) => eventRow(event, colors, input, null, day)),
+      .map((event) => eventRow(event, types, input, null, day)),
   ];
 }
 
@@ -762,9 +840,9 @@ export function calendarSchedule(
 ): CalendarSchedule {
   const { picks, now } = input;
   const today = localIsoDate(now);
-  const colors = typeColors(input.types);
+  const types = typesById(input.types);
   if (picks.required) {
-    return requiredSchedule(input, colors, today);
+    return requiredSchedule(input, types, today);
   }
   const first = today;
   const last = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
@@ -796,11 +874,14 @@ export function calendarSchedule(
 
   return {
     overdue,
-    days: [...listed].sort().map((day) => ({
-      day,
-      ...dayHeading(day, now),
-      rows: rowsOfDay(day, parts, colors, input),
-    })),
+    days: withNext(
+      [...listed].sort().map((day) => ({
+        day,
+        ...dayHeading(day, now),
+        rows: rowsOfDay(day, parts, types, input),
+      })),
+      now,
+    ),
     earlier: [],
   };
 }
@@ -817,13 +898,13 @@ export function calendarDay(
   return {
     day,
     ...dayHeading(day, input.now),
-    rows: rowsOfDay(day, dayParts(input), typeColors(input.types), input),
+    rows: rowsOfDay(day, dayParts(input), typesById(input.types), input),
   };
 }
 
 function requiredSchedule(
   input: CalendarScheduleInput,
-  colors: Map<string, EventTypeColorKey | null>,
+  types: ReadonlyMap<string, CalendarType>,
   today: string,
 ): CalendarSchedule {
   const { now, picks } = input;
@@ -840,7 +921,7 @@ function requiredSchedule(
     const target = coming ? ahead : behind;
     const row = eventRow(
       event,
-      colors,
+      types,
       { ...input, required: () => false },
       requiredMark(item.status),
       day,
@@ -859,7 +940,7 @@ function requiredSchedule(
       }));
   return {
     overdue: null,
-    days: toDays(ahead, false),
+    days: withNext(toDays(ahead, false), now),
     earlier: toDays(behind, true),
   };
 }
@@ -893,7 +974,7 @@ export function calendarMonth(
   const { now } = input;
   const anchor = parseBareDateLocalNoon(input.month) ?? now;
   const today = localIsoDate(now);
-  const colors = typeColors(input.types);
+  const types = typesById(input.types);
   const parts = dayParts(input);
   const days = monthGrid(anchor).map((at): MonthDay => {
     const day = localIsoDate(at);
@@ -905,7 +986,7 @@ export function calendarMonth(
       events: (parts.events.get(day) ?? []).map((event) => ({
         event,
         color: event.event_type_id
-          ? (colors.get(event.event_type_id) ?? null)
+          ? (types.get(event.event_type_id)?.color ?? null)
           : null,
       })),
       birthdays: parts.birthdays.get(day) ?? [],
@@ -1036,6 +1117,15 @@ export function useCalendarData(
 }
 
 export type CalendarData = ReturnType<typeof useCalendarData>;
+
+/** Whether Schedule has nothing at all: no day with a row, nothing overdue. */
+export function nothingOnSchedule(schedule: CalendarSchedule): boolean {
+  return (
+    schedule.overdue === null &&
+    schedule.earlier.length === 0 &&
+    schedule.days.every((entry) => entry.rows.length === 0)
+  );
+}
 
 /** Schedule from {@link useCalendarData}'s answer. */
 export function useCalendarSchedule(

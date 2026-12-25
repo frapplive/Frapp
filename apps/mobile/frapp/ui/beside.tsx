@@ -13,7 +13,7 @@ import {
 import Animated, { FadeOut } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTROL_WORDS } from "@repo/validation";
-import { lifted, motion, radius, size, space, timing } from "../theme";
+import { lifted, motion, radius, size, space, timing } from "@repo/theme/phone";
 import { useGrow } from "./grow";
 import { Layer } from "./layer";
 

@@ -87,17 +87,13 @@ type BackRowProps = {
  * puts the accent on every back arrow inside a chapter, and keeps house gold
  * for places with no chapter.
  *
- * Sign-in, join, setup and the chapter picker draw the same row (`‹ Back`,
- * `‹ You`), as the board's s02 does. They pass `house`, because `(auth)` has
- * no chapter to take an accent from, and `onPress`, because their way back is
- * a step inside one route (the email form to the providers, the confirm step
- * to the field), not a tab to open. Two leave their route instead: setup's
- * find step goes back to what opened it (`router.back()`, or `/join` with
- * nothing behind it), and the picker's `‹ You` is its own `router.back()`.
+ * `house` draws the same row in house gold, where there is no chapter to take
+ * an accent from, and `onPress` is a step back inside one route, not a tab to
+ * open.
  */
 export function BackRow(props: BackRowProps) {
   // Two components rather than a branch inside one: a house row never reads
-  // the chapter, so sign-in doesn't ask for a current chapter it can't have.
+  // the chapter, so nothing asks for a current chapter it can't have.
   return props.house ? (
     <HouseBackRow {...props} />
   ) : (
@@ -112,7 +108,7 @@ function ChapterBackRow(props: BackRowProps) {
 
 function HouseBackRow(props: BackRowProps) {
   const { tokens } = useFrappTheme();
-  // `askText` is the gold the board draws its `‹` rows in (s02's `‹ Back`).
+  // `askText` is the gold the board draws its `‹` rows in.
   return <BackRowView {...props} color={tokens.color.gold.askText} />;
 }
 

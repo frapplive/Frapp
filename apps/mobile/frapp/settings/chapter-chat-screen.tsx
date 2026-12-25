@@ -57,12 +57,14 @@ import {
 } from "../shell/places";
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row, GroupNote } from "../ui/row";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
@@ -224,6 +226,7 @@ function ReportQueue({ channelId }: { channelId?: string }) {
     timeline: reportedMessageTimeline,
     tell: tellAs("chapter-chat-screen: line"),
   });
+  useOpenedAgain(() => setStatus("open"));
   return (
     <View style={styles.groups}>
       <Text style={styles.line}>{chatReportCopy.description}</Text>
@@ -294,7 +297,9 @@ function ReportList({
         <Text style={styles.meta}>{chatReportCopy.openHint}</Text>
       ) : null}
       {reports.length === 0 ? (
-        <EmptyLine line={tab.empty} />
+        <Group>
+          <EmptyPlace place={tab.status === "open" ? "reports" : "records"} />
+        </Group>
       ) : (
         reportQueueRows(reports, nameFor).map(
           ({ report, author, resolvedBy }) => (

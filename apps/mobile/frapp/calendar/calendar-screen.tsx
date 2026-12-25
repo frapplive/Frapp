@@ -4,6 +4,7 @@ import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   calendarFilterCount,
+  clearCalendarFilters,
   useCalendarData,
   useCalendarSchedule,
   useNow,
@@ -26,7 +27,7 @@ import {
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, newEventPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { NewButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
@@ -176,6 +177,15 @@ export function CalendarScreen({
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const schedule = useCalendarSchedule(data, now);
 
+  const newEvent =
+    canCreate && !hold.chatOnly
+      ? (day?: string) => router.push(newEventPath(day))
+      : undefined;
+  const newTask =
+    canGive && !hold.chatOnly
+      ? () => router.push(SHELL_PATHS.taskNew)
+      : undefined;
+
   let body;
   if (view === "tasks") {
     body = (
@@ -183,6 +193,8 @@ export function CalendarScreen({
         view={taskView}
         scope={taskScope}
         onScope={setTaskScope}
+        onNew={newTask}
+        unmet={hold.hold}
         posting={initialPosting}
       />
     );
@@ -199,12 +211,12 @@ export function CalendarScreen({
   } else if (view === "schedule") {
     body = (
       <ScheduleView
-        days={schedule.days}
-        earlier={schedule.earlier}
-        overdue={schedule.overdue}
-        required={data.picks.required}
+        schedule={schedule}
         waiting={data.tasksLoading}
         onOverdue={() => setView("tasks")}
+        onNew={newEvent}
+        unmet={hold.hold}
+        onClearFilters={clearCalendarFilters(data)}
       />
     );
   } else {
@@ -216,6 +228,8 @@ export function CalendarScreen({
         onMonth={setMonth}
         selected={selected}
         onSelect={setSelected}
+        onNew={newEvent}
+        unmet={hold.hold}
       />
     );
   }
@@ -228,18 +242,18 @@ export function CalendarScreen({
           title={SHELL_PLACE_NAMES.calendar}
           action={
             view === "tasks" ? (
-              canGive && !hold.chatOnly ? (
+              newTask ? (
                 <NewButton
                   thing={CALENDAR_WORDS.task}
                   unmet={hold.hold}
-                  onPress={() => router.push(SHELL_PATHS.taskNew)}
+                  onPress={newTask}
                 />
               ) : undefined
-            ) : canCreate && !hold.chatOnly ? (
+            ) : newEvent ? (
               <NewButton
                 thing={CALENDAR_WORDS.event}
                 unmet={hold.hold}
-                onPress={() => router.push(newEventPath())}
+                onPress={() => newEvent()}
               />
             ) : undefined
           }

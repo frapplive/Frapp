@@ -4,9 +4,7 @@
  * one line that says who can claim it. Web's shell bar
  * (`apps/web/frapp/shell/shell-notices.tsx`), the phone's shell pill
  * (`apps/mobile/frapp/shell/presidency-claim.tsx`) and both Roles and
- * permissions pages read them, so the four say it the same way. The legacy
- * banner (`apps/web/components/roles/presidency.tsx`) keeps its own copy,
- * since legacy UI is frozen.
+ * permissions pages read them, so the four say it the same way.
  */
 export const PRESIDENCY_CLAIM_WORDS = {
   title: "This chapter needs a new President",

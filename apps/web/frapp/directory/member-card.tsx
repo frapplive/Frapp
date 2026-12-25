@@ -58,6 +58,7 @@ import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Field, TextField } from "../ui/field";
 import { HoverWord } from "../ui/hover-word";
@@ -678,7 +679,9 @@ function PointsHistory({
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : lines.length === 0 ? (
-        <EmptyLine>{PROFILE_RECORDS_WORDS.noPoints(words)}</EmptyLine>
+        <Group>
+          <EmptyPlace place="pointsHistory" />
+        </Group>
       ) : (
         <Group aria-label={PROFILE_RECORDS_WORDS.history}>
           {lines.map((line) => (

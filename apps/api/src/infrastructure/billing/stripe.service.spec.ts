@@ -101,6 +101,7 @@ describe('StripeBillingService', () => {
       chapterId: 'chapter-123',
       customerId: 'cus_existing',
       customerEmail: 'treasurer@example.com',
+      plan: 'pro',
       interval: 'month',
       successUrl: 'https://example.com/success',
       cancelUrl: 'https://example.com/cancel',
@@ -209,6 +210,7 @@ describe('StripeBillingService', () => {
     const params = {
       chapterId: 'chapter-123',
       customerId: 'cus_1',
+      plan: 'pro' as const,
       activeUntil,
     };
     const opened = { id: 'sub_new', status: 'trialing' };
@@ -249,6 +251,16 @@ describe('StripeBillingService', () => {
       );
     });
 
+    it("opens a council's at the council's price", async () => {
+      await service.startSubscription({ ...params, plan: 'council' });
+      expect(stripeMock.subscriptions.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          items: [{ price: 'price_for_frapp_council_monthly' }],
+        }),
+        expect.anything(),
+      );
+    });
+
     it('answers with the one the customer already has', async () => {
       (stripeMock.subscriptions.list as jest.Mock).mockResolvedValue({
         data: [
@@ -270,6 +282,7 @@ describe('StripeBillingService', () => {
     ])('changes the interval of a %s one', async (status, sent) => {
       await service.setInterval(
         { id: 'sub_1', status, items: { data: [{ id: 'si_1' }] } },
+        'pro',
         'year',
       );
 
@@ -426,13 +439,6 @@ describe('StripeBillingService', () => {
     it.each([
       ['update_card' as const, { type: 'payment_method_update' }],
       [
-        'cancel' as const,
-        {
-          type: 'subscription_cancel',
-          subscription_cancel: { subscription: 'sub_1' },
-        },
-      ],
-      [
         'go_yearly' as const,
         {
           type: 'subscription_update_confirm',
@@ -447,7 +453,7 @@ describe('StripeBillingService', () => {
     ])('opens %s and comes back to Frapp after it', async (kind, flow) => {
       await service.createCustomerPortalSession({
         ...params,
-        flow: { kind, subscriptionId: 'sub_1' },
+        flow: { kind, subscriptionId: 'sub_1', plan: 'pro' },
       });
 
       expect(sent().flow_data).toEqual({
@@ -867,7 +873,7 @@ describe('StripeBillingService', () => {
     });
 
     it('keeps a discount somebody gave the chapter in Stripe', async () => {
-      await service.takeHalfOff({ ...live, discounts: ['di_1'] });
+      await service.takeHalfOff({ ...live, discounts: ['di_1'] }, 'pro');
       expect(update).toHaveBeenLastCalledWith(
         'sub_1',
         expect.objectContaining({
@@ -880,8 +886,8 @@ describe('StripeBillingService', () => {
       coupons.retrieve.mockRejectedValueOnce(
         stripeInvalidRequestError('resource_missing'),
       );
-      await service.takeHalfOff(live);
-      await service.takeHalfOff(live);
+      await service.takeHalfOff(live, 'pro');
+      await service.takeHalfOff(live, 'pro');
       expect(coupons.create).toHaveBeenCalledTimes(1);
       expect(coupons.create).toHaveBeenCalledWith(
         expect.objectContaining({ amount_off: 1950, duration: 'once' }),
@@ -892,6 +898,107 @@ describe('StripeBillingService', () => {
         metadata: { half_off_at: expect.any(Number) },
         expand,
       });
+    });
+
+    it("takes half of a council's own month off", async () => {
+      coupons.retrieve.mockRejectedValueOnce(
+        stripeInvalidRequestError('resource_missing'),
+      );
+      await service.takeHalfOff(live, 'council');
+      expect(coupons.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'frapp_council_half_off_month',
+          amount_off: 4950,
+        }),
+        expect.anything(),
+      );
+    });
+
+    it('moves the date for free months, once a credit', async () => {
+      const until = new Date('2028-10-01T10:00:00.000Z');
+      const given = { creditId: 'credit-1', until };
+      await service.addFreeMonths({ ...live, cancel_at: 5 }, given);
+      await service.addFreeMonths(
+        { ...live, metadata: { last_credit: 'credit-1' } },
+        given,
+      );
+      expect(update.mock.calls).toEqual([
+        [
+          'sub_1',
+          {
+            trial_end: until.getTime() / 1000,
+            proration_behavior: 'none',
+            // A cancel set for a day moves with it.
+            cancel_at: until.getTime() / 1000,
+            metadata: { last_credit: 'credit-1', replaces: '' },
+            expand,
+          },
+        ],
+      ]);
+    });
+
+    it('opens one new subscription for a credit, then ends the old one', async () => {
+      const list = jest.fn().mockResolvedValue({ data: [] });
+      const create = jest.fn().mockResolvedValue({ id: 'sub_2' });
+      const retrieve = jest.fn();
+      const voidInvoice = jest.fn();
+      stripeMock.subscriptions = { list, create, retrieve, cancel } as any;
+      stripeMock.checkout = {
+        sessions: { list: jest.fn().mockResolvedValue({ data: [] }) },
+      } as any;
+      stripeMock.prices = {
+        list: jest.fn().mockResolvedValue({
+          data: [{ id: 'price_1', lookup_key: 'frapp_pro_year' }],
+        }),
+      } as any;
+      stripeMock.invoices = {
+        list: jest.fn().mockResolvedValue({ data: [{ id: 'in_1' }] }),
+        voidInvoice,
+      } as any;
+      const params = {
+        chapterId: 'ch-1',
+        customerId: 'cus_1',
+        plan: 'pro' as const,
+        interval: 'year' as const,
+        creditId: 'credit-1',
+        until: august,
+        endsThen: true,
+        replaces: 'sub_1',
+      };
+
+      await service.restartSubscription(params);
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          trial_end: august.getTime() / 1000,
+          cancel_at_period_end: true,
+          metadata: {
+            chapter_id: 'ch-1',
+            last_credit: 'credit-1',
+            replaces: 'sub_1',
+          },
+        }),
+      );
+
+      // A second try finds it.
+      list.mockResolvedValue({
+        data: [
+          {
+            id: 'sub_2',
+            status: 'trialing',
+            metadata: { last_credit: 'credit-1' },
+          },
+        ],
+      });
+      retrieve.mockResolvedValueOnce({ id: 'sub_2', status: 'trialing' });
+      await service.restartSubscription(params);
+      expect(create).toHaveBeenCalledTimes(1);
+
+      retrieve.mockResolvedValueOnce({ id: 'sub_1', status: 'past_due' });
+      await service.retireSubscription('sub_1');
+      retrieve.mockResolvedValueOnce({ id: 'sub_1', status: 'canceled' });
+      await service.retireSubscription('sub_1');
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect(voidInvoice).toHaveBeenCalledWith('in_1');
     });
 
     it('voids what an ended plan still owes', async () => {

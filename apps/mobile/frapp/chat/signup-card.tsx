@@ -30,17 +30,12 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { shareCsv } from "@/lib/chat/share-csv";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { TextField } from "../ui/field";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "../ui/progress";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
@@ -135,7 +130,7 @@ export function SignupCard({
   };
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{signupCardEyebrow(payload, tally, now)}</CardType>
       <CardTitle text={payload.title} />
       {payload.note ? (
@@ -229,6 +224,10 @@ export function SignupCard({
               />
             </View>
             <CardLink label={MORE_CARD_WORDS.saveNote} onPress={saveNote} />
+            <CardLink
+              label={MORE_CARD_WORDS.cancel}
+              onPress={() => setNoteDraft(null)}
+            />
           </View>
         )
       ) : null}
@@ -247,7 +246,7 @@ export function SignupCard({
           />
         </View>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

@@ -1,18 +1,15 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { searchIndexingHeaders } from "@repo/validation/search-indexing";
-import {
-  getAnonymousSentryBuildConfig,
-  sentryEnvironmentForVercelEnv,
-} from "@repo/observability/next/sentry-build-config.js";
+import { getAnonymousSentryBuildConfig } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionWebPublicEnv } from "./lib/assert-production-public-env.js";
 import { contentSecurityPolicyHeaders } from "./lib/content-security-policy.js";
 import { answeredHere, betaRingRewrites } from "./lib/release-ring.js";
 import { flipRedirects } from "./frapp/flip-map.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_* into the
-// dashboard. Unset/staging/localhost would ship FrappProvider's
-// http://localhost:3001 fallback or the staging API/DB. Preview and CI
-// `web-production-build` leave VERCEL_ENV unset (CI uses localhost stand-ins
+// dashboard. Unset/localhost would ship FrappProvider's
+// http://localhost:3001 fallback, and another host the wrong API/DB. CI
+// `web-production-build` leaves VERCEL_ENV unset (CI uses localhost stand-ins
 // on purpose) so this is a no-op there. Do not import @repo/validation from
 // this file — its "import" condition is TypeScript source. The one exception
 // is `@repo/validation/search-indexing`, which is plain `.mjs`.
@@ -124,9 +121,13 @@ const nextConfig = {
     tsconfigPath: "tsconfig.build.json",
   },
   // The join link's preview picture (#6562, `app/join-card/route.tsx`) reads
-  // the static Figtree files at request time, which tracing can't see.
+  // the house's own pictures and the static Figtree files at request time,
+  // which tracing can't see.
   outputFileTracingIncludes: {
-    "/join-card": ["../../packages/theme/fonts/Figtree-*.ttf"],
+    "/join-card": [
+      "./app/join-card/*.png",
+      "../../packages/theme/fonts/Figtree-*.ttf",
+    ],
   },
   env: {
     /**
@@ -135,16 +136,12 @@ const nextConfig = {
      * Vercel already knows which environment a deployment is: `VERCEL_ENV` is a
      * system variable it sets at build time to `production` / `preview` /
      * `development`. Requiring a hand-set `NEXT_PUBLIC_SENTRY_ENVIRONMENT` in
-     * Infisical would be a second copy of that fact, maintained by hand, in two
-     * environments — and its failure mode is silent: set it to `production` in
-     * the Staging environment by mistake and every staging error is tagged
-     * production forever, with nothing to catch it.
+     * Infisical would be a second copy of that fact, maintained by hand.
      *
-     * `NODE_ENV` is not usable here for the opposite reason: Vercel Preview and
-     * Production are *both* `production` to Next, so it cannot tell them apart.
-     *
-     * Staging is Vercel's `preview`, so the helper names it `staging`, the tag
-     * the API and mobile already use for the same environment (#2505).
+     * `NODE_ENV` is not usable here: every `next build` is `production` to
+     * Next, a laptop's and CI's included. Unset (a laptop, a non-deploy CI
+     * build) is `development`, never `production`, which is what Sentry
+     * assumes when no environment is given.
      *
      * Values listed under `env` are inlined into the bundle at build time
      * regardless of prefix (Next `env` config), so this reaches the browser
@@ -152,13 +149,11 @@ const nextConfig = {
      * `NEXT_PUBLIC_SENTRY_ENVIRONMENT` to Infisical** — this replacement happens
      * at build time and would win over it silently.
      */
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT: sentryEnvironmentForVercelEnv(
-      process.env.VERCEL_ENV,
-    ),
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV || "development",
     /**
      * Sentry `release`, **derived** from Vercel's git SHA rather than configured.
      * Empty locally and in non-deploy CI when `VERCEL_GIT_COMMIT_SHA` is
-     * unset. Staging/production `vercel build` injects that system
+     * unset. The deploy's `vercel build` injects that system
      * variable from the named `DEPLOY_SHA` in `scripts/ci/lib/vercel-cli.mjs`
      * — Vercel's Git-linked builders used to set it; the runner path does not.
      * **Do not add `NEXT_PUBLIC_SENTRY_RELEASE` to Infisical** — this

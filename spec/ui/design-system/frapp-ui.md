@@ -12,7 +12,7 @@ The new tree may not import a legacy component ([`../cutover.md` § The fence](.
 
 |                                |                                                                                                                       |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| The components                 | `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                                                                      |
+| The components                 | `packages/ui/`; the ones not moved there yet, `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`                        |
 | The words a component shows    | `@repo/validation`, read by both apps, so a word is written once                                                      |
 | Every component in every state | The gallery, at `/gallery` on both apps (since the flip any signed-in member can open it; #8191 closes it to members) |
 | The values                     | [`tokens.md`](tokens.md) says where                                                                                   |
@@ -104,7 +104,7 @@ Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](
 A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
 A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
 Copy, Share and Close standing alone are a symbol in a grey circle, 44 on the phone: `IconButton`'s `surface="filled"` on both apps (web's was `edge="outlined"` until #8315).
-The quiet way on under a stack of buttons (sign-in's Have a password?) is `Button`'s `plain`: muted words and no fill, on both apps.
+The quiet way on under a main button is words alone, muted and with no fill: `Later` on the screens before the app (§ Stage).
 Web draws the same looks at its own heights.
 
 ## What the browser draws
@@ -161,6 +161,7 @@ A page's actions live here and never on a row of their own under it.
 In a narrow pane the title keeps its room and the actions fold first, search and filter to symbols before anything else gives way.
 A count that opens what it counts is a link after the quiet line (`metaLinks`, Recruitment's `62 open`, then `2 joined` and `23 closed`). While they don't fit beside the title, room is made in this order: the links move into the "...", search folds to its symbol, the main action drops to its glyph, and a quiet line still cut is left out.
 At a phone's width (a header below 472 in a pane that fills) the title holds a floor of about six letters and the quiet line beside or under it is left out. When the controls still crowd it (the row runs past the edge, or the title is at its floor and cut), the side panes' symbols and then the views move behind one "..." with the page's own "..." last among them; search, Filter (whose colour and count say filters are on), the main action and close stay in the row. Only what crowds folds, a control that is on (a kept draft) stays, a slot that draws nothing never makes an empty "...", and the "..." wears the on colour while a control behind it is on (Slack's and Discord's phone web keep a conversation's name the same way). _Added 2026-12-16 ([#6763](https://github.com/frapplive/Frapp/issues/6763))._
+On the phone, a page whose worded button and symbols leave no room for its name sets the name on its own line under them, over the views, always, so nothing moves when a symbol comes or goes (`titleBelow`; Recruitment, the chapter's and the council's: Paul, 2026-12-24; Resources and New minutes; [#8866](https://github.com/frapplive/Frapp/issues/8866)).
 
 ### SectionHeader
 
@@ -182,7 +183,7 @@ A section that folds shows a chevron after its name.
 
 ### CopyWordsButton
 
-A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings, the founder's share sheet on the phone.
+A copy button with words ("Copy the link"), where the button is still on screen after the press: the invite's link, a join link in Settings.
 The button itself says how the copy went, with no toast: **Copied** with a check for two seconds, or **Couldn't copy** in red until it is pressed again (#8554). It keeps the width of its own words meanwhile, so nothing beside it moves. A press that makes a link copies it too, on the same button (`useInviteLink`). Making a link turns off the role's link before it, so the button waits until the links are read, and offers **Try again** when they can't be.
 On web the copy starts inside the press and the clipboard waits for the link, since Safari refuses one that starts after a request answers.
 A copy from a menu keeps its toast, since the menu closes on the press. `CopyButton` is the icon alone, beside a value that shows or as a header's one button; it turns into the check, and a refusal is a toast, since an icon has no room for the words.
@@ -264,6 +265,7 @@ Status is a symbol, and its word shows under the pointer, on focus or on a tap.
 Late and waiting share the yellow clock and are told apart by the word; two yellow overlapping circles say someone else on the list may be this person (#5985).
 The symbols differ by shape as well as colour, because with red-green colour blindness the green, the yellow and the red can look alike.
 Never a text pill for a status, and the same status is the same symbol on both apps.
+Where the symbol says whose status it is, the symbol stays and the shape sits on its corner: Resources' Drive triangle wears a check, a clock or an exclamation mark cut out of a filled circle in the state's colour (`DRIVE_STATE_MARK`, Paul, 2026-12-24, [#8631](https://github.com/frapplive/Frapp/issues/8631)).
 
 ### StatusMark
 
@@ -328,12 +330,23 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 ### DayList
 
-`DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+`DaySection`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
 
-- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
-- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
-- An event on now (the event page's own live rule, `eventPagePhase`; a calendar-only event while it runs) is outlined in the "here" green with its wash; one starting within the hour gets a plain `lineStrong` outline. No words are added on screen: a screen reader hears "on now" or "starting soon" after the name (`scheduleNow`, `CALENDAR_WORDS.rowNow`; Paul, 2026-12-14: "indicators over words").
+- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour. On the phone, and on web in a list narrower than `dayBeside` (Schedule beside an open event on a small laptop), they share one line over the rows.
+- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are rows of one `Group`, each led by its circle (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
+
+### Ticket
+
+An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
+
+- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
+- One ticket on Schedule, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it, and Month's day list draws none bigger.
+- The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line, on Schedule and in Month's day list). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
+- One that is over is dark all through, its picture faded.
+- What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### MonthGrid
 
@@ -344,12 +357,12 @@ Today's number sits on the chapter's colour. The phone draws `MonthDots` instead
 ### MessageCard
 
 A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
-`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
+`ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
 Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task, Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
-Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+Web and the phone draw the same frame from one look, and the same lines and words inside it (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
 ## Choosing
 
@@ -467,7 +480,7 @@ An event's name, when, where and details change on its page, where they are read
 - An error shows on leaving the field or on submit, never while typing.
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
-- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`apps/mobile/frapp/theme.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `theme-entry.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
+- What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
 - A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
@@ -485,8 +498,8 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
-- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
-- `glow="gold"` lights the last filled box in Frapp's gold where Frapp speaks before it knows the chapter (sign-in), never the chapter colour.
+- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
+- Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
 
@@ -534,15 +547,29 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 ## States
 
+### EmptyPlace
+
+A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088).
+
+- Its picture is a small night scene with the missing thing outlined in gold. The outline holds a + for someone who can add it, and pressing the picture does what the button does.
+- Someone who can't add gets the picture and the line, with no button and no +.
+- Pictures, lines and buttons are one table for both apps, `EMPTY_PLACES` ([`empty-places.ts`](../../../packages/validation/src/empty-places.ts)); the drawings are `EMPTY_ART` in `@repo/theme/empty-art`. A new place is a new entry, never a one-off in a screen. How its line reads: [`writing.md` § Empty state pattern](writing.md#4-empty-state-pattern).
+- An entry marked `row` is one row of a settings list or a section, inside a `Group`. Every other entry fills its page.
+- The header's white button steps aside while the page shows its own, and comes back with the first item. On web it leaves its room behind, so the views beside it don't slide as the page loads, except in a tight header, where the title takes it. A phone header's round + stays.
+- A search or a filter on a page that matched nothing is `NothingFound`: the flashlight, what was typed, and the way back.
+- The missing piece drops in the first time a picture is seen, then holds still, and never moves with reduced motion.
+
 ### EmptyLine
 
-One muted line where the rows would be, with at most one link after it.
-A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card.
-Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day opened in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons for whoever may make one.
+One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
+
+- something gone, off, offline, or not this person's to open;
+- a picker, a menu or a dialog with nothing to pick;
+- one quiet section of a page that has other things on it.
 
 ### ErrorCard
 
-The only state that is a card.
+The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 
@@ -580,17 +607,26 @@ It is never also written on the page. These stay where they are:
 
 `useFailureToast` (`ui/failure-toast.ts` on both apps) ties the toast to the screen's own failure state, so it leaves as the state clears; `useFieldFailure` splits a one-field form's failures between the field and the toast.
 
-## Onboarding
+## Before the app
 
-### House
+Signing in, joining, finding and starting a chapter, agreeing to new Terms and picking between chapters all stand on one drawing, the house (Paul, 2026-12-23, #8984; [the drawing he approved](https://claude.ai/artifact/5cBTSSVi8tiiHQi5k3FMv5)). What each asks, and why: [`onboarding.md`](../../behavior/onboarding.md#the-house).
 
-The chapter house (#8609; [the drawing Paul picked, 2026-12-22](https://claude.ai/artifact/H1zMtPPGetfSiXHMkeLoq4)): the front of a house at dusk, on sign-in and every onboarding screen, and in a shared link's picture. It replaced the house of rooms (#6559), which grew a room per member and overlapped.
-It never changes shape: fifteen windows, two attic windows among them, a door in the chapter's colour and the chapter's mark over it. Up to fifteen people, each one home lights a window. Past that, the share of windows lit is the share of the chapter that is home. Yours is always the one beside the door.
-One drawing, `drawHouse` in `@repo/validation/house`, is painted by web (`apps/web/frapp/onboarding/house.tsx`), the phone (`apps/mobile/frapp/onboarding/house.tsx`) and the link picture (`apps/web/app/join-card/`). It needs only counts (`houseCountsFrom`, `seatCounts`), so no member's face or name is in it.
+### The house
 
-Its states are `HOUSE_STATES`: what each lights is documented there.
-It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
-Its motion is opacity only: the Web Animations API on web, Reanimated on the UI thread on the phone. A house already lit turns on only what is new.
+- `packages/house-scene` draws it, once for both apps: cut paper at night, a street with a house on it, its door, and the room behind. Web paints it on a canvas in the page; the phone runs the same page in a web view, so a change to it goes out over the air.
+- A screen says what it wants seen (`HouseView`) and where its own words leave room. The drawing works out how to get there and says when it has. `@repo/hooks/start-house` has the view behind each screen.
+- It is decoration: it takes no presses, a screen reader never meets it, and no word or control is ever drawn in it.
+- Anything in the room is whole. Nothing is cut by an edge, and nothing covers what it isn't meant to (Paul, 2026-12-21, of the old house: "stuff overlaps in the wrong ways").
+- It draws the dark the words stand on, so they keep 4.5:1 over any chapter's color.
+- A still picture of it stands in until it is up, when it can't be drawn, and in a shared link's picture (`apps/web/app/join-card/`).
+
+### Stage
+
+`Stage` (`apps/web/frapp/start/stage.tsx`, `apps/mobile/frapp/start/stage.tsx`) is one step over the house: the words at the foot, or on a computer in a column on the left with the house beside them.
+
+- `Says` is a step's title and line, `Later` the quiet way on under its main button, `Refused` what was wrong with a code, on a line that is there before it says anything. A labelled field says it in its label's place (`Field`'s `wrong`), so nothing under the field moves.
+- With a phone's keyboard up the step stands on it, and what isn't needed to type (`Aside`) steps away. `FieldRelay` hands the keyboard from one step's field to the next, so it never goes down in between.
+- A field and its results never move while someone types: the results lie over the house (`WithResults`).
 
 ## On the phone
 
@@ -637,7 +673,7 @@ It stays where it is from tab to tab.
 The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
 The glass hugs what it holds and sits in the middle, its controls 6 apart, like the task bar Paul picked on 2026-11-18 (Paul, 2026-12-14, [#7947](https://github.com/frapplive/Frapp/issues/7947): a screen-wide bar with its buttons at opposite edges read as two stray buttons). An option that everyone reads as a symbol (Pause, Resume) is a round icon button; one that needs its word stays a quiet button.
 It is where a phone form commits, so no phone screen ends in a full-width button.
-The one exception is joining (Cutover 4.2, #6560): the picked join boards (`M-Join`, `N-InviteStates`, the "Jordan joining" lane of `O-Paths`) stack the ways in, and each step's answer, full width in a panel at the foot, as web's join does, so the phone's `Button` takes `wide` there and nowhere else.
+The one exception is before the app, where a step over the house ends in its main button, full width ([§ Stage](#stage)).
 Its main action greys the way `Button` does until it can be done.
 
 ### Sheet

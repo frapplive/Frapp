@@ -47,11 +47,13 @@ describe('selectAnalyticsProvider', () => {
 
   it("binds the runtime to this deployment's environment", () => {
     const nodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'staging';
+    process.env.NODE_ENV = 'production';
     try {
       selectAnalyticsProvider(makeConfig({ POSTHOG_API_KEY: 'phc_test' }));
       const runtime = ensurePosthogRuntime(makeConfig({}));
-      expect('environment' in runtime && runtime.environment).toBe('staging');
+      expect('environment' in runtime && runtime.environment).toBe(
+        'production',
+      );
     } finally {
       process.env.NODE_ENV = nodeEnv;
     }
@@ -138,12 +140,10 @@ describe('selectAnalyticsProvider', () => {
   });
 });
 
-// Staging and production share one PostHog project (Paul, 2026-12-02); this
-// is the tag that tells them apart.
+// The tag that tells production's events from a laptop's in PostHog.
 describe('posthogEnvironment', () => {
   it('names the deployment, and calls everything else development', () => {
     expect(posthogEnvironment({ NODE_ENV: 'production' })).toBe('production');
-    expect(posthogEnvironment({ NODE_ENV: 'staging' })).toBe('staging');
     expect(posthogEnvironment({ NODE_ENV: 'test' })).toBe('development');
     expect(posthogEnvironment({})).toBe('development');
   });

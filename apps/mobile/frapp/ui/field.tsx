@@ -3,13 +3,10 @@ import {
   type ReactNode,
   type Ref,
   useContext,
-  useEffect,
   useId,
-  useRef,
   useState,
 } from "react";
 import {
-  AccessibilityInfo,
   Platform,
   Pressable,
   StyleSheet,
@@ -28,10 +25,13 @@ import {
   space,
   text,
   useEntryPad,
-} from "../theme";
+} from "@repo/theme/phone";
+import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
+import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
+import { useSays } from "./says";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
@@ -67,43 +67,51 @@ export function useFieldControl(): FieldControl | null {
  * form's commit: an error never shows while they are still typing.
  *
  * A screen reader hears an error once, as it appears or changes its words
- * (#6682). It is announced by hand because iOS has no live region, and the
- * Android one is left off so TalkBack doesn't say it twice. An error already
- * standing when the screen opens isn't read out unasked: the control says it
- * when a screen reader lands there (`useControl`).
+ * (`useSays`), and again when it lands on the control (`useControl`).
  */
 export function Field({
   label,
+  labelHidden = false,
   error,
+  wrong = null,
   children,
 }: {
   label: string;
+  /**
+   * The screen's title already asks for this one field ("What's your
+   * email?"): the label isn't drawn, and a screen reader still hears it.
+   */
+  labelHidden?: boolean;
   error?: string | null;
+  /**
+   * What is wrong with it, said in the label's place: over the house, where a
+   * line under the field would crowd the button or push it off the keyboard.
+   */
+  wrong?: string | null;
   children: ReactNode;
 }) {
   const labelId = useId();
+  const onHouse = useOnHouse();
   const standing = error || null;
-  const announced = useRef(standing);
-  useEffect(() => {
-    if (standing === announced.current) return;
-    announced.current = standing;
-    // Queued, so the errors one submit shows are each heard: on iPhone a
-    // plain announcement cuts off the one before it. Android has no such
-    // option and takes it as a plain announcement.
-    if (standing) {
-      AccessibilityInfo.announceForAccessibilityWithOptions(standing, {
-        queue: true,
-      });
-    }
-  }, [standing]);
+  const carried = standing ?? wrong;
+  useSays(carried);
   return (
     <FieldContext
-      value={{ labelId, label, error: standing, invalid: standing !== null }}
+      value={{ labelId, label, error: carried, invalid: carried !== null }}
     >
       <View style={styles.field}>
-        <Text nativeID={labelId} style={styles.fieldLabel}>
-          {label}
-        </Text>
+        {labelHidden ? null : (
+          <Text
+            nativeID={labelId}
+            style={[
+              styles.fieldLabel,
+              onHouse && styles.fieldLabelOnHouse,
+              wrong !== null && styles.fieldLabelWrong,
+            ]}
+          >
+            {wrong ?? label}
+          </Text>
+        )}
         {children}
         {standing ? <Text style={styles.fieldError}>{standing}</Text> : null}
       </View>
@@ -162,6 +170,7 @@ export function useControl(
 ) {
   const accent = useAccent();
   const field = useFieldControl();
+  const onHouse = useOnHouse();
   const [focused, setFocused] = useState(false);
   const name = props.accessibilityLabel ?? field?.label;
   return {
@@ -169,7 +178,9 @@ export function useControl(
     label: field?.error && name ? `${name}, ${field.error}` : name,
     labelId: field?.labelId,
     edge: field?.invalid
-      ? styles.invalid
+      ? onHouse
+        ? styles.invalidOnHouse
+        : styles.invalid
       : focused
         ? { borderColor: accent.text }
         : null,
@@ -185,6 +196,17 @@ export function useControl(
 }
 
 /**
+ * What the keyboard's own button does. It can open a screen and is no touch, so
+ * the wait for that screen begins here.
+ */
+export const onKeyboardButton = (then: TextInputProps["onSubmitEditing"]) =>
+  then &&
+  ((event: Parameters<typeof then>[0]) => {
+    phoneMoveTimer.press();
+    then(event);
+  });
+
+/**
  * One line of text. States: rest, focus, filled, error (from its `Field`),
  * disabled. `ref` reaches the field, for a page that focuses it again or a
  * form that moves on to the next one (sign-in's Next to Password).
@@ -195,6 +217,7 @@ export function TextField({
   ...props
 }: TextFieldProps & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const onHouse = useOnHouse();
   return (
     <TextInput
       accessibilityLabelledBy={control.labelId}
@@ -204,8 +227,10 @@ export function TextField({
       {...entryPaint(control.accent)}
       onFocus={control.onFocus}
       onBlur={control.onBlur}
+      onSubmitEditing={onKeyboardButton(props.onSubmitEditing)}
       style={[
         styles.input,
+        onHouse && styles.onHouse,
         styles.line,
         step === "small" && styles.lineSmall,
         control.edge,
@@ -217,14 +242,16 @@ export function TextField({
 
 /**
  * Several lines: it starts at four lines' height and grows with what is
- * typed. `ref` reaches the field, for a list that writes into it (an `@`
- * pick).
+ * typed. Over the house, where there is room for little else, it starts at two
+ * and scrolls past about three. `ref` reaches the field, for a list that
+ * writes into it (an `@` pick).
  */
 export function TextArea({
   disabled = false,
   ...props
 }: Omit<TextFieldProps, "size"> & { ref?: Ref<TextInput> }) {
   const control = useControl(props);
+  const onHouse = useOnHouse();
   const pad = useEntryPad("body", space[3]);
   return (
     <TextInput
@@ -240,6 +267,8 @@ export function TextArea({
       style={[
         styles.input,
         styles.area,
+        onHouse && styles.onHouse,
+        onHouse && styles.areaOnHouse,
         pad,
         control.edge,
         disabled && styles.disabled,
@@ -286,11 +315,13 @@ export function SearchField({
   disabled?: boolean;
 }) {
   const accent = useAccent();
+  const onHouse = useOnHouse();
   const [focused, setFocused] = useState(false);
   return (
     <View
       style={[
         styles.search,
+        onHouse && styles.onHouse,
         onWash && styles.searchOnWash,
         step === "small" && styles.searchSmall,
         focused && { borderColor: accent.text },
@@ -342,6 +373,9 @@ const styles = StyleSheet.create({
   field: { gap: space[1.5] },
   // `meta`, muted, as the boards' `.pfl` and web draw it (#6681).
   fieldLabel: { ...text("meta"), color: color.textMuted },
+  // Over the picture, where muted words would be lost.
+  fieldLabelOnHouse: { color: color.text },
+  fieldLabelWrong: { color: color.bad },
   fieldError: { ...text("meta"), color: color.bad },
   // What one line and several share: the edge, the fill and the ink.
   input: {
@@ -353,6 +387,10 @@ const styles = StyleSheet.create({
     borderColor: color.clear,
     backgroundColor: color.fillControl,
     color: color.text,
+  },
+  onHouse: {
+    borderColor: color.controlEdge,
+    backgroundColor: color.onHouseField,
   },
   // One line, centred in the control's height (`entryText`).
   line: {
@@ -367,9 +405,16 @@ const styles = StyleSheet.create({
     // Several lines are a box, not a stretched capsule.
     borderRadius: radius.control,
   },
+  areaOnHouse: {
+    minHeight: size.fieldMessage,
+    maxHeight: size.fieldArea,
+    borderRadius: radius.fieldGrows,
+  },
   // The softer edge, as on web: the red line under the field carries the
   // alarm (#6681).
   invalid: { borderColor: color.badEdge },
+  // Over the picture a faint edge reads as a field that is switched off.
+  invalidOnHouse: { borderColor: color.bad },
   disabled: { opacity: opacity.disabled },
   search: {
     flexDirection: "row",

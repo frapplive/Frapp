@@ -1,9 +1,9 @@
-import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
+import { BILLING_INTERVALS, BILLING_PLANS } from '@repo/validation';
 
 /**
  * Fail-closed Stripe Price / account consistency.
  *
- * Checkout finds Frapp Pro's Prices by lookup key (`FRAPP_PRO_PRICES`), and an
+ * Checkout finds each plan's Prices by lookup key (`BILLING_PLANS`), and an
  * account without them (a new sandbox, a key from an old org) would boot and
  * then fail at a chapter's checkout — FRAPP-API-4. Reading them with
  * `STRIPE_SECRET_KEY` is the gate mocked billing tests cannot provide.
@@ -17,7 +17,7 @@ import { BILLING_INTERVALS, FRAPP_PRO_PRICES } from '@repo/validation';
  */
 
 export const STRIPE_PRICE_ACCOUNT_MISMATCH_MESSAGE =
-  "STRIPE_SECRET_KEY's Stripe account must hold Frapp Pro's Prices — see frapp-internal/services/stripe.mdx";
+  "STRIPE_SECRET_KEY's Stripe account must hold every plan's Prices — see frapp-internal/services/stripe.mdx";
 
 /**
  * Exact secrets the repo plants so Nest can boot without Stripe. Keep in lockstep
@@ -39,6 +39,11 @@ const PLACEHOLDER_SECRET_MARKERS = [
   'not_real',
 ] as const;
 
+/** Every Price the app sells. */
+export const SOLD_PRICES = Object.values(BILLING_PLANS).flatMap(({ prices }) =>
+  BILLING_INTERVALS.map((interval) => ({ interval, ...prices[interval] })),
+);
+
 /** What this check reads off a Stripe Price. */
 export interface PriceFacts {
   lookup_key: string | null;
@@ -48,17 +53,16 @@ export interface PriceFacts {
 }
 
 /**
- * The first of Frapp Pro's Prices the account doesn't hold as the app sells
- * it, or null when both are right. The amount is checked because the app
- * prints `FRAPP_PRO_PRICES` beside the button and Stripe charges its own.
+ * The first Price the account doesn't hold as the app sells it, or null when
+ * all are right. The amount is checked because the app
+ * prints `BILLING_PLANS` beside the button and Stripe charges its own.
  */
 export function wrongPrice(prices: readonly PriceFacts[]): {
   lookupKey: string;
   code: 'price_missing' | 'price_differs';
   reason: string;
 } | null {
-  for (const interval of BILLING_INTERVALS) {
-    const { cents, lookupKey } = FRAPP_PRO_PRICES[interval];
+  for (const { interval, cents, lookupKey } of SOLD_PRICES) {
     const price = prices.find((p) => p.lookup_key === lookupKey);
     if (!price) {
       return {

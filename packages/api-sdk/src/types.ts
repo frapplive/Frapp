@@ -280,6 +280,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send what the app recorded about its own use */
+        post: operations["RowController_send_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/onboard": {
         parameters: {
             query?: never;
@@ -515,6 +532,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/schools/by-domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The schools an email domain is
+         * @description The schools whose verified domain covers this one: one, several campuses that share it, or none. An alumni host is nobody's.
+         */
+        get: operations["SchoolController_listForDomain_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/schools/mine": {
         parameters: {
             query?: never;
@@ -544,7 +581,7 @@ export interface paths {
         };
         /**
          * Chapters at your school
-         * @description Live chapters at the caller's school, most members first, at most 10, for the no-chapter page (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
+         * @description Live chapters at the caller's school, most members first, at most 10, for Find your chapter (#7767). The school is where the caller verified a school address; with none, the school whose verified email domain covers the caller's verified email. Empty when no school is found. Names, letters and member counts only: never a member's name.
          */
         get: operations["SchoolController_listMyChapters_v1"];
         put?: never;
@@ -569,6 +606,26 @@ export interface paths {
          * @description Emails a six-digit code to an address on one of the school's verified domains, or, while it has none, to any `.edu` address that is no other school's. 404 `school.not_found`; 400 `school.email.invalid` for anything but a plain `local@domain` address, or `school.email.wrong_domain`; 429 `school.code.cooldown` within a minute of the last code, or `school.code.rate_limited` past the hourly ceilings per address, IP or account; 503 `school.code.send_failed`.
          */
         post: operations["SchoolController_startVerification_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/verification/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm your school with the email you sign in with
+         * @description Makes the caller a member of the school by the address their sign-in already verified, with no code. 404 `school.not_found`; 400 `school.email.wrong_domain` when the school doesn't take that address, or the sign-in has no verified one; 409 `school.email.taken` when another account verified it.
+         */
+        post: operations["SchoolController_confirmSignInAddress_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1242,7 +1299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background */
+        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles, background and unseen Important messages */
         get: operations["ChatController_openChannel_v1"];
         put?: never;
         post?: never;
@@ -3600,7 +3657,7 @@ export interface paths {
         put?: never;
         /**
          * Tick a member off in the roll call
-         * @description Checks the member in on the officer's word (spec/behavior/events.md § Roll call): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
+         * @description Checks the member in on the officer's word (spec/behavior/events.md § Attendance Management): a PRESENT row and the event's points, once per member, as a check-in. From when check-in opens, and after it closes (then with no check-in time). 409 `attendance.already_checked_in` when the member is already in, `attendance.roll_call.has_row` when they have another status; never the caller's own.
          */
         post: operations["AttendanceController_rollCallCheckIn_v1"];
         /**
@@ -3793,6 +3850,23 @@ export interface paths {
         };
         /** Get chapter billing status */
         get: operations["BillingController_getStatus_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/billing/free-months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The link that brings a chapter in, and the free months it earned */
+        get: operations["BillingController_getFreeMonths_v1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8467,6 +8541,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/chapters/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The council's invites to chapters that aren't on Frapp
+         * @description Newest first. `chapter_id` is there once somebody else has set the chapter up, and the council can then invite it like any other.
+         */
+        get: operations["CouncilChaptersController_listInvites_v1"];
+        put?: never;
+        /**
+         * Invite a chapter that isn't on Frapp, by email
+         * @description Sends once the council is approved. Inviting the same chapter again sends to the new address instead. 404 `affiliation.not_found` for a chapter that isn't one the council can invite; 409 `chapter.already_on_frapp`.
+         */
+        post: operations["CouncilChaptersController_inviteByEmail_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chapters at the council's school that aren't on Frapp
+         * @description From the chapter directory, of a kind the council's type takes and not invited yet, by name.
+         */
+        get: operations["CouncilChaptersController_listInviteCandidates_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/chapters/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel an invite to a chapter that isn't on Frapp */
+        delete: operations["CouncilChaptersController_cancelInvite_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council/chapters/{linkId}": {
         parameters: {
             query?: never;
@@ -8485,6 +8620,23 @@ export interface paths {
          * @description 404 `affiliation.not_found` for a link or tenant that isn't there for this side; 409 `affiliation.exists`, `affiliation.invalid_transition` (the link moved, or the step is the other side's) or `affiliation.no_shared_school` (the chapter hasn't confirmed the council's school).
          */
         patch: operations["CouncilChaptersController_decide_v1"];
+        trace?: never;
+    };
+    "/v1/council-invites/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Chapters a council invited by the caller's verified address, waiting to be set up */
+        get: operations["CouncilInviteController_listMine_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/council/recruitment/seasons": {
@@ -8787,23 +8939,6 @@ export interface paths {
         get: operations["ClientPolicyController_get_v1"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/integrations/dev-log": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Post to the team's Dev log channel (GitHub Actions only) */
-        post: operations["DevLogController_post_v1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9296,7 +9431,7 @@ export interface paths {
         };
         /** The caller’s own notes on these minutes and who else takes notes; the author and editors read everyone’s */
         get: operations["MeetingNotesController_get_v1"];
-        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
+        /** Save the caller’s own notes, joining as a note-taker if they weren’t. Empty notes clear them, with any draft written from them. 409 `meeting.stale` when they were saved somewhere else since `expected_updated_at`, 409 `meeting.draft_posted`, 400 `meeting.standards_refused` */
         put: operations["MeetingNotesController_save_v1"];
         post?: never;
         delete?: never;
@@ -9930,6 +10065,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is asking to join the council
+         * @description People at the school who asked, the longest wait first, with the school address they proved. Someone who joined another way or left the school is not listed.
+         */
+        get: operations["CouncilController_listJoinRequests_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone who asked to join
+         * @description Emails them the council’s normal invite, within the invites’ own daily limits. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_acceptJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/council/join-requests/{requestId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an ask to join away
+         * @description The person who asked is not told. 404 `join_request.gone` when another officer answered first.
+         */
+        post: operations["CouncilController_dismissJoinRequest_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/council-reviews/open": {
         parameters: {
             query?: never;
@@ -10383,6 +10578,105 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/council/officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who does each job in the council's chapters
+         * @description Member chapters only, by name. Empty until the council is approved.
+         */
+        get: operations["CouncilOfficersController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which of the chapter's roles do each job */
+        get: operations["ChapterCouncilOfficersController_get_v1"];
+        /**
+         * Match a job to the chapter's roles, or say it has none
+         * @description 400 `council_officer.role` for a role it can’t be.
+         */
+        put: operations["ChapterCouncilOfficersController_match_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/chapter/council-officers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which councils see your email */
+        get: operations["ChapterCouncilOfficersController_myEmail_v1"];
+        /** Share your email with the chapter's council, or not */
+        put: operations["ChapterCouncilOfficersController_shareMyEmail_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/councils": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A school's councils
+         * @description Oldest first, with who started each and where the caller stands. Empty for a school the caller isn’t verified at.
+         */
+        get: operations["SchoolCouncilsController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/schools/{schoolId}/councils/{councilId}/join-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask to join a council
+         * @description Tells everyone who can invite people to it, and emails whoever started it. Asking again within a week changes nothing. 404 `join_request.council_not_found` for a council that isn’t at a school the caller is verified at.
+         */
+        post: operations["SchoolCouncilsController_ask_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chapters/current/setup": {
         parameters: {
             query?: never;
@@ -10473,7 +10767,7 @@ export interface components {
             required: boolean;
         };
         AcceptLegalTermsDto: {
-            /** @description The user ticked "I'm 17 or older and agree to the Terms of Service and Privacy Policy." Must be true. The timestamp and version are recorded server-side, never from this payload. */
+            /** @description The user agreed to the Terms of Service and Privacy Policy. Must be true. The timestamp and version are recorded server-side, never from this payload. */
             accept_terms_privacy: boolean;
         };
         WhatsNewSeenDto: {
@@ -10610,6 +10904,16 @@ export interface components {
         TrackEventResponseDto: {
             success: boolean;
         };
+        SendRowsDto: {
+            /** @description The signed-in account that recorded the rows, as Supabase Auth names it. Anyone else’s are refused, and the device keeps them. */
+            account: string;
+            /** @description The device’s clock as it sends them, so a wrong clock can’t misdate a row. */
+            sent_at: string;
+            /** @description What the app recorded (`ClientRow` in `@repo/observability`). A row the API can’t read is dropped, not refused. */
+            rows: {
+                [key: string]: unknown;
+            }[];
+        };
         BrandingColorsDto: {
             /** @example #C9A56F */
             accent?: string;
@@ -10640,6 +10944,8 @@ export interface components {
              */
             school_id?: string;
             branding?: components["schemas"]["BrandingDto"];
+            /** @description The address in the link another chapter shared. One that names no chapter is ignored. */
+            brought_by?: string;
             /** @description The admin accepted the Terms of Service and Privacy Policy, for the chapter and for themselves. Must be true (spec/behavior/legal.md). The acceptance timestamp and policy version are recorded server-side from the session — never from this payload. */
             accept_terms_privacy: boolean;
         };
@@ -11714,6 +12020,29 @@ export interface components {
             /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
+        ImportantMessageRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            flagged_at: string;
+            /**
+             * Format: uuid
+             * @description The sender, or null for an imported Discord row.
+             */
+            sender_id: string | null;
+            /** @description An imported row's Discord name; null for a member's message. */
+            author_name: string | null;
+            /** @description The message's first words on one line, at most 140 characters, for the strip's preview. */
+            excerpt: string;
+        };
+        ImportantMessagesDto: {
+            /** @description Unseen Important messages flagged in the last 14 days, oldest first, at most 50. */
+            messages: components["schemas"]["ImportantMessageRefDto"][];
+            /** @description How many unseen Important messages there are, among at most 1000 flagged in the window. */
+            total: number;
+        };
         ChannelOpenDto: {
             /** @description As `GET /v1/channels/{id}`: the channel, with `can_post`. */
             channel: Record<string, never>;
@@ -11735,6 +12064,8 @@ export interface components {
             mention_roles: components["schemas"]["MentionRoleDto"][];
             /** @description As `GET /v1/chat-backgrounds/channels/{id}`. */
             background: components["schemas"]["ChatBackgroundResponseDto"];
+            /** @description As `GET /v1/channels/{id}/important`. */
+            important: components["schemas"]["ImportantMessagesDto"];
         };
         MessageAttachmentDto: {
             storage_path: string;
@@ -12351,29 +12682,6 @@ export interface components {
         ReorderCategoriesDto: {
             /** @description The chapter’s categories, top to bottom. A category not listed keeps its relative order after them. */
             category_ids: string[];
-        };
-        ImportantMessageRefDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            flagged_at: string;
-            /**
-             * Format: uuid
-             * @description The sender, or null for an imported Discord row.
-             */
-            sender_id: string | null;
-            /** @description An imported row's Discord name; null for a member's message. */
-            author_name: string | null;
-            /** @description The message's first words on one line, at most 140 characters, for the strip's preview. */
-            excerpt: string;
-        };
-        ImportantMessagesDto: {
-            /** @description Unseen Important messages flagged in the last 14 days, oldest first, at most 50. */
-            messages: components["schemas"]["ImportantMessageRefDto"][];
-            /** @description How many unseen Important messages there are, among at most 1000 flagged in the window. */
-            total: number;
         };
         MarkImportantSeenDto: {
             /** @description Messages the caller jumped to or scrolled onto their screen. Ids the strip does not count are ignored. */
@@ -12993,7 +13301,7 @@ export interface components {
              */
             module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
             /**
-             * @description `false` brings the card back: the Undo beside "Setup hidden" (#6563).
+             * @description `false` brings the card back: the Undo beside "First steps hidden" (#6563).
              * @default true
              */
             dismissed: boolean;
@@ -13262,6 +13570,21 @@ export interface components {
              * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
              */
             sent_at: string;
+            /**
+             * @description The chapter's designation as its settings store it, or null when it has set none. Left out of a link that does not work.
+             * @example Epsilon Chi
+             */
+            designation?: string | null;
+            /**
+             * @description The year the chapter was founded, or null when it has set none that reads as a year. Left out of a link that does not work.
+             * @example 1919
+             */
+            founded_year?: number | null;
+            /**
+             * @description The school's short name, or null when the chapter has set none. Left out of a link that does not work.
+             * @example RPI
+             */
+            school_short?: string | null;
         };
         InviteFunnelStepDto: {
             /** @description The invite token, as the join link carries it */
@@ -13289,7 +13612,7 @@ export interface components {
              * @description Why the join failed, for `join-failed`.
              * @enum {string}
              */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "wrong_link" | "other";
         };
         HouseMemberDto: {
             /**
@@ -14672,9 +14995,11 @@ export interface components {
             from: string;
             /**
              * Format: date
-             * @description The day of the next charge, when everything is back.
+             * @description The day everything is back.
              */
             back_on: string;
+            /** @description Whether free months follow it, so coming back early charges nothing. */
+            free_after: boolean;
         };
         BillingContactDto: {
             /** Format: uuid */
@@ -14692,9 +15017,14 @@ export interface components {
              * @description The terms the chapter started on: one of the first chapters, a later one, or never charged.
              * @enum {string|null}
              */
-            billing_start: "founding" | "new" | "on_us" | null;
+            billing_start: "founding" | "new" | "council" | "on_us" | null;
             /** @description Which founding chapter this is, 1 to 25. Null on every other chapter. */
             founding_number: number | null;
+            /**
+             * @description Which plan the chapter or council is on, and so its price.
+             * @enum {string}
+             */
+            plan: "pro" | "council";
             /**
              * Format: date
              * @description The last day the chapter is active before its subscription renews or ends (US Eastern). Null when it is never charged.
@@ -14741,6 +15071,33 @@ export interface components {
             /** @description Who hears about the plan first: the treasurer, or the president while the chapter has none. */
             contact: components["schemas"]["BillingContactDto"] | null;
         };
+        BroughtChapterDto: {
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Whether it is up and running. */
+            up_and_running: boolean;
+        };
+        PlanCreditDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Whether this chapter brought the other in, or was brought in.
+             * @enum {string}
+             */
+            reason: "brought" | "was_brought";
+            /** Format: uuid */
+            other_chapter_id: string | null;
+            /** @description The other chapter's name. */
+            chapter: string | null;
+            months: number;
+        };
+        FreeMonthsDto: {
+            /** @description The link this chapter shares. */
+            link: string | null;
+            brought: components["schemas"]["BroughtChapterDto"][];
+            credits: components["schemas"]["PlanCreditDto"][];
+        };
         CreateCheckoutDto: {
             /** @description Email for the checkout session */
             customer_email: string;
@@ -14759,10 +15116,10 @@ export interface components {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
             /**
-             * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
+             * @description Open the portal on one task: the card, or moving to the yearly plan. Left out, it opens on its own page.
              * @enum {string}
              */
-            flow?: "update_card" | "go_yearly" | "cancel";
+            flow?: "update_card" | "go_yearly";
             /** @description Where Stripe sends receipts, kept only if it has no address. */
             customer_email?: string;
         };
@@ -19453,6 +19810,11 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        NeedsYouCouncilJobsDto: {
+            council_name: string;
+            /** @description How many jobs have no answer. */
+            left: number;
+        };
         NeedsYouCouncilRequestDto: {
             /**
              * Format: uuid
@@ -19494,6 +19856,8 @@ export interface components {
             asks: components["schemas"]["NeedsYouAskDto"][];
             /** @description Councils that invited this chapter and wait on its answer, newest first. Only for a caller with `chapter-config:manage`; empty for everyone else, and while the council is pending approval. */
             council_invites: components["schemas"]["NeedsYouCouncilInviteDto"][];
+            /** @description The jobs the chapter's council looks for that no role is matched to, answered on `PUT /v1/chapter/council-officers`. Only for a caller with `chapter-config:manage` in an approved council's chapter; null otherwise, once all are answered, and when it could not be read. */
+            council_jobs: components["schemas"]["NeedsYouCouncilJobsDto"] | null;
             /** @description In a council: the chapters asking to join it, newest first. Only for a caller with `council:chapters_manage`; empty for everyone else. */
             council_requests: components["schemas"]["NeedsYouCouncilRequestDto"][];
             /** @description The caller’s message reminders: due ones newest first, then waiting ones soonest first. */
@@ -19982,7 +20346,7 @@ export interface components {
         };
         CouncilChapterDto: {
             link: components["schemas"]["CouncilLinkDto"];
-            /** @description The chapter's public listing only: never its members or data (#4068 decision 11). */
+            /** @description The chapter's public listing only: never its members or data. */
             chapter: components["schemas"]["ChapterListingDto"];
         };
         InviteCandidateDto: {
@@ -19996,6 +20360,73 @@ export interface components {
              * @description The chapter to invite.
              */
             chapter_id: string;
+        };
+        DirectoryChapterDto: {
+            /** @example Phi Gamma Delta */
+            name: string;
+            /** @example ifc */
+            org_archetype: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            /**
+             * @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null (draw its initials). Never letters the chapter hides, nor those of an organization that never displays them.
+             * @example FIJI
+             */
+            mark_text: string | null;
+            /** Format: uuid */
+            directory_id: string;
+        };
+        CouncilChapterInviteDto: {
+            /** Format: uuid */
+            id: string;
+            chapter: components["schemas"]["DirectoryChapterDto"];
+            /** @description Null once that person deleted their account. */
+            email: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: uuid
+             * @description The chapter on Frapp, once somebody the invite did not go to set it up.
+             */
+            chapter_id: string | null;
+        };
+        InviteDirectoryChapterDto: {
+            /**
+             * Format: uuid
+             * @description The chapter's row in the chapter directory.
+             */
+            directory_id: string;
+            /**
+             * @description Somebody in the chapter. Whoever reads it sets it up.
+             * @example president@example.com
+             */
+            email: string;
+        };
+        WaitingDirectoryRowDto: {
+            /** Format: uuid */
+            id: string;
+            org_letters: string;
+            /** @example Phi Gamma Delta */
+            org_name: string;
+            /** @example ifc */
+            archetype: string;
+            chapter_designation: string | null;
+            /** @example Rensselaer Polytechnic Institute */
+            university: string;
+            university_short: string;
+            founded_year: number | null;
+            default_colors: Record<string, never>;
+            website: string | null;
+            /** @description Always false here. */
+            on_frapp: boolean;
+        };
+        WaitingCouncilInviteDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            council_name: string;
+            /** @description The row, as `GET /v1/chapter-directory/search` answers it. */
+            chapter: components["schemas"]["WaitingDirectoryRowDto"];
         };
         CreateRecruitmentSeasonDto: {
             /** @example Spring 2027 */
@@ -20049,6 +20480,8 @@ export interface components {
             name: string;
             /** @description Its short name, else the letters it shows, else null. */
             mark_text: string | null;
+            /** @description Invited by email and not in the council yet: `chapter_id` is the invite, and it has no bids. */
+            invited: boolean;
             /** @description How many candidates picked it. */
             interested: number;
             /** @description Every bid it sent, whatever came of it. */
@@ -20259,68 +20692,10 @@ export interface components {
             /** @description True when the build named in X-Client-Version is below this deployment's minimum for its platform. The app then shows a blocking update screen. False whenever the header is missing, malformed, or names an unknown platform, and whenever no minimum is set. */
             update_required: boolean;
             /**
-             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.
+             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform; update_required is then false.
              * @example https://apps.apple.com/app/id6812025642
              */
             update_url: string | null;
-            /** @description True on a staging whose chapter moved to production (#7334). Frapp Staging is then always told to update (update_required, with update_url the store app's link) and shows a notice that the chapter moved instead of its update screen; the staging web and desktop, which send no version header, read this alone and show the same notice. Always false on production. */
-            moved: boolean;
-        };
-        DevLogItemDto: {
-            /** @description The issue or pull request number. */
-            number: number;
-            title: string;
-            actor?: string;
-            areas?: string[];
-        };
-        DevLogMergeCountDto: {
-            actor: string;
-            count: number;
-        };
-        DevLogPostDto: {
-            /** @enum {string} */
-            event: "work_started" | "pr_merged" | "daily_summary" | "update_pushed";
-            /** @description work_started: the issue number. pr_merged: the pull request number. */
-            number?: number;
-            /** @description work_started, pr_merged: the issue or pull request title. */
-            title?: string;
-            /** @description work_started, pr_merged: who did it, as a name or a login. */
-            actor?: string;
-            /** @description work_started: the issue's area labels, without the prefix. */
-            areas?: string[];
-            /** @description work_started: other issues in progress that share one of the areas. */
-            also_in_area?: components["schemas"]["DevLogItemDto"][];
-            /**
-             * @description daily_summary: the day it is posted. One post per day.
-             * @example 2026-11-11
-             */
-            date?: string;
-            /** @description daily_summary: how many pull requests merged in the last day. */
-            merged_total?: number;
-            /** @description daily_summary: that total, per person. */
-            merged_by?: components["schemas"]["DevLogMergeCountDto"][];
-            /** @description daily_summary: issues in progress now. */
-            in_progress?: components["schemas"]["DevLogItemDto"][];
-            /** @description work_started: the id of the workflow run that saw the label. update_pushed: the id of the Deploy production run that shipped. */
-            run_id?: string;
-            /** @description update_pushed: that run also uploaded a store build for testers. */
-            store_build?: boolean;
-            /** @description update_pushed: that run also published an over-the-air update. */
-            ota_update?: boolean;
-            /**
-             * @description update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines.
-             * @example 2026-11-24
-             */
-            whats_new_date?: string;
-            /** @description update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines. */
-            whats_new_lines?: number;
-        };
-        DevLogPostResultDto: {
-            /**
-             * @description duplicate: this event was already posted (the same label event, pull request, day or deploy run), so nothing was written.
-             * @enum {string}
-             */
-            status: "posted" | "duplicate";
         };
         NewFrappPreviewDto: {
             /** @description Whether the caller sees the "New Frapp" switch. True for every signed-in account since 2026-12-10. */
@@ -21119,6 +21494,11 @@ export interface components {
         SaveMeetingNotesDto: {
             /** @description The caller’s own notes, as typed. Empty clears them. Kept only while the minutes are a draft, and 30 days at most. */
             notes: string;
+            /**
+             * Format: date-time
+             * @description The `mine.updated_at` these notes were written on, null when there were none. A save over newer notes answers 409 `meeting.stale`. Left out, the save replaces whatever is there.
+             */
+            expected_updated_at?: string | null;
         };
         AddMeetingNoteTakerDto: {
             /**
@@ -21691,6 +22071,16 @@ export interface components {
             /** @description The council's page on the school's site, or its advisor's email. */
             proof: string;
         };
+        JoinRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example Jordan Reyes */
+            name: string | null;
+            /** @description The school address they proved. */
+            school_email: string | null;
+            /** Format: date-time */
+            asked_at: string;
+        };
         OpenCouncilReviewDto: {
             /** @description The token from the review link’s fragment (`/council-review#<token>`). In the body, never a URL. */
             token: string;
@@ -22171,18 +22561,105 @@ export interface components {
             /** @description Null when the caller is in none of the event's chapters: show the form. */
             here: components["schemas"]["CouncilCheckInHereDto"] | null;
         };
+        CouncilOfficerDto: {
+            /** Format: uuid */
+            user_id: string;
+            name: string;
+            /** @description The chapter's own name for their role. */
+            title: string;
+            email: string | null;
+            /**
+             * @description Why `email` is null: `hidden` by Apple, `missing`, or `off` when they keep it back.
+             * @enum {string}
+             */
+            email_state: "shared" | "hidden" | "missing" | "off";
+        };
+        CouncilOfficerJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            people: components["schemas"]["CouncilOfficerDto"][];
+        };
+        CouncilChapterOfficersDto: {
+            chapter: components["schemas"]["CouncilEventTenantDto"];
+            jobs: components["schemas"]["CouncilOfficerJobDto"][];
+        };
+        JoinedCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ChapterCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /**
+             * @description `matched`: the chapter picked the roles. `own`: they filled themselves in. `none`: the chapter has nobody for it. `open`: not answered.
+             * @enum {string}
+             */
+            state: "matched" | "own" | "none" | "open";
+            role_ids: string[];
+        };
+        ChapterCouncilJobRoleDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Who holds it. */
+            people: string[];
+        };
+        ChapterCouncilMatchesDto: {
+            /** @description The approved councils the chapter is in. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            jobs: components["schemas"]["ChapterCouncilJobDto"][];
+            /** @description The roles a job can be matched to. */
+            roles: components["schemas"]["ChapterCouncilJobRoleDto"][];
+        };
+        MatchCouncilJobDto: {
+            /** @enum {string} */
+            job: "Exec board" | "President" | "Vice president" | "Treasurer" | "Secretary" | "Risk manager" | "Social chair" | "Recruitment chair" | "Philanthropy chair" | "Scholarship chair" | "New member educator";
+            /** @description Empty, with `none` false, takes the answer back. */
+            role_ids: string[];
+            /** @description The chapter has nobody for it. */
+            none: boolean;
+        };
+        MyCouncilEmailDto: {
+            /** @description The councils that see the caller as one of the chapter’s officers. */
+            councils: components["schemas"]["JoinedCouncilDto"][];
+            shared: boolean;
+        };
+        ShareMyCouncilEmailDto: {
+            shared: boolean;
+        };
+        SchoolCouncilDto: {
+            /** Format: uuid */
+            id: string;
+            /** @example RPI IFC */
+            name: string;
+            /** @enum {string} */
+            council_type: "ifc" | "panhellenic" | "nphc" | "mgc" | "other";
+            /** @description Who started it; null once their account is gone. */
+            started_by_name: string | null;
+            /**
+             * @description Where the caller stands: in it, asked to join within the last week, or neither.
+             * @enum {string}
+             */
+            standing: "member" | "asked" | "none";
+        };
         /** @enum {string} */
-        SetupLineKey: "members" | "roles" | "event" | "document";
+        SetupLineKey: "members" | "roles" | "event" | "document" | "council-chapters" | "council-officers" | "council-season" | "council-form" | "council-school";
         ChapterSetupLineDto: {
             key: components["schemas"]["SetupLineKey"];
             done: boolean;
-            /** @description `members`: how many are in the chapter. `roles`: how many hold an office. Null on the other lines. */
+            /** @description `members` and `council-officers`: how many are in it. `roles`: how many hold an office. `council-chapters`: how many chapters joined. `council-school`: how many addresses it shares with. Null on the other lines. */
             count: number | null;
-            /** @description `members`: personal invites still waiting. Null on the other lines. */
+            /** @description `members`, `council-officers` and `council-chapters`: invites still waiting. Null on the other lines. */
             waiting: number | null;
             /** @description `roles`: the caller is the only one who holds an office. */
             only_you: boolean;
-            /** @description The name of the event or document that finished the line. */
+            /** @description What finished the line: the event, the document, the season, or the one school address. */
             name: string | null;
             /** @description `event`: when the named event starts, as an instant, or as a plain `YYYY-MM-DD` for one with no time. */
             starts_at: string | null;
@@ -22769,6 +23246,51 @@ export interface operations {
             };
         };
     };
+    RowController_send_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendRowsDto"];
+            };
+        };
+        responses: {
+            /** @description Written, or not for keeping. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another account recorded these. The device keeps them. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not written yet. The device sends them again. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     ChapterController_onboard_v1: {
         parameters: {
             query?: never;
@@ -23339,6 +23861,37 @@ export interface operations {
             };
         };
     };
+    SchoolController_listForDomain_v1: {
+        parameters: {
+            query: {
+                /** @description What follows the @ in an email address. */
+                domain: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolSummaryDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     SchoolController_listMine_v1: {
         parameters: {
             query?: never;
@@ -23416,6 +23969,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SentSchoolCodeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolController_confirmSignInAddress_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySchoolDto"];
                 };
             };
             /** @description Error */
@@ -30305,6 +30888,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChapterBillingStatusDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    BillingController_getFreeMonths_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeMonthsDto"];
                 };
             };
             /** @description Error */
@@ -40349,6 +40960,122 @@ export interface operations {
             };
         };
     };
+    CouncilChaptersController_listInvites_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_inviteByEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteDirectoryChapterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterInviteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_listInviteCandidates_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DirectoryChapterDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilChaptersController_cancelInvite_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilChaptersController_decide_v1: {
         parameters: {
             query?: never;
@@ -40370,6 +41097,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CouncilLinkDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilInviteController_listMine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingCouncilInviteDto"][];
                 };
             };
             /** @description Error */
@@ -40891,8 +41646,6 @@ export interface operations {
             header?: {
                 /** @description The calling build, as `<ios|android>/<version>+<build>` (for example `ios/0.9.0+12`). Mobile sends it on every request. */
                 "x-client-version"?: string;
-                /** @description The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request. */
-                "x-client-app"?: string;
             };
             path?: never;
             cookie?: never;
@@ -40906,59 +41659,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ClientPolicyDto"];
                 };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    DevLogController_post_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DevLogPostDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DevLogPostResultDto"];
-                };
-            };
-            /** @description Missing or wrong token. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The Dev log is not configured on this deployment. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The configured channel is gone or archived. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {
@@ -43653,6 +44353,90 @@ export interface operations {
             };
         };
     };
+    CouncilController_listJoinRequests_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequestDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_acceptJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilController_dismissJoinRequest_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     CouncilReviewsController_open_v1: {
         parameters: {
             query?: never;
@@ -44514,6 +45298,213 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CouncilCheckInMineDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    CouncilOfficersController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CouncilChapterOfficersDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_get_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_match_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchCouncilJobDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterCouncilMatchesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_myEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChapterCouncilOfficersController_shareMyEmail_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareMyCouncilEmailDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyCouncilEmailDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolCouncilDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    SchoolCouncilsController_ask_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                schoolId: string;
+                councilId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

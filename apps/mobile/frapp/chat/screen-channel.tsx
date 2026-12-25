@@ -19,7 +19,7 @@ import { useChannels } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useWaitingBackground } from "@repo/hooks/kept-chat-backgrounds";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import {
   BlurTarget,
   EdgeBlur,

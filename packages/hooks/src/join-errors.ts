@@ -9,7 +9,7 @@ import { isTermsRequiredError } from "./legal-acceptance";
 const JOIN_FAILED_COPY = "Couldn't join that chapter.";
 
 /**
- * Copy for a failed invite redemption, shared by web `/join` and mobile s02 so
+ * Copy for a failed invite redemption, shared by web `/join` and the phone's so
  * two surfaces redeeming the same token can't explain the same failure
  * differently.
  *
@@ -33,15 +33,14 @@ export function joinErrorCopy(error: unknown): string {
   if (isTermsRequiredError(error)) return JOIN_TERMS_REQUIRED_COPY;
   const status = statusOf(error);
   if (status === 410 && serverMessageOf(error) === ACCOUNT_DELETED_MESSAGE) {
-    // Names no control: web `/join` and mobile s02 both show their own
-    // `Signed in as … · Sign out` line beside it.
-    return "This account has been deleted, so it can't join a chapter.";
+    // Names no control: this is a toast's line, over whatever is on the screen.
+    return "This account has been deleted.";
   }
   if (status === 410) {
-    return "This invite has expired or already been used. Ask an officer for a new one.";
+    return "This invite has expired or already been used.";
   }
   if (status === 409) {
-    return "You're already a member of this chapter. Open it from your chapter list.";
+    return "You're already a member of this chapter.";
   }
   // No answer at all: the thrown error's own words are the browser's.
   if (status === undefined) return failureLine(error, JOIN_FAILED_COPY);

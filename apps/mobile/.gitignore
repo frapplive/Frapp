@@ -62,3 +62,6 @@ yarn-error.*
 
 # The PDF viewer page, built by scripts/build-pdf-viewer.cjs on every Metro start (#7300)
 /lib/pdf-viewer/viewer-html.generated.js
+
+# The house's page, built by scripts/build-house-page.cjs on every Metro start
+/lib/house/house-page.generated.js

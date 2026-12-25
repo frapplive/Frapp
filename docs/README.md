@@ -10,7 +10,7 @@ This index does not restate it; it only routes:
 [`guides/`](guides/README.md), [`internal/`](internal/README.md), [`ci-cd/`](ci-cd/),
 [`performance/`](performance/reports.md), [`hooks/`](hooks/README.md).
 
-Runbooks, security notes, phone testing, the console's guide and research are in the private
+Runbooks, security notes, phone testing and research are in the private
 repository `frapplive/frapp-internal`. A path like `frapp-internal/<page>.mdx` names a page there.
 
 The design system (tokens, components, iconography, microcopy, accent engine) lives in **[`spec/ui/design-system/`](../spec/ui/design-system/README.md)**.

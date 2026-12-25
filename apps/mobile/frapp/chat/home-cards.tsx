@@ -3,7 +3,7 @@ import { useNowOrNext, useNowOrNextState } from "@repo/hooks";
 import type { VisitCouncil } from "@repo/hooks/council-visits";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Symbol } from "../ui/symbol";

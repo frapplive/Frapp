@@ -10,8 +10,7 @@ import type { BlockListStatus } from "@repo/validation";
  * the same route).
  *
  * Both apps read it: the phone's legacy member page and Messages, and the new
- * tree's member page on web and the phone (#6454, 3D3). It moved here from
- * `apps/mobile/lib/directory/start-dm.ts` so the new web tree could reach it.
+ * tree's member page on web and the phone (#6454, 3D3).
  */
 
 /**

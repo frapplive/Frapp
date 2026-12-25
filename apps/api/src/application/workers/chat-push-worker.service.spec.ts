@@ -55,6 +55,7 @@ import {
 } from '#domain/utils/channel-access';
 import { ChatBlockService } from '../services/chat-block.service';
 import {
+  SPRING_ID,
   SPRING_LINE,
   SPRING_TOKEN,
   eventNamesProviders,
@@ -79,6 +80,7 @@ describe('ChatPushWorkerService', () => {
   let service: ChatPushWorkerService;
   let notifyUser: jest.Mock;
   let notifyMembers: jest.Mock;
+  let timeZonesFor: jest.Mock;
   let delivered: jest.Mock;
   let findByChapter: jest.Mock;
   let eventRepo: ReturnType<typeof eventsRead>;
@@ -122,6 +124,7 @@ describe('ChatPushWorkerService', () => {
   beforeEach(async () => {
     notifyUser = jest.fn().mockResolvedValue(undefined);
     delivered = jest.fn();
+    timeZonesFor = jest.fn().mockResolvedValue(new Map());
     notifyMembers = jest.fn(
       async (
         chapterId: string,
@@ -274,7 +277,7 @@ describe('ChatPushWorkerService', () => {
         ...commonWorkerProviders({ openChannel }),
         {
           provide: NotificationService,
-          useValue: { notifyUser, notifyMembers },
+          useValue: { notifyUser, notifyMembers, timeZonesFor },
         },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
@@ -302,6 +305,18 @@ describe('ChatPushWorkerService', () => {
 
   function setMembers(userIds: string[]) {
     findByChapter.mockResolvedValue(userIds.map((id) => ({ user_id: id })));
+  }
+
+  /** Members who hold these roles, for a decision that reads them. */
+  function setReaders(rolesByUser: Record<string, string[]>) {
+    const readers = Object.entries(rolesByUser).map(([user_id, role_ids]) => ({
+      user_id,
+      role_ids,
+      permissions: new Set<string>(),
+      channel_access: MEMBER_ACCESS_HOLDER,
+    }));
+    setMembers(Object.keys(rolesByUser));
+    getChapterMemberAccess.mockResolvedValue(readers);
   }
 
   /**
@@ -371,19 +386,6 @@ describe('ChatPushWorkerService', () => {
   }
 
   describe('a message that mentions an event (#8816)', () => {
-    /** Readers as the chapter-wide resolve answers them, by role. */
-    function setReaders(rolesByUser: Record<string, string[]>) {
-      const readers = Object.entries(rolesByUser).map(
-        ([user_id, role_ids]) => ({
-          user_id,
-          role_ids,
-          permissions: new Set<string>(),
-          channel_access: MEMBER_ACCESS_HOLDER,
-        }),
-      );
-      setMembers(Object.keys(rolesByUser));
-      getChapterMemberAccess.mockResolvedValue(readers);
-    }
     const bodies = () =>
       Object.fromEntries(
         delivered.mock.calls.map(([userId, , payload]) => [
@@ -417,6 +419,29 @@ describe('ChatPushWorkerService', () => {
       expect(notifyMembers).toHaveBeenCalledTimes(1);
       expect(notifyMembers.mock.calls[0][2].body).toBe('an event');
       expect(bodies()).toEqual({ ana: SPRING_LINE, lee: 'an event' });
+    });
+
+    it('says an event card’s time on each reader’s own clock (#8956)', async () => {
+      setReaders({
+        sender: [BASE_ROLE.actives],
+        ana: [BASE_ROLE.actives],
+        bea: [BASE_ROLE.actives],
+      });
+      timeZonesFor.mockResolvedValue(new Map([['ana', 'Europe/London']]));
+      await post({
+        kind: 'event',
+        content:
+          'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+        payload: {
+          event_id: SPRING_ID,
+          name: 'Spring formal',
+        },
+      });
+      expect(timeZonesFor).toHaveBeenCalledWith(['ana', 'bea']);
+      expect(bodies()).toEqual({
+        ana: 'Jane scheduled "Spring formal" — Saturday, March 6, 2027, 7–11 PM at The Lodge',
+        bea: `Jane scheduled ${SPRING_LINE}`,
+      });
     });
 
     it('names it inside other words, and keeps a mention’s mark', async () => {
@@ -1957,6 +1982,26 @@ describe('ChatPushWorkerService', () => {
       expect(claim.mock.calls.map((c) => c[0])).toEqual(['m-1', 'm-2']);
       expect(delivered).toHaveBeenCalledTimes(2);
       expect(delivered.mock.calls.every((c) => c[0] === 'a')).toBe(true);
+    });
+
+    it('says an event card’s time on the reader’s clock, as a live one does (#8956)', async () => {
+      const unclaimedSince = jest.fn().mockResolvedValue([
+        stored('m-1', {
+          kind: 'event',
+          content:
+            'Jane scheduled "Spring formal" — Mar 6, 2027, 7:00 PM UTC at The Lodge',
+          payload: { event_id: SPRING_ID, name: 'Spring formal' } as never,
+        }),
+      ]);
+      const worker = await compileWorker({ claim, unclaimedSince });
+      worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+      setReaders({ sender: [BASE_ROLE.actives], a: [BASE_ROLE.actives] });
+
+      await worker.catchUp(NOW);
+
+      expect(delivered.mock.calls.map((c) => c[2].body)).toEqual([
+        `Jane scheduled ${SPRING_LINE}`,
+      ]);
     });
 
     it('a message Realtime also delivered is pushed once', async () => {

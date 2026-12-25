@@ -16,7 +16,7 @@ import {
 import { driveLink, fileKind, isDriveCopy } from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";

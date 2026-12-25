@@ -37,6 +37,17 @@ describe("PLACE_READS", () => {
     );
   });
 
+  it("starts a council's own events for its Calendar", () => {
+    const access = {
+      permissions: [],
+      enabledModules: null,
+      kind: "council" as const,
+    };
+    expect(warm("calendar", { access }).paths()).toEqual([
+      "/v1/council/events",
+    ]);
+  });
+
   it("asks for the invited list only for someone who can invite", () => {
     const officer = warm("directory", { permissions: ["members:invite"] });
     expect(officer.paths()).toHaveLength(warm("directory").paths().length + 1);

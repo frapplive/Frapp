@@ -11,7 +11,7 @@ import {
   type SuggestionCard,
 } from "@repo/validation";
 import { FormTitle } from "../calendar/form-rows";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
 import { TextArea } from "../ui/field";
 import { Group } from "../ui/row";
@@ -50,13 +50,13 @@ export function SuggestionFormSheet({
     <Sheet
       open
       onClose={() => {
-        if (form.pending) return;
         form.discard();
         onClose();
       }}
       title={editing ? WORDS.edit : WORDS.add}
       track={editing ? "Edit suggestion" : "New suggestion"}
       changed={form.changed}
+      busy={form.pending}
       commit={{
         label: editing ? WORDS.save : WORDS.post,
         track: editing ? "Save suggestion" : "Post suggestion",

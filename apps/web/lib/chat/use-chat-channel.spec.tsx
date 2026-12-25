@@ -1,3 +1,4 @@
+import { setRecorder } from "@repo/observability/identified-posthog";
 import { createContext, type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { resetChatHintsForTest } from "@repo/hooks";
@@ -7,6 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gifComposerCard } from "@repo/chat-core/composer-card";
 import type { SlashCommand } from "@repo/chat-core/integrations";
 import type { OutboxStore } from "@repo/chat-core/adapters";
 import {
@@ -1106,6 +1108,31 @@ describe("useChatChannel — a confirmed send asks for a hint (#6299)", () => {
     );
   });
 
+  it("goes by the id its sender looks for it by, words, a GIF, or a GIF that waited", async () => {
+    const { result } = await mountChannel();
+    const gif = {
+      provider: "klipy" as const,
+      id: "g1",
+      title: "thumbs up",
+      url: "https://static.klipy.com/f.webp",
+      width: 480,
+      height: 320,
+      token: "signed",
+    };
+
+    await act(async () => {
+      await result.current.send("lol", { clientMessageId: "mine-1" });
+      await result.current.sendGif(gif, { clientMessageId: "mine-2" });
+      await result.current.sendCard(gifComposerCard(gif), null, "mine-3");
+    });
+
+    expect(
+      mocks.enqueue.mock.calls.map(
+        ([row]) => (row as { clientId: string }).clientId,
+      ),
+    ).toEqual(["mine-1", "mine-2", "mine-3"]);
+  });
+
   it("does not ask about a message the gate rejects", async () => {
     const { result } = await mountChannel();
 
@@ -1367,4 +1394,18 @@ describe("useChatChannel — a record written from chat refreshes its page (#391
     expect(outcome).toMatchObject({ ok: false });
     expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ["tasks"] });
   });
+});
+
+it("records a message held for a connection, which starts no call", async () => {
+  mocks.GET.mockResolvedValue({ data: [], error: undefined });
+  mocks.POST.mockReset();
+  const fact = vi.fn();
+  setRecorder({ fact } as never);
+  const { result } = await mountChannel();
+  const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  await act(() => result.current.send("hi"));
+  online.mockRestore();
+  setRecorder(null);
+  expect(fact).toHaveBeenCalledWith("message-held", {});
+  expect(mocks.POST).not.toHaveBeenCalled();
 });

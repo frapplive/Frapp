@@ -39,6 +39,7 @@ import {
   backLabel,
   closeLabel,
   moreLabel,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { scrollWithin } from "../ui/scroll-within";
 import { Composer } from "./composer";
@@ -572,6 +573,27 @@ describe("the thread pane", () => {
     );
   });
 
+  it("lets an edit go when its message is deleted underneath it (#9020)", async () => {
+    const view = pane();
+    const own = screen
+      .getAllByRole("listitem")
+      .find((item) => item.dataset.messageId === "r2")!;
+    await userEvent.click(messageMenuButton(own));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: MESSAGE_MENU_WORDS.edit }),
+    );
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    expect(box).not.toHaveValue("");
+    thread.current = {
+      ...thread.current,
+      messages: REPLIES.map((reply) =>
+        reply.id === "r2" ? { ...reply, is_deleted: true } : reply,
+      ),
+    };
+    again(view, {});
+    expect(box).toHaveValue("");
+  });
+
   it("offers no Reply or thread rows on a reply, which answers the thread", async () => {
     pane();
     const other = screen
@@ -682,6 +704,47 @@ describe("the thread pane", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the keyboard in the thread as earlier replies load, so Escape still closes it (#9041)", async () => {
+    thread.current.hasOlder = true;
+    thread.current.loadOlder = vi.fn(async () => ({ error: null }));
+    const onClose = vi.fn();
+    const view = pane({ onClose });
+    const earlier = () =>
+      screen.queryByRole("button", { name: SIDE_PANE_WORDS.earlierReplies });
+    await userEvent.click(earlier()!);
+    // A page on its way, with more behind it: the button keeps its focus.
+    thread.current = { ...thread.current, isLoadingOlder: true };
+    again(view, { onClose });
+    expect(earlier()).toHaveFocus();
+    expect(earlier()).toBeEnabled();
+    thread.current = { ...thread.current, isLoadingOlder: false };
+    again(view, { onClose });
+    expect(earlier()).toHaveFocus();
+    // The last page: the button goes, and the pane has the focus.
+    thread.current = { ...thread.current, hasOlder: false };
+    again(view, { onClose });
+    expect(earlier()).toBeNull();
+    expect(
+      screen.getByRole("region", { name: SIDE_PANE_WORDS.thread }),
+    ).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("leaves the focus where the member took it while earlier replies loaded", async () => {
+    thread.current.hasOlder = true;
+    thread.current.loadOlder = vi.fn(async () => ({ error: null }));
+    const view = pane();
+    await userEvent.click(
+      screen.getByRole("button", { name: SIDE_PANE_WORDS.earlierReplies }),
+    );
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.click(box);
+    thread.current = { ...thread.current, hasOlder: false };
+    again(view, {});
+    expect(box).toHaveFocus();
+  });
+
   it("shows a load error with Try again when the thread can't be read", async () => {
     thread.current.root = null;
     // A busy server: one Try again may cure.
@@ -695,7 +758,7 @@ describe("the thread pane", () => {
   it("says when nobody has replied yet", () => {
     thread.current.messages = [];
     pane();
-    expect(screen.getByText(SIDE_PANE_WORDS.noReplies)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.thread.line)).toBeInTheDocument();
   });
 
   it("offers Forward in a reply's More, and hands the message to the conversation's picker (#6524)", async () => {

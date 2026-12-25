@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import {
   drawnCardNote,
@@ -72,14 +72,25 @@ export function useRowParts(
   // Read again when the day turns, so the time's day words move.
   useLocalDay();
   const chips = useMentionChips(message);
+  // Over a card, only the note: the words sent can also name what it shows.
+  const note = drawnCardNote(message, card);
+  const words = note ?? message.content;
   const parsed = useMemo(
-    () => (quiet ? null : parseMessageBody(message.content, chips)),
-    [quiet, message.content, chips],
+    () => (quiet ? null : parseMessageBody(words, chips)),
+    [quiet, words, chips],
   );
   // Not over a deleted reply, which no longer says anything (#8205).
   const quoting = quiet ? null : message.reply_to_id;
   const quote = useReplyQuote(kit.quotes, quoting);
-  const { jumpTo, openProfile, mentionedIn } = kit;
+  const { jumpTo, openProfile, mentionedIn, nameDrawn } = kit;
+  const quoted = quote?.author?.name;
+  useEffect(
+    () =>
+      quoting && quoted
+        ? nameDrawn?.({ on: "quote", messageId: quoting, drawn: quoted })
+        : undefined,
+    [nameDrawn, quoting, quoted],
+  );
   const quoteOpens = !!quote?.opens;
   const openQuote = useMemo(
     () => (quoting && quoteOpens && jumpTo ? () => jumpTo(quoting) : undefined),
@@ -117,10 +128,10 @@ export function useRowParts(
       ? TOMBSTONE_TEXT
       : message.is_deleted
         ? MESSAGE_WORDS.deleted
-        : message.content,
+        : words,
     parsed,
     card,
-    note: drawnCardNote(message, card),
+    note,
     edited: !quiet && showsEditedMarker(message),
     pinned: !quiet && message.is_pinned,
     quote,

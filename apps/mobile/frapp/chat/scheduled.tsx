@@ -20,7 +20,7 @@ import {
   useScheduledLine,
 } from "@repo/hooks/use-scheduled-line";
 import { editMentionPicks } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
@@ -259,9 +259,9 @@ function EditScheduled({
     mentions,
     // The people and roles it already picked stay picks: drawn as chips,
     // kept on save (#8371).
-    // Read again once the chapter's names are in.
     edit: {
-      key: rostered ? `scheduled:${row.id}:names` : `scheduled:${row.id}`,
+      key: `scheduled:${row.id}`,
+      rostered,
       links: opened.links,
       ...editMentionPicks(opened.text, { people: row.mention_picks }, roster),
     },

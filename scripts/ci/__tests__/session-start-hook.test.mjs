@@ -227,7 +227,7 @@ test("the gate is armed before any bringup code runs", () => {
   const hook = readFileSync(HOOK, "utf8");
   const arm = hook.indexOf("node scripts/setup-git-hooks.mjs");
   assert.ok(arm > 0, "arming block not found");
-  for (const later of ["egress_summary() {", "launch_bringup() {", "repair_node_deps() {", 'mkdir "$LOCK"']) {
+  for (const later of ["launch_bringup() {", "repair_node_deps() {", 'mkdir "$LOCK"']) {
     const at = hook.indexOf(later);
     assert.ok(at > arm, `${later} must come after the gate is armed`);
   }
@@ -814,7 +814,8 @@ test("cloud-sandbox-up.sh takes the lock itself unless the hook holds it, before
   const up = readFileSync(BRINGUP, "utf8");
   const commands = up.split("\n").filter((line) => !/^\s*#/.test(line)).join("\n");
   const take = commands.indexOf('bringup_take_lock "$BRINGUP_LOCK"');
-  const clear = commands.indexOf('rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL" "$EGRESS_MANIFEST"');
+  // The last clear: the one before it, under the guard, is `clearHeld` below.
+  const clear = commands.lastIndexOf('rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL"');
   assert.ok(take > 0, "a hand run must take the lock");
   assert.ok(clear > take, "a refused run must not erase the running bringup's sentinels");
   const gate = commands.lastIndexOf('if [ -z "${FRAPP_BRINGUP_LOCK_HELD:-}" ]; then', take);

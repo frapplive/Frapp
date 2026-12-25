@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useKeptView } from "./kept-view";
 import {
   CLASS_MENTION_COPY,
   NEW_PICKABLE_ROLE_COPY,
@@ -37,6 +38,8 @@ import { useCreateRole, useTransferPresidency } from "./use-roles";
 /** Where an Add role makes its role. */
 export type RolesAdding = { tierId: string | null; pickable: boolean } | null;
 
+const ALL_FOLDED: ReadonlySet<string> = new Set();
+
 /** The list's groups and what each offers, above its drawing. */
 export function useRolesOverview(
   data: RolesPageData,
@@ -54,7 +57,7 @@ export function useRolesOverview(
   const { roles, tiers, reach, canManage, words } = data;
   const createRole = useCreateRole();
   const createTier = useCreateRoleTier();
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const [unfolded, setUnfolded] = useKeptView("roles:unfolded", ALL_FOLDED);
   const [adding, setAdding] = useState<RolesAdding>(null);
   const [addingTier, setAddingTier] = useState(false);
 

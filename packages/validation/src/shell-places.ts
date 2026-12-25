@@ -287,9 +287,6 @@ export const NOTIFICATIONS_WORDS = {
   /** Unread, with nothing unread: the way back to everything. */
   nothingUnread: "Nothing unread",
   showAll: "Show all",
-  /** Someone new, with nothing at all yet: what will land here. */
-  nothingYet: "Nothing yet",
-  nothingYetLine: "Mentions, approvals and reminders show up here",
   failed: "Your notifications didn't load",
   loading: "Loading your notifications",
   markAllReadFailed: "Couldn't mark all read.",
@@ -317,6 +314,8 @@ export const SEARCH_WORDS = {
   recent: "Recent",
   unread: "Unread",
   failed: "Search didn't finish",
+  /** Under `failed`, over a search that ran out of time with some of it found. */
+  someMissing: "Some results may be missing.",
   searching: "Searching",
 } as const;
 
@@ -326,11 +325,6 @@ export function searchPlaceholder(
 ): string {
   const name = chapterName?.trim();
   return name ? `Search ${name}` : "Search";
-}
-
-/** 'Nothing for "banquet"'. */
-export function nothingForLine(query: string): string {
-  return `Nothing for "${query.trim()}"`;
 }
 
 /** What a miss says it looked through: "Looked in messages, people and events". */
@@ -353,10 +347,12 @@ export function newCountLabel(count: number): string {
  * shell reads the ones it also says (#6671).
  */
 
-/** The gate in front of every page, when a read it depends on fails. */
+/** The gate in front of every page, when a read it depends on fails or drags. */
 export const APP_GATE_WORDS = {
   failedLabel: "Frapp",
   failedTitle: "Frapp didn't load",
+  slowTitle: "Still loading",
+  slowLine: "Slow connection.",
 } as const;
 
 /**

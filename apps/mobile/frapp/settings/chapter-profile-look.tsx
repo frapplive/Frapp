@@ -32,7 +32,7 @@ import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
 import { useConnection } from "@/lib/connection/use-connection";
 import { pickAndSetChapterLogo } from "@/lib/onboarding/chapter-wizard/chapter-logo";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -206,7 +206,7 @@ export function AccentScreen({
   });
 
   const group = (title: string, swatches: readonly AccentSwatch[]) => (
-    <View>
+    <View key={title}>
       <SectionHeader title={title} />
       <View style={styles.swatches}>
         {swatches.map((swatch) => (

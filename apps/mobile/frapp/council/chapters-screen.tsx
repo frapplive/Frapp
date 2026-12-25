@@ -5,23 +5,29 @@ import {
   councilChapterStanding,
   councilChapterWaiting,
   councilChaptersView,
+  chapterInviteDay,
   councilMemberSteps,
+  COUNCIL_CHAPTERS_LISTS,
   COUNCIL_MEMBER_STEP_WORDS,
   councilIdentity,
   groupCouncilChapters,
-  inviteCandidateGroups,
-  inviteCandidatesStatus,
+  invitedChapters,
   useCouncil,
+  useCouncilChapterInvites,
   useCouncilChapters,
   useCouncilChapterSteps,
-  useCouncilInviteCandidates,
+  useCouncilOfficerList,
+  useInviteOptions,
+  type CouncilChapterInvite,
   type CouncilChapterRow,
+  type CouncilChaptersList,
   type CouncilMemberStep,
-  type InviteCandidate,
+  type InviteOption,
 } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
+  COUNCIL_OFFICERS_WORDS,
   CONTROL_WORDS,
   can,
   councilPending,
@@ -29,19 +35,25 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { ChapterMark } from "../shell/chapter-mark";
+import { ChapterEmailSheet } from "./chapter-email-sheet";
 import { CouncilNotice } from "./council-notice";
+import { CouncilOfficers } from "./council-officers";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
+import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { PickerList } from "../ui/picker";
 import { Group, Row } from "../ui/row";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
@@ -60,13 +72,17 @@ const tell = tellAs("chapters-screen: line");
  * press), then invites still out (a quiet Cancel invite). Anything that
  * takes something away is asked first. Slack Connect's invitations,
  * GitHub's membership requests and Discord's members lay out who is
- * waiting, who is in and who was invited the same way.
+ * waiting, who is in and who was invited the same way. A chapter that isn't
+ * on Frapp yet is invited by an officer's email (#9071), in the same list
+ * and the same section.
  *
  * Each chapter shows by its public listing only: its own text mark on a
  * neutral tile (#6071; its logo is Paul's call, #8493) and its name, with
  * its kind and school in Invite a chapter, where they are searched; the
  * council's school is said once, over the list (#8570). Every council member reads the list; only
- * `council:chapters_manage` invites, answers, suspends and removes.
+ * `council:chapters_manage` invites, answers, suspends and removes, and
+ * opens Officers beside it (#8921): who to write to in every chapter
+ * (`council-officers.tsx`).
  */
 export function ChaptersScreen() {
   const {
@@ -77,15 +93,6 @@ export function ChaptersScreen() {
   } = useShellAccess();
   const canManage = can("council:chapters_manage", permissions);
   const canInviteDelegates = can("members:invite", permissions);
-  const view = councilChaptersView({
-    council: isCouncil,
-    read: hasCouncilChapters(access),
-    canManage,
-  });
-  // Held until the space is known to be a council that this member may
-  // read: a chapter's space never sends a read the API refuses (the gate
-  // moves it on).
-  const chaptersQuery = useCouncilChapters({ enabled: view.read });
   const space = chapter as
     | {
         id?: string;
@@ -96,6 +103,21 @@ export function ChaptersScreen() {
     | undefined;
   const { data: council } = useCouncil(space?.id, { enabled: isCouncil });
   const held = councilPending(council?.review);
+  const view = councilChaptersView({
+    council: isCouncil,
+    read: hasCouncilChapters(access),
+    canManage,
+    approved: council !== undefined && !held,
+  });
+  // Held until the space is known to be a council that this member may
+  // read: a chapter's space never sends a read the API refuses (the gate
+  // moves it on).
+  const chaptersQuery = useCouncilChapters({ enabled: view.read });
+  const invitesQuery = useCouncilChapterInvites({ enabled: view.invited });
+  const [list, setList] = useState<CouncilChaptersList>("chapters");
+  useOpenedAgain(() => setList("chapters"));
+  const onOfficers = view.officers && list === "officers";
+  const officers = useCouncilOfficerList({ enabled: onOfficers });
   const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
@@ -104,6 +126,11 @@ export function ChaptersScreen() {
     () => groupCouncilChapters(chaptersQuery.data ?? []),
     [chaptersQuery.data],
   );
+  const invited = useMemo(
+    () => invitedChapters(sets.invited, invitesQuery.data ?? []),
+    [sets.invited, invitesQuery.data],
+  );
+  const invitesFailed = invitesQuery.isError && !invitesQuery.data;
   const name = council?.name ?? space?.name ?? "";
   const { school } = councilIdentity(council, space ?? undefined);
 
@@ -139,7 +166,9 @@ export function ChaptersScreen() {
   };
 
   let body;
-  if (isCouncil && !view.read) {
+  if (onOfficers) {
+    body = <CouncilOfficers list={officers} />;
+  } else if (isCouncil && !view.read) {
     body = <EmptyLine line={COPY.noAccess} />;
   } else if (chaptersQuery.isPending) {
     body = (
@@ -198,14 +227,9 @@ export function ChaptersScreen() {
           </View>
         ) : null}
 
-        <View>
-          <SectionHeader
-            title={COPY.members}
-            count={sets.members.length > 0 ? sets.members.length : undefined}
-          />
-          {sets.members.length === 0 ? (
-            <EmptyLine line={COPY.empty} />
-          ) : (
+        {sets.members.length > 0 ? (
+          <View>
+            <SectionHeader title={COPY.members} count={sets.members.length} />
             <Group>
               {sets.members.map((row) => {
                 const entries = memberEntries(row);
@@ -228,36 +252,60 @@ export function ChaptersScreen() {
                 );
               })}
             </Group>
-          )}
-        </View>
+          </View>
+        ) : sets.requests.length === 0 ? (
+          <EmptyPlace
+            place="chapters"
+            onAdd={view.invite ? () => setInviting(true) : undefined}
+          />
+        ) : null}
 
-        {view.invited && sets.invited.length > 0 ? (
+        {view.invited && (invited.length > 0 || invitesFailed) ? (
           <View>
             <SectionHeader
               title={held ? COPY.invitedHeld : COPY.invited}
-              count={sets.invited.length}
+              count={invited.length > 0 ? invited.length : undefined}
             />
-            <Group>
-              {sets.invited.map((row) => (
-                <ChapterRow
-                  key={row.link.id}
-                  row={row}
-                  // Held invites haven't been sent, so they have no day.
-                  waiting={!held}
-                  emphasis="read"
-                  trailing={
-                    <IconButton
-                      size="small"
-                      symbol="close"
-                      label={`${COPY.cancelInvite}: ${row.chapter.name}`}
-                      track={COPY.cancelInvite}
-                      busy={steps.busy(row)}
-                      onPress={() => steps.ask(row, "cancel")}
+            {invited.length > 0 ? (
+              <Group>
+                {invited.map((item) =>
+                  item.kind === "email" ? (
+                    <EmailInviteRow
+                      key={item.id}
+                      invite={item.invite}
+                      held={held}
+                      steps={steps.emailInvite}
                     />
-                  }
-                />
-              ))}
-            </Group>
+                  ) : (
+                    <ChapterRow
+                      key={item.id}
+                      row={item.row}
+                      // Held invites haven't been sent, so they have no day.
+                      waiting={!held}
+                      emphasis="read"
+                      trailing={
+                        <IconButton
+                          size="small"
+                          symbol="close"
+                          label={`${COPY.cancelInvite}: ${item.row.chapter.name}`}
+                          track={COPY.cancelInvite}
+                          busy={steps.busy(item.row)}
+                          onPress={() => steps.ask(item.row, "cancel")}
+                        />
+                      }
+                    />
+                  ),
+                )}
+              </Group>
+            ) : null}
+            {invitesFailed ? (
+              <ErrorCard
+                title={COPY.invitesFailedTitle}
+                error={invitesQuery.error}
+                onRetry={() => void invitesQuery.refetch()}
+                retrying={invitesQuery.isFetching}
+              />
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -273,8 +321,20 @@ export function ChaptersScreen() {
           lead="back"
           backTo={name || undefined}
           title={COPY.title}
+          views={
+            view.officers ? (
+              <ViewSwitch
+                label={COUNCIL_OFFICERS_WORDS.views}
+                views={COUNCIL_CHAPTERS_LISTS}
+                value={list}
+                onChange={setList}
+              />
+            ) : undefined
+          }
           action={
-            view.invite ? (
+            onOfficers ? (
+              <CopyEmailsButton emails={officers.emails} />
+            ) : view.invite ? (
               <IconButton
                 surface="glass"
                 symbol="plus"
@@ -297,7 +357,7 @@ export function ChaptersScreen() {
         track="chapters-screen: title"
         open={asking !== null}
         onClose={steps.dismiss}
-        title={asking ? asking.words.title(asking.row.chapter.name) : ""}
+        title={asking ? asking.words.title(asking.name) : ""}
         actions={
           <>
             <Button
@@ -325,12 +385,13 @@ export function ChaptersScreen() {
         <InviteChapterSheet
           open={inviting}
           onClose={() => setInviting(false)}
-          onPick={(candidate) => {
+          onPick={(option) => {
             setInviting(false);
-            steps.invite(candidate);
+            steps.invite(option);
           }}
         />
       ) : null}
+      <ChapterEmailSheet form={steps.email} />
     </Screen>
   );
 }
@@ -381,9 +442,91 @@ function ChapterRow({
 }
 
 /**
+ * An invite sent to an officer's email (#9071): the chapter, the address and
+ * the day. Once somebody else has set the chapter up, it is invited as any
+ * other is.
+ */
+function EmailInviteRow({
+  invite,
+  held,
+  steps,
+}: {
+  invite: CouncilChapterInvite;
+  held: boolean;
+  steps: ReturnType<typeof useCouncilChapterSteps>["emailInvite"];
+}) {
+  const { name, mark_text } = invite.chapter;
+  const busy = steps.busy(invite);
+  const cancel = () => steps.cancel(invite);
+  const onFrapp = invite.chapter_id !== null;
+  const entries: MenuEntry[] = [
+    {
+      label: COPY.changeEmail,
+      icon: "email",
+      disabled: busy || undefined,
+      onSelect: () => steps.changeEmail(invite),
+    },
+    "separator",
+    {
+      label: COPY.cancelInvite,
+      icon: "close",
+      danger: true,
+      disabled: busy || undefined,
+      onSelect: cancel,
+    },
+  ];
+  // Held invites haven't been sent, so they have no day.
+  const day = held ? undefined : (chapterInviteDay(invite) ?? undefined);
+  return (
+    <Row
+      lead={
+        <ChapterMark name={name} size="wide" tone="neutral" text={mark_text} />
+      }
+      title={name}
+      meta={invite.email ?? day}
+      detail={invite.email ? day : undefined}
+      wrap={invite.email !== null}
+      emphasis="read"
+      menu={onFrapp ? undefined : entries}
+      track="Council chapter"
+      trailing={
+        onFrapp ? (
+          <>
+            <Button
+              size="small"
+              label={COPY.sendInvite}
+              accessibilityLabel={`${COPY.sendInvite}: ${name}`}
+              track={COPY.sendInvite}
+              pending={busy}
+              onPress={() => steps.inviteNow(invite)}
+            />
+            <IconButton
+              size="small"
+              symbol="close"
+              label={`${COPY.cancelInvite}: ${name}`}
+              track={COPY.cancelInvite}
+              busy={busy}
+              onPress={cancel}
+            />
+          </>
+        ) : (
+          <MoreMenu
+            size="small"
+            label={moreLabel(name)}
+            track="Chapter actions"
+            entries={entries}
+          />
+        )
+      }
+    />
+  );
+}
+
+/**
  * Invite a chapter: the chapters at the council's school it can invite,
- * suggested ones (the council type's archetypes) first, with a search
- * line, in a sheet as the phone's long pickers open. Read only while open.
+ * suggested ones (the council type's archetypes) first and the ones not on
+ * Frapp yet last, with a search line, in a sheet as the phone's long pickers
+ * open. Read only while open.
  */
 function InviteChapterSheet({
   open,
@@ -392,14 +535,10 @@ function InviteChapterSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  onPick: (candidate: InviteCandidate) => void;
+  onPick: (option: InviteOption) => void;
 }) {
-  const candidates = useCouncilInviteCandidates({ enabled: open });
-  const status = inviteCandidatesStatus(candidates);
-  const groups = inviteCandidateGroups(candidates.data ?? [], "");
-  const byId = new Map(
-    (candidates.data ?? []).map((item) => [item.chapter.id, item]),
-  );
+  const { status, groups, missing } = useInviteOptions(open, "");
+  const options = groups.flatMap((group) => group.items);
   return (
     <Sheet
       open={open}
@@ -415,9 +554,11 @@ function InviteChapterSheet({
         <PickerList
           value={null}
           search={COPY.findChapter}
+          note={missing}
+          fills
           options={groups.flatMap((group) =>
             group.items.map((item) => ({
-              value: item.chapter.id,
+              value: item.value,
               label: item.chapter.name,
               detail: chapterListingLine(item.chapter) || undefined,
               group: group.heading,
@@ -432,7 +573,7 @@ function InviteChapterSheet({
             })),
           )}
           onPick={(id) => {
-            const picked = byId.get(id);
+            const picked = options.find((option) => option.value === id);
             if (picked) onPick(picked);
           }}
         />

@@ -1,6 +1,7 @@
+import { useEffect } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatTimeOfDay } from "@repo/formatting";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { FaceHat, NameFlair } from "./flair";
 import { rowStyles } from "./row-styles";
@@ -11,13 +12,21 @@ import type { RowParts } from "./use-row-parts";
  * their page; holding it still opens the row's sheet (#6978).
  */
 function AuthorName({
-  parts: { author, openAuthor, sheet },
+  parts: { message, kit, quiet, author, openAuthor, sheet },
   leads = false,
 }: {
   parts: RowParts;
   /** Compact's: it leads the words' first line, one step above them. */
   leads?: boolean;
 }) {
+  const { nameDrawn } = kit;
+  const { id: messageId } = message;
+  const { name: drawn } = author;
+  useEffect(
+    () =>
+      quiet ? undefined : nameDrawn?.({ on: "message", messageId, drawn }),
+    [nameDrawn, quiet, messageId, drawn],
+  );
   return (
     <Text
       numberOfLines={leads ? undefined : 1}

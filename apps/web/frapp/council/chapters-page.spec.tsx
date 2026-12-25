@@ -1,12 +1,17 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
-  render,
+  render as renderBare,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
+import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
+import type { CouncilJob } from "@repo/validation";
 
 /** A council's Chapters in the new Frapp (3H step 3, #7695). */
 const state = vi.hoisted(() => ({
@@ -27,6 +32,11 @@ const state = vi.hoisted(() => ({
   refetch: vi.fn(),
   push: vi.fn(),
   chaptersEnabled: [] as (boolean | undefined)[],
+  /** What the council invited by email (#9071), and who it can. */
+  invites: vi.fn<() => unknown>(),
+  directory: [] as unknown[],
+  post: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -46,11 +56,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
       state.chaptersEnabled.push(options?.enabled);
       return { ...state.chapters, refetch: state.refetch };
     },
-    useCouncilInviteCandidates: () => ({
-      data: state.candidates,
-      isPending: false,
-      isError: false,
-    }),
     useCouncil: () => ({ data: state.council }),
     useCurrentChapter: () => ({
       data: {
@@ -63,6 +68,33 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
 });
 
+/** Who the council can write to (#8921): the read is a stand-in. */
+const officers = vi.hoisted(() => ({
+  chapters: [] as CouncilChapterOfficers[],
+  enabled: [] as boolean[],
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { officersOfJob } = await import("@repo/hooks/council-officers");
+  const { useState } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilOfficerList: ({ enabled }: { enabled: boolean }) => {
+      officers.enabled.push(enabled);
+      const [job, setJob] = useState<CouncilJob>("Exec board");
+      const { people, gaps, emails } = officersOfJob(officers.chapters, job);
+      return {
+        query: { data: officers.chapters, isPending: false, isError: false },
+        job,
+        setJob,
+        people,
+        gaps,
+        emails: { ...emails, coming: false },
+        empty: officers.chapters.length === 0,
+      };
+    },
+  };
+});
+
 // The page's presses run through `useCouncilChapterSteps`, which reads the
 // mutations from their own module.
 vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
@@ -71,6 +103,11 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   >()),
   useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
   useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+  useCouncilInviteCandidates: () => ({
+    data: state.candidates,
+    isPending: false,
+    isError: false,
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -94,6 +131,27 @@ vi.mock("../directory/invite-dialog", () => ({
 }));
 
 const { ChaptersPage } = await import("./chapters-page");
+const { FrappClientProvider } = await import("@repo/hooks");
+
+/** The invites sent by email run on the real hooks, over a stand-in client. */
+const client = {
+  GET: async (path: string) =>
+    path.endsWith("/candidates") ? { data: state.directory } : state.invites(),
+  POST: state.post,
+  DELETE: state.remove,
+};
+const render = (page: ReactNode) => {
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return renderBare(page, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <FrappClientProvider client={client as never} chapterId="council-1">
+        <QueryClientProvider client={queries}>{children}</QueryClientProvider>
+      </FrappClientProvider>
+    ),
+  });
+};
 
 const listing = {
   org_archetype: "ifc",
@@ -130,8 +188,41 @@ const ROWS = [
   row("4", "Omega Pi", "proposed", "council"),
 ];
 
+const president = (
+  id: string,
+  name: string,
+  state: CouncilChapterOfficers["jobs"][number]["state"],
+  people: CouncilChapterOfficers["jobs"][number]["people"] = [],
+): CouncilChapterOfficers => ({
+  chapter: { id, name, mark_text: null },
+  jobs: [{ job: "President", state, people }],
+});
+const OFFICERS = [
+  president("c1", "Northfield", "matched", [
+    {
+      user_id: "u1",
+      name: "Jordan Ellis",
+      title: "Archon",
+      email: "jordan@example.com",
+      email_state: "shared",
+    },
+  ]),
+  president("c2", "Omega Pi", "own", [
+    {
+      user_id: "u2",
+      name: "Maya Kim",
+      title: "President",
+      email: null,
+      email_state: "off",
+    },
+  ]),
+  president("c3", "Theta Xi", "open"),
+];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  officers.chapters = OFFICERS;
+  officers.enabled = [];
   state.permissions = ["*"];
   state.kind = "council";
   state.chapters = {
@@ -146,6 +237,10 @@ beforeEach(() => {
   state.decide.mockResolvedValue({});
   state.invite.mockResolvedValue({});
   state.chaptersEnabled = [];
+  state.invites.mockReturnValue({ data: [] });
+  state.directory = [];
+  state.post.mockResolvedValue({ data: {} });
+  state.remove.mockResolvedValue({});
 });
 
 function section(title: RegExp) {
@@ -396,6 +491,117 @@ describe("a council's Chapters", () => {
     expect(state.invite).toHaveBeenCalledWith("chapter-9");
   });
 
+  describe("a chapter that isn't on Frapp yet (#9071)", () => {
+    const delta = {
+      directory_id: "dir-1",
+      name: "Delta Phi",
+      ...listing,
+    };
+    const sent = {
+      id: "ci-1",
+      chapter: delta,
+      email: "casey@northfield.edu",
+      chapter_id: null as string | null,
+      created_at: "2026-12-24T12:00:00",
+    };
+    beforeEach(() => {
+      state.council = {
+        council_type: "ifc",
+        name: "RPI IFC",
+        review: { status: "approved" },
+      };
+    });
+
+    it("is in the same list, and is invited by an officer's email", async () => {
+      state.directory = [delta];
+      const user = userEvent.setup();
+      render(<ChaptersPage />);
+      await user.click(
+        screen.getByRole("button", { name: "Invite a chapter" }),
+      );
+      await user.click(
+        await screen.findByRole("option", { name: /Delta Phi/ }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Invite Delta Phi",
+      });
+      const field = within(dialog).getByLabelText("Officer's email");
+      await user.type(field, "casey@northfield.edu{Enter}");
+      expect(state.post).toHaveBeenCalledWith("/v1/council/chapters/invites", {
+        body: { directory_id: "dir-1", email: "casey@northfield.edu" },
+      });
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(state.invite).not.toHaveBeenCalled();
+    });
+
+    it("is under Invited with its address, to change or cancel", async () => {
+      state.invites.mockReturnValue({ data: [sent] });
+      const user = userEvent.setup();
+      render(<ChaptersPage />);
+      expect(await screen.findByText("Delta Phi")).toBeInTheDocument();
+      const invited = section(/^Invited$/);
+      expect(invited).toHaveTextContent("casey@northfield.edu");
+      expect(invited).toHaveTextContent("Invited December 24");
+
+      const more = screen.getByRole("button", { name: "More for Delta Phi" });
+      await user.click(more);
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Change email" }),
+      );
+      const change = await screen.findByRole("dialog", {
+        name: "Invite Delta Phi",
+      });
+      expect(within(change).getByLabelText("Officer's email")).toHaveValue(
+        "casey@northfield.edu",
+      );
+      await user.click(within(change).getByRole("button", { name: "Cancel" }));
+
+      await user.click(more);
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Cancel invite" }),
+      );
+      const dialog = await screen.findByRole("dialog", {
+        name: "Cancel the invite to Delta Phi?",
+      });
+      await user.click(
+        within(dialog).getByRole("button", { name: "Cancel invite" }),
+      );
+      expect(state.remove).toHaveBeenCalledWith(
+        "/v1/council/chapters/invites/{inviteId}",
+        { params: { path: { inviteId: "ci-1" } } },
+      );
+    });
+
+    it("is invited as any other once somebody else set it up", async () => {
+      state.invites.mockReturnValue({
+        data: [{ ...sent, email: null, chapter_id: "chapter-7" }],
+      });
+      render(<ChaptersPage />);
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Invite: Delta Phi" }),
+      );
+      expect(state.invite).toHaveBeenCalledWith("chapter-7");
+    });
+
+    it("says the invites that couldn't be read, beside the ones that were", async () => {
+      state.invites.mockReturnValue({ error: { status: 503 } });
+      render(<ChaptersPage />);
+      expect(
+        await screen.findByText("Couldn't load your invites"),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Omega Pi")).toBeInTheDocument();
+      state.invites.mockReturnValue({ data: [sent] });
+      await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+      expect(await screen.findByText("Delta Phi")).toBeInTheDocument();
+    });
+
+    it("is not a delegate's to see", () => {
+      state.permissions = ["members:view"];
+      render(<ChaptersPage />);
+      expect(state.invites).not.toHaveBeenCalled();
+    });
+  });
+
   it("opens Invite delegates and Council settings from its menu", async () => {
     const user = userEvent.setup();
     render(<ChaptersPage />);
@@ -427,7 +633,7 @@ describe("a council's Chapters", () => {
   it("says when there are no chapters yet", () => {
     state.chapters.data = [];
     render(<ChaptersPage />);
-    expect(screen.getByText("No chapters yet")).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.chapters.line)).toBeTruthy();
   });
 
   it("draws a skeleton while loading and a retry when the read fails", async () => {
@@ -463,5 +669,48 @@ describe("a council's Chapters", () => {
     expect(
       screen.queryByRole("button", { name: "Invite a chapter" }),
     ).toBeNull();
+  });
+});
+
+describe("a council's Officers (#8921)", () => {
+  const approved = {
+    review: { status: "approved" },
+    council_type: "ifc",
+    name: "RPI IFC",
+  };
+
+  it("shows who does a job in each chapter, and who has no one", async () => {
+    state.council = approved;
+    render(<ChaptersPage />);
+    expect(officers.enabled).not.toContain(true);
+    await userEvent.click(screen.getByRole("tab", { name: "Officers" }));
+    await userEvent.click(screen.getByRole("button", { name: "President" }));
+
+    const people = screen
+      .getByRole("heading", { name: /^President/ })
+      .closest("section") as HTMLElement;
+    expect(within(people).getByText("Northfield · Archon")).toBeVisible();
+    expect(within(people).getByText("jordan@example.com")).toBeVisible();
+    expect(within(people).getByText("Email not shared")).toBeVisible();
+    const gaps = section(/^No one to email$/);
+    expect(within(gaps).getByText("Theta Xi")).toBeVisible();
+    expect(within(gaps).getByText("Not matched yet")).toBeVisible();
+    // Copy emails takes Invite's place while they show.
+    expect(screen.getByRole("button", { name: "Copy emails" })).toBeEnabled();
+    expect(
+      screen.queryByRole("button", { name: "Invite a chapter" }),
+    ).toBeNull();
+  });
+
+  it("is not there for a delegate, or before Frapp approves the council", () => {
+    state.council = { ...approved, review: { status: "waiting" } };
+    const { unmount } = render(<ChaptersPage />);
+    expect(screen.queryByRole("tab", { name: "Officers" })).toBeNull();
+    unmount();
+    state.council = approved;
+    state.permissions = ["members:view"];
+    render(<ChaptersPage />);
+    expect(screen.queryByRole("tab", { name: "Officers" })).toBeNull();
+    expect(officers.enabled).not.toContain(true);
   });
 });

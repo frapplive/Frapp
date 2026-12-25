@@ -13,8 +13,8 @@
 #   7. verify node_modules is usable — LAST, so a broken npm never costs the database
 #      (see the comment above the call for why this is not the first step)
 #
-# Before step 1 it probes egress, puts Node 24 on PATH (installing it when the setup cache
-# lacks it), and builds the workspace packages (`packages/*`). None needs Docker, and each
+# Before step 1 it puts Node 24 on PATH (installing it when the setup cache
+# lacks it), and builds the workspace packages (`packages/*`). Neither needs Docker, and each
 # comment says why it comes first.
 #
 # Steps 4 and 5 are in that order deliberately, and this list had them backwards until
@@ -42,7 +42,6 @@ FRAPP_SEED_LOG_PREFIX='[cloud-sandbox]'
 
 DONE_SENTINEL="$ROOT/.cloud-sandbox-up.done"
 FAILED_SENTINEL="$ROOT/.cloud-sandbox-up.failed"
-EGRESS_MANIFEST="$ROOT/.cloud-sandbox-capabilities.json"
 
 # The bringup lock (#2547). The SessionStart hook takes it before launching this script and
 # says so through FRAPP_BRINGUP_LOCK_HELD. Run by hand, this script takes it itself, under the
@@ -137,20 +136,17 @@ if [ -z "${FRAPP_BRINGUP_LOCK_HELD:-}" ]; then
   esac
 fi
 
-# The manifest is cleared with the sentinels for the same reason they are: all three answer
-# "what happened in THIS run", and the sandbox filesystem is cached for ~7 days, so a
-# container can start with a week-old one already on disk. Without this, a probe that dies
-# before writing (the #2205 shape: a parse error, so bash exits 2 and the script's own
-# fallbacks never run) leaves the previous answer in place, and every doc now tells sessions
-# to read that file instead of probing by hand. A stale "production correctly blocked" is
-# the one reading that must never outlive the run that earned it.
-rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL" "$EGRESS_MANIFEST"
+# Cleared first: a sentinel answers "what happened in THIS run", and the sandbox filesystem
+# is cached for ~7 days, so a container can start with a week-old one already on disk.
+rm -f "$DONE_SENTINEL" "$FAILED_SENTINEL"
 
 # Set by the package build below, and read by both sentinel writers: it runs before any step
 # that can fail, so its result belongs in whichever sentinel this run ends with.
 packages_build_failed=""
 # Set by the Node toolchain step below, for the same two writers and the same reason.
 node_toolchain_warn=""
+# Set by the production check below, for the same two writers.
+production_warn=""
 PACKAGES_BUILD_WARN='WARN: the workspace package build failed, so anything that resolves @repo/* through dist/ (the API, check:dep-cruiser) will not resolve; run `npx turbo run build --filter='"'"'./packages/*'"'"'` and read its errors.'
 
 fail() {
@@ -158,53 +154,20 @@ fail() {
   printf '%s — %s\n' "$(date -u +%FT%TZ)" "$1" >"$FAILED_SENTINEL"
   [ -n "$packages_build_failed" ] && printf '%s\n' "$PACKAGES_BUILD_WARN" >>"$FAILED_SENTINEL"
   [ -n "$node_toolchain_warn" ] && printf '%s\n' "$node_toolchain_warn" >>"$FAILED_SENTINEL"
+  [ -n "$production_warn" ] && printf '%s\n' "$production_warn" >>"$FAILED_SENTINEL"
   exit 1
 }
 
-# Egress capability probe — deliberately FIRST, before any Docker or Supabase work.
-#
-# Two reasons it is here and not at the end, where it started:
-#
-#   1. It has nothing to do with the local stack. Reaching deployed staging does not
-#      require Docker, Postgres, or a single container. Running it last meant that any
-#      `fail()` above it — a denied ulimit, a stuck container, an image pull that ran out
-#      of retries — exited before the probe and left the session with NO manifest, even
-#      though its egress was completely intact. That is precisely backwards: a session
-#      whose local stack died is the one most likely to fall back on live staging.
-#   2. It finishes in about a second, so the answer is ready long before the ~60-90s
-#      bringup lands `.done`. Nothing waiting on `.done` can observe a missing manifest.
-#
-# Non-fatal by construction — the probe cannot return non-zero (see its header). It used to
-# be invoked with `|| true` as a belt-and-braces guard on that promise; the checks below
-# replaced it, because `|| true` also discarded the evidence when the promise WAS broken.
-# That is exactly what happened in #2205: the probe was unparseable, bash exited 2, and both
-# the exit code and the syntax error went into the same bit bucket for four days. Bringup
-# still must not die here — egress is optional, and this script runs with no `set -e` — so
-# the replacement warns and continues rather than failing.
-cs_log "Probing deployed-environment egress..."
-# Only stdout is redirected. The probe's stdout is its human-readable summary, which is for
-# someone running it by hand — the manifest is the interface here. Its stderr is left to
-# flow straight into this script's stderr, i.e. into /tmp/cloud-sandbox-up.log, so every
-# cs_log line and any Python traceback lands on disk AS IT IS WRITTEN. An earlier draft
-# buffered stderr into a temp file and replayed it after the probe returned; that loses the
-# whole lot if bringup is killed mid-probe (the session-start hook explicitly handles a
-# bringup that was paused or reclaimed), which is the run whose diagnosis matters most.
-egress_rc=0
-bash "$ROOT/scripts/cloud-sandbox-egress-probe.sh" >/dev/null || egress_rc=$?
-
-# Two independent things can go wrong, and the exit code alone catches only one of them.
-# Neither check is fatal — egress is optional, and AGENTS.md treats a bringup abort as an
-# environment-config failure the session cannot fix — but neither is silent any more.
-if [ "$egress_rc" -ne 0 ]; then
-  cs_log "WARN: the egress probe exited ${egress_rc}. Its header contracts it never to return non-zero, so treat this as a bug in the probe itself, not as an environment problem. Bringup continues."
-fi
-if [ ! -s "$EGRESS_MANIFEST" ]; then
-  cs_log "WARN: no egress capability manifest at $EGRESS_MANIFEST."
-  cs_log "WARN: the probe writes an UNKNOWN manifest even when it cannot probe, so an ABSENT one means it never got that far — a parse error or a kill, not a network result. Sessions are told to read that file instead of probing hosts by hand; until it exists, treat deployed-staging reachability as UNKNOWN (not as blocked). Re-run: bash scripts/cloud-sandbox-egress-probe.sh"
+# Production must be out of a session's reach (CLOUD_SANDBOX.md § Never allow production), so
+# a host that answers is said in whichever sentinel this run ends with. First, before anything
+# that can fail(). Never fatal.
+production_open="$(cs_production_hosts_open)"
+if [ -n "$production_open" ]; then
+  production_warn="WARN: SECURITY: this session can reach production (${production_open}). Never use it to check a change: the members on it are real. Tell the user, and have them remove those hosts, or the wildcard that covers them, from this environment's allowed domains (docs/internal/environment/CLOUD_SANDBOX.md § Never allow production)."
+  cs_log "$production_warn"
 fi
 
-# Node that satisfies engines.node — after the egress probe, so its manifest still lands
-# within a second of launch, and before the package build and every later npm or turbo run.
+# Node that satisfies engines.node, before the package build and every later npm or turbo run.
 # The SessionStart hook already put FRAPP_NODE_DIR/bin first on the PATH this inherits but
 # never downloads, so when the environment's setup cache predates the install (or for a hand
 # run from a shell where Node 22 comes first), this is where it is installed, ~5s. Bringup
@@ -265,8 +228,7 @@ fi
 # two the API file already validated, so re-deriving them independently buys nothing.
 #
 # apps/landing gets no file: NEXT_PUBLIC_APP_URL defaults to the production origin
-# (apps/landing/lib/auth-urls.ts) and NEXT_PUBLIC_API_URL to http://localhost:3001, this
-# sandbox's API (apps/landing/lib/waitlist.ts), so it builds and posts unconfigured.
+# (apps/landing/lib/auth-urls.ts), so it builds unconfigured.
 write_env_files() {
   local envfile="$ROOT/apps/api/.env.local"
   local webenvfile="$ROOT/apps/web/.env.local"
@@ -535,6 +497,9 @@ if [ -n "$packages_build_failed" ]; then
 fi
 if [ -n "$node_toolchain_warn" ]; then
   printf '%s\n' "$node_toolchain_warn" >>"$DONE_SENTINEL"
+fi
+if [ -n "$production_warn" ]; then
+  printf '%s\n' "$production_warn" >>"$DONE_SENTINEL"
 fi
 if [ "${CS_NODE_DEPS_WHY:-}" = "incomplete" ]; then
   printf 'WARN: npm ls --depth=0 reports a missing declared dependency; run `npm ci` if a workspace hits "Cannot find module".\n' \

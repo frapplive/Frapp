@@ -16,7 +16,7 @@ import {
 } from "@repo/hooks/chapter-channels-model";
 import { canCreateChannel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";

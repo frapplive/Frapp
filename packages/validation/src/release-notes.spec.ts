@@ -313,7 +313,6 @@ const decide = (
   decideWhatsNew({
     notes: NOTES,
     seen: null,
-    welcomeDue: false,
     existingInstall: true,
     ...overrides,
   });
@@ -397,17 +396,6 @@ describe("decideWhatsNew", () => {
 
   it("records without showing on a fresh install's first launch", () => {
     expect(decide({ seen: null, existingInstall: false })).toEqual({
-      show: [],
-      record: ID[0],
-    });
-  });
-
-  it("records without showing while the welcome card is due, marker or not", () => {
-    expect(decide({ seen: null, welcomeDue: true })).toEqual({
-      show: [],
-      record: ID[0],
-    });
-    expect(decide({ seen: ID[1]!, welcomeDue: true })).toEqual({
       show: [],
       record: ID[0],
     });
@@ -776,8 +764,16 @@ describe("allReleaseNoteChanges / searchReleaseNoteChanges", () => {
 
   it("lists every change newest entry first, each in its place order", () => {
     expect(allReleaseNoteChanges(notes)).toEqual([
-      { date: "2026-12-02", place: "everywhere", line: "Chat threads open faster." },
-      { date: "2026-12-02", place: "web", line: "Calendar's Month view shows week numbers." },
+      {
+        date: "2026-12-02",
+        place: "everywhere",
+        line: "Chat threads open faster.",
+      },
+      {
+        date: "2026-12-02",
+        place: "web",
+        line: "Calendar's Month view shows week numbers.",
+      },
       { date: "2026-12-01", place: "everywhere", line: "Tasks can be pinned." },
     ]);
   });
@@ -798,9 +794,9 @@ describe("allReleaseNoteChanges / searchReleaseNoteChanges", () => {
       "Tasks can be pinned.",
     ]);
     // "web" is in the meta line ("Calendar, Web"), not the change itself.
-    expect(searchReleaseNoteChanges(all, "web month").map((c) => c.line)).toEqual([
-      "Calendar's Month view shows week numbers.",
-    ]);
+    expect(
+      searchReleaseNoteChanges(all, "web month").map((c) => c.line),
+    ).toEqual(["Calendar's Month view shows week numbers."]);
     expect(searchReleaseNoteChanges(all, "threads nothing")).toEqual([]);
   });
 });
@@ -811,7 +807,9 @@ describe("freshReleaseLinesIn", () => {
       { date: "2026-12-02", title: "Newer", changes: ["A.", "B."] },
       { date: "2026-12-01", title: "Older", changes: ["C."] },
     ];
-    const one = notes.flatMap((note) => [...freshReleaseNoteLines(note, ["B."])]);
+    const one = notes.flatMap((note) => [
+      ...freshReleaseNoteLines(note, ["B."]),
+    ]);
     expect([...freshReleaseLinesIn(notes, ["B."])]).toEqual(one);
     expect(freshReleaseLinesIn(notes, []).size).toBe(0);
   });

@@ -1,7 +1,17 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NOTIFICATIONS_WORDS } from "@repo/validation";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  notificationDestination,
+  type NotificationDestination,
+} from "@repo/hooks/notification-rows";
+import type { NotificationRow } from "@repo/hooks/use-notification-list";
+import {
+  setRecorder,
+  type createRecorder,
+  type PressedNotification,
+} from "@repo/observability/identified-posthog";
+import { NOTIFICATIONS_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { settingsPageById, settingsPagePath } from "@repo/hooks/settings-pages";
 
 type Row = {
@@ -20,6 +30,7 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
   names: {} as Record<string, string>,
   modules: { events: true } as Record<string, boolean>,
+  permissions: ["members:view"],
 }));
 
 vi.mock("../ui/toast", async (importOriginal) => ({
@@ -42,7 +53,7 @@ vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({
     data: { id: "c1", kind: "chapter", enabled_modules: state.modules },
   }),
-  useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
 }));
 vi.mock("@repo/hooks/use-notifications", () => ({
   useNotifications: () => ({
@@ -64,7 +75,8 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
-import { Bell, entryAddress } from "./bell";
+import { Bell, openEntry } from "./bell";
+import { moveScreenFor } from "./move-screen";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 const now = new Date().toISOString();
@@ -122,10 +134,9 @@ describe("the bell", () => {
     );
   });
 
-  it("tells someone new what will land here", async () => {
+  it("shows its empty place, with nothing to mark read", async () => {
     const { panel } = await openBell();
-    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYet);
-    expect(panel).toHaveTextContent(NOTIFICATIONS_WORDS.nothingYetLine);
+    expect(panel).toHaveTextContent(EMPTY_PLACES.notifications.line);
     expect(
       within(panel).getByRole("button", {
         name: NOTIFICATIONS_WORDS.markAllRead,
@@ -453,7 +464,36 @@ describe("the bell", () => {
 });
 
 /** Where a notice opens (#6450): a chat notice at its message. */
-describe("entryAddress", () => {
+function entryAddress(row: NotificationRow): string | null {
+  const go = vi.fn<(address: string) => void>();
+  openEntry(row, "open", go);
+  return go.mock.lastCall?.[0] ?? null;
+}
+
+/** Where it opens from the bell, which knows the places and people there are. */
+async function bellAddress(
+  data: Record<string, unknown>,
+): Promise<string | null> {
+  state.rows = [{ ...row("n1", null), data }];
+  const go = vi.fn<(address: string) => void>();
+  const user = userEvent.setup();
+  const { unmount } = render(<Bell onNavigate={go} />);
+  await user.click(screen.getByRole("button", { name: /Notifications/ }));
+  await user.click(screen.getByRole("button", { name: /Reminder n1/ }));
+  unmount();
+  return go.mock.lastCall?.[0] ?? null;
+}
+
+describe("where a notice opens", () => {
+  beforeEach(() => {
+    state.names = { "u-1": "Maya Kim" };
+  });
+  afterEach(() => {
+    state.names = {};
+    state.modules = { events: true };
+    state.permissions = ["members:view"];
+  });
+
   const chat = (data: Record<string, unknown>, column: string | null = null) =>
     entryAddress({
       id: "n1",
@@ -517,32 +557,22 @@ describe("entryAddress", () => {
     ).toBe("/events");
   });
 
-  it("opens an event, task, or open-task posting on its own page (#8376)", () => {
-    const notice = (
-      target: Record<string, unknown>,
-      places?: ReadonlySet<never>,
-    ) =>
-      entryAddress(
-        {
-          id: "n-item",
-          title: "Notice",
-          created_at: now,
-          data: { target },
-        },
-        places,
-      );
-    expect(notice({ screen: "events", eventId: "e1" })).toBe(
-      "/events?event=e1",
-    );
-    expect(notice({ screen: "tasks", taskId: "t1" })).toBe("/events?task=t1");
-    expect(notice({ screen: "tasks", openTaskId: "p1" })).toBe(
+  it.each([
+    ["an event", { screen: "events", eventId: "e1" }, "/events?event=e1"],
+    ["a task", { screen: "tasks", taskId: "t1" }, "/events?task=t1"],
+    [
+      "an open-task posting",
+      { screen: "tasks", openTaskId: "p1" },
       "/events?view=tasks&whose=chapter&posting=p1",
-    );
-    // Calendar off: nowhere, as any Calendar notice.
-    expect(notice({ screen: "events", eventId: "e1" }, new Set())).toBeNull();
-    expect(notice({ screen: "tasks", taskId: "t1" }, new Set())).toBeNull();
-    expect(notice({ screen: "tasks", openTaskId: "p1" }, new Set())).toBeNull();
-  });
+    ],
+  ])(
+    "opens %s on its own page, and nowhere with Calendar off (#8376)",
+    async (_what, target, address) => {
+      expect(await bellAddress({ target })).toBe(address);
+      state.modules = { events: false };
+      expect(await bellAddress({ target })).toBeNull();
+    },
+  );
 
   it("opens suggested tasks on their minutes, and last year's on Calendar's Tasks (#7811)", () => {
     const suggestions = (target: Record<string, unknown>) =>
@@ -562,23 +592,17 @@ describe("entryAddress", () => {
     expect(suggestions({})).toBe("/events?view=tasks");
   });
 
-  it("opens a new member's page, and your Points or Hours (3D7, #7439)", () => {
-    const isMember = (id: string) => id === "u-1";
-    const notice = (data: Record<string, unknown>, places?: Set<never>) =>
-      entryAddress(
-        { id: "n4", title: "Notice", created_at: now, data },
-        places,
-        isMember,
-      );
-    expect(notice({ target: { screen: "members" }, memberUserId: "u-1" })).toBe(
+  it("opens a new member's page, and your Points or Hours (3D7, #7439)", async () => {
+    const joined = { target: { screen: "members" } };
+    expect(await bellAddress({ ...joined, memberUserId: "u-1" })).toBe(
       "/members?member=u-1",
     );
     // A join that names no one, or someone not in the chapter ("asked for
     // a new invite"), opens the Directory.
-    expect(notice({ target: { screen: "members" } })).toBe("/members");
-    expect(
-      notice({ target: { screen: "members" }, memberUserId: "u-stranger" }),
-    ).toBe("/members");
+    expect(await bellAddress(joined)).toBe("/members");
+    expect(await bellAddress({ ...joined, memberUserId: "u-stranger" })).toBe(
+      "/members",
+    );
     // Without the roster (the desktop app's system notices): the Directory.
     expect(
       entryAddress({
@@ -588,42 +612,31 @@ describe("entryAddress", () => {
         data: { target: { screen: "members" }, memberUserId: "u-1" },
       }),
     ).toBe("/members");
-    // A member who can't see the Directory: nowhere.
-    expect(
-      notice({ target: { screen: "members" }, memberUserId: "u-1" }, new Set()),
-    ).toBeNull();
-    expect(notice({ target: { screen: "points" } })).toBe(
-      "/profile?open=points",
-    );
-    expect(notice({ target: { screen: "service" } })).toBe(
+    expect(await bellAddress({ target: { screen: "service" } })).toBe(
       "/profile?open=service",
     );
+    // A member who can't see the Directory: nowhere.
+    state.permissions = [];
+    expect(await bellAddress({ ...joined, memberUserId: "u-1" })).toBeNull();
     // Your Profile is everyone's.
-    expect(notice({ target: { screen: "points" } }, new Set())).toBe(
+    expect(await bellAddress({ target: { screen: "points" } })).toBe(
       "/profile?open=points",
     );
   });
 
-  it("opens a minutes notice on its meeting's page, or its own address when it names no event (3B12, #7809)", () => {
-    const minutes = (target: Record<string, unknown>, places?: Set<never>) =>
-      entryAddress(
-        {
-          id: "n3",
-          title: "Minutes posted",
-          created_at: now,
-          data: { target: { screen: "events", ...target } },
-        },
-        places,
-      );
-    expect(minutes({ eventId: "e1", meetingId: "m1" })).toBe(
+  it("opens a minutes notice on its meeting's page, or its own address when it names no event (3B12, #7809)", async () => {
+    const minutes = (target: Record<string, unknown>) =>
+      bellAddress({ target: { screen: "events", ...target } });
+    expect(await minutes({ eventId: "e1", meetingId: "m1" })).toBe(
       "/events?event=e1",
     );
     // Minutes that name no event: their own address, which hands them on
     // to their own page (#7809).
-    expect(minutes({ meetingId: "m1" })).toBe("/meetings/m1");
+    expect(await minutes({ meetingId: "m1" })).toBe("/meetings/m1");
     // Calendar off: nowhere, as any Calendar notice.
-    expect(minutes({ eventId: "e1", meetingId: "m1" }, new Set())).toBeNull();
-    expect(minutes({ meetingId: "m1" }, new Set())).toBeNull();
+    state.modules = { events: false };
+    expect(await minutes({ eventId: "e1", meetingId: "m1" })).toBeNull();
+    expect(await minutes({ meetingId: "m1" })).toBeNull();
   });
 });
 
@@ -638,4 +651,128 @@ describe("an approver's logged-hours notice (#7897)", () => {
       }),
     ).toMatch(/\?tab=hours&view=service-review$/);
   });
+});
+
+describe("what the recorder is told of a press", () => {
+  /** What was said, in order. */
+  let said: unknown[];
+  let pressed: PressedNotification[];
+  beforeEach(() => {
+    said = [];
+    pressed = [];
+    state.names = { "u-1": "Maya Kim" };
+    setRecorder({
+      uiEvent: vi.fn(),
+      notificationPressed: (tell: () => PressedNotification) => {
+        pressed.push(tell());
+        said.push("pressed");
+        return {
+          went: () => said.push("went"),
+          stayed: () => said.push("stayed"),
+        };
+      },
+    } as unknown as ReturnType<typeof createRecorder>);
+  });
+  afterEach(() => {
+    setRecorder(null);
+    window.history.replaceState(null, "", "/");
+  });
+  const notice = (data: Record<string, unknown>) => ({
+    ...row("n1", null),
+    data,
+  });
+  const go = (address: string) => said.push(address);
+
+  it("hears where the member is sent before they are", async () => {
+    const chat = { target: { screen: "chat", channelId: "c1" } };
+    state.rows = [notice({ category: "chat", ...chat })];
+    const user = userEvent.setup();
+    render(<Bell onNavigate={go} />);
+    await user.click(screen.getByRole("button", { name: /Notifications/ }));
+    await user.click(screen.getByRole("button", { name: /Reminder n1/ }));
+    expect(said).toEqual(["pressed", "went", "/chat?channel=c1"]);
+    expect(pressed[0]).toMatchObject({
+      category: "chat",
+      was: "open",
+      promises: ["chat/channel", "messages/channel"],
+      quiet: false,
+    });
+  });
+
+  it("hears that nothing opens for one with nowhere to go", () => {
+    openEntry(notice({ target: { screen: "discord_import" } }), "open", go);
+    expect(said).toEqual(["pressed", "stayed"]);
+  });
+
+  it("hears that one promised nothing when its place is off here", async () => {
+    state.modules = { events: false };
+    const task = { target: { screen: "tasks", taskId: "t1" } };
+    expect(await bellAddress({ category: "tasks", ...task })).toBeNull();
+    state.modules = { events: true };
+    expect(said).toEqual(["pressed", "stayed"]);
+    expect(pressed[0]).toMatchObject({ category: "tasks", promises: null });
+  });
+
+  it("hears that nothing opens for what is in front already", () => {
+    window.history.replaceState(null, "", "/chat?channel=c1");
+    const chat = { target: { screen: "chat", channelId: "c1" } };
+    openEntry(notice(chat), "open", go);
+    expect(said).toEqual(["pressed", "stayed", "/chat?channel=c1"]);
+
+    said = [];
+    const at = { ...notice(chat), chat_message_id: "m1" };
+    openEntry(at, "open", go);
+    expect(said).toEqual(["pressed", "went", "/chat?channel=c1&message=m1"]);
+  });
+
+  it("tells one press from the next, and a window that was behind", () => {
+    const task = { target: { screen: "tasks", taskId: "t1" } };
+    openEntry(notice(task), "behind", go);
+    openEntry(notice(task), "open", go);
+    expect(pressed.map(({ was }) => was)).toEqual(["behind", "open"]);
+    expect(pressed[0]!.id).not.toBe(pressed[1]!.id);
+  });
+
+  // One notice for each thing that opens. Minutes' own address moves on, so
+  // where they end is `meeting-address.spec.tsx`'s.
+  const target = (screen: string, more = {}) => ({
+    target: { screen, ...more },
+  });
+  const notices: Record<
+    Exclude<NotificationDestination["to"], "minutes" | "member">,
+    Record<string, unknown>
+  > = {
+    chat: target("chat", { channelId: "c1", threadRootId: "m1" }),
+    reports: target("chat_reports"),
+    "school-and-council": target("council_link"),
+    "council-chapters": target("council_chapters"),
+    suggestion: target("suggestions", { suggestionId: "s1" }),
+    event: target("events", { eventId: "e1" }),
+    task: target("tasks", { taskId: "t1" }),
+    posting: target("tasks", { openTaskId: "p1" }),
+    tasks: target("ai_suggestions"),
+    profile: target("points"),
+    "service-review": target("activity", { view: "hours" }),
+    invited: target("members", { view: "invited" }),
+    billing: target("billing"),
+    "card-channel": target("rush_settings"),
+    "bid-vote": target("bid_vote", { voteId: "v1" }),
+    prospect: target("rush", { candidateId: "p1" }),
+    place: target("members"),
+  };
+  it.each(Object.entries(notices))(
+    "opens %s on a screen that is it",
+    (to, data) => {
+      const it = notice(data);
+      expect(notificationDestination(it)?.to).toBe(to);
+      openEntry(it, "open", go);
+      const address = new URL(said.at(-1) as string, window.location.href);
+      const { screen } = moveScreenFor(address.pathname, address.search);
+      expect(
+        pressed[0]!.promises!.filter((each) =>
+          `${screen}/`.startsWith(`${each}/`),
+        ),
+      ).not.toEqual([]);
+    },
+  );
 });

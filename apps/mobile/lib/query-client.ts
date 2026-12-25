@@ -12,6 +12,9 @@ import {
 } from "@repo/hooks";
 import { isAccessRefusal } from "@repo/hooks/access-hold";
 import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
+import { holdFoundingChoice } from "@repo/hooks/founding";
+import { forgetCouncilFlow } from "@repo/hooks/use-council-flow";
+import { forgetFindFlow } from "@repo/hooks/use-find-flow";
 import { createReportingCaches } from "@/lib/sentry/query-errors";
 import { forgetCachedChatPhotos } from "@/lib/chat/photo-cache";
 import { forgetUnreadMemory } from "@/lib/chat/unread-memory";
@@ -248,4 +251,11 @@ export function forgetKeptOnPhone(): void {
   forgetUnreadMemory();
   // And what launch draws from before the network answers (#5768).
   forgetFirstPaint();
+  // And the chapter picked to start on Find your chapter (#8311): it was
+  // this account's, and `/found` would open on it for the next one.
+  holdFoundingChoice(null);
+  // And what they had searched for there.
+  forgetFindFlow();
+  // And what they had put in of a council to start.
+  forgetCouncilFlow();
 }

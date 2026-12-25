@@ -1,527 +1,105 @@
 #!/usr/bin/env node
-// Terminal reporting job for the `deploy-outcome` job of a deploy workflow.
-// WHICH workflow it reports on is chosen by the `ALERT_CONFIG` env var; the
-// configurations live in `ALERT_CONFIGS` below and an unknown name is a hard
-// error, never a silent fallback.
+// Reports how Deploy production's `deploy` job ended, from the workflow's
+// `deploy-outcome` job.
 //
-// Written for `deploy-api.yml`, and generalised in #1674 to also watch
-// `deploy-vercel-staging.yml`, which shipped in #1578 with no alerting of any
-// kind. Parameterised rather than copied: a second copy of an
-// upsert-one-tracking-issue script is two places for the "an open alert means
-// it is broken right now" contract to drift.
+// A deploy is dispatched, by a person or after a merge, so its failure lands on
+// no commit and no pull request, and GitHub emails at most whoever started it.
+// `Deploy API` once failed 44 of 44 runs over 71 days with nobody noticing
+// (#763). So this script:
 //
-// #2431 added a third, for `verify-deployments.yml`, which watched the staging
-// API deploy Render ran on push. #2505 retired it with that push path, and the
-// observer-only machinery (a verdict read from a job output, a branch-tip
-// check, "not confirmed live" copy) went with it.
+//   * writes a step summary and an annotation that say plainly how it ended;
+//   * on failure, creates, reopens or comments on ONE tracking issue. An issue
+//     per failure would be spam, and spam is how alerting gets muted;
+//   * on a later successful deploy, closes that issue, so an open one means the
+//     deploy path is broken now. One step failing `HOLD.threshold` times in
+//     `HOLD.windowDays` days keeps it open: a step that keeps failing is broken
+//     even between its failures (Paul, 2026-12-03, #6734). Every merge deploys,
+//     so without that a flaky step would close its own alert minutes later.
 //
-// #2803 merged the two staging workflows into `deploy-staging.yml`, one
-// ordered job, and their two configs into `DEPLOY_STAGING_CONFIG` below. The
-// config machinery stays general: `gateJob` and `gateOutputRows` have no user
-// today. #2805 added `DEPLOY_PRODUCTION_CONFIG`, for `deploy-production.yml`.
+// Which runs reach it is the step's `if:` in the workflow: never a dry run or a
+// cancelled one, nor a green `migrations-only` run, which shipped no code and so
+// can't close the alert. A mistyped or red-CI SHA fails `validate`, which costs
+// nothing and skips this job. The tag (`release`) isn't watched here:
+// `production-release-pin.yml` raises its own P1 when the hosts are left untagged.
 //
-// Closes the visibility gap recorded in issue #763:
-// `Deploy API` failed 44 of 44 executing runs for 71 days and nobody noticed,
-// because three things compounded —
+// Env: GITHUB_TOKEN (issues: write, and actions: read for this attempt's jobs),
+// GITHUB_REPOSITORY, DEPLOY_NEEDS (`toJSON(needs)`), RUN_URL, RUN_ID and
+// RUN_ATTEMPT (without them a failure records no failed step, and a deploy that
+// never started raises), HEAD_BRANCH, HEAD_SHA.
 //
-//   1. A skipped run is a GREEN run. The `check-changes` path gate of the time
-//      skipped the deploy/migrate jobs when a push touched neither `apps/api/`
-//      nor `supabase/migrations/`; 46 of the last 90 runs were
-//      green-because-empty, so the Actions list read "healthy" while the
-//      deploy path was 100% dead. (No path gate is left since #2505.)
-//   2. `workflow_run` failures never land on a commit or a PR the way `CI`
-//      does, so nothing turned red anywhere a human normally looks.
-//   3. There was no notification of any kind.
-//
-// Only (1) was specific to a workflow with a path gate. (2) and (3) are
-// properties of every `workflow_run`-triggered deploy in this repo, which is
-// exactly why the staging frontends' workflow needed this too: it had no skip
-// path, so a failure did go red in the Actions list, but there was still no
-// commit status, no PR check and no notification. Disconnecting Vercel from Git
-// froze both staging hosts and went undetected for days on precisely that gap.
-//
-// This script answers (1) and (3). It runs after every deploy/migrate job in
-// the run and:
-//
-//   * writes a step summary + annotation that states plainly whether the run
-//     DEPLOYED something or DECLINED to deploy (and, for a config with a
-//     deploy plan, whether the API was UP TO DATE or the run SUPERSEDED), so
-//     green stops being ambiguous;
-//   * on failure, upserts ONE tracking issue (create / reopen / comment) rather
-//     than filing a fresh issue per failure — alert spam is how alerting gets
-//     muted;
-//   * on a later successful deploy (with a deploy plan, one for main's tip),
-//     closes that issue, so "alert issue open" reliably means "the deploy path
-//     is broken right now". A config with `holdRepeats` (staging) keeps it open
-//     instead while one step has failed `threshold` times in `windowDays`: a
-//     step that keeps failing is broken even between its failures (#6734).
-//
-// Channel choice: GitHub Issues, matching `ci-wake.mjs` / `pr-base-sync.mjs`
-// (which post to PRs) and the tracker itself (#680 retired Linear). A staging
-// deploy is merge-driven with no PR to comment on, so an issue is the
-// equivalent target.
-// No new service, no new token — `GITHUB_TOKEN` with job-scoped `issues: write`,
-// plus `actions: read` to read this attempt's jobs: which steps failed (every
-// config; staging's `holdRepeats` counts them) and, where the config sets
-// `quietWhenNeverStarted`, whether the deploy job started; and, where it sets
-// `supersededWhenReplaced`, the workflow's newer runs (#2828).
-//
-// Env inputs:
-//   GITHUB_TOKEN       — required (issues: write)
-//   GITHUB_REPOSITORY  — required, owner/repo
-//   DEPLOY_NEEDS       — required, `toJSON(needs)` from the workflow
-//   ALERT_CONFIG       — required, which ALERT_CONFIGS entry to use. There is
-//                        no default: every call site names itself
-//   RUN_URL            — required, html_url of this run
-//   RUN_ID, RUN_ATTEMPT — `github.run_id` and `github.run_attempt`. Without them
-//                        a failure records no failed step (so it never counts
-//                        toward `holdRepeats`), and where the config sets
-//                        `quietWhenNeverStarted` a never-started deploy raises
-//   GITHUB_RUN_NUMBER  — set by the runner. Where the config sets
-//                        `supersededWhenReplaced`, a deploy cancelled in the
-//                        queue (no plan, no step run; needs RUN_ID and
-//                        RUN_ATTEMPT too) is superseded only when a run with a
-//                        higher number exists (#2828); without it, it raises
-//   HEAD_BRANCH        — the deployed ref (always `main` since #1340)
-//   HEAD_SHA           — the deployed commit
-//
-// Writes `outcome=<outcome>` to GITHUB_OUTPUT when it is set, for a later step
-// (production's summary reads `not-started`).
-//
-// Exits 0 on every handled outcome — a watchdog that reds the run creates the
-// noise it exists to remove, and the underlying deploy job is already red.
-// Exits 1 only on unexpected errors.
+// Writes `outcome=failed|deployed|not-started` to GITHUB_OUTPUT for the summary
+// step. Exits 0 on every handled outcome: the deploy job is already red. Exits 1
+// only on unexpected errors.
 
 import { appendFileSync } from "node:fs";
 
 import {
   ALERT_LOOKUP_LABEL,
-  FAILED_RESULTS,
   defineAlert,
-  findAlertIssues as findAlertIssuesByIdentity,
   findAlertIssuesDetailed,
   markerLine,
-  raiseAlert as raiseAlertIssue,
-  resolveAlert as resolveAlertIssue,
-  selectAlertConfig,
+  raiseAlert,
+  resolveAlert,
 } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { DEPLOY_ALERTS, ROLLBACK_PLAYBOOK } from "./lib/ops-docs.mjs";
 
-// ── Alert configurations ────────────────────────────────────────────────────
-// One entry per watched deploy workflow. A config is the complete answer to
-// "which jobs am I reading, and which alert issue am I upserting" — everything
-// workflow-specific in this file reads from here, and nothing else does.
-//
-// Each config's `alert` is its issue identity, made by lib/alert-issue.mjs's
-// `defineAlert`, which also supplies the lookup label. ⚠️ Its title is the
-// issue LOOKUP KEY, matched by exact string. Renaming one orphans whatever
-// alert issue is currently open under the old title: it could never be found
-// again, and so would never self-close. So a config that replaces another
-// lists the old identity in `retiredAlerts`, and a successful run closes an
-// issue still open under it (#2803).
+export const WORKFLOW_LABEL = "Deploy production";
+export const WORKFLOW_FILE = ".github/workflows/deploy-production.yml";
 
 /**
- * `.github/workflows/deploy-staging.yml`, the one staging deploy since #2803:
- * database, API, web and landing in one ordered job.
- *
- * It replaced two configs. `deploy-api` watched `deploy-api.yml` (P1; a
- * `check-changes` gate, then `migrate-staging` and `deploy-staging`), and
- * `deploy-vercel-staging` watched `deploy-vercel-staging.yml` (P2; one gateless
- * `deploy` job). A failed merged deploy is P1, the level Deploy API used (owner
- * decision on #2803): the frontends now ship only behind a verified API, so a
- * failure anywhere stops staging.
- *
- * `gateJob` is null: the one `deploy` job carries the eligibility conditions
- * itself, so "nothing ran" on an eligible run is never a legitimate outcome.
- *
- * `planOutput` is the `deploy` job's plan (scripts/ci/plan-staging-deploy.mjs),
- * which a job result alone can't carry:
- *   deploy  — an API deploy was attempted; the job result is the verdict.
- *   current — the API needed no deploy and this is main's tip: a green job
- *             means the API was verified serving and ready, which may close
- *             the alert, but the summary must not say the API DEPLOYED. Web
- *             and landing uploaded only if something they are built from
- *             changed (#2865), so it must not say they did either.
- *   forward — not main's tip, but deployed forward: a failure raises the
- *             alert like any deploy, but success doesn't close it, since
- *             main's tip may still be failing. The tip's run decides.
- *   stale   — not main's tip, and no API deployed. Web and landing may still
- *             have moved forward (the plan's `upload` rule), but the verdict
- *             is about a non-tip commit, so a green one neither raises nor
- *             closes the alert; a failed one raises it like any failure.
- *
- * `retiredAlerts` are the two old configs' identities. A successful run
- * closes an issue still open under either, so neither is orphaned by the
- * rename (titles are lookup keys; see the note above `DEPLOY_STAGING_CONFIG`).
+ * The deploy job's display name in the caller. The jobs API lists it as this,
+ * then ` / deploy` once the call to `_deploy.yml` expands.
  */
-export const DEPLOY_STAGING_CONFIG = {
-  name: "deploy-staging",
-  workflowLabel: "Deploy staging",
-  workflowFile: ".github/workflows/deploy-staging.yml",
-  gateJob: null,
-  deployJobs: ["deploy"],
-  gateOutputRows: [],
-  planOutput: { job: "deploy", output: "plan" },
-  // What the alert issue tells its reader closes it. Not "a later successful
-  // deploy": a `forward` deploy succeeds without closing it.
-  closesOn:
-    "a later run for `main`'s tip deploys successfully or finds the API up to date, " +
-    "and no step has failed twice in the last 7 days",
-  alert: defineAlert({
-    title: "Deploy staging is failing — merges are not reaching staging",
-    labels: ["area:ci", "P1"],
-  }),
-  // A step that keeps failing holds the alert open (Paul, 2026-12-03). Every
-  // merge redeploys staging, so a flaky step "recovers" minutes later and the
-  // alert used to close itself each time: the API image's base pull failed
-  // staging four times from 12-01 to 12-03, and closing hid it until it
-  // failed the one production deploy (#6734). See `findRepeatHold`.
-  holdRepeats: { windowDays: 7, threshold: 2 },
-  retiredAlerts: [
-    defineAlert({ title: "Deploy API is failing — pushes are not reaching the environment" }),
-    defineAlert({
-      title: "Deploy Vercel staging is failing — web and landing are not reaching staging",
-    }),
-  ],
-  // A queued run replaced by a newer one is cancelled before it runs a step (#2828):
-  // `_deploy.yml`'s `db-migrate-staging` group keeps one pending run, so a
-  // third merge cancels the waiting one. The newer run carries its changes,
-  // because the plan diffs from what staging serves. See `findReplacingRun`.
-  supersededWhenReplaced: true,
-  noOpReason: "the deploy job did not run",
-  // The `deploy-outcome` job carries the same conditions as `deploy`, so
-  // whenever it runs, `deploy` should have run too. Reaching a no-op means the
-  // two have drifted and every merge is silently deploying nothing (#763, and
-  // #1674's frozen staging hosts), so it is ESCALATED to a failure rather than
-  // annotated: an annotation on a `workflow_run` run page is as invisible as
-  // the gap this closes.
-  noOpIsUnexpected: true,
-  noOpNote:
-    "The `deploy` job did not run, so nothing was migrated, deployed, verified or uploaded. **A " +
-    "green run of this shape is not evidence that deploys work** (#763). This is not expected for " +
-    "this workflow: `deploy-outcome` carries the same trigger conditions as `deploy`, so reaching " +
-    "this state means the two have drifted apart.",
-  whyLines: [
-    "`Deploy staging` is triggered by `workflow_run`, so its failures never appear as a PR check or",
-    "a commit status, and nothing turns red anywhere a human normally looks. Before these alerts,",
-    "that hid a 100% staging deploy failure rate for 71 days (#763), and disconnecting Vercel from Git",
-    "left both staging frontends on old builds for days (#1674). This issue is the notification that",
-    "was missing.",
-  ],
+export const DEPLOY_JOB_NAME = "Migrate, then ship Render + Vercel";
+
+/** ⚠️ The title is the lookup key: renaming it orphans an open issue. */
+export const ALERT = defineAlert({
+  title: "Deploy production failed — production may be partly deployed",
+  labels: ["area:ci", "P1"],
+});
+
+/** One step failing this often keeps the alert open after a recovery (#6734). */
+export const HOLD = Object.freeze({ windowDays: 7, threshold: 2 });
+
+const CLOSES_ON =
+  "a later real `full` Deploy production run ships successfully, " +
+  `and no step has failed twice in the last ${HOLD.windowDays} days`;
+
+const BADGES = {
+  // "Not confirmed", not "nothing was deployed": the API can go live and a
+  // later step in the same job fail.
+  failed: "❌ **FAILED — not confirmed deployed**",
+  deployed: "✅ **DEPLOYED**",
+  "not-started": "⏭️ **NOT STARTED — the deploy job ran no step; production is unchanged**",
 };
 
-/**
- * `.github/workflows/deploy-production.yml`, the only path to production
- * (#2805). Its `deploy` job is `_deploy.yml` called with `environment:
- * production`, so this reads the same one job staging's config does.
- *
- * Which runs reach this script is decided by the step's `if:` in that
- * workflow: a dry run never does (nothing was applied, and the dispatcher is
- * watching), a cancelled run never does, and a green `migrations-only` run
- * never does, because the code didn't ship and so it can't close the alert.
- * The one case decided here is a deploy job that ran no step, such as one
- * GitHub never started. Its result is `failure` like a real one, and
- * production is unchanged, so `deployNeverStarted` reads this attempt's jobs
- * and the script files nothing. Every other run that arrives
- * either raises (the deploy job failed) or closes (a real `full` release
- * succeeded).
- *
- * `gateJob` is null and `validate` is not a deploy job: a mistyped or
- * red-CI SHA fails before anyone approves and costs nothing,
- * so it must never open an incident. The workflow skips `deploy` then, and the
- * outcome job with it. The tag (`release`) is not watched either: its failure
- * after a live ship reds the run's summary, and `production-release-pin.yml`
- * raises its own P1 when the hosts are left untagged.
- *
- * P1, like every alert in frapp-internal/alerts/critical-alerts.mdx that production is down or
- * drifting. (The source-map alerts are P2: minified stack traces, nothing down.)
- */
-export const DEPLOY_PRODUCTION_CONFIG = {
-  name: "deploy-production",
-  workflowLabel: "Deploy production",
-  workflowFile: ".github/workflows/deploy-production.yml",
-  gateJob: null,
-  deployJobs: ["deploy"],
-  gateOutputRows: [],
-  planOutput: null,
-  closesOn: "a later real `full` Deploy production run ships successfully",
-  alert: defineAlert({
-    title: "Deploy production failed — production may be partly deployed",
-    labels: ["area:ci", "P1"],
-  }),
-  retiredAlerts: [],
-  // A deploy job that never ran a step changed nothing, so it isn't an
-  // outage. Its display name as the jobs API lists it: the caller job's
-  // `name:`, then ` / deploy` once the call to `_deploy.yml` expands.
-  quietWhenNeverStarted: "Migrate, then ship Render + Vercel",
-  noOpReason: "the deploy job did not run",
-  // Unreachable through the workflow (its outcome job skips a skipped
-  // `deploy`), and loud if that ever drifts.
-  noOpIsUnexpected: true,
-  noOpNote:
-    "The `deploy` job did not run, so nothing was migrated, deployed or verified. This is not " +
-    "expected: `deploy-outcome` runs only when `deploy` was attempted, so reaching this state " +
-    "means the workflow's conditions have drifted.",
-  whyLines: [
-    "`Deploy production` is dispatched, by a person or after a merge, and a failure reds one row in the Actions",
-    "list and emails at most the person who ran it. Nothing durable recorded that production was left",
-    "half-shipped: a migrated database under the previous API, or a new API under the previous",
-    "frontends. The run log names the step that failed, and what each step leaves behind is in",
-    `\`${DEPLOY_ALERTS}\`. Recovery: \`${ROLLBACK_PLAYBOOK}\`.`,
-  ],
-};
-
-export const ALERT_CONFIGS = {
-  [DEPLOY_STAGING_CONFIG.name]: DEPLOY_STAGING_CONFIG,
-  [DEPLOY_PRODUCTION_CONFIG.name]: DEPLOY_PRODUCTION_CONFIG,
-};
-
-/** When an alert closes, unless a config says otherwise (`closesOn`). */
-const DEFAULT_CLOSES_ON = "a later run deploys successfully";
-
-/**
- * The sentences every config's reports share. Kept together so the summary,
- * the annotation and the alert issue say the same thing about one run.
- */
-export const OUTCOME_COPY = {
-  // "Not confirmed", not "nothing was deployed": a deploy can go live and a
-  // later check in the same job fail (staging's served-commit check), and
-  // the run log says which step it was.
-  failedTail: "Nothing is confirmed deployed by this run; its log says which step failed.",
-  noOpLead: "deployed NOTHING",
-  noOpTail: "This run is green because it declined to deploy, not because a deploy succeeded.",
-  badges: {
-    failed: "❌ **FAILED — not confirmed deployed**",
-    deployed: "✅ **DEPLOYED**",
-    "no-op": "⏭️ **NO-OP — nothing deployed**",
-    superseded: "⏭️ **SUPERSEDED — a newer run decides**",
-    "not-started":
-      "⏭️ **NOT STARTED — the deploy job ran no step; production is unchanged**",
-  },
-  brokenLines: (label, closesOn = DEFAULT_CLOSES_ON) => [
-    `deploy path is broken: the most recent \`${label}\` run that actually tried to deploy did`,
-    `not succeed. It closes itself as soon as ${closesOn}.`,
-  ],
-  closesWhen: (closesOn = DEFAULT_CLOSES_ON) => `This issue closes itself when ${closesOn}.`,
-};
-
-// The default for the pure functions below, so a test or a caller reasoning
-// about the original watchdog need not thread a config through every call. It
-// is deliberately NOT a fallback for the CLI — see `resolveAlertConfig`.
-const DEFAULT_ALERT_CONFIG = DEPLOY_STAGING_CONFIG;
-
-/**
- * Throws on a missing OR unknown name, through lib/alert-issue.mjs's
- * `selectAlertConfig`. A mis-wired workflow must be loud, and an ABSENT name is
- * the likelier mistake: another deploy workflow copying a `deploy-outcome`
- * block and dropping the `ALERT_CONFIG:` line would otherwise silently resolve
- * to the staging config, read its own `deploy` job as staging's, and reopen
- * and comment on the live P1 staging alert from an unrelated failure. Every
- * call site names itself; there is no default.
- */
-export function resolveAlertConfig(name) {
-  return selectAlertConfig(ALERT_CONFIGS, name, "ALERT_CONFIG");
-}
-
-/**
- * The jobs this config reads, in the order they are reported. The gate comes
- * first when there is one; a config with `gateJob: null` reports only its
- * deploy jobs.
- */
-export function alertJobNames(config = DEFAULT_ALERT_CONFIG) {
-  return config.gateJob ? [config.gateJob, ...config.deployJobs] : [...config.deployJobs];
-}
-
-/**
- * Pure classifier over the `needs` context's job results.
- * Returns { outcome, failed, deployed } where outcome is one of:
- *   "failed"   — at least one gate/migrate/deploy job did not succeed
- *   "deployed" — nothing failed and at least one migrate/deploy job succeeded
- *   "no-op"    — nothing failed and nothing ran (the green-because-empty case)
- */
-export function classifyDeployOutcome({ jobResults, config = DEFAULT_ALERT_CONFIG }) {
-  const failed = [];
-  const deployed = [];
-
-  for (const name of alertJobNames(config)) {
-    const result = jobResults[name];
-    if (FAILED_RESULTS.has(result)) {
-      failed.push(name);
-    } else if (result === "success" && name !== config.gateJob) {
-      // The gate succeeding is not a deploy — only the real deploy jobs count.
-      // With `gateJob: null` this comparison is always true, which is correct:
-      // such a config has no gate to exclude.
-      deployed.push(name);
-    }
-  }
-
-  if (failed.length > 0) return { outcome: "failed", failed, deployed };
-  if (deployed.length > 0) return { outcome: "deployed", failed, deployed };
-
-  // A no-op is benign for a config with a path gate — declining to deploy is
-  // what the gate is FOR. For a config without one it is a defect: nothing ran
-  // that could have, on a run that was eligible to deploy. Escalating it to
-  // `failed` is what makes it visible, because the alternative (an annotation)
-  // lands on a `workflow_run` run page — no commit, no PR — which is the exact
-  // invisibility this script exists to end. It self-closes on the next
-  // successful deploy like any other alert.
-  //
-  // `escalated` is reported so the summary can EXPLAIN itself. Without it the
-  // reader gets a "FAILED — not confirmed deployed" badge above a job table reading
-  // `deploy | skipped`, which is a contradiction they cannot resolve. It is
-  // spread in only when true, so the returned shape for a gated config stays
-  // exactly what it was — the same trick `lib/alert-issue.mjs` uses for
-  // `bodyRefreshFailed`.
-  if (config.noOpIsUnexpected) {
-    return { outcome: "failed", failed: [...config.deployJobs], deployed, escalated: true };
-  }
-
-  return { outcome: "no-op", failed, deployed };
-}
-
-/**
- * Flattens `toJSON(needs)` into { jobName: result }. A job absent from the
- * context (renamed or removed) reads as "skipped" rather than throwing, so a
- * future edit to a watched workflow degrades to a reported no-op (escalated
- * for a gateless config) instead of a crash.
- */
-export function readJobResults(needs, config = DEFAULT_ALERT_CONFIG) {
-  const results = {};
-  for (const name of alertJobNames(config)) {
-    results[name] = needs?.[name]?.result ?? "skipped";
-  }
-  return results;
-}
-
-/**
- * The plan a config's `planOutput` job published, or null (no `planOutput`,
- * or nothing published). See DEPLOY_STAGING_CONFIG.
- */
-export function readPlan(needs, config = DEFAULT_ALERT_CONFIG) {
-  if (!config.planOutput) return null;
-  const { job, output } = config.planOutput;
-  const value = needs?.[job]?.outputs?.[output];
-  return typeof value === "string" && value ? value : null;
-}
-
-/**
- * Whether this run must neither raise nor close the alert: its plan is
- * `stale`, or a `forward` deploy of a non-tip commit succeeded (a failure of
- * one still raises). Always false for a config without `planOutput`.
- */
-export function isSuperseded(needs, config = DEFAULT_ALERT_CONFIG) {
-  if (!config.planOutput) return false;
-  if (needs?.[config.planOutput.job]?.result !== "success") return false;
-  const plan = readPlan(needs, config);
-  return plan === "stale" || plan === "forward";
-}
-
-/** Human-readable one-liner used in the annotation and the issue body. */
-export function buildHeadline({
-  outcome,
-  failed,
-  deployed,
-  headBranch,
-  escalated = false,
-  plan = null,
-  supersededReason = "",
-  config = DEFAULT_ALERT_CONFIG,
-}) {
+/** One line for the annotation, the summary and the issue. `result` is the deploy job's. */
+export function buildHeadline({ outcome, result, headBranch }) {
   const ref = headBranch ? `\`${headBranch}\`` : "this ref";
-  const label = config.workflowLabel;
-  if (outcome === "superseded") {
-    return `${label} on ${ref} is superseded: ${supersededReason}. It neither raises nor closes the alert; the run for the newest commit decides.`;
-  }
+  if (outcome === "deployed") return `${WORKFLOW_LABEL} succeeded on ${ref}.`;
   if (outcome === "not-started") {
-    return `${label} on ${ref} never started its deploy job, so nothing ran and production is unchanged. It neither raises nor closes the alert.`;
+    return `${WORKFLOW_LABEL} on ${ref} never started its deploy job, so nothing ran and production is unchanged. It neither raises nor closes the alert.`;
   }
-  if (outcome === "failed") {
-    // An escalated no-op needs its own sentence. Saying "did not succeed" of a
-    // job whose result is `skipped` reads as a lie next to the job table, and
-    // sends the reader looking for a failed build that does not exist.
-    if (escalated) {
-      return `${label} deployed NOTHING on ${ref} — ${failed.join(", ")} did not run at all, on a run that was eligible to deploy. This is a configuration defect, not a skip.`;
-    }
-    return `${label} FAILED on ${ref} — ${failed.join(", ")} did not succeed. ${OUTCOME_COPY.failedTail}`;
-  }
-  if (outcome === "deployed") {
-    if (plan === "current") {
-      return `${label} succeeded on ${ref} — ${deployed.join(", ")} completed. The API needed no deploy; staging was verified serving it and ready.`;
-    }
-    return `${label} succeeded on ${ref} — ${deployed.join(", ")} completed.`;
-  }
-  return `${label} ${OUTCOME_COPY.noOpLead} on ${ref} — ${config.noOpReason}. ${OUTCOME_COPY.noOpTail}`;
+  return `${WORKFLOW_LABEL} FAILED on ${ref}: its deploy job ended \`${result}\`. Nothing is confirmed deployed by this run; its log says which step failed.`;
 }
 
-/**
- * The step summary. This is the answer to "is it possible to tell at a glance
- * whether a green run deployed anything" — before this, you had to open four
- * skipped jobs and infer it.
- */
-export function buildRunSummary({
-  outcome,
-  failed,
-  deployed,
-  jobResults,
-  headBranch,
-  headSha,
-  runUrl,
-  // Keyed by the gate job's raw output name, e.g. { "api-changed": true }.
-  // Empty for a config with no gate job, which then renders no changed rows.
-  gateOutputs = {},
-  gateSucceeded,
-  escalated = false,
-  // The `planOutput` job's plan, or null. `superseded` is this script's own
-  // outcome for a `stale` run or a successful `forward` one (see runDeployAlert).
-  plan = null,
-  supersededReason = "",
-  config = DEFAULT_ALERT_CONFIG,
-}) {
-  const badge = escalated
-    ? "❌ **NOTHING RAN — nothing deployed**"
-    : outcome === "deployed" && plan === "current"
-      ? "✅ **API UP TO DATE — no API deploy needed; staging verified**"
-      : OUTCOME_COPY.badges[outcome];
-
-  // When the gate job itself did not succeed, its outputs are empty — which is
-  // NOT the same as "no paths changed". Reporting the absent output as "no"
-  // would state an unmeasured value as fact.
-  const changed = (value) => (gateSucceeded ? (value ? "yes" : "no") : "unknown");
-
+export function buildRunSummary({ outcome, result, headBranch, headSha, runUrl }) {
   const lines = [
-    `## ${config.workflowLabel} outcome`,
+    `## ${WORKFLOW_LABEL} outcome`,
     "",
-    badge,
+    BADGES[outcome],
     "",
-    buildHeadline({ outcome, failed, deployed, headBranch, escalated, plan, supersededReason, config }),
+    buildHeadline({ outcome, result, headBranch }),
     "",
     "| | |",
     "| --- | --- |",
-    `| Ref | \`${headBranch ?? "unknown"}\` |`,
-    `| Commit | \`${headSha ?? "unknown"}\` |`,
-    // A config with no gate contributes no rows here, rather than printing
-    // "unknown" for a question its workflow never asks.
-    ...config.gateOutputRows.map(
-      ({ label, output }) => `| ${label} | ${changed(gateOutputs[output])} |`,
-    ),
-    ...(config.planOutput ? [`| Deploy plan | ${plan ? `\`${plan}\`` : "none published"} |`] : []),
-    "",
-    "### Job results",
-    "",
-    "| Job | Result |",
-    "| --- | --- |",
-    ...alertJobNames(config).map((name) => `| \`${name}\` | ${jobResults[name]} |`),
+    `| Ref | \`${headBranch || "unknown"}\` |`,
+    `| Commit | \`${headSha || "unknown"}\` |`,
+    `| Deploy job | ${result} |`,
   ];
-
-  // The note is what explains a job table reading `skipped` under a red badge,
-  // so it is required on the escalated path, not only on the benign one.
-  if (outcome === "no-op" || escalated) {
-    lines.push("", config.noOpNote);
-  }
-
   if (runUrl) lines.push("", `- Run: ${runUrl}`);
   return lines.join("\n");
 }
@@ -617,26 +195,23 @@ async function countRecentFailures({ token, repo, fetchImpl, issue, since, count
 }
 
 /**
- * Whether a successful run must leave this config's open alert open, because
- * one step failed `threshold` or more times in the last `windowDays` (#6734).
+ * Whether a successful run must leave the open alert open, because
+ * one step failed `HOLD.threshold` or more times in the last `HOLD.windowDays` (#6734).
  *
  * Returns { lookup, hold }. `lookup` is the alert's `findAlertIssuesDetailed`
- * read, for `resolveAlert` to reuse. `hold` is null (no hold configured, no
- * open alert, nothing repeated, or a history that couldn't be read: an unread
+ * read, for `resolveAlert` to reuse. `hold` is null (no open alert, nothing repeated, or a history that couldn't be read: an unread
  * history closes as it always did rather than holding on a guess), or
  * { issue, repeats, lastCommentHeld, duplicates }. Failures are counted across
  * every open issue under the title, so a duplicate filed during a lookup blip
  * doesn't split a repeat in two; the newest open issue is the one held, and
  * `duplicates` are the rest, for the caller to close.
  */
-export async function findRepeatHold({ token, repo, fetchImpl, config = DEFAULT_ALERT_CONFIG, now = new Date() }) {
-  const hold = config.holdRepeats;
-  if (!hold) return { lookup: null, hold: null };
-  const lookup = await findAlertIssuesDetailed({ token, repo, fetchImpl, alert: config.alert });
+export async function findRepeatHold({ token, repo, fetchImpl, now = new Date() }) {
+  const lookup = await findAlertIssuesDetailed({ token, repo, fetchImpl, alert: ALERT });
   // Newest first (the lookup pins sort=created&direction=desc).
   const open = lookup.lookupOk ? lookup.issues.filter((issue) => issue.state === "open") : [];
   if (open.length === 0) return { lookup, hold: null };
-  const since = new Date(now.getTime() - hold.windowDays * 24 * 60 * 60 * 1000);
+  const since = new Date(now.getTime() - HOLD.windowDays * 24 * 60 * 60 * 1000);
   const counts = new Map();
   let lastCommentHeld = false;
   for (const [index, issue] of open.entries()) {
@@ -645,266 +220,91 @@ export async function findRepeatHold({ token, repo, fetchImpl, config = DEFAULT_
     if (index === 0) lastCommentHeld = read.lastCommentHeld;
   }
   const repeats = [...counts]
-    .filter(([, count]) => count >= hold.threshold)
+    .filter(([, count]) => count >= HOLD.threshold)
     .map(([step, count]) => ({ step, count }));
   if (repeats.length === 0) return { lookup, hold: null };
   return { lookup, hold: { issue: open[0], repeats, lastCommentHeld, duplicates: open.slice(1) } };
 }
 
 /** Body for the comment that holds an alert open after a recovery (#6734). */
-export function buildHeldCommentBody({ repeats, headSha, runUrl, config = DEFAULT_ALERT_CONFIG }) {
-  const { windowDays, threshold } = config.holdRepeats;
+export function buildHeldCommentBody({ repeats, headSha, runUrl }) {
   const which = repeats.map(({ step, count }) => `\`${step}\` failed ${count} times`).join(", ");
   const lines = [
     HELD_MARKER,
-    `**${config.workflowLabel} recovered, but this stays open.** In the last ${windowDays} days, ${which}.`,
+    `**${WORKFLOW_LABEL} recovered, but this stays open.** In the last ${HOLD.windowDays} days, ${which}.`,
     "",
-    "A step that keeps failing is a defect, not bad luck. The next merge redeploys and hides it here,",
-    "but a production deploy runs once and has no next merge to hide behind.",
+    "A step that keeps failing is a defect, not bad luck: the next merge deploys again and hides it.",
     "",
-    `This issue closes itself on the first successful run after no step has failed ${threshold} times in`,
-    `${windowDays} days. Fixing the step is what gets it there.`,
+    `This issue closes itself on the first successful run after no step has failed ${HOLD.threshold} times in`,
+    `${HOLD.windowDays} days. Fixing the step is what gets it there.`,
     "",
-    `- Commit: \`${headSha ?? "unknown"}\``,
+    `- Commit: \`${headSha || "unknown"}\``,
   ];
   if (runUrl) lines.push(`- Run: ${runUrl}`);
   lines.push("", "_Posted automatically by `scripts/ci/deploy-alert.mjs`._");
   return lines.join("\n");
 }
 
-/** Body for the alert issue when it is first created. */
-export function buildAlertIssueBody({
-  headline,
-  failed,
-  headBranch,
-  headSha,
-  runUrl,
-  escalated = false,
-  failedSteps = null,
-  config = DEFAULT_ALERT_CONFIG,
-}) {
+/** The lines every failure report shares: what failed, where, and the hidden marker. */
+function failureLines({ headBranch, headSha, runUrl, failedSteps }) {
   return [
-    `## ${config.workflowLabel} is failing`,
+    failedStepsLine(failedSteps),
+    `- Ref: \`${headBranch || "unknown"}\``,
+    `- Commit: \`${headSha || "unknown"}\``,
+    runUrl ? `- Run: ${runUrl}` : "",
+    failedStepsMarker(failedSteps),
+  ].filter(Boolean);
+}
+
+/** Body for the alert issue when it is first created. */
+export function buildAlertIssueBody({ headline, ...failure }) {
+  return [
+    `## ${WORKFLOW_LABEL} is failing`,
     "",
     headline,
     "",
     "This issue is **opened and closed automatically** by the `deploy-outcome` job in",
-    `\`${config.workflowFile}\` (\`scripts/ci/deploy-alert.mjs\`). While it is open, the`,
-    // The ordinary sentence asserts a run TRIED to deploy. For an escalated
-    // no-op that is exactly false — no run tried, and that is the defect being
-    // reported — so saying it would send the reader looking for a failed build
-    // that does not exist.
-    ...(escalated
-      ? [
-          `deploy path is broken: the most recent \`${config.workflowLabel}\` run did not even attempt a`,
-          `deploy. It closes itself as soon as ${config.closesOn ?? DEFAULT_CLOSES_ON}.`,
-        ]
-      : OUTCOME_COPY.brokenLines(config.workflowLabel, config.closesOn)),
+    `\`${WORKFLOW_FILE}\` (\`scripts/ci/deploy-alert.mjs\`). It closes itself when ${CLOSES_ON}.`,
     "",
-    `Do not claim this issue as backlog work — it carries \`${ALERT_LOOKUP_LABEL}\` and tracks live state,`,
+    `Do not claim this issue as backlog work: it carries \`${ALERT_LOOKUP_LABEL}\` and tracks live state,`,
     "not a unit of work. Fix the underlying failure and it resolves on its own.",
     "",
     "### Latest failure",
     "",
-    `- ${escalated ? "Jobs that did not run" : "Failed jobs"}: ${failed.map((name) => `\`${name}\``).join(", ")}`,
-    failedStepsLine(failedSteps),
-    `- Ref: \`${headBranch ?? "unknown"}\``,
-    `- Commit: \`${headSha ?? "unknown"}\``,
-    runUrl ? `- Run: ${runUrl}` : "",
-    failedStepsMarker(failedSteps),
+    ...failureLines(failure),
     "",
-    "### Why this issue exists",
+    "### What to do",
     "",
-    // The DIAGNOSIS belongs here, not only on the run page. This issue is the
-    // durable artifact — linked from frapp-internal/alerts/deploy-alerts.mdx, and it outlives log
-    // retention — so a responder who never opens the run still needs the
-    // sentence naming what actually drifted.
-    ...(escalated ? [config.noOpNote, ""] : []),
-    ...config.whyLines,
-  ]
-    .filter((line) => line !== "")
-    .join("\n");
+    "A failed deploy can leave production half-shipped: a migrated database under the previous API, or",
+    "a new API under the previous frontends. The run log names the step that failed, and what each step",
+    `leaves behind is in \`${DEPLOY_ALERTS}\`. Recovery: \`${ROLLBACK_PLAYBOOK}\`.`,
+  ].join("\n");
 }
 
 /** Body for the comment appended to an already-open (or reopened) alert. */
-export function buildAlertCommentBody({
-  headline,
-  failed,
-  headBranch,
-  headSha,
-  runUrl,
-  reopened,
-  escalated = false,
-  failedSteps = null,
-  config = DEFAULT_ALERT_CONFIG,
-}) {
-  const lines = [
-    reopened
-      ? `**${config.workflowLabel} is failing again** — reopening.`
-      : `**${config.workflowLabel} failed again.**`,
+export function buildAlertCommentBody({ headline, reopened, ...failure }) {
+  return [
+    reopened ? `**${WORKFLOW_LABEL} is failing again** — reopening.` : `**${WORKFLOW_LABEL} failed again.**`,
     "",
     headline,
     "",
-    `- ${escalated ? "Jobs that did not run" : "Failed jobs"}: ${failed.map((name) => `\`${name}\``).join(", ")}`,
-    ...(failedSteps?.length ? [failedStepsLine(failedSteps)] : []),
-    `- Ref: \`${headBranch ?? "unknown"}\``,
-    `- Commit: \`${headSha ?? "unknown"}\``,
-  ];
-  if (runUrl) lines.push(`- Run: ${runUrl}`);
-  if (failedSteps?.length) lines.push(failedStepsMarker(failedSteps));
-  lines.push(
+    ...failureLines(failure),
     "",
-    `_Posted automatically by \`scripts/ci/deploy-alert.mjs\`. ${OUTCOME_COPY.closesWhen(config.closesOn)}_`,
-  );
-  return lines.join("\n");
+    `_Posted automatically by \`scripts/ci/deploy-alert.mjs\`. This issue closes itself when ${CLOSES_ON}._`,
+  ].join("\n");
 }
 
 /** Body for the comment posted when a deploy succeeds and the alert resolves. */
-export function buildRecoveryCommentBody({
-  deployed,
-  headBranch,
-  headSha,
-  runUrl,
-  config = DEFAULT_ALERT_CONFIG,
-  // Set when closing an issue under one of `retiredAlerts`: the workflow
-  // it watched is gone, and this config's workflow replaced it.
-  retiredTitle = null,
-}) {
+export function buildRecoveryCommentBody({ headBranch, headSha, runUrl }) {
   const lines = [
-    retiredTitle
-      ? `**Replaced by ${config.workflowLabel}, which succeeded.** Closing. The workflow this alert watched no longer exists; \`${config.workflowFile}\` does its work, and its own alert is *${config.alert.title}*.`
-      : `**${config.workflowLabel} recovered.** Closing.`,
+    `**${WORKFLOW_LABEL} recovered.** Closing.`,
     "",
-    `\`${deployed.join("`, `")}\` succeeded on \`${headBranch ?? "unknown"}\`.`,
-    "",
-    `- Commit: \`${headSha ?? "unknown"}\``,
+    `- Ref: \`${headBranch || "unknown"}\``,
+    `- Commit: \`${headSha || "unknown"}\``,
   ];
   if (runUrl) lines.push(`- Run: ${runUrl}`);
-  lines.push(
-    "",
-    "_Closed automatically by `scripts/ci/deploy-alert.mjs` after a successful deploy._",
-  );
+  lines.push("", "_Closed automatically by `scripts/ci/deploy-alert.mjs` after a successful deploy._");
   return lines.join("\n");
-}
-
-// ── Issue lookup / mutation ─────────────────────────────────────────────────
-
-/**
- * Every issue (open or closed) that is this alert. Matched on exact title within
- * the lookup label, so a human renaming the issue detaches it rather
- * than causing surprise writes. Returns [] when the lookup fails — a failed
- * lookup then falls through to "create", because a duplicate alert is a better
- * failure mode than silence, and the resolve path closes every match.
- */
-export async function findAlertIssues({
-  token,
-  repo,
-  fetchImpl,
-  config = DEFAULT_ALERT_CONFIG,
-}) {
-  return findAlertIssuesByIdentity({ token, repo, fetchImpl, alert: config.alert });
-}
-
-/**
- * Create / reopen / comment, whichever the current state calls for.
- * Returns { action, issueNumber } where action is "created" | "commented" |
- * "reopened" | "failed".
- */
-export async function raiseAlert({
-  token,
-  repo,
-  fetchImpl,
-  headline,
-  failed,
-  headBranch,
-  headSha,
-  runUrl,
-  escalated = false,
-  failedSteps = null,
-  config = DEFAULT_ALERT_CONFIG,
-}) {
-  return raiseAlertIssue({
-    token,
-    repo,
-    fetchImpl,
-    alert: config.alert,
-    buildIssueBody: () =>
-      buildAlertIssueBody({ headline, failed, headBranch, headSha, runUrl, escalated, failedSteps, config }),
-    buildCommentBody: ({ reopened }) =>
-      buildAlertCommentBody({
-        headline,
-        failed,
-        headBranch,
-        headSha,
-        runUrl,
-        reopened,
-        escalated,
-        failedSteps,
-        config,
-      }),
-  });
-}
-
-/**
- * Closes every open alert issue after a successful deploy. Closing them all
- * (not just the first) is what makes a duplicate created during an API blip
- * self-heal. Issues still open under one of the config's `retiredAlerts`
- * close too, so a workflow that replaced another does not orphan its alert.
- *
- * Returns lib/alert-issue.mjs's `resolveAlert` shape, "closed" | "none" |
- * "failed" | "unread" with the issue numbers closed, merged across titles:
- * the worst action wins, because a title whose lookup or close failed is an
- * alert that may still be open.
- */
-export async function resolveAlert({
-  token,
-  repo,
-  fetchImpl,
-  deployed,
-  headBranch,
-  headSha,
-  runUrl,
-  config = DEFAULT_ALERT_CONFIG,
-  // False when `findRepeatHold` holds the config's own alert open: only the
-  // retired titles are closed.
-  includeMain = true,
-  // `findRepeatHold`'s read of the config's own alert, reused rather than read
-  // twice (lib/alert-issue.mjs's `lookupFor`).
-  lookup = null,
-}) {
-  const results = [];
-  for (const alert of [...(includeMain ? [config.alert] : []), ...(config.retiredAlerts ?? [])]) {
-    results.push(
-      await resolveAlertIssue({
-        token,
-        repo,
-        fetchImpl,
-        alert,
-        lookup: alert === config.alert ? lookup : null,
-        buildRecoveryBody: () =>
-          buildRecoveryCommentBody({
-            deployed,
-            headBranch,
-            headSha,
-            runUrl,
-            config,
-            retiredTitle: alert === config.alert ? null : alert.title,
-          }),
-      }),
-    );
-  }
-  const closed = results.flatMap((result) => result.closed);
-  const worst = ["failed", "unread", "closed", "none"].find((action) =>
-    results.some((result) => result.action === action),
-  );
-  return { action: worst, closed };
-}
-
-// ── Orchestration ───────────────────────────────────────────────────────────
-
-function defaultWriteSummary(summary) {
-  const path = process.env.GITHUB_STEP_SUMMARY;
-  if (path) appendFileSync(path, `${summary}\n`);
 }
 
 /**
@@ -923,412 +323,157 @@ function defaultWriteSummary(summary) {
  * caller when its job fails, and a lost output would drop a real alert.
  * Unreadable, or no job by that name, reads as started: the alert is raised.
  */
-export async function deployNeverStarted({ token, repo, runId, runAttempt, jobName, fetchImpl = fetch }) {
-  if (!runId || !runAttempt || !jobName) return null;
+export async function deployNeverStarted({ token, repo, runId, runAttempt, fetchImpl = fetch }) {
+  if (!runId || !runAttempt) return null;
   const res = await ghRequest({
     token,
     fetchImpl,
     path: `/repos/${repo}/actions/runs/${runId}/attempts/${runAttempt}/jobs?per_page=100`,
   });
   if (!res.ok || !Array.isArray(res.data?.jobs)) return null;
-  const jobs = res.data.jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
+  const jobs = res.data.jobs.filter((job) => job?.name === DEPLOY_JOB_NAME || String(job?.name ?? "").startsWith(`${DEPLOY_JOB_NAME} / `));
   // A job carried over from an earlier attempt (when only a later job was
   // re-run) says nothing about this one, so it isn't a verdict either.
   if (jobs.length === 0 || jobs.some((job) => String(job.run_attempt) !== String(runAttempt))) return null;
   return jobs.every((job) => !Array.isArray(job.steps) || job.steps.length === 0);
 }
 
-/**
- * The first test for a run replaced in the queue (#2828): the planned job's
- * result is `cancelled` and it published no plan. Only for a config with
- * `supersededWhenReplaced`. Not enough alone: a job stopped by its timeout or
- * cancelled by hand looks the same, so `runDeployAlert` also requires that the
- * job ran no step (`deployNeverStarted`).
- */
-export function wasCancelledBeforePlanning(needs, config = DEFAULT_ALERT_CONFIG) {
-  if (!config.supersededWhenReplaced || !config.planOutput) return false;
-  return needs?.[config.planOutput.job]?.result === "cancelled" && readPlan(needs, config) === null;
+/** Says once that the alert stays open, and closes any duplicate of it. */
+async function keepOpen({ token, repo, fetchImpl, hold, headSha, runUrl }) {
+  const write = (method, path, body) => ghRequest({ token, fetchImpl, method, path: `/repos/${repo}/issues/${path}`, body });
+  // Said once per hold: later green runs stay quiet until a new failure lands
+  // between them, so a held alert doesn't gain a comment per merge.
+  if (!hold.lastCommentHeld) {
+    await write("POST", `${hold.issue.number}/comments`, { body: buildHeldCommentBody({ repeats: hold.repeats, headSha, runUrl }) });
+  }
+  // A duplicate filed during a lookup blip still closes, as `resolveAlert`
+  // would close it: one held issue carries the alert.
+  for (const { number } of hold.duplicates) {
+    await write("POST", `${number}/comments`, {
+      body: `Duplicate of #${hold.issue.number}, which stays open: a step keeps failing. Closing this copy.\n\n_Closed automatically by \`scripts/ci/deploy-alert.mjs\`._`,
+    });
+    await write("PATCH", String(number), { state: "closed", state_reason: "duplicate" });
+  }
+}
+
+function defaultWriteSummary(summary) {
+  const path = process.env.GITHUB_STEP_SUMMARY;
+  if (path) appendFileSync(path, `${summary}\n`);
 }
 
 /**
- * The newer run of this workflow on `main` that took this one's place in the
- * concurrency queue, as `{ runNumber, url }`, or null when there is none or the
- * list can't be read (#2828). The newest one is named: it is the one that
- * arrived last and took the pending slot, also when this run was a re-run of
- * an old one.
- *
- * GitHub keeps one pending run per concurrency group, so a run arriving while
- * one deploys and one waits cancels the waiting one. A newer run is one with a
- * higher `run_number`; a `skipped` one (its CI failed) never queued, so it
- * replaced nothing. Unreadable, or no newer run, is not a verdict: a manual
- * cancel of the only run still raises the alert.
- */
-export async function findReplacingRun({ token, repo, workflowFile, runNumber, fetchImpl = fetch }) {
-  const current = Number(runNumber);
-  const file = String(workflowFile ?? "").split("/").pop();
-  if (!file || !Number.isInteger(current) || current <= 0) return null;
-  const res = await ghRequest({
-    token,
-    fetchImpl,
-    path: `/repos/${repo}/actions/workflows/${file}/runs?branch=main&per_page=20`,
-  });
-  if (!res.ok || !Array.isArray(res.data?.workflow_runs)) return null;
-  const newer = res.data.workflow_runs
-    .filter((run) => Number(run?.run_number) > current && run?.conclusion !== "skipped")
-    .sort((a, b) => Number(b.run_number) - Number(a.run_number));
-  if (newer.length === 0) return null;
-  return { runNumber: Number(newer[0].run_number), url: String(newer[0].html_url ?? "") };
-}
-
-/** The superseded report: a step summary and a notice, and no alert change. */
-function reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger }) {
-  const jobResults = readJobResults(needs, config);
-  const headline = buildHeadline({
-    outcome: "superseded",
-    failed: [],
-    deployed: [],
-    headBranch,
-    supersededReason: reason,
-    config,
-  });
-  writeSummary(
-    buildRunSummary({
-      outcome: "superseded",
-      failed: [],
-      deployed: [],
-      jobResults,
-      headBranch,
-      headSha,
-      runUrl,
-      gateOutputs: {},
-      gateSucceeded: false,
-      plan,
-      supersededReason: reason,
-      config,
-    }),
-  );
-  logger.log?.(`::notice::${headline}`);
-  return { outcome: "superseded", failed: [], deployed: [], alert: { action: "none" } };
-}
-
-/**
- * Full flow for one completed run of the watched workflow. Everything network-bound goes
- * through fetchImpl, and the summary write through writeSummary, so tests run
- * offline with no filesystem side effects.
+ * Reports one finished run: `{ outcome, alert }`. Everything network-bound goes
+ * through `fetchImpl` and the summary through `writeSummary`, so tests run offline.
  */
 export async function runDeployAlert({
   token,
   repo,
   needs,
-  runUrl,
+  runUrl = "",
   runId = "",
   runAttempt = "",
-  runNumber = "",
-  headBranch,
-  headSha,
+  headBranch = "",
+  headSha = "",
   fetchImpl = fetch,
   writeSummary = defaultWriteSummary,
   logger = console,
-  config = DEFAULT_ALERT_CONFIG,
   now = () => new Date(),
 }) {
-  const jobResults = readJobResults(needs, config);
-  const plan = readPlan(needs, config);
-
-  // A `stale` run, or a successful `forward` one, is not for main's tip.
-  // Classifying it would close the alert on a run that verified an old or
-  // non-tip commit (or on its migrations' success alone), while the tip's
-  // own run may be failing. The tip's run decides; this one only reports. A
-  // failed `forward` deploy is not superseded: it raises like any failure.
-  if (isSuperseded(needs, config)) {
-    const reason =
-      plan === "forward"
-        ? "it deployed this commit forward, but it is not main's tip, so the tip's run decides the alert"
-        : "its deploy plan is `stale`: this run is not for main's tip and deployed no API";
-    return reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger });
-  }
-
-  // A queued deploy cancelled because a newer run took its place (#2828). The
-  // newer run carries this one's changes, so this one decides nothing. With no
-  // newer run (a manual cancel of the only run), or none readable, it raises.
-  // Only a job that ran no step was replaced in the queue: one stopped by its
-  // `timeout-minutes` or cancelled by hand while running also ends `cancelled`
-  // (GitHub has no `timed_out` job result), may lose its `plan` output, and
-  // must raise, or a deploy that hangs every time would hide behind each
-  // merge's newer run. So this attempt's jobs decide, as for production.
-  const replacedInQueue =
-    wasCancelledBeforePlanning(needs, config) &&
-    (await deployNeverStarted({
-      token,
-      repo,
-      runId,
-      runAttempt,
-      jobName: config.planOutput.job,
-      fetchImpl,
-    })) === true;
-  if (replacedInQueue) {
-    const replacing = await findReplacingRun({
-      token,
-      repo,
-      workflowFile: config.workflowFile,
-      runNumber,
-      fetchImpl,
-    });
-    if (replacing) {
-      const newer = replacing.url ? `[run #${replacing.runNumber}](${replacing.url})` : `run #${replacing.runNumber}`;
-      const reason = `its queued deploy was cancelled before it planned, because a newer run took its place in the queue: ${newer}`;
-      return reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger });
-    }
-    logger.log?.(
-      "::warning::[deploy-alert] the deploy was cancelled in the queue and no newer run of this workflow was found (or the list was unreadable); treating it as a failed deploy",
-    );
-  }
-
-  const {
-    outcome,
-    failed,
-    deployed,
-    escalated = false,
-  } = classifyDeployOutcome({ jobResults, config });
-  const gateOutputs = Object.fromEntries(
-    config.gateOutputRows.map(({ output }) => [
-      output,
-      needs?.[config.gateJob]?.outputs?.[output] === "true",
-    ]),
-  );
-  if (outcome === "failed" && config.quietWhenNeverStarted && !escalated) {
-    const neverStarted = await deployNeverStarted({
-      token,
-      repo,
-      runId,
-      runAttempt,
-      jobName: config.quietWhenNeverStarted,
-      fetchImpl,
-    });
-    if (neverStarted === true) {
-      writeSummary(
-        buildRunSummary({
-          outcome: "not-started",
-          failed,
-          deployed,
-          jobResults,
-          headBranch,
-          headSha,
-          runUrl,
-          gateOutputs,
-          gateSucceeded: false,
-          plan,
-          config,
-        }),
-      );
-      logger.log?.(`::notice::${buildHeadline({ outcome: "not-started", failed, deployed, headBranch, config })}`);
-      return { outcome: "not-started", failed, deployed, alert: { action: "none" } };
-    }
+  // Anything but `success` is a failure. `skipped`, or no such job, means the
+  // workflow's conditions drifted, and a run that deploys nothing must be loud,
+  // so it is never read as a job GitHub didn't start.
+  const result = needs?.deploy?.result ?? "skipped";
+  let outcome = result === "success" ? "deployed" : "failed";
+  if (outcome === "failed" && result !== "skipped") {
+    const neverStarted = await deployNeverStarted({ token, repo, runId, runAttempt, fetchImpl });
+    if (neverStarted === true) outcome = "not-started";
     if (neverStarted === null) {
       logger.log?.("::warning::[deploy-alert] could not read whether this attempt's deploy job started; treating the failure as a failed deploy");
     }
   }
 
-  // `escalated` matters here, not only in the summary: this headline is what
-  // the annotation and the ALERT ISSUE carry. Omitting it put the escalated
-  // sentence on the step summary alone — the one surface this script's own
-  // header calls invisible — and left the run page contradicting itself, with
-  // the annotation saying "did not succeed" above a summary saying "did not
-  // run at all".
-  const headline = buildHeadline({
-    outcome,
-    failed,
-    deployed,
-    headBranch,
-    escalated,
-    plan,
-    config,
-  });
-
-  writeSummary(
-    buildRunSummary({
-      outcome,
-      failed,
-      deployed,
-      jobResults,
-      headBranch,
-      headSha,
-      runUrl,
-      gateOutputs,
-      // A config with no gate job has no gate to succeed. `false` is the safe
-      // reading — but it is also unobservable, because such a config declares
-      // no gateOutputRows, so `changed()` is never called.
-      gateSucceeded: config.gateJob ? jobResults[config.gateJob] === "success" : false,
-      escalated,
-      plan,
-      config,
-    }),
-  );
-
-  // Annotations surface at the top of the run page, above the job list.
-  // `::error::` here does NOT fail the job — it only annotates.
+  const headline = buildHeadline({ outcome, result, headBranch });
+  writeSummary(buildRunSummary({ outcome, result, headBranch, headSha, runUrl }));
+  // `::error::` only annotates the run page; it doesn't fail the job.
   logger.log?.(`${outcome === "failed" ? "::error::" : "::notice::"}${headline}`);
+  if (outcome === "not-started") return { outcome, alert: { action: "none" } };
 
   if (outcome === "failed") {
-    const failedSteps = escalated
-      ? null
-      : await readFailedSteps({ token, repo, runId, runAttempt, fetchImpl });
+    const failedSteps = await readFailedSteps({ token, repo, runId, runAttempt, fetchImpl });
+    const failure = { headline, headBranch, headSha, runUrl, failedSteps };
     const alert = await raiseAlert({
       token,
       repo,
       fetchImpl,
-      headline,
-      failed,
-      headBranch,
-      headSha,
-      runUrl,
-      escalated,
-      failedSteps,
-      config,
+      alert: ALERT,
+      buildIssueBody: () => buildAlertIssueBody(failure),
+      buildCommentBody: ({ reopened }) => buildAlertCommentBody({ ...failure, reopened }),
     });
+    // Annotated, not a plain log line: production is broken and nobody was told.
     logger.log?.(
       alert.action === "failed"
-        ? // Annotated, not a plain log line. This is the WORSE of the two
-          // write failures — a deploy is genuinely broken and the notification
-          // for it did not get written, so the run exits 0 with the failure
-          // invisible again, which is the whole condition this script exists
-          // to end. A bare log line buried in step output is not a signal.
-          "::error::[deploy-alert] the deploy FAILED and the alert issue could not be written — this failure is currently unnotified"
+        ? "::error::[deploy-alert] the deploy FAILED and the alert issue could not be written — this failure is currently unnotified"
         : `[deploy-alert] alert issue #${alert.issueNumber} ${alert.action}`,
     );
-    return { outcome, failed, deployed, alert };
+    return { outcome, alert };
   }
 
-  if (outcome === "deployed") {
-    const { lookup, hold: held } = await findRepeatHold({ token, repo, fetchImpl, config, now: now() });
-    if (held) {
-      // Said once per hold: later green runs stay quiet until a new failure
-      // lands between them, so a held alert doesn't gain a comment per merge.
-      if (!held.lastCommentHeld) {
-        await ghRequest({
-          token,
-          fetchImpl,
-          method: "POST",
-          path: `/repos/${repo}/issues/${held.issue.number}/comments`,
-          body: { body: buildHeldCommentBody({ repeats: held.repeats, headSha, runUrl, config }) },
-        });
-      }
-      // A duplicate filed during a lookup blip still closes, as `resolveAlert`
-      // would close it: one held issue carries the alert.
-      for (const duplicate of held.duplicates) {
-        await ghRequest({
-          token,
-          fetchImpl,
-          method: "POST",
-          path: `/repos/${repo}/issues/${duplicate.number}/comments`,
-          body: { body: `Duplicate of #${held.issue.number}, which stays open: a step keeps failing. Closing this copy.\n\n_Closed automatically by \`scripts/ci/deploy-alert.mjs\`._` },
-        });
-        await ghRequest({
-          token,
-          fetchImpl,
-          method: "PATCH",
-          path: `/repos/${repo}/issues/${duplicate.number}`,
-          body: { state: "closed", state_reason: "duplicate" },
-        });
-      }
-      logger.log?.(
-        `::warning::[deploy-alert] the deploy succeeded, but alert issue #${held.issue.number} stays open: ${held.repeats
-          .map(({ step, count }) => `${step} failed ${count} times`)
-          .join(", ")} in the last ${config.holdRepeats.windowDays} days`,
-      );
-    }
-    const resolved = await resolveAlert({
-      token,
-      repo,
-      fetchImpl,
-      deployed,
-      headBranch,
-      headSha,
-      runUrl,
-      config,
-      includeMain: !held,
-      lookup,
-    });
-    // The retired titles' result is logged below either way. A hold reports
-    // `held` unless closing a retired title failed or couldn't be read.
-    const alert =
-      held && (resolved.action === "closed" || resolved.action === "none")
-        ? { ...resolved, action: "held", issueNumber: held.issue.number }
-        : resolved;
-    if (alert.action === "closed") {
-      logger.log?.(`[deploy-alert] closed alert issue(s): ${alert.closed.join(", ")}`);
-    } else if (alert.action === "failed") {
-      if (alert.closed?.length) {
-        logger.log?.(`[deploy-alert] closed alert issue(s): ${alert.closed.join(", ")}`);
-      }
-      // `lib/alert-issue.mjs` added this action precisely so a failed close
-      // could not be mistaken for a successful one, and dropping it here put
-      // the mistake back: the alert stays open claiming the deploy path is
-      // broken while it is healthy, and every later successful run posts
-      // another "recovered — Closing" comment on it. That is unbounded for a
-      // config with no path gate, where every merge reaches this branch.
-      logger.log?.(
-        "::warning::[deploy-alert] the deploy recovered but the alert issue could not be closed — it is still open and will re-post on the next run",
-      );
-    } else if (alert.action === "unread") {
-      // Not "still open": a lookup failed, so this run does not know whether
-      // an alert is open under that title. The next successful deploy looks
-      // again. With retired titles, another title's issue may still have
-      // closed in the same run, and the log says which (#2803).
-      logger.log?.(
-        alert.closed?.length
-          ? `::warning::[deploy-alert] the deploy succeeded and closed alert issue(s) ${alert.closed.join(", ")}, but another alert title could not be read, so an issue under it may still be open`
-          : "::warning::[deploy-alert] the deploy succeeded but the alert issues could not be read, so none was closed",
-      );
-    }
-    return { outcome, failed, deployed, alert };
+  const { lookup, hold } = await findRepeatHold({ token, repo, fetchImpl, now: now() });
+  if (hold) {
+    await keepOpen({ token, repo, fetchImpl, hold, headSha, runUrl });
+    logger.log?.(
+      `::warning::[deploy-alert] the deploy succeeded, but alert issue #${hold.issue.number} stays open: ${hold.repeats
+        .map(({ step, count }) => `${step} failed ${count} times`)
+        .join(", ")} in the last ${HOLD.windowDays} days`,
+    );
+    return { outcome, alert: { action: "held", issueNumber: hold.issue.number } };
   }
-
-  // no-op: the summary and annotation above are the entire point. Deliberately
-  // does NOT close an open alert — skipping every job proves nothing about
-  // whether deploys work, and closing on a no-op would silence a live outage.
-  logger.log?.("[deploy-alert] nothing deployed; alert issue left as-is");
-  return { outcome, failed, deployed, alert: { action: "none" } };
+  const alert = await resolveAlert({
+    token,
+    repo,
+    fetchImpl,
+    alert: ALERT,
+    lookup,
+    buildRecoveryBody: () => buildRecoveryCommentBody({ headBranch, headSha, runUrl }),
+  });
+  if (alert.closed?.length) logger.log?.(`[deploy-alert] closed alert issue(s): ${alert.closed.join(", ")}`);
+  if (alert.action === "failed") {
+    // Left unsaid, the alert would claim the deploy path is broken while it is
+    // healthy, and every later green run would post another "recovered" on it.
+    logger.log?.(
+      "::warning::[deploy-alert] the deploy recovered but the alert issue could not be closed — it is still open and will re-post on the next run",
+    );
+  } else if (alert.action === "unread") {
+    // Not "still open": the lookup failed, so this run can't know. The next
+    // successful deploy looks again.
+    logger.log?.("::warning::[deploy-alert] the deploy succeeded but the alert issues could not be read, so none was closed");
+  }
+  return { outcome, alert };
 }
 
 // ── CLI entry ───────────────────────────────────────────────────────────────
 
 /**
- * Every variable `main()` requires from the step that runs it. Exported so the
- * workflow guard in deploy-alert.test.mjs reads the same list, per call site
- * (#2276): a `requireEnv` added here tightens that guard in the same commit.
- *
- * `GITHUB_REPOSITORY` isn't listed. The runner sets it for every step, so no
- * workflow writes it, and a guard asking for it would fail every caller.
+ * Every variable `main()` requires from the step that runs it, for the call-site
+ * guard in deploy-alert.test.mjs (#2276). The runner sets `GITHUB_REPOSITORY`.
  */
-export const REQUIRED_ENV = Object.freeze(["GITHUB_TOKEN", "DEPLOY_NEEDS", "ALERT_CONFIG"]);
+export const REQUIRED_ENV = Object.freeze(["GITHUB_TOKEN", "DEPLOY_NEEDS"]);
 
 export async function main({ fetchImpl = fetch, writeSummary = defaultWriteSummary, logger = console } = {}) {
   const env = Object.fromEntries(REQUIRED_ENV.map((name) => [name, requireEnv(name)]));
-  const repo = requireEnv("GITHUB_REPOSITORY");
-  // Required, not optional. This is the one place a mis-wired workflow can be
-  // caught, so it is deliberately strict in both directions: a typo'd OR an
-  // absent ALERT_CONFIG would otherwise write the staging alert's issue from
-  // the wrong workflow's job results.
-  const config = resolveAlertConfig(env.ALERT_CONFIG);
   const { outcome } = await runDeployAlert({
     token: env.GITHUB_TOKEN,
-    repo,
+    repo: requireEnv("GITHUB_REPOSITORY"),
     needs: JSON.parse(env.DEPLOY_NEEDS),
-    runUrl: process.env.RUN_URL ?? "",
-    runId: process.env.RUN_ID ?? "",
-    runAttempt: process.env.RUN_ATTEMPT ?? "",
-    // Set by the runner for every step, like GITHUB_REPOSITORY.
-    runNumber: process.env.GITHUB_RUN_NUMBER ?? "",
-    headBranch: process.env.HEAD_BRANCH ?? "",
-    headSha: process.env.HEAD_SHA ?? "",
-    config,
+    runUrl: process.env.RUN_URL,
+    runId: process.env.RUN_ID,
+    runAttempt: process.env.RUN_ATTEMPT,
+    headBranch: process.env.HEAD_BRANCH,
+    headSha: process.env.HEAD_SHA,
     fetchImpl,
     writeSummary,
     logger,
   });
-  // For a later step: production's summary reads it to tell a deploy that
-  // never started from one that failed.
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `outcome=${outcome}\n`);
 }
 

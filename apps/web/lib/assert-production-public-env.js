@@ -1,7 +1,8 @@
 /**
  * Vercel production (`VERCEL_ENV=production`) inlines `NEXT_PUBLIC_*` into
  * the dashboard. Unset `NEXT_PUBLIC_API_URL` becomes localhost via
- * `FrappProvider`; a staging URL signs first users into the wrong API/DB.
+ * `FrappProvider`; another environment's URL signs members into the wrong
+ * API/DB.
  *
  * `NEXT_PUBLIC_SUPABASE_ANON_KEY` is checked here too, for three rules that
  * do not date:
@@ -21,8 +22,7 @@
  * two dying at prerender ~30s after this guard passed) is written up once in
  * `frapp-internal/releases/production-frontend-notes.mdx`, not retold here.
  *
- * Preview (`DEPLOY_TARGET: preview`) and local / CI `next build` leave
- * `VERCEL_ENV` unset and skip this. CI `web-production-build` deliberately
+ * Local and CI `next build` leave `VERCEL_ENV` unset and skip this. CI `web-production-build` deliberately
  * uses localhost stand-ins and must not set `VERCEL_ENV=production`.
  *
  * This file is plain ESM so `next.config.js` can import it. `@repo/validation`
@@ -101,8 +101,8 @@ function assertProductionSupabaseUrl(raw, label) {
  *
  * Two shapes exist. Legacy keys are JWTs whose payload carries a `ref` claim
  * naming the project, which lets this pin the key to the SAME project as
- * `NEXT_PUBLIC_SUPABASE_URL` — a production URL paired with the staging anon
- * key is the silent-catastrophe case the URL fences above exist to prevent,
+ * `NEXT_PUBLIC_SUPABASE_URL` — a production URL paired with another project's
+ * anon key is the silent-catastrophe case the URL fences above exist to prevent,
  * and checking only the URL leaves exactly that hole open. Newer
  * `sb_publishable_…` keys carry no project reference at all, so for those
  * presence is all that is knowable and this deliberately does not guess: a

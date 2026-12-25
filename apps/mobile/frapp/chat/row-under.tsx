@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { isOwnMessage } from "@repo/chat-core/message-actions";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { type ChatMessage, writeWithoutCard } from "@repo/chat-core/types";
 import { formatLastReplyWhen } from "@repo/formatting";
 import { MESSAGE_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
@@ -84,6 +84,12 @@ export function UnderWords({
       ) : null}
       {message._status === "failed" ? (
         <NotSentLine message={message} kit={kit} own={own} />
+      ) : null}
+      {writeWithoutCard(message) ? (
+        // No Retry: a form's write would be saved twice.
+        <Text style={[styles.saved, own && styles.savedOwn]}>
+          {message._error}
+        </Text>
       ) : null}
       {hints && !tombstone && isOwnMessage(message, kit.viewerId) ? (
         <ChatHintLine
@@ -282,6 +288,8 @@ const styles = StyleSheet.create({
     marginTop: space[0.5],
   },
   failedOwn: { justifyContent: "flex-end" },
+  saved: { ...text("meta"), color: color.textMuted, marginTop: space[0.5] },
+  savedOwn: { textAlign: "right" },
   notSent: { ...text("small", "semibold"), color: color.bad },
   failedAction: { ...text("small", "semibold"), color: color.text },
 });

@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { noteOpening } from "../shell/opening";
 import { openedFrom } from "@/tests/opened-from";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -62,6 +63,8 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => state.pushAddress(changes),
   replaceAddress: (changes: unknown) => state.replaceAddress(changes),
   closeAddress: (names: unknown) => state.closeAddress(names),
+  // jsdom has no Navigation API, so a page here is replaced, never gone back to.
+  backToPage: () => false,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
@@ -73,6 +76,7 @@ vi.mock("../ui/element-width", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
+  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
@@ -212,7 +216,7 @@ describe("DirectoryPage", () => {
   it("says nobody is here for an empty list, naming no role (#8818)", () => {
     state.dir = directory({ rows: [], shown: 0, total: 0 });
     render(<DirectoryPage />);
-    expect(screen.getByText("Nobody here yet.")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.directory.line)).toBeInTheDocument();
   });
 
   it("draws the lists with their counts, and no Invite or Invited for a member", () => {
@@ -799,7 +803,7 @@ describe("DirectoryPage", () => {
     expect(screen.getByText("Chair e")).toBeInTheDocument();
   });
 
-  it("says what a search that found nobody looked through", () => {
+  it("names who a search did not find, and offers an invite", () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },
       search: {
@@ -811,9 +815,6 @@ describe("DirectoryPage", () => {
     });
     render(<DirectoryPage />);
     expect(screen.getByText("Nobody named zach")).toBeInTheDocument();
-    expect(
-      screen.getByText("Looked through 47 members and 212 alumni"),
-    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Invite someone" }),
     ).toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { StyleSheet, Text } from "react-native";
-import { text } from "../theme";
+import { text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { useAccent } from "../ui/provider";
 import { MessageBody } from "./message-body";

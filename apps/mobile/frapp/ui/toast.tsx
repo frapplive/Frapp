@@ -18,7 +18,15 @@ import {
   ERROR_CARD_WORDS,
   toastSpokenLine,
 } from "@repo/validation";
-import { color, lifted, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  lifted,
+  motion,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { Layer } from "./layer";
 import { useUi } from "./provider";
@@ -78,6 +86,11 @@ export type ToastMessage = {
    * until read, so nobody makes it twice (web's `lasting`).
    */
   lasting?: boolean;
+  /**
+   * Said on a screen before the app, and still news in the app that opens
+   * over it: the app's own `Toaster` goes on showing it.
+   */
+  intoApp?: boolean;
   /** Something the member did failed: see `errorToast`. */
   tone?: "error";
 };
@@ -122,12 +135,14 @@ export function errorToast(message: {
   retry?: () => void;
   /** Stays through any number of moves: it holds words kept nowhere else. */
   lasting?: boolean;
+  intoApp?: boolean;
 }): number {
   return toast({
     line: message.line,
     track: message.track,
     tone: "error",
     lasting: message.lasting,
+    intoApp: message.intoApp,
     action: message.retry
       ? {
           label: ERROR_CARD_WORDS.retry,
@@ -191,9 +206,12 @@ export async function actionToastMillis(): Promise<number> {
   }
 }
 
+/** The last toast a screen reader was told of. */
+let announced = 0;
+
 /**
  * Draws the showing toast under the status bar, clear of the notch.
- * Mounted once, by the shell.
+ * Mounted once by the shell, and once by the screens before it.
  */
 export function Toaster() {
   const shown = useSyncExternalStore(
@@ -203,9 +221,11 @@ export function Toaster() {
   );
   const top = useSafeAreaInsets().top + space[2];
   const { screenReader } = useUi();
-  // Said once per toast, not again when a screen reader comes on under it.
+  // Said once per toast, not again when a screen reader comes on under it or
+  // the app's Toaster takes it over.
   useEffect(() => {
-    if (!shown) return;
+    if (!shown || shown.id === announced) return;
+    announced = shown.id;
     AccessibilityInfo.announceForAccessibility(
       toastSpokenLine(shown.line, shown.action?.label),
     );
@@ -249,9 +269,14 @@ export function Toaster() {
       clearTimeout(timer);
     };
   }, [shown, waits]);
-  // When the new Frapp goes away the toast goes too, and never comes back
-  // with a stale Undo.
-  useEffect(() => () => publish(null), []);
+  // When the screens it was over go away the toast goes too, and never comes
+  // back with a stale Undo. One said for the app as well goes on, once.
+  useEffect(
+    () => () => {
+      publish(current?.intoApp ? { ...current, intoApp: false } : null);
+    },
+    [],
+  );
   if (!shown) return null;
   return (
     // A layer of its own per toast, so a new one draws over whatever opened

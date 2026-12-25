@@ -1,5 +1,6 @@
 import type {
   ConfirmSchoolVerificationResult,
+  HoldSchoolAddressResult,
   School,
   SchoolChapterListing,
   SchoolEmailVerification,
@@ -84,6 +85,16 @@ export interface ISchoolRepository {
   confirmVerification(
     input: ConfirmSchoolVerificationInput,
   ): Promise<ConfirmSchoolVerificationResult>;
+  /**
+   * Makes the user a member of the school by the address Supabase Auth
+   * verified for their sign-in, under the rules a typed code has
+   * (`hold_school_address`).
+   */
+  holdSignInAddress(
+    userId: string,
+    schoolId: string,
+    email: string,
+  ): Promise<HoldSchoolAddressResult>;
   /** Deletes the user's open code whose email didn't go out. */
   discardVerification(userId: string, verificationId: string): Promise<void>;
   /**
@@ -92,6 +103,8 @@ export interface ISchoolRepository {
    * subdomains (`school_ids_for_email`). Suspended schools included.
    */
   findSchoolIdsForEmail(email: string): Promise<string[]>;
+  /** {@link findSchoolIdsForEmail} for a bare domain. */
+  findSchoolIdsForDomain(domain: string): Promise<string[]>;
   /**
    * The live, non-synthetic chapters at these schools (#7767): those with an
    * active `school_chapters` link, and those whose directory row's

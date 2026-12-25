@@ -8,12 +8,13 @@ import {
 } from "@repo/hooks";
 import { linkListRows } from "@repo/hooks/chat-lists";
 import { LINKS_PANE_WORDS } from "@repo/validation";
-import { color, size } from "../theme";
+import { color, size } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 
 /**
@@ -31,7 +32,6 @@ function ListScreen({
   error,
   retrying,
   onRetry,
-  empty,
   isEmpty,
   children,
 }: {
@@ -42,7 +42,6 @@ function ListScreen({
   error?: unknown;
   retrying?: boolean;
   onRetry: () => void;
-  empty: string;
   isEmpty: boolean;
   children: ReactNode;
 }) {
@@ -66,7 +65,7 @@ function ListScreen({
       </Skeleton>
     );
   } else if (isEmpty) {
-    body = <EmptyLine line={empty} />;
+    body = <EmptyPlace place="links" />;
   } else {
     body = <Group>{children}</Group>;
   }
@@ -107,7 +106,6 @@ export function LinksScreen({
       error={links.error}
       retrying={links.isFetching}
       onRetry={() => void links.refetch()}
-      empty={LINKS_PANE_WORDS.noLinks}
       isEmpty={rows.length === 0}
     >
       {rows.map((row) => (

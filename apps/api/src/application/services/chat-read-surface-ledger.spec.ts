@@ -797,11 +797,11 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     ],
   },
   'application/services/billing-reminder.service.ts': {
-    calls: 1,
+    calls: 2,
     entries: [
       {
         status: 'no-foreign-content',
-        why: "What is coming on the chapter's plan, to its officers. No member-written text.",
+        why: "What is coming on the chapter's plan, and free months it was given, to its officers. No member-written text.",
       },
     ],
   },
@@ -841,6 +841,15 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       {
         status: 'not-hidden',
         why: 'A new interest-form submission, to rush:manage and the recruitment contacts (#5977). It names a prospect, never a member, so a block has nothing to hide.',
+      },
+    ],
+  },
+  'application/services/join-request.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'not-hidden',
+        why: 'Someone at the school asked to join the council, to its officers who can invite (#8757). It names a person who is not in the council yet, so there is no block to honour.',
       },
     ],
   },

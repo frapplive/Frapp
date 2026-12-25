@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { countLabel } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 
 /**
  * Something new in a channel: a dot in the main button's colour, as web's

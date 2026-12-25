@@ -28,7 +28,7 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.
-- The one exception is steps inside one sign-in route (sign-in's email form, join's later views, create-chapter's steps): the iOS swipe can't step back through them, while the drawn back and Android's back can. Making each step its own route is #3586.
+- The one exception is steps inside one route before the app (sign-in's email and code, finding, starting or joining a chapter): the iOS swipe can't step back through them, while the drawn back and Android's back can. Each path is one route because the house behind it is one drawing that never reloads between steps.
 - Every drawn way back does what the gesture does, because a drawn control that went somewhere else would be two answers to one question.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
 - Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.
@@ -36,9 +36,12 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - Android's predictive back animation is off (`predictiveBackGestureEnabled: false`, Expo's default): the back gesture works, but the preview of the screen underneath doesn't draw.
 
 ## Launch
-- The jump to the last channel happens once per app process and only at launch: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
+- The screens before the app and the app take each other's place in a fade; neither slides in over the other.
+- The jump to the last channel happens once per app process and only at launch, and signing in or joining counts as one: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
 - The jump lands rather than slides, and chat home holds its list behind the skeleton while the jump may still happen, so the list never flashes first.
 - A push for a channel while a channel is open replaces it instead of stacking a second, so back still reaches chat home. Over a thread it is pushed, so back returns to the thread, then its channel.
+- A push for the screen already in front opens no second copy of it. It goes back to its first tab or list and is read again, and what was typed on it stays.
+- With a sheet, a menu or a photo open, a push opens its screen over the one in front and replaces nothing, even where it is that same screen. The member sees it, and back returns to the sheet as it was left. A tab is never opened twice, so a push for the tab in front reads it again under the sheet.
 
 ### The launch logo
 - The native splash and the launch emblem are drawn at the same size, place and colour from one source (`lib/launch/launch-look.ts`, held to `app.json` by its spec), so the hand-off can't be seen.
@@ -53,9 +56,8 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - `frapp://event-details?id=<event id>` is a contract: `.ics` files exported before the calendar export was withdrawn carry it and live on in members' device calendars indefinitely, so the URL and its `id` param must always resolve. Nothing writes it any more.
 - A route of the app from before the flip keeps working through the flip map (`frapp/flip-map.ts`), which `+native-intent.tsx` applies to links from other apps.
 - An invite accepts the same query keys as web's `/join`, in the same order: `token`, then `invite`, then `code`.
-- `https://app.frapp.live/join` opens only a store or TestFlight build of the production app, and only while the web serves its two `.well-known` files for the path. The staging app claims its own dashboard's host, since `app.frapp.live` vouches only for production.
-- Every EAS profile carries the link claim, so an internal `preview` build opens production invite links against the staging API, where they are dead. This is accepted.
-- An invite opened by an account that already has a chapter is taken once and marked handled, so s02 never replays it.
+- `https://app.frapp.live/join` opens only a store or TestFlight build of the production app, and only while the web serves its two `.well-known` files for the path.
+- An invite opened by an account that already has a chapter is taken once and marked handled, so `/join` never replays it.
 - Each web dashboard address and its phone screen are one row of `@repo/validation`'s `web-addresses.ts`, which links tapped in a message, push targets and links from other apps all read, so a push opens where a web link to the same record does.
 - A link tapped inside the app that would open its screen without what it points at stays in the browser.
 - The app claims every dashboard page the address table gives a phone screen (`app-link-paths.ts`; the table is [the web spec's Addresses](../web-dashboard/README.md#addresses)), so a link in a text or an email opens the app. Settings stays in the browser, because sign-ins and payments started there come back to it.
@@ -63,17 +65,17 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - A link opened while signed out is kept for 15 minutes and opens after sign-in (`lib/links/pending-link.ts`). It is held in memory only, and a member who signs out leaves none behind.
 - Safari hands the app a claimed address even when another site redirects to it. So where a sign-in started in the browser comes back, the address is unclaimed, excluded in the web's association file (Google Calendar's), or reached from a page of the web app's own (`/auth/callback`).
 - iOS reads the claimed paths from the web app members use, about once a week, so a new claim reaches iPhones after the next Promote with no new build. That includes builds without the page's screen, and a fresh install before its first update: there the link opens the not-found screen. Android's claims are in the binary and wait on a native version: `app.config.spec.ts` lists the ones waiting and fails at the next version until they are claimed.
-- `(auth)/create-chapter` is exempt from the signed-in bounce into the tabs, so a successful onboard does not yank the officer off the invite step.
+- `(auth)/found` is exempt from the signed-in bounce into the tabs, so a chapter being made does not pull whoever is making it off the steps that are left.
 - Every Auth email carries a code and no link, so an email send passes no redirect.
 - The OAuth redirect is resolved at runtime to whichever scheme owns the running app. Expo Go's form embeds a per-machine host, so it can't be allowlisted once and shared across developers.
 
-## Pre-chapter routing (s02 / s03)
+## Before a chapter
 - `lib/auth-gate.ts` is the single decision both layouts read.
 - A missing `active_chapter_id` claim is not a destination, so the chapter picker is never forced on a member whose token lacks one.
 - A chapters read that fails fails open, to the tabs.
-- Terms come before the welcome screen, so a new member agrees before they can post. The server decides whether they have agreed, never a version compiled into the binary.
-- While the gate reads terms, `/create-chapter` is still allowed, since its wizard carries the same checkbox.
-- Walking a member out of the tabs onto s02, s03 or the Terms prompt is `AppRuntime`'s job, so the frozen `(app)/_layout.tsx` does not have to change.
+- Terms come before `/welcome`, so a new member agrees before they can post. The server decides whether they have agreed, never a version compiled into the binary.
+- While the gate reads terms, `/found` is still allowed, since its steps carry the same acceptance.
+- Walking a member out of the tabs onto `/join`, `/welcome` or the Terms prompt is `AppRuntime`'s job, so the frozen `(app)/_layout.tsx` does not have to change.
 
 ## Typed routes
 - Typed routes are checked only in local development: the generated types are gitignored and written by `expo start`, and without them `Href` widens to `string` in CI. Do not rely on the compiler to catch a bad route on a branch.

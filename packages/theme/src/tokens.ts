@@ -8,7 +8,7 @@
  *
  * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
  *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
- * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
+ * - the phone reads this module through `./phone` (`@repo/theme/phone`), which
  *   only adds what React Native needs (a font family per weight, tracking in
  *   points).
  *
@@ -94,6 +94,15 @@ export const color = {
    * is held over it or Ask's is typed in.
    */
   controlMark: "rgba(255, 255, 255, 0.46)",
+
+  /**
+   * On the drawn house before the app: what a field, and what a quiet button,
+   * stand on. The picture moves behind them, so each is a floor of its own
+   * with `controlEdge` round it, where everywhere else a control is one light
+   * fill with no outline.
+   */
+  onHouseField: "rgba(20, 19, 23, 0.78)",
+  onHouseButton: "rgba(11, 10, 13, 0.28)",
 
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
@@ -187,7 +196,6 @@ export const color = {
 
   /** Frapp's own gold, only where Frapp speaks as itself. */
   houseGold: "#e7c86b",
-  houseGoldWash: "rgba(231, 200, 107, 0.14)",
   /**
    * An answer Frapp drew in a channel for its asker alone (R11Channel,
    * R11Phones frame 5; #7370): a dashed line of the house gold and a faint
@@ -197,19 +205,12 @@ export const color = {
   houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
 
   /**
-   * A room of the chapter's house, up close: your room, the moved-in tile
-   * and the front door. A lit room is warm light: its core, the glass round
-   * it, its edge and the glow it throws. The house itself (`drawHouse` in
-   * `@repo/validation`, #8609) carries its own colours, since a join link's
-   * picture draws it too.
+   * A lit window: the moved-in tile, and your face over your devices. Warm
+   * light: its core, the glass round it and its edge.
    */
   houseLitCore: "#5a4a36",
   houseLit: "#2a241d",
   houseLitEdge: "rgba(255, 226, 180, 0.28)",
-  houseGlow: "rgba(255, 196, 120, 0.16)",
-  houseDoorTop: "#4a3d2c",
-  houseDoorBottom: "#2c241b",
-  houseDoorEdge: "rgba(255, 226, 180, 0.22)",
 
   /** The keyboard focus ring. */
   focus: "rgba(255, 255, 255, 0.7)",
@@ -533,12 +534,7 @@ export const size = {
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
-  /**
-   * Joining on the phone (#6560): one dash per question over Your room and
-   * Notifications, the lit ones answered (the "Jordan joining" lane of
-   * `O-Paths`).
-   */
-  stepDash: 24,
+  /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
   /** A round tile in the phone's plus sheet: one thing to start. */
   quickAction: 56,
@@ -572,6 +568,14 @@ export const size = {
   controlInset: 14,
   /** The composer. */
   composer: 48,
+  /**
+   * The words over the house, on the screens before the app: how wide they
+   * get on a wide phone or a tablet, and one box of an emailed code there.
+   */
+  startWords: 480,
+  /** The same, in the column beside the house on a computer. */
+  startColumn: 352,
+  codeBox: 56,
   /** A chip. */
   chip: 26,
   /** The smallest thing a finger is asked to hit. */
@@ -629,6 +633,11 @@ export const size = {
 
   /** A menu, a popover, and a hover word at its widest. */
   menu: 236,
+  /**
+   * The widest a picker at the end of a phone's row gets where what it
+   * names is a long role, so the row's own words keep half the row.
+   */
+  rowPicker: 160,
   popover: 340,
   /**
    * A member's card, opened from their name (Paul, 2026-12-17: "a giant
@@ -657,6 +666,10 @@ export const size = {
    * before it scrolls: a long request stays readable as it is written.
    */
   fieldAreaTall: 188,
+  /** A message written over the house: two lines, before it grows. */
+  fieldMessage: 68,
+  /** The picture on the card a link is sent as. */
+  linkPicture: 72,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**
@@ -685,10 +698,16 @@ export const size = {
    */
   qrCode: 264,
   /**
-   * The join page's "On your phone instead" code (`N-WebDesktop`, #6560):
-   * a phone held to a laptop's screen reads it.
+   * An empty place's picture (`EmptyPlace`, #9088), as wide as it draws where
+   * there is room: on a web page, on a phone's screen, and in one row of a
+   * list on each. Its height is `ART_HEIGHT` / `ART_WIDTH` of that.
    */
-  qrCodeSmall: 72,
+  emptyArt: 300,
+  emptyArtPhone: 264,
+  emptyArtRow: 104,
+  emptyArtRowPhone: 84,
+  /** The least its words keep beside it in a row: one long word. */
+  emptyLine: 80,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -700,6 +719,21 @@ export const size = {
   dayColumn: 176,
   timeColumn: 72,
   /**
+   * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
+   * stub, the strip it tears along, whose half is the bite out of each edge,
+   * and the thing drawn in its corner. `Next` is the one coming up, which is
+   * bigger, and `Tall` holds a title of two lines over its picture.
+   */
+  ticket: 88,
+  ticketNext: 148,
+  ticketNextTall: 176,
+  ticketStub: 76,
+  ticketStubNext: 96,
+  ticketTear: 16,
+  ticketTearNext: 20,
+  ticketPicture: 78,
+  ticketPictureNext: 98,
+  /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
    * the office, the pledge class, and the graduation year. The name takes
    * what's left. Alumni have the year, their city, company and email (#8922).
@@ -710,7 +744,7 @@ export const size = {
   cityColumn: 120,
   companyColumn: 160,
   emailColumn: 208,
-  /** The event type's colour down an event row's edge, and a month chip's. */
+  /** The event type's colour down a month chip's edge. */
   rail: 3,
   /** One day of web's Month (R2Month), at its shortest. */
   monthCell: 128,
@@ -837,6 +871,13 @@ export const container = {
    * each one four letters.
    */
   propertyFold: 300,
+  /** A ticket: a long name fits on one line from here. */
+  ticketWide: 560,
+  /**
+   * A list of days: each day's name stands beside its rows from here, and over
+   * them in a narrower pane, where a ticket needs the whole width.
+   */
+  dayBeside: 480,
 } as const;
 
 /**
@@ -993,6 +1034,9 @@ export const type = {
   displaySmall: { size: 24, lineHeight: 30, weight: "light", tracking: -0.015 },
   /** The lead row of a page (what is on now, what is next), and a dialog's title. */
   heading: { size: 22, lineHeight: 28, weight: "semibold", tracking: -0.01 },
+  /** The hour on a ticket's stub, and on the stub of the one coming up. */
+  hour: { size: 24, lineHeight: 26, weight: "bold", tracking: -0.045 },
+  hourLarge: { size: 36, lineHeight: 40, weight: "bold", tracking: -0.045 },
   /** A file's or a card's name, a figure. */
   title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },
   /** A row's title on the phone. */
@@ -1016,7 +1060,7 @@ export type TypeRoleName = keyof typeof type;
  * each part is, how far apart, what type the words are set in, what Send
  * is filled with, and which glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
- * the phone's `theme.ts` re-exports it, so the two composers can't size or
+ * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *
@@ -1206,7 +1250,7 @@ export function replyElbow(from: number, to: number) {
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. Only a layer above the page casts one, as the boards draw it: a
  * soft, dark, downward shadow, never a glow. The one exception is a
- * lit room's light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
+ * lit window's light (`roomGlow`, #6559), which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1230,11 +1274,10 @@ export const shadow = {
   /** A card waiting in the composer's box, lifted off it (#8187). */
   cardWaiting: { y: 14, blur: 34, color: "rgba(0, 0, 0, 0.55)" },
   /**
-   * Not a shadow but light: the glow a lit room and the house's door throw
-   * round them (#6559). The only two that sit on the page itself.
+   * Not a shadow but light: the glow a lit window throws round it (#6559).
+   * The only one that sits on the page itself.
    */
   roomGlow: { y: 0, blur: 16, color: "rgba(255, 196, 120, 0.16)" },
-  doorGlow: { y: 0, blur: 22, color: "rgba(255, 200, 130, 0.14)" },
 } as const satisfies Record<string, Shadow>;
 
 export type ShadowToken = keyof typeof shadow;
@@ -1270,6 +1313,20 @@ export type LiftLevel = keyof typeof lift;
 export const liftShine = "rgba(255, 255, 255, 0.09)";
 
 /** Stacking order, bottom to top. */
+/**
+ * The dark that goes with the words over the house, on the screens before the
+ * app, while they move. The picture has one of its own, which comes after them.
+ * `over` is how far up over the words it starts, and `into` how far down in them
+ * it is all there, in points; `line` and `words` are how much of the picture it
+ * takes at the words' own line, and under them.
+ */
+export const startShade = {
+  over: 26,
+  into: 10,
+  line: 0.72,
+  words: 0.86,
+} as const;
+
 export const layer = {
   /** Behind everything in the window: the wash. */
   wash: -1,
@@ -1283,6 +1340,8 @@ export const layer = {
   scrim: 50,
   dialog: 60,
   toast: 70,
+  /** The house you just walked through, over the app while that opens. */
+  house: 80,
 } as const;
 
 export type LayerToken = keyof typeof layer;
@@ -1290,6 +1349,12 @@ export type LayerToken = keyof typeof layer;
 export const opacity = {
   /** Where a layer that fades in starts from. */
   hidden: 0,
+  /**
+   * The field over an emailed code's boxes: too faint to see, and still there
+   * to iOS, which takes no press or paste for anything under 0.01 (0.01 itself
+   * is rounded under it).
+   */
+  unseen: 0.02,
   /**
    * Drawn in full: what a control hidden at rest comes back to under the
    * pointer or on focus (a sortable row's "...", #7283).
@@ -1302,6 +1367,8 @@ export const opacity = {
    * (#6680).
    */
   away: 0.55,
+  /** The thing drawn on a card whose time has passed. */
+  over: 0.7,
   /**
    * A link or a symbol under a finger: the phone's answer to a press where
    * there is no fill to change.
@@ -1363,6 +1430,20 @@ export const curve = {
 export type CurveToken = keyof typeof curve;
 
 /**
+ * How the missing piece of an empty place's picture arrives (`EmptyPlace`,
+ * #9088): over the signature beat on the `pop` curve. Each picture does it
+ * once while the app is open, then it is a still picture.
+ */
+export const emptyPiece = {
+  /** How far above its place it starts, in px on web, points on the phone. */
+  rise: space[6],
+  /** How much of its size it starts at. */
+  from: 0.7,
+  /** How long after the screen opens it starts, in ms. */
+  wait: 250,
+} as const;
+
+/**
  * Waits that are not motion: how long something stays, or how long the app
  * holds off before it acts. In ms, one value for both apps (#6685).
  */
@@ -1384,6 +1465,10 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a search may take before the page says it isn't working. */
+  searchSlow: 6000,
+  /** The web: how long Frapp may take to open before its frame says so. */
+  startSlow: 10_000,
   /**
    * The phone: how long a photo pick still holds its place in the message
    * box, and Send with it, once its screen has gone (#8182).
@@ -1397,22 +1482,92 @@ export const timing = {
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
   /**
-   * Joining (#6560): how long your room shows lit, with its ring, before the
-   * flow goes on to Your room; under reduced motion the still frame holds
-   * as long.
-   */
-  arrivedBeat: 1800,
-  /**
-   * Joining (#6560): the short beat the front door waits before it opens by
-   * itself. Go inside skips it.
-   */
-  frontDoorBeat: 1600,
-  /**
    * Joining on the phone (#6560): how long Notifications waits for the
    * phone to say whether it can ask, before it asks anyway, so a slow read
-   * never strands a joiner on a blank step (today's welcome waits as long).
+   * never strands a joiner on a blank step.
    */
   pushAskWait: 4000,
+  /**
+   * The phone: how long the launch logo waits for the house to be drawn. After
+   * it a still picture stands in, so signing in never waits on a slow phone.
+   */
+  houseLaunchWait: 1500,
+  /**
+   * The screens before the app. How long a step that has just come up takes no
+   * tap: the second half of a double tap was meant for the step before it.
+   */
+  stepTakesTaps: 350,
+  /** Signed in: the longest the door waits to hear whether there is an app to open. */
+  chapterKnown: 2000,
+  /**
+   * The web: how far into going through the door its light is on you. The app
+   * opens behind it then, since drawing the app holds the house still a moment.
+   */
+  doorLit: 480,
+  /**
+   * The web: the longest someone just hung on the wall waits for what came of
+   * it to be told. It is how long their frame and the bunting take to settle.
+   */
+  joinTold: 1000,
+  /**
+   * The web: how long the app has to have had nothing loading before the house
+   * over it lifts.
+   */
+  houseLifts: 120,
+  /** The longest the house stays for the app, however long the app takes. */
+  houseStays: 4000,
+  /**
+   * The web: the longest a room waits for the street to be drawn, when Apple or
+   * Google has just sent someone back to be walked in from there.
+   */
+  streetDrawn: 2500,
+  /** The web: how long after leaving for Apple or Google a return is walked in. */
+  providerReturns: 600_000,
+  /**
+   * Starting a chapter: how long its name is up on the wall before its
+   * school's pennant and its plaque follow, and its color is asked.
+   */
+  chapterHangs: 520,
+  /**
+   * Starting a chapter: how far apart what it now has is ticked off, so three
+   * answers landing at once still read as three things.
+   */
+  setUpBeat: 430,
+  /**
+   * The most a founder waits for a read once the chapter exists: nothing after
+   * it needs the read, and the way back is held.
+   */
+  setUpLongest: 8000,
+  /** How long "Copied" is read before the app opens. */
+  copiedThenIn: 900,
+  /**
+   * The phone: how long the last step's field stays, out of sight, after a
+   * step with nothing to type in has asked it to let go of the keyboard.
+   */
+  fieldRelay: 400,
+  /**
+   * The phone: the longest the house waits for the keyboard a step opens, to
+   * move once and not twice. A phone with keys of its own never opens one.
+   */
+  keyboardComes: 1000,
+  /**
+   * The phone: how long the keyboard takes to come to rest, before what it
+   * moved is measured.
+   */
+  keyboardRests: 450,
+  /**
+   * The screens before the app: how long the dark that goes with the words
+   * (`startShade`) stays once they are still. The house comes after them, later
+   * on a slow phone, and until it is there they would be read on it.
+   */
+  startShadeHolds: 600,
+  /**
+   * The longest the app waits for the house's door to open onto it, for a
+   * member signing back in. The walk takes under a second: this is for a phone
+   * slow to start drawing it, where half that long cut it off before its first
+   * picture and the app came over a shut door.
+   */
+  doorOpens: 3000,
   /** One turn of the small ring on a row whose file is going up (#7974). */
   spin: 900,
   /**
@@ -1590,6 +1745,7 @@ export const tokens = {
   float,
   scrollbar,
   typingDots,
+  emptyPiece,
 } as const;
 
 export type Tokens = typeof tokens;

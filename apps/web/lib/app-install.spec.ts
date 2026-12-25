@@ -1,57 +1,41 @@
-import { describe, expect, it } from "vitest";
-import {
-  PRODUCTION_NATIVE_APP,
-  STAGING_NATIVE_APP,
-  STORE_LISTING_URLS,
-} from "@repo/validation";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { STORE_LISTING_URLS } from "@repo/validation";
 import { appInstallUrl } from "./app-install";
 
-const none = { ios: undefined, android: undefined };
+afterEach(() => vi.unstubAllEnvs());
 
 describe("appInstallUrl", () => {
   it("uses the environment's link for the platform when one is set", () => {
-    const configured = {
-      ios: " https://testflight.apple.com/join/AbCd1234 ",
-      android: "https://play.google.com/apps/internaltest/4701234567890",
-    };
-    expect(appInstallUrl("ios", STAGING_NATIVE_APP, configured)).toBe(
+    vi.stubEnv(
+      "NEXT_PUBLIC_IOS_INSTALL_URL",
+      " https://testflight.apple.com/join/AbCd1234 ",
+    );
+    vi.stubEnv(
+      "NEXT_PUBLIC_ANDROID_INSTALL_URL",
+      "https://play.google.com/apps/internaltest/4701234567890",
+    );
+    expect(appInstallUrl("ios")).toBe(
       "https://testflight.apple.com/join/AbCd1234",
     );
-    expect(appInstallUrl("android", STAGING_NATIVE_APP, configured)).toBe(
+    expect(appInstallUrl("android")).toBe(
       "https://play.google.com/apps/internaltest/4701234567890",
     );
   });
 
-  it("falls back to each app's own link: the store listings, and none for Frapp Staging", () => {
-    expect(appInstallUrl("ios", PRODUCTION_NATIVE_APP, none)).toBe(
-      STORE_LISTING_URLS.ios,
-    );
-    expect(appInstallUrl("android", PRODUCTION_NATIVE_APP, none)).toBe(
-      STORE_LISTING_URLS.android,
-    );
-    // Frapp Staging's links are staging settings, never code (2026-12-07).
-    // Unset: no button, never the store app's listing.
-    expect(appInstallUrl("ios", STAGING_NATIVE_APP, none)).toBeNull();
-    expect(appInstallUrl("android", STAGING_NATIVE_APP, none)).toBeNull();
+  it.each([
+    "",
+    "testflight.apple.com/join/x",
+    "http://x.test/a",
+    // The API's boot check refuses it too (`isHttpsUrl`).
+    "https:testflight.apple.com/join/x",
+  ])("falls back to the store listing on %j", (value) => {
+    vi.stubEnv("NEXT_PUBLIC_IOS_INSTALL_URL", value);
+    vi.stubEnv("NEXT_PUBLIC_ANDROID_INSTALL_URL", value);
+    expect(appInstallUrl("ios")).toBe(STORE_LISTING_URLS.ios);
+    expect(appInstallUrl("android")).toBe(STORE_LISTING_URLS.android);
   });
 
-  it("ignores a value that isn't an https URL, and uses the app's own link", () => {
-    for (const ios of [
-      "",
-      "testflight.apple.com/join/x",
-      "http://x.test/a",
-      // The API's boot check refuses it too (`isHttpsUrl`).
-      "https:testflight.apple.com/join/x",
-    ]) {
-      expect(
-        appInstallUrl("ios", PRODUCTION_NATIVE_APP, {
-          ios,
-          android: undefined,
-        }),
-      ).toBe(STORE_LISTING_URLS.ios);
-      expect(
-        appInstallUrl("ios", STAGING_NATIVE_APP, { ios, android: undefined }),
-      ).toBeNull();
-    }
+  it("offers nothing off a phone", () => {
+    expect(appInstallUrl(null)).toBeNull();
   });
 });

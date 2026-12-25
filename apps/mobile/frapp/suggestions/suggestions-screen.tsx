@@ -1,6 +1,4 @@
 import { useCallback, useState } from "react";
-import { useIsFocused } from "expo-router";
-import { suggestionsEmptyLine } from "@repo/hooks/suggestions-board";
 import {
   useSuggestionBoard,
   useSuggestionUpvote,
@@ -9,17 +7,17 @@ import {
   SUGGESTION_WORDS as WORDS,
   type SuggestionView,
 } from "@repo/validation";
-import { useBackToClose } from "@/lib/back-to-close";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { editSuggestionPath, suggestionScreenPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ActionBar } from "../ui/action-bar";
+import { useAndroidBack } from "../ui/android-back";
 import { IconButton } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
@@ -37,7 +35,6 @@ const TELL_UPVOTE = tellAs("suggestions: upvote");
  */
 export function SuggestionsScreen() {
   const nav = useShellNav();
-  const focused = useIsFocused();
   const [chosen, setChosen] = useState<SuggestionView | null>(null);
   /** What is typed in the search, or null while it is shut. */
   const [typed, setTyped] = useState<string | null>(null);
@@ -60,7 +57,7 @@ export function SuggestionsScreen() {
   };
   const shutSearch = useCallback(() => setTyped(null), []);
   // Android's back shuts the search first, as the header's arrow does.
-  useBackToClose(focused && typed !== null, shutSearch);
+  useAndroidBack(typed !== null ? shutSearch : undefined);
   const menus = useSuggestionMenus({
     team: board.team,
     onEdit: (id) => nav(editSuggestionPath(id)),
@@ -83,13 +80,16 @@ export function SuggestionsScreen() {
         keep={`suggestions:${view}`}
         onScroll={loadMore}
         bar={
-          <ActionBar
-            main={{
-              label: WORDS.add,
-              symbol: "plus",
-              onPress: () => setAdding(true),
-            }}
-          />
+          // The empty place's own button makes the first one.
+          bare ? undefined : (
+            <ActionBar
+              main={{
+                label: WORDS.add,
+                symbol: "plus",
+                onPress: () => setAdding(true),
+              }}
+            />
+          )
         }
         header={
           <Header
@@ -152,17 +152,13 @@ export function SuggestionsScreen() {
             onRetry={() => void read.refetch()}
           />
         ) : items.length === 0 ? (
-          <EmptyLine
-            line={suggestionsEmptyLine(view, query)}
-            action={
-              total === 0 ? (
-                <LinkButton
-                  label={WORDS.first}
-                  onPress={() => setAdding(true)}
-                />
-              ) : undefined
-            }
-          />
+          query ? (
+            <NothingFound query={query} onClear={shutSearch} />
+          ) : view === "unanswered" && !bare ? (
+            <EmptyLine line={WORDS.noneUnanswered} />
+          ) : (
+            <EmptyPlace place="suggestions" onAdd={() => setAdding(true)} />
+          )
         ) : (
           <>
             <Group>

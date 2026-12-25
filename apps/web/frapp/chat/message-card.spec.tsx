@@ -216,6 +216,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     openThread: null,
     retry: vi.fn(),
     discard: vi.fn(),
+    replay: null,
     jumpTo: vi.fn(),
     act,
     memberCount: 47,
@@ -347,15 +348,14 @@ describe("the event card", () => {
     ];
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
     const row = screen.getByRole("listitem");
-    expect(row.querySelector(".fr\\:bg-event-coral")).not.toBeNull();
-    expect(row.querySelector(".fr\\:bg-line-strong")).toBeNull();
+    expect(row.querySelector("[class*='stripe-coral']")).not.toBeNull();
+    expect(row.querySelector("[class*='stripe-plain']")).toBeNull();
     cleanup();
 
     data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
     const plain = screen.getByRole("listitem");
-    expect(plain.querySelector(".fr\\:bg-line-strong")).not.toBeNull();
-    expect(plain.querySelector("[class*='fr:bg-event-']")).toBeNull();
+    expect(plain.querySelector("[class*='stripe-plain']")).not.toBeNull();
   });
 });
 
@@ -952,15 +952,14 @@ describe("the minutes card (#7285)", () => {
     data.eventTypes = [{ id: "type-1", name: "Chapter", color_key: "amber" }];
     draw(message({ kind: "minutes", payload: MINUTES_PAYLOAD }));
     const row = screen.getByRole("listitem");
-    expect(row.querySelector(".fr\\:bg-event-amber")).not.toBeNull();
+    expect(row.querySelector("[class*='stripe-amber']")).not.toBeNull();
     cleanup();
 
     // A member the event doesn't invite can't read it: plain.
     data.event = { data: undefined, error: { status: 404 } };
     draw(message({ kind: "minutes", payload: MINUTES_PAYLOAD }));
     const plain = screen.getByRole("listitem");
-    expect(plain.querySelector(".fr\\:bg-line-strong")).not.toBeNull();
-    expect(plain.querySelector("[class*='fr:bg-event-']")).toBeNull();
+    expect(plain.querySelector("[class*='stripe-plain']")).not.toBeNull();
   });
 });
 

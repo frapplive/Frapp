@@ -1,8 +1,10 @@
 import { addIsoDays } from '@repo/formatting';
 import {
+  billingPlanOf,
   isChatOnly,
   worksUntil,
   type BillingInterval,
+  type BillingPlan,
   type NeedsYouBillingKind,
 } from '@repo/validation';
 import type { Chapter } from '../entities/chapter.entity';
@@ -35,9 +37,12 @@ export interface BillingReminder {
   whole_exec: boolean;
   /** Nothing about the same thing comes after it. */
   last: boolean;
+  plan: BillingPlan;
   interval: BillingInterval;
   /** The charge it is about is the half price one. */
   half_off: boolean;
+  /** The day of the next charge, `YYYY-MM-DD`, where that isn't `on`. */
+  charge_on: string | null;
 }
 
 /** Before finals, while the officers who add the card are still around. */
@@ -70,14 +75,18 @@ export function billingReminder(
   if (plan.kind === 'come_back' && !postalAddress) return null;
   const due = plan.steps.filter((step) => step.day <= today).at(-1);
   if (!due) return null;
+  const chargeOn = billingDay(chapter.current_period_end);
   return {
     kind: plan.kind,
     on: plan.on,
     due_on: due.day,
     whole_exec: due.exec,
     last: due === plan.steps.at(-1),
+    plan: billingPlanOf(chapter),
     interval: chapter.billing_interval ?? 'month',
     half_off: chapter.half_off_next ?? false,
+    charge_on:
+      plan.kind === 'summer_ending' && chargeOn !== plan.on ? chargeOn : null,
   };
 }
 

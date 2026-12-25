@@ -46,6 +46,7 @@ import {
   chatRealtime,
   createBackfillFetcher,
 } from "@repo/chat-core/realtime-manager";
+import { record } from "@repo/observability/identified-posthog";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useIsApiAuthenticated } from "@/lib/use-is-api-authenticated";
 import { getSupabaseClient } from "@/lib/supabase";
@@ -216,11 +217,8 @@ export interface ChatRuntime {
 
 /**
  * The runtime without its outbox flush: the same `ctx`, `viewerId`, outbox
- * and drafts, for a screen that only dispatches row writes while the channel
- * screen under it owns the flush (the open thread, #4297). The flush effect in
- * {@link useChatRuntime} runs once per caller, and `flushOutbox` has no
- * in-flight guard, so a second flushing caller POSTs every queued message
- * twice on each reconnect.
+ * and drafts, for a screen that only writes (the open thread, #4297) while the
+ * channel screen under it asks for the flushes.
  */
 export function useChatActionContext(): ChatRuntime {
   const queryClient = useQueryClient();
@@ -282,6 +280,7 @@ export function useChatActionContext(): ChatRuntime {
       outbox,
       net: chatNetworkState,
       track,
+      onHeld: () => record("message-held", {}),
     };
   }, [queryClient, apiClient, supabase, viewerId, outbox, track]);
 

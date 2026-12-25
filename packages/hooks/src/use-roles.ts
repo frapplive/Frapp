@@ -25,7 +25,7 @@ export type CreateRoleBody = components["schemas"]["CreateRoleDto"];
 export type UpdateRoleBody = components["schemas"]["UpdateRoleDto"];
 
 /** The key `useRoles` reads. */
-export function rolesQueryKey(chapterId: string | null) {
+function rolesQueryKey(chapterId: string | null) {
   return ["roles", chapterId] as const;
 }
 

@@ -2,8 +2,8 @@ import { STATUS_LABELS } from "@repo/validation";
 
 /**
  * The rules a chat hours card applies, shared by web's
- * (`apps/web/components/chat/renderers/hours-card.tsx`) and mobile's
- * (`apps/mobile/components/chat/hours-card.tsx`), as `./task-card` is for the
+ * (`apps/web/frapp/chat/hours-card.tsx`) and mobile's
+ * (`apps/mobile/frapp/chat/hours-card.tsx`), as `./task-card` is for the
  * task card. Pure, so both renderers' specs can drive them.
  *
  * The card's message is a creation-time snapshot whose status is `PENDING`

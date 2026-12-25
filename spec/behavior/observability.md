@@ -8,9 +8,8 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - Exceptions are counted only in Sentry, and presses, route views and replay live only in PostHog. A named event goes to PostHog and is a row of our own ([§ Records](#records)). PostHog exception capture and Sentry Replay both stay off, because running both would count every error and every session twice.
 - A provider's dashboard setting counts as behaviour. One that disagrees with this page is a bug to fix, not a reason to rewrite the page.
 - Feature flags and analytics never decide what someone may do. Guards and permissions do.
-- Staging and production share one PostHog project, because the free plan allows one (Paul, 2026-12-02). Filter every insight by `environment`. The two environments hash with different salts, so the same person has a different id in each.
+- One PostHog project holds everything, because the free plan allows one (Paul, 2026-12-02). Filter every insight by `environment`: events up to the end of 2026 include staging's, which hashed with its own salt, so a person has a different id there.
 - PostHog's `reset()` clears `environment`, so a client registers it again after every reset.
-- Staging web keeps its own PostHog persistence name, because both sites share a project token and a `.frapp.live` cookie.
 - The analytics salt and a PostHog personal API key never go in a client bundle, because the salt would turn pseudonyms back into ids. A `phc_` project token may ship, because it can only write.
 - Named product events go through the API, which keys them and checks the chapter's opt-out. The client SDKs send only presses, route views, UI events, app lifecycle events and the `sentry-error-correlated` marker.
 - The landing site stays anonymous. It never asks for an identity, joins a chapter group or links a visitor to an account, and it reports errors to its own Sentry project.
@@ -41,7 +40,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ### What an event the API sends carries
 - `app` and the app version are labels, not authority, because any caller can set those headers. The desktop app reads as `web`.
-- A client payload that sets `app` or a `$` key is refused even where analytics isn't configured, so local runs fail the way staging does.
+- A client payload that sets `app` or a `$` key is refused even where analytics isn't configured, so local runs fail the way production does.
 - Activation events are keyed by the chapter and carry no person's id. Feature events are keyed by the member and carry the chapter as a group.
 
 ## Privacy and replay
@@ -62,16 +61,35 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Records
 - The API writes one row for each request that writes, for each read that failed, was refused, took over a second, was hung up on or had something to add, for each run of a scheduled job, for each try of an AI run, and for each named event. A row is a line in Google's log, in the shape of `Row` in `@repo/observability`.
-- Preflights, paths no route matched, health checks and `POST /v1/analytics/events`, whose events are rows of their own, leave none. Neither does the waitlist, because the Privacy Policy says it never goes to our analytics.
-- A row never holds anything typed, message, document or photo content, a name, an email, an address or a record's id. People and chapters are the codes PostHog and Sentry get.
+- Web and the phone write rows too, and send them to `POST /v1/rows`. No screen does anything for these:
+  - One for each call the app makes to the API, by the same rule as the API's own row of it and with the same request id. Reads the API answers in one batch count as one call.
+  - One for each screen: which, from where, and how long until its content. The first after a start says `cold`: on web it is timed from when the page started, on the phone from when the app's own code began to run, so what Android and iOS do before that isn't in it. One that a notification brought to the front says `back`. The screen a notification opens is timed from the press on it, whatever else was touched before or meanwhile. A page the app goes on from by itself, before it has shown anything, leaves none. A mark a page takes off its own address once it has acted on it, such as the message a link goes to, opens no screen as it goes (`ONE_SHOT_ADDRESS_PARAMS`, and `ONE_SHOT_PARAMS` on the phone). Sign-in, the Terms and the other pages before the app are screens too. The time leaves out what nobody could see: what covered the phone's app, such as Control Center, and a screen that came up while the app was still behind another. What an emailed code opens is timed from its last digit, and what the keyboard's own button sends from that button.
+  - One for each sheet opened, each sheet closed, each toast, copy, error card and file that went up or failed to, and on the phone each photo pick.
+- One for each notification pressed (`notification-opened`): its category, how the app was, the screen that opened, and how long until its content. Another screen than `NOTIFICATION_PROMISES` says, or none within 10 seconds, is `failed` with `wrong-screen`. One the app can't show and says why, such as a message that is gone or an excuse that is answered, is `refused`. One met by a page before the app is `abandoned`. A row of the phone's list pressed while another's screen is on its way opens nothing, stays unread and leaves none. A call that marks one read names nobody, or it would say who pressed one about a quiet feature.
+- An open conversation leaves a `check` row when it finds itself wrong: my message isn't in view a second after I sent it, messages are out of order, there twice or empty, or a stand-in name is drawn over a message, in a reply's quote or in the typing row for somebody the app can name: it holds their name, or they wrote after it last read the roster. It looks again a second later before it says so, and says neither whose name nor which message or conversation. Threads and Ask don't check yet.
+- The checks miss a newest message under Android's keyboard, or under the composer as the chat opens, a photo that is drawn as nothing, a name that was saved after the roster was read, and a stand-in name anywhere else: in an `@` chip, on a card, in an audit line, or beside the faces of who reacted or answered in a thread.
+- A call, an upload or a screen still going after 10 seconds, 3 for a chat message, or as the app leaves the front (a read, once it has gone on for a second), leaves a `waiting` row. A later row with the same request id says how it ended. With none, it never finished there. `away` says the app was in the background meanwhile, and `offline` that it had no connection. A file that failed (`upload-failed`) says them too, also when it never got its link, and a notification says `offline` when the connection was gone at any time since the press. A call can fail a moment before the device tells of it, so for a second after a failure its row can still be put right, unless it was sent. A quiet row can't say either, so a quiet feature's call or notification that heard nothing meanwhile ends `abandoned`.
+- A chat message sent with no connection starts no call until it is back, so it leaves `message-held`. `outbox-confirmed` later says how long it waited.
+- A recording that the phone's own uploader sends leaves a row only when it fails: that goes on after Frapp has closed, so a missing ending would say nothing.
+- `visit` is one launch of the phone app or one load of the web app, for one account: signing in as someone else starts another. `seq` is a row's place in it.
+- `target` says whether a save was to the first, the second or a later thing written to in that visit, never which. Each chat message sent is a thing of its own. What is shared into a chat goes by its route's ids, because its message is a new one at each press.
+- Preflights, paths no route matched, health checks, `POST /v1/rows` itself and `POST /v1/analytics/events`, whose events are rows of their own, leave none. Neither does the waitlist, because the Privacy Policy says it never goes to our analytics.
+- A row never holds anything typed, message, document or photo content, a name, an email, an address or a record's id, save a chapter's public name on its nightly row. People and chapters are the codes PostHog and Sentry get.
 - A request turned away before the API knew who sent it (over the rate limit, not signed in) leaves a row that names nobody. When its body couldn't be read, the row names no route either.
 - A job that a deploy cut off leaves no row, so a missing run is a gap, not a failure row.
 - A job that threw or lost work it caught itself ends `failed`. One that recovered ends `ok`, and its code still says where. An AI run that will be tried again counts as recovered.
-- `record('name', { … })` adds what only a feature knows, in one line, from anywhere in the API. A fact is a number, yes or no, or a word from a closed set, because a list of refused names can't know which text a member wrote. The compiler refuses a plain `string`; `trustedWord` is for one our own code picks. The writer drops anything longer than one short word, but it can't tell a typed word from ours.
-- Whom a row may name is decided in one function, `allowedRow` in `rows.ts`:
-  - The quiet features (bid votes, reports and blocks, event excuses, and recruits, rush and interest forms): only the chapter, what happened, how it ended and the day. An exact time, a request id, the app or a fact would line the row up with the person's others. `quiet-features.ts` lists their routes and events, and what in a request's body makes it one of them on a route that does other things too, such as marking attendance. A new one nobody decided about fails its test.
-  - The team's own accounts (`TEAM_ACCOUNT_EMAILS`): everything, with the person's code.
-  - Everyone else: the chapter and the exact time, and nothing that leads to the person, until the Privacy Policy that says so is live (`MEMBERS_CARRY_A_PERSON`).
+- `record('name', { … })` adds what only a feature knows, in one line, from anywhere in the API or an app. A fact is a number, yes or no, or a word from a closed set, because a list of refused names can't know which text a member wrote. The compiler refuses a plain `string`; `trustedWord` is for one our own code picks. The writer drops anything longer than one short word, but it can't tell a typed word from ours.
+- Every night, `LakeStateService` writes a `forget` row with the code of each account deleted since records began on December 24, 2026, then a `state` row for each chapter with how it stands and one for each of its last nine weeks with how many people did what. A chapter with recording off has one row, with only that and whether it holds a free place.
+- A `forget` row says nothing else, and is written for anyone who deleted their account, not only the team: a deleted account has no email left to know the team by.
+- The night's last row says how many `state` rows it has, and is missing when one couldn't be written. A night that isn't whole is never counted. The job runs three times, and a later run only makes good what an earlier one didn't write.
+- Whom any other row may name is decided in one function, `allowedRow` in `rows.ts`:
+  - The quiet features (bid votes, reports and blocks, event excuses, and recruits, rush and interest forms): only the chapter, what happened, how it ended and the day the API heard of it. An exact time, a request id, the app or a fact would line the row up with the person's others, and so would the day it happened, when it came late. `quiet-features.ts` lists their routes, events, screens, sheets and toasts, and what in a request's body makes it one of them on a route that does other things too, such as marking attendance. A new route, body, event or screen nobody decided about fails its test. A new sheet or toast does when its words sound like one of these. The apps ask it too, so that such a row takes no number in the visit's order, because a gap would point at someone, and so that what is shown over one of its sheets, a picker or a toast, is as quiet. A call from a quiet screen is quiet on the API's side too: the app sends `quiet` where its visit goes.
+  - An app sends quiet rows by themselves, at a random time some minutes later, because Google's log says when each line came: beside the member's other rows they would say who. They never go as the member signs out, and are only wiped then.
+  - The team's own accounts (`TEAM_ACCOUNT_EMAILS`): everything, with the person's code and `team`.
+  - Everyone else: the chapter and the exact time, and nothing that leads to the person, until a deleted account's rows have been seen to leave the lake (`MEMBERS_CARRY_A_PERSON`, #8969).
+- The API believes little of a row an app sent: the person is the session's, the app is the request's, a chapter counts only when they are in it, and a clock that is over a minute off is put right. A row it can't read is dropped alone. A member with a client of their own making can still put short words in a row, and nothing tells those from ours.
+- An app sends 50 rows at a time, at most once a minute, and less often while the API is away.
+- Recording never fails or slows what a member does. Only signing out waits for it, a second at most.
 - A quiet event told by a request that isn't quiet leaves no row, because beside that request's own row it would say who.
 - When a quiet request is refused or fails, its `security_event` or error line and its report in Sentry and PostHog name the chapter and the route's template, never the person or the address.
 - Google's log stamps each line as it arrives. Whatever copies rows out of it keeps a quiet row's day and drops that time and the order.
@@ -129,10 +147,6 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 
 ## Metrics
 
-### The API's own speed record
-- It holds totals only, never a member, an IP address, a real path or a body.
-- A request's app version and hidden state are kept only when they pass their checks, because a caller could write anything there.
-
 ### Speed budget
 - Every change is held to these (Paul, 2026-11-11: "I need a higher standard for speed"). Measure on production over 7 days.
 
@@ -149,7 +163,7 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 #### Click to content
 - Every move between screens is timed until its content shows (Paul, 2026-12-10). A new screen uses the shared skeleton while it loads, because that is how the timer knows the content hasn't arrived.
 - CI counts a move's requests, not its time, because a runner's timing says nothing about a member's phone.
-- A chat opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
+- A chat or a thread opened from a notification is timed from the tap until the conversation has gone to its message (`ui.notification_open`), with how it ended: shown, unreachable, or left first.
 
 ### Push delivery
 - An accepted push is not a delivered one. Only the receipt says whether Apple or Google took it.
@@ -213,11 +227,10 @@ Opt-out and account deletion are in [`data-retention.md`](data-retention.md#anal
 - The events name no chapter, so the API applies the opt-out across every chapter the person is in ([`data-retention.md`](data-retention.md#analytics-events-pseudonymous)). They don't go through the apps' `track`, because it sends nothing until a chapter allows it and these people have none.
 - They are keyed by the person, as `chapter-onboarded` is, so that event ends the funnel. Starting a council has no such event, so that branch ends at `start-open-council` with `outcome` `finished`.
 - A step is named by what the person is doing, never by its screen, because a rebuilt screen would otherwise start its history over.
-- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there.
+- Each step is one event with what happened in `outcome`, so a funnel over the names alone reads as who got to each step. Leave `start-describe-chapter` out of one, because someone who picks a listed chapter never gets there, and `start-join-council`, because only a chapter that a council invited does.
 - It carries values from closed sets only. Never a chapter, a school, an address or a search, nor the length of one.
 - A pasted link that isn't an invite counts as a failure (`wrong_link`) of the screen it was pasted on, though nothing was asked of the server, because the person is just as stuck.
 - An event taken while offline is lost, so `offline` is counted too low.
-- The phone opens the web app to start a council, so those steps carry `app` `web` whichever app the person came from.
 
 ## Feature Events
 - Each main thing a member can do in a module is recorded by the API once it has succeeded.
@@ -357,7 +370,7 @@ Properties are listed without `feature`, which every event carries. "Counts requ
 | `member-onboarding-completed` | A member finishes onboarding. Counts requests that set it, not first completions                                                                                                                                    | —                                               |
 | `profile-photo-updated`       | A member confirms a new profile photo upload (`POST /users/me/avatar`). Removing a photo records nothing, since that route has no chapter                                                                           | —                                               |
 | `role-updated`              | An officer saves a role. `section` is the field the save changed (`permissions`, `included_in_tasks`, and so on), or `multiple`; never a name or a permission. Each `included_in_*` is what that switch was set to, when the save sent it. An empty save records nothing | `section`, `included_in_events`, `included_in_tasks`, `included_in_study_hours`, `included_in_points` |
-| `chapter-onboarded`           | The onboarding wizard creates a chapter (feature `chapter-settings`). `archetype` is the stored archetype key; `sign_in_method` is how the founder signed in                                                        | `archetype`, `from_directory`, `sign_in_method` |
+| `chapter-onboarded`           | The onboarding wizard creates a chapter (feature `chapter-settings`). `archetype` is the stored archetype key; `from_link` is whether another chapter's link brought it in; `sign_in_method` is how the founder signed in                                                        | `archetype`, `from_directory`, `from_link`, `sign_in_method` |
 | `semester-rolled-over`        | An officer rolls the chapter into a new semester (`chapter-settings`)                                                                                                                                               | `promote_new_members`                           |
 | `chapter-config-updated`      | An officer saves a chapter setting (`chapter-settings`). `section` is the field the save changed (`enabled_modules`, `branding`, `dues`, and so on), or `multiple`; never the values. An empty save records nothing | `section`                                       |
 | `checkout-started`            | Stripe issues a checkout session (`billing`). `interval` is `month` or `year`                                                                                                                                       | `interval`                                      |

@@ -10,7 +10,8 @@ CREATE TEMP FUNCTION made_up(id STRING, said_at TIMESTAMP, kind STRING, name STR
   TO_JSON_STRING(STRUCT(
     'row-' || id AS id, said_at AS `at`, kind, name, 'ok' AS outcome, 'full' AS code, ms, person, 'chapter-1' AS chapter,
     'web' AS app, 'ios' AS platform, '1.2.3' AS version, 'commit-1' AS api_commit,
-    'request-1' AS request_id, 'sentry-1' AS sentry_id, '{"saved":{"tries":2}}' AS facts
+    'request-1' AS request_id, 'sentry-1' AS sentry_id, '{"saved":{"tries":2}}' AS facts,
+    'visit-1' AS visit, 3 AS seq, 1 AS target, 'tasks/[id]' AS screen, 'update-1' AS update_id, TRUE AS team
   ))
 );
 
@@ -28,7 +29,7 @@ CREATE TABLE lake_check.raw_run_googleapis_com_stdout (
 
 -- The last run that worked was eleven days ago.
 INSERT INTO lake_check.raw_run_googleapis_com_stdout (timestamp, insertId, jsonPayload)
-SELECT arrived, 'line-0', STRUCT('[' || made_up('first', arrived, 'request', 'POST /v1/things', 'person-a', 120) || ']')
+SELECT arrived, 'line-0', STRUCT('[' || made_up('first', arrived, 'state', 'POST /v1/things', 'person-a', 120) || ']')
 FROM UNNEST([TIMESTAMP_SUB(now, INTERVAL 11 DAY)]) AS arrived;
 CALL lake_check.sql_hourly();
 
@@ -43,7 +44,7 @@ FROM UNNEST([
   ('line-2', 60, 'save', 61, 'request', 'person-a'),    -- Google can deliver a line twice
   ('line-3', 59, 'unknown', 2880, 'new-kind', 'person-a'), -- a kind the lake does not know, two days late
   ('line-12', 59, 'proof', 59, 'proof', 'person-a'),    -- a test line, which is no record
-  ('line-4', 58, 'late', 1440, 'fact', 'person-b'),     -- a phone that was offline for a day
+  ('line-4', 58, 'late', 1440, 'check', 'person-b'),    -- a phone that was offline for a day
   ('line-5', 57, 'ahead', -60, 'fact', 'person-b'),     -- a phone with its clock an hour ahead
   ('line-6', 56, 'behind', 525600, 'fact', 'person-b')  -- and one a year behind
 ]);
@@ -71,7 +72,7 @@ ASSERT (
 ASSERT (
   SELECT made_up('save', TIMESTAMP_SUB(now, INTERVAL 61 MINUTE), 'request', 'POST /v1/things', 'person-a', 120) = TO_JSON_STRING(STRUCT(
     id, happened_at AS `at`, kind, name, outcome, code, ms, person, chapter,
-    app, platform, version, api_commit, request_id, sentry_id, facts
+    app, platform, version, api_commit, request_id, sentry_id, facts, visit, seq, target, screen, update_id, team
   ))
   FROM lake_check.lake_events WHERE id = 'row-save'
 ) AS 'a row keeps everything it said';

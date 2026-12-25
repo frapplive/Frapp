@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { LOADING_WORDS } from "@repo/validation";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -34,10 +34,10 @@ export function LoadingScreen({
     <Screen
       refreshable
       headerFloats={headerFloats}
+      // With no name yet its place is kept, so the rows start where the
+      // screen's own will, and not behind the clock.
       header={
-        title || back ? (
-          <Header title={title} lead={back ? "back" : "none"} views={views} />
-        ) : undefined
+        <Header title={title} lead={back ? "back" : "none"} views={views} />
       }
     >
       {children ?? <RowsBars title={title} />}

@@ -16,10 +16,8 @@
  * browser, and only a link carrying the same value is accepted
  * (`createAuthLinkGate`).
  *
- * The scheme is the build's own (`variant.ts`): `frapp-desktop` for Frapp and
- * `frapp-desktop-staging` for Frapp Staging, and neither is the phone's
- * `frapp`, so no two apps claim each other's links. The web app builds the
- * same link, choosing the scheme by which environment it is, in
+ * The scheme (`identity.ts`) is not the phone's `frapp`, so neither app claims
+ * the other's links. The web app builds the same link in
  * `apps/web/lib/desktop/bridge.ts`; a spec on each side pins its shape.
  */
 

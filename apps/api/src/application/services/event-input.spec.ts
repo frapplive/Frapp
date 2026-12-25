@@ -9,7 +9,7 @@ import { InvalidInputError } from '#domain/errors/domain-error';
 
 /**
  * Who's coming by tier (Paul, 2026-11-22; `spec/behavior/events.md`
- * § Attendance by role, Tiers): what the API writes for a list that names a
+ * § Event Creation, Tiers): what the API writes for a list that names a
  * tier, which the database then expands.
  */
 const TIER = '11111111-2222-3333-4444-555555555555';

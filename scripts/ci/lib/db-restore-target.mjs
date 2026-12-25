@@ -3,12 +3,11 @@
 // `--force` is the non-local switch: without it, the script refuses anything
 // that is not 127.0.0.1 / localhost / host.docker.internal. That is not enough
 // once a hosted restore is a real rehearsal (#1861). `--force` is equally true
-// of staging and of production, and the difference between those two is one
-// mistyped connection string.
+// of a scratch project and of production, and the difference between those two is
+// one mistyped connection string.
 //
 // Storage restore of prefix `storage-production` is refused unless
-// `STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE=true` (rehearsal has its own
-// `STORAGE_BACKUP_ALLOW_PRODUCTION_REHEARSAL`). This module is the database
+// `STORAGE_BACKUP_ALLOW_PRODUCTION_RESTORE=true`. This module is the database
 // equivalent: a URL that names the production project in
 // `.github/environments.json` is refused unless `DB_RESTORE_ALLOW_PRODUCTION=true`.
 // `--force` still required for the hosted hop; this flag is the second hop.
@@ -24,7 +23,7 @@ import { getEnvironment } from "./environments.mjs";
 import { isInvokedDirectly } from "./invoked-directly.mjs";
 
 /**
- * Strip password material so a staging URL whose password happens to contain
+ * Strip password material so another project's URL whose password happens to contain
  * the production project ref is not mistaken for a production target.
  *
  * Covers the URI userinfo (`postgres://user:pass@host/db`), query
@@ -110,7 +109,7 @@ export function assertDbRestoreTarget({
     throw new Error(
       `Error: refusing to restore into production (${production.supabaseProjectName}, ` +
         `${production.supabaseProjectRef}) without DB_RESTORE_ALLOW_PRODUCTION=true.\n\n` +
-        `--force is not enough: that flag is for any non-local host, including staging. ` +
+        `--force is not enough: that flag is for any non-local host. ` +
         `Restoring production replaces the live database. Re-run with ` +
         `DB_RESTORE_ALLOW_PRODUCTION=true once that is the incident you mean.`,
     );

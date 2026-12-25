@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { movedToProduction } from '#domain/utils/deployment-environment';
+import { trustedWord } from '@repo/observability';
 import Expo, {
   ExpoPushMessage,
   ExpoPushReceipt,
@@ -15,7 +15,7 @@ import type {
   PushTarget,
   SendToUserResult,
 } from '#domain/adapters/notification.interface';
-import { record, trustedWord } from '../observability/rows';
+import { record } from '../observability/rows';
 import { reportCaughtFailure } from '../observability/report-caught-failure';
 import { toReportableError } from '../observability/reportable-error';
 
@@ -297,11 +297,6 @@ export class ExpoPushProvider implements INotificationProvider {
     entries: readonly PushBatchEntry[],
   ): Promise<SendToUserResult> {
     if (entries.length === 0) return { invalidTokens: [], accepted: [] };
-    // A staging whose chapter moved to production sends nothing: its members
-    // now get their pushes from the real app, and a second copy from the old
-    // one would read as a duplicate (`movedToProduction`). Nothing was
-    // accepted, so nothing is stored as delivered.
-    if (movedToProduction()) return { invalidTokens: [], accepted: [] };
 
     const tallies = new Map<
       string,

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { holdFoundingChoice } from "@repo/hooks/founding";
 import { AnalyticsProvider } from "@/lib/providers/analytics-provider";
 import { FrappProvider } from "@/lib/providers/frapp-client-provider";
 import { NetworkProvider } from "@/lib/providers/network-provider";
@@ -8,6 +9,8 @@ import { ObservabilityIdentityProvider } from "@/lib/providers/observability-ide
 import { QueryProvider } from "@/lib/providers/query-provider";
 import { FacePaint } from "../face-paint";
 import { ShapeStyle } from "../shape";
+import { placeInThisTab } from "../start/find/kept-place";
+import { useStarted } from "./use-started";
 
 /**
  * The new Frapp's own root (#6447): everything a page under it reads from
@@ -41,9 +44,10 @@ export function FrappRoot({
   account?: boolean;
   children: ReactNode;
 }) {
+  useStarted();
   return (
     <QueryProvider>
-      <FrappProvider>
+      <FrappProvider onAccountSwap={forgetLastAccount}>
         <ObservabilityIdentityProvider>
           <AnalyticsProvider>
             <NetworkProvider>
@@ -56,4 +60,14 @@ export function FrappRoot({
       </FrappProvider>
     </QueryProvider>
   );
+}
+
+/**
+ * What this tree keeps outside React for one account: the chapter picked to
+ * start, which the next would found under its own name, and the search it was
+ * picked from.
+ */
+function forgetLastAccount() {
+  holdFoundingChoice(null);
+  placeInThisTab.write(null);
 }

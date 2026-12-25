@@ -10,6 +10,7 @@ import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  START_WORDS,
   SWITCH_CHAPTER_FAILED,
   hasCouncilCalendar,
   hasCouncilChapters,
@@ -20,7 +21,8 @@ import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { tenantRowBody } from "@/lib/tenant-kind";
-import { color, size, space, text } from "../theme";
+import { START_COUNCIL_FLOW_PATH } from "../start/paths";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -46,34 +48,11 @@ const PAGE_PLACES: readonly ShellPlace[] = [
 ];
 
 /**
- * Whether the chapter's page would hold a row for this member: a place of
- * the chapter's, its settings, a council's Chapters, or another chapter to
- * switch to. With none,
- * the chapter's name atop Chat is a plain title, not a door to an empty page.
- */
-export function chapterPageHasRows(
-  places: readonly ShellPlace[],
-  chapterCount: number,
-  /** Whether they have a Chapter settings page (`useHasChapterSettings`). */
-  chapterSettings: boolean,
-  /** Whether it is a council's, read by them (`hasCouncilChapters`). */
-  councilChapters = false,
-): boolean {
-  return (
-    chapterCount > 1 ||
-    chapterSettings ||
-    councilChapters ||
-    PAGE_PLACES.some((place) => places.includes(place))
-  );
-}
-
-/**
  * Whether this member has Chapter settings: a Chapter page holding a
  * setting they can change, by the Settings lists' own rule (3F, #6456), as
- * web's chapter button reads it. The chapter's name and the page's row both
- * read this, so the name never opens a page without the row it promised.
+ * web's chapter button reads it.
  */
-export function useHasChapterSettings(): boolean {
+function useHasChapterSettings(): boolean {
   return chapterSettingsPages(useSettingsPages("phone").pages).length > 0;
 }
 
@@ -81,9 +60,10 @@ export function useHasChapterSettings(): boolean {
  * The chapter's page (R10Phones; Paul, 2026-11-30, 11:50 AM): everything
  * that is the chapter's, in one place. Its mark and name, then the
  * Directory, Resources, Recruitment and Photos, then Chapter settings and Switch
- * chapter, each drawn only for someone who has it (`shellPlaces`). A
- * council's page leads with its Recruitment (#8788) and Chapters (#8307), as
- * web's council sidebar draws them after Messages.
+ * chapter, each drawn only for someone who has it (`shellPlaces`), and Start
+ * a council, which anyone at a school can (#8757), as web's chapter menu
+ * ends. A council's page leads with its Recruitment (#8788) and Chapters
+ * (#8307), as web's council sidebar draws them after Messages.
  *
  * Switch chapter opens a sheet of the member's chapters: one short pick
  * over the page, with a check on the one that is open. The board draws the
@@ -214,23 +194,31 @@ export function ChapterPage() {
             {pagePlaces.map(placeRow)}
           </Group>
         ) : null}
-        {settings || several ? (
-          <Group>
-            {settings ? placeRow("chapterSettings") : null}
-            {several ? (
-              <Row
-                key="switch"
-                size="base"
-                lead={<Symbol name="switchChapter" tint={color.textMuted} />}
-                title={SHELL_WORDS.switchChapter}
-                trailing={
-                  <Symbol name="open" size="small" tint={color.textFaint} />
-                }
-                onOpen={() => setSwitching(true)}
-              />
-            ) : null}
-          </Group>
-        ) : null}
+        <Group>
+          {settings ? placeRow("chapterSettings") : null}
+          {several ? (
+            <Row
+              key="switch"
+              size="base"
+              lead={<Symbol name="switchChapter" tint={color.textMuted} />}
+              title={SHELL_WORDS.switchChapter}
+              trailing={
+                <Symbol name="open" size="small" tint={color.textFaint} />
+              }
+              onOpen={() => setSwitching(true)}
+            />
+          ) : null}
+          <Row
+            key="start-council"
+            size="base"
+            lead={<Symbol name="council" tint={color.textMuted} />}
+            title={START_WORDS.startCouncil}
+            trailing={
+              <Symbol name="open" size="small" tint={color.textFaint} />
+            }
+            onOpen={() => open(START_COUNCIL_FLOW_PATH)}
+          />
+        </Group>
       </View>
       <Sheet
         open={switching}

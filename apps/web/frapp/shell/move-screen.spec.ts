@@ -57,4 +57,32 @@ describe("moveScreenFor (#7604)", () => {
       moveScreenFor("/chat", "?channel=b").of,
     );
   });
+
+  it.each([
+    ["/chat", "?channel=a&message=9", "?channel=a"],
+    ["/chat", "?channel=a&thread=b&message=9", "?channel=a&thread=b"],
+    ["/messages", "?channel=a&message=9", "?channel=a"],
+    ["/chat", "?channel=a&pane=details", "?channel=a"],
+    ["/members", "?new=1", ""],
+    ["/members", "?tab=invited&space=c", "?tab=invited"],
+    ["/settings/account", "?setting=email", ""],
+  ])(
+    "says what %s%s is once its page took the mark off",
+    (path, link, left) => {
+      const { of, unmarked } = moveScreenFor(path, link);
+      expect(unmarked).toBe(moveScreenFor(path, left).of);
+      expect(unmarked).not.toBe(of);
+    },
+  );
+
+  it.each([
+    // In the screen's name: without it, it is another screen.
+    ["/events", "?event=e&excuse=1"],
+    // A form that is open while the address has it.
+    ["/messages", "?new=1"],
+    ["/events", "?new=1"],
+  ])("goes somewhere when %s%s loses it", (path, search) => {
+    const { of, unmarked } = moveScreenFor(path, search);
+    expect(unmarked).toBe(of);
+  });
 });

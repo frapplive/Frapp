@@ -1,39 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  JUMP_RECENT_LIMIT,
-  JUMP_UNREAD_LIMIT,
-  SETTINGS_SEARCH_COPY,
-  SEARCH_MIN_QUERY_LENGTH,
-  buildFindResults,
-  jumpModeOf,
-  rankChannelMatches,
-  searchSettings,
+  RESOURCES_WORDS,
   settingEntryById,
-  useChannelJump,
   useAskThreads,
   useCurrentUser,
-  useDebouncedValue,
-  RESOURCES_WORDS,
-  useFindDocuments,
-  useSearch,
-  useSettingsPages,
-  isSettingsPageBuilt,
-  withHomeHints,
-  type FindFilter,
-  type FindGroup,
+  useFind,
+  type FindKind,
   type FindResult,
 } from "@repo/hooks";
 import {
   SEARCH_WORDS,
   SHELL_WORDS,
   askAboutLabel,
-  can,
-  hasShellPlace,
-  lookedInLine,
   newCountLabel,
-  nothingForLine,
   searchPlaceholder,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -41,8 +22,9 @@ import { readRecentChannels } from "@/lib/chat/last-channel";
 import { useMayAsk } from "../ask/ask-access";
 import { WithMark } from "../ask/wordmark";
 import { openNewSetting } from "../settings/settings-list";
-import { color, size, space, text, timing } from "../theme";
+import { color, size, space, text, timing } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
+import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -64,19 +46,15 @@ import {
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
-/** The kinds search finds, in the order its chips and its results show. */
-const KINDS: readonly {
-  group: FindGroup;
-  label: string;
-  symbol: SymbolName;
-}[] = [
-  { group: "Channels", label: SEARCH_WORDS.channels, symbol: "channel" },
-  { group: "Settings", label: SEARCH_WORDS.settings, symbol: "settings" },
-  { group: "Messages", label: SEARCH_WORDS.messages, symbol: "chat" },
-  { group: "Members", label: SEARCH_WORDS.people, symbol: "profile" },
-  { group: "Events", label: SEARCH_WORDS.events, symbol: "event" },
-  { group: "Documents", label: SEARCH_WORDS.documents, symbol: "document" },
-];
+/** Each kind's symbol, on its rows. */
+const KIND_SYMBOLS: Record<FindKind["group"], SymbolName> = {
+  Channels: "channel",
+  Settings: "settings",
+  Messages: "chat",
+  Members: "profile",
+  Events: "event",
+  Documents: "document",
+};
 
 function Lead({ symbol }: { symbol: SymbolName }) {
   return <Symbol name={symbol} tint={color.textMuted} />;
@@ -89,27 +67,19 @@ function Lead({ symbol }: { symbol: SymbolName }) {
  * something new. A letter or two narrows the channels; from three letters
  * the chapter is searched, and the chips narrow the results to one kind.
  *
- * What it finds and how it ranks them is `@repo/hooks` (`useChannelJump`,
- * `useSearch`, `buildFindResults`), the same as web's search and the
- * current app's. A result opens the channel, message, member, event,
+ * What it finds, and when it is looking, empty or failed, is `useFind`, the
+ * same as web's search. A result opens the channel, message, member, event,
  * setting or file itself (falling back to its tab when an id is absent).
  *
  * A miss repeats the word and says what was looked through, with no
  * advice. Someone who may use Frapp Intelligence is offered the question as
- * the last row, so a search always leads somewhere.
- *
- * Documents (3C4, #7296) are matched here, as on web, over the library
- * Resources reads (`searchResources`), read once there are three letters
- * to look for; a result opens the file in Resources' viewer. Named in the PR as
- * not built, as on web: counts on the chips, and "Show all" under a kind. The board's Cancel beside the field
- * is the back arrow every pushed screen draws.
+ * the last row, so a search always leads somewhere. The board's Cancel beside
+ * the field is the back arrow every pushed screen draws.
  */
 export function SearchScreen() {
   const router = useRouter();
   const open = useShellNav();
-  const [typed, setTyped] = useState("");
-  const [filter, setFilter] = useState<FindFilter>("All");
-  const { chapter, permissions, access, council } = useShellAccess();
+  const { chapter, access, council } = useShellAccess();
   const askAccess = useMayAsk();
   const { startThread } = useAskThreads();
   const { chapterId } = useAuthSession();
@@ -126,93 +96,12 @@ export function SearchScreen() {
       live = false;
     };
   }, [userId, chapterId]);
-  const jump = useChannelJump(recentIds);
-
-  const { mode, letters } = jumpModeOf(typed, SEARCH_MIN_QUERY_LENGTH);
-  const query = useDebouncedValue(letters, timing.searchDebounce);
-  // The search endpoint is a chapter route that reads the roster: without
-  // the grant, or in a council's space, only channels are found.
-  const searches = !council && can("members:view", permissions);
-  const running =
-    searches && mode === null && query.length >= SEARCH_MIN_QUERY_LENGTH;
-  const search = useSearch(running ? query : "");
-
-  const hasCalendar = hasShellPlace("calendar", access);
-  const hasResources = hasShellPlace("resources", access);
-  const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>(["Backwork"]);
-    // A council's few settings are on the web, with no search (#5933).
-    if (council) hidden.add("Settings");
-    if (!searches) {
-      hidden.add("Members");
-      hidden.add("Messages");
-      hidden.add("Events");
-    } else if (!hasCalendar) {
-      hidden.add("Events");
-    }
-    if (!hasResources) hidden.add("Documents");
-    return hidden;
-  }, [searches, hasCalendar, council, hasResources]);
-  const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
-
-  // Settings are found with no wait for the server, by the Settings lists'
-  // own index and rule (3F, #6456), named by where they live there.
-  const settingsContext = useSettingsPages("phone").context;
-  const settings = useMemo(
-    () =>
-      mode === null && !hiddenGroups.has("Settings")
-        ? // A setting only the web dashboard changes says so, as the
-          // Settings lists' rows do.
-          withHomeHints(searchSettings(letters, settingsContext)).map(
-            // A built page opens here whatever today's phone screen had
-            // (`SettingRow`'s rule), so its new entries never say "web".
-            (match) =>
-              match.opensHere || isSettingsPageBuilt(match.entry.home.page)
-                ? match
-                : { ...match, hint: SETTINGS_SEARCH_COPY.onWeb },
-          )
-        : [],
-    [mode, letters, settingsContext, hiddenGroups],
-  );
-
-  // The library is read only once there is something to look for in it.
-  const looksInFiles =
-    hasResources && mode === null && query.length >= SEARCH_MIN_QUERY_LENGTH;
-  const files = useFindDocuments(query, looksInFiles);
-  const documents = files.documents;
-
-  const results = useMemo<FindResult[]>(
-    () =>
-      mode === null
-        ? buildFindResults({
-            query: letters,
-            filter,
-            channels: jump.channels,
-            payload: running ? search.data?.payload : undefined,
-            settings,
-            hiddenGroups,
-            documents,
-          })
-        : [],
-    [
-      mode,
-      letters,
-      filter,
-      jump.channels,
-      running,
-      search.data,
-      settings,
-      hiddenGroups,
-      documents,
-    ],
-  );
-  const lettersMatches = useMemo(
-    () =>
-      mode === "letters"
-        ? rankChannelMatches(jump.findChannels, letters, JUMP_UNREAD_LIMIT)
-        : [],
-    [mode, letters, jump.findChannels],
-  );
+  const find = useFind({
+    app: "phone",
+    access,
+    recentIds,
+    debounceMs: timing.searchDebounce,
+  });
 
   // A result opens its screen over the tabs with replace (a tab fallback is
   // reached by going down to them), so search is not left in the stack under
@@ -257,25 +146,8 @@ export function SearchScreen() {
   const mayAsk = askAccess === "yes";
   const askAbout = () => {
     // The words go into the new thread's field.
-    router.replace(askThreadPath(startThread({ words: letters })));
+    router.replace(askThreadPath(startThread({ words: find.letters })));
   };
-  // The typed words have reached the search but the debounce hasn't let
-  // them go yet: still on the way, never a miss.
-  const settling = searches && mode === null && query !== letters;
-  const waiting =
-    (settling || (running && search.isFetching) || files.loading) &&
-    results.length === 0;
-  const failed = running && search.isError && results.length === 0;
-  const filesFailed = files.failed && results.length === 0;
-  const missed =
-    mode !== "lists" &&
-    !waiting &&
-    results.length === 0 &&
-    lettersMatches.length === 0 &&
-    !failed &&
-    !filesFailed;
-  const recent = jump.recent.slice(0, JUMP_RECENT_LIMIT);
-  const unread = jump.unread.slice(0, JUMP_UNREAD_LIMIT);
 
   return (
     <Screen
@@ -288,60 +160,55 @@ export function SearchScreen() {
             <SearchField
               autoFocus
               onWash
-              value={typed}
-              onChange={setTyped}
+              value={find.typed}
+              onChange={find.setTyped}
               placeholder={searchPlaceholder(chapter?.name)}
             />
           }
         />
       }
     >
-      {kinds.length > 1 ? (
+      {find.kinds.length > 1 ? (
         <View style={styles.chips}>
           <Chip
             label={SEARCH_WORDS.all}
-            pressed={filter === "All"}
-            onPress={() => setFilter("All")}
+            pressed={find.filter === "All"}
+            onPress={find.showAll}
           />
-          {kinds.map((kind) => (
+          {find.kinds.map((kind) => (
             <Chip
               key={kind.group}
               label={kind.label}
-              pressed={filter === kind.group}
-              onPress={() =>
-                setFilter(filter === kind.group ? "All" : kind.group)
-              }
+              pressed={find.filter === kind.group}
+              onPress={() => find.toggle(kind.group)}
             />
           ))}
         </View>
       ) : null}
       <View style={styles.groups}>
-        {mode === "lists" && recent.length > 0 ? (
+        {find.recent.length > 0 ? (
           <View>
             <SectionHeader title={SEARCH_WORDS.recent} />
             <Group>
-              {recent.map((channel) => (
+              {find.recent.map((channel) => (
                 <Row
                   key={channel.id}
                   size="compact"
                   lead={<Lead symbol="channel" />}
                   title={channel.name ?? ""}
-                  meta={jump.categoryOf(channel) || undefined}
+                  meta={find.categoryOf(channel) || undefined}
                   onOpen={() => openChannel(channel.id)}
                 />
               ))}
             </Group>
           </View>
         ) : null}
-        {mode === "lists" && unread.length > 0 ? (
+        {find.unread.length > 0 ? (
           <View>
             <SectionHeader title={SEARCH_WORDS.unread} />
             <Group>
-              {unread.map((channel) => {
-                const counts = jump.countsFor(channel.id);
-                const count = counts
-                  ? counts.mentionCount || counts.unreadCount
-                  : 0;
+              {find.unread.map((channel) => {
+                const count = find.newIn(channel.id);
                 return (
                   <Row
                     key={channel.id}
@@ -363,9 +230,27 @@ export function SearchScreen() {
             </Group>
           </View>
         ) : null}
-        {lettersMatches.length > 0 ? (
+        {/* Over what was found, so a long list can't hide it. */}
+        {find.failure ? (
+          <ErrorCard
+            title={SEARCH_WORDS.failed}
+            error={find.failure.error}
+            body={find.failure.line}
+            retrying={find.failure.retrying}
+            onRetry={find.failure.retry}
+          />
+        ) : null}
+        {find.filesFailure ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoad}
+            error={find.filesFailure.error}
+            retrying={find.filesFailure.retrying}
+            onRetry={find.filesFailure.retry}
+          />
+        ) : null}
+        {find.lettersMatches.length > 0 ? (
           <Group>
-            {lettersMatches.map((channel) => (
+            {find.lettersMatches.map((channel) => (
               <Row
                 key={channel.id}
                 size="compact"
@@ -377,17 +262,16 @@ export function SearchScreen() {
             ))}
           </Group>
         ) : null}
-        {kinds.map((kind) => {
-          const rows = results.filter((result) => result.group === kind.group);
-          return rows.length === 0 ? null : (
+        {find.kinds.map((kind) =>
+          kind.rows.length === 0 ? null : (
             <View key={kind.group}>
               <SectionHeader title={kind.label} />
               <Group>
-                {rows.map((result) => (
+                {kind.rows.map((result) => (
                   <Row
                     key={result.id}
                     size={result.hint ? "base" : "compact"}
-                    lead={<Lead symbol={kind.symbol} />}
+                    lead={<Lead symbol={KIND_SYMBOLS[kind.group]} />}
                     title={result.label}
                     meta={result.hint}
                     onOpen={() => openResult(result)}
@@ -395,53 +279,20 @@ export function SearchScreen() {
                 ))}
               </Group>
             </View>
-          );
-        })}
-        {waiting ? (
+          ),
+        )}
+        {find.waiting ? (
           <Text accessibilityLiveRegion="polite" style={styles.waiting}>
             {SEARCH_WORDS.searching}
           </Text>
         ) : null}
-        {failed ? (
-          <ErrorCard
-            title={SEARCH_WORDS.failed}
-            error={search.error}
-            retrying={search.isFetching}
-            onRetry={() => void search.refetch()}
-          />
-        ) : null}
-        {filesFailed ? (
-          <ErrorCard
-            title={RESOURCES_WORDS.cantLoad}
-            error={files.error}
-            retrying={files.retrying}
-            onRetry={files.retry}
-          />
-        ) : null}
-        {missed ? (
-          <View style={styles.missed}>
-            <Text style={styles.missedTitle}>{nothingForLine(letters)}</Text>
-            <Text style={styles.missedLine}>
-              {lookedInLine(
-                // Under three letters only channel names are looked
-                // through; the search itself waits for the third.
-                (mode === "letters"
-                  ? kinds.filter((kind) => kind.group === "Channels")
-                  : kinds
-                )
-                  .filter((kind) => filter === "All" || kind.group === filter)
-                  .map((kind) => kind.label),
-              )}
-            </Text>
-          </View>
-        ) : null}
-        {mayAsk && mode !== "lists" ? (
+        {mayAsk && !find.idle ? (
           <Group>
             <Row
               size="base"
-              title={askAboutLabel(letters)}
+              title={askAboutLabel(find.letters)}
               titleMark={
-                <WithMark words={askAboutLabel(letters)} size="title" />
+                <WithMark words={askAboutLabel(find.letters)} size="title" />
               }
               track="Ask about a search"
               trailing={
@@ -450,6 +301,12 @@ export function SearchScreen() {
               onOpen={askAbout}
             />
           </Group>
+        ) : null}
+        {find.lookedIn !== null ? (
+          <NothingFound
+            query={find.letters}
+            also={<Text style={styles.lookedIn}>{find.lookedIn}</Text>}
+          />
         ) : null}
       </View>
     </Screen>
@@ -472,12 +329,5 @@ const styles = StyleSheet.create({
     textAlign: "center",
     paddingVertical: space[6],
   },
-  missed: {
-    alignItems: "center",
-    gap: space[1],
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[8],
-  },
-  missedTitle: { ...text("body", "semibold"), color: color.text },
-  missedLine: { ...text("meta"), color: color.textMuted, textAlign: "center" },
+  lookedIn: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

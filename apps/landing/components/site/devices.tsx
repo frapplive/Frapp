@@ -1,9 +1,6 @@
-import Link from "next/link";
-import { ROUTES } from "../../lib/site";
 import { Crest } from "./crest";
 import { Glow } from "./glow";
 import { Glyph } from "./glyph";
-import { AndroidIcon, AppleIcon, WebIcon, WindowsIcon } from "./platform-icons";
 import { PEOPLE, type Person } from "./who";
 
 /*
@@ -25,7 +22,9 @@ function Messages({ count }: { count: number }) {
     <div className="ms">
       {LINES.slice(0, count).map((l) => (
         <div key={l.text} className="m">
-          <i style={{ background: l.who.bg, color: l.who.fg }}>{l.who.initials}</i>
+          <i style={{ background: l.who.bg, color: l.who.fg }}>
+            {l.who.initials}
+          </i>
           <div>
             <div className="n">{l.who.name}</div>
             <div className="x">{l.text}</div>
@@ -47,7 +46,7 @@ function Lights() {
 }
 
 /** The desktop app, Mac or Windows: channels and the # tailgate chat. */
-export function DesktopWindow() {
+function DesktopWindow() {
   return (
     <div className="dvw dk" aria-hidden="true">
       <div className="bar">
@@ -63,7 +62,7 @@ export function DesktopWindow() {
           <div># everyone</div>
           <div className="on"># tailgate</div>
           <div># house</div>
-          <div># rush</div>
+          <div># recruitment</div>
           <div className="h" style={{ marginTop: 8 }}>
             Direct messages
           </div>
@@ -82,17 +81,33 @@ export function DesktopWindow() {
   );
 }
 
-// Dates match the rest of Home: the Events scene's chapter meeting is
-// Sunday, November 29, and the minutes keep grad dinner on April 18. Only a
-// state the app shows: events are required or not, with no RSVP.
+// Only a state the app shows: events are required or not, with no RSVP.
 const EVENTS = [
-  { month: "Nov", date: "28", title: "Tailgate", when: "11:00 AM · Lot C", tag: null },
-  { month: "Nov", date: "29", title: "Chapter", when: "7:00 PM · Main lounge", tag: "Required" },
-  { month: "Apr", date: "18", title: "Grad dinner", when: "6:00 PM · The hall", tag: null },
+  {
+    month: "Nov",
+    date: "28",
+    title: "Tailgate",
+    when: "11:00 AM · Lot C",
+    tag: null,
+  },
+  {
+    month: "Nov",
+    date: "29",
+    title: "Meeting",
+    when: "7:00 PM · Main lounge",
+    tag: "Required",
+  },
+  {
+    month: "Apr",
+    date: "18",
+    title: "Grad dinner",
+    when: "6:00 PM · The hall",
+    tag: null,
+  },
 ];
 
 /** Frapp in a browser at app.frapp.live: the week's events. */
-export function BrowserWindow() {
+function BrowserWindow() {
   return (
     <div className="dvw wb" aria-hidden="true">
       <div className="bar">
@@ -146,8 +161,8 @@ export function BrowserWindow() {
   );
 }
 
-// Jordan's own: the alumni house is his from the minutes (not started yet,
-// as Home's Week section says), the grill from the hero's chat.
+// Jordan's own: the alumni house is his from the minutes, the grill from the
+// # tailgate chat.
 const TASKS = [
   { title: "Book the bus for formal", due: "Thursday", done: false },
   { title: "Ask if the alumni house is free", due: "Friday", done: false },
@@ -156,7 +171,7 @@ const TASKS = [
 ];
 
 /** The phone app, iPhone or Android: Jordan's tasks. */
-export function PhoneScreen() {
+function PhoneScreen() {
   return (
     <div className="dvw ph" aria-hidden="true">
       <div className="d-sb">
@@ -194,32 +209,11 @@ export function PhoneScreen() {
   );
 }
 
-/** A platform pair as the Apps section names it: marks, then the words. */
-const PAIRS = [
-  { key: "web", name: "Web", icons: [WebIcon] },
-  { key: "desktop", name: "Mac and Windows", icons: [AppleIcon, WindowsIcon] },
-  { key: "phone", name: "iPhone and Android", icons: [AppleIcon, AndroidIcon] },
-] as const;
-
-function PairLabel({ pair }: { pair: (typeof PAIRS)[number] }) {
-  return (
-    <>
-      <span className="ic">
-        {pair.icons.map((Icon, i) => (
-          <Icon key={i} size={17} />
-        ))}
-      </span>
-      {pair.name}
-    </>
-  );
-}
-
 /**
  * The three devices overlapping on one stage, the way Linear, Todoist and
- * Airwallex show theirs (Mobbin, 2026-12-09). With `chips`, each device
- * carries a glass chip naming its platforms, linking to the Apps page.
+ * Airwallex show theirs (Mobbin, 2026-12-09).
  */
-export function DeviceStage({ chips = false }: { chips?: boolean }) {
+export function DeviceStage() {
   return (
     <div className="stage">
       <div className="sw">
@@ -231,13 +225,6 @@ export function DeviceStage({ chips = false }: { chips?: boolean }) {
       <div className="sp">
         <PhoneScreen />
       </div>
-      {chips
-        ? PAIRS.map((p) => (
-            <Link key={p.key} className={`chip c-${p.key}`} href={ROUTES.apps}>
-              <PairLabel pair={p} />
-            </Link>
-          ))
-        : null}
     </div>
   );
 }
@@ -256,28 +243,40 @@ export function DevicePair() {
   );
 }
 
-/** The narrow list under the pair: one row per platform pair, marks first. */
-export function PairRows() {
-  return (
-    <div className="rows prs">
-      {[...PAIRS].reverse().map((p) => (
-        <Link key={p.key} className="li" href={ROUTES.apps}>
-          <span className="h">
-            <PairLabel pair={p} />
-          </span>
-        </Link>
-      ))}
-    </div>
-  );
-}
-
 /** The Apps panel's light: violet behind the browser, teal behind the phone. */
 export function AppsGlows() {
   return (
     <>
-      <Glow style={{ width: 760, height: 760, left: -220, top: -340, background: "#4b3b86", opacity: 0.85 }} />
-      <Glow style={{ width: 520, height: 520, left: 420, bottom: -340, background: "#8f4e3d", opacity: 0.55 }} />
-      <Glow style={{ width: 620, height: 620, right: -220, top: -200, background: "#23636e", opacity: 0.8 }} />
+      <Glow
+        style={{
+          width: 760,
+          height: 760,
+          left: -220,
+          top: -340,
+          background: "#4b3b86",
+          opacity: 0.85,
+        }}
+      />
+      <Glow
+        style={{
+          width: 520,
+          height: 520,
+          left: 420,
+          bottom: -340,
+          background: "#8f4e3d",
+          opacity: 0.55,
+        }}
+      />
+      <Glow
+        style={{
+          width: 620,
+          height: 620,
+          right: -220,
+          top: -200,
+          background: "#23636e",
+          opacity: 0.8,
+        }}
+      />
     </>
   );
 }

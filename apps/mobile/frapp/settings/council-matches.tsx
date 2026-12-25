@@ -1,0 +1,99 @@
+import { useCouncilMatches } from "@repo/hooks/use-council-officers";
+import { COUNCIL_OFFICERS_WORDS as WORDS } from "@repo/validation";
+import { StyleSheet, View } from "react-native";
+import { useConnection } from "@/lib/connection/use-connection";
+import { size, space } from "@repo/theme/phone";
+import { ViewOnly } from "../ui/locked";
+import { MultiPicker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { tellAs } from "../ui/toast";
+import { RowValue } from "./roles-parts";
+
+/**
+ * Which of the chapter's roles do each job its council looks for (#8921),
+ * under Councils on School and council, once it is in one. Each tick saves,
+ * and the row says who the council then sees. QuickBooks matches a file's
+ * columns to its own the same way: its field, then a picker of yours. Web's:
+ * `apps/web/frapp/settings/council-matches.tsx`.
+ */
+export function CouncilMatches({
+  alone = false,
+}: {
+  /** On a page of its own (Needs you opens it), never left blank. */
+  alone?: boolean;
+}) {
+  const { query, answers, jobs, read, toggle } = useCouncilMatches(
+    tellAs("council-matches: line"),
+  );
+  const { isOffline } = useConnection();
+  if (query.isError && !query.data) {
+    return (
+      <ErrorCard
+        title={WORDS.matchLoadFailed}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  }
+  if (query.data && !read)
+    return alone ? <EmptyLine line={WORDS.noCouncil} /> : null;
+  return (
+    <View style={styles.section}>
+      <SectionHeader
+        title={WORDS.matchTitle}
+        action={answers ? undefined : <ViewOnly />}
+      />
+      {query.data ? (
+        <Group>
+          {jobs.map((row) => (
+            <Row
+              key={row.job}
+              size="base"
+              title={row.job}
+              wrap
+              meta={row.people}
+              trailing={
+                answers ? (
+                  <View style={styles.picker}>
+                    <MultiPicker<string>
+                      size="small"
+                      label={row.job}
+                      shown={row.shown}
+                      placeholder={WORDS.choose}
+                      disabled={isOffline}
+                      options={row.options}
+                      picked={(value) =>
+                        row.options.some(
+                          (option) => option.value === value && option.picked,
+                        )
+                      }
+                      onToggle={(value) => toggle(row.job, value)}
+                    />
+                  </View>
+                ) : (
+                  <RowValue>{row.shown ?? WORDS.states.open}</RowValue>
+                )
+              }
+            />
+          ))}
+        </Group>
+      ) : (
+        <Skeleton label={WORDS.matchLoading}>
+          <Group>
+            <SkeletonRow lead="none" size="base" />
+            <SkeletonRow lead="none" size="base" />
+            <SkeletonRow lead="none" size="base" />
+          </Group>
+        </Skeleton>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: space[1] },
+  picker: { maxWidth: size.rowPicker },
+});

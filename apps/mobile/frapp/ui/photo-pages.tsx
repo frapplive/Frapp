@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Keyboard,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,7 +22,7 @@ import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, space, text } from "../theme";
+import { color, motion, opacity, space, text } from "@repo/theme/phone";
 import { FloatingBar } from "./action-bar";
 import { IconButton } from "./button";
 import { Header } from "./header";
@@ -82,6 +83,8 @@ export type PhotoAction = {
  *   dark thins as it goes, showing where it came from. The close, Android's
  *   back and a screen reader's escape close it too.
  * - A tap hides the glass and leaves the photo; another brings it back.
+ * - Opened while the member types, it puts the keyboard away: the keyboard
+ *   draws over every layer, and would cover the bar at the foot.
  * - A long press opens the actions as a menu, with a firm tap you can feel.
  *
  * A photo that can't load says so in the words every phone photo viewer
@@ -165,6 +168,9 @@ function Pages({
   const zoomed = zoomedId === page.id;
   // A photo that couldn't load keeps the glass up: its close is the way out.
   const chrome = chromeAsked || failed.has(failureKey(page));
+  useEffect(() => {
+    Keyboard.dismiss();
+  }, []);
   // A step from a screen reader's action scrolls the pager there; a swipe
   // already sits there, and scrolling to where it is moves nothing.
   useEffect(() => {

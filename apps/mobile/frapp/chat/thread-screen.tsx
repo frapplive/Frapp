@@ -7,6 +7,7 @@ import { classifyMessage } from "@repo/chat-core/blocks";
 import {
   type ComposerTarget,
   editTargetFor,
+  targetDeleted,
 } from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -48,12 +49,14 @@ import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, size, space, text } from "../theme";
+import { useTapLeft, useTapTiming } from "@/lib/notifications/tap-timing";
+import { color, size, space, text } from "@repo/theme/phone";
+import { EmptyPlace } from "../ui/empty-place";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button } from "../ui/button";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import {
   ChannelMissing,
@@ -124,6 +127,7 @@ export function ThreadScreen({
   onMessageSettled?: () => void;
 }) {
   const { channel, channels } = useScreenChannel(channelId);
+  useTapLeft(messageId);
   if (!channel) {
     return (
       <ConversationFrame
@@ -283,14 +287,7 @@ function Thread({
     [],
   );
   // A message deleted underneath its edit takes the edit with it.
-  if (
-    editing !== null &&
-    reactable.some(
-      (message) => message.id === editing.messageId && message.is_deleted,
-    )
-  ) {
-    setEditing(null);
-  }
+  if (targetDeleted(editing, reactable)) setEditing(null);
   const { edit: editRow } = writes;
   const saveEdit = useCallback(
     (
@@ -418,7 +415,7 @@ function Thread({
 
   // A reply the route names (#8577), as web's pane opens one: once its row is
   // drawn, scroll to it and light it.
-  const { jumping, olderFailed, readOlder } = useThreadJump({
+  const { jumping, drawnIds, olderFailed, readOlder } = useThreadJump({
     named: messageId === rootId ? null : messageId,
     hasRoot: !!root,
     thread,
@@ -426,6 +423,7 @@ function Thread({
     failed: Boolean(thread.repliesError) && rows.length === 0,
     onSettled: onMessageSettled,
   });
+  useTapTiming(messageId, jumping, drawnIds);
   const { landing } = jumping;
   // Where each reply sits in the list, for a landing to scroll to: its row
   // may be measured before or after the jump reaches it, so both ask.
@@ -632,7 +630,7 @@ function Thread({
                       <SkeletonRow />
                     </Skeleton>
                   ) : rows.length === 0 && blocked.heldCount === 0 ? (
-                    <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
+                    <EmptyPlace place="thread" />
                   ) : null}
                   {blocked.heldCount > 0 ? (
                     <Text style={styles.held}>
@@ -661,6 +659,7 @@ function Thread({
                     typingUsers={thread.typingUsers}
                     blockState={blockState}
                     viewerId={viewerId}
+                    onTypists={null}
                   />
                 </ScrollView>
               )}

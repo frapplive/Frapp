@@ -137,9 +137,11 @@ VALUES
  ('c0ffee00-0000-4000-8000-0000000000a2', 'c0ffee00-0000-4000-8000-000000000001', 'Treasurer',      'c0ffee00-0000-4000-8000-0000000000b1', '{"billing:view": true, "billing:manage": true, "points:adjust": true, "points:view_all": true, "reports:export": true, "events:create": true, "events:update": true}', ARRAY['members:view','ai:use','events:create','backwork:upload','service:log','polls:create','rush:view','rush:add','rush:notes','rush:vote','rush:view_results','rush:bid','events:update','events:delete','polls:view_all','meetings:record','service:approve','announcements:post','tasks:manage','channels:create','channels:manage','roles:manage','chapter-config:view','chapter-config:manage','billing:view','billing:manage','points:adjust','points:view_all','reports:export'], true, 2, 'TREASURER', '#6FD08C'),
  ('c0ffee00-0000-4000-8000-0000000000a3', 'c0ffee00-0000-4000-8000-000000000001', 'Vice President', 'c0ffee00-0000-4000-8000-0000000000b1', '{}', ARRAY['members:view','ai:use','events:create','backwork:upload','service:log','polls:create','rush:view','rush:add','rush:notes','rush:vote','rush:view_results','rush:bid','events:update','events:delete','polls:view_all','meetings:record','service:approve','announcements:post','tasks:manage','channels:create','channels:manage','roles:manage','chapter-config:view','chapter-config:manage'], true, 3, 'VICE_PRESIDENT', '#8FA8FF'),
  ('c0ffee00-0000-4000-8000-0000000000a4', 'c0ffee00-0000-4000-8000-000000000001', 'Secretary',      'c0ffee00-0000-4000-8000-0000000000b1', '{}', ARRAY['members:view','ai:use','events:create','backwork:upload','service:log','polls:create','rush:view','rush:add','rush:notes','rush:vote','rush:view_results','rush:bid','events:update','events:delete','polls:view_all','meetings:record','service:approve','announcements:post','tasks:manage','channels:create','channels:manage','roles:manage','chapter-config:view','chapter-config:manage'], true, 4, 'SECRETARY', '#F47FA4'),
- ('c0ffee00-0000-4000-8000-0000000000a5', 'c0ffee00-0000-4000-8000-000000000001', 'Everyone',       'c0ffee00-0000-4000-8000-0000000000b3', '{}', ARRAY['members:view','ai:use','events:create','backwork:upload','service:log','polls:create','rush:view','rush:add','rush:notes','rush:vote','rush:view_results','rush:bid'], true, 5, 'MEMBER', NULL),
+ ('c0ffee00-0000-4000-8000-0000000000a5', 'c0ffee00-0000-4000-8000-000000000001', 'Actives',        'c0ffee00-0000-4000-8000-0000000000b3', '{}', ARRAY['members:view','ai:use','events:create','backwork:upload','service:log','polls:create','rush:view','rush:add','rush:notes','rush:vote','rush:view_results','rush:bid'], true, 5, 'MEMBER', NULL),
  ('c0ffee00-0000-4000-8000-0000000000a6', 'c0ffee00-0000-4000-8000-000000000001', 'New Member',     'c0ffee00-0000-4000-8000-0000000000b4', '{}', ARRAY['members:view','ai:use','backwork:upload'], true, 6, 'NEW_MEMBER', NULL),
- ('c0ffee00-0000-4000-8000-0000000000a7', 'c0ffee00-0000-4000-8000-000000000001', 'Alumni',         NULL, '{"members:view": true, "alumni:post": true}', ARRAY['members:view','alumni:post'], true, 7, 'ALUMNI', '#A9B4C2');
+ ('c0ffee00-0000-4000-8000-0000000000a7', 'c0ffee00-0000-4000-8000-000000000001', 'Alumni',         NULL, '{"members:view": true, "alumni:post": true}', ARRAY['members:view','alumni:post'], true, 7, 'ALUMNI', '#A9B4C2'),
+ -- Every member holds it: the database's own trigger adds it to each below.
+ ('c0ffee00-0000-4000-8000-0000000000a8', 'c0ffee00-0000-4000-8000-000000000001', 'Everyone',       NULL, '{"members:view": true}', ARRAY['members:view'], true, 8, 'EVERYONE', NULL);
 
 -- Alumni start out of what is for everyone, as a new chapter's do (#8816).
 UPDATE roles
@@ -282,7 +284,7 @@ BEGIN
 END $$;
 
 -- Every member has confirmed their real name at setup (#8209), as a chapter
--- set up today would have; otherwise each login is sent to Your room first.
+-- set up today would have; otherwise each login is asked for its name first.
 INSERT INTO users (id, supabase_auth_id, email, display_name, graduation_year,
                    current_city, current_company, bio, active_chapter_id, created_at,
                    name_confirmed_at)
@@ -546,6 +548,29 @@ FROM (VALUES
  ('c0ffee00-0000-4000-8000-4000000000b5', 1, 'Budget proposal draft is in the shared folder. Comments by Sunday.', false, 14),
  ('c0ffee00-0000-4000-8000-4000000000b5', 2, 'Added the line items for house improvements. Numbers are conservative.', false, 11)
 ) AS m(chan, who, body, pinned, hrs);
+
+-- An event and a sign-up sheet posted in #philanthropy, over its newest
+-- message, so the emulator walk's picture of that channel shows a card with a
+-- stripe and one without (`apps/mobile/.maestro/proof/channel-hang.yaml`).
+INSERT INTO chat_messages (id, channel_id, sender_id, content, type, kind, payload, created_at)
+SELECT 'c0ffee00-0000-4000-8000-6000000000b1'::uuid, 'c0ffee00-0000-4000-8000-4000000000b3'::uuid,
+       (SELECT id FROM u WHERE n = 15), '', 'TEXT', 'event',
+       jsonb_build_object(
+         'event_id', e.id, 'name', e.name, 'start_time', e.start_time, 'end_time', e.end_time,
+         'location', e.location, 'point_value', e.point_value, 'is_mandatory', e.is_mandatory),
+       now() - interval '7 hours'
+  FROM events e
+ WHERE e.id = 'c0ffee00-0000-4000-8000-3000000000e3'
+UNION ALL
+SELECT 'c0ffee00-0000-4000-8000-6000000000b2'::uuid, 'c0ffee00-0000-4000-8000-4000000000b3'::uuid,
+       (SELECT id FROM u WHERE n = 5), '', 'TEXT', 'signup',
+       jsonb_build_object(
+         'title', '5K stations',
+         'slots', jsonb_build_array(
+           jsonb_build_object('id', 'registration', 'label', 'Registration table', 'capacity', 4),
+           jsonb_build_object('id', 'water', 'label', 'Water stop', 'capacity', 6),
+           jsonb_build_object('id', 'course', 'label', 'Course marshal', 'capacity', NULL))),
+       now() - interval '6 hours';
 
 -- Reactions on two #general messages, so the thread the store screenshots
 -- show reads like a chapter that uses it.

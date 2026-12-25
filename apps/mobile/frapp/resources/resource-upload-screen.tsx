@@ -31,7 +31,7 @@ import {
   uploadDocumentPhoto,
   type SentUpload,
 } from "@/lib/more/document-upload";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -178,16 +178,8 @@ function UploadForm({
             <Button
               track="resource-upload-screen: done"
               variant="main"
-              label={
-                queue.summary.finished
-                  ? UPLOAD_WORDS.done
-                  : UPLOAD_WORDS.send(Math.max(queue.summary.waiting, 1))
-              }
-              unmet={
-                queue.summary.waiting === 0 && !queue.summary.finished
-                  ? UPLOAD_WORDS.noFiles
-                  : null
-              }
+              label={queue.summary.button}
+              unmet={queue.summary.unmet}
               pending={queue.sending}
               onPress={() => {
                 if (queue.summary.finished) onClose();

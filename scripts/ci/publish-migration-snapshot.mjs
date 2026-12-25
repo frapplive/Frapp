@@ -13,7 +13,7 @@
 // download what it writes, with `GITHUB_TOKEN` and no secret.
 //
 // ── Which projects ──────────────────────────────────────────────────────────
-// Every one a deploy migrates (`MIGRATED_ENVIRONMENTS` in
+// Every one a deploy migrates (`ENVIRONMENTS` in
 // `lib/environments.mjs`), each read with its own token (#2583). Every run
 // proves the CI credential reaches them, which a green gate run cannot show: it
 // fails unless each answers.
@@ -50,7 +50,7 @@ import { dirname } from "node:path";
 
 import { fetchAppliedMigrations } from "./check-migration-drift.mjs";
 import { newestVersion, VERSION_PATTERN } from "./check-migration-order.mjs";
-import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { buildSnapshot, SNAPSHOT_ARTIFACT_NAME } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -97,7 +97,7 @@ export async function publishSnapshot({
     return 2;
   }
 
-  const untokened = MIGRATED_ENVIRONMENTS.filter((name) => resolved[name] && !tokenFor(name));
+  const untokened = ENVIRONMENTS.filter((name) => resolved[name] && !tokenFor(name));
   if (untokened.length > 0) {
     for (const name of untokened) {
       error(
@@ -112,7 +112,7 @@ export async function publishSnapshot({
   const read = [];
   const rows = [];
   let allOk = true;
-  for (const name of MIGRATED_ENVIRONMENTS) {
+  for (const name of ENVIRONMENTS) {
     const target = resolved[name];
     if (!target) continue;
     const ref = target.supabaseProjectRef;

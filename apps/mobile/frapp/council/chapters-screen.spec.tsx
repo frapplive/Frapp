@@ -1,5 +1,8 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { CouncilChapterOfficers } from "@repo/hooks/council-officers";
+import type { CouncilJob } from "@repo/validation";
 
 /**
  * A council's Chapters on the phone (#8307), web's `chapters-page.spec.tsx`
@@ -28,6 +31,11 @@ const h = vi.hoisted(() => ({
   inviteSheet: vi.fn(),
   decide: vi.fn<(input: unknown) => Promise<unknown>>(),
   invite: vi.fn<(id: string) => Promise<unknown>>(),
+  /** What the council invited by email (#9071), and who it can. */
+  invites: vi.fn<() => unknown>(),
+  directory: [] as unknown[],
+  post: vi.fn(),
+  remove: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -81,6 +89,33 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMyPermissions: () => ({ data: { permissions: h.permissions } }),
   useCouncil: () => ({ data: h.council }),
 }));
+/** Who the council can write to (#8921): the read is a stand-in. */
+const officers = vi.hoisted(() => ({
+  chapters: [] as CouncilChapterOfficers[],
+  enabled: [] as boolean[],
+}));
+vi.mock("@repo/hooks/use-council-officers", async (importOriginal) => {
+  const { officersOfJob } = await import("@repo/hooks/council-officers");
+  const { useState } = await import("react");
+  return {
+    ...(await importOriginal<object>()),
+    useCouncilOfficerList: ({ enabled }: { enabled: boolean }) => {
+      officers.enabled.push(enabled);
+      const [job, setJob] = useState<CouncilJob>("Exec board");
+      const { people, gaps, emails } = officersOfJob(officers.chapters, job);
+      return {
+        query: { data: officers.chapters, isPending: false, isError: false },
+        job,
+        setJob,
+        people,
+        gaps,
+        emails: { ...emails, coming: false },
+        empty: officers.chapters.length === 0,
+      };
+    },
+  };
+});
+
 // The reads and writes are mocked where they live, so the shared steps
 // (`useCouncilChapterSteps`) and the barrel both get them.
 vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
@@ -101,13 +136,16 @@ vi.mock("@repo/hooks/use-council-chapters", async (importOriginal) => ({
   useInviteChapter: () => ({ mutateAsync: h.invite, isPending: false }),
 }));
 
+import { FrappClientProvider } from "@repo/hooks";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_NOTICE_WORDS,
   COUNCIL_HOME_COPY,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
@@ -148,21 +186,74 @@ const ROWS = [
   row("4", "Omega Pi", "proposed", "council"),
 ];
 
+const president = (
+  id: string,
+  name: string,
+  state: CouncilChapterOfficers["jobs"][number]["state"],
+  people: CouncilChapterOfficers["jobs"][number]["people"] = [],
+): CouncilChapterOfficers => ({
+  chapter: { id, name, mark_text: null },
+  jobs: [{ job: "President", state, people }],
+});
+const OFFICERS = [
+  president("c1", "Northfield", "matched", [
+    {
+      user_id: "u1",
+      name: "Jordan Ellis",
+      title: "Archon",
+      email: "jordan@example.com",
+      email_state: "shared",
+    },
+  ]),
+  president("c2", "Omega Pi", "own", [
+    {
+      user_id: "u2",
+      name: "Maya Kim",
+      title: "President",
+      email: null,
+      email_state: "off",
+    },
+  ]),
+  president("c3", "Theta Xi", "open"),
+];
+
 let tree: ReactTestRenderer | undefined;
+/** The invites sent by email run on the real hooks, over a stand-in client. */
+const client = {
+  GET: async (path: string) =>
+    path.endsWith("/candidates") ? { data: h.directory } : h.invites(),
+  POST: h.post,
+  DELETE: h.remove,
+};
+/** Lets the reads land. */
+const land = () =>
+  act(async () => {
+    await new Promise((done) => setTimeout(done, 5));
+  });
 const draw = async () => {
+  const queries = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   await act(async () => {
     tree = create(
-      <FrappUi>
-        <ChaptersScreen />
-      </FrappUi>,
+      <FrappClientProvider client={client as never} chapterId="council-1">
+        <QueryClientProvider client={queries}>
+          <FrappUi>
+            <ChaptersScreen />
+          </FrappUi>
+        </QueryClientProvider>
+      </FrappClientProvider>,
     );
   });
+  await land();
 };
 const text = () => screenText(tree!);
 const { press, find } = pressByLabel(() => tree!);
 
 beforeEach(() => {
   vi.clearAllMocks();
+  officers.chapters = OFFICERS;
+  officers.enabled = [];
   h.permissions = ["*"];
   h.kind = "council";
   h.rows = ROWS;
@@ -178,6 +269,10 @@ beforeEach(() => {
   };
   h.decide.mockResolvedValue({});
   h.invite.mockResolvedValue({});
+  h.invites.mockReturnValue({ data: [] });
+  h.directory = [];
+  h.post.mockResolvedValue({ data: {} });
+  h.remove.mockResolvedValue({});
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -343,6 +438,7 @@ describe("a council's Chapters on the phone", () => {
       true,
     );
     await press(COPY.invite);
+    await land();
     const shown = text();
     expect(shown.indexOf(COPY.offered)).toBeLessThan(
       shown.indexOf(COPY.others),
@@ -359,7 +455,87 @@ describe("a council's Chapters on the phone", () => {
   it("says so when no chapter at the school can be invited", async () => {
     await draw();
     await press(COPY.invite);
+    await land();
     expect(text()).toContain(COPY.noCandidates);
+  });
+
+  describe("a chapter that isn't on Frapp yet (#9071)", () => {
+    const delta = { directory_id: "dir-1", name: "Delta Phi", ...listing };
+    const sent = {
+      id: "ci-1",
+      chapter: delta,
+      email: "casey@northfield.edu" as string | null,
+      chapter_id: null as string | null,
+      created_at: "2026-12-24T12:00:00",
+    };
+    beforeEach(() => {
+      h.council = { ...h.council, review: { status: "approved" } };
+    });
+    const field = () =>
+      tree!.root.findAll(
+        (node) => typeof node.props.onChangeText === "function",
+      )[0]!;
+
+    it("is in the same list, and is invited by an officer's email", async () => {
+      h.directory = [delta];
+      await draw();
+      await press(COPY.invite);
+      await land();
+      expect(text()).toContain(COPY.notOnFrapp);
+      await press(/^Delta Phi/);
+      expect(text()).toContain("Invite Delta Phi");
+      await act(async () => field().props.onChangeText("casey@northfield.edu"));
+      await press(COPY.sendInvite);
+      await land();
+      expect(h.post).toHaveBeenCalledWith("/v1/council/chapters/invites", {
+        body: { directory_id: "dir-1", email: "casey@northfield.edu" },
+      });
+      expect(h.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ line: COPY.inviteSent }),
+      );
+      expect(h.invite).not.toHaveBeenCalled();
+    });
+
+    it("is under Invited with its address, to change or cancel", async () => {
+      h.invites.mockReturnValue({ data: [sent] });
+      await draw();
+      expect(text()).toContain("Delta Phi");
+      expect(text()).toContain("casey@northfield.edu");
+      expect(text()).toContain("Invited December 24");
+
+      await press("More for Delta Phi");
+      await press(COPY.changeEmail);
+      expect(field().props.value).toBe("casey@northfield.edu");
+      await act(async () => field().props.onChangeText("rusty@northfield.edu"));
+      await press(COPY.sendInvite);
+      await land();
+      expect(h.post).toHaveBeenCalledTimes(1);
+
+      await press("More for Delta Phi");
+      await press(COPY.cancelInvite);
+      expect(text()).toContain(COPY.cancelInviteTitle("Delta Phi"));
+      await press(COPY.cancelInvite);
+      expect(h.remove).toHaveBeenCalledWith(
+        "/v1/council/chapters/invites/{inviteId}",
+        { params: { path: { inviteId: "ci-1" } } },
+      );
+    });
+
+    it("is invited as any other once somebody else set it up", async () => {
+      h.invites.mockReturnValue({
+        data: [{ ...sent, email: null, chapter_id: "chapter-7" }],
+      });
+      await draw();
+      await press(`${COPY.sendInvite}: Delta Phi`);
+      expect(h.invite).toHaveBeenCalledWith("chapter-7");
+    });
+
+    it("says the invites that couldn't be read, beside the ones that were", async () => {
+      h.invites.mockReturnValue({ error: { status: 503 } });
+      await draw();
+      expect(text()).toContain(COPY.invitesFailedTitle);
+      expect(text()).toContain("Omega Pi");
+    });
   });
 
   it("shows a delegate the member chapters alone, with nothing to change", async () => {
@@ -439,7 +615,7 @@ describe("a council's Chapters on the phone", () => {
   it("says when there are no chapters yet", async () => {
     h.rows = [];
     await draw();
-    expect(text()).toContain(COPY.empty);
+    expect(text()).toContain(EMPTY_PLACES.chapters.line);
   });
 
   it("shows a failed read with a way to try again", async () => {
@@ -453,5 +629,43 @@ describe("a council's Chapters on the phone", () => {
     h.kind = "chapter";
     await draw();
     expect(h.chaptersEnabled.every((enabled) => enabled === false)).toBe(true);
+  });
+});
+
+describe("a council's Officers on the phone (#8921)", () => {
+  it("shows who does a job in each chapter, and who has no one", async () => {
+    h.council = { ...h.council, review: { status: "approved" } };
+    await draw();
+    expect(officers.enabled).not.toContain(true);
+    await press("Officers");
+    await press("President");
+    for (const words of [
+      "Northfield · Archon",
+      "jordan@example.com",
+      "Email not shared",
+      "No one to email",
+      "Not matched yet",
+    ]) {
+      expect(text()).toContain(words);
+    }
+    expect(find("Copy emails")).toBeTruthy();
+    // One address on its own, for someone who shares it and nobody else.
+    expect(find("More for Jordan Ellis")).not.toHaveLength(0);
+    expect(find("More for Maya Kim")).toHaveLength(0);
+  });
+
+  it("gives way to Chapters when a notice opens the screen where it is", async () => {
+    h.council = { ...h.council, review: { status: "approved" } };
+    await draw();
+    await press("Officers");
+    expect(text()).not.toContain("Member chapters");
+    await act(async () => tellOpenedAgain());
+    expect(text()).toContain("Member chapters");
+  });
+
+  it("is not there before Frapp approves the council", async () => {
+    await draw();
+    expect(text()).not.toContain("Officers");
+    expect(officers.enabled).not.toContain(true);
   });
 });

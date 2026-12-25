@@ -2,7 +2,7 @@ import { cancelUnloadedReads } from "@repo/hooks";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshControl, type RefreshControlProps } from "react-native";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * A pull on a screen: every read showing right now, fetched again (#8305).

@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { START_COUNCIL_COPY } from "@repo/validation";
-import { StartCouncilPage } from "@/frapp/council/start-council-page";
+import { START_WORDS } from "@repo/validation";
+import { CouncilPage } from "@/frapp/start/council/council-page";
 
-export const metadata: Metadata = { title: START_COUNCIL_COPY.title };
+export const metadata: Metadata = { title: START_WORDS.startCouncil };
 
-/**
- * Start a council in the new Frapp (3H step 3, #7695), served at
- * `/start-council`.
- */
+/** Starting a council, served at `/start-council`. */
 export default function NewFrappStartCouncilPage() {
-  return <StartCouncilPage />;
+  return <CouncilPage />;
 }

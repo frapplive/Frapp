@@ -67,7 +67,7 @@ describe('RedeemInviteDto — the join checkbox (#2302)', () => {
  * consent. Verified by swapping it for a bare `@IsBoolean()`: every string case
  * below then resolves.
  */
-describe('the Terms checkbox takes only a real boolean (#2302)', () => {
+describe('agreeing to the Terms takes only a real boolean (#2302)', () => {
   const pipe = new ValidationPipe(VALIDATION_PIPE_OPTIONS);
   const transform = (metatype: ArgumentMetadata['metatype'], value: object) =>
     pipe.transform(value, { type: 'body', metatype });

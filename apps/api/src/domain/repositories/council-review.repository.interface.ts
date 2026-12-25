@@ -22,6 +22,8 @@ export interface ICouncilReviewRepository {
   find(councilId: string): Promise<{
     status: CouncilReviewStatus;
     started_by: string | null;
+    /** Null until the council is whole: saved right after it is made. */
+    started_title: string | null;
     decided_at: string | null;
   } | null>;
   findFacts(councilId: string): Promise<CouncilReviewFacts | null>;

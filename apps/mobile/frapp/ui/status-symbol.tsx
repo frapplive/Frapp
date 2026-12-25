@@ -1,6 +1,6 @@
 import { StyleSheet } from "react-native";
 import { STATUS_WORDS, type StatusSymbolName } from "@repo/validation";
-import { color, radius, size } from "../theme";
+import { color, radius, size } from "@repo/theme/phone";
 import { HoverWord } from "./hover-word";
 import { Symbol, type SymbolName } from "./symbol";
 

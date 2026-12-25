@@ -8,11 +8,9 @@ import { toRoleOptions } from "./chapter-roles";
 import { normalizeTieredRoles, normalizeTiers } from "./role-tiers";
 
 /*
- * What the Who's coming editors list (`spec/behavior/events.md` § Attendance
- * by role), for web's popover (`apps/web/components/events/attendance-
- * editor.tsx`) and the phone's sheet (`apps/mobile/components/events/
- * attendance-sheet.tsx`) alike, so the two offer the same rows in the same
- * order: the chapter's tiers first (Paul, 2026-11-22: "THE MAIN POINT IS TO BE
+ * What the Who's coming editors list (`spec/behavior/events.md` § Event
+ * Creation), for web and the phone alike, so the two offer the same rows in
+ * the same order: the chapter's tiers first (Paul, 2026-11-22: "THE MAIN POINT IS TO BE
  * ABLE TO ADD TIERS HERE"), then its roles. A tier row stands for every role
  * in it, now and later; its key in the draft is `tier:<id>`. Pure: each app
  * reads the roles and tiers with its own hooks and hands the payloads here.

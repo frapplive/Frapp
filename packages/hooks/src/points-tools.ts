@@ -12,8 +12,8 @@ import {
   POINT_CATEGORIES,
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
+  UNKNOWN_MEMBER_LABEL,
   can,
-  memberFallbackLabel,
   memberLabel,
   pointCategoryLabel,
   pointsCountOf,
@@ -88,14 +88,12 @@ export const POINTS_LEDGER_WORDS = {
   everything: "Every transaction",
   flaggedOnly: "Flagged only",
   flagged: "Flagged",
-  none: (words: PointWords) => `No ${words.points} have been recorded yet.`,
   noneMatch: "No transactions match these filters.",
   noneFlagged: "Nothing flagged.",
   noneOlder: "No older transactions.",
   clearFilters: "Clear filters",
   newer: "Newer",
   older: "Older",
-  unknownMember: "Unknown member",
   adjust: (words: PointWords) =>
     words.points === "points" ? ADJUST_POINTS_LABEL : `Adjust ${words.points}`,
   cantView: (words: PointWords) =>
@@ -104,7 +102,7 @@ export const POINTS_LEDGER_WORDS = {
 } as const;
 
 /** The size of one page of the ledger, as today's. */
-export const LEDGER_PAGE_SIZE = 100;
+const LEDGER_PAGE_SIZE = 100;
 
 /** Who reaches the ledger, and who may adjust from it. */
 export function ledgerAccess(
@@ -165,9 +163,7 @@ export function ledgerLines(
     if (!id) continue;
     const amount = num(row, "amount") ?? 0;
     const userId = str(row, "user_id");
-    const name = userId
-      ? (nameFor(userId) ?? userId)
-      : POINTS_LEDGER_WORDS.unknownMember;
+    const name = userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL;
     const meta = [
       pointCategoryLabel(str(row, "category")),
       formatDayTime(str(row, "created_at") ?? undefined),
@@ -201,9 +197,7 @@ export function ledgerExportRows(
   return records(data).map((row) => {
     const userId = str(row, "user_id");
     return {
-      Member: userId
-        ? (nameFor(userId) ?? userId)
-        : POINTS_LEDGER_WORDS.unknownMember,
+      Member: userId ? (nameFor(userId) ?? userId) : UNKNOWN_MEMBER_LABEL,
       Amount: String(num(row, "amount") ?? 0),
       Category:
         pointCategoryLabel(str(row, "category")) ?? str(row, "category") ?? "",
@@ -230,7 +224,7 @@ const ANY_FILTERS: LedgerFilters = {
 
 export type FilterOption<T extends string> = { value: T; label: string };
 
-export function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
+function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyCategory },
     ...POINT_CATEGORIES.map((category) => ({
@@ -250,14 +244,14 @@ export function ledgerMemberOptions(
   const options = ids
     .map((userId) => ({
       value: userId,
-      label: nameFor(userId) ?? memberFallbackLabel(userId),
+      label: memberLabel(nameFor(userId), userId),
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
   return [
     { value: "ALL", label: POINTS_LEDGER_WORDS.anyMember },
     ...options,
     ...(current !== "ALL" && !ids.includes(current)
-      ? [{ value: current, label: memberFallbackLabel(current) }]
+      ? [{ value: current, label: memberLabel(null, current) }]
       : []),
   ];
 }
@@ -270,19 +264,19 @@ export const LEDGER_SHOW_OPTIONS: readonly FilterOption<LedgerShow>[] = [
 /**
  * What an empty page says: past the last full page, nothing older; with
  * Flagged only, nothing flagged; with a filter on, that nothing matches;
- * else that nothing has been recorded.
+ * else no line, because nothing has been recorded at all and the page shows
+ * its empty place.
  */
 export function ledgerEmptyLine(
   filters: LedgerFilters,
   pagedBack: boolean,
-  words: PointWords,
-): { line: string; clears: boolean } {
+): { line: string | null; clears: boolean } {
   if (pagedBack) return { line: POINTS_LEDGER_WORDS.noneOlder, clears: false };
   if (filters.show === "FLAGGED") {
     return { line: POINTS_LEDGER_WORDS.noneFlagged, clears: false };
   }
   if (filters.category === "ALL" && filters.member === "ALL") {
-    return { line: POINTS_LEDGER_WORDS.none(words), clears: false };
+    return { line: null, clears: false };
   }
   return { line: POINTS_LEDGER_WORDS.noneMatch, clears: true };
 }
@@ -349,7 +343,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
           words,
         )
       : null,
-    empty: ledgerEmptyLine(filters, paging.history.length > 0, words),
+    empty: ledgerEmptyLine(filters, paging.history.length > 0),
     canGoNewer: paging.history.length > 0,
     canGoOlder: olderCursor !== undefined,
     newer: () =>
@@ -374,7 +368,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
 // ── Adjust points ───────────────────────────────────────────────────────
 
 /** The shortest reason the form takes, for the audit trail. */
-export const ADJUST_REASON_MIN = 8;
+const ADJUST_REASON_MIN = 8;
 
 export const ADJUST_WORDS = {
   /** Opened from a member's page, it names them (`spec/behavior/points.md`). */
@@ -570,7 +564,6 @@ export const SERVICE_HISTORY_WORDS = {
   anyMember: "Any member",
   outcome: "Outcome",
   anyOutcome: "Approved and not approved",
-  none: "Nothing reviewed yet.",
   noneMatch: "No entries match these filters.",
   clearFilters: "Clear filters",
   viewProof: "View proof",
@@ -644,7 +637,7 @@ export function serviceMemberOptions(
     ...ids
       .map((userId) => ({
         value: userId,
-        label: nameFor(userId) ?? memberFallbackLabel(userId),
+        label: memberLabel(nameFor(userId), userId),
       }))
       .sort((a, b) => a.label.localeCompare(b.label)),
   ];
@@ -742,7 +735,7 @@ export function useServiceHistory({
       setOutcome("ALL");
     },
     memberOptions: serviceMemberOptions(reviewed, nameFor),
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     ...proof,
   };
 }
@@ -759,7 +752,6 @@ export const SERVICE_REVIEW_WORDS = {
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
   failed: "Couldn't load the hours waiting for review.",
-  none: "Nothing is waiting for review.",
   approve: "Approve",
   reject: "Reject",
   /** A pending entry's card in a conversation, for an approver. */
@@ -882,7 +874,7 @@ export function useServiceReviewQueue({
     /** The read and the viewer are both in: the list can be drawn. */
     ready: query.data !== undefined && !!viewerId,
     pending,
-    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    nameOf: (userId: string) => memberLabel(nameFor(userId), userId),
     busy: review.isPending,
     approve: async (entry: PendingEntry): Promise<boolean> => {
       try {

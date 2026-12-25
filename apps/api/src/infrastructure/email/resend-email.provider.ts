@@ -4,9 +4,11 @@ import type {
   SendContactEmailCodeParams,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
+  SendJoinRequestEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendCouncilAskEmailParams,
+  SendCouncilChapterInviteEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
   SendCouncilFormReceiptEmailParams,
@@ -27,6 +29,7 @@ import {
   councilWaitingEmail,
 } from './templates/council-review.email';
 import { councilAskEmail } from './templates/council-ask.email';
+import { councilChapterInviteEmail } from './templates/council-chapter-invite.email';
 import { councilSchoolShareEmail } from './templates/council-school-share.email';
 import { interestFormCodeEmail } from './templates/interest-form-code.email';
 import { interestFormPushedUpEmail } from './templates/interest-form-pushed-up.email';
@@ -36,6 +39,7 @@ import { schoolCodeEmail } from './templates/school-code.email';
 import { billingReminderEmail } from './templates/billing-reminder.email';
 import { planCanceledEmail } from './templates/plan-canceled.email';
 import { suggestionEmail } from './templates/suggestion.email';
+import { joinRequestEmail } from './templates/join-request.email';
 import { waitlistJoinedEmail } from './templates/waitlist.email';
 
 /** What one send posts, besides who it's from. */
@@ -177,6 +181,14 @@ export class ResendEmailProvider implements IEmailProvider {
     );
   }
 
+  sendCouncilChapterInviteEmail(
+    params: SendCouncilChapterInviteEmailParams,
+  ): Promise<boolean> {
+    return this.send('council chapter invite', () =>
+      message(params.to, councilChapterInviteEmail(params)),
+    );
+  }
+
   sendCouncilSchoolShareEmail(
     params: SendCouncilSchoolShareEmailParams,
   ): Promise<boolean> {
@@ -204,6 +216,12 @@ export class ResendEmailProvider implements IEmailProvider {
       ...message(params.to, billingReminderEmail(params)),
       reply_to: FRAPP_TEAM_EMAIL,
     }));
+  }
+
+  sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean> {
+    return this.send('join request', () =>
+      message(params.to, joinRequestEmail(params)),
+    );
   }
 
   sendWaitlistJoinedEmail(

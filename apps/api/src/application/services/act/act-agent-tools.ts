@@ -264,7 +264,7 @@ type EventArgsInput = z.infer<typeof EventArgs>;
  * Why an event can't be proposed as asked (#6099), for the model to say,
  * or null. Said before anything is looked up, in words written here.
  */
-export function eventShapeRefusal(
+function eventShapeRefusal(
   args: EventArgsInput,
   cardShapes = true,
 ): string | null {

@@ -116,7 +116,6 @@ export const SEMESTER_SETTINGS_COPY = {
   /** The row's value while the month's one rollover is spent. */
   opensOn: (day: string) => `From ${day}`,
   archived: "Archived semesters",
-  noArchives: "None yet",
   loadingArchives: "Loading archives",
 
   // The new-semester page (`?tab=semester&page=new`).
@@ -177,7 +176,7 @@ export const PRIVACY_SETTINGS_COPY = {
   label: "Chapter analytics",
   line: "Which features get used, never what's in them.",
   footnote:
-    "Members' identities are hashed and messages are never sent. Off stops analytics for every member. Changes are recorded in Logs.",
+    "Members' identities are hashed and messages are never sent. Off stops recording the buttons and screens members use. Changes are recorded in Logs.",
   readOnly: "Your role can't change this.",
   /** The phone's Chapter settings row value. */
   on: "On",

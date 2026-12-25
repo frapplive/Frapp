@@ -25,7 +25,7 @@ export class PnmRetentionWorkerService {
 
   constructor(@Inject(PNM_REPOSITORY) private readonly pnms: IPnmRepository) {}
 
-  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_HOUR)
   async handlePnmRetentionSweep(): Promise<void> {
     await this.sweep(new Date());
   }

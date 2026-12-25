@@ -20,7 +20,7 @@ import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { useAway, type Reporting } from "../shell/away-host";
 import { channelPath, threadPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { LongPress } from "../ui/menu";

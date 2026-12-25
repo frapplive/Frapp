@@ -1,4 +1,4 @@
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { LANDING_PARAM } from "./places";
 
 /**

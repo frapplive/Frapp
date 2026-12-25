@@ -11,7 +11,7 @@ import {
 } from "@repo/validation";
 import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { FloatingBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
 import { SendButton } from "../ui/send-button";

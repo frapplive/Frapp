@@ -55,7 +55,7 @@ An issue body may carry this section, in exactly this form:
 - `model` is advice: `fable` for cross-cutting, security-sensitive or subtle work, `any` for no preference. The repo sets no default model (Paul, 2026-11-10).
 - `ultracode` says whether a multi-agent run is likely to pay for itself.
 
-The curator writes a brief on every suggestion, and the triage phase fixes briefs on `suggestion` issues only. A brief for an agent in another Claude account is a comment instead ([`agent-handoff.md`](../guides/agent-handoff.md#what-a-brief-holds)).
+The curator writes a brief on every suggestion, and the triage phase fixes briefs on `suggestion` issues only.
 
 ## `/next` (the work-selection command)
 
@@ -119,7 +119,7 @@ gh api -X GET search/issues -f q="repo:frapplive/Frapp is:issue \"$F\"" \
 
 ## Ownership boundary (organize broadly, destroy narrowly)
 
-- **Destructive writes** are closing, marking as a duplicate, and rewriting a body, which includes adding an Agent brief. A routine does these only on an issue that carries `suggestion`, and reads the labels just before each one. The exceptions are an epic's body (below) and the close rules of the console's [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) job (Paul, 2026-12-10, [#7651](https://github.com/frapplive/Frapp/issues/7651)).
+- **Destructive writes** are closing, marking as a duplicate, and rewriting a body, which includes adding an Agent brief. A routine does these only on an issue that carries `suggestion`, and reads the labels just before each one. The one exception is an epic's body (below).
 - **Organizing writes** are priority, `area:*`, `Blocked by #N` lines and promotion out of Triage. The triage phase does these on any `triage` item, `/next` on an issue a person named, and a chat session on what its own person asked for.
 - A human hold gets only a priority, an estimate and a parent. It leaves Triage for the Backlog under the bucket epic it blocks, with `[human]` added to its title first if that is missing (Paul, 2026-12-10, #7651).
 - Never overwrite a priority a person set. Routines correct a wrong priority only on `suggestion` issues.

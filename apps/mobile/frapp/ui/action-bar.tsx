@@ -5,7 +5,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { Glass } from "./glass";
 import { useFloatingBarBottom } from "./glass-tab-bar";

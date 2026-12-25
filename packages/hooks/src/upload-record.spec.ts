@@ -9,6 +9,7 @@ import { recordPutFailure, recordUploadFailure } from "./upload-record";
 
 vi.mock("@repo/observability/identified-posthog", () => ({
   captureUiEvent: vi.fn(),
+  getRecorder: () => null,
 }));
 
 const capture = vi.mocked(captureUiEvent);
@@ -42,9 +43,17 @@ describe("recordUploadFailure", () => {
       new ResumableUploadError("network"),
       { kind: "network", status: "none", code: "network" },
     ],
+    [
+      "a recording whose phone lost its connection",
+      Object.assign(new Error("Unable to upload a file: Software caused it"), {
+        code: "ERR_UNABLE_TO_UPLOAD",
+      }),
+      { kind: "network", status: "none", code: "ERR_UNABLE_TO_UPLOAD" },
+    ],
   ])("records %s", (_what, error, properties) => {
     recordUploadFailure(error);
-    expect(capture.mock.calls).toEqual([["upload-failed", properties]]);
+    // With the error itself, by which the recorder knows what it was during.
+    expect(capture.mock.calls).toEqual([["upload-failed", properties, error]]);
   });
 
   it("records a failed PUT once, though the surface it failed under records too", () => {

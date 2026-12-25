@@ -11,6 +11,7 @@ import { useMemberPhoneReach } from "./member-phone-reach";
 import { useStandings } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
 import { useInvitedList } from "./use-invites";
+import { useOpenJoinRequests } from "./use-join-requests";
 import { useMemberSearch, useMembers } from "./use-members";
 import { usePledgeClasses } from "./use-pledge-classes";
 import { useRoleTiers } from "./use-role-tiers";
@@ -26,6 +27,7 @@ import { cutChips } from "./member-assignments";
 
 vi.mock("./use-chapters", () => ({ useCurrentChapter: vi.fn() }));
 vi.mock("./use-invites", () => ({ useInvitedList: vi.fn() }));
+vi.mock("./use-join-requests", () => ({ useOpenJoinRequests: vi.fn() }));
 vi.mock("./use-members", () => ({
   useMembers: vi.fn(),
   useMemberSearch: vi.fn(),
@@ -184,6 +186,7 @@ function setUp({
   vi.mocked(useInvitedList).mockReturnValue(
     read({ waiting: [{ id: "i1" }, { id: "i2" }], recent: [] }),
   );
+  vi.mocked(useOpenJoinRequests).mockReturnValue(read(undefined));
   vi.mocked(useMemberPhoneReach).mockReturnValue({
     reach: { scope: "self", byUserId: new Map() },
   } as never);
@@ -649,6 +652,7 @@ describe("useDirectory", () => {
         count: 1,
         hidden: 1,
         missing: 0,
+        off: 0,
         coming: false,
       });
       pick(result, "city", "boston");
@@ -759,6 +763,15 @@ describe("useDirectory", () => {
     expect(vi.mocked(useInvitedList).mock.calls[0]![0]).toEqual({
       enabled: false,
     });
+    expect(vi.mocked(useOpenJoinRequests).mock.calls[0]![0]).toEqual({
+      enabled: false,
+    });
+  });
+
+  test("counts who asked to join a council with who was invited (#8757)", () => {
+    vi.mocked(useOpenJoinRequests).mockReturnValue(read([{ id: "ask-1" }]));
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.counts.invited).toBe(3);
   });
 });
 

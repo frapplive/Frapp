@@ -48,7 +48,8 @@ export class StripeWebhookEndpointMismatchError extends Error {
 
 /**
  * The endpoint URL this deployment expects Stripe to call, derived from
- * `API_URL` rather than hardcoded, so staging checks staging.
+ * `API_URL` rather than hardcoded, so each deployment
+ * checks its own.
  *
  * Returns `null` when there is nothing meaningful to check: unset, unparseable,
  * non-https, or a loopback/private host that Stripe could never reach.

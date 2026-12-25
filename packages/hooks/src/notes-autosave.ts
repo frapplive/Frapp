@@ -3,33 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import {
   MEETING_NOTES_MAX_LENGTH,
-  notesWithTranscript,
   type NotesSaveStatus,
 } from "@repo/validation";
+import { mergeNotes } from "./merge-notes";
 import { useSaveMeetingNotes } from "./use-meetings";
 
 /** How long typing rests before a note-taker's notes are saved. */
 export const NOTES_SAVE_AFTER_MS = 800;
-
-/**
- * The box and notes written somewhere else, in one text (#8475). The box
- * holds words the server doesn't, so it stays whole and first; what was added
- * elsewhere goes under it. `from` are the texts the other writer may have
- * built on, newest first. When it built on none of them, both texts are kept
- * whole, because a repeated line can be deleted and a lost one can't be
- * brought back.
- */
-export function mergeNotes(
-  box: string,
-  theirs: string,
-  from: readonly string[],
-): string {
-  // Whole lines only: "Dues" didn't grow into "Dues vote" by an addition.
-  const base = from.find((text) => text && theirs.startsWith(`${text}\n`));
-  if (base === undefined) return notesWithTranscript(box, theirs);
-  const added = theirs.slice(base.length);
-  return box.trim() ? `${box.trimEnd()}${added}` : added.replace(/^\n+/, "");
-}
 
 /**
  * The caller's notes on one meeting, saved as they type
@@ -50,7 +30,9 @@ export function mergeNotes(
  * follows it: with nothing unsaved it takes the server's text, and otherwise
  * the two are put together (`mergeNotes`) and saved. A box that didn't would
  * save its older text over them at the next keystroke (#8475). Something
- * written on another device reaches it only when the notes are read again.
+ * written on another device reaches it when the notes are read again, or with
+ * the next save, which the server refuses over newer notes and
+ * `useSaveMeetingNotes` puts together (#8747).
  */
 export function useNotesAutosave(
   meetingId: string | null,
@@ -84,6 +66,13 @@ export function useNotesAutosave(
     idRef.current = meetingId;
   });
 
+  /**
+   * The texts another writer may have built on, newest first: what was sent
+   * and may have landed, then what was last known to be saved.
+   */
+  const texts = () =>
+    [...sent.current].reverse().concat(savedText.current.trimEnd());
+
   async function persist(
     value: string,
     id: string | null = idRef.current,
@@ -99,13 +88,19 @@ export function useNotesAutosave(
     if (value === savedText.current) return true;
     setStatus("saving");
     const kept = value.trimEnd();
+    const builtOn = texts();
     sent.current = [...sent.current, kept];
     try {
-      await mutate.current({ id, notes: value });
+      const answer = await mutate.current({ id, notes: value, builtOn });
+      const held = answer?.mine.notes ?? kept;
+      // Notes from another device went in with this save: the box takes them.
+      if (held !== kept) follow(held);
       // Saves land in the order they were sent, so the ones before it are over.
       sent.current = sent.current.slice(sent.current.indexOf(kept) + 1);
-      savedText.current = value;
-      setSaved(value);
+      if (held === kept) {
+        savedText.current = value;
+        setSaved(value);
+      }
       setStatus("saved");
       return true;
     } catch {
@@ -146,7 +141,7 @@ export function useNotesAutosave(
       reset(theirs);
       return;
     }
-    const both = mergeNotes(box, theirs, [...sent.current].reverse().concat(saved));
+    const both = mergeNotes(box, theirs, texts());
     // The text a leave would send is the one without theirs.
     pending.current = null;
     savedText.current = theirs;
@@ -172,7 +167,9 @@ export function useNotesAutosave(
       const value = pending.current;
       const id = idRef.current;
       if (id && value !== null && value !== savedText.current) {
-        void mutate.current({ id, notes: value }).catch(() => {});
+        void mutate
+          .current({ id, notes: value, builtOn: texts() })
+          .catch(() => {});
       }
     },
     [],

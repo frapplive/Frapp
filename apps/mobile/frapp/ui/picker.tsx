@@ -3,7 +3,15 @@ import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  scrollbar,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import type { ControlSize } from "./control-size";
 import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";
@@ -107,7 +115,9 @@ export function PickerPill({
       >
         {words}
       </Text>
-      <Symbol name="expand" size="small" tint={color.textMuted} />
+      <View style={styles.chevron}>
+        <Symbol name="expand" size="small" tint={color.textMuted} />
+      </View>
     </Pressable>
   );
 }
@@ -325,9 +335,11 @@ export function PickerList<T extends string>({
   onPick,
   beside = false,
   inline = false,
+  fills = false,
   checked,
   search,
   empty,
+  note,
   label,
 }: {
   value: T | null;
@@ -354,6 +366,10 @@ export function PickerList<T extends string>({
    * start at that edge and add no inset of their own.
    */
   inline?: boolean;
+  /** The list takes all the room under its search line, in a tall sheet. */
+  fills?: boolean;
+  /** Said over the list: part of it couldn't be loaded. */
+  note?: string | null;
 }) {
   const [query, setQuery] = useState("");
   // The held option that was pressed, which then says why it is held.
@@ -455,9 +471,18 @@ export function PickerList<T extends string>({
           />
         </View>
       ) : null}
+      {note ? (
+        <View style={styles.none}>
+          <EmptyLine line={note} />
+        </View>
+      ) : null}
       {/* With a search line the list keeps one height, so the sheet holds
           still while what is typed narrows it. */}
-      <View style={searches ? styles.listSearched : undefined}>
+      <View
+        style={
+          fills ? styles.fills : searches ? styles.listSearched : undefined
+        }
+      >
         {shown.length === 0 ? (
           emptyLine ? (
             <View style={styles.none}>
@@ -500,6 +525,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     alignSelf: "flex-start",
+    maxWidth: "100%",
     gap: space[1.5],
     height: size.controlLarge,
     paddingLeft: space[5],
@@ -532,6 +558,7 @@ const styles = StyleSheet.create({
     color: color.text,
   },
   placeholder: { color: color.textMuted },
+  chevron: { flexShrink: 0 },
   search: {
     paddingHorizontal: size.screenInset,
     paddingTop: space[1],
@@ -541,8 +568,10 @@ const styles = StyleSheet.create({
   // sheet's edge, as the options do.
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
+  fills: { flex: 1 },
   // The pill keeps its own width; the view only gives the bubble a place.
-  anchor: { alignSelf: "flex-start" },
+  // Never past what holds it: a long value is cut inside the pill.
+  anchor: { alignSelf: "flex-start", maxWidth: "100%" },
   besideList: { minWidth: size.menu },
   option: {
     flexDirection: "row",

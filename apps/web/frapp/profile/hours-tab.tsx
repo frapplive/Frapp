@@ -31,13 +31,14 @@ import { useMyStudyPage } from "@repo/hooks/study-hours-page";
 import { can, moreLabel } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
@@ -92,6 +93,8 @@ export function HoursTab({
   useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
+  // Nothing logged yet: the empty place's own button logs the first.
+  const none = entriesQuery.data !== undefined && entries.length === 0;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
@@ -130,7 +133,7 @@ export function HoursTab({
             },
           ]}
         />
-        {view === "service" && mayLog ? (
+        {view === "service" && mayLog && !none ? (
           <Button
             variant="main"
             size="small"
@@ -153,7 +156,10 @@ export function HoursTab({
         ) : entriesQuery.data === undefined ? (
           <Loading />
         ) : entries.length === 0 ? (
-          <EmptyLine>{WORDS.noService}</EmptyLine>
+          <EmptyPlace
+            place="serviceHours"
+            onAdd={mayLog ? () => log.open() : undefined}
+          />
         ) : (
           <Group aria-label={WORDS.service}>
             {entries.map((entry) => (

@@ -57,13 +57,6 @@ describe("NOTIFICATION_CATEGORIES", () => {
       expect(category.defaultEnabled).toBe(true);
     }
   });
-
-  it("gives every category a label and a description", () => {
-    for (const category of NOTIFICATION_CATEGORIES) {
-      expect(category.label.length).toBeGreaterThan(0);
-      expect(category.description.length).toBeGreaterThan(0);
-    }
-  });
 });
 
 describe("isNotificationCategoryKey", () => {

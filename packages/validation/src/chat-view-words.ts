@@ -431,8 +431,6 @@ export const CHANNEL_VIEW_WORDS = {
   failed: "The messages didn't load",
   olderFailed: "Older messages didn't load.",
   tryAgain: "Try again",
-  /** A conversation with nothing in it yet. */
-  empty: "No messages yet.",
   /** A channel the member's chapter list no longer has. */
   gone: "This conversation isn't here anymore.",
   /** The conversation's region, for a screen reader. */
@@ -511,6 +509,8 @@ export const SLASH_WORDS = {
   /** The answer was lost, so it may or may not have run. */
   unconfirmed: (token: string) =>
     `Couldn't confirm /${token} ran. Check before you send it again.`,
+  /** Its Retry settled nothing either: no answer, or a refusal. */
+  stillUnconfirmed: "Still couldn't confirm these points.",
 } as const;
 
 /** The composer (R6Composer, R15Messages). */
@@ -673,7 +673,6 @@ export const CREATE_CARD_WORDS = {
 export const MESSAGES_PAGE_WORDS = {
   title: "Messages",
   search: "Search people and conversations",
-  none: "No conversations yet.",
   noMatch: "No conversations match.",
   loading: "Loading your conversations",
   failed: "Your conversations didn't load",
@@ -787,7 +786,6 @@ export const LINKS_PANE_WORDS = {
   links: "Links",
   linksLoading: "Loading the links",
   linksFailed: "Couldn't load links. Try again in a moment.",
-  noLinks: "No sign-up links in this channel.",
   markDone: "Mark done",
   done: "Done",
 } as const;
@@ -810,8 +808,6 @@ export const SIDE_PANE_WORDS = {
   threadPlaceholder: "Reply in the thread",
   threadLoading: "Loading the thread",
   threadFailed: "The thread didn't load",
-  /** A thread with nothing in it yet, under its first message. */
-  noReplies: "No replies yet.",
   earlierReplies: "Load earlier replies",
   earlierFailed: "Earlier replies didn't load.",
   /** The thread's "...": whether its replies notify you. */
@@ -851,7 +847,7 @@ export const SIDE_PANE_WORDS = {
   searchFailed: "The search didn't finish",
   noResults: "No messages match.",
   /** The search stopped before it looked everywhere: not "nothing found". */
-  searchTimedOut: "The search took too long and stopped. Try fewer words.",
+  searchTimedOut: "The search took too long and stopped. Try other words.",
   searchPartial: "The search stopped early. Some messages may be missing.",
   /** On a result from another conversation: "in # Cabinet". */
   resultIn: (name: string, direct: boolean) =>
@@ -861,7 +857,6 @@ export const SIDE_PANE_WORDS = {
   pinned: "Pinned",
   pinnedLoading: "Loading the pinned messages",
   pinnedFailed: "The pinned messages didn't load",
-  noPins: "Nothing is pinned yet.",
   goToMessage: "Go to the message",
   /** What a pin's "..." is for, for a screen reader. */
   pinOf: (name: string) => `${name}'s pinned message`,

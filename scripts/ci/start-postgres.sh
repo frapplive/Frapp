@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# Start the pgvector Postgres that `pglite-migrations` and `console-machine` in ci.yml use,
-# on localhost:5432 with user and password `postgres`, and wait until it accepts connections.
+# Start the pgvector Postgres that `pglite-migrations` in ci.yml uses, on localhost:5432 with user and password `postgres`, and wait until it accepts connections.
 #
-# These jobs used a `services:` container until #8127. A service container's image is pulled
+# The job used a `services:` container until #8127. A service container's image is pulled
 # before any step from one source, with only a few seconds of retry, so Docker Hub's refusals
-# on 2026-12-16 failed both jobs (pglite-migrations is required in the merge queue). This
+# on 2026-12-16 failed it (it is required in the merge queue). This
 # pulls the image through pull-image.sh (mirror.gcr.io first, Docker Hub second), then runs it.
 set -euo pipefail
 

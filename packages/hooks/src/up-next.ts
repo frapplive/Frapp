@@ -15,7 +15,7 @@ import { records } from "./narrow";
 
 /**
  * The viewer's next event (Up next over the channel list, `now-or-next.ts`)
- * and nearest owed task (the Welcome card, `welcome-back.ts`).
+ * and nearest owed task.
  */
 
 /**

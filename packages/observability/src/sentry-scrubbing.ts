@@ -1757,7 +1757,7 @@ const SPAN_FIELD_ALLOWLIST = new Set([
  * waits, two counts and whether the content was already there. Without them
  * a move reaches Sentry as a bare duration (#2735). The
  * `notification_open.*` keys are the same for a chat opened from a
- * notification (#8982): one of three outcomes, a wait and two flags.
+ * notification (#8982): one of three outcomes, a wait and three flags.
  */
 const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'http.request.method',
@@ -1784,6 +1784,7 @@ const SPAN_DATA_KEY_ALLOWLIST = new Set([
   'notification_open.wait_ms',
   'notification_open.held_before',
   'notification_open.launched_app',
+  'notification_open.in_thread',
 ]);
 
 /**

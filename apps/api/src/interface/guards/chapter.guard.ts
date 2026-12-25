@@ -32,6 +32,7 @@ import {
 import {
   isChatOnly,
   isTenantKind,
+  READ_METHODS,
   SUBSCRIPTION_REFUSALS,
   type ChapterPlanState,
   type TenantKind,
@@ -43,7 +44,6 @@ import {
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { lookupUnavailable } from './guard-lookup';
-import { READ_METHODS } from '../http/read-methods';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
 import { requestContextLookups } from '../../infrastructure/supabase/request-context-cache';
@@ -597,6 +597,7 @@ export class ChapterGuard implements CanActivate {
     request.chapterId = chapterId;
     request.subscriptionStatus = chapter.subscription_status;
     request.enabledModules = structuredClone(chapter.enabled_modules);
+    request.tenantKind = chapter.kind;
 
     this.enforceSubscription(context, request.method, chapter);
 

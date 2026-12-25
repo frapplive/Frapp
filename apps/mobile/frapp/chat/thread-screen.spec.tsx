@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import type { ComposerHold } from "@repo/chat-core/composer-hold";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -344,6 +345,7 @@ import {
   MESSAGE_WORDS,
   REACTORS_WORDS,
   SIDE_PANE_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import * as expoRouter from "expo-router";
@@ -351,6 +353,9 @@ import { takeStagedForward } from "@repo/chat-core/staged-forward";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FrappClientProvider } from "@repo/hooks";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
+import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
@@ -771,6 +776,22 @@ describe("a thread on the phone", () => {
       expect(state.refreshedMentions).toEqual(["I can take five"]);
     });
 
+    it("closes an edit whose message is deleted underneath it", async () => {
+      await draw();
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      state.thread = {
+        ...state.thread,
+        messages: (state.thread.messages as ChatMessage[]).map((one) =>
+          one.id === "m2" ? { ...one, is_deleted: true } : one,
+        ),
+      };
+      await act(async () => tree!.update(screen("m1", null)));
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("");
+    });
+
     it("offers no Edit on the first message where the member can only reply, as web's", async () => {
       // A read-only channel takes replies in a thread but no posts.
       state.channels = [
@@ -1027,7 +1048,7 @@ describe("a thread on the phone", () => {
       messages: [],
     };
     await draw();
-    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noReplies);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.thread.line);
   });
 
   describe("opened at a reply (#8577)", () => {
@@ -1058,6 +1079,38 @@ describe("a thread on the phone", () => {
       expect(settled).toHaveBeenCalled();
       await measure("m2");
       expect(scrolls).toHaveLength(1);
+    });
+
+    it("times the notification that opened it, until it goes to the reply or closes first (#9003)", async () => {
+      const span = vi.mocked(Sentry.startInactiveSpan);
+      const ended = () =>
+        span.mock.calls.map(
+          ([{ attributes }]) => attributes?.["notification_open.outcome"],
+        );
+      span.mockClear();
+      recordRows();
+      const tapped = () =>
+        startTapTiming(
+          "push",
+          () => ({
+            id: "push",
+            category: "chat",
+            was: "open",
+            promises: null,
+          }),
+          { messageId: "m2", inThread: true },
+        );
+      tapped();
+      await draw("m1", "m2");
+      expect(ended()).toEqual(["shown"]);
+
+      await act(async () => tree!.unmount());
+      state.thread = { ...state.thread, messages: [], isLoading: true };
+      tapped();
+      await draw("m1", "m2");
+      await act(async () => tree!.unmount());
+      expect(ended()).toEqual(["shown", "left"]);
+      setRecorder(null);
     });
 
     it("still follows the newest reply when the landing had nowhere to scroll", async () => {

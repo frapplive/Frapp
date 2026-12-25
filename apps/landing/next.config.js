@@ -1,22 +1,17 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { searchIndexingHeaders } from "@repo/validation/search-indexing";
-import {
-  getAnonymousSentryBuildConfig,
-  sentryEnvironmentForVercelEnv,
-} from "@repo/observability/next/sentry-build-config.js";
+import { getAnonymousSentryBuildConfig } from "@repo/observability/next/sentry-build-config.js";
 import { assertProductionLandingAppEnv } from "./lib/assert-production-app-env.js";
 
 // Vercel Production (`VERCEL_ENV=production`) inlines NEXT_PUBLIC_APP_URL
-// into Sign in and the /join redirect, and NEXT_PUBLIC_API_URL into the
-// waitlist form. Blank, staging or localhost fails the build for either (a
-// staging API would quietly take production sign-ups). An unset app URL falls
-// back to production at request time; an unset API URL fails too. Do not import
-// @repo/validation from this file — its "import" condition is TypeScript. The
-// one exception is `@repo/validation/search-indexing`, which is plain `.mjs`.
+// into every link to the web app and the /join redirect. Blank, localhost or
+// another host fails the build; unset falls back to production at request time.
+// Do not import @repo/validation from this file — its "import" condition is
+// TypeScript. The one exception is `@repo/validation/search-indexing`, which
+// is plain `.mjs`.
 assertProductionLandingAppEnv({
   vercelEnv: process.env.VERCEL_ENV,
   appUrl: process.env.NEXT_PUBLIC_APP_URL,
-  apiUrl: process.env.NEXT_PUBLIC_API_URL,
 });
 
 /**
@@ -103,16 +98,13 @@ const nextConfig = {
   env: {
     /**
      * Sentry environment tag, **derived** from Vercel's `VERCEL_ENV` rather
-     * than configured (`preview` is staging, so it is tagged `staging`; see
-     * web's `next.config.js`). Do not add `NEXT_PUBLIC_SENTRY_ENVIRONMENT` to
+     * than configured (see web's `next.config.js`). Do not add `NEXT_PUBLIC_SENTRY_ENVIRONMENT` to
      * Infisical.
      */
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT: sentryEnvironmentForVercelEnv(
-      process.env.VERCEL_ENV,
-    ),
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV || "development",
     /**
      * Sentry `release`, **derived** from `VERCEL_GIT_COMMIT_SHA`. Empty
-     * locally and in non-deploy CI. Staging/production `vercel build`, which
+     * locally and in non-deploy CI. The deploy's `vercel build`, which
      * runs in CI, injects that variable from `DEPLOY_SHA`.
      * Do not add `NEXT_PUBLIC_SENTRY_RELEASE` to Infisical.
      */

@@ -38,6 +38,8 @@ const WEB_PLUMBING_MODULES = [
   "auth/rejected-session",
   // The pages that open signed out, which the proxy reads too (#8155).
   "auth/open-pages",
+  // Leaving for another address by itself, which the recorder is told of.
+  "go-on",
   "auth/base64url",
   // The chapter the app is showing: the store both apps keep it in, the
   // sign-in's claim that seeds it, and choosing another.
@@ -82,7 +84,6 @@ const WEB_PLUMBING_MODULES = [
   // The mark on the account menu's row, apart from the notes so that menu
   // doesn't load them on every page (#8692).
   "whats-new-unread",
-  "onboarding/welcome-due",
   // A stale chunk told apart from any other failure (#6447 review): the new
   // tree's error pages offer a reload for it, on today's rule.
   "chunk-load-error",
@@ -118,7 +119,6 @@ const WEB_PLUMBING_MODULES = [
   "chat/last-channel",
   "chat/chat-links",
   "chat/use-thread-block-list",
-  "chat/recent-emoji",
   // The member's chat density on this browser (3F2, #7444): Settings › Chat
   // in the new window sets the same one today's chat draws, so a browser
   // keeps one density whichever app is showing. It reads only
@@ -178,10 +178,8 @@ const WEB_PLUMBING_MODULES = [
   "dismissed-suggestion",
   "desktop/notices",
   "desktop/update-problem",
-  "notifications/deep-link",
   "settings/settings-paths",
   "standing/standing-doors",
-  "tasks/task-links",
   "as-array",
   // Backwork (3C12 and 3C13, #7304 and #7305): the zip of a narrowed list,
   // and bulk upload's batch, which outlives the page and belongs to one

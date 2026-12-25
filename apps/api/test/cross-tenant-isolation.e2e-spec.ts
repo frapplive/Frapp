@@ -35,6 +35,7 @@ import {
   type SeededTables,
 } from './helpers/supabase-mock.factory';
 import { AllowAllGuard } from './helpers/guard-stubs.factory';
+import { listenForTests } from './helpers/listen-app';
 
 const V1 = '/v1';
 
@@ -374,7 +375,7 @@ describe('Cross-tenant isolation (e2e)', () => {
 
     const instance = moduleFixture.createNestApplication();
     configureApp(instance);
-    await instance.init();
+    await listenForTests(instance);
     return instance;
   }
 
@@ -1254,6 +1255,8 @@ describe('Cross-tenant isolation (e2e)', () => {
       for (const path of [
         '/council/chapters',
         '/council/chapters/candidates',
+        '/council/chapters/invites',
+        '/council/chapters/invites/candidates',
         '/council/recruitment/pnms',
         `/council/recruitment/pnms/${PNM_B}/phone`,
         '/council/recruitment/duplicates',

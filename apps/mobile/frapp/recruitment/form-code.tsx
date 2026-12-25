@@ -1,16 +1,15 @@
 import type { ReactNode } from "react";
-import { Platform, Share, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
-import { failureLine } from "@repo/hooks/error-copy";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupUrl,
 } from "@repo/hooks/rush-signups";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
-import { errorToast } from "../ui/toast";
+import { shareLink } from "../ui/share-link";
 
 /** The white margin round a QR code that lets a camera find its edge. */
 const QUIET_ZONE = space[3];
@@ -60,15 +59,7 @@ export function FormCode({
         variant="main"
         symbol="share"
         label={WORDS.share}
-        onPress={() =>
-          // iOS shares `url` as the link; Android only sends `message`.
-          // Both at once would send the link twice on iOS.
-          void Share.share(
-            Platform.OS === "ios" ? { url } : { message: url },
-          ).catch((error: unknown) =>
-            errorToast({ line: failureLine(error, WORDS.shareFailed) }),
-          )
-        }
+        onPress={() => shareLink(url, WORDS.shareFailed)}
       />
     </View>
   );

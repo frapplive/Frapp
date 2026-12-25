@@ -1,0 +1,73 @@
+/* The site's two buttons: the white one starts a chapter, the outlined one is everything else. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 99px;
+  background: #f5f5f5;
+  color: var(--color-on-main-button);
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  /* The same size on a page that is scaled down (`app/site.css`, `.page`) as in the nav over it. */
+  zoom: calc(1 / var(--page-zoom, 1));
+}
+.button:hover {
+  background: #fff;
+}
+.button svg {
+  flex: none;
+}
+@media (max-width: 359px) {
+  .button {
+    padding: 0 18px;
+  }
+}
+.outlined {
+  background: transparent;
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.36);
+}
+.outlined:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.small {
+  min-height: 44px;
+  padding: 0 20px;
+  font-size: 15px;
+}
+/* A page's first two buttons. They go one over the other on a phone, and where the words beside a drawing leave no room (.stacked). */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (min-width: 900px) and (max-width: 1239px) {
+  .stacked {
+    display: grid;
+    justify-content: start;
+  }
+}
+@media (max-width: 480px) {
+  .pair {
+    display: grid;
+  }
+}
+/* The words that show, then the words that replace them, in one cell: the button keeps its width. */
+.swap {
+  display: grid;
+}
+.swap > span {
+  grid-area: 1 / 1;
+}
+.swap > [aria-hidden="true"] {
+  visibility: hidden;
+}

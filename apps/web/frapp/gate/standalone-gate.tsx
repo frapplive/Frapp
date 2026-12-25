@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import { useStarted } from "../root/use-started";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { FrappRoot } from "../root/frapp-root";
 
@@ -11,7 +12,7 @@ import { FrappRoot } from "../root/frapp-root";
  * (`app/(frapp)/(open)/`, #8756).
  *
  * Signed in, it is the new tree's root, as every other page has. Signed
- * out, the page draws with nothing of an account read: the one signed-out visit that reaches a page here is an
+ * out, the page draws with nothing of an account read: sign-in, and an
  * invite link, which the proxy lets through to `/join` so the invite's
  * house shows before sign-in (`isInviteVisit` in `proxy.ts`); every other
  * address here the proxy signs in first. What a signed-out visitor sees here
@@ -20,23 +21,31 @@ import { FrappRoot } from "../root/frapp-root";
  * first name, last initial and office; never a member's full name.
  */
 export function StandaloneGate({ children }: { children: ReactNode }) {
+  // Here, not only in the root below: the session can take its time.
+  useStarted();
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
-    void createSupabaseBrowserClient()
-      .auth.getSession()
+    const { auth } = createSupabaseBrowserClient();
+    void auth
+      .getSession()
       .then(({ data }) => {
         if (live) setSignedIn(Boolean(data.session));
       })
       .catch(() => {
         if (live) setSignedIn(false);
       });
+    // A code by email signs this page in where it stands.
+    const { data } = auth.onAuthStateChange((_event, session) => {
+      if (live) setSignedIn(Boolean(session));
+    });
     return () => {
       live = false;
+      data.subscription.unsubscribe();
     };
   }, []);
 
   if (signedIn === null) return null;
-  if (!signedIn) return <FrappRoot account={false}>{children}</FrappRoot>;
-  return <FrappRoot>{children}</FrappRoot>;
+  // One root either way, so signing in doesn't start the page again.
+  return <FrappRoot account={signedIn}>{children}</FrappRoot>;
 }

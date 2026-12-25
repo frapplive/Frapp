@@ -30,23 +30,14 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Every source matches through a generated `tsvector` behind a GIN index, so
- * they all share one parse mode and one text-search configuration.
- *
- * `websearch`, not `plain` or `to_tsquery`: it accepts what people actually type
- * into a search box (quoted phrases, `or`, a leading `-` for negation) and never
- * raises a syntax error on stray punctuation — so a query is never a 500. A
- * query that reduces to no lexemes at all (a lone stop word) matches nothing,
- * which is the honest answer rather than an error.
- *
- * `config` must stay in step with the `to_tsvector('english', …)` in the
- * migrations that define these columns: a query parsed under a different
- * configuration than the one that built the vector silently under-matches.
+ * `query` without its lone dashes. `websearch_to_tsquery`, which every source
+ * here parses its text with, reads "Rush - Round 1" as rush and not round, so
+ * the event's own name would list every other Rush event. A dash against a
+ * word ("rush -round") still leaves that word out.
  */
-const TEXT_SEARCH = {
-  type: 'websearch',
-  config: 'english',
-} as const;
+function withoutLoneDashes(query: string): string {
+  return query.replace(/(^|[\s()&|!])-+(?=\s|$)/g, '$1');
+}
 
 /**
  * Explicit column lists for the two sources that used to `select('*')`.
@@ -124,9 +115,6 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * trigram typo tolerance (#585). It joins the department, course and
    * professor at query time, which a generated column can't, so it is a
    * function rather than `.textSearch('search_vector')`.
-   * The function parses the query with `websearch_to_tsquery('english', …)`,
-   * the same parse as `TEXT_SEARCH`, so the raw query still travels as one
-   * opaque argument and is never spliced into a filter.
    *
    * The explicit `select` keeps the generated tsvector out of the response,
    * as for every other source.
@@ -139,7 +127,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     const { data, error } = (await this.supabase
       .rpc('search_backwork_resources', {
         p_chapter_id: chapterId,
-        p_query: query,
+        p_query: withoutLoneDashes(query),
         p_limit: limit,
       })
       .select(BACKWORK_SEARCH_COLUMNS)) as QueryResult<BackworkResource>;
@@ -148,57 +136,44 @@ export class SupabaseSearchRepository implements ISearchRepository {
   }
 
   /**
-   * Event search over the generated `search_vector` (name + description),
-   * backed by `idx_events_search` (same migration).
-   *
-   * Measured on the local stack at 20k events in one chapter, selective term:
-   * the `ILIKE` pair this replaces ran a 20,001-row sequential scan in ~35.7 ms;
-   * the tsquery form is a Bitmap Index Scan at ~0.07 ms.
+   * Event search through `search_events`
+   * (20261225015515_search_names_as_typed.sql, #9019): events whose name has a
+   * word starting with each word typed, or whose name or description matches
+   * the full-text query. Name matches come first, then what is still ahead.
+   * `offset` skips that many, for a caller reading on past hidden events.
    */
   async searchEvents(
     chapterId: string,
     query: string,
     limit: number,
+    offset = 0,
   ): Promise<Event[]> {
     const { data, error } = (await this.supabase
-      .from('events')
-      .select(EVENT_SEARCH_COLUMNS)
-      .eq('chapter_id', chapterId)
-      .textSearch('search_vector', query, TEXT_SEARCH)
-      .limit(limit)) as QueryResult<Event>;
+      .rpc('search_events', {
+        p_chapter_id: chapterId,
+        p_query: withoutLoneDashes(query),
+        p_limit: limit,
+        p_offset: offset,
+      })
+      .select(EVENT_SEARCH_COLUMNS)) as QueryResult<Event>;
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }
 
   /**
-   * Member search: one query, indexed, with the roster never materialised.
+   * Member search through `search_members` (same migration, #9019): members
+   * whose name has a word starting with each word typed, or matches the
+   * full-text query. The match runs in SQL, so the roster is never read into
+   * memory here (#1085).
    *
-   * This used to be two round trips, and the first was unbounded — it selected
-   * EVERY `members` row for the chapter, then passed the whole roster to
-   * `users` as an `.in()` list filtered by `ILIKE '%q%'`. So every keystroke-ish
-   * search read the entire chapter into memory and then substring-scanned the
-   * global `users` table (#1085). At 20 req/min per caller that is O(roster) of
-   * pure waste on a hot path.
+   * `users` is a global table, so the function's own `chapter_id` filter is
+   * the only thing keeping this source chapter-local; `scripts/pglite/tiers/
+   * event-and-member-search.mjs` holds that. The embed names
+   * `members_user_id_fkey` because `members.chat_timeout_by` also reaches
+   * `users` (#6079); a bare one is refused as ambiguous (#6121).
    *
-   * Both halves collapse into a single PostgREST query. `users!inner(…)` makes
-   * the embed an INNER JOIN, which is what allows a filter on an embedded
-   * column to restrict the parent rows; `users.display_name_search` then matches
-   * through `idx_users_display_name_search`. The roster is never fetched, the
-   * match happens in SQL, and `limit` is applied by the database instead of by
-   * the length of whatever the previous query happened to return. The embed
-   * names `members_user_id_fkey` because `members.chat_timeout_by` also
-   * reaches `users` (#6079); a bare one is refused as ambiguous (#6121).
-   *
-   * Chapter scoping is the outer `.eq('chapter_id', …)`: the join filters
-   * WITHIN the chapter's members, so a name that matches in another chapter
-   * cannot surface here. `users` is a global table, and this is the only thing
-   * keeping this source chapter-local — verified against the local stack with
-   * the same query run for two chapters holding same-surnamed members, each
-   * returning only its own.
-   *
-   * `email` is selected because the result shape has always carried it, and it
-   * is NOT part of `display_name_search` — the vector covers `display_name`
-   * alone, deliberately, so this path can never become an address lookup.
+   * `email` is selected because the result shape has always carried it. The
+   * function never matches on it, so this can't become an address lookup.
    */
   async searchMembers(
     chapterId: string,
@@ -206,13 +181,14 @@ export class SupabaseSearchRepository implements ISearchRepository {
     limit: number,
   ): Promise<SearchMemberHit[]> {
     const { data, error } = (await this.supabase
-      .from('members')
+      .rpc('search_members', {
+        p_chapter_id: chapterId,
+        p_query: withoutLoneDashes(query),
+        p_limit: limit,
+      })
       .select(
         'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email, contact_email, contact_emails)',
-      )
-      .eq('chapter_id', chapterId)
-      .textSearch('users.display_name_search', query, TEXT_SEARCH)
-      .limit(limit)) as QueryResult<{
+      )) as QueryResult<{
       id: string;
       user_id: string;
       chapter_id: string;
@@ -269,7 +245,9 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * same full-text match, because the GIN index on `content_search` has no
    * channel column. `rpc()` POSTs its arguments: one call, one match, however
    * many channels and however long the query. The function applies the same
-   * filters and the same `websearch` / `english` parse as {@link TEXT_SEARCH}.
+   * filters, and parses the query as `websearch` / `english`. The
+   * configuration must stay the one `content_search` was built with: a query
+   * parsed under another finds less and raises nothing.
    *
    * It reads only the ids it is handed: `SearchService` has already passed
    * each through `canAccessChannel`. The rows are sorted again here by the
@@ -347,7 +325,10 @@ export class SupabaseSearchRepository implements ISearchRepository {
     };
     const request =
       fn === 'search_chat_messages_text'
-        ? this.supabase.rpc(fn, { ...args, p_query: filters.query ?? '' })
+        ? this.supabase.rpc(fn, {
+            ...args,
+            p_query: withoutLoneDashes(filters.query ?? ''),
+          })
         : this.supabase.rpc(fn, args);
     const { data, error } = (await request.select(
       MESSAGE_SEARCH_COLUMNS,

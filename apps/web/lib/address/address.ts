@@ -195,6 +195,43 @@ export function backToAddress(under: (address: string) => boolean): boolean {
   return true;
 }
 
+/** The part of the browser's Navigation API read here; TypeScript has none. */
+type TabHistory = {
+  readonly currentEntry: { readonly index: number } | null;
+  entries(): readonly {
+    readonly index: number;
+    readonly url: string | null;
+    /** False past a reload: going there would load the app again. */
+    readonly sameDocument: boolean;
+  }[];
+};
+
+/**
+ * Goes Back to the nearest entry showing `href`, whatever pages are between,
+ * and says whether it did. The marks above are on this page's own entries;
+ * one the router pushed on another page only the browser knows of, through
+ * its Navigation API. `false` in a browser without it.
+ */
+export function backToPage(href: string): boolean {
+  const { navigation } = window as { navigation?: TabHistory };
+  const here = navigation?.currentEntry?.index;
+  if (navigation === undefined || here === undefined) return false;
+  const to = withoutHash(addressWith(href, {}));
+  const under = navigation
+    .entries()
+    .filter(
+      ({ index, url, sameDocument }) =>
+        index < here &&
+        sameDocument &&
+        url !== null &&
+        withoutHash(addressWith(url, {})) === to,
+    )
+    .at(-1);
+  if (!under) return false;
+  window.history.go(under.index - here);
+  return true;
+}
+
 /**
  * Goes to `href` without asking the server, when it is the page already
  * open with another query (one conversation to the next on `/chat`), and

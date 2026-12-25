@@ -24,6 +24,8 @@
  * nothing about a member.
  */
 
+import { getRecorder } from "./recorder";
+
 /** A move with no screen loading for it is dropped as abandoned after this. */
 export const MOVE_ABANDON_MS = 10_000;
 
@@ -140,6 +142,8 @@ export interface MoveTimer {
     screen: string,
     options: { seenBefore: boolean; address: string },
   ) => void;
+  /** The screen showing took something off its own address, and is still it. */
+  readdressed: (from: string, to: string) => void;
   /** The move in progress, for a walk that reads its counts. */
   open: () => Readonly<OpenMove> | null;
   /** The screen that last reported its content. */
@@ -266,6 +270,9 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
         apiReads: open.apiReads,
       });
     },
+    readdressed(from, to) {
+      if (currentAddress === from) currentAddress = to;
+    },
     open: () => live(),
     current: () => current,
   };
@@ -334,9 +341,7 @@ export function stallReport(stall: StallRecord): {
  * name can't ride along in one by mistake.
  */
 export function isMoveScreenName(name: string): boolean {
-  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(
-    name,
-  );
+  return /^([a-z][a-z-]*|\[[a-z]+\])(\/([a-z][a-z-]*|\[[a-z]+\]))*$/.test(name);
 }
 
 /**
@@ -351,8 +356,12 @@ export function isMoveScreenName(name: string): boolean {
 export interface ContentGate {
   /** A skeleton is showing; call what it returns when it goes. */
   hold: () => () => void;
-  /** A screen's marker: it is now the screen being opened. */
-  arm: (screen: string, address: string) => void;
+  /**
+   * A screen's marker: it is now the screen being opened. `unmarked` is the
+   * address without what the screen takes off it once it has acted on it (the
+   * message a link goes to): nobody goes anywhere as one of those goes.
+   */
+  arm: (screen: string, address: string, unmarked?: string) => void;
   /**
    * The app left the foreground (the phone's app state, the web's tab). A
    * wait already past the stall limit is reported; after that nobody is
@@ -452,10 +461,17 @@ export interface StallWatch {
   reportsPerRun?: number;
 }
 
+/** Whether an address only lost something of `was`. */
+function isRestOf(address: string, was: string): boolean {
+  const had = was.split(/[?&]/);
+  return address.split(/[?&]/).every((part) => had.includes(part));
+}
+
 export function createContentGate(
   timer: Pick<
     MoveTimer,
     | "content"
+    | "readdressed"
     | "responded"
     | "movedOn"
     | "keep"
@@ -474,6 +490,7 @@ export function createContentGate(
   } | null = null;
   let waiting = false;
   let armedAddress: string | null = null;
+  let armedUnmarked: string | null = null;
 
   // The stall watch (#8053). One open move is watched at a time, by its
   // press; its numbers are kept here because the timer forgets a move on its
@@ -572,6 +589,7 @@ export function createContentGate(
       const { screen, address, seenBefore } = pending;
       pending = null;
       timer.content(screen, { seenBefore, address });
+      getRecorder()?.screenShown();
     });
   };
   return {
@@ -588,7 +606,20 @@ export function createContentGate(
         settle();
       };
     },
-    arm(screen, address) {
+    arm(screen, address, unmarked = address) {
+      if (
+        armedAddress !== null &&
+        address !== armedAddress &&
+        unmarked === armedUnmarked &&
+        isRestOf(address, armedAddress)
+      ) {
+        if (pending) pending.address = address;
+        timer.readdressed(armedAddress, address);
+        // So that the same link again is a move again.
+        armedAddress = address;
+        return;
+      }
+      armedUnmarked = unmarked;
       if (address !== armedAddress) {
         const before = timer.open();
         timer.movedOn();
@@ -603,6 +634,11 @@ export function createContentGate(
         // A new address is the page answering a press; a marker remounting
         // on the same one isn't.
         timer.responded();
+        const open = timer.open();
+        getRecorder()?.screenOpened(
+          screen,
+          open && stall ? stall.now() - open.pressedAt : 0,
+        );
       }
       armedAddress = address;
       pending = { screen, address, seenBefore: holds === 0 };

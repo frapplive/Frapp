@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { AppState, StyleSheet, Text, View } from "react-native";
+import { AppState, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused, useRouter } from "expo-router";
 import {
   NavigationContext,
@@ -30,6 +30,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useReplyQuotes } from "@repo/hooks/reply-quotes";
 import { useMentionTargets } from "@repo/hooks/use-chat-row-people";
 import { useComposerCard } from "@repo/hooks/use-composer-card";
+import { useComposerTarget } from "@repo/hooks/use-composer-target";
 import { useConversationDraft } from "@repo/hooks/use-conversation-draft";
 import { useConversationRows } from "@repo/hooks/use-conversation-rows";
 import { useMovedIn } from "@repo/hooks/use-moved-in";
@@ -71,6 +72,7 @@ import {
   type MentionPick,
   type MentionRolePick,
   MESSAGE_MENU_WORDS,
+  NO_DRAFT_PICKS,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -96,14 +98,15 @@ import {
   threadPath,
   type TabKey,
 } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header, TitleMark } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { errorToast, tellAs, toast } from "../ui/toast";
 import { useConversationBackground } from "@repo/hooks/conversation-background";
 import { ChatBackground } from "./chat-background";
@@ -114,8 +117,8 @@ import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { ScheduledLine } from "./scheduled";
+import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
-import { useComposerTarget } from "./use-composer-target";
 import { useForward } from "./use-forward";
 import { minutesArrivalRoute } from "../resources/open-file";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -140,7 +143,7 @@ import {
 import { BlockListLine } from "./block-list-line";
 import { MakeAlbumDialog } from "./album-offer";
 import { ImportantLine } from "./important-line";
-import { SignedInCard } from "../onboarding/welcome-back/signed-in-card";
+import { SignedInCard } from "./signed-in-card";
 import { JumpLine, Timeline } from "./timeline";
 
 /**
@@ -371,6 +374,11 @@ function Conversation({
     messages: chat.messages,
     viewerId,
   });
+  const checks = useConversationChecks({
+    open: focused && !chat.isLoading && !chat.unavailable ? channel.id : null,
+    messages: chat.messages,
+    names: people,
+  });
   const {
     retry,
     discard,
@@ -533,10 +541,16 @@ function Conversation({
   // The one thing waiting in the box: a reply, an edit, a forward or an
   // answer to post.
   const waits = useComposerTarget({
-    chat,
+    messages: chat.messages,
+    send: chat.send,
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(() => NO_DRAFT_PICKS);
+    },
     stage: askPostStage,
     nameFor,
     authorOf: people.authorOf,
+    errorToast,
   });
   const { target, isOut, takeReply, giveBack, isWaiting, whileOut } = waits;
   // Forward (#7028): the message waits in the box, where there is one.
@@ -551,6 +565,7 @@ function Conversation({
   const { isOffline } = useConnection();
   // The card from the plus, or one sent here from its own menu, waits in the
   // box until Send (#8187). A reply, edit or forward stages over it.
+  const { sendCard: sendWaiting } = chat;
   const waiting = useComposerCard({
     channelId: channel.id,
     viewerId,
@@ -559,7 +574,14 @@ function Conversation({
     isOffline,
     covered: target !== null,
     nameOf: people.nameOf,
-    sendCard: chat.sendCard,
+    sendCard: (card, note) => {
+      followSend();
+      return card.kind === "gif"
+        ? checks.send((clientMessageId) =>
+            sendWaiting(card, note, clientMessageId),
+          )
+        : sendWaiting(card, note);
+    },
     toasts: { toast, errorToast },
     warningTrack: "channel-screen: answer warning",
     report: (cause, tags) => Sentry.captureException(cause, { tags }),
@@ -671,7 +693,7 @@ function Conversation({
     [onMessageSettled],
   );
   const jumping = useMessageJump({ ...jump, named: messageId, consumeNamed });
-  useTapTiming(messageId, jumping);
+  useTapTiming(messageId, jumping, jump.drawnIds);
   // The line floats where a jump's line does, so it waits under one; the
   // timeline's own "N hidden" count says it meanwhile.
   const blockLineShown = blockNotice !== null && jumping.notice === null;
@@ -681,6 +703,7 @@ function Conversation({
       viewerId,
       density,
       ...people,
+      nameDrawn: checks.nameDrawn,
       quotes,
       jumpTo: jumping.jumpTo,
       startReply: replyTo,
@@ -692,7 +715,10 @@ function Conversation({
       // quick row or the picker is, `frapp-ui.md` § Emoji picker).
       toggleReaction,
       retry: (message) => void retry(message.client_message_id),
-      discard: (message) => void discard(message.client_message_id),
+      discard: (message) => {
+        checks.letGo(message.client_message_id);
+        void discard(message.client_message_id);
+      },
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
@@ -708,6 +734,7 @@ function Conversation({
       viewerId,
       density,
       people,
+      checks,
       quotes,
       jumping.jumpTo,
       replyTo,
@@ -760,23 +787,29 @@ function Conversation({
 
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
-  // A reply goes with it, out of the box; if the outbox refuses the send,
-  // the reply goes back with the words.
+  // A reply goes with it, out of the box; if the outbox refuses the send and
+  // the words go back, the reply does too.
   const { send, edit } = chat;
   const sendDraft = useCallback(
     ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
       setFollow((count) => count + 1);
       const reply = takeReply();
-      void send(body, {
-        replyToId: reply?.messageId ?? null,
-        mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
-        rolePicks: rolePicks.length > 0 ? rolePicks : null,
-        restoreText,
-      }).then((queued) => {
-        if (!queued && reply) giveBack(reply);
-      });
+      void checks
+        .send((clientMessageId) =>
+          send(body, {
+            replyToId: reply?.messageId ?? null,
+            mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
+            rolePicks: rolePicks.length > 0 ? rolePicks : null,
+            restoreText,
+            clientMessageId,
+            onRefused: () => checks.letGo(clientMessageId),
+          }),
+        )
+        .then((gone) => {
+          if (!gone && reply) giveBack(reply);
+        });
     },
-    [send, takeReply, giveBack],
+    [checks, send, takeReply, giveBack],
   );
   const saveEdit = useCallback(
     (
@@ -794,8 +827,16 @@ function Conversation({
     (kind: CreateKind) => router.push(createPath(channel.id, kind)),
     [router, channel.id],
   );
+  const { sendGif } = chat;
+  const sendGifHere = useCallback<typeof sendGif>(
+    (gif, options) =>
+      checks.send((clientMessageId) =>
+        sendGif(gif, { ...options, clientMessageId }),
+      ),
+    [checks, sendGif],
+  );
   const attach = useComposerAttach(
-    chat,
+    { ...chat, sendGif: sendGifHere },
     channel.id,
     followSend,
     takeGifReply,
@@ -825,6 +866,7 @@ function Conversation({
       blockState={blockState}
       viewerId={viewerId}
       named={channel.type !== "DM"}
+      onTypists={checks.setTypists}
     />
   );
 
@@ -845,7 +887,11 @@ function Conversation({
         <Waiting density={density} />
       ) : (
         <InRoom style={styles.emptyRoom}>
-          <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
+          {/* It scrolls: with the keyboard up, a small phone has less room
+              than the picture. */}
+          <ScrollView keyboardShouldPersistTaps="handled">
+            <EmptyPlace place={canPost ? "channel" : "quietChannel"} />
+          </ScrollView>
           {/* Someone writing the first message still shows. */}
           {typing}
         </InRoom>
@@ -875,6 +921,7 @@ function Conversation({
               follow={follow}
               landing={jumping.landing}
               jumping={jumping.active}
+              endJump={jumping.dismiss}
               resume={resume}
               movedIn={movedIn}
               onVisibleMessages={important.reportVisible}
@@ -885,6 +932,8 @@ function Conversation({
               }
               albumOffer={album.offer}
               typing={typing}
+              inFront={focused}
+              checks={checks}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -895,6 +944,7 @@ function Conversation({
   // under its glass.
   const foot = (
     <>
+      {direct ? null : <SignedInCard />}
       {/* What the member scheduled here, over the box, even where they
           can't post now, so it can still be changed (R15Messages). */}
       {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
@@ -996,14 +1046,6 @@ function Conversation({
             important.markSeen([messageId]);
             jumping.jumpTo(messageId);
           }}
-        />
-        {/* Once, after Welcome back on a new phone (#6564). */}
-        <SignedInCard
-          hidden={
-            jumping.notice !== null ||
-            blockNotice !== null ||
-            (important.total > 0 && important.next !== null)
-          }
         />
       </ConversationStage>
       {messageActions.node}

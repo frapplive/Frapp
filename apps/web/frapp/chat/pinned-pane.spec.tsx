@@ -5,6 +5,7 @@ import {
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
   moreLabel,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { PinnedPane } from "./pinned-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -234,12 +235,12 @@ describe("the pinned pane", () => {
     pane();
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(screen.getByText(SIDE_PANE_WORDS.pinsHidden(1))).toBeInTheDocument();
-    expect(screen.queryByText(SIDE_PANE_WORDS.noPins)).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.pinned.line)).toBeNull();
   });
 
   it("says nothing is pinned yet in one line", () => {
     pane();
-    expect(screen.getByText(SIDE_PANE_WORDS.noPins)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.pinned.line)).toBeInTheDocument();
   });
 
   it("reads the list again when a pin changes in the open conversation, not as it opens", () => {

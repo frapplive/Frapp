@@ -2,19 +2,18 @@ import { JOIN_MARK_MS } from "@repo/hooks/join-mark";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  clearRememberedInviteThen,
   consumeRememberedInviteToken,
   extractInviteToken,
   extractInviteTokenFromQuery,
   hydrateRememberedInvite,
   inviteKeptThroughSignOut,
   keepInviteThroughSignOut,
-  peekRememberedInviteThen,
   peekRememberedInviteToken,
   REMEMBER_INVITE_MS,
   rememberInviteToken,
   resetRememberedInviteForTests,
   takeInviteTokenFromLink,
+  wentInAtInvite,
 } from "./invite-token";
 
 afterEach(() => {
@@ -56,7 +55,7 @@ describe("the remembered invite, across a sign-in and a relaunch (#5625)", () =>
   const KEY = "frapp.mobile.pending-invite";
 
   it("keeps it on the phone, and forgets it there once taken", async () => {
-    rememberInviteToken("tok-1", "join");
+    rememberInviteToken("tok-1", { wentIn: true });
     await Promise.resolve();
     expect(AsyncStorage.setItem).toHaveBeenLastCalledWith(
       KEY,
@@ -70,11 +69,11 @@ describe("the remembered invite, across a sign-in and a relaunch (#5625)", () =>
   it("reads one a past run left, with its mark", async () => {
     const now = Date.now();
     vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
-      JSON.stringify({ token: "tok-2", then: "join", at: now - 60_000 }),
+      JSON.stringify({ token: "tok-2", wentIn: true, at: now - 60_000 }),
     );
     await hydrateRememberedInvite(now);
     expect(peekRememberedInviteToken()).toBe("tok-2");
-    expect(peekRememberedInviteThen(now)).toBe("join");
+    expect(wentInAtInvite("tok-2", now)).toBe(true);
   });
 
   it("drops one older than an invite lives", async () => {
@@ -82,7 +81,7 @@ describe("the remembered invite, across a sign-in and a relaunch (#5625)", () =>
     vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
       JSON.stringify({
         token: "tok-3",
-        then: null,
+        wentIn: false,
         at: now - REMEMBER_INVITE_MS - 1,
       }),
     );
@@ -92,21 +91,25 @@ describe("the remembered invite, across a sign-in and a relaunch (#5625)", () =>
 
   it("lets an invite remembered in this run win over the stored one", async () => {
     vi.mocked(AsyncStorage.getItem).mockResolvedValueOnce(
-      JSON.stringify({ token: "stale", then: null, at: Date.now() }),
+      JSON.stringify({ token: "stale", wentIn: false, at: Date.now() }),
     );
     rememberInviteToken("fresh");
     await hydrateRememberedInvite();
     expect(peekRememberedInviteToken()).toBe("fresh");
   });
 
-  it("lets the card's mark lapse, and clears it once acted on", () => {
-    rememberInviteToken("tok-4", "join");
-    expect(peekRememberedInviteThen()).toBe("join");
-    expect(peekRememberedInviteThen(Date.now() + JOIN_MARK_MS + 1)).toBeNull();
-    clearRememberedInviteThen();
-    expect(peekRememberedInviteThen()).toBeNull();
-    // The invite itself stays until it is joined or declined.
+  it("lets the mark lapse, and keeps the invite itself", () => {
+    rememberInviteToken("tok-4", { wentIn: true });
+    expect(wentInAtInvite("tok-4")).toBe(true);
+    expect(wentInAtInvite("tok-4", Date.now() + JOIN_MARK_MS + 1)).toBe(false);
     expect(peekRememberedInviteToken()).toBe("tok-4");
+  });
+
+  it("marks only the invite that was gone into", () => {
+    rememberInviteToken("tok-5", { wentIn: true });
+    expect(wentInAtInvite("tok-6")).toBe(false);
+    rememberInviteToken("tok-6");
+    expect(wentInAtInvite("tok-6")).toBe(false);
   });
 });
 
@@ -128,11 +131,11 @@ describe("takeInviteTokenFromLink", () => {
 });
 
 describe("keepInviteThroughSignOut (#5775)", () => {
-  it("remembers the invite unmarked and says it is being kept", () => {
-    rememberInviteToken("tok-1", "join");
+  it("remembers the invite at its door and says it is being kept", () => {
+    rememberInviteToken("tok-1", { wentIn: true });
     keepInviteThroughSignOut("tok-1");
     expect(peekRememberedInviteToken()).toBe("tok-1");
-    expect(peekRememberedInviteThen()).toBeNull();
+    expect(wentInAtInvite("tok-1")).toBe(false);
     expect(inviteKeptThroughSignOut()).toBe(true);
   });
 

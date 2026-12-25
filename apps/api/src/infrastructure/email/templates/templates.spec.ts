@@ -1,5 +1,6 @@
 import type { CouncilReviewFacts } from '#domain/entities/council-review.entity';
 import { councilAskEmail } from './council-ask.email';
+import { councilChapterInviteEmail } from './council-chapter-invite.email';
 import {
   councilDecisionEmail,
   councilWaitingEmail,
@@ -68,6 +69,14 @@ const councilAsk = {
   answerUrl: 'https://app.frapp.live',
 };
 
+const councilChapterInvite = {
+  to,
+  councilName: 'Interfraternity Council',
+  chapterName: 'Beta Theta Omega',
+  reminder: false,
+  setUpUrl: 'https://app.frapp.live/join',
+};
+
 const emails = [
   [
     'billing reminder',
@@ -80,8 +89,10 @@ const emails = [
         due_on: '2027-08-18',
         whole_exec: false,
         last: false,
+        plan: 'pro',
         interval: 'month',
         half_off: false,
+        charge_on: null,
       },
       billingUrl: 'https://app.frapp.live/settings?tab=billing',
     }),
@@ -162,6 +173,11 @@ const emails = [
   ],
   ['council approved', councilDecisionEmail(decision), null],
   ['council invite', councilAskEmail(councilAsk), null],
+  [
+    'council invite to a chapter not on Frapp',
+    councilChapterInviteEmail(councilChapterInvite),
+    'Interfraternity Council',
+  ],
   ['council school share', councilSchoolShareEmail(schoolShare), null],
 ] as const;
 
@@ -222,7 +238,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(renderEmail(content).text).toBe(
       [
         "You're signed up",
-        'State IFC and the chapters you picked have your details, and will be in touch about recruitment.',
+        'State IFC has your details, and will be in touch about recruitment.',
         'Chapters: Alpha House, Beta House',
         'Change my chapters: https://x/i',
         'Withdraw or delete my info: https://x/w',
@@ -249,7 +265,7 @@ describe('the onboarding emails in the new look (#6566)', () => {
       [
         "You're on Northfield's list",
         'Northfield has your details and will be in touch about recruitment.',
-        'Your name, email, class year and phone also went to State IFC, which keeps one recruitment list for your school.',
+        'Your name, email, class year and phone also went to State IFC.',
         'Withdraw or delete my info: https://x/w',
         'The form: https://x/i',
         'Sent by Frapp for Northfield',
@@ -267,9 +283,9 @@ describe('the onboarding emails in the new look (#6566)', () => {
     expect(renderEmail(content).text).toBe(
       [
         'Your details went to State IFC',
-        'Northfield has joined State IFC on Frapp. As the form you filled in said, your name, email, class year and phone now also go to State IFC, which keeps one recruitment list for your school.',
-        "The council sees which chapters you picked, and which one you join. It can share these details with staff at your school. Other chapters don't see that you signed up with Northfield.",
-        'To withdraw or delete your recruitment information, use the "Withdraw or delete my info" link in the confirmation email Northfield\'s form sent you.',
+        'Northfield has joined State IFC on Frapp, so your name, email, class year and phone now also go to State IFC.',
+        'The council sees which chapters you picked and which one you join, and can share these details with staff at your school.',
+        "You can withdraw or delete your answers from the link in Northfield's confirmation email.",
         'Sent by Frapp for Northfield',
       ].join('\n\n'),
     );
@@ -280,7 +296,9 @@ describe('the onboarding emails in the new look (#6566)', () => {
       interestFormPushedUpEmail({ to, chapterName: '', councilName: '' }),
     ).text;
     expect(pushed).toMatch(/^Your details went to the council\n/);
-    expect(pushed).toContain('signed up with the chapter.');
+    expect(pushed).toContain(
+      "from the link in the chapter's confirmation email.",
+    );
     expect(pushed).not.toMatch(/\S The (chapter|council)/);
     expect(
       renderEmail(
@@ -458,4 +476,18 @@ describe('the onboarding emails in the new look (#6566)', () => {
     );
     expect(text).toContain('Open: https://app.frapp.live/school');
   });
+});
+
+it('names the council, the chapter and the address an invite works for', () => {
+  const first = councilChapterInviteEmail(councilChapterInvite);
+  expect(first.subject).toBe(
+    'Interfraternity Council invited Beta Theta Omega to join it on Frapp',
+  );
+  const { text } = renderEmail(first);
+  expect(text).toContain(`Sign in with this address, ${to}.`);
+  expect(text).toContain('https://app.frapp.live/join');
+  expect(
+    councilChapterInviteEmail({ ...councilChapterInvite, reminder: true })
+      .subject,
+  ).toBe('Interfraternity Council is waiting on Beta Theta Omega');
 });

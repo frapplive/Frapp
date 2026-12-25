@@ -26,6 +26,7 @@ describe("start funnel (#8874)", () => {
       "start-describe-chapter",
       "start-choose-look",
       "start-open-chapter",
+      "start-join-council",
       "start-verify-school",
       "start-describe-council",
       "start-open-council",

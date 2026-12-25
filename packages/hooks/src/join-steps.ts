@@ -1,61 +1,15 @@
 /**
- * The join flow's steps after the invite (Cutover 4.2, #6560; the "Jordan
- * joining" lane of `O-Paths`), pure so web's `apps/web/frapp/onboarding/join/`
- * and the phone's `apps/mobile/frapp/onboarding/join/` walk the same steps
- * and finish onboarding at the same place.
- *
- * 1. The invite, where signing in joins (`joinInviteFrom` says which case).
- * 2. Your room: real first and last name, photo and class. A member who
- *    joined before it asked for the real name walks this step alone, once
- *    (`nameOnly`, #8209).
- * 3. Notifications, on the phone only: each phone asks for itself, and the
- *    web's welcome has never had the step.
- * 4. The front door, once per person (`useFrontDoorPending`): never on a
- *    new phone or in a second chapter.
- * 5. The chapter's channel, where "<name> moved in" sits in a room tile.
- *
- * `has_completed_onboarding` is written on leaving the last question, so a
- * member who stops halfway is asked again (#5815): Notifications on the
- * phone, Your room on the web. The front door is no question and never
- * finishes anything.
+ * What joining leaves behind it, the same on web and the phone: the visit that
+ * asks a member for their name alone (#8209), and the "moved in" tiles in the
+ * chapter's channel. Joining's own steps are `./use-invite-flow` and
+ * `./use-welcome-flow`.
  */
 
 import { calendarDayKey, dayDividerLabel } from "@repo/chat-core/grouping";
-import { firstNameOf } from "@repo/validation";
-
-export type JoinStep =
-  "invite" | "your-room" | "notifications" | "front-door" | "chapter";
-
-export type JoinPlatform = "web" | "phone";
-
-/** The steps this person walks, in order. */
-export function joinStepsFor({
-  platform,
-  frontDoorPending,
-  nameOnly = false,
-}: {
-  platform: JoinPlatform;
-  /** `useFrontDoorPending`: false once they've walked through on any device. */
-  frontDoorPending: boolean;
-  /**
-   * A member already set up who owes only their real name (the gate's
-   * `real-name`, #8209): Your room alone, then back to the chapter.
-   */
-  nameOnly?: boolean;
-}): JoinStep[] {
-  if (nameOnly) return ["your-room", "chapter"];
-  return [
-    "invite",
-    "your-room",
-    ...(platform === "phone" ? (["notifications"] as const) : []),
-    ...(frontDoorPending ? (["front-door"] as const) : []),
-    "chapter",
-  ];
-}
 
 /**
  * The address param the gate's `real-name` answer adds to `/welcome`
- * (`/welcome?only=name`) on both apps, so the steps are Your room alone.
+ * (`/welcome?only=name`) on both apps, which asks for the name and no more.
  */
 export const NAME_ONLY_PARAM = "only";
 export const NAME_ONLY_VALUE = "name";
@@ -65,47 +19,6 @@ export function isNameOnlyVisit(
   only: string | readonly string[] | null | undefined,
 ): boolean {
   return (Array.isArray(only) ? only[0] : only) === NAME_ONLY_VALUE;
-}
-
-/** The step after `step`, or "chapter" once there is none. */
-export function nextJoinStep(
-  steps: readonly JoinStep[],
-  step: JoinStep,
-): JoinStep {
-  const index = steps.indexOf(step);
-  return index < 0 ? "chapter" : (steps[index + 1] ?? "chapter");
-}
-
-/**
- * Whether leaving `step` marks onboarding done: the last question asked. A
- * name-only visit (no "invite" step) finishes nothing: that member was
- * already set up.
- */
-export function finishesOnboarding(
-  steps: readonly JoinStep[],
-  step: JoinStep,
-): boolean {
-  if (!steps.includes("invite")) return false;
-  const questions = steps.filter(
-    (each) => each === "your-room" || each === "notifications",
-  );
-  return questions[questions.length - 1] === step;
-}
-
-/**
- * "Jordan" from "Jordan Reyes": how the flow speaks to the person. The same
- * function as `firstNameOf` in `@repo/validation`, kept under the join
- * flow's name for its callers.
- */
-export const joinFirstName = firstNameOf;
-
-/**
- * "Text Marcus" on a dead link (`N-InviteStates`): Messages opens with the
- * ask already typed. The card carries no phone number, so the person picks
- * Marcus; `sms:?&body=` is the form both iOS and Android read.
- */
-export function askForLinkHref(text: string): string {
-  return `sms:?&body=${encodeURIComponent(text)}`;
 }
 
 /** How long a "moved in" tile stays in the chapter's channel. */

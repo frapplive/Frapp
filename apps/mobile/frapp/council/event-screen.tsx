@@ -30,9 +30,10 @@ import {
   useCouncilEventActions,
   useCouncilEventChapter,
   useCouncilEventLinks,
+  useCouncilCalendarAccess,
 } from "@repo/hooks/use-council-events";
 import { useNowDate } from "@repo/hooks/use-now";
-import { canManageCouncilCalendar, SHELL_PLACE_NAMES } from "@repo/validation";
+import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { asRoute } from "@/lib/href";
 import { shareQrPicture, type QrDrawing } from "@/lib/share-qr";
@@ -43,8 +44,9 @@ import {
   SHELL_PATHS,
 } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { copyText } from "../ui/copy";
 import { Face } from "../ui/face";
 import { Header } from "../ui/header";
@@ -107,7 +109,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
   const nav = useShellNav();
   const router = useRouter();
   const now = useNowDate();
-  const manage = canManageCouncilCalendar(useShellAccess().access);
+  const { manage, names } = useCouncilCalendarAccess(useShellAccess().access);
   const actions = useCouncilEventActions(event.id, tell);
   const [deleting, setDeleting] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -141,6 +143,17 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
       },
     );
   };
+  const downloads: MenuEntry[] =
+    names && event.people > 0
+      ? [
+          {
+            label: WORDS.download,
+            icon: "download",
+            disabled: actions.downloading || undefined,
+            onSelect: download,
+          },
+        ]
+      : [];
   const more: MenuEntry[] = manage
     ? [
         {
@@ -148,16 +161,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
           icon: "edit",
           onSelect: () => nav(councilEventEditPath(event.id)),
         },
-        ...(event.people > 0
-          ? [
-              {
-                label: WORDS.download,
-                icon: "download" as const,
-                disabled: actions.downloading || undefined,
-                onSelect: download,
-              },
-            ]
-          : []),
+        ...downloads,
         "separator",
         {
           label: WORDS.delete,
@@ -166,7 +170,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
           onSelect: () => setDeleting(true),
         },
       ]
-    : [];
+    : downloads;
 
   return (
     <Screen
@@ -181,6 +185,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
       }
     >
       <View style={styles.body}>
+        <ReadOnlyRow />
         <EventHead
           name={event.name}
           when={
@@ -226,7 +231,7 @@ function EventBody({ event }: { event: CouncilEventDetail }) {
                     />
                   }
                   onOpen={
-                    manage
+                    names
                       ? () => nav(councilEventChapterPath(event.id, chapter.id))
                       : undefined
                   }

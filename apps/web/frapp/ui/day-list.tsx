@@ -2,13 +2,16 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import type { MenuEntries } from "./menu";
-import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
-import { Group, Row } from "./row";
 import { S } from "./symbol";
+
+/** The days, what each is laid out in, and the column its name stands in. */
+export const DAYS_CLASS = "fr:@container/days fr:flex fr:flex-col fr:gap-5";
+export const DAY_CLASS =
+  "fr:flex fr:flex-col fr:gap-2 fr:@day-beside/days:flex-row fr:@day-beside/days:gap-0";
+export const DAY_NAME_CLASS = "fr:shrink-0 fr:@day-beside/days:w-day-column";
 
 /**
  * A list of days (R2Schedule, R15Required): each day's name and date in a
@@ -16,8 +19,8 @@ import { S } from "./symbol";
  * first; any list that files things by day (a member's Hours, Points) can
  * take it.
  *
- * At the narrowest pane (576) the column still leaves the rows 400. In a
- * phone's window the day is one line over its rows instead (#9000).
+ * In a list too narrow for both (Schedule beside an open event on a small
+ * laptop) the day stands over its rows, as on the phone.
  */
 export function DayList({
   label,
@@ -31,10 +34,7 @@ export function DayList({
   children: ReactNode;
 }) {
   return (
-    <div
-      aria-label={label}
-      className={cn("fr:flex fr:flex-col fr:gap-5", className)}
-    >
+    <div aria-label={label} className={cn(DAYS_CLASS, className)}>
       {children}
     </div>
   );
@@ -60,8 +60,13 @@ export function DaySection({
 }) {
   return (
     <section aria-label={date ? `${heading}, ${date}` : heading}>
-      <div className="fr:flex fr:max-rail:flex-col fr:max-rail:gap-1.5">
-        <div className="fr:w-day-column fr:shrink-0 fr:pt-3 fr:max-rail:flex fr:max-rail:w-auto fr:max-rail:items-baseline fr:max-rail:gap-2 fr:max-rail:pt-0">
+      <div className={DAY_CLASS}>
+        <div
+          className={cn(
+            DAY_NAME_CLASS,
+            "fr:flex fr:items-baseline fr:gap-2 fr:@day-beside/days:block fr:@day-beside/days:pt-3",
+          )}
+        >
           <p
             className={cn(
               "fr:m-0 fr:text-label fr:font-semibold",
@@ -80,121 +85,6 @@ export function DaySection({
         </div>
       </div>
     </section>
-  );
-}
-
-/** A day's rows on one surface. */
-export function DayGroup({ children }: { children: ReactNode }) {
-  return <Group>{children}</Group>;
-}
-
-/**
- * One row of a day: a `Row` whose lead is the time in a column, with the
- * event type's colour as a rail down the row's edge; a task leads with its
- * circle instead (`lead`). It opens its thing as any `Row` does.
- */
-export function TimeRow({
-  time,
-  timeInMeta = true,
-  color,
-  lead,
-  title,
-  meta,
-  trailing,
-  href,
-  onOpen,
-  outline = null,
-  outlineWord,
-  menu,
-  menuLabel,
-  current = false,
-}: {
-  /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
-  time?: string;
-  /**
-   * `meta` opens with the time itself ("7:00 – 9:00 PM · Library"). When it
-   * doesn't ("Minutes posted"), a phone's window puts the time before it.
-   */
-  timeInMeta?: boolean;
-  /** The event type's colour; `null` draws the rail in the line's grey. */
-  color?: EventColor | null;
-  lead?: ReactNode;
-  title: string;
-  meta?: string;
-  trailing?: ReactNode;
-  href?: string;
-  onOpen?: () => void;
-  /**
-   * On now (green outline and wash) or starting soon (a plain outline): a
-   * sign, not words (Paul, 2026-12-14).
-   */
-  outline?: "live" | "soon" | null;
-  /** The outline's meaning, read to a screen reader after the title. */
-  outlineWord?: string;
-  /** Its right click, as `Row`'s (#7897, #8003). */
-  menu?: MenuEntries;
-  menuLabel?: string;
-  /** Its thing is the one open beside the list (#8003). */
-  current?: boolean;
-}) {
-  return (
-    <Row
-      className={cn(
-        outline === "live" &&
-          "fr:bg-ok-wash fr:ring-1 fr:ring-inset fr:ring-ok-edge",
-        outline === "soon" && "fr:ring-1 fr:ring-inset fr:ring-line-strong",
-      )}
-      menu={menu}
-      menuLabel={menuLabel}
-      current={current}
-      lead={
-        time !== undefined ? (
-          <>
-            {/* Absolute against the row, whose box is the positioned one. */}
-            <i
-              aria-hidden="true"
-              className={cn(
-                "fr:absolute fr:top-2 fr:bottom-2 fr:left-0 fr:block fr:w-rail fr:rounded-full",
-                color ? EVENT_COLOR_CLASSES[color] : "fr:bg-line-strong",
-              )}
-            />
-            {/* Left out in a phone's window, where the name needs the room: the
-                meta line says it there (#9000). */}
-            <span className="fr:w-time-column fr:max-rail:hidden fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
-              {time}
-            </span>
-          </>
-        ) : (
-          lead
-        )
-      }
-      title={
-        outline && outlineWord ? (
-          <>
-            {title}
-            <span className="fr:sr-only">, {outlineWord}</span>
-          </>
-        ) : (
-          title
-        )
-      }
-      meta={
-        time !== undefined && !timeInMeta ? (
-          <>
-            <span className="fr:hidden fr:max-rail:inline">
-              {time}
-              {meta ? " · " : null}
-            </span>
-            {meta}
-          </>
-        ) : (
-          meta
-        )
-      }
-      trailing={trailing}
-      href={href}
-      onOpen={onOpen}
-    />
   );
 }
 

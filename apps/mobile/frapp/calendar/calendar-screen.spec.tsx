@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { CalendarData, CalendarPicks, CalendarTask } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
 
@@ -69,6 +70,7 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
 vi.mock("expo-router", () => ({
   router: { push: (path: string) => state.pushed.push(path) },
   useRouter: () => ({ push: (path: string) => state.pushed.push(path) }),
+  useFocusEffect: () => undefined,
 }));
 // Tasks (#7004): the real sections, over the reads set per case.
 vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
@@ -208,7 +210,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 import { DEFAULT_CALENDAR_PICKS, readCalendarEvents } from "@repo/hooks";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 import { expectSettles } from "@/test/settles";
@@ -345,6 +347,10 @@ describe("the phone's Calendar", () => {
     pressables().find((node) =>
       (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
     );
+  const ending = (end: string) =>
+    pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.endsWith(end),
+    );
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
@@ -366,8 +372,8 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("Submit your spring housing form");
     expect(text).toContain("Power Point Night");
     expect(text).not.toContain("Open game night");
-    // Required is a fact on the row: its symbol, its word on a tap (#7897).
-    expect(named("Required")).toBeTruthy();
+    // Required of the viewer is stamped on its ticket.
+    expect(ending(", Required")).toBeTruthy();
   });
 
   it("opens an event's own menu on a long press (#7897)", async () => {
@@ -396,11 +402,11 @@ describe("the phone's Calendar", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });
     await draw();
-    expect(screenText(tree!)).not.toContain("Nothing on today.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
     act(() => tree?.unmount());
     state.data = calendar({}, none);
     await draw();
-    expect(screenText(tree!)).toContain("Nothing on today.");
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.calendar.line);
   });
 
   it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {
@@ -812,7 +818,7 @@ describe("the phone's Calendar", () => {
     );
     await draw();
     expect(screenText(tree!)).toContain("Earlier this semester");
-    expect(named("Missed")).toBeDefined();
+    expect(ending(", Missed")).toBeDefined();
     expect(screenText(tree!)).not.toContain("overdue");
     await press("Clear Required");
     expect(screenText(tree!)).toContain("1 overdue task");
@@ -910,5 +916,16 @@ describe("the phone's Calendar", () => {
     state.data = calendar({}, { failed: true });
     await draw();
     expect(screenText(tree!)).toContain("The calendar couldn't load.");
+  });
+
+  it("says when the filters hid everything, with the way back (#9088)", async () => {
+    state.data = calendar(
+      { showTasks: false },
+      { events: [], tasks: [], birthdays: [] },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Nothing fits these filters.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
+    expect(named("Clear filters")).toBeDefined();
   });
 });

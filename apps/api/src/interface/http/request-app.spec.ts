@@ -1,9 +1,5 @@
 import { PRODUCTION_APP_ORIGIN } from '@repo/validation';
-import {
-  CORS_ALLOWED_ORIGINS,
-  DASHBOARD_DEV_ORIGIN,
-  STAGING_APP_ORIGIN,
-} from './cors.options';
+import { CORS_ALLOWED_ORIGINS, DASHBOARD_DEV_ORIGIN } from './cors.options';
 import { requestApp, requestAppSeen, requestAppVersion } from './request-app';
 
 function req(headers: Record<string, string | string[]>) {
@@ -31,7 +27,7 @@ describe('requestApp (#593)', () => {
     ).toBe('mobile');
   });
 
-  it.each([PRODUCTION_APP_ORIGIN, STAGING_APP_ORIGIN, DASHBOARD_DEV_ORIGIN])(
+  it.each([PRODUCTION_APP_ORIGIN, DASHBOARD_DEV_ORIGIN])(
     'labels the dashboard origin %s web',
     (origin) => {
       expect(requestApp(req({ origin }))).toBe('web');
@@ -47,11 +43,7 @@ describe('requestApp (#593)', () => {
       (origin) => requestApp(req({ origin })) !== 'web',
     );
     expect(unlabelled.sort()).toEqual(
-      [
-        'http://localhost:3002',
-        'https://staging.frapp.live',
-        'https://www.frapp.live',
-      ].sort(),
+      ['http://localhost:3002', 'https://www.frapp.live'].sort(),
     );
   });
 
@@ -135,7 +127,7 @@ describe('requestAppSeen (#6611)', () => {
     },
   );
 
-  it.each([PRODUCTION_APP_ORIGIN, STAGING_APP_ORIGIN, DASHBOARD_DEV_ORIGIN])(
+  it.each([PRODUCTION_APP_ORIGIN, DASHBOARD_DEV_ORIGIN])(
     'reads the dashboard at %s as web, with no platform or version',
     (origin) => {
       expect(requestAppSeen(req({ origin }))).toEqual({

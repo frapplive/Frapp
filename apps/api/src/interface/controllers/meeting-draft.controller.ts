@@ -6,6 +6,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseBoolPipe,
   ParseUUIDPipe,
   Post,
   Query,
@@ -138,10 +139,11 @@ export class MeetingDraftController {
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('keep_notes') keepNotes?: string,
+    // Anything but `true` or `false` is a 400: read as false, it would clear
+    // the notes of a caller who asked to keep them (#8649).
+    @Query('keep_notes', new ParseBoolPipe({ optional: true }))
+    keepNotes = false,
   ): Promise<void> {
-    await this.drafts.discard(chapterId, id, userId, {
-      keepNotes: keepNotes === 'true',
-    });
+    await this.drafts.discard(chapterId, id, userId, { keepNotes });
   }
 }

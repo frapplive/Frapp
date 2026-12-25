@@ -45,7 +45,7 @@ import {
   size,
   space,
   text,
-} from "@/frapp/theme";
+} from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { AnswerPills } from "@/frapp/ui/answer-pills";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
@@ -334,6 +334,13 @@ describe("a row", () => {
     act(() => pressable("Here").props.onPress());
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(texts()).toContain("Here");
+  });
+
+  it("draws no group with no rows in it, so an empty list leaves no line", async () => {
+    await draw(<Group>{[]}</Group>);
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "list"),
+    ).toHaveLength(0);
   });
 
   it("sits on the background in a bare group: no pane, no rules, its own rounded fill (#7834)", async () => {
@@ -2293,6 +2300,29 @@ describe("the header", () => {
       "Save",
       "More for Calendar",
     ]);
+  });
+
+  it("sets the title on its own line, after every button and before the views (#8866)", async () => {
+    await draw(
+      <Header
+        lead="back"
+        title="Recruitment"
+        titleBelow
+        views={<Text>Yours</Text>}
+        action={<Button variant="main" label="New" onPress={vi.fn()} />}
+        more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
+      />,
+    );
+    expect(texts()).toEqual(["New", "Recruitment", "Yours"]);
+    const headings = tree!.root
+      .findAllByType(Text)
+      .filter((node) => node.props.accessibilityRole === "header");
+    expect(headings).toHaveLength(1);
+    // The page keeps its name in the buttons', and one left edge.
+    expect(order()).toContain("More for Recruitment");
+    expect(flat(headings[0]!.props.style).paddingHorizontal).toBe(
+      size.screenInset,
+    );
   });
 
   it("on a person's own page, puts their face before the name and a line under it", async () => {

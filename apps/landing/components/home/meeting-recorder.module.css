@@ -1,0 +1,183 @@
+.recorder {
+  position: relative;
+  padding-top: 10px;
+}
+.phone {
+  --phone-height: 600px;
+  --phone-edge: #5b5378;
+  --phone-shadow: 0 34px 70px rgba(10, 5, 40, 0.5);
+  margin-left: 10px;
+}
+
+/* The meeting's page, in the phone's own points. */
+.page {
+  position: absolute;
+  inset: 0;
+  padding: calc(62 * var(--pt)) calc(14 * var(--pt)) 0;
+  font-size: calc(16 * var(--pt));
+  line-height: 1.36;
+}
+.header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: calc(16 * var(--pt));
+}
+.header span {
+  display: grid;
+  place-items: center;
+  width: calc(44 * var(--pt));
+  height: calc(44 * var(--pt));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  background: #17161b;
+}
+.header svg {
+  width: calc(20 * var(--pt));
+  height: calc(20 * var(--pt));
+}
+.kind {
+  display: flex;
+  align-items: center;
+  gap: calc(8 * var(--pt));
+  color: rgba(255, 255, 255, 0.66);
+  font-size: calc(15 * var(--pt));
+}
+.kind::before {
+  content: "";
+  width: calc(9 * var(--pt));
+  height: calc(9 * var(--pt));
+  border-radius: 50%;
+  background: #a99cf5;
+}
+.title {
+  margin: calc(4 * var(--pt)) 0 calc(6 * var(--pt));
+  font-weight: 300;
+  font-size: calc(29 * var(--pt));
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.when {
+  font-weight: 600;
+}
+.when em {
+  color: #7fdc97;
+  font-style: normal;
+}
+.here {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--pt)) calc(14 * var(--pt));
+  margin-top: calc(4 * var(--pt));
+}
+.here span {
+  display: flex;
+  align-items: center;
+  gap: calc(6 * var(--pt));
+  color: #ff9c9c;
+}
+.here span::before {
+  content: "";
+  width: calc(8 * var(--pt));
+  height: calc(8 * var(--pt));
+  border-radius: 50%;
+  background: currentColor;
+}
+.where {
+  margin-top: calc(4 * var(--pt));
+  color: rgba(255, 255, 255, 0.66);
+  font-size: calc(14 * var(--pt));
+}
+.tabs {
+  display: flex;
+  height: calc(44 * var(--pt));
+  margin: calc(20 * var(--pt)) 0;
+  padding: calc(3 * var(--pt));
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.66);
+  font-weight: 600;
+  font-size: calc(15 * var(--pt));
+}
+.tabs span {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: calc(6 * var(--pt));
+  border-radius: 99px;
+}
+.tabs [data-on] {
+  background: #2b2a31;
+  color: var(--color-text);
+}
+.tabs small {
+  font-weight: 500;
+  font-size: calc(13 * var(--pt));
+  opacity: 0.75;
+}
+.notes {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: calc(20 * var(--pt));
+  background: #141317;
+}
+.notes p {
+  display: flex;
+  gap: calc(12 * var(--pt));
+  padding: calc(12 * var(--pt)) calc(14 * var(--pt));
+}
+.notes p + p {
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+}
+.notes b {
+  flex: none;
+  font-weight: 600;
+  font-size: calc(14.5 * var(--pt));
+  line-height: 1.5;
+}
+.add {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(7 * var(--pt));
+  height: calc(38 * var(--pt));
+  margin-top: calc(14 * var(--pt));
+  padding: 0 calc(15 * var(--pt));
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 99px;
+  font-weight: 600;
+  font-size: calc(15 * var(--pt));
+}
+.add svg {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+/* The recorder, larger than life and out over the phone's edge. */
+.bar {
+  --bar-pt: 1.16px;
+  --bar-width: 338;
+  --bar-shadow: 0 22px 50px rgba(8, 4, 30, 0.62);
+  bottom: 30px;
+  left: -10px;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .phone {
+    --phone-height: 590px;
+  }
+  .bar {
+    --bar-pt: 1px;
+    bottom: 26px;
+    left: -14px;
+  }
+}
+@media (max-width: 899px) {
+  .phone {
+    --phone-height: 570px;
+  }
+  .bar {
+    --bar-pt: min(1.06px, calc((100vw - 40px) / 330));
+    --bar-width: 330;
+    left: -4px;
+  }
+}

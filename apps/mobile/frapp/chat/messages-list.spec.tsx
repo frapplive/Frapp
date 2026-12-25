@@ -163,10 +163,11 @@ import {
   ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
-import { MESSAGES_EMPTY_COPY, NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
+import { NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
 import { MessagesList, MessagesTab } from "@/frapp/chat/messages-list";
 import {
   channelPath,
@@ -370,7 +371,7 @@ describe("the phone's Messages", () => {
   it("says when there are none yet", async () => {
     state.channels = [];
     await draw();
-    expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.none);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.messages.line);
   });
 
   it("says when the conversations didn't load, and tries again", async () => {
@@ -508,7 +509,7 @@ describe("the phone's Messages starts a new message", () => {
         (node.type as unknown) === "Pressable" &&
         node.props.accessibilityLabel === label,
     );
-  /** The header's pencil: a button, where the empty list's action is a link. */
+  /** The header's pencil. */
   const pencil = (label: string) =>
     labelled(label).filter((node) => node.props.accessibilityRole === "button");
 
@@ -522,6 +523,7 @@ describe("the phone's Messages starts a new message", () => {
   });
 
   it("says on the pencil when a draft is kept, and stops once it is let go", async () => {
+    state.channels = [dm("old", "u1")];
     await draw();
     await act(async () =>
       keepNewMessageDraft("me", "chapter", { to: ["u1"], text: "" }),
@@ -537,10 +539,9 @@ describe("the phone's Messages starts a new message", () => {
 
   it("offers New message where the list is empty, and not on a search that matched nothing", async () => {
     await draw();
-    expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.none);
-    const [action] = labelled(MESSAGES_EMPTY_COPY.action).filter(
-      (node) => node.props.accessibilityRole === "link",
-    );
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.messages.line);
+    // The pencil in the header, then the empty place's own.
+    const [, action] = labelled(EMPTY_PLACES.messages.add);
     expect(action).toBeDefined();
     await act(async () => action!.props.onPress());
     expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
@@ -553,11 +554,7 @@ describe("the phone's Messages starts a new message", () => {
     );
     await act(async () => field.props.onChangeText("zzz"));
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noMatch);
-    expect(
-      labelled(MESSAGES_EMPTY_COPY.action).filter(
-        (node) => node.props.accessibilityRole === "link",
-      ),
-    ).toHaveLength(0);
+    expect(labelled(EMPTY_PLACES.messages.add)).toHaveLength(1);
   });
 });
 

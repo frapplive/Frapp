@@ -40,11 +40,12 @@ export class SupabaseCouncilReviewRepository implements ICouncilReviewRepository
   async find(councilId: string): Promise<{
     status: CouncilReviewStatus;
     started_by: string | null;
+    started_title: string | null;
     decided_at: string | null;
   } | null> {
     const { data, error } = await this.supabase
       .from('council_reviews')
-      .select('status, started_by, decided_at')
+      .select('status, started_by, started_title, decided_at')
       .eq('council_id', councilId)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);

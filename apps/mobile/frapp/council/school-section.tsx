@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useChatOnly } from "@repo/hooks";
 import { StyleSheet, Text, View } from "react-native";
 import {
   CONTROL_WORDS,
@@ -30,10 +31,11 @@ import {
 } from "@repo/hooks/use-council-school";
 import { ChapterMark } from "../shell/chapter-mark";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -62,6 +64,8 @@ import { Stats } from "./recruitment-rows";
 export function SchoolSection() {
   const { access } = useShellAccess();
   const allowed = canShareWithSchool(access);
+  // A council that isn't paying can stop sharing, and nothing else here.
+  const readOnly = useChatOnly();
   const school = useSchoolShares({ enabled: allowed });
   const stop = useStopSharing(tellAs("School section"));
   const [editing, setEditing] = useState<SchoolShare | "new" | null>(null);
@@ -86,11 +90,15 @@ export function SchoolSection() {
   }
   const { shares } = school.data;
   const entriesOf = (share: SchoolShare): MenuEntry[] => [
-    {
-      label: WORDS.change,
-      icon: "edit",
-      onSelect: () => setEditing(share),
-    },
+    ...(readOnly
+      ? []
+      : [
+          {
+            label: WORDS.change,
+            icon: "edit" as const,
+            onSelect: () => setEditing(share),
+          },
+        ]),
     {
       label: WORDS.stop,
       icon: "close",
@@ -104,11 +112,18 @@ export function SchoolSection() {
         title={WORDS.section}
         count={shares.length > 0 ? shares.length : undefined}
         action={
-          <LinkButton label={WORDS.add} onPress={() => setEditing("new")} />
+          readOnly || shares.length === 0 ? undefined : (
+            <LinkButton label={WORDS.add} onPress={() => setEditing("new")} />
+          )
         }
       />
       {shares.length === 0 ? (
-        <EmptyLine line={WORDS.none} />
+        <Group>
+          <EmptyPlace
+            place="schoolShares"
+            onAdd={readOnly ? undefined : () => setEditing("new")}
+          />
+        </Group>
       ) : (
         <Group>
           {shares.map((share) => (

@@ -42,6 +42,8 @@ export function useThreadJump({
   onSettled?: (messageId: string) => void;
 }): {
   jumping: ReturnType<typeof useMessageJump>;
+  /** The replies there is a row for. */
+  drawnIds: ReadonlySet<string>;
   /** The last read of older replies failed. */
   olderFailed: boolean;
   /** Reads a page of older replies, for a jump or a press. */
@@ -79,5 +81,5 @@ export function useThreadJump({
     loadNewer: nothingNewer,
     consumeNamed,
   });
-  return { jumping, olderFailed, readOlder };
+  return { jumping, drawnIds, olderFailed, readOlder };
 }

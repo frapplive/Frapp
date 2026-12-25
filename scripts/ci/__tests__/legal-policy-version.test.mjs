@@ -12,6 +12,15 @@
 // - `LEGAL_POLICY_VERSION` is `YYYY-MM`, the month of the newer of the Terms
 //   and Privacy `lastUpdated`. The acceptance checkbox covers both pages, so
 //   either one moving moves the constant, which asks every member again.
+// - The constant moves after the page is live, not with it. A merge puts the
+//   API live for everyone, but frapp.live moves only at the owner's Promote,
+//   so moving both at once would ask members to agree to words the site
+//   doesn't show yet, and stamp them as having read them. Until then
+//   `VERSION_DUE_ONCE_LIVE` names the version the page is waiting for, and the
+//   change that moves the constant sets it back to null. This test reads one
+//   commit, so it can't tell that change from one that moves the page and the
+//   constant together, and it can't tell a due value that was dropped inside
+//   the constant's own month. Whoever reviews a legal page checks both.
 // - A second material revision inside a month whose version is already taken
 //   can't move a truthful date, so it takes a revision suffix instead:
 //   `2026-09.2`, then `2026-09.3`. Any other value asks nobody again, and the
@@ -23,8 +32,8 @@
 // - Each page's text is pinned below with its date. Editing a page's text
 //   fails until its pin is updated, which forces the call nothing else made:
 //   a material change also moves the page's date (and, for Terms or Privacy,
-//   the constant); one that isn't (a typo fix) updates only the pin, and the
-//   PR says so. This lock doesn't judge what is material. It makes someone
+//   the constant once the page is live); one that isn't (a typo fix) updates
+//   only the pin, and the PR says so. This lock doesn't judge what is material. It makes someone
 //   decide. A name-only change doesn't bump the constant: the owner ruled the
 //   Signet-to-Frapp rename of Privacy and FERPA non-material on 2026-09-28
 //   (#2580), so it moved only their pins. The owner ruled the
@@ -120,6 +129,16 @@
 //   yes or no, wider reports, and backwork text (2026-12-22, #8686; wording
 //   the owner approved), was ruled non-material by the owner on his decision
 //   card that day, so it moved only the Privacy pin.
+//   The Privacy Policy rewritten to match what Frapp does (2026-12-23) is the
+//   owner's material change, picked on his decision card ("Yes, and everyone
+//   agrees again"): Privacy moves to December 2026, and the constant to 2026-12
+//   once the page is live. It settles every ruling still pending above, because
+//   everyone is asked to agree to all of it (#8469). Paul then picked a shorter
+//   version of the same page the same day ("Yes, use the shorter page"), before
+//   any of it was live, so it is part of that one change.
+//   Naming the web's microphone, used only when an officer records a meeting
+//   (2026-12-23, #8011), was ruled non-material by the owner on his decision
+//   card ("Add it, nobody accepts again").
 //
 // SCOPE. Reads source files, never the module, so the API specs' mocks of
 // `#domain/constants/legal` (`'test-version'`, `'current-version'`) can't
@@ -145,10 +164,18 @@ const POLICY_VERSION_SOURCE = "apps/api/src/domain/constants/legal.ts";
 const ACCEPTED_PAGES = ["terms", "privacy"];
 
 /**
- * `LEGAL_POLICY_VERSION` as last decided. It moves only with a material change
- * to Terms or Privacy, in the same commit as that page's row below.
+ * `LEGAL_POLICY_VERSION` as last decided. It moves only for a material change
+ * to Terms or Privacy, once the page that changed is live.
  */
-export const PINNED_POLICY_VERSION = "2026-11.2";
+export const PINNED_POLICY_VERSION = "2026-12";
+
+/**
+ * The version a merged page is waiting for, or null when none is. Set it in the
+ * change that moves a page's date. Once that page is live on frapp.live, one
+ * change moves `LEGAL_POLICY_VERSION` and `PINNED_POLICY_VERSION` to it and
+ * sets this back to null, which asks every member to accept again.
+ */
+export const VERSION_DUE_ONCE_LIVE = null;
 
 /**
  * Each legal page's served date and text fingerprint. Update a row only
@@ -162,8 +189,8 @@ export const PINNED_PAGES = {
   },
   privacy: {
     path: "apps/landing/app/privacy/page.tsx",
-    lastUpdated: "November 2026",
-    fingerprint: "06d8376a9b229913",
+    lastUpdated: "December 2026",
+    fingerprint: "7a15f72ae868471d",
   },
   ferpa: {
     path: "apps/landing/app/ferpa/page.tsx",
@@ -260,7 +287,16 @@ export function parsePolicyVersion(version) {
     : null;
 }
 
-/** The month the pages' dates require of the constant: the newer accepted page's. */
+/** Whether version `a` comes after version `b`: a later month, or a later revision of the same one. */
+export function isLaterVersion(a, b) {
+  const [left, right] = [parsePolicyVersion(a), parsePolicyVersion(b)];
+  if (!left || !right) return false;
+  return left.month === right.month
+    ? left.revision > right.revision
+    : left.month > right.month;
+}
+
+/** The month the pages' dates require of the version: the newer accepted page's. */
 export function requiredPolicyVersion(datesByPage) {
   return ACCEPTED_PAGES.map((page) => monthOf(datesByPage[page]))
     .sort()
@@ -276,7 +312,7 @@ function readPages() {
   );
 }
 
-test("LEGAL_POLICY_VERSION is the month of the newer Terms or Privacy date", () => {
+test("LEGAL_POLICY_VERSION, or the version due once live, is the month of the newer Terms or Privacy date", () => {
   const version = readPolicyVersion(readRepo(POLICY_VERSION_SOURCE));
   const parsed = parsePolicyVersion(version);
   assert.ok(
@@ -287,13 +323,22 @@ test("LEGAL_POLICY_VERSION is the month of the newer Terms or Privacy date", () 
   const dates = Object.fromEntries(
     ACCEPTED_PAGES.map((page) => [page, readLastUpdated(pages[page])]),
   );
+  if (VERSION_DUE_ONCE_LIVE !== null) {
+    assert.ok(
+      isLaterVersion(VERSION_DUE_ONCE_LIVE, version),
+      `VERSION_DUE_ONCE_LIVE (${VERSION_DUE_ONCE_LIVE}) must be later than LEGAL_POLICY_VERSION (${version}). ` +
+        "Once the constant has moved to it, set it back to null.",
+    );
+  }
+  const stamped = VERSION_DUE_ONCE_LIVE ?? version;
   assert.equal(
-    parsed.month,
+    parsePolicyVersion(stamped).month,
     requiredPolicyVersion(dates),
-    `LEGAL_POLICY_VERSION (${version}) must be the month of the newer of Terms (${dates.terms}) and Privacy (${dates.privacy}). ` +
-      "A page whose date moved needs the constant moved with it, which asks every member to accept again; " +
-      "a constant that moved needs the page date that justifies it. A second material revision in the same month " +
-      "keeps the date and takes the next suffix (2026-09 → 2026-09.2). spec/behavior/legal.md § Acceptance record.",
+    `The version (${stamped}) must be the month of the newer of Terms (${dates.terms}) and Privacy (${dates.privacy}). ` +
+      "A page whose date moved needs its version named in VERSION_DUE_ONCE_LIVE, and the constant moved to it once " +
+      "the page is live, which asks every member to accept again; a constant that moved needs the page date that " +
+      "justifies it. A second material revision in the same month keeps the date and takes the next suffix " +
+      "(2026-09 → 2026-09.2). spec/behavior/legal.md § Changing a page.",
   );
 });
 
@@ -301,8 +346,8 @@ test("LEGAL_POLICY_VERSION matches its pin", () => {
   assert.equal(
     readPolicyVersion(readRepo(POLICY_VERSION_SOURCE)),
     PINNED_POLICY_VERSION,
-    "LEGAL_POLICY_VERSION differs from PINNED_POLICY_VERSION. If a material change to Terms or Privacy moved it, " +
-      "move the pin in the same commit as that page's row. If a merge brought back an older value, keep the pinned one: " +
+    "LEGAL_POLICY_VERSION differs from PINNED_POLICY_VERSION. If the page it stamps is live, " +
+      "move the pin with it and set VERSION_DUE_ONCE_LIVE back to null. If a merge brought back an older value, keep the pinned one: " +
       "an older value asks nobody again, and members who accepted the earlier text keep a stamp naming it.",
   );
 });
@@ -320,7 +365,7 @@ for (const [page, pin] of Object.entries(PINNED_PAGES)) {
       `${pin.path}: the served text changed (fingerprint ${fingerprint}, pinned ${pin.fingerprint}). ` +
         "Decide whether the change is material. If it is, move lastUpdated" +
         (accepted
-          ? " and LEGAL_POLICY_VERSION (which asks every member to accept again); if lastUpdated already names this month, keep it and give the constant the next suffix (2026-09 → 2026-09.2)"
+          ? " and name the new version in VERSION_DUE_ONCE_LIVE (LEGAL_POLICY_VERSION follows once the page is live, which asks every member to accept again); if lastUpdated already names this month, keep it and give the version the next suffix (2026-09 → 2026-09.2)"
           : "") +
         ". If it isn't, leave the date alone. Either way, update this page's row in PINNED_PAGES " +
         "(scripts/ci/__tests__/legal-policy-version.test.mjs) and say which you chose in the PR.",
@@ -330,7 +375,9 @@ for (const [page, pin] of Object.entries(PINNED_PAGES)) {
       pin.lastUpdated,
       `${pin.path}: lastUpdated moved to "${lastUpdated}" (pinned "${pin.lastUpdated}"). ` +
         "Update this page's row in PINNED_PAGES with the date" +
-        (accepted ? ", and move LEGAL_POLICY_VERSION with it" : "") +
+        (accepted
+          ? ", and name the new version in VERSION_DUE_ONCE_LIVE"
+          : "") +
         ".",
     );
   });
@@ -378,6 +425,19 @@ test("the rules fail on the drifts they exist for", () => {
     assert.equal(parsePolicyVersion(bad), null, bad);
   }
   assert.throws(() => monthOf("2026-09"), /<Month> <YYYY>/);
+
+  // A version due once live has to be ahead of the one in force.
+  assert.ok(isLaterVersion("2026-12", "2026-11.2"));
+  assert.ok(isLaterVersion("2026-11.10", "2026-11.2"));
+  assert.ok(isLaterVersion("2027-01", "2026-12.3"));
+  for (const [due, inForce] of [
+    ["2026-12", "2026-12"],
+    ["2026-11", "2026-11.2"],
+    ["2026-11.2", "2026-12"],
+    ["December 2026", "2026-11.2"],
+  ]) {
+    assert.equal(isLaterVersion(due, inForce), false, `${due} ${inForce}`);
+  }
 
   // The #2480 case: the text moves and the date doesn't.
   const page = (paragraph) =>

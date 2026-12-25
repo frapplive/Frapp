@@ -17,7 +17,7 @@ import { useCouncilRecruitmentSeason } from "@repo/hooks/use-council-recruitment
 import { councilCandidatePath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Face } from "../ui/face";
@@ -103,7 +103,7 @@ export function CouncilCandidateScreen({
         <Facts
           candidate={candidate}
           chapters={page.chapters}
-          canReveal={page.manage}
+          canReveal={page.canReveal}
         />
       </View>
     </Screen>

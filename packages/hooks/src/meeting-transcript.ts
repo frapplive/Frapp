@@ -81,7 +81,11 @@ export function useSendMeetingTranscript(): {
             problem: MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length),
           };
         }
-        await save.mutateAsync({ id: meetingId, notes });
+        await save.mutateAsync({
+          id: meetingId,
+          notes,
+          builtOn: [read.data?.mine.notes ?? ""],
+        });
         // The version the draft is asked against, read after the save.
         const meeting = await client.GET("/v1/meetings/{id}", {
           params: { path: { id: meetingId } },
@@ -92,7 +96,6 @@ export function useSendMeetingTranscript(): {
         await requestDraft.mutateAsync({
           id: meetingId,
           body: {
-            notes,
             expected_updated_at: meeting.data.updated_at,
             meeting_date: meetingLocalDay(eventStart),
           },

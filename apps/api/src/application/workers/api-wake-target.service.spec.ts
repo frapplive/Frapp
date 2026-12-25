@@ -39,23 +39,6 @@ describe('ApiWakeTargetService (#6123)', () => {
     expect(setUrl).toHaveBeenCalledWith('https://api-staging.frapp.live');
   });
 
-  it('clears the address on a staging whose chapter moved to production', async () => {
-    const saved = { ...process.env };
-    process.env = {
-      ...saved,
-      NODE_ENV: 'staging',
-      SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
-      MOVED_TO_PRODUCTION: 'true',
-    };
-    try {
-      const setUrl = jest.fn().mockResolvedValue(undefined);
-      await serviceWith('https://api-staging.frapp.live/v1', setUrl).record();
-      expect(setUrl).toHaveBeenCalledWith(null);
-    } finally {
-      process.env = saved;
-    }
-  });
-
   it('writes nothing for a local API', async () => {
     const setUrl = jest.fn();
     await serviceWith('http://localhost:3001', setUrl).record();

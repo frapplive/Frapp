@@ -20,7 +20,7 @@ import { settingTestId } from "@repo/hooks/settings-search";
 import { moreLabel } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "./button";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
@@ -58,6 +58,8 @@ export function Group({
   const rows = Children.toArray(children);
   const bare = look === "bare";
   const inset = useOwnInset(size.screenInset);
+  // With no rows, the surface's two edges would show as a line of their own.
+  if (rows.length === 0) return null;
   return (
     <GroupLook.Provider value={look}>
       <View

@@ -1,19 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { captureLandingCta } from "../../lib/posthog/client";
 import { Crest } from "./crest";
 
 /**
- * A Frapp Intelligence card: gold glass, who did what, and when. Its buttons
+ * A Frapp Intelligence card: gold glass, and what Frapp did. Its buttons
  * answer the way the app's do (Add becomes Added), and change nothing else.
  */
 export function FrappCard({
   title,
-  when,
   children,
 }: {
   title: string;
-  when?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -21,7 +20,6 @@ export function FrappCard({
       <div className="fh">
         <Crest />
         <span>{title}</span>
-        {when ? <i>{when}</i> : null}
       </div>
       {children}
     </div>
@@ -36,22 +34,21 @@ export function FrappCard({
 export function FlipButton({
   label,
   done,
-  ghost = false,
   onFlip,
 }: {
   label: string;
   done: string;
-  ghost?: boolean;
   onFlip?: () => void;
 }) {
   const [on, setOn] = useState(false);
   return (
     <button
       type="button"
-      className={on ? "pb yes" : ghost ? "pb gh" : "pb"}
+      className={on ? "pb yes" : "pb"}
       aria-disabled={on ? true : undefined}
       onClick={() => {
         if (on) return;
+        captureLandingCta("try-card", "scene");
         setOn(true);
         onFlip?.();
       }}

@@ -7,7 +7,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { useAccent } from "./provider";
 
 /**

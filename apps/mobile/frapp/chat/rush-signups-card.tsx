@@ -4,11 +4,12 @@ import { useRouter } from "expo-router";
 import { useRushSignupsCard } from "@repo/hooks/rush-signups-card";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
 import type { RushSignupsCardPayload } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { prospectPath } from "../shell/places";
-import { color, size, space } from "../theme";
+import { color, size, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
-import { CardLine, CardShell, CardTitle } from "../ui/message-card";
+import { CardLine, CardTitle } from "../ui/message-card";
 import { Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Skeleton, SkeletonRow } from "../ui/states";
@@ -56,7 +57,7 @@ export function RushSignupsCard({
   };
 
   return (
-    <CardShell flush>
+    <ChatCard flush>
       <View style={styles.head}>
         <Symbol name="qrCode" tint={color.textMuted} />
         <CardTitle text={card.title} />
@@ -137,7 +138,7 @@ export function RushSignupsCard({
           </View>
         </>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

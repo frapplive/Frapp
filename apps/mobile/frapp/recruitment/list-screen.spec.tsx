@@ -121,6 +121,7 @@ import {
   RUSH_CLOSED_REASON_LABELS,
   STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import {
   RecruitmentListScreen,
@@ -253,7 +254,11 @@ describe("Recruitment's list on the phone", () => {
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();
-    expect(text()).toContain("Rush");
+    // The name has a line of its own, after the buttons (#8866).
+    expect(text().indexOf(RUSH_ADD_PROSPECT.title)).toBeGreaterThan(-1);
+    expect(text().indexOf("Rush")).toBeGreaterThan(
+      text().indexOf(RUSH_ADD_PROSPECT.title),
+    );
     expect(find(`${WORDS.yours}, 2`)).toHaveLength(1);
     expect(find(`${WORDS.everyone}, 4`)).toHaveLength(1);
     // Board is the chair's.
@@ -781,11 +786,12 @@ describe("the list's states", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it("says there are no prospects yet, with Add a prospect", async () => {
+  it("says there are no prospects yet, with New prospect", async () => {
     state.pipeline = pipeline([]);
     await draw();
-    expect(text()).toContain(RUSH_BOARD_WORDS.none);
-    expect(find(RUSH_BOARD_WORDS.addOne)).toHaveLength(1);
+    expect(text()).toContain(EMPTY_PLACES.recruitment.line);
+    // The empty place's own: the header's steps aside for it.
+    expect(find(EMPTY_PLACES.recruitment.add)).toHaveLength(1);
   });
 
   it("goes back when the viewer's role or chapter can't use it", async () => {

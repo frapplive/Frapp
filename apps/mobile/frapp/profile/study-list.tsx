@@ -8,12 +8,13 @@ import {
 } from "@repo/hooks/study-hours-page";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EventDot } from "../ui/chip";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { TakeOffStudyDialog } from "./take-off-study";
@@ -86,14 +87,11 @@ export function StudyList({ page }: { page: MyStudyPage }) {
         </View>
       ) : null}
 
-      <View>
-        <SectionHeader
-          title={WORDS.semester}
-          count={rows.length > 0 ? rows.length : undefined}
-        />
-        {rows.length === 0 ? (
-          <EmptyLine line={WORDS.none} />
-        ) : (
+      {rows.length === 0 ? (
+        <EmptyPlace place="study" />
+      ) : (
+        <View>
+          <SectionHeader title={WORDS.semester} count={rows.length} />
           <Group>
             {rows.map((row) => (
               <Row
@@ -143,8 +141,8 @@ export function StudyList({ page }: { page: MyStudyPage }) {
               />
             ))}
           </Group>
-        )}
-      </View>
+        </View>
+      )}
       <TakeOffStudyDialog off={off} />
     </View>
   );

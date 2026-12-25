@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { useHoldContent } from "./content-ready";
 import { StyleSheet, Text, View } from "react-native";
+import { useErrorCardRecord } from "@repo/hooks/error-card-record";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { useOwnInset } from "./edge";
 import { Symbol } from "./symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one
- * quiet action after it. A search that matched nothing, a quiet week, a
- * list with nothing in it yet. Never a card, never a picture, never a
+ * quiet action after it. For what is gone, off, offline or not this person's,
+ * a picker with nothing to pick, and one quiet section among others. A screen
+ * or a list with nothing in it yet is an `EmptyPlace`. Never a card, never a
  * paragraph. Inside a `Group` it reads as the group's only row.
  *
  * `waiting`: whether there is nothing isn't known yet, so a bar stands in the
@@ -78,6 +80,7 @@ export function ErrorCard({
   /** The retry is in flight: the button dims in place. */
   retrying?: boolean;
 }) {
+  useErrorCardRecord(error);
   const line = body ?? (error === undefined ? null : errorCopy(error));
   const retry = onRetry && (error === undefined || canTryAgain(error));
   const inset = useOwnInset(size.screenInset);
@@ -172,8 +175,8 @@ export function SkeletonRow({
   meta = step === "large",
   width = "medium",
 }: {
-  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
-  lead?: "person" | "thing" | "time" | "circle" | "none";
+  /** `circle` is a task's row. */
+  lead?: "person" | "thing" | "circle" | "none";
   /** The size of the `Row` it becomes. */
   size?: "large" | "base" | "compact";
   /** Whether that row has a line under its title. */
@@ -193,11 +196,7 @@ export function SkeletonRow({
           style={
             lead === "circle"
               ? styles.leadCircle
-              : [
-                  styles.lead,
-                  lead === "thing" && styles.leadThing,
-                  lead === "time" && styles.leadTime,
-                ]
+              : [styles.lead, lead === "thing" && styles.leadThing]
           }
         />
       )}
@@ -206,6 +205,20 @@ export function SkeletonRow({
         {meta ? <SkeletonLine width="short" size="meta" /> : null}
       </View>
     </View>
+  );
+}
+
+/** An event's ticket that is loading, or the bigger one of the next event. */
+export function SkeletonTicket({ next = false }: { next?: boolean }) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <View
+      style={[
+        styles.ticket,
+        next && styles.ticketNext,
+        { marginHorizontal: inset },
+      ]}
+    />
   );
 }
 
@@ -345,12 +358,12 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", justifyContent: "center" },
   head: { gap: space[1], paddingHorizontal: size.screenInset },
   leadThing: { borderRadius: radius.tile },
-  leadTime: {
-    width: size.timeColumn - space[3],
-    marginRight: space[3],
-    height: space[2.5],
-    borderRadius: radius.bar,
+  ticket: {
+    height: size.ticket,
+    borderRadius: radius.control,
+    backgroundColor: color.fillHover,
   },
+  ticketNext: { height: size.ticketNext },
   leadCircle: {
     width: size.icon,
     height: size.icon,

@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks/council-recruitment";
 import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";
@@ -173,8 +173,10 @@ export function ChapterRows({
           meta={councilChapterLine(chapter, ended)}
           track="Open chapter"
           trailing={
-            <Text style={styles.words}>
-              {WORDS.joinedCount(chapter.joined)}
+            <Text style={chapter.invited ? styles.quiet : styles.words}>
+              {chapter.invited
+                ? WORDS.invited
+                : WORDS.joinedCount(chapter.joined)}
             </Text>
           }
           onOpen={() => onOpen(chapter.chapter_id)}

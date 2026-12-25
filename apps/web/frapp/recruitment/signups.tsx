@@ -21,6 +21,7 @@ import {
 } from "@repo/hooks/rush-signups";
 import { rushMayBeDuplicate } from "@repo/hooks/rush-work";
 import { INTEREST_FORM_LABELS_MAX } from "@repo/validation";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
@@ -207,7 +208,9 @@ export function RecruitmentSignups({
           }
         />
         {signups.length === 0 ? (
-          <EmptyLine>{WORDS.noneToday}</EmptyLine>
+          <Group>
+            <EmptyPlace place="signups" />
+          </Group>
         ) : (
           <Group>
             {shown.map((candidate) => (

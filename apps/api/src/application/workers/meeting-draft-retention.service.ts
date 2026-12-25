@@ -17,7 +17,7 @@ export class MeetingDraftRetentionService {
 
   constructor(private readonly drafts: MeetingDraftService) {}
 
-  @ReportedCron(CronExpression.EVERY_DAY_AT_4AM, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_DAY_AT_4AM)
   async handleMeetingDraftRetentionSweep(): Promise<void> {
     const deleted = await this.drafts.deleteExpired();
     if (deleted > 0) {

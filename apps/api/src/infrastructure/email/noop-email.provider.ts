@@ -3,10 +3,12 @@ import type {
   IEmailProvider,
   SendInterestFormCodeEmailParams,
   SendInterestFormPushedUpEmailParams,
+  SendJoinRequestEmailParams,
   SendInterestFormReceiptEmailParams,
   SendInviteEmailParams,
   SendBillingReminderEmailParams,
   SendCouncilAskEmailParams,
+  SendCouncilChapterInviteEmailParams,
   SendPlanCanceledEmailParams,
   SendCouncilDecisionEmailParams,
   SendCouncilSchoolShareEmailParams,
@@ -20,7 +22,7 @@ import type {
 /**
  * Fallback email provider used when no `RESEND_API_KEY` is configured.
  *
- * Local/CI/staging-without-a-key: reports success so an unconfigured
+ * Local and CI: reports success so an unconfigured
  * environment never fails an invite write or misreports a partial-failure
  * count for addresses nobody expects to actually receive mail.
  *
@@ -123,6 +125,15 @@ export class NoopEmailProvider implements IEmailProvider {
     return Promise.resolve(!this.reportDeliveryFailure);
   }
 
+  sendCouncilChapterInviteEmail(
+    params: SendCouncilChapterInviteEmailParams,
+  ): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) council invite: ${params.councilName}, ${params.chapterName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
   sendPlanCanceledEmail(params: SendPlanCanceledEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) plan canceled: ${params.chapterName}`,
@@ -151,6 +162,13 @@ export class NoopEmailProvider implements IEmailProvider {
   sendSuggestionEmail(params: SendSuggestionEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) ${params.mail.kind} on the suggestions board`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendJoinRequestEmail(params: SendJoinRequestEmailParams): Promise<boolean> {
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) join request: ${params.councilUrl}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }

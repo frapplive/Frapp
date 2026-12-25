@@ -19,7 +19,7 @@ The seed links the login to a member inside its own transaction, so the login mu
 
 ## Seed a hosted project
 
-Staging takes the same commands as production, so try a change to the seed there first. `seed-demo.mjs` is in `scripts/demo/`; its header lists the variables each command reads.
+Production is the only hosted project, so try a change to the seed on your local stack first. `seed-demo.mjs` is in `scripts/demo/`; its header lists the variables each command reads.
 
 - `--namespace` is the chapter's identity. App Review's is `a9900000`. The local one is `c0ffee00`.
 - `--reviewer` seeds what [`apps/mobile/store/README.md` § Seed the reviewer's chapter](../../apps/mobile/store/README.md#seed-the-reviewers-chapter) promises Apple.
@@ -78,7 +78,7 @@ node scripts/demo/capture-mobile.mjs        # phone, into screenshots/mobile-app
 - The store sets are `capture-mobile.mjs --store`. Follow `frapp-internal/releases/store-screenshots.mdx`.
 - Browse `localhost`, never `127.0.0.1`. The API's CORS list names only `localhost`, and from the number every screen shows its empty state, as if the seed had failed.
 - Run `setup-demo.sh` again before a second capture. Opening a channel marks it read, so its unread badge is gone the next time.
-- A seeded login has accepted no Terms, so the first sign-in lands on the Terms prompt. The scripts tick it; by hand, tick the box and continue.
+- A seeded login has accepted no Terms, so the first sign-in lands on the Terms page. The scripts press "Agree and continue"; by hand, do the same.
 - In a cloud sandbox, prefix either script with `CHROMIUM_PATH=/opt/pw-browsers/chromium`. Never run `playwright install` there.
 
 ### Mobile setup

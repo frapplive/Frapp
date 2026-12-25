@@ -1,12 +1,13 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PHOTO_MAX_EDGE, STATUS_ERROR_COPY } from "@repo/validation";
 import {
   CHAT_PHOTO_LIMIT,
   PHOTO_JPEG_QUALITY,
   pickChatPhotos,
+  pickImage,
   pickImages,
   recoverChatPhotos,
   resolveUploadable,
@@ -992,6 +993,80 @@ describe("pickChatPhotos", () => {
   });
 });
 
+describe("a pick that threw is recorded, by the platform's own code (#9010)", () => {
+  const copy = { askAccess: "a", settingsAccess: "s", type: "t", size: "z" };
+  const options = { kind: "image" as const, copy };
+  const TRY_AGAIN = "Couldn't add that photo. Try again in a moment.";
+  const threw = Object.assign(
+    new Error("Failed to write a file 'file:///cache/a.jpeg'"),
+    { code: "ERR_FAILED_TO_WRITE_FILE" },
+  );
+  const record = [
+    "upload-failed",
+    { kind: "error", status: "none", code: "ERR_FAILED_TO_WRITE_FILE" },
+    threw,
+  ];
+  let warned: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    vi.mocked(captureUiEvent).mockClear();
+    warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warned.mockRestore());
+
+  it.each([
+    ["the library, for chat", () => pickChatPhotos()],
+    ["the library, for one photo", () => pickImage(options)],
+    ["the library, for several", () => pickImages(options, 4)],
+    ["the camera, for chat", () => takeChatPhoto()],
+    ["the camera, for one photo", () => takeImage(options)],
+  ])("%s", async (_, pick) => {
+    grantedLibrary();
+    grantedCamera();
+    picker.launchImageLibraryAsync.mockRejectedValue(threw);
+    picker.launchCameraAsync.mockRejectedValue(threw);
+
+    expect(await pick()).toEqual({ status: "refused", reason: TRY_AGAIN });
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record]);
+    // The code alone: the message can hold a file's path.
+    expect(warned.mock.calls).toEqual([
+      ["A picked file couldn't be read: ERR_FAILED_TO_WRITE_FILE"],
+    ]);
+  });
+
+  it.each([
+    // A JPEG is not the wrong type: it can go again.
+    ["a.jpg", "image/jpeg", { reason: TRY_AGAIN, retryable: true }],
+    [
+      "a.heic",
+      "image/heic",
+      {
+        reason:
+          "Chat accepts common images — JPEG, PNG, GIF and WebP (no SVG).",
+        retryable: false,
+      },
+    ],
+  ])("the re-encode of %s", async (fileName, mimeType, refusal) => {
+    grantedLibrary();
+    picked({ uri: `file:///${fileName}`, fileName, mimeType });
+    const result = await pickChatPhotos();
+    if (result.status !== "picked") throw new Error(result.status);
+    manipulator.manipulate.mockImplementationOnce(() => {
+      throw threw;
+    });
+
+    const sent = await uploadChatPhoto(
+      "ch1",
+      result.photos[0]!,
+      oneAtATime(vi.fn()),
+    );
+    expect(sent).toEqual({
+      status: "refused",
+      ...refusal,
+    });
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record]);
+  });
+});
+
 describe("takeChatPhoto (#6464)", () => {
   it("opens the camera for one photo, without the crop, reading EXIF for its date", async () => {
     grantedCamera();
@@ -1484,15 +1559,12 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
       expect.objectContaining({ status: "refused", retryable: true }),
     ]);
     // One record a photo, though both failed on one request (#8706).
-    const record = {
-      kind: "network",
-      status: "none",
-      code: "TypeError",
-    };
-    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
-      ["upload-failed", record],
-      ["upload-failed", record],
-    ]);
+    const record = [
+      "upload-failed",
+      { kind: "network", status: "none", code: "TypeError" },
+      expect.any(TypeError),
+    ];
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record, record]);
 
     const retried = await uploads[1]!(undefined, signal);
     expect(retried.status).toBe("attached");
@@ -1575,9 +1647,45 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
     const running = uploads[0]!(undefined, removed.signal);
     await vi.waitFor(() => expect(requestUploadUrls).toHaveBeenCalled());
     removed.abort(new Error("removed"));
-    expect((await running).status).toBe("refused");
+    expect(await running).toEqual({ status: "cancelled" });
     answer(ticketsFor([{ filename: "a.jpg" }]));
 
     expect(fs.uploadAsync).not.toHaveBeenCalled();
+  });
+
+  it("stops a removed photo's PUT, and its preview's (#8543)", async () => {
+    describePhoto.mockResolvedValue({
+      ...NOT_DESCRIBED,
+      previewUri: "file:///preview.jpg",
+    });
+    const result = await pickOf("a.jpg");
+    if (result.status !== "picked") throw new Error(result.status);
+    // PUTs that never end on their own.
+    fs.uploadAsync
+      .mockImplementationOnce(() => new Promise(() => undefined))
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    fs.createUploadTask.mockClear();
+    const uploads = uploadChatPick(
+      "ch1",
+      result.photos,
+      vi.fn(async () => ({
+        tickets: [
+          {
+            ...TICKET,
+            preview_upload_url: "https://storage.example/put-preview",
+            preview_storage_path: "chapters/c/chat/m/preview/preview.jpg",
+          },
+        ],
+      })),
+    );
+    const removed = new AbortController();
+
+    const running = uploads[0]!(undefined, removed.signal);
+    await vi.waitFor(() => expect(fs.uploadAsync).toHaveBeenCalledTimes(2));
+    const tasks = fs.createUploadTask.mock.results.map(({ value }) => value);
+    for (const task of tasks) expect(task.cancelAsync).not.toHaveBeenCalled();
+    removed.abort();
+    expect(await running).toEqual({ status: "cancelled" });
+    for (const task of tasks) expect(task.cancelAsync).toHaveBeenCalledOnce();
   });
 });

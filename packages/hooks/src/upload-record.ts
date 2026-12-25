@@ -1,6 +1,31 @@
 import { codeOf, responseStatusOf, statusOf } from "@repo/api-sdk";
 import { deadFetchMessage } from "@repo/observability";
-import { captureUiEvent } from "@repo/observability/identified-posthog";
+import {
+  captureUiEvent,
+  getRecorder,
+} from "@repo/observability/identified-posthog";
+
+/**
+ * Records one file going up. It passes our API by, so it would show nowhere: a
+ * row says how it ended, and past ten seconds, or when the app is left, one
+ * says that it is still going. Neither for one the phone's own uploader sends
+ * (`byThePhone`), which goes on after the app has closed.
+ */
+export async function recordUpload<T>(
+  work: () => Promise<T>,
+  { byThePhone }: { byThePhone?: boolean } = {},
+): Promise<T> {
+  const ended = getRecorder()?.upload(byThePhone);
+  try {
+    const result = await work();
+    ended?.({ outcome: "ok" });
+    return result;
+  } catch (error) {
+    const name = (error as { name?: unknown } | null)?.name;
+    ended?.({ outcome: name === "AbortError" ? "abandoned" : "failed", error });
+    throw error;
+  }
+}
 
 /** What a signed link's PUT failed with, recorded as it failed. */
 const putFailures = new WeakSet<object>();
@@ -11,6 +36,9 @@ const putFailures = new WeakSet<object>();
  * of the one request that asked for their links. On 2026-12-22 five photo
  * picks failed before any request went out, and PostHog held only that photos
  * were picked.
+ *
+ * The phone also records here a pick that failed before there was anything to
+ * send: the picker, the camera or the re-encode threw (#9010).
  *
  * An upload its member stopped is not a failure. The error's message is never
  * sent: a platform's can hold a file's path.
@@ -23,11 +51,15 @@ export function recordUploadFailure(error: unknown): void {
   const status = statusOf(error) ?? responseStatusOf(error);
   // `ResumableUploadError` says which way a video's upload failed.
   const reason = typeof failure === "string" ? failure : undefined;
-  captureUiEvent("upload-failed", {
-    kind: uploadFailureKind(error, status, reason),
-    status: status ?? "none",
-    code: codeOf(error) ?? reason ?? (typeof name === "string" ? name : null),
-  });
+  captureUiEvent(
+    "upload-failed",
+    {
+      kind: uploadFailureKind(error, status, reason),
+      status: status ?? "none",
+      code: codeOf(error) ?? reason ?? (typeof name === "string" ? name : null),
+    },
+    error,
+  );
 }
 
 /**
@@ -40,12 +72,19 @@ export function recordPutFailure(error: unknown): void {
   if (typeof error === "object" && error !== null) putFailures.add(error);
 }
 
+/** What the phone's own uploader (`expo-file-system`) throws when no answer came. */
+const PHONE_UPLOAD_UNANSWERED = "ERR_UNABLE_TO_UPLOAD";
+
 function uploadFailureKind(
   error: object,
   status: number | undefined,
   reason: string | undefined,
 ): "network" | "refused" | "error" {
-  if (reason === "network" || deadFetchMessage(error) !== undefined) {
+  if (
+    reason === "network" ||
+    codeOf(error) === PHONE_UPLOAD_UNANSWERED ||
+    deadFetchMessage(error) !== undefined
+  ) {
     return "network";
   }
   return status !== undefined || reason !== undefined ? "refused" : "error";

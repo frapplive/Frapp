@@ -19,7 +19,7 @@ The school-layer design so far is written for the IFC, which ships first. This f
 
 **Settled before this file** (Winston, on #4192):
 - A council is run like a chapter, with custom role titles.
-- Chapters push data up, and a council never reads a chapter's data live ([#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11).
+- Chapters push data up, and a council never reads a chapter's data live ([#4068](https://github.com/pdcarlson/Frapp/issues/4068) decision 11). Paul added one exception on 2026-12-23: who does each council job in a chapter, and their email ([`council-officers.md`](council-officers.md)).
 - The IFC ships first, Panhellenic next, then the other councils.
 
 **How to read the claims.**

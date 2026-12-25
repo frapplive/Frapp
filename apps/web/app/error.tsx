@@ -12,6 +12,7 @@ import {
   STALE_CHUNK_DESCRIPTION,
   isChunkLoadError,
 } from "@/lib/chunk-load-error";
+import { useStarted } from "@/frapp/root/use-started";
 import { useNetwork } from "@/lib/providers/network-provider";
 
 /**
@@ -100,6 +101,8 @@ export default function RouteError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  // A new-tree page whose own layout threw lands here, with its watch running.
+  useStarted();
   const { linkOnline } = useNetwork();
   const isChunkError = isChunkLoadError(error);
   const shouldReload = isChunkError && linkOnline;

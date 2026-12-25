@@ -34,11 +34,12 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { ConfirmDelete } from "./roles-parts";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { LockedValue } from "../ui/locked";
@@ -228,7 +229,13 @@ function FormScreen() {
         <View>
           <SectionHeader title={WORDS.form.questions} />
           {editor.questions.length === 0 ? (
-            <EmptyLine line={WORDS.noQuestions} />
+            <Group>
+              <EmptyPlace
+                place="questions"
+                onAdd={manage ? () => step(NEW_QUESTION) : undefined}
+                unmet={addQuestionUnmet(editor, isOffline)}
+              />
+            </Group>
           ) : (
             <Group>
               {editor.questions.map((question) => (
@@ -246,7 +253,7 @@ function FormScreen() {
             </Group>
           )}
           <GroupNote>{WORDS.form.questionsHint}</GroupNote>
-          {manage ? (
+          {manage && editor.questions.length > 0 ? (
             <View style={styles.action}>
               <Button
                 variant="quiet"

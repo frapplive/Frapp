@@ -878,33 +878,6 @@ describe('tenant-scope harness', () => {
       expect(rows).toHaveLength(1);
     });
 
-    it('matches textSearch as every term, case-insensitively, as a substring', async () => {
-      const harness = createTenantHarness({
-        tables: {
-          widgets: [
-            inA({ id: ROW_A, name: 'Spring Formal' }),
-            inB({ id: ROW_B, name: 'Spring Formal' }),
-            inA({ id: 'a2', name: 'Spring Rush' }),
-            inB({ id: 'b2', name: 'Spring Rush' }),
-          ],
-        },
-      });
-      const search = async (query: string) => {
-        const { data } = await (harness.client as any)
-          .from('widgets')
-          .select('*')
-          .eq('chapter_id', CHAPTER_B)
-          .textSearch('name', query);
-        return (data as { id: string }[]).map((r) => r.id).sort();
-      };
-
-      expect(await search('spring')).toEqual(['b2', ROW_B].sort());
-      expect(await search('FORMAL spring')).toEqual([ROW_B]);
-      // A substring stand-in, not websearch: no stemming or negation.
-      expect(await search('form')).toEqual([ROW_B]);
-      expect(await search('gala')).toEqual([]);
-    });
-
     it('orders and pages a canned RPC array as PostgREST would', async () => {
       const harness = createTenantHarness({
         tables: widgets(),

@@ -17,7 +17,7 @@ import { TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { getSupabaseClient } from "@/lib/supabase";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
@@ -30,6 +30,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { ContactEmailsGroup } from "./contact-email";
+import { CouncilEmailSwitch } from "./council-email";
 import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
@@ -70,7 +71,10 @@ export function AccountScreen() {
     >
       <View style={styles.groups}>
         <SignInGroup />
-        <ContactEmailsGroup />
+        <View style={styles.emails}>
+          <ContactEmailsGroup />
+          <CouncilEmailSwitch />
+        </View>
         <View>
           <SectionHeader title={ACCOUNT_PAGE_WORDS.session} />
           <Group>
@@ -212,5 +216,6 @@ function SignInGroup() {
 }
 
 const styles = StyleSheet.create({
+  emails: { gap: space[1] },
   groups: { gap: space[4] },
 });

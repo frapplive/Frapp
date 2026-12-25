@@ -29,10 +29,12 @@ import { downloadBlob } from "../download";
 import { WarnStrip } from "../recruitment/warn-strip";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack, useSettleHere } from "../shell/place-address";
+import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
@@ -81,6 +83,7 @@ export function CouncilRecruitmentPage() {
     known,
     allowed,
     manage,
+    canReveal,
     list,
     data,
     chapters,
@@ -179,7 +182,7 @@ export function CouncilRecruitmentPage() {
           key={candidate.id}
           candidate={candidate}
           chapters={chapters}
-          canReveal={manage}
+          canReveal={canReveal}
           onClose={recordBack.onBack}
           back={back}
         />
@@ -284,6 +287,20 @@ export function CouncilRecruitmentPage() {
     });
   }
 
+  // Nobody on it yet: a new council's first season is made from here.
+  const nobodyYet = (
+    <EmptyPlace
+      place="councilRecruitment"
+      onAdd={manage && season === null ? newSeason : undefined}
+    />
+  );
+  const nothingFound = (line: string) => (
+    <NothingFound
+      query={query}
+      line={line}
+      onClear={query.trim() ? () => setQuery("") : undefined}
+    />
+  );
   let body;
   if (known && !allowed) {
     body = (
@@ -311,9 +328,13 @@ export function CouncilRecruitmentPage() {
   } else if (view === "candidates") {
     body =
       data.candidates.length === 0 ? (
-        <EmptyLine>{ended ? WORDS.noneSignedUp : WORDS.noneYet}</EmptyLine>
+        ended ? (
+          <EmptyLine>{WORDS.noneSignedUp}</EmptyLine>
+        ) : (
+          nobodyYet
+        )
       ) : shown.length === 0 ? (
-        <EmptyLine>{WORDS.noMatch}</EmptyLine>
+        nothingFound(WORDS.noMatch)
       ) : (
         <CandidateTable
           candidates={shown}
@@ -327,9 +348,13 @@ export function CouncilRecruitmentPage() {
   } else {
     body =
       data.chapters.length === 0 ? (
-        <EmptyLine>{season ? WORDS.noChapters : WORDS.noSeason}</EmptyLine>
+        season ? (
+          <EmptyPlace place="chapters" />
+        ) : (
+          nobodyYet
+        )
       ) : shownChapters.length === 0 ? (
-        <EmptyLine>{WORDS.noChapterMatch}</EmptyLine>
+        nothingFound(WORDS.noChapterMatch)
       ) : ended ? (
         <JoinedByChapter
           chapters={shownChapters}
@@ -451,6 +476,7 @@ export function CouncilRecruitmentPage() {
           onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
         />
         <PaneBody keep={`council-recruitment:${view}`}>
+          <ReadOnlyRow />
           {data && season && !record ? (
             <StatLine
               stats={people ? councilStats(data) : []}

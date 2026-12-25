@@ -6,7 +6,7 @@ import {
   useCategoryAccessEdit,
 } from "@repo/hooks/category-access";
 import type { ChannelAccessQuestion } from "@repo/hooks/channel-access";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import {

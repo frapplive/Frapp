@@ -57,6 +57,7 @@ on:
       - "scripts/ci/android-proof-cleartext.mjs"
       - "scripts/ci/emulator-open-times.mjs"
       - "scripts/ci/emulator-base-apk.sh"
+      - "scripts/ci/emulator-log-lines.mjs"
       - "scripts/ci/emulator-repack.mjs"
       - "scripts/ci/emulator-screen-text.mjs"
       - "scripts/ci/walk-photo.mjs"
@@ -366,7 +367,9 @@ jobs:
             bash scripts/ci/mobile-emulator-proof.sh
 
       # One failed run gets one more, on a new emulator, before it stops an update.
-      # Four runs get none: they are how the judge itself is tested. `with` is the
+      # Four runs get none: they are how the judge itself is tested. (A run in which
+      # Android closed the app over Google's own software is no failure of either: the
+      # script starts it again by itself.) `with` is the
       # step above's plus a name and a port of its own: that step's action asks its
       # emulator to stop and doesn't wait, so this one could take it for its own.
       - name: Boot a fresh emulator and run the flow once more

@@ -1,38 +1,32 @@
-import { type NativeApp, type NativePlatform } from "@repo/validation";
-import { useNativeApp } from "@/lib/use-phone-platform";
+import { STORE_LISTING_URLS, type NativePlatform } from "@repo/validation";
 
 /**
- * Where a phone gets this environment's app (2026-11-19): the one link every
- * "Get the app" button on the web follows, on the invite hand-off, the phone
- * dashboard's Get the app card and the check-in page.
+ * Where a phone gets the app (2026-11-19): the one link every "Get the app"
+ * button on the web follows, on the invite hand-off, the phone dashboard's Get
+ * the app card and the check-in page. Null off a phone.
  *
  * During the beta the apps aren't on the stores' public listings. The iPhone
  * app comes from a TestFlight external group's public link, which anyone can
  * open without being added by Apple ID, and the Android app from Play's tester
  * page. `NEXT_PUBLIC_IOS_INSTALL_URL` / `NEXT_PUBLIC_ANDROID_INSTALL_URL` hold
  * them (public, inlined at build, so a changed value reaches the page at the
- * next web deploy). Unset, each app falls back to its own links (`installUrls`
- * in `@repo/validation`'s `native-app.ts`, the same default the API's update
- * screen reads): the store listings for Frapp, and none for Frapp Staging,
- * whose tester links stay out of this public repository (2026-12-07).
- *
- * A platform with no link offers no install button.
+ * next web deploy). Unset or malformed, the store listing.
  */
-export function appInstallUrl(
-  platform: NativePlatform,
-  app: NativeApp,
-  configured: Readonly<Record<NativePlatform, string | undefined>>,
-): string | null {
-  return (
-    validInstallUrl(configured[platform]) ??
-    validInstallUrl(app.installUrls[platform] ?? undefined)
-  );
+export function appInstallUrl(platform: NativePlatform): string;
+export function appInstallUrl(platform: NativePlatform | null): string | null;
+export function appInstallUrl(platform: NativePlatform | null): string | null {
+  if (platform === null) return null;
+  // Each name is written out in full so Next inlines it into the client bundle.
+  const configured =
+    platform === "ios"
+      ? process.env.NEXT_PUBLIC_IOS_INSTALL_URL
+      : process.env.NEXT_PUBLIC_ANDROID_INSTALL_URL;
+  return validInstallUrl(configured) ?? STORE_LISTING_URLS[platform];
 }
 
 /**
- * An https URL, or null: a malformed value draws no button rather than a dead
- * one. The same test as the API's `isHttpsUrl` (`client-policy.service.ts`),
- * since both fall back to the same `installUrls`.
+ * An https URL, or null. The same test as the API's `isHttpsUrl`
+ * (`client-policy.service.ts`), since both fall back to the store listing.
  */
 function validInstallUrl(raw: string | undefined): string | null {
   const value = raw?.trim();
@@ -43,33 +37,4 @@ function validInstallUrl(raw: string | undefined): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The configured links. Each `process.env.NEXT_PUBLIC_*` is written out in
- * full so Next inlines it into the client bundle.
- */
-function configuredInstallUrls(): Record<NativePlatform, string | undefined> {
-  return {
-    ios: process.env.NEXT_PUBLIC_IOS_INSTALL_URL,
-    android: process.env.NEXT_PUBLIC_ANDROID_INSTALL_URL,
-  };
-}
-
-/**
- * This dashboard's app and the link that installs it on `platform` (none off
- * a phone).
- */
-export function useAppInstall(platform: NativePlatform | null): {
-  app: NativeApp;
-  installUrl: string | null;
-} {
-  const app = useNativeApp();
-  return {
-    app,
-    installUrl:
-      platform === null
-        ? null
-        : appInstallUrl(platform, app, configuredInstallUrls()),
-  };
 }

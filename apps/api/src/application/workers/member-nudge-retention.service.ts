@@ -10,8 +10,7 @@ import { ReportedCron } from './reported-cron.decorator';
 /**
  * What member nudges (#4781) still owe now that they are out (Paul,
  * 2026-12-18; epic #4777 keeps the idea): the AI's words on cards that were
- * showing when they went are cleared, as `spec/behavior/ai.md` § Nudges and
- * the privacy policy promise.
+ * showing when they went are cleared, as `spec/behavior/ai.md` § Nudges says.
  *
  * - A No on the AI sheet deletes the member's showing AI-written cards at
  *   once (the listener below; safe to run twice).
@@ -19,8 +18,8 @@ import { ReportedCron } from './reported-cron.decorator';
  *   show any more, so none waits for its own time to pass. After the first
  *   tick this finds nothing.
  *
- * Runs on every replica and on a staging that moved to production: an update
- * another replica already made changes nothing, and it only deletes words.
+ * Runs on every replica: an update another replica already made changes
+ * nothing.
  */
 @Injectable()
 export class MemberNudgeRetentionService implements OnModuleInit {
@@ -38,7 +37,7 @@ export class MemberNudgeRetentionService implements OnModuleInit {
     });
   }
 
-  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_HOUR)
   async handleMemberNudgeRetentionSweep(): Promise<void> {
     await this.sweep(new Date());
   }

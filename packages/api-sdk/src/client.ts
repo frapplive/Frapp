@@ -2,11 +2,12 @@ import createClient, { Middleware } from "openapi-fetch";
 import { abortReason } from "./abort";
 import { codeOf, failureOf } from "./api-error";
 import {
-  CLIENT_APP_HEADER,
   CLIENT_BUILD_HEADER,
   CLIENT_DEVICE_HEADER,
-  CLIENT_HIDDEN_HEADER,
+  CLIENT_UPDATE_HEADER,
   CLIENT_VERSION_HEADER,
+  CLIENT_VISIT_HEADER,
+  READ_METHODS,
   TIME_ZONE_HEADER,
 } from "@repo/validation";
 import {
@@ -39,15 +40,8 @@ export interface FrappClientConfig {
    */
   clientVersion?: string;
   /**
-   * The calling app's id, sent as {@link CLIENT_APP_HEADER} on every request
-   * (#6487): `live.frapp.mobile` or `live.frapp.mobile.staging`. Mobile native
-   * builds set it; web and Expo Go leave it unset.
-   */
-  clientApp?: string;
-  /**
    * The web app's build, sent as {@link CLIENT_BUILD_HEADER} on every request
-   * so the API's speed recorder can tell builds of the dashboard apart
-   * (#7512): the first characters of the commit it was built from. The phone
+   * so the API's row of a call can tell builds of the dashboard apart: the first characters of the commit it was built from. The phone
    * and the desktop app name theirs in `clientVersion` instead.
    */
   clientBuild?: string;
@@ -57,6 +51,17 @@ export interface FrappClientConfig {
    * the web and the desktop app leave it unset.
    */
   clientDevice?: string;
+  /**
+   * What each call says of the visit it was made in, sent as
+   * {@link CLIENT_VISIT_HEADER}: the app recorder's `visit`. Asked in the same
+   * moment as {@link onCall}, so the app's row of a call and the API's agree.
+   */
+  clientVisit?: () => string | undefined;
+  /**
+   * The over-the-air update the phone runs, sent as
+   * {@link CLIENT_UPDATE_HEADER}: the app recorder's `update`. The web has none.
+   */
+  clientUpdate?: string;
   /**
    * Called when the API answers a request that carried a bearer token with a
    * 401: the API no longer accepts this session. The usual cause is an
@@ -91,33 +96,59 @@ export interface FrappClientConfig {
    */
   requestTimeoutMs?: number;
   /**
-   * Told of every call that failed (#8313): its route as written in the
-   * contract (`/v1/channels/{id}`, never an id), its method, its status
-   * (`null` when no answer came: offline, timed out, cut off) and the API's
-   * error code. The apps record it as `request-failed`, so a failure a
-   * member saw sits beside the presses that led to it.
+   * Told of every call as it starts, and through what it returns, how it ended:
+   * a write when the app makes it, a read once it goes out by itself. A read
+   * answered from a batch was never a call; the batch is one, `batch` marks it.
+   * The apps record it (`recordCall` in `@repo/observability`). Whatever this
+   * throws stays here: recording never breaks a call.
    */
-  onFailedRequest?: (failure: FailedRequest) => void;
+  onCall?: (call: ApiCall) => (ended: ApiCallEnd) => void;
   /**
-   * What a call to `route` waits for, asked as it is made: `send` before it
-   * goes out, and `answer` once it has answered or failed, before that is
-   * handed over (null: nothing). The apps hold everything but the access
-   * check's own reads while they draw a saved copy (`access-hold.ts` in
-   * `@repo/hooks`, #8691). A call that waits longer than its own limit fails
-   * as timed out.
+   * What a call to `route`, filled in with `path`, waits for, asked as it is
+   * made: `send` before it goes out, and `answer` once it has answered or
+   * failed, before that is handed over (null: nothing). The apps hold
+   * everything but the access check's own reads while they draw a saved copy
+   * (`access-hold.ts` in `@repo/hooks`, #8691). A call that waits longer than
+   * its own limit fails as timed out.
    */
-  holdFor?: (route: string) => {
+  holdFor?: (
+    route: string,
+    path?: Readonly<Record<string, unknown>>,
+  ) => {
     send: Promise<void> | null;
     answer: () => Promise<void> | null;
   } | null;
 }
 
-/** One failed call, as {@link FrappClientConfig.onFailedRequest} hears it. */
-export type FailedRequest = {
-  route: string;
+/** One call, as {@link FrappClientConfig.onCall} hears it. */
+export type ApiCall = {
   method: string;
+  /** Whether it only reads. */
+  read: boolean;
+  /** Its path as the contract writes it (`/v1/channels/{id}`), never an id. */
+  route: string;
+  /** The `x-request-id` it goes with, which the API's own row of it carries. */
+  requestId: string;
+  chapterId: string | null;
+  /** How long it has waited since the app made it: a sign-in, a held screen. */
+  waitedMs: number;
+  /** What its path was filled with, and its body: to look at, never to keep. */
+  path?: Record<string, unknown>;
+  body?: unknown;
+  /** Whether this is one trip for the reads a screen fired together. */
+  batch: boolean;
+};
+
+/** How a call ended. */
+export type ApiCallEnd = {
+  /** `abandoned`: whoever asked cancelled it (a screen left mid-load). */
+  outcome: "ok" | "refused" | "failed" | "timed_out" | "abandoned";
+  /** The answer's status; null when none came: offline, timed out, cut off. */
   status: number | null;
+  /** The API's error code, or what the call failed with. */
   code: string | null;
+  /** What the call threw, when no answer came: to know it by, never to keep. */
+  error?: unknown;
 };
 
 /**
@@ -294,18 +325,75 @@ const REQUEST_METHODS = [
 ] as const;
 
 type CallResult = { error?: unknown; response: Response };
+type CallInit = {
+  params?: { path?: Record<string, unknown> };
+  body?: unknown;
+  headers?: HeadersInit;
+  signal?: AbortSignal | null;
+  middleware?: Middleware[];
+};
+
+const CHANNEL_OPEN_ROUTE = "/v1/channels/{id}/open";
+
+/**
+ * Puts the visit on a call's `headers` and tells `onCall` of it; what either
+ * throws never reaches the call.
+ */
+function startCall(
+  { clientVisit, onCall }: FrappClientConfig,
+  headers: Headers,
+  call: ApiCall,
+): (end: ApiCallEnd) => void {
+  try {
+    const visit = clientVisit?.();
+    if (visit) headers.set(CLIENT_VISIT_HEADER, visit);
+    const ended = onCall?.(call);
+    return (end) => {
+      try {
+        ended?.(end);
+      } catch {
+        // Recording a call never breaks it.
+      }
+    };
+  } catch {
+    return () => undefined;
+  }
+}
+
+/** How a call that was answered ended. */
+const answeredWith = (status: number, code: string | null): ApiCallEnd => ({
+  outcome: status < 400 ? "ok" : status < 500 ? "refused" : "failed",
+  status,
+  code,
+});
+
+/**
+ * How a call that got no answer ended. One its caller stopped failed for
+ * nobody, whatever it threw: a signal's own reason needn't be an `AbortError`.
+ */
+function endingOf(
+  error: unknown,
+  signal: AbortSignal | null | undefined,
+): ApiCallEnd {
+  const name = error instanceof Error ? error.name : null;
+  if (isRequestTimeout(error)) {
+    return { outcome: "timed_out", status: null, code: "timeout", error };
+  }
+  if (signal?.aborted || name === "AbortError") {
+    return { outcome: "abandoned", status: null, code: null };
+  }
+  const cutOff = error instanceof ResponseCutOffError;
+  return {
+    outcome: "failed",
+    status: null,
+    code: cutOff ? "response-cut-off" : name,
+    error,
+  };
+}
 
 // The request headers this client sets, defined once in `@repo/validation`,
 // which the API reads them from too. Re-exported for the SDK's consumers.
-export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
-
-/** Whether this browser page is hidden right now, or null off the browser. */
-function pageHidden(): boolean | null {
-  const page = (globalThis as { document?: { visibilityState?: unknown } })
-    .document;
-  if (typeof page?.visibilityState !== "string") return null;
-  return page.visibilityState === "hidden";
-}
+export { CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
 /** This runtime's IANA zone, or null where `Intl` cannot say. */
 const runtimeTimeZone = (): string | null => {
@@ -318,26 +406,28 @@ const runtimeTimeZone = (): string | null => {
 };
 
 /**
- * Ensure `x-request-id` is present. Honours a caller-supplied value.
- * Same rule as {@link createFrappClient}; {@link withRequestIdInit} applies it
- * for raw `fetch` health probes that cannot go through the OpenAPI client
- * (`/health` is not under `/v1`).
+ * `headers` with an `x-request-id`, the caller's own where it gave one, and
+ * that id.
  */
-const ensureRequestIdHeader = (headers: Headers): Headers => {
-  if (!headers.has(REQUEST_ID_HEADER)) {
-    headers.set(REQUEST_ID_HEADER, mintRequestId());
-  }
-  return headers;
+const withRequestId = (
+  given: HeadersInit | undefined,
+): { headers: Headers; requestId: string } => {
+  const headers = new Headers(given);
+  const requestId = headers.get(REQUEST_ID_HEADER) ?? mintRequestId();
+  headers.set(REQUEST_ID_HEADER, requestId);
+  return { headers, requestId };
 };
 
 /**
- * Return a `RequestInit` whose headers include `x-request-id`.
+ * Return a `RequestInit` whose headers include `x-request-id`, for raw `fetch`
+ * health probes that cannot go through the OpenAPI client (`/health` is not
+ * under `/v1`).
  * Does not copy `sentry-trace` / `baggage`; those stay Sentry's.
  */
-export const withRequestIdInit = (init: RequestInit = {}): RequestInit => {
-  const headers = ensureRequestIdHeader(new Headers(init.headers));
-  return { ...init, headers };
-};
+export const withRequestIdInit = (init: RequestInit = {}): RequestInit => ({
+  ...init,
+  headers: withRequestId(init.headers).headers,
+});
 
 /**
  * Normalize an API base URL to the bare origin the generated client expects.
@@ -404,24 +494,57 @@ export const createFrappClient = (config: FrappClientConfig) => {
       }
     };
     methods[name] = async (...args) => {
-      const route = typeof args[0] === "string" ? args[0] : "";
-      const told = (status: number | null, code: string | null) =>
-        config.onFailedRequest?.({
+      const [method, route, given] = (
+        name === "request" ? args : [name, ...args]
+      ) as [string, string, CallInit | undefined];
+      const read = READ_METHODS.has(method.toUpperCase());
+      const made = performance.now();
+      const { headers, requestId } = withRequestId(given?.headers);
+      let ended: ((end: ApiCallEnd) => void) | undefined;
+      const started = (sent: Headers) => {
+        ended ??= startCall(config, sent, {
+          method: method.toUpperCase(),
+          read,
           route,
-          method: name.toUpperCase(),
-          status,
-          code,
+          requestId,
+          chapterId:
+            headers.get("x-chapter-id") ?? config.getChapterId?.() ?? null,
+          waitedMs: performance.now() - made,
+          path: given?.params?.path,
+          body: given?.body,
+          batch: false,
         });
+      };
+      const init = {
+        ...given,
+        headers,
+        // Runs after every other one, so only for a read no batch answered.
+        // One cancelled while it waited for its batch comes by too: no call.
+        middleware: [
+          ...(given?.middleware ?? []),
+          {
+            onRequest({ request }) {
+              if (!given?.signal?.aborted) started(request.headers);
+            },
+          } satisfies Middleware,
+        ],
+      };
+      // An open asked for by name goes out at once, through the batch.
+      if (!read || route === CHANNEL_OPEN_ROUTE) started(headers);
       let result: CallResult;
       try {
-        const hold = config.holdFor?.(route);
+        const hold = config.holdFor?.(route, given?.params?.path);
         if (hold?.send) await held(route, hold.send);
         const passed = async () => {
           const after = hold?.answer();
           if (after) await held(route, after);
         };
         try {
-          result = await call(...args);
+          result = await call(
+            ...(name === "request" ? [method] : []),
+            route,
+            init,
+          );
         } catch (error) {
           // Once the check has refused, the caller hears that and not this
           // failure, which it would answer by trying another way.
@@ -432,21 +555,22 @@ export const createFrappClient = (config: FrappClientConfig) => {
       } catch (error) {
         // openapi-fetch parses only a 2xx body without a guard (an error
         // body's parse is caught), so this is an answer that arrived cut off.
-        if (error instanceof SyntaxError) {
-          told(null, "response-cut-off");
-          throw new ResponseCutOffError(error);
-        }
-        // A call the app cancelled itself (a screen left mid-load, a
-        // query cancelled before an optimistic write) failed for no one:
-        // it is not recorded. One this client gave up on is a timeout.
-        if (isRequestTimeout(error)) told(null, "timeout");
-        else if (!(error instanceof Error && error.name === "AbortError"))
-          told(null, error instanceof Error ? error.name : null);
-        throw error;
+        const thrown =
+          error instanceof SyntaxError ? new ResponseCutOffError(error) : error;
+        const ending = endingOf(thrown, given?.signal);
+        // A read that failed before it could go (no sign-in to send) failed too;
+        // one cancelled before it could go was never a call.
+        if (ending.outcome !== "abandoned") started(headers);
+        ended?.(ending);
+        throw thrown;
       }
-      if (result.response.ok) return result;
+      const { response } = result;
+      if (response.ok) {
+        ended?.({ outcome: "ok", status: response.status, code: null });
+        return result;
+      }
       const failure = failureOf(result);
-      told(result.response.status, codeOf(failure));
+      ended?.(answeredWith(response.status, codeOf(failure)));
       return { ...result, error: failure };
     };
   }
@@ -475,10 +599,6 @@ export const createFrappClient = (config: FrappClientConfig) => {
         request.headers.set(CLIENT_VERSION_HEADER, config.clientVersion);
       }
 
-      if (config.clientApp) {
-        request.headers.set(CLIENT_APP_HEADER, config.clientApp);
-      }
-
       if (config.clientBuild) {
         request.headers.set(CLIENT_BUILD_HEADER, config.clientBuild);
       }
@@ -487,14 +607,8 @@ export const createFrappClient = (config: FrappClientConfig) => {
         request.headers.set(CLIENT_DEVICE_HEADER, config.clientDevice);
       }
 
-      // A browser tab says whether it is hidden as it calls, for the speed
-      // recorder's "who is calling" (#7512). Sent on every call, `0` or `1`,
-      // so the browser's cached CORS preflight always covers it (one only
-      // sometimes sent would need a fresh preflight). Nothing off the
-      // browser has a `document`, so the phone never sends it.
-      const hidden = pageHidden();
-      if (hidden !== null) {
-        request.headers.set(CLIENT_HIDDEN_HEADER, hidden ? "1" : "0");
+      if (config.clientUpdate) {
+        request.headers.set(CLIENT_UPDATE_HEADER, config.clientUpdate);
       }
 
       const timeZone = (config.getTimeZone ?? runtimeTimeZone)();
@@ -502,15 +616,15 @@ export const createFrappClient = (config: FrappClientConfig) => {
         request.headers.set(TIME_ZONE_HEADER, timeZone);
       }
 
-      ensureRequestIdHeader(request.headers);
-
       return request;
     },
-    onResponse({ request, response }) {
+    onResponse({ request, response, schemaPath }) {
       if (
         response.status === 401 &&
         config.onUnauthorized &&
-        request.headers.has("Authorization")
+        request.headers.has("Authorization") &&
+        // The app's own records never end a session: a read does, if it is over.
+        schemaPath !== "/v1/rows"
       ) {
         config.onUnauthorized();
       }
@@ -518,19 +632,47 @@ export const createFrappClient = (config: FrappClientConfig) => {
     },
   };
 
+  /** Sends a batch's one trip, which is the call the API hears. */
+  const trip =
+    (route: keyof paths & string, timeoutMs: number) =>
+    async (request: Request): Promise<Response> => {
+      const ended = startCall(config, request.headers, {
+        method: "GET",
+        read: true,
+        route,
+        requestId: request.headers.get(REQUEST_ID_HEADER) ?? "",
+        chapterId: request.headers.get("x-chapter-id"),
+        waitedMs: 0,
+        batch: true,
+      });
+      try {
+        const response = await fetchWithTimeout(() => timeoutMs)(request);
+        ended(answeredWith(response.status, null));
+        return response;
+      } catch (error) {
+        ended(endingOf(error, request.signal));
+        throw error;
+      }
+    };
+
   client.use(authMiddleware);
   // After the auth middleware: a batch is keyed on the headers it sets.
   if (config.batchFirstScreenReads) {
     client.use(
       createFirstScreenBatchMiddleware({
-        send: fetchWithTimeout(() => FIRST_SCREEN_BATCH_TIMEOUT_MS),
+        send: trip("/v1/bootstrap", FIRST_SCREEN_BATCH_TIMEOUT_MS),
       }),
     );
     // A channel screen's reads, from one `GET /v1/channels/{id}/open`
     // (#7465). After the first-screen batch, which never takes these.
+    const sendOpen = trip(CHANNEL_OPEN_ROUTE, CHANNEL_OPEN_TIMEOUT_MS);
     client.use(
       createChannelOpenMiddleware({
-        send: fetchWithTimeout(() => CHANNEL_OPEN_TIMEOUT_MS),
+        // One asked for by name is told already, as the call it is.
+        send: (request, byName) =>
+          byName
+            ? fetchWithTimeout(() => CHANNEL_OPEN_TIMEOUT_MS)(request)
+            : sendOpen(request),
       }),
     );
   }

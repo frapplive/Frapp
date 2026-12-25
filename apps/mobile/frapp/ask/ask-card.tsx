@@ -44,19 +44,19 @@ import { NewEventScreen } from "../events/event-form-screen";
 import { CALENDAR_TASKS_PATH, PLACE_PATHS, eventPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { SuggestionTaskScreen } from "../tasks/task-form-screen";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Face, FaceStack } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
-import { CardShell } from "../ui/message-card";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 
 /**
  * A request's card in Frapp Intelligence on the phone (R11Phones frame 2,
@@ -74,7 +74,7 @@ import { usePointWords } from "@repo/hooks/use-point-words";
  * card's amount and reason become fields on the card, as on web; its
  * members are picked in a tall sheet with search (`Picker`).
  *
- * `inChannel` draws the card in a channel's card frame (`CardShell`), for
+ * `inChannel` draws the card in a channel's card frame (`ChatCard`), for
  * Ask in a channel (3E9, #7370).
  */
 
@@ -94,7 +94,7 @@ const ROUTES: AskCardRoutes = {
  * Where a card's Edit opens its form: over the conversation, which stays
  * mounted under it so the card keeps what was typed (`ask-screen.tsx`).
  */
-export interface AskCardForms {
+interface AskCardForms {
   open: (form: ReactNode) => void;
   close: () => void;
 }
@@ -317,7 +317,7 @@ function CardFrame({
   busy: boolean;
   onDismiss: () => void;
   inChannel: boolean;
-  stripe?: Parameters<typeof CardShell>[0]["stripe"];
+  stripe?: Parameters<typeof ChatCard>[0]["stripe"];
   children: ReactNode;
 }) {
   const report = useAskCardReport();
@@ -366,7 +366,7 @@ function CardFrame({
       ) : null}
     </View>
   );
-  return inChannel ? <CardShell stripe={stripe}>{body}</CardShell> : body;
+  return inChannel ? <ChatCard stripe={stripe}>{body}</ChatCard> : body;
 }
 
 function CardTitle({ children }: { children: string }) {

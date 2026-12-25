@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { color, faceTint, size, space, text } from "../theme";
+import { color, faceTint, size, space, text } from "@repo/theme/phone";
 
 /**
  * The gallery's own furniture and its sample content. The content is made

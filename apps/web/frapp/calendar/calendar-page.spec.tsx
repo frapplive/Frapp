@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { localIsoDate } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
@@ -344,14 +345,25 @@ function draw() {
 }
 
 describe("Schedule", () => {
+  it("says when the filters hid everything, with the way back (#9088)", async () => {
+    const none = { events: [], tasks: [], birthdays: [] };
+    state.data = calendar({ showTasks: false }, none);
+    draw();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.clearFilters }),
+    );
+    expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeInTheDocument();
+  });
+
   it("says today is empty only once the tasks are read", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });
     const drawn = draw();
-    expect(screen.queryByText("Nothing on today.")).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
     state.data = calendar({}, none);
     drawn.rerender(<CalendarPage />);
-    expect(screen.getByText("Nothing on today.")).toBeTruthy();
+    expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeTruthy();
   });
 
   it("opens on Today with its tasks, the overdue row, and Mine's events", () => {
@@ -368,25 +380,21 @@ describe("Schedule", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Power Point Night" }),
+      screen.getByRole("link", { name: /^Power Point Night/ }),
     ).toBeTruthy();
     // Not invited: hidden under Mine.
     expect(screen.queryByText("Open game night")).toBeNull();
-    // Required of the viewer says so.
-    const cleanup = screen
-      .getByRole("link", { name: "House cleanup" })
-      .closest("[role=listitem]") as HTMLElement;
-    // Required is a fact on the row: its symbol, its word on hover (#7897).
-    expect(
-      within(cleanup).getByRole("button", { name: /^Required/ }),
-    ).toBeTruthy();
+    // Required of the viewer is stamped on its ticket.
+    const cleanup = screen.getByRole("link", { name: /^House cleanup/ });
+    expect(within(cleanup).getByText("Required")).toBeTruthy();
+    expect(cleanup).toHaveAccessibleName(/, Required$/);
     expect(screen.getByText("Jordan Ellis's birthday")).toBeTruthy();
   });
 
   it("shows every event it can see under Whole chapter", async () => {
     draw();
     await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
-    expect(screen.getByRole("link", { name: "Open game night" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Open game night/ })).toBeTruthy();
   });
 
   it("hides an event type from the filter", async () => {
@@ -396,7 +404,7 @@ describe("Schedule", () => {
     );
     await userEvent.click(screen.getByRole("checkbox", { name: /Chapter/ }));
     expect(
-      screen.queryByRole("link", { name: "Power Point Night" }),
+      screen.queryByRole("link", { name: /^Power Point Night/ }),
     ).toBeNull();
     expect(
       screen.getByRole("button", { name: "1 of 2 event types shown" }),
@@ -435,7 +443,7 @@ describe("Schedule", () => {
     draw();
     await userEvent.pointer({
       keys: "[MouseRight]",
-      target: screen.getByRole("link", { name: "Power Point Night" }),
+      target: screen.getByRole("link", { name: /^Power Point Night/ }),
     });
     expect(
       screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
@@ -500,8 +508,8 @@ describe("Required", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/overdue/)).toBeNull();
     expect(screen.getByText("Earlier this semester")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Missed" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Attended" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /, Missed$/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /, Attended$/ })).toBeTruthy();
     expect(screen.queryByText(/of \d+/)).toBeNull();
   });
 });

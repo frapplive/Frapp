@@ -1,26 +1,23 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-const { activateMutate, refreshSession, setActiveChapterId, calls } = vi.hoisted(
-  () => {
+const { activateMutate, refreshSession, setActiveChapterId, calls } =
+  vi.hoisted(() => {
     const calls: string[] = [];
     return {
       calls,
       activateMutate: vi.fn(async () => {
         calls.push("activate");
       }),
-      refreshSession: vi.fn(
-        async (): Promise<{ error: Error | null }> => {
-          calls.push("refreshSession");
-          return { error: null };
-        },
-      ),
+      refreshSession: vi.fn(async (): Promise<{ error: Error | null }> => {
+        calls.push("refreshSession");
+        return { error: null };
+      }),
       setActiveChapterId: vi.fn(() => {
         calls.push("setActiveChapterId");
       }),
     };
-  },
-);
+  });
 
 vi.mock("@repo/hooks", () => ({
   useActivateChapter: () => ({ mutateAsync: activateMutate }),
@@ -32,7 +29,9 @@ vi.mock("@/lib/supabase/client", () => ({
 
 vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (
-    selector: (s: { setActiveChapterId: (id: string | null) => void }) => unknown,
+    selector: (s: {
+      setActiveChapterId: (id: string | null) => void;
+    }) => unknown,
   ) => selector({ setActiveChapterId }),
 }));
 
@@ -89,6 +88,26 @@ describe("useSelectChapter", () => {
     expect(setActiveChapterId).not.toHaveBeenCalled();
   });
 
+  it("says when the server refused, which trying again won't change", async () => {
+    const onRefused = vi.fn();
+    const { result } = renderHook(() => useSelectChapter());
+    activateMutate.mockRejectedValueOnce(new Error("network"));
+    await act(async () => void (await result.current("chap-2", { onRefused })));
+    expect(onRefused).not.toHaveBeenCalled();
+
+    activateMutate.mockRejectedValueOnce({
+      statusCode: 403,
+      message: "Not a member",
+    });
+    let switched: boolean | undefined;
+    await act(async () => {
+      switched = await result.current("chap-2", { onRefused });
+    });
+    expect(switched).toBe(false);
+    expect(onRefused).toHaveBeenCalledOnce();
+    expect(setActiveChapterId).not.toHaveBeenCalled();
+  });
+
   it("leaves the store alone when the session refresh fails", async () => {
     refreshSession.mockRejectedValueOnce(new Error("offline"));
     const { result } = renderHook(() => useSelectChapter());
@@ -105,7 +124,9 @@ describe("useSelectChapter", () => {
 
   it("leaves the store alone when the session refresh is refused", async () => {
     // supabase-js resolves a refusal rather than throwing it (#4439).
-    refreshSession.mockResolvedValueOnce({ error: new Error("refresh_token_not_found") });
+    refreshSession.mockResolvedValueOnce({
+      error: new Error("refresh_token_not_found"),
+    });
     const { result } = renderHook(() => useSelectChapter());
 
     let switched: boolean | undefined;

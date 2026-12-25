@@ -8,8 +8,8 @@ import { MoveTimerHost } from "./move-timer";
 
 /**
  * Click to content for every page of the new look (#7604), mounted once in
- * each of its roots (the shell, the standalone pages, the public pages): the
- * timer's host, and the marker keyed on the address alone (`moveScreenFor`).
+ * each of its roots (the shell, and every layout outside it): the timer's
+ * host, and the marker keyed on the address alone (`moveScreenFor`).
  * A page's content is there once no shared skeleton shows
  * (`ui/content-ready.ts`), so no page carries a marker of its own. Keying on
  * the address, never on what a page has drawn, keeps a window that briefly
@@ -30,7 +30,7 @@ export function MoveTiming() {
 function AddressMarker() {
   const pathname = usePathname();
   const search = useSearchParams();
-  const { screen, of } = moveScreenFor(pathname, search.toString());
-  useContentReady(screen, of);
+  const { screen, of, unmarked } = moveScreenFor(pathname, search.toString());
+  useContentReady(screen, of, unmarked);
   return null;
 }

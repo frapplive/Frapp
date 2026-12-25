@@ -1,14 +1,17 @@
 const { getSentryExpoConfig } = require("@sentry/react-native/metro");
+const { writeHousePage } = require("./scripts/build-house-page.cjs");
 const { writePdfViewer } = require("./scripts/build-pdf-viewer.cjs");
 
 /**
- * The phone's PDF viewer page (3C8, #7300) is built here, on every Metro
- * start, because every bundle passes through this file: `expo start`,
- * `expo export`, an EAS build and an EAS update. Its output is gitignored,
- * and the phone's `package.json` is frozen, so it has no `prebuild` script
- * to hang it on (`spec/ui/mobile/navigation.md` § Hotspot freeze).
+ * The phone's own pages, the PDF viewer (3C8, #7300) and the house, are built
+ * here, on every Metro start, because every bundle passes through this file:
+ * `expo start`, `expo export`, an EAS build and an EAS update. Their output is
+ * gitignored, and the phone's `package.json` is frozen, so it has no
+ * `prebuild` script to hang them on (`spec/ui/mobile/navigation.md` § Hotspot
+ * freeze).
  */
 writePdfViewer();
+writeHousePage();
 
 /**
  * Sentry Expo Metro config (debug IDs / source context).

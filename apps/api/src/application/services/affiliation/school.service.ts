@@ -68,7 +68,7 @@ export interface SentSchoolCode {
   resend_after_seconds: number;
 }
 
-/** The no-chapter page lists at most this many of a school's chapters. */
+/** Find your chapter lists at most this many of a school's chapters. */
 export const SCHOOL_CHAPTERS_LIMIT = 10;
 
 /** Search answers at most this many schools. */
@@ -104,10 +104,32 @@ export function hashCodeIp(
   return createHash('sha256').update(`${scope}:${normalized}`).digest('hex');
 }
 
+function summaryOf(
+  school: School,
+  slugs: Map<string, string>,
+  domains: Map<string, string[]>,
+): SchoolSummary {
+  return {
+    id: school.id,
+    name: school.name,
+    short_name: school.short_name,
+    slug: slugs.get(school.id) ?? null,
+    verifiable: true,
+    email_domains: domains.get(school.id) ?? [],
+  };
+}
+
 function notFound(): NotFoundError {
   return new NotFoundError({
     code: SCHOOL_REFUSAL.notFound,
     message: SCHOOL_REFUSAL_COPY.notFound,
+  });
+}
+
+function emailTaken(): ConflictError {
+  return new ConflictError({
+    code: SCHOOL_REFUSAL.emailTaken,
+    message: SCHOOL_REFUSAL_COPY.emailTaken,
   });
 }
 
@@ -149,6 +171,28 @@ export class SchoolService {
     }));
   }
 
+  /**
+   * The schools an email domain is, for Start a council, which asks for the
+   * address and not the school (#8757): one, several campuses that share it,
+   * or none. The domain alone is asked about, so nobody's address is in a
+   * request's own address.
+   */
+  async listForDomain(domain: string): Promise<SchoolSummary[]> {
+    const ids = await this.schools.findSchoolIdsForDomain(
+      domain.trim().toLowerCase(),
+    );
+    if (!ids.length) return [];
+    const [schools, slugs, domains] = await Promise.all([
+      this.schools.findByIds(ids),
+      this.schools.findCurrentSlugs(ids),
+      this.schools.findVerifiedDomains(ids),
+    ]);
+    return schools
+      .filter((school) => school.status !== 'suspended')
+      .map((school) => summaryOf(school, slugs, domains))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
   async listMine(userId: string): Promise<MySchool[]> {
     const memberships = await this.schools.findLiveMembershipsByUser(userId);
     if (!memberships.length) return [];
@@ -172,7 +216,7 @@ export class SchoolService {
   }
 
   /**
-   * The live chapters at the caller's school, for the no-chapter page
+   * The live chapters at the caller's school, for Find your chapter
    * (#7767), so nobody starts a second chapter where one is already on
    * Frapp. The school is where the caller verified a school address; with
    * none, the school whose verified domain covers the caller's Auth-verified
@@ -209,9 +253,6 @@ export class SchoolService {
   ): Promise<SentSchoolCode> {
     const school = await this.requireSchool(schoolId);
     const email = rawEmail.trim().toLowerCase();
-    const domains =
-      (await this.schools.findVerifiedDomains([school.id])).get(school.id) ??
-      [];
     // Only a plain `local@domain` address: a quoted local part could carry
     // a second `@` and name a domain other than the one mail goes to.
     if (!isPlainSchoolEmail(email)) {
@@ -244,7 +285,7 @@ export class SchoolService {
     if (!result.ok || !result.expires_at) {
       switch (result.reason) {
         case 'wrong_domain':
-          throw this.wrongDomain(school, domains, email);
+          throw await this.refusedAddress(school, email);
         case 'school_not_verifiable':
           throw notFound();
         case 'cooldown':
@@ -345,10 +386,7 @@ export class SchoolService {
             message: SCHOOL_REFUSAL_COPY.wrongCode,
           });
         case 'address_taken':
-          throw new ConflictError({
-            code: SCHOOL_REFUSAL.emailTaken,
-            message: SCHOOL_REFUSAL_COPY.emailTaken,
-          });
+          throw emailTaken();
         case 'school_not_verifiable':
           throw notFound();
         default:
@@ -359,18 +397,65 @@ export class SchoolService {
       }
     }
 
-    // The function just wrote it. A read that misses (a concurrent account
-    // deletion) still answers what was written rather than an error, since
-    // the code is spent and a retry would only say "Send a code first."
+    return this.heldAt(school, {
+      userId,
+      memberId: result.member_id,
+      via: 'email_code',
+      email: open.email,
+    });
+  }
+
+  /**
+   * Makes the caller a member of the school by the address they sign in
+   * with, which Supabase Auth verified already, so there is no code to type
+   * (#8757). Refused for an address the school doesn't take.
+   */
+  async confirmSignInAddress(
+    userId: string,
+    schoolId: string,
+    verifiedEmail: string | null,
+  ): Promise<MySchool> {
+    const school = await this.requireSchool(schoolId);
+    if (!verifiedEmail) throw await this.refusedAddress(school, '');
+    const result = await this.schools.holdSignInAddress(
+      userId,
+      school.id,
+      verifiedEmail,
+    );
+    if (!result.ok) {
+      if (result.reason === 'address_taken') throw emailTaken();
+      throw await this.refusedAddress(school, verifiedEmail);
+    }
+    return this.heldAt(school, {
+      userId,
+      memberId: result.member_id,
+      via: 'sso',
+      email: verifiedEmail,
+    });
+  }
+
+  /** The caller's place at the school, just written. */
+  private async heldAt(
+    school: School,
+    held: {
+      userId: string;
+      memberId: string | undefined;
+      via: SchoolMember['verified_via'];
+      email: string;
+    },
+  ): Promise<MySchool> {
+    // A read that misses (a concurrent account deletion) still answers what
+    // was written rather than an error, since a code is spent and a retry
+    // would only say "Send a code first."
     const membership =
-      (await this.schools.findLiveMembership(school.id, userId)) ??
+      (await this.schools.findLiveMembership(school.id, held.userId)) ??
       ({
-        id: result.member_id ?? '',
+        id: held.memberId ?? '',
         school_id: school.id,
-        user_id: userId,
+        user_id: held.userId,
         status: 'member',
-        verified_via: 'email_code',
-        verified_email: open.email,
+        verified_via: held.via,
+        verified_email: held.email,
         verified_at: new Date().toISOString(),
         directory_visibility: 'hidden',
         left_at: null,
@@ -434,14 +519,19 @@ export class SchoolService {
     return school;
   }
 
-  private wrongDomain(
+  /** The refusal for an address that doesn't prove the school. */
+  private async refusedAddress(
     school: School,
-    domains: string[],
     email: string,
-  ): InvalidInputError {
+  ): Promise<InvalidInputError> {
+    const domains = await this.schools.findVerifiedDomains([school.id]);
     return new InvalidInputError({
       code: SCHOOL_REFUSAL.wrongDomain,
-      message: schoolWrongDomainLine(school.name, domains, email),
+      message: schoolWrongDomainLine(
+        school.name,
+        domains.get(school.id) ?? [],
+        email,
+      ),
     });
   }
 
@@ -451,16 +541,8 @@ export class SchoolService {
     slugs: Map<string, string>,
     domains: Map<string, string[]>,
   ): MySchool {
-    const schoolDomains = domains.get(school.id) ?? [];
     return {
-      school: {
-        id: school.id,
-        name: school.name,
-        short_name: school.short_name,
-        slug: slugs.get(school.id) ?? null,
-        verifiable: true,
-        email_domains: schoolDomains,
-      },
+      school: summaryOf(school, slugs, domains),
       status: membership.status,
       verified_email: membership.verified_email,
       verified_at: membership.verified_at,

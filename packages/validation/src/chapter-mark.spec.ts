@@ -3,6 +3,7 @@ import {
   chapterInitials,
   chapterTextMark,
   displayedGreekLetters,
+  flagLetters,
   greekLettersShown,
   resolveChapterMark,
 } from "./chapter-mark";
@@ -127,6 +128,21 @@ describe("chapterInitials", () => {
     expect(chapterInitials("😀 Chapter")).toBe("😀C");
     expect(chapterInitials("a😀")).toBe("A😀");
     expect(chapterInitials("𝚽 Gamma")).toBe("𝚽G");
+  });
+});
+
+describe("flagLetters", () => {
+  it("has a letter for every word that carries one", () => {
+    expect(flagLetters("Kappa Tau Gamma")).toBe("KTG");
+    expect(flagLetters("zeta beta  zeta")).toBe("ZBZ");
+    expect(flagLetters("Society of Women Engineers")).toBe("SWE");
+    expect(flagLetters("Alpha")).toBe("AL");
+  });
+
+  it("leaves out the chapter's own name, and always has something on it", () => {
+    expect(flagLetters("Kappa Tau Gamma Epsilon Chi")).toBe("KTG");
+    expect(flagLetters("The")).toBe("TH");
+    expect(flagLetters("😀 Chapter")).toBe("😀C");
   });
 });
 

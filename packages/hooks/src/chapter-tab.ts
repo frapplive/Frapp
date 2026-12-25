@@ -23,15 +23,12 @@ import {
   type ArchetypeKey,
 } from "@repo/org-archetypes";
 import {
+  FOUNDED_YEAR_MIN,
   greekLettersShown,
   resolveChapterMark,
   type PatchChapterConfig,
 } from "@repo/validation";
-import {
-  FOUNDED_YEAR_MIN,
-  latestFoundedYear,
-  parseFoundedYear,
-} from "./chapter-identity";
+import { latestFoundedYear, parseFoundedYear } from "./chapter-identity";
 
 /** The `branding` keys the Chapter tab reads and writes. */
 export type ChapterTabBranding = {

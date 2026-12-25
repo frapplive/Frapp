@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const MANAGE = ["members:view", "rush:view", "rush:manage"];
 
 const state = vi.hoisted(() => ({
+  seen: vi.fn(),
+  scrollTo: vi.fn(),
   permissions: [] as string[],
   on: true,
   offline: false,
@@ -29,6 +31,11 @@ vi.mock("react-native", async () => {
     }),
   };
 });
+// The row a notice named scrolls the screen to it (#8526).
+vi.mock("@/frapp/ui/screen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/screen")>()),
+  useScrollToView: () => state.scrollTo,
+}));
 vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -53,6 +60,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     useChapterAccent: () => null,
+    useMarkNotificationScreensSeen: state.seen,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useFeatureModule: () => ({
       ready: true,
@@ -216,6 +224,7 @@ import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
 import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
 import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
 import { AboutMark } from "@/frapp/ui/about-mark";
+import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
 import { SkeletonControl } from "@/frapp/ui/states";
@@ -264,6 +273,42 @@ describe("the phone's Chapter › Recruitment", () => {
     expect(said).toContain("Open");
     expect(said).toContain("7 stages");
     expect(said).toContain("1 tag");
+  });
+
+  it("opens at the card channel a notice named, once, and reads that notice (#8526)", async () => {
+    const layOut = () =>
+      act(() =>
+        tree!.root
+          .findAll(
+            (node) =>
+              (node.type as unknown) === "View" &&
+              node.props.collapsable === false &&
+              typeof node.props.onLayout === "function" &&
+              node.findAll(
+                (row) =>
+                  (row.type as unknown) === "View" &&
+                  row.props.testID === "setting-card-channel",
+              ).length > 0,
+          )
+          .forEach((node) => node.props.onLayout()),
+      );
+    await draw(<RecruitmentScreen setting="card-channel" />);
+    layOut();
+    layOut();
+    expect(state.scrollTo).toHaveBeenCalledTimes(1);
+    expect(state.seen).toHaveBeenCalledWith(["rush_settings"], {
+      enabled: true,
+    });
+    // Another notice, with it in front, takes them there again.
+    act(() => tellOpenedAgain());
+    expect(state.scrollTo).toHaveBeenCalledTimes(2);
+
+    // Opened from the list of pages, it stays at its top.
+    act(() => tree!.unmount());
+    await draw(<RecruitmentScreen />);
+    layOut();
+    act(() => tellOpenedAgain());
+    expect(state.scrollTo).toHaveBeenCalledTimes(2);
   });
 
   it("shows only the switch while Recruitment is off", async () => {

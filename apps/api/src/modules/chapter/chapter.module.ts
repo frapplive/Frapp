@@ -27,6 +27,7 @@ import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/rep
 import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
 import { SupabaseCustomFieldRepository } from '../../infrastructure/supabase/repositories/supabase-custom-field.repository';
 import { SupabaseChapterDirectoryRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-directory.repository';
+import { AnalyticsModule } from '../analytics/analytics.module';
 import { AuthModule } from '../auth/auth.module';
 import { ActivationModule } from '../activation/activation.module';
 // Exports `ChapterAuditLogService`, which `ChapterService` uses to audit
@@ -35,15 +36,31 @@ import { ActivationModule } from '../activation/activation.module';
 import { ChapterConfigModule } from '../chapter-config/chapter-config.module';
 // Exports `SchoolService`: onboarding links the founder's school (#5929).
 import { SchoolModule } from '../school/school.module';
+import { SupabasePlanCreditRepository } from '../../infrastructure/supabase/repositories/supabase-plan-credit.repository';
+import { PLAN_CREDIT_REPOSITORY } from '#domain/repositories/plan-credit.repository.interface';
+import { SupabaseCouncilChapterInviteRepository } from '../../infrastructure/supabase/repositories/supabase-council-chapter-invite.repository';
+import { COUNCIL_CHAPTER_INVITE_REPOSITORY } from '#domain/repositories/council-chapter-invite.repository.interface';
 
 @Module({
-  imports: [AuthModule, ActivationModule, ChapterConfigModule, SchoolModule],
+  imports: [
+    AnalyticsModule,
+    AuthModule,
+    ActivationModule,
+    ChapterConfigModule,
+    SchoolModule,
+  ],
   controllers: [ChapterController],
   providers: [
     AuthSyncInterceptor,
     ChapterService,
     ChapterOnboardingService,
     { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
+    { provide: PLAN_CREDIT_REPOSITORY, useClass: SupabasePlanCreditRepository },
+    // A founder a council invited by email (#9071).
+    {
+      provide: COUNCIL_CHAPTER_INVITE_REPOSITORY,
+      useClass: SupabaseCouncilChapterInviteRepository,
+    },
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
     { provide: ROLE_TIER_REPOSITORY, useClass: SupabaseRoleTierRepository },
     // Groups (#4076): RbacService reads who is in them for channel lists.

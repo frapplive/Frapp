@@ -28,6 +28,7 @@ import {
   createServiceRoleClient,
   describeIntegration,
 } from './stack';
+import { listenForTests } from '../helpers/listen-app';
 
 /**
  * What the guards ask, on every route alike. A read may be answered from a
@@ -141,6 +142,16 @@ describeIntegration('Calls per request on the busy routes', () => {
       content: 'hello',
       type: 'TEXT',
     });
+    // One the Important strip counts, so an open asks which were seen (#8804).
+    await seed('chat_messages', {
+      channel_id: channelId,
+      sender_id: null,
+      author_name: 'Someone',
+      content: 'read this',
+      type: 'TEXT',
+      flag: 'important',
+      flagged_at: new Date().toISOString(),
+    });
 
     process.env.LOG_REQUEST_TRIPS = '1';
     const module = await Test.createTestingModule({
@@ -153,7 +164,7 @@ describeIntegration('Calls per request on the busy routes', () => {
         logged.push(JSON.parse(line) as (typeof logged)[number]);
       }
     });
-    await app.init();
+    await listenForTests(app);
   }, 60_000);
 
   afterAll(async () => {

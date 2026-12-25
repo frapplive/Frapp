@@ -30,7 +30,7 @@ import {
 } from "@repo/validation";
 import { FormTitle, ProblemLine, TypeRow } from "../calendar/form-rows";
 import { WhenRow } from "../calendar/when-row";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { useFailureToast } from "../ui/failure-toast";

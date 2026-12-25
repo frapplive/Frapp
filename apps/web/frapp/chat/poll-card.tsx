@@ -14,12 +14,13 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { ChoiceMark } from "../ui/choice-mark";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "../ui/progress";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
@@ -97,7 +98,7 @@ export function PollCard({
   const multi = isMultiChoicePoll(payload);
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{pollCardType(payload, now)}</CardType>
       <CardTitle id={questionId} text={payload.question} />
       <div
@@ -174,6 +175,6 @@ export function PollCard({
           ) : null}
         </CardLine>
       ) : null}
-    </CardShell>
+    </ChatCard>
   );
 }

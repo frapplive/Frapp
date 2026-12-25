@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 // Scheduled quota watch for the Supabase organization (#2531).
 //
-// Both projects share one organization, and the organization's plan sets the
-// quotas. The spend cap is on (Pro's default), so neither quota here is billed
-// past its limit. Past an organization quota such as Storage, Supabase emails
-// the billing address, starts a grace period, and then restricts EVERY project
-// in the organization, production included. The first real Discord import on
-// staging went over Free's storage quota that way, which is why the
-// organization moved to Pro. A project whose disk fills goes read-only on its
-// own, with no grace period. frapp-internal/services/supabase-projects.mdx
-// § Plan and quotas owns the quotas, and DISK_QUOTA_BYTES and
-// STORAGE_QUOTA_BYTES below copy them. Supabase's own email arrives only once a
-// quota is already exceeded. This watch pages at 70%, while there is room to
-// act.
+// The organization's plan sets the quotas. The spend cap is on (Pro's default),
+// so neither quota here is billed past its limit. Past an organization quota
+// such as Storage, Supabase emails the billing address, starts a grace period,
+// and then restricts every project in the
+// organization. The first real Discord import went over Free's storage
+// quota that way, which is why the organization moved to Pro. A project whose
+// disk fills goes read-only on its own, with no grace period.
+// frapp-internal/services/supabase-projects.mdx § Plan and quotas owns the
+// quotas, and DISK_QUOTA_BYTES and STORAGE_QUOTA_BYTES below copy them.
+// Supabase's own email arrives only once a quota is already exceeded. This
+// watch pages at 70%, while there is room to act.
 //
-// What it reads, per project in .github/environments.json:
+// What it reads, for each project a deploy migrates (production; the ref is in
+// .github/environments.json):
 //
 //   - Disk: `GET /v1/projects/{ref}/config/disk/util`. On Pro the database's
 //     limit is its disk, not Free's 500 MB database size, and with the spend cap
@@ -24,7 +24,8 @@
 //   - Storage: the sum of `storage.objects` sizes, Supabase's own definition of
 //     storage size, read with `POST /v1/projects/{ref}/database/query/read-only`
 //     (runs as `supabase_read_only_user`). The quota is organization-wide, so
-//     the two projects' sums are added before comparing.
+//     every project's sum is added before comparing: a second project in the
+//     organization has to join this list.
 //
 // What it can't read: egress and Realtime peak connections. Supabase shows both
 // only on the organization's Usage page; the Management API has no usage
@@ -48,10 +49,10 @@
 // Env inputs:
 //   GITHUB_TOKEN          — required (issues: write), for the alert issue
 //   GITHUB_REPOSITORY     — required, owner/repo
-//   SUPABASE_ACCESS_TOKEN_STAGING, SUPABASE_ACCESS_TOKEN_PRODUCTION
-//                         — each project's read-only Management API token.
-//                           SUPABASE_ACCESS_TOKEN stands in for a missing one
-//                           (a person's own token, on a hand run)
+//   SUPABASE_ACCESS_TOKEN_PRODUCTION
+//                         — production's read-only Management API token.
+//                           SUPABASE_ACCESS_TOKEN stands in for it (a person's
+//                           own token, on a hand run)
 //   SUPABASE_QUOTA_THRESHOLD_PERCENT
 //                         — optional, 0 to 70; empty means 70
 //   RUN_URL               — optional, html_url of this run
@@ -226,7 +227,7 @@ export async function readUsage({ env = process.env, fetchImpl, environments = l
 
 /**
  * One row per quota reading: each project's disk, and the organization's
- * storage. The organization row is unread when either project's storage is,
+ * storage. The organization row is unread when any project's storage is,
  * because a partial sum can't prove the total is under the quota.
  */
 export function evaluateUsage({ projects, threshold }) {
@@ -322,17 +323,17 @@ export function buildAlertIssueBody({ rows, threshold, runUrl }) {
     "",
     buildTable({ rows }),
     "",
-    "**Why it matters.** Both projects share the organization's plan, and its spend cap is on, so " +
+    "**Why it matters.** The plan's spend cap is on, so " +
       "neither quota is billed past its limit. Past the Storage quota, Supabase emails the billing " +
-      "address, then restricts **every** project after a grace period, production included. A project " +
+      "address, then restricts production after a grace period. A project " +
       "whose disk fills goes read-only on its own, with no grace period. The quotas, and the plan's cost " +
       "control: `frapp-internal/services/supabase-projects.mdx` § Plan and quotas.",
     "",
     "**Over.** Find what grew in the organization's **Usage** page (per project from its dropdown), then " +
       "free space or decide on the plan. The owner decides; agents report (see the note below).",
     "",
-    "**Unread.** The figure is unknown, not fine. Each project's `SUPABASE_ACCESS_TOKEN` in Infisical is a " +
-      "read-only token for that project alone, and it expires " +
+    "**Unread.** The figure is unknown, not fine. Production's `SUPABASE_ACCESS_TOKEN` in Infisical is a " +
+      "read-only token for its project alone, and it expires " +
       "(`docs/internal/environment/ENV_REFERENCE.md` § CD Secrets). An HTTP 401 means revoked or " +
       "expired, and a 403 means the token lacks the permission.",
     "",

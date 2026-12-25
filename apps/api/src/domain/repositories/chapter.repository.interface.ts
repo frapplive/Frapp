@@ -53,7 +53,7 @@ export interface IChapterRepository {
   findCouncilBySchoolAndType(
     schoolId: string,
     councilType: CouncilType,
-  ): Promise<{ id: string } | null>;
+  ): Promise<Chapter | null>;
   /**
    * Batch PK lookup. Empty `ids` returns `[]` without querying. Result order
    * is not the request order — callers that need membership order map by id
@@ -128,6 +128,15 @@ export interface IChapterRepository {
    * the daily check against Stripe and the billing reminders read it.
    */
   findBilled(): Promise<Chapter[]>;
+  /**
+   * Points a chapter at the subscription Frapp opened in place of `replaced`,
+   * whatever its status. Null when it holds another by now.
+   */
+  replaceSubscriptionId(
+    chapterId: string,
+    subscriptionId: string,
+    replaced: string,
+  ): Promise<Chapter | null>;
   /**
    * Compare-and-set a subscription webhook onto the chapter (#731 / #1979).
    *

@@ -49,7 +49,7 @@ export type CouncilLinkSide = (typeof COUNCIL_LINK_SIDES)[number];
  * accept any chapter at its school that asks; the map only decides which
  * chapters it's offered and which councils a chapter is offered.
  */
-export const COUNCIL_LINK_OFFERS: Readonly<
+const COUNCIL_LINK_OFFERS: Readonly<
   Record<CouncilType, readonly string[] | null>
 > = {
   ifc: ["ifc", "colony"],
@@ -146,22 +146,32 @@ export const COUNCIL_CHAPTERS_COPY = {
   inviteSent: "Invite sent",
   inviteHeld: "Invite saved",
   noCandidates: "No other chapters at your school yet.",
-  empty: "No chapters yet",
   accept: "Accept",
   decline: "Decline",
   suspend: "Suspend",
   reinstate: "Reinstate",
   remove: "Remove from council",
   cancelInvite: "Cancel invite",
+  /** Inviting a chapter that isn't on Frapp yet, by an officer's email (#9071). */
+  inviteTitle: (name: string) => `Invite ${name}`,
+  officerEmail: "Officer's email",
+  sendInvite: "Invite",
+  changeEmail: "Change email",
+  /** Why Invite is grey. */
+  emailNeeded: "Email needed",
+  emailUnchanged: "Nothing changed",
   noAccess: "Only your council's members can see its chapters.",
   loadFailedTitle: "Couldn't load your chapters",
+  invitesFailedTitle: "Couldn't load your invites",
   actionFailed: "Couldn't update that chapter.",
   inviteFailed: "Couldn't invite that chapter.",
   candidatesFailed: "Couldn't load your school's chapters.",
+  candidatesMissing: "Some chapters didn't load.",
   candidatesLoading: "Loading chapters",
   findChapter: "Find a chapter",
   offered: "Suggested",
   others: "Other chapters at your school",
+  notOnFrapp: "Not on Frapp yet",
   rowActions: (name: string) => `Actions for ${name}`,
   suspendTitle: (name: string) => `Suspend ${name}?`,
   removeTitle: (name: string) => `Remove ${name} from the council?`,
@@ -299,16 +309,16 @@ export const COUNCIL_ASK_WORDS = {
   /** What the officer agrees to: the ask carries the address they confirmed. */
   sees: (recruits: boolean) =>
     recruits
-      ? "The council will see your school email, and everyone on your interest form once you join."
-      : "The council will see your school email.",
+      ? "The council will see your school email. Once you join, it sees your officers' names and emails, and everyone on your interest form."
+      : "The council will see your school email. Once you join, it sees your officers' names and emails.",
   ask: "Ask to join",
   asked: "Request sent",
 } as const;
 
 /**
  * A council's invite in the chapter's Needs you, and the question it opens
- * (#8875). `sees` is what the officer agrees to; a council that doesn't
- * recruit reads no more than the membership, so there is nothing to say.
+ * (#8875). `sees` is what the officer agrees to; one that doesn't recruit
+ * sees only the officers (#8921).
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",
@@ -319,8 +329,8 @@ export const COUNCIL_INVITE_WORDS = {
     by ? `Invited ${day} by ${by}` : `Invited ${day}`,
   sees: (recruits: boolean) =>
     recruits
-      ? "The council sees everyone on your interest form, how many bids you give and who joins, and can share it with your school."
-      : undefined,
+      ? "The council sees your officers' names and emails. It also sees everyone on your interest form, how many bids you give and who joins, and can share those with your school."
+      : "The council sees your officers' names and emails.",
   later: "Not now",
   join: "Join",
   decline: "Decline",

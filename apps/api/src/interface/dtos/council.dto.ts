@@ -14,6 +14,7 @@ import {
   COUNCIL_REFERENCE_MAX,
   COUNCIL_REVIEW_DECISIONS,
   COUNCIL_REVIEW_STATUSES,
+  COUNCIL_STANDINGS,
   COUNCIL_TITLE_MAX,
   COUNCIL_TYPES,
   RECRUITMENT_MODELS,
@@ -21,6 +22,7 @@ import {
   type CouncilReviewDecision,
   type CouncilReviewState,
   type CouncilReviewStatus,
+  type CouncilStanding,
   type CouncilType,
   type RecruitmentModel,
   type TenantKind,
@@ -273,4 +275,49 @@ export class CouncilReviewDto implements CouncilReviewPage {
     description: "The school's other councils on Frapp.",
   })
   other_councils: ReviewedCouncilDto[];
+}
+
+/** One of a school's councils, for someone verified there (#8757). */
+export class SchoolCouncilDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'RPI IFC' })
+  name: string;
+
+  @ApiProperty({ enum: COUNCIL_TYPES })
+  council_type: CouncilType;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'Who started it; null once their account is gone.',
+  })
+  started_by_name: string | null;
+
+  @ApiProperty({
+    enum: COUNCIL_STANDINGS,
+    description:
+      'Where the caller stands: in it, asked to join within the last week, or neither.',
+  })
+  standing: CouncilStanding;
+}
+
+/** Someone asking to join the council (#8757). */
+export class JoinRequestDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ nullable: true, type: String, example: 'Jordan Reyes' })
+  name: string | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'The school address they proved.',
+  })
+  school_email: string | null;
+
+  @ApiProperty({ format: 'date-time' })
+  asked_at: string;
 }

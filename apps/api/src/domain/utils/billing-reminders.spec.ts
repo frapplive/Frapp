@@ -186,7 +186,17 @@ describe('billingReminder', () => {
     expect(dueDays(off, '2028-05-20', '2028-07-31')).toEqual([
       '2028-07-25 summer_ending exec',
     ]);
-    expect(billingReminder(off, noon('2028-07-25'))?.on).toBe('2028-08-01');
+    expect(billingReminder(off, noon('2028-07-25'))).toMatchObject({
+      on: '2028-08-01',
+      charge_on: null,
+    });
+    // Free months given during it move the charge, not the day it is back.
+    expect(
+      billingReminder(
+        { ...off, current_period_end: '2028-10-01T10:00:00.000Z' },
+        noon('2028-07-25'),
+      ),
+    ).toMatchObject({ on: '2028-08-01', charge_on: '2028-10-01' });
   });
 
   describe('coming back in August', () => {

@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import Svg, { Circle, Path } from "react-native-svg";
 import {
   useChatOnly,
+  DRIVE_STATE_MARK,
   DRIVE_STATUS_WORDS,
   RESOURCES_WORDS,
   driveFolderLine,
@@ -18,7 +20,7 @@ import { useFieldFailure } from "@repo/hooks/use-failure-line";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Symbol } from "../ui/symbol";
@@ -63,7 +65,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {/* The symbol in its state's colour; the words open with it. */}
+      {/* The symbol in its state's colour and mark; the words open with it. */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={DRIVE_STATUS_WORDS.states[state]}
@@ -71,7 +73,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         style={styles.symbol}
         onPress={() => setOpen(true)}
       >
-        <Symbol name="drive" tint={STATE_TINT[state]} />
+        <DriveMark state={state} />
       </Pressable>
       <Sheet
         open={open}
@@ -125,6 +127,42 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         </View>
       </Sheet>
     </>
+  );
+}
+
+/** The mark's drawing against the symbol's side. */
+const MARK_SIDE =
+  `${(DRIVE_STATE_MARK.box / DRIVE_STATE_MARK.symbolBox) * 100}%` as const;
+
+/** The triangle with its state's mark on the corner (`DRIVE_STATE_MARK`). */
+function DriveMark({ state }: { state: DriveSyncState }) {
+  const { box, center, radius, gap, strokeWidth, paths } = DRIVE_STATE_MARK;
+  return (
+    <View>
+      <Symbol name="drive" tint={STATE_TINT[state]} />
+      <Svg viewBox={`0 0 ${box} ${box}`} style={styles.mark}>
+        <Circle
+          cx={center.x}
+          cy={center.y}
+          r={radius + gap}
+          fill={color.ground}
+        />
+        <Circle
+          cx={center.x}
+          cy={center.y}
+          r={radius}
+          fill={STATE_TINT[state]}
+        />
+        <Path
+          d={paths[state]}
+          fill="none"
+          stroke={color.ground}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </Svg>
+    </View>
   );
 }
 
@@ -223,6 +261,13 @@ const styles = StyleSheet.create({
     height: size.controlLarge,
     alignItems: "center",
     justifyContent: "center",
+  },
+  mark: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    width: MARK_SIDE,
+    height: MARK_SIDE,
   },
   body: { gap: space[1.5] },
   state: { ...text("label") },

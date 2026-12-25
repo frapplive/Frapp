@@ -71,7 +71,7 @@ import {
 } from "@repo/validation";
 
 /** One member the picker can tick. */
-export interface WhoPerson {
+interface WhoPerson {
   userId: string;
   /** Their name, or the shared fallback ("Member 2f4a1c") when they set none. */
   name: string;
@@ -110,7 +110,7 @@ export interface WhoLeftOut {
 }
 
 /** A tier heading and its roles, in the chapter's own order. */
-export interface WhoTier {
+interface WhoTier {
   /** `null` for the roles outside every tier, listed after the tiers. */
   id: string | null;
   name: string;
@@ -379,7 +379,7 @@ export function allRoles(directory: WhoDirectory): WhoSet[] {
  * The members a target reaches, as the picker knows them now: the chapter
  * with whomever it adds of those it leaves out.
  */
-export function targetMemberIds(
+function targetMemberIds(
   target: TaskWhoTarget,
   directory: WhoDirectory,
 ): string[] {
@@ -419,7 +419,7 @@ export function tickedIds(
 }
 
 /** How many people a value reaches. */
-export function whoCount(who: TaskWho | null, directory: WhoDirectory): number {
+function whoCount(who: TaskWho | null, directory: WhoDirectory): number {
   return tickedIds(who, directory).length;
 }
 
@@ -427,12 +427,12 @@ export function whoCount(who: TaskWho | null, directory: WhoDirectory): number {
 export type WhoMode = "each" | "someone";
 
 /** A value's own mode; one person (or nobody) reads as "each". */
-export function whoMode(who: TaskWho | null): WhoMode {
+function whoMode(who: TaskWho | null): WhoMode {
   return who?.kind === "someone" ? "someone" : "each";
 }
 
 /** Whether a value is more than one person, so the mode means something. */
-export function isGroupWho(who: TaskWho | null): boolean {
+function isGroupWho(who: TaskWho | null): boolean {
   return !!who && who.kind !== "person";
 }
 

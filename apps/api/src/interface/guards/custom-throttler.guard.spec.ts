@@ -23,12 +23,11 @@ import {
   AuthRejectedException,
   INVALID_TOKEN_MESSAGE,
 } from './auth-rejected.exception';
-import { READ_METHODS } from '../http/read-methods';
+import { READ_METHODS } from '@repo/validation';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { WebhookController } from '../controllers/webhook.controller';
 import { ReportController } from '../controllers/report.controller';
 import { SearchController } from '../controllers/search.controller';
-import { DevLogController } from '../controllers/dev-log.controller';
 import { InviteController } from '../controllers/invite.controller';
 import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
@@ -1281,6 +1280,13 @@ describe('CustomThrottlerGuard', () => {
         60 * 60_000,
       ),
       route(
+        'POST /council/chapters/invites',
+        CouncilChaptersController,
+        CouncilChaptersController.prototype.inviteByEmail,
+        60,
+        60 * 60_000,
+      ),
+      route(
         'POST /chapter/affiliations/councils',
         ChapterAffiliationController,
         ChapterAffiliationController.prototype.requestCouncil,
@@ -1384,12 +1390,6 @@ describe('CustomThrottlerGuard', () => {
         240,
       ),
       route('GET /search', SearchController, SR.search, 20),
-      route(
-        'POST /integrations/dev-log',
-        DevLogController,
-        DevLogController.prototype.post,
-        10,
-      ),
     ];
 
     let overrideGuard: TestableGuard;

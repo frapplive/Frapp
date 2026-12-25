@@ -17,9 +17,12 @@ afterAll(() => {
 
 describe("buildAuthUrls", () => {
   it("targets the real web auth routes for an explicit base URL", () => {
-    const { loginUrl } = buildAuthUrls("https://app.example.com");
-
-    expect(loginUrl).toBe("https://app.example.com/sign-in");
+    expect(buildAuthUrls("https://app.example.com")).toEqual({
+      loginUrl: "https://app.example.com/sign-in",
+      startUrl: "https://app.example.com/found",
+      startCouncilUrl: "https://app.example.com/start-council",
+      suggestionsUrl: "https://app.example.com/suggestions",
+    });
   });
 
   it("falls back to the production app origin when no base is provided", () => {
@@ -31,16 +34,21 @@ describe("buildAuthUrls", () => {
   });
 
   it("falls back when the base is blank or not an absolute http(s) URL", () => {
-    const expected = { loginUrl: "https://app.frapp.live/sign-in" };
+    const expected = {
+      loginUrl: "https://app.frapp.live/sign-in",
+      startUrl: "https://app.frapp.live/found",
+      startCouncilUrl: "https://app.frapp.live/start-council",
+      suggestionsUrl: "https://app.frapp.live/suggestions",
+    };
     for (const base of ["", "   ", "app.frapp.live", "localhost:3000"]) {
       expect(buildAuthUrls(base)).toEqual(expected);
-      expect(
-        buildAuthUrls(base, { vercelEnv: "production" }),
-      ).toEqual(expected);
+      expect(buildAuthUrls(base, { vercelEnv: "production" })).toEqual(
+        expected,
+      );
     }
   });
 
-  it("never emits the non-existent /login route", () => {
+  it("never emits a route the web app does not have, or a base's own path", () => {
     for (const base of [
       undefined,
       "https://app.frapp.live",
@@ -52,9 +60,12 @@ describe("buildAuthUrls", () => {
       // losing its leading slash, which would ship a 404 link.
       "https://staging.frapp.live/a/b",
     ]) {
-      const { pathname: loginPath } = new URL(buildAuthUrls(base).loginUrl);
+      const urls = buildAuthUrls(base);
 
-      expect(loginPath).toBe("/sign-in");
+      expect(new URL(urls.loginUrl).pathname).toBe("/sign-in");
+      expect(new URL(urls.startUrl).pathname).toBe("/found");
+      expect(new URL(urls.startCouncilUrl).pathname).toBe("/start-council");
+      expect(new URL(urls.suggestionsUrl).pathname).toBe("/suggestions");
     }
   });
 
@@ -87,9 +98,9 @@ describe("buildAuthUrls", () => {
   });
 
   it("allows production Vercel CTAs when the base is unset or the production origin", () => {
-    expect(
-      buildAuthUrls(undefined, { vercelEnv: "production" }).loginUrl,
-    ).toBe("https://app.frapp.live/sign-in");
+    expect(buildAuthUrls(undefined, { vercelEnv: "production" }).loginUrl).toBe(
+      "https://app.frapp.live/sign-in",
+    );
     expect(
       buildAuthUrls("https://app.frapp.live/", { vercelEnv: "production" })
         .loginUrl,
@@ -115,12 +126,12 @@ describe("buildJoinUrl", () => {
   });
 
   it("keeps the invite query on the web app origin", () => {
-    expect(
-      buildJoinUrl("https://app.example.com", { token: "abc123" }),
-    ).toBe("https://app.example.com/join?token=abc123");
-    expect(
-      buildJoinUrl("https://app.frapp.live", "?invite=from-alias"),
-    ).toBe("https://app.frapp.live/join?invite=from-alias");
+    expect(buildJoinUrl("https://app.example.com", { token: "abc123" })).toBe(
+      "https://app.example.com/join?token=abc123",
+    );
+    expect(buildJoinUrl("https://app.frapp.live", "?invite=from-alias")).toBe(
+      "https://app.frapp.live/join?invite=from-alias",
+    );
     expect(
       buildJoinUrl(
         "https://app.staging.frapp.live",
@@ -165,9 +176,9 @@ describe("buildJoinUrl", () => {
     expect(
       buildJoinUrl("http://127.0.0.1:3000", { token: "local-token" }),
     ).toBe("http://127.0.0.1:3000/join?token=local-token");
-    expect(
-      buildJoinUrl("http://[::1]:3000", { token: "local-token" }),
-    ).toBe("http://[::1]:3000/join?token=local-token");
+    expect(buildJoinUrl("http://[::1]:3000", { token: "local-token" })).toBe(
+      "http://[::1]:3000/join?token=local-token",
+    );
     expect(() =>
       buildJoinUrl("http://app.localhost", { token: "secret-invite" }),
     ).toThrow(/must use https:/);
@@ -205,12 +216,20 @@ describe("buildJoinUrl", () => {
 
   it("allows a production Vercel deploy when the base is the production origin or unset", () => {
     expect(
-      buildJoinUrl(undefined, { token: "prod-token" }, { vercelEnv: "production" }),
+      buildJoinUrl(
+        undefined,
+        { token: "prod-token" },
+        { vercelEnv: "production" },
+      ),
     ).toBe("https://app.frapp.live/join?token=prod-token");
     expect(
-      buildJoinUrl("https://app.frapp.live/", { token: "prod-token" }, {
-        vercelEnv: "production",
-      }),
+      buildJoinUrl(
+        "https://app.frapp.live/",
+        { token: "prod-token" },
+        {
+          vercelEnv: "production",
+        },
+      ),
     ).toBe("https://app.frapp.live/join?token=prod-token");
   });
 });

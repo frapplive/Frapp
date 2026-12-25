@@ -11,6 +11,7 @@ import { isOpenPage } from "@/lib/auth/open-pages";
 import { signInPath } from "@/lib/auth/redirect";
 import { readSession } from "@/lib/auth/request-token";
 import { signOutCurrentSession, signingOutHere } from "@/lib/auth/session";
+import { goOnTo } from "@/lib/go-on";
 import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 
 /**
@@ -88,7 +89,7 @@ export async function signInFirst(): Promise<void> {
   }
   if (leaving || mayStaySignedOut()) return;
   const { pathname, search } = window.location;
-  window.location.replace(signInPath(`${pathname}${search}`));
+  goOnTo(signInPath(`${pathname}${search}`));
 }
 
 /**
@@ -150,8 +151,8 @@ export async function handleRejectedSession(): Promise<void> {
 
 /**
  * The signed-in user, for a page that sends a signed-out visitor to sign in
- * itself (`/join`, `/check-in`), which names itself as `screen` for the
- * failure report. Null when there is no live session, and once Auth judges
+ * itself (`/join`, `/check-in`), and for `/sign-in`, which sends a signed-in
+ * one on. Each names itself as `screen` for the failure report. Null when there is no live session, and once Auth judges
  * the browser's session over (`sessionVerdict`) the local one is cleared first.
  *
  * Clearing it is the point (#3776). `proxy.ts` decides with `getSession()`,
@@ -167,7 +168,7 @@ export async function handleRejectedSession(): Promise<void> {
  * the visitor out or bouncing them into the same loop.
  */
 export async function getLiveSessionUser(
-  screen: "/join" | "/check-in" = "/join",
+  screen: "/join" | "/check-in" | "/sign-in" = "/join",
 ): Promise<User | null> {
   const supabase = createSupabaseBrowserClient();
   // Read before asking Auth, never alongside it: a revoked session comes back

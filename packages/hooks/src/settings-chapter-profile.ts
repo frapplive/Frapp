@@ -5,6 +5,7 @@ import { normalizeHex } from "@repo/color";
 import {
   CHAPTER_PROFILE_PERMISSIONS,
   CHAT_BACKGROUND_LABELS,
+  COUNCIL_OFFICERS_WORDS,
   LOCKED_WORDS,
   MAX_UPLOAD_LABEL,
   can,
@@ -98,9 +99,18 @@ export const CHAPTER_PROFILE_WORDS = {
   readOnly: LOCKED_WORDS.why,
 } as const;
 
-/** The pages the rows open, in the page's order. */
+/**
+ * The pages the rows open, in the page's order, then the one only Needs you
+ * opens: the matching School and council draws last, on its own (#8921).
+ */
 export type ChapterProfileView =
-  "mark" | "accent" | "background" | "identity" | "type" | "vocabulary";
+  | "mark"
+  | "accent"
+  | "background"
+  | "identity"
+  | "type"
+  | "vocabulary"
+  | "council-officers";
 
 /** Each page's title, which is its row's name. */
 export const CHAPTER_PROFILE_VIEW_TITLES: Readonly<
@@ -112,6 +122,7 @@ export const CHAPTER_PROFILE_VIEW_TITLES: Readonly<
   identity: CHAPTER_PROFILE_WORDS.identity,
   type: CHAPTER_PROFILE_WORDS.type,
   vocabulary: CHAPTER_PROFILE_WORDS.vocabulary,
+  "council-officers": COUNCIL_OFFICERS_WORDS.matchPage,
 };
 
 /** Whether an address's `?view=` names one of this page's own pages. */

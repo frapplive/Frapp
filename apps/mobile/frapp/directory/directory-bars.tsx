@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { Group } from "../ui/row";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Skeleton, SkeletonControl, SkeletonRow } from "../ui/states";
 
 const NAMES = ["medium", "short", "medium", "long", "short", "medium"] as const;

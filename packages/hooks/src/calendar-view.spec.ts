@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import type { EventAttendanceFields } from "@repo/validation";
 import type { CalendarTask } from "./calendar-tasks";
@@ -9,12 +9,13 @@ import {
   calendarFilterCount,
   calendarMonth,
   calendarSchedule,
+  clearCalendarFilters,
+  nothingOnSchedule,
   readCalendarEvent,
   readCalendarEvents,
   readCalendarTypes,
   requiredMark,
   scheduleMinutesLines,
-  scheduleNow,
   shiftMonth,
   type CalendarPicks,
   type CalendarScheduleInput,
@@ -148,6 +149,16 @@ describe("calendarSchedule", () => {
       rows: [],
     });
     expect(schedule.overdue).toBeNull();
+  });
+
+  it("holds nothing only with no event, no task and nothing overdue (#9088)", () => {
+    const nothing = (over: Partial<CalendarScheduleInput>) =>
+      nothingOnSchedule(calendarSchedule(input(over)));
+    expect(nothing({})).toBe(true);
+    expect(nothing({ events: events([eventRow("mine", 2, 20)]) })).toBe(false);
+    expect(nothing({ tasks: [task("late", -3, { state: "overdue" })] })).toBe(
+      false,
+    );
   });
 
   it("shows under Mine only what invites the viewer, and the rest under Whole chapter", () => {
@@ -526,7 +537,6 @@ describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
     );
     expect(month.rows[0]).toMatchObject({
       meta: "Minutes posted · 2 tasks for you",
-      timeInMeta: false,
     });
   });
 });
@@ -547,32 +557,15 @@ describe("a council's event (#8909)", () => {
   });
 });
 
-describe("scheduleNow", () => {
-  const START = new Date("2026-12-14T23:00:00.000Z");
-  const minutes = (count: number) => new Date(START.getTime() + count * 60_000);
-  const meeting = (extra: Record<string, unknown> = {}) =>
-    readCalendarEvent({
-      id: "m",
-      name: "Cabinet",
-      start_time: START.toISOString(),
-      end_time: minutes(60).toISOString(),
-      check_in_opens_minutes: 0,
-      ...extra,
-    })!;
-
-  it("outlines a meeting that starts within the hour, and not one further off", () => {
-    expect(scheduleNow(meeting(), minutes(-30))).toBe("soon");
-    expect(scheduleNow(meeting(), minutes(-90))).toBeNull();
-  });
-
-  it("says live while its check-in is open, as the event page does", () => {
-    expect(scheduleNow(meeting(), minutes(10))).toBe("live");
-    expect(scheduleNow(meeting(), minutes(90))).toBeNull();
-  });
-
-  it("says live for a calendar-only event while it runs", () => {
-    const event = meeting({ calendar_only: true });
-    expect(scheduleNow(event, minutes(10))).toBe("live");
-    expect(scheduleNow(event, minutes(61))).toBeNull();
+describe("clearCalendarFilters", () => {
+  it("offers a way back only with a filter on, and keeps the scope", () => {
+    const setPicks = vi.fn();
+    const picks = { ...DEFAULT_CALENDAR_PICKS, scope: "chapter" as const };
+    expect(clearCalendarFilters({ picks, setPicks })).toBeUndefined();
+    clearCalendarFilters({
+      picks: { ...picks, required: true, showTasks: false },
+      setPicks,
+    })!();
+    expect(setPicks).toHaveBeenCalledWith(picks);
   });
 });

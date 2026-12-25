@@ -45,7 +45,7 @@ vi.mock("../settings/reports-export", () => ({
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS, type FormPageView } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
-import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
+import { UNSAVED_CHANGES_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { FormPagePane } from "./form-pages";
 
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -354,7 +354,7 @@ describe("a form's responses", () => {
   it("says no one has answered, with nothing to export", async () => {
     data.responses = { responses: [], not_responded: [] };
     draw("responses");
-    await screen.findByText(FORM_RESPONSES_WORDS.noneYet);
+    await screen.findByText(EMPTY_PLACES.responses.line);
     expect(
       screen.queryByRole("button", { name: FORM_RESPONSES_WORDS.export }),
     ).toBeNull();

@@ -26,7 +26,7 @@ import {
   useFrequentEmoji,
   useSkinTone,
 } from "@/lib/chat/emoji-choices";
-import { color, radius, scrollbar, size, space, text } from "../theme";
+import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Emoji } from "../ui/emoji";
 import { SearchField } from "../ui/field";

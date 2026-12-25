@@ -296,7 +296,7 @@ export function useUpdateEvent() {
         // `null` clears the type; omitted leaves it.
         event_type_id?: string | null;
         // Which rows of a repeating series the edit reaches
-        // (`spec/behavior/events.md` § Recurrence edit and cancellation scope).
+        // (`spec/behavior/events.md` § Event Creation).
         scope?: "instance" | "series";
       };
     }) => {

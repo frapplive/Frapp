@@ -473,21 +473,29 @@ describe("a message written while an earlier send is out (#3464)", () => {
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));
 
+    const refused = vi.fn();
+    const send = (words: string) =>
+      result.current.send(words, { onRefused: () => refused(words) });
     let first!: Promise<boolean>;
     act(() => {
-      first = result.current.send("first message");
+      first = send("first message");
     });
     act(() => {
       result.current.setDraft("second message");
     });
     await act(async () => {
-      await result.current.send("second message");
+      await send("second message");
     });
 
     await act(async () => {
       gate.reject(new Error("storage full"));
       await first;
     });
+    // Out of the composer, so the reply it carried isn't put back over the
+    // next message (#9020).
+    expect(await first).toBe(true);
+    // Its row is off the list all the same, which the answer doesn't say.
+    expect(refused.mock.calls).toEqual([["first message"]]);
 
     expect(result.current.draft).toBe("");
     expect(result.current.sendError).toBe(
@@ -2710,6 +2718,7 @@ describe("a channel a tapped notification opened (#8982)", () => {
     const client = createClient(GET);
     readTappedChat(queryClient, client as never, {
       channelId: CHANNEL,
+      threadRootId: null,
       messageId: "tapped",
     });
     const { result } = renderHook(() => useChatChannel(CHANNEL), {

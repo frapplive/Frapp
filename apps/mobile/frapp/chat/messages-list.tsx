@@ -13,7 +13,6 @@ import {
   conversationTitle,
   countsLookUnread,
   HIDDEN_CONVERSATIONS_LABEL,
-  MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
   orderConversations,
   otherMemberId,
@@ -39,9 +38,10 @@ import {
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -49,8 +49,8 @@ import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { useUi } from "../ui/provider";
 import { Group, type SpokenAction } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { SectionHeader } from "../ui/section-header";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -358,16 +358,15 @@ export function MessagesList({
     return (
       <View style={styles.list}>
         {ordered.length > 0 || hidden.length > 0 ? field : null}
-        <EmptyLine
-          line={
-            searching ? MESSAGES_PAGE_WORDS.noMatch : MESSAGES_PAGE_WORDS.none
-          }
-          action={
-            !searching && onNew ? (
-              <LinkButton label={MESSAGES_EMPTY_COPY.action} onPress={onNew} />
-            ) : undefined
-          }
-        />
+        {searching ? (
+          <NothingFound
+            query={search}
+            line={MESSAGES_PAGE_WORDS.noMatch}
+            onClear={() => setSearch("")}
+          />
+        ) : (
+          <EmptyPlace place="messages" onAdd={onNew} />
+        )}
       </View>
     );
   }

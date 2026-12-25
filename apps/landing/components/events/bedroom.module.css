@@ -1,0 +1,201 @@
+.bedroom {
+  --paint: #4a3270;
+  --floor: #2a1c44;
+  --floor-height: 92px;
+  --lamp: radial-gradient(
+    30% 52% at 59% 62%,
+    rgba(255, 206, 120, 0.42),
+    transparent
+  );
+  --phone-height: clamp(580px, 50vw, 710px);
+}
+.scene {
+  height: clamp(600px, 46vw, 660px);
+}
+.words {
+  position: relative;
+  z-index: 3;
+  max-width: 600px;
+}
+.window {
+  position: absolute;
+  top: clamp(176px, 14vw, 200px);
+  left: 35%;
+  width: clamp(140px, 14vw, 200px);
+  height: auto;
+}
+.bed {
+  position: absolute;
+  bottom: 26px;
+  left: -20px;
+  z-index: 2;
+  width: clamp(400px, calc(60vw - 125px), 740px);
+  height: auto;
+}
+.nightstand {
+  position: absolute;
+  right: calc(var(--phone-height) * 0.46 + 34px);
+  bottom: 26px;
+  z-index: 1;
+  width: clamp(104px, 12vw, 172px);
+  height: auto;
+  overflow: visible;
+}
+
+/* The phone runs past the floor, and the reminder is wider than it. */
+.phone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 3;
+}
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  padding-top: calc(74 * var(--pt));
+  background:
+    radial-gradient(90% 46% at 12% 4%, #6a4fc0, transparent),
+    radial-gradient(90% 50% at 96% 40%, #b0593f, transparent),
+    radial-gradient(90% 44% at 60% 104%, #2f8f94, transparent), #1b1730;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
+.wallpaper p {
+  font-size: calc(20 * var(--pt));
+  line-height: 1.2;
+}
+.wallpaper b {
+  font-weight: 600;
+  font-size: calc(98 * var(--pt));
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+}
+.reminder {
+  position: absolute;
+  top: 37%;
+  right: -30px;
+  left: -30px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px 17px 16px;
+  border-radius: 22px;
+  background: #f6f3fa;
+  box-shadow: 0 20px 44px rgba(8, 2, 30, 0.5);
+  color: #17131f;
+  font-size: 15.5px;
+  line-height: 1.35;
+}
+.reminder > div {
+  flex: 1;
+  min-width: 0;
+}
+.reminder p > span {
+  white-space: nowrap;
+}
+.reminder small {
+  color: #6b6478;
+  font-size: 13.5px;
+}
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #17151c;
+}
+.title {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.asleep {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .reminder {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.97);
+    transition:
+      opacity 0.4s 1.1s,
+      transform 0.5s 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  .bedroom[data-lit] .reminder {
+    opacity: 1;
+    transform: none;
+  }
+  .awake,
+  .asleep {
+    transition: opacity 0.1s 1.6s;
+  }
+  .bedroom:not([data-lit]) .awake {
+    opacity: 0;
+  }
+  .bedroom:not([data-lit]) .asleep {
+    opacity: 1;
+  }
+}
+
+/* Room for the reminder on one line. */
+@media (min-width: 1400px) {
+  .reminder p + p {
+    font-size: 14px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+  .phone {
+    top: 64px;
+  }
+}
+@media (min-width: 900px) and (max-width: 1099px) {
+  .words {
+    max-width: 460px;
+  }
+}
+/* The bed goes in front of the phone. */
+@media (max-width: 899px) {
+  .bedroom {
+    --phone-height: 620px;
+  }
+  .bedroom .scene {
+    height: auto;
+    max-width: 520px;
+    padding-bottom: 22px;
+  }
+  .window,
+  .nightstand {
+    display: none;
+  }
+  .phone {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: max-content;
+    margin: 38px auto 0;
+  }
+  .reminder {
+    top: 38%;
+    right: -24px;
+    left: -24px;
+  }
+  .bed {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    z-index: 5;
+    width: calc(100% + 24px);
+    margin: calc(-41.5% - 61px) -12px 0;
+  }
+}
+/* No wider than the phone, which leaves it no room at the sides. */
+@media (max-width: 359px) {
+  .reminder {
+    right: 0;
+    left: 0;
+  }
+}

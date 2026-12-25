@@ -6,11 +6,7 @@ import { formatChangedDay } from "@repo/formatting";
 import { CONTROL_WORDS, can } from "@repo/validation";
 import type { FileKind } from "./document-library";
 import { useChatOnly } from "./chapter-gates";
-import {
-  fileMenu,
-  mayUploadDocuments,
-  type ResourceViewer,
-} from "./resource-menu";
+import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
   FILE_KIND_WORD,
@@ -83,24 +79,14 @@ export const RESOURCES_WORDS = {
   newestFirst: "Newest first",
   /** A burst row's when: the board's "This month". */
   thisMonth: "This month",
-  emptyFolder: "Nothing in this folder yet",
   loading: "Loading Resources",
   cantLoad: "Resources didn't load",
   /** A folder named in the address that this member doesn't have. */
   noSuchFolder: "This folder isn't here, or you can't see it",
   backToDocuments: "Back to Documents",
-  noDocuments: "No documents yet",
-  /** Board R4Phones3, for a member: nothing is offered. */
-  dayOneMember: "Officers put the chapter's files here.",
   drive: "Google Drive",
-  driveLine: "The chapter's folder, copied here and kept in step",
-  connect: "Connect",
-  computer: "Files from this computer",
-  computerLine: "PDFs, images and Office files",
   upload: "Upload",
-  frappFolder: "A folder made in Frapp",
   newFolder: "New folder",
-  minutesLine: "Minutes written in Frapp are filed here, in a Minutes folder.",
   /** The menu's answers. */
   linkCopied: "Link copied",
   copyFailed: "Couldn't copy the link",
@@ -305,27 +291,12 @@ export function isResourcesDayOne(index: ResourcesIndex): boolean {
   return index.documents.length === 0 && index.byKey.size === 0;
 }
 
-/** What a member may do on day one, the rows R4Empty offers. */
-export type ResourcesDayOne = {
-  /** Connect the chapter's Google Drive folder: `chapter_docs:manage`. */
-  drive: boolean;
-  /** Upload files: `chapter_docs:upload`, or manage. */
-  upload: boolean;
-  /** Make a folder at the top: `chapter_docs:manage`. */
-  folder: boolean;
-};
-
-export function resourcesDayOne(viewer: ResourceViewer): ResourcesDayOne {
-  return {
-    drive: viewer.manages && !viewer.readOnly,
-    upload: mayUploadDocuments(viewer),
-    folder: viewer.manages && !viewer.readOnly,
-  };
-}
-
-/** Whether any day-one row is offered: an officer's R4Empty, not a member's. */
-export function offersDayOne(dayOne: ResourcesDayOne): boolean {
-  return dayOne.drive || dayOne.upload || dayOne.folder;
+/** Whether a member may add files to an open folder: Can edit there. */
+export function mayUploadHere(
+  place: ResourcesPlace,
+  viewer: ResourceViewer,
+): boolean {
+  return place.folder?.my_can_add === true && !viewer.readOnly;
 }
 
 export type ResourcesData = {

@@ -1,16 +1,9 @@
 import { type ReactNode, useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
-import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import {
-  isUnderRoute,
   NAME_ONLY_PARAM,
   NAME_ONLY_VALUE,
-  resolveAppGate,
-  useCurrentChapter,
-  useCurrentUser,
-  useLegalAcceptance,
-  useListChapters,
-  useMyPermissions,
   type AppGateVerdict,
 } from "@repo/hooks";
 import {
@@ -22,44 +15,33 @@ import { useKeptShell } from "@repo/hooks/kept-shell";
 import {
   APP_GATE_WORDS,
   NO_ACCESS_WORDS,
+  OFFLINE_COPY,
   SHELL_WORDS,
-  isTenantKind,
-  owesRealName,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useKeptCopy } from "@/lib/launch/kept-shell-provider";
+import { HOME_PATH } from "../shell/places";
+import { LoadingScreen } from "../shell/loading-screen";
 import {
   CHOOSE_CHAPTER_PATH,
   JOIN_FLOW_PATH,
+  TERMS_FLOW_PATH,
   WELCOME_FLOW_PATH,
-} from "../onboarding/join/join-paths";
-import { useWelcomeBackGate } from "../onboarding/welcome-back/use-welcome-back-gate";
-import { welcomeBackHref } from "../onboarding/welcome-back/welcome-back-return";
-import {
-  CHAPTER_ONLY_PATHS,
-  COUNCIL_ONLY_PATHS,
-  HOME_PATH,
-} from "../shell/places";
-import { LoadingScreen } from "../shell/loading-screen";
-import { size, space } from "../theme";
+} from "../start/paths";
+import { size, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
 import { GateFrame } from "./gate-frame";
-import { useRolePreview } from "@/lib/role-preview-store";
+import { isOutsideSpace, useAppVerdict } from "./use-app-verdict";
 
 /**
- * Where an account the new tree will not show a page to is taken. Joining
- * and the welcome are the new Frapp's own since Cutover 4.2 (#6560),
- * choosing a chapter since 4.4 (#6562), and Welcome back since 4.6
- * (#6564), outside this gate (`onboarding/join/`,
- * `gate/choose-chapter-screen.tsx`, `onboarding/welcome-back/`). The Terms
- * prompt leaves to today's `/terms`, whose layout hands the new look on to
- * `/terms` (`gate/terms-screen.tsx`, 4.6). The gate draws none of them.
+ * Where an account the app will not show a page to is taken: the screens
+ * before it, over one house (`frapp/start/`). The gate draws none of them.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
   "no-chapter": JOIN_FLOW_PATH,
-  terms: "/terms",
+  terms: TERMS_FLOW_PATH,
   "choose-chapter": CHOOSE_CHAPTER_PATH,
   welcome: WELCOME_FLOW_PATH,
   "real-name": `${WELCOME_FLOW_PATH}?${NAME_ONLY_PARAM}=${NAME_ONLY_VALUE}`,
@@ -93,92 +75,45 @@ const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
  */
 export function AppGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const params = useGlobalSearchParams();
   const router = useRouter();
-  const { chapterId, isChapterResolving, signOut } = useAuthSession();
-  const chapters = useListChapters();
-  const legal = useLegalAcceptance();
-  const permissions = useMyPermissions();
-  const current = useCurrentChapter();
-  const me = useCurrentUser();
-  // An officer viewing as a role that holds nothing is looking, not locked
-  // out (web's gate passes the same).
-  const previewingRole = useRolePreview() !== null;
-
-  // Welcome back (Cutover 4.6, #6564), for the chapter being opened.
-  const welcomeBack = useWelcomeBackGate(
-    (Array.isArray(chapters.data) ? chapters.data : []).find(
-      (row) => row.chapter_id === chapterId,
-    )?.chapter?.created_at,
-  );
-
-  const kind = current.data
-    ? isTenantKind((current.data as { kind?: unknown }).kind)
-      ? (current.data as { kind: "chapter" | "council" }).kind
-      : "chapter"
-    : undefined;
-
-  // A council's space has no Calendar, Resources or Recruitment: each
-  // reads a chapter route that refuses a council. A chapter's has no
-  // council Chapters.
-  const outsideFor = (space: unknown) =>
-    (space === "council" &&
-      CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route))) ||
-    (space === "chapter" &&
-      COUNCIL_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)));
-
-  const verdict = resolveAppGate({
-    memberships: {
-      data: Array.isArray(chapters.data) ? chapters.data : undefined,
-      failed: chapters.isError,
-    },
-    activeChapterId: chapterId,
-    chapterSettling: isChapterResolving,
-    legal: { data: legal.data, failed: legal.isError },
-    permissions: {
-      data: Array.isArray(permissions.data?.permissions)
-        ? (permissions.data.permissions as string[])
-        : undefined,
-      failed: permissions.isError,
-    },
-    outsideSpace: outsideFor(kind),
+  const {
+    verdict,
+    chapters,
+    legal,
+    permissions,
+    me,
+    chapterId,
+    memberships,
     previewingRole,
-    welcomeBack,
-    realNameOwed: {
-      data: me.data === undefined ? undefined : owesRealName(me.data),
-      failed: me.isError,
-    },
-  });
+    kind,
+  } = useAppVerdict(pathname);
+  const { signOut } = useAuthSession();
 
   const kept = useKeptShell();
   const copy = useKeptCopy();
-  const failedReads = [chapters, legal, permissions].filter(
-    (read) => read.isError,
-  );
-  const retry = () => {
-    for (const read of failedReads) void read.refetch();
-  };
-  const drawKept = useKeptGate({
+  const {
+    drawn: drawKept,
+    failure,
+    tryAgain,
+    trying,
+  } = useKeptGate({
     verdict,
-    mayDraw: kept?.open === true && !outsideFor(kind ?? kept.chapter?.kind),
+    mayDraw:
+      kept?.open === true &&
+      !isOutsideSpace(pathname, kind ?? kept.chapter?.kind),
     previewingRole,
     lost: lostTheChapter({
       verdict,
-      memberships: Array.isArray(chapters.data) ? chapters.data : undefined,
+      memberships,
       activeChapterId: chapterId,
       permissionsError: permissions.error,
     }),
     copy,
-    retry,
+    reads: [chapters, legal, permissions, me],
     toasts: { errorToast, dismissToast },
   });
 
-  // Welcome back carries the route asked for, so Continue finishes there
-  // (`welcome-back-return.ts`).
-  const leavesTo =
-    verdict === "welcome-back"
-      ? welcomeBackHref(pathname, params)
-      : LEAVES_TO[verdict];
+  const leavesTo = LEAVES_TO[verdict];
   const leaving = useRef(false);
   useEffect(() => {
     if (!leavesTo || leaving.current) return;
@@ -195,14 +130,17 @@ export function AppGate({ children }: { children: ReactNode }) {
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
-  if (verdict === "failed") {
+  // It stays while the check is asked again: the still shape of a screen in
+  // between would come and go with every try.
+  if (failure) {
     return (
       <GateFrame>
         <ErrorCard
           title={APP_GATE_WORDS.failedTitle}
-          error={failedReads[0]?.error}
-          retrying={failedReads.some((read) => read.isFetching)}
-          onRetry={retry}
+          body={failure.offline ? OFFLINE_COPY : undefined}
+          error={failure.error}
+          retrying={trying}
+          onRetry={tryAgain}
         />
       </GateFrame>
     );

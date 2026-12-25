@@ -16,14 +16,17 @@
 import { AI_SUGGESTIONS_NOTIFICATION_SCREEN } from "./use-ai-suggestions";
 import type { ProfileDoor } from "./profile-records";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
+import type { PressedNotification } from "@repo/observability/identified-posthog";
 import {
   COUNCIL_NOTICE_SCREENS,
   raised,
   roleColor,
+  RUSH_SETTINGS_NOTIFICATION_SCREEN,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
   type PointWords,
   type RoleColorHex,
+  type SentNotificationCategory,
   type ShellPlace,
 } from "@repo/validation";
 
@@ -261,6 +264,8 @@ const SCREEN_TILES: Record<string, NotificationTileKind> = {
   bid_vote: "bid-vote",
   // A prospect's reminder or answer, which carries its `candidateId`.
   rush: "recruitment",
+  // The sign-ups card's channel to pick again (#8526).
+  [RUSH_SETTINGS_NOTIFICATION_SCREEN]: "recruitment",
   // Frapp answered or built a suggestion (#8869).
   suggestions: "suggestions",
   // A chapter joining a council, on either side (#8916).
@@ -492,7 +497,7 @@ export function unreadNonChatNotificationCount(data: unknown): number {
  * messages, a thread bundle included (`spec/behavior/notifications.md`
  * § Deep Linking).
  */
-export function notificationMessagePlace(row: {
+function notificationMessagePlace(row: {
   data?: unknown;
   chat_message_id?: string | null;
 }): { messageId: string | null; threadRootId: string | null } {
@@ -772,7 +777,7 @@ function ownHoursDoor(row: NotificationRowInput): ProfileDoor {
 
 /**
  * What pressing a notice opens, named rather than addressed: each app turns
- * it into its own route (web's `entryAddress`, the phone's
+ * it into its own route (web's `destinationAddress`, the phone's
  * `notificationPath`).
  */
 export type NotificationDestination =
@@ -803,9 +808,13 @@ export type NotificationDestination =
   /** Calendar's Tasks, which lists last year's suggestions. */
   | { to: "tasks" }
   | { to: "member"; userId: string }
+  /** The Directory's Invited list, where an ask to join is answered (#8757). */
+  | { to: "invited" }
   | { to: "profile"; door: ProfileDoor }
   /** Waiting for review, in Settings (#7897). */
   | { to: "service-review" }
+  /** Recruitment in Settings, at the card channel (#8526). */
+  | { to: "card-channel" }
   /** Plan and billing, in Settings (#8877). */
   | { to: "billing" }
   /** A bid vote's own page, which a voter opens with no Recruitment place. */
@@ -857,6 +866,9 @@ export function notificationDestination(
   if (screen === COUNCIL_NOTICE_SCREENS.council) {
     return { to: "council-chapters" };
   }
+  if (screen === RUSH_SETTINGS_NOTIFICATION_SCREEN) {
+    return { to: "card-channel" };
+  }
   if (!target || !inShell) return null;
 
   if (item?.kind === "event") return { to: "event", eventId: item.eventId };
@@ -875,12 +887,86 @@ export function notificationDestination(
   }
 
   if (target.memberUserId) return { to: "member", userId: target.memberUserId };
+  if (noticeId(row, "members", "view") === "invited") return { to: "invited" };
   if (target.profileDoor) return { to: "profile", door: target.profileDoor };
   if (target.reviewQueue) return { to: "service-review" };
   return { to: "place", place: target.place };
 }
 
-/** The id a notice about `screen` names in its target, or `null`. */
+/**
+ * What a notification promises, by the category the API sent it under: the
+ * destinations that are right for it. Null promises no screen. A category
+ * with no line here doesn't compile, so a new one says what it opens.
+ */
+export const NOTIFICATION_PROMISES: Readonly<
+  Record<
+    SentNotificationCategory,
+    readonly NotificationDestination["to"][] | null
+  >
+> = {
+  // A report to look at, or a recording of the member's own and its minutes.
+  admin: ["reports", "event", "minutes"],
+  announcements: ["chat"],
+  billing: ["billing"],
+  chat: ["chat"],
+  council: ["school-and-council", "council-chapters"],
+  // Like tasks and points, also what Frapp Intelligence suggested of its kind.
+  events: ["event", "minutes", "tasks"],
+  members: ["member", "invited", "place", "prospect"],
+  // The member was muted in chat, or no longer is: it names nothing to open.
+  moderation: null,
+  points: ["profile", "minutes", "tasks"],
+  reactions: ["chat"],
+  // No screen draws last week's figures.
+  recap: null,
+  reminder: ["chat", "event", "minutes"],
+  rush: ["prospect", "bid-vote", "card-channel"],
+  service: ["profile", "service-review"],
+  suggestions: ["suggestion"],
+  // Also a mention of one in chat, and several at once.
+  tasks: ["task", "posting", "tasks", "minutes", "chat", "place"],
+};
+
+/** Quiet features' (`quiet-features.ts`), whichever category sends the member there. */
+const QUIET_DESTINATIONS: ReadonlySet<NotificationDestination["to"]> = new Set([
+  "reports",
+  "bid-vote",
+  "prospect",
+  "card-channel",
+]);
+
+/**
+ * What the recorder is told a pressed notification promised
+ * (`notificationPressed`). `screensOf` names the screens that are a
+ * destination in the app that asks: the thing itself, not whatever the app
+ * opens for it, or nothing could ever be the wrong one. One that says no
+ * category promises the destination it names: it was sent before they said
+ * it, or is for suggestions of several kinds at once. One about a place this
+ * member's shell doesn't have (`placeOff`) promises no screen.
+ */
+export function notificationPromise(
+  row: Pick<NotificationRowInput, "data"> & { placeOff?: boolean },
+  destination: NotificationDestination | null,
+  screensOf: (destination: NotificationDestination) => readonly string[],
+): Pick<PressedNotification, "category" | "promises" | "quiet"> {
+  const category = isRecord(row.data) ? stringAt(row.data, "category") : null;
+  const right =
+    category && Object.hasOwn(NOTIFICATION_PROMISES, category)
+      ? NOTIFICATION_PROMISES[category as SentNotificationCategory]
+      : destination && [destination.to];
+  return {
+    category: category ?? "unknown",
+    promises: row.placeOff
+      ? null
+      : right &&
+        (destination && right.includes(destination.to)
+          ? screensOf(destination)
+          : []),
+    quiet: destination !== null && QUIET_DESTINATIONS.has(destination.to),
+  };
+}
+
+/** What a notice about `screen` names in its target, or `null`. */
 function noticeId(
   row: Pick<NotificationRowInput, "data">,
   screen: string,

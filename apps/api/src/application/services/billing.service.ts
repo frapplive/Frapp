@@ -31,8 +31,10 @@ import type {
 import { STRIPE_WEBHOOK_EVENT_REPOSITORY } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import type { IStripeWebhookEventRepository } from '#domain/repositories/stripe-webhook-event.repository.interface';
 import {
+  billingPlanOf,
   worksUntil,
   type BillingInterval,
+  type BillingPlan,
   type BillingPortalFlow,
   type PlanOffer,
   type SummerOffState,
@@ -73,6 +75,8 @@ export type ChapterBillingStatus = Pick<
 > & {
   billing_start: NonNullable<Chapter['billing_start']> | null;
   founding_number: number | null;
+  /** Which plan it pays for, and so its price. */
+  plan: BillingPlan;
   /** The last day before Stripe charges, pauses or ends it, `YYYY-MM-DD`. */
   active_through: string | null;
   billing_interval: BillingInterval | null;
@@ -92,6 +96,8 @@ export type ChapterBillingStatus = Pick<
     state: SummerOffState;
     from: string;
     back_on: string;
+    /** Free months follow it, so coming back early charges nothing. */
+    free_after: boolean;
   } | null;
   /** What the cancel screen offers instead. */
   offer: PlanOffer | null;
@@ -189,7 +195,8 @@ function awaitsSubscription(
     !chapter.subscription_id &&
     chapter.subscription_status === 'active' &&
     !chapter.synthetic &&
-    (chapter.billing_start === 'founding' || chapter.billing_start === 'new') &&
+    chapter.billing_start !== undefined &&
+    chapter.billing_start !== 'on_us' &&
     Boolean(chapter.current_period_end)
   );
 }
@@ -280,6 +287,7 @@ export class BillingService {
       subscription_id: chapter.subscription_id,
       billing_start: chapter.billing_start ?? null,
       founding_number: chapter.founding_number ?? null,
+      plan: billingPlanOf(chapter),
       active_through: lastBillingDay(chapter.current_period_end),
       billing_interval: chapter.billing_interval ?? null,
       card_on_file: chapter.card_on_file ?? false,
@@ -293,6 +301,7 @@ export class BillingService {
         state: summer.state,
         from: dayOf(summer.from),
         back_on: dayOf(summer.ends),
+        free_after: summer.free_months > 0,
       },
       offer: planOffer(chapter, now),
       cancel_ends_on: lastBillingDay(
@@ -322,6 +331,7 @@ export class BillingService {
       this.billingProvider.startSubscription({
         chapterId: chapter.id,
         customerId,
+        plan: billingPlanOf(chapter),
         activeUntil,
       });
     const subscription = await this.withCustomer(chapter, start);
@@ -484,6 +494,7 @@ export class BillingService {
       }
       const subscription = await this.billingProvider.setInterval(
         live,
+        billingPlanOf(chapter),
         interval,
       );
       await this.chapterRepo.update(chapterId, subscriptionTerms(subscription));
@@ -543,7 +554,6 @@ export class BillingService {
       throw new InvalidInputError('This chapter cannot be billed.');
     }
 
-    // Councils have no price here yet, and the rest are ours (#8877).
     if (chapter.billing_start === 'on_us') {
       throw new InvalidInputError('This chapter has nothing to pay.');
     }
@@ -562,6 +572,7 @@ export class BillingService {
           chapterId: input.chapterId,
           customerId,
           customerEmail: input.customerEmail,
+          plan: billingPlanOf(chapter),
           interval: input.interval,
           successUrl: input.successUrl,
           cancelUrl: input.cancelUrl,
@@ -676,6 +687,7 @@ export class BillingService {
               flow: {
                 kind: input.flow,
                 subscriptionId: chapter.subscription_id,
+                plan: billingPlanOf(chapter),
               },
             }
           : {}),
@@ -959,12 +971,11 @@ export class BillingService {
    * retry is useless *on this path*, because both ways it is reachable are
    * terminal:
    *
-   *  - **Cross-environment delivery, the reachable one.** Local dev and staging
-   *    share one Stripe test-mode account (`ENV_REFERENCE.md` § `STRIPE_SECRET_KEY`:
-   *    *"Same as staging"*), and Stripe fans every test-mode event out to every
-   *    registered endpoint in that account. So a staging checkout reaches a
-   *    developer's `stripe listen`, and a local checkout reaches the staging
-   *    endpoint. The `chapter_id` is a real UUID from the *other* environment's
+   *  - **Cross-environment delivery, the reachable one.** Every laptop shares
+   *    one Stripe test-mode account (`ENV_REFERENCE.md` § `STRIPE_SECRET_KEY`),
+   *    and Stripe fans every test-mode event out to every listener in that
+   *    account. So one developer's checkout reaches another's `stripe listen`.
+   *    The `chapter_id` is a real UUID from the *other* environment's
    *    database, so the non-UUID guard above cannot catch it, and the row will
    *    never appear here however many times Stripe redelivers.
    *  - **A row removed out of band.** There is no delete path to reach it with —
@@ -1021,9 +1032,8 @@ export class BillingService {
    * is expected traffic. The seam stays because a second caller is cheap to add
    * if a genuinely alertable case appears there.
    *
-   * **The cooldown is load-bearing, not tidiness.** Local dev and staging share
-   * a Stripe test-mode account *and* a Sentry DSN (`ENV_REFERENCE.md`: both are
-   * "Same as staging"), so routine local billing work reports into the same
+   * **The cooldown is load-bearing, not tidiness.** Local dev reports to
+   * the same Sentry DSN as production (`ENV_REFERENCE.md`), so routine local billing work reports into the same
    * `frapp-api` project as the real thing. Without a cooldown a developer's
    * afternoon of test checkouts buries the one occurrence that means money
    * moved, and an operator who mutes the issue mutes the signal this exists to

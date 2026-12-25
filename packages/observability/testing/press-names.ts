@@ -234,7 +234,7 @@ function valueOf(property: NamedProperty): ts.Node {
 }
 
 /** Every file under `dir` the scan reads: source, not specs. */
-function sourceFiles(dir: string): string[] {
+export function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);

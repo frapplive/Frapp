@@ -8,6 +8,7 @@ import type {
   ChatMessageAction,
   ChatMessageAttachmentWithUrl,
 } from '#domain/entities/chat.entity';
+import type { ImportantMessages } from '#domain/entities';
 import { CHANNEL_OPEN_PAGE_LIMIT } from '../../infrastructure/supabase/channel-open-early-read';
 import { runWithEarlyReads } from '../../infrastructure/supabase/request-reads';
 import type { ChannelMemberEntry } from './channel-access.service';
@@ -18,6 +19,7 @@ import {
 } from './chat-background.service';
 import type { MaskedChatMessage } from './chat-block-mask';
 import { ChatBlockService } from './chat-block.service';
+import { ChatImportantService } from './chat-important.service';
 import { ChatLinkPreviewService } from './chat-link-preview.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
 import { ChatChannelListService } from './chat-channel-list.service';
@@ -37,6 +39,7 @@ export interface ChannelOpenView {
   members: ChannelMemberEntry[];
   mention_roles: ReturnType<typeof toMentionRoleEntry>[];
   background: ResolvedChatBackground;
+  important: ImportantMessages;
 }
 
 /**
@@ -83,6 +86,7 @@ export class ChatChannelOpenService {
     private readonly linkPreviews: ChatLinkPreviewService,
     private readonly backgrounds: ChatBackgroundService,
     private readonly chatBlocks: ChatBlockService,
+    private readonly important: ChatImportantService,
     @Inject(CHAT_MESSAGE_ACTION_REPOSITORY)
     private readonly actionRepo: IChatMessageActionRepository,
   ) {}
@@ -103,13 +107,14 @@ export class ChatChannelOpenService {
 
       // Stage 2 — chain the message-dependent enrichment reads (actions,
       // attachments, link preview images) off `getMessages` alone and run that
-      // chain beside the four unrelated channel metadata reads in one join.
+      // chain beside the unrelated channel reads in one join.
       const [
         { messages, actions, attachments, linkPreviewImages },
         members,
         mentionRoles,
         background,
         blocked,
+        important,
       ] = await Promise.all([
         this.readMessagesWithEnrichment(channelId, chapterId, userId),
         this.channelAccess.listChannelMembers(channelId, chapterId, userId),
@@ -118,6 +123,7 @@ export class ChatChannelOpenService {
         }),
         this.backgrounds.getForChannel(channelId, chapterId, userId),
         this.chatBlocks.listBlockedUserIds(chapterId, userId),
+        this.important.listUnseen(channelId, chapterId, userId),
       ]);
 
       return {
@@ -129,6 +135,7 @@ export class ChatChannelOpenService {
         members,
         mention_roles: mentionRoles.map(toMentionRoleEntry),
         background,
+        important,
       };
     });
   }

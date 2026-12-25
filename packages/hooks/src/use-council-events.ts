@@ -1,10 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { codeOf, type components } from "@repo/api-sdk";
 import type { ActionFailure } from "@repo/chat-core/failed-send-notice";
-import { COUNCIL_EVENT_REFUSAL } from "@repo/validation";
+import {
+  canManageCouncilCalendar,
+  COUNCIL_EVENT_REFUSAL,
+  type ShellAccess,
+} from "@repo/validation";
+import { useChatOnly } from "./chapter-gates";
 import {
   checkCouncilEvent,
   COUNCIL_EVENT_WORDS as WORDS,
@@ -26,7 +36,11 @@ import {
   useKeptFormDraft,
 } from "./kept-drafts";
 import { actionFailure, type Tell } from "./use-failure-line";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The council's side of its events (#8909): the calendar, one event and one
@@ -46,10 +60,22 @@ const keys = {
 
 export type CouncilEventLinks = components["schemas"]["CouncilEventLinksDto"];
 
-export function useCouncilEvents({ enabled = true } = {}) {
-  const client = useFrappClient();
-  const councilId = useActiveChapterId();
-  return useQuery({
+/**
+ * Who reads the names behind an event, and who changes events and opens
+ * check-in. A council that isn't paying still reads the names (#8877).
+ */
+export function useCouncilCalendarAccess(access: ShellAccess) {
+  const names = canManageCouncilCalendar(access);
+  const readOnly = useChatOnly();
+  return { names, manage: names && !readOnly };
+}
+
+/** The read `useCouncilEvents` makes, for a row that starts it ahead. */
+export function councilEventsQuery(
+  client: FrappClient,
+  councilId: string | null,
+) {
+  return queryOptions({
     queryKey: keys.list(councilId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/council/events", {
@@ -58,8 +84,16 @@ export function useCouncilEvents({ enabled = true } = {}) {
       if (error) throw error;
       return (data ?? []) as CouncilEventRow[];
     },
-    enabled: enabled && !!councilId,
     staleTime: 30_000,
+  });
+}
+
+export function useCouncilEvents({ enabled = true } = {}) {
+  const client = useFrappClient();
+  const councilId = useActiveChapterId();
+  return useQuery({
+    ...councilEventsQuery(client, councilId),
+    enabled: enabled && !!councilId,
   });
 }
 

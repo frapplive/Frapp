@@ -20,8 +20,8 @@ export type MeetingEventLike = {
 /**
  * A Standards hearing has no minutes in Frapp: it is never recorded and never
  * drafted, and its minutes are written by hand outside Frapp (§ Standards
- * meetings). This reads an event's name for one. New minutes doesn't ask it
- * yet, so it lists and can pick a hearing (#9005).
+ * meetings). New minutes, on web and the phone, neither picks nor lists an
+ * event whose name reads as one, so one press can't land on a hearing.
  */
 const HEARING_NAME = /\bstandards?\b|\bhearing\b|\bj[- ]?board\b/i;
 

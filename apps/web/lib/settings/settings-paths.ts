@@ -29,24 +29,6 @@ function moduleSettingsHref(
 export const CHAT_SETTINGS_PATH = moduleSettingsHref("chat", "chat-admin");
 
 /**
- * The pages a channel's rows open (#6031), each with a way back to the
- * channel: one question of its access, its pins, the reports filed in it.
- */
-export type ChannelSettingsPage = "see" | "post" | "pins" | "reports";
-
-/**
- * One channel's own settings, opened from Chat admin, or one of its pages:
- * `?page=` names the page, Chat admin's or the channel's, and `&channel=`
- * the channel.
- */
-export function channelSettingsPath(
-  channelId: string,
-  page: ChannelSettingsPage | null = null,
-): string {
-  return `${moduleSettingsHref("chat", page ?? "chat-admin")}&channel=${encodeURIComponent(channelId)}`;
-}
-
-/**
  * The pages Chat admin's own rows open (#6031): the chapter's chat
  * background and the whole report queue.
  */
@@ -56,9 +38,6 @@ export type ChatSettingsPage = "background" | "reports";
 export function chatSettingsPagePath(page: ChatSettingsPage): string {
   return moduleSettingsHref("chat", page);
 }
-
-/** The report queue, where a new-report notification lands. */
-export const CHAT_REPORTS_SETTINGS_PATH = chatSettingsPagePath("reports");
 
 /** The export form, opened from the Reports page's row. */
 export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");

@@ -3,13 +3,13 @@ import { SENTRY_ERROR_CORRELATED_EVENT } from "@repo/observability";
 import {
   bindPostHogAdapterForTests,
   captureLandingCta,
-  captureWaitlistJoined,
   captureLandingPageview,
   captureSentryErrorCorrelated,
+  captureShareEnded,
   createMemoryPostHogAdapter,
   initLandingPostHog,
 } from "./client";
-import { LANDING_CTA_EVENT, LANDING_WAITLIST_EVENT } from "./events";
+import { LANDING_CTA_EVENT, LANDING_SHARE_EVENT } from "./events";
 import { SITE_VERSION } from "../site";
 
 const EMAIL = "treasurer@chapter.example.edu";
@@ -62,14 +62,13 @@ describe("initLandingPostHog", () => {
     expect(options.cross_subdomain_cookie).toBe(false);
   });
 
-  // Staging and production share one PostHog project (Paul, 2026-12-02).
   it("tags every event with the environment that sent it", () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
-    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "production");
     vi.stubGlobal("window", {});
     initLandingPostHog();
     expect(posthogRegister).toHaveBeenCalledWith({
-      environment: "staging",
+      environment: "production",
       site_version: SITE_VERSION,
     });
   });
@@ -102,7 +101,7 @@ describe("anonymous capture", () => {
     const memory = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(memory.adapter);
 
-    captureLandingCta("join-waitlist", "header");
+    captureLandingCta("start-chapter", "header");
     captureLandingCta("not-a-cta", "header");
     captureLandingCta("log-in", "not-a-surface");
 
@@ -111,7 +110,7 @@ describe("anonymous capture", () => {
         type: "capture",
         event: LANDING_CTA_EVENT,
         properties: {
-          cta: "join-waitlist",
+          cta: "start-chapter",
           surface: "header",
           site_version: SITE_VERSION,
         },
@@ -121,18 +120,41 @@ describe("anonymous capture", () => {
     expect(JSON.stringify(memory.calls)).not.toContain("href");
   });
 
-  it("records a sign-up with its surface and version, never the email", () => {
+  it("records whether a chapter's name was typed, never the name", () => {
     const memory = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(memory.adapter);
 
-    captureWaitlistJoined("hero");
-    captureWaitlistJoined("not-a-surface");
+    captureLandingCta("start-chapter", "front-hall", { named: true });
 
     expect(memory.calls).toEqual([
       {
         type: "capture",
-        event: LANDING_WAITLIST_EVENT,
-        properties: { surface: "hero", site_version: SITE_VERSION },
+        event: LANDING_CTA_EVENT,
+        properties: {
+          cta: "start-chapter",
+          surface: "front-hall",
+          named: true,
+          site_version: SITE_VERSION,
+        },
+      },
+    ]);
+  });
+
+  it("records how a share ended, a failure included", () => {
+    const memory = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(memory.adapter);
+
+    captureShareEnded("failed", "cta-band");
+
+    expect(memory.calls).toEqual([
+      {
+        type: "capture",
+        event: LANDING_SHARE_EVENT,
+        properties: {
+          result: "failed",
+          surface: "cta-band",
+          site_version: SITE_VERSION,
+        },
       },
     ]);
   });
@@ -161,9 +183,9 @@ describe("sentry-error-correlated marker", () => {
     expect(capture?.type === "capture" && capture.event).toBe(
       SENTRY_ERROR_CORRELATED_EVENT,
     );
-    expect(
-      capture && capture.type === "capture" && capture.properties,
-    ).toEqual({ sentry_event_id: "evt_landing" });
+    expect(capture && capture.type === "capture" && capture.properties).toEqual(
+      { sentry_event_id: "evt_landing" },
+    );
     expect(JSON.stringify(capture)).not.toContain("secret");
     expect(JSON.stringify(capture)).not.toContain(EMAIL);
   });

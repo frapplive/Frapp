@@ -15,7 +15,7 @@ import {
   replyElbow,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";

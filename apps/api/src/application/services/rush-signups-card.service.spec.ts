@@ -43,13 +43,13 @@ function setup() {
     role_ids: [],
   });
   const rbac = {
-    getChapterMemberAccess: jest
-      .fn()
-      .mockResolvedValue([
-        member('chair', 'rush:manage', 'rush:view'),
-        member('member', 'rush:view'),
-        member('president', '*'),
-      ]),
+    getChapterMemberAccess: jest.fn().mockResolvedValue([
+      member('chair', 'members:view', 'rush:view', 'rush:manage'),
+      // Can't open Recruitment, so the notice would lead them nowhere.
+      member('no-view', 'members:view', 'rush:manage'),
+      member('member', 'members:view', 'rush:view'),
+      member('president', '*'),
+    ]),
   };
   const service = new RushSignupsCardService(
     messages as unknown as IChatMessageRepository,
@@ -152,7 +152,7 @@ describe('RushSignupsCardService: a channel that opened up', () => {
     return kit;
   };
 
-  it('posts nothing and tells rush:manage holders, once', async () => {
+  it('posts nothing and tells whoever can pick another channel, once', async () => {
     const { service, messages, settings, notifications } = opened();
     await service.addSignUp(CHAPTER, LATE_MONDAY);
     expect(messages.insertIdempotent).not.toHaveBeenCalled();

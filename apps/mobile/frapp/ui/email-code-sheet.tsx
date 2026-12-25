@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { EMAIL_CODE_WORDS as WORDS, type EmailCodeForm } from "@repo/hooks";
 import { schoolCodeSentLine, schoolResendWaitLine } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "./button";
 import { CodeBoxes } from "./code-boxes";
 import { Field, TextField } from "./field";
@@ -71,16 +71,18 @@ export function EmailCodeSheet({
       ) : (
         <View style={styles.code}>
           <Text style={styles.line}>{schoolCodeSentLine(sentTo)}</Text>
-          <CodeBoxes
-            value={form.code}
-            length={form.codeLength}
-            label={WORDS.code}
-            autoFocus
-            invalid={form.error !== null}
-            disabled={form.checking}
-            onChange={form.setCode}
-            onComplete={form.check}
-          />
+          <View style={styles.boxes}>
+            <CodeBoxes
+              value={form.code}
+              length={form.codeLength}
+              label={WORDS.code}
+              autoFocus
+              invalid={form.error !== null}
+              checking={form.checking}
+              onChange={form.setCode}
+              onComplete={form.check}
+            />
+          </View>
           {form.error ? (
             <Text accessibilityLiveRegion="polite" style={styles.error}>
               {form.error}
@@ -106,6 +108,7 @@ export function EmailCodeSheet({
 const styles = StyleSheet.create({
   address: { gap: space[3] },
   code: { alignItems: "center", gap: space[3] },
+  boxes: { alignSelf: "stretch" },
   intro: { ...text("label"), color: color.textMuted },
   line: { ...text("meta"), color: color.textMuted, textAlign: "center" },
   error: { ...text("meta"), color: color.bad, textAlign: "center" },

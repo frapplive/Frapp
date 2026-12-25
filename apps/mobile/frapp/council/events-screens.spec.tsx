@@ -47,7 +47,7 @@ vi.mock("@/frapp/council/council-notice", () => ({
 import { FrappClientProvider } from "@repo/hooks";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import { moreLabel } from "@repo/validation";
+import { moreLabel, EMPTY_PLACES } from "@repo/validation";
 import { CouncilEventFormScreen } from "@/frapp/council/event-form-screen";
 import {
   CouncilEventChapterScreen,
@@ -106,6 +106,8 @@ const PEOPLE = {
   semester: [],
 };
 let event: object = EVENT;
+/** The council itself, as `GET /v1/chapters/current` answers it. */
+let council: object = {};
 
 let tree: ReactTestRenderer | undefined;
 const settle = () => act(async () => void (await vi.dynamicImportSettled()));
@@ -162,18 +164,24 @@ beforeEach(() => {
   dropAllKeptDrafts();
   h.permissions = ["*"];
   event = EVENT;
+  council = {};
   h.GET.mockImplementation((path: string) =>
     Promise.resolve({
       data:
-        path === "/v1/council/events"
-          ? [EVENT]
-          : path === "/v1/council/events/{id}"
-            ? event
-            : path.endsWith("/links")
-              ? { screen: "https://x.test/event-code/k", picture: "https://x" }
-              : path.endsWith("/chapters/{chapterId}")
-                ? PEOPLE
-                : [],
+        path === "/v1/chapters/current"
+          ? council
+          : path === "/v1/council/events"
+            ? [EVENT]
+            : path === "/v1/council/events/{id}"
+              ? event
+              : path.endsWith("/links")
+                ? {
+                    screen: "https://x.test/event-code/k",
+                    picture: "https://x",
+                  }
+                : path.endsWith("/chapters/{chapterId}")
+                  ? PEOPLE
+                  : [],
     }),
   );
 });
@@ -190,7 +198,7 @@ describe("a council's Calendar on the phone", () => {
     await press(/^Hazing prevention/);
     expect(h.nav).toHaveBeenCalledWith(expect.stringContaining("e1"));
     await press(WORDS.past);
-    expect(said()).toContain(WORDS.nonePast);
+    expect(said()).toContain(EMPTY_PLACES.archive.line);
   });
 
   it("gives New event only to the officers who run it", async () => {
@@ -200,6 +208,19 @@ describe("a council's Calendar on the phone", () => {
     h.permissions = ["members:view"];
     expect(await draw(<CouncilEventsScreen />)).toContain("Hazing prevention");
     expect(find(/^New event/, "onPress")).toHaveLength(0);
+  });
+
+  it("is read only while the council isn't paying, and keeps the names", async () => {
+    council = { name: "Northfield IFC", chat_only: true };
+    const words = await draw(<CouncilEventsScreen />);
+    expect(words).toContain("Read only");
+    expect(words).toContain("Hazing prevention");
+    expect(find(/^New event/, "onPress")).toHaveLength(0);
+    act(() => tree?.unmount());
+    const one = await draw(<CouncilEventScreen eventId="e1" />);
+    expect(one).toContain("Read only");
+    expect(one).not.toContain(WORDS.checkInClosed);
+    expect(find(/^Chi Phi/, "onPress").length).toBeGreaterThan(0);
   });
 });
 

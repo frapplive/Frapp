@@ -49,7 +49,7 @@
  * news, so it shows nothing. Deploy production warns when a release ships with
  * neither a new entry nor new lines, or when the day's entry got shorter
  * (`scripts/ci/release-notes-freshness.mjs`, which reads this file as text at
- * the deployed commit, as does the Dev log's update post, so keep `date:`, `changes: [...]`, `web: [...]` and
+ * the deployed commit, so keep `date:`, `changes: [...]`, `web: [...]` and
  * `phone: [...]` literal, one string per line). A line's count is across all
  * three lists (`releaseNoteLineCount`), so moving a line between them
  * is a reword, not news.
@@ -62,6 +62,16 @@ import type { ReleaseNote } from "./release-note-rules";
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-25",
+    title: "New in this update",
+    changes: [
+      "Frapp opens by itself when your connection comes back.",
+    ],
+    phone: [
+      "In a chat sign-up, you can cancel a note you started writing on your answer.",
+    ],
+  },
+  {
     date: "2026-12-24",
     title: "New in this update",
     changes: [
@@ -71,15 +81,51 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chapters can ask to join their council, and council invites show up under Needs you.",
       "Minutes: if your saved notes don't load, you get Try again, not an empty box.",
       "A task step you're still typing is kept if the task can't be saved.",
+      "Roles now choose who gets events and tasks for everyone, and who counts in study hours and points.",
+      "Billing has a link to bring in another chapter, and you both get two free months.",
+      "Chat keeps what you type while an edit is still saving.",
+      "Meeting notes typed on two devices are both kept.",
+      "New minutes no longer lists Standards hearings.",
+      "Reports in Settings show a new report as it comes in, with no need to reload.",
+      "Search says when it didn't finish looking, with Try again, instead of finding nothing.",
+      "In chat, the date over the messages shows while you scroll, then gets out of the way.",
+      "Edit a message and link a task right away: the link is kept when you save.",
+      "Photos sent together stay in the order you picked them.",
+      "Councils can copy officers' emails, and officers can turn theirs off in Settings.",
+      "Pressing \"Recruitment cards stopped\" opens the setting that picks the channel.",
+      "An event sent in chat gives its time on your own clock in the notification.",
+      "In Resources, the Google Drive symbol now carries a check, a clock or an exclamation mark.",
+      "An invite opens on your chapter's own house, and you go up on its wall as you join.",
+      "Start a council on the web or your phone.",
+      "Councils can invite a chapter that isn't on Frapp yet, by an officer's email.",
+      "You can paste your sign in code on iPhone.",
+      "Empty pages have their own drawings now, with a button to add the first thing.",
+      "Search finds people and events before you finish typing the name.",
     ],
     web: [
       "Closing something on the Calendar goes back, so your browser's Back button doesn't open it again.",
       "A chat you have open stays open when the channel list fails to refresh.",
       "Points and tasks sent with /points and /task take the member you pick from the @ list.",
       "Sign in from any Frapp link, then land on the page it opens.",
+      "If the connection drops while you give points in chat, Retry finishes it without giving them twice.",
+      "The browser's Back no longer reopens an event or task you closed to return to a chat.",
+      "A right-click menu now opens inside the screen in a narrow window.",
+      "A role's page has its own link, and a reload stays on it.",
+      "A reply you're writing in chat closes when the message it answers is deleted.",
+      "Sending a chat message takes you to it, even when you had scrolled up.",
     ],
     phone: [
       "A chat opened from a notification shows its message sooner.",
+      "In chat on the phone, /title Rush week now posts a title, as it does on web.",
+      "Send a document or a private event with a note, and its name shows once.",
+      "Recruitment's name now reads in full at the top of its page.",
+      "On Android, photos you pick for a chat message arrive more reliably.",
+      "Opening a chat photo while you type puts the keyboard away.",
+      "A chat you open from a notification no longer opens under a sheet or photo you left up.",
+      "A push about billing, hours to approve, your suggestion or a vote on bids opens it when you tap it.",
+      "Resources and New minutes now show their full name at the top of the page.",
+      "The restart button for a new update now fits inside its box.",
+      "On iPhone, a sent message keeps autocorrect's fix and no longer comes back to the box.",
     ],
   },
   {

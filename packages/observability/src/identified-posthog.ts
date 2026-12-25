@@ -38,9 +38,17 @@ export {
   isProductFlagEnabled,
   captureSentryErrorCorrelated,
   captureUiEvent,
+  whenCaptureOpens,
   createRouteViewRecorder,
-  recordFailedRequest,
+  record,
+  recordCall,
 } from "./posthog-adapter";
+
+export { createRecorder, getRecorder, setRecorder } from "./recorder";
+export type {
+  NotificationPress,
+  PressedNotification,
+} from "./notification-open";
 
 export {
   /**

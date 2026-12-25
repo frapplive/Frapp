@@ -7,7 +7,7 @@ import {
 
 /**
  * The member-facing notification categories, shared so every surface offers the
- * same switches under the same names.
+ * same switches.
  *
  * Shared rather than per-app because the rows are a *contract with the server*,
  * not a display list: each `key` is written verbatim into
@@ -20,11 +20,8 @@ import {
  *
  * ## What the API actually emits
  *
- * Grepping `category: '…'` across `apps/api/src` yields the notification
- * categories (beside Frapp Intelligence's unrelated safety ones), and the recap push
- * names its own, `recap`, through `RECAP_NOTIFICATION_CATEGORY` (#4985), as
- * reaction notifications name `reactions` through
- * `REACTION_NOTIFICATION_CATEGORY` (#7559). Eight are here. The chat reminder's `reminder` answers a reminder the member
+ * `SentNotificationCategory` below, which types what the API sends. Eight have
+ * a switch here. The chat reminder's `reminder` answers a reminder the member
  * set themselves, so it has no switch. Recruitment's `rush` (#5934) has none
  * either: a follow-up someone set for the member, the stale alert on a
  * prospect they own, or word that the chapter's recruitment cards stopped
@@ -84,23 +81,15 @@ import {
  *
  * Both surfaces now draw from here — the Notifications page of personal
  * Settings on each app — which is what #564 closed. Anything that renders these
- * switches maps this array; nothing hand-writes a second list of keys. Both
- * draw each as a switch with its label and `description` (the phone drew the
- * label only until #6032 gave Notifications a page of its own:
- * `apps/mobile/frapp/settings/notifications-screen.tsx`).
+ * switches maps this array; nothing hand-writes a second list of keys. Each
+ * row's words are Settings' own (`CATEGORY_ROW_LABELS` in `@repo/hooks`'s
+ * `settings-notifications.ts`).
  */
 
-/** One member-facing category: a switch's key, label and hint. */
+/** One member-facing category: a switch's key and who sees it. */
 export interface NotificationCategory {
   /** Written verbatim to `notification_preferences.category`. */
   key: string;
-  /** Switch label. Sentence case, per `spec/ui/design-system/writing.md`. */
-  label: string;
-  /**
-   * One line naming what actually arrives, drawn under the label on both
-   * apps' Settings → Notifications.
-   */
-  description: string;
   /**
    * What to show before the member's rows load. Always `true` today — see the
    * module docblock for why that is derived from the server, not chosen here.
@@ -118,19 +107,14 @@ export interface NotificationCategory {
 export const NOTIFICATION_CATEGORIES = [
   {
     key: "events",
-    label: "Events",
-    description: "Event reminders, new events, and time or location changes.",
     defaultEnabled: true,
   },
   {
     key: "points",
-    label: "Points",
-    description: "Points awarded, fines, and leaderboard movement.",
     defaultEnabled: true,
   },
   {
     key: "billing",
-    label: "Billing",
     // `BillingService` sends URGENT "subscription status changed" alerts to
     // the chapter president on this same key. Those used to be silenced along
     // with everything else when a president switched billing off; since #1041
@@ -139,23 +123,16 @@ export const NOTIFICATION_CATEGORIES = [
     // category is needed.
     // While dues is beta-off nothing this switch governs is sent, so
     // `shownNotificationCategories` leaves the row out.
-    description: "Invoices created, dues coming due, and payments received.",
     defaultEnabled: true,
   },
   {
     key: "tasks",
-    label: "Tasks",
-    description:
-      "Tasks assigned to you, due soon, overdue, completed, or a reminder from chat.",
     defaultEnabled: true,
   },
   {
     key: "service",
-    label: "Service hours",
     // Also "<Name> logged 2 service hours", to the members who approve hours
     // (`ServiceEntryService.notifyApprovers`), as an excuse ask is on Events.
-    description:
-      "Approvals and rejections on service entries you submit, and hours waiting on you if you approve them.",
     defaultEnabled: true,
   },
   {
@@ -165,11 +142,6 @@ export const NOTIFICATION_CATEGORIES = [
     // who `shownNotificationCategories` draws this row for. Chat reports
     // stay on `admin`, unswitchable (docblock above).
     key: "members",
-    // Named for what sets it off rather than a noun like the rows above:
-    // Shawn found "New members" didn't say what the switch does (#4008).
-    label: "Someone joins the chapter",
-    description:
-      "A notice each time someone joins, and when someone asks you for a new invite.",
     defaultEnabled: true,
     audience: MEMBER_JOINED_AUDIENCE,
   },
@@ -180,8 +152,6 @@ export const NOTIFICATION_CATEGORIES = [
     // A channel or DM the member set to Off sends none either
     // (`ChatReactionNotifyService`).
     key: "reactions",
-    label: "Reactions to your messages",
-    description: "When someone reacts to a message you sent.",
     defaultEnabled: true,
   },
   {
@@ -190,8 +160,6 @@ export const NOTIFICATION_CATEGORIES = [
     // the task and event pushes and drop the digest, as Slack and Linear let
     // a reader turn off their weekly digests on their own.
     key: "recap",
-    label: "Weekly recap",
-    description: "Sunday morning: last week's events, tasks, points and hours.",
     defaultEnabled: true,
     audience: RECAP_PUSH_AUDIENCE,
   },
@@ -204,6 +172,21 @@ export const REACTION_NOTIFICATION_CATEGORY =
 /** The `key` of a category a member can actually switch. */
 export type NotificationCategoryKey =
   (typeof NOTIFICATION_CATEGORIES)[number]["key"];
+
+/**
+ * Every category the API sends a notification under: those with a switch, and
+ * those without. `NOTIFICATION_PROMISES` in `@repo/hooks` says what each opens.
+ */
+export type SentNotificationCategory =
+  | NotificationCategoryKey
+  | "admin"
+  | "announcements"
+  | "chat"
+  | "council"
+  | "moderation"
+  | "reminder"
+  | "rush"
+  | "suggestions";
 
 const CATEGORY_KEYS: ReadonlySet<string> = new Set(
   NOTIFICATION_CATEGORIES.map((category) => category.key),

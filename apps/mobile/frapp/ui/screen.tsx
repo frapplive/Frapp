@@ -17,10 +17,11 @@ import {
   View,
 } from "react-native";
 import { useKeptMemory } from "@repo/hooks/kept-view";
+import { MainActionPlace } from "@repo/hooks/main-action";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, scrollbar, size, space } from "../theme";
+import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarBottom, useFloatingBarRoom } from "./glass-tab-bar";
 import { PullToRefresh } from "./pull-to-refresh";
@@ -73,6 +74,22 @@ function scrollNear(
   const y = Math.min(target, Math.max(0, content - viewport));
   list?.scrollTo({ y, animated: false });
   return y;
+}
+
+/**
+ * Scrolls `list` to `target` in sight of the member, no further than its
+ * rows go. It measures both sizes now: a row is laid out before the list has
+ * said how long its content became.
+ */
+function scrollInside(list: ScrollView, content: View, target: number) {
+  list.getNativeScrollRef()?.measure((_x, _y, _width, viewport) =>
+    content.measure((_cx, _cy, _cwidth, length) =>
+      list.scrollTo({
+        y: Math.max(0, Math.min(target, length - viewport)),
+        animated: true,
+      }),
+    ),
+  );
 }
 
 /**
@@ -245,7 +262,7 @@ export function Screen({
     const list = scroller.current;
     if (!node || !list || !inner.current) return;
     node.measureLayout(inner.current, (_x, y) =>
-      list.scrollTo({ y: Math.max(0, y - SCROLLED_ROOM), animated: true }),
+      scrollInside(list, inner.current, y - SCROLLED_ROOM),
     );
   }, []);
   const content = (
@@ -329,22 +346,24 @@ export function Screen({
     </View>
   ) : null;
   return (
-    <GlassBackdrop value={target.backdrop}>
-      <View style={styles.screen}>
-        <Wash />
-        {headerFloats ? null : head}
-        <BlurTarget
-          blurs={target.blurs}
-          onTarget={target.onTarget}
-          style={styles.fill}
-        >
-          {lifted}
-          {overlay}
-        </BlurTarget>
-        {headerFloats ? head : null}
-        {bar}
-      </View>
-    </GlassBackdrop>
+    <MainActionPlace>
+      <GlassBackdrop value={target.backdrop}>
+        <View style={styles.screen}>
+          <Wash />
+          {headerFloats ? null : head}
+          <BlurTarget
+            blurs={target.blurs}
+            onTarget={target.onTarget}
+            style={styles.fill}
+          >
+            {lifted}
+            {overlay}
+          </BlurTarget>
+          {headerFloats ? head : null}
+          {bar}
+        </View>
+      </GlassBackdrop>
+    </MainActionPlace>
   );
 }
 

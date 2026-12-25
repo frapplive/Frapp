@@ -10,6 +10,7 @@ import {
   AFFILIATION_NO_SHARED_SCHOOL_CODE,
   AFFILIATION_NOT_FOUND_CODE,
   AFFILIATION_SCHOOL_UNVERIFIED_CODE,
+  CHAPTER_ALREADY_ON_FRAPP_CODE,
   COUNCIL_CHAPTERS_COPY,
   councilLinkLabel,
   type CouncilLinkDecision,
@@ -17,7 +18,7 @@ import {
   type SchoolLinkDecision,
 } from "@repo/validation";
 import { ARCHETYPES } from "@repo/org-archetypes";
-import { optionMatchesSearch } from "./fuzzy-match";
+import { refreshCouncilOfficers } from "./use-council-officers";
 import { needsYouKeys } from "./needs-you";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -43,9 +44,10 @@ export const chapterAffiliationsKey = (chapterId: string | null) =>
   ["chapter-affiliations", chapterId] as const;
 
 /** One step on a link, recorded whichever way it went (#8916). */
-async function recorded<T>(
+export async function recordCouncilLink<T>(
   side: CouncilLinkSide,
-  action: "ask" | "invite" | CouncilLinkDecision,
+  action:
+    "ask" | "invite" | "invite-email" | "cancel-email" | CouncilLinkDecision,
   step: () => Promise<T>,
 ): Promise<T> {
   try {
@@ -105,7 +107,7 @@ export function useInviteChapter() {
   return useMutation({
     mutationKey: ["council-chapters", "invite"],
     mutationFn: (chapterId: string) =>
-      recorded("council", "invite", async () => {
+      recordCouncilLink("council", "invite", async () => {
         const { data, error } = await client.POST("/v1/council/chapters", {
           body: { chapter_id: chapterId },
         });
@@ -124,7 +126,7 @@ export function decideCouncilChapter(
   client: ReturnType<typeof useFrappClient>,
   input: { linkId: string; status: CouncilLinkDecision },
 ): Promise<CouncilLink> {
-  return recorded("council", input.status, async () => {
+  return recordCouncilLink("council", input.status, async () => {
     const { data, error } = await client.PATCH(
       "/v1/council/chapters/{linkId}",
       {
@@ -147,6 +149,7 @@ export function useDecideCouncilChapter() {
     mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
       decideCouncilChapter(client, input),
     onSettled: () => {
+      refreshCouncilOfficers(queryClient, "council", councilId);
       // Needs you lists the chapters asking to join.
       if (councilId) {
         void queryClient.invalidateQueries({
@@ -185,6 +188,7 @@ function useInvalidateChapterAffiliations() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return () => {
+    refreshCouncilOfficers(queryClient, "chapter", chapterId);
     if (chapterId) {
       void queryClient.invalidateQueries({
         queryKey: needsYouKeys.chapter(chapterId),
@@ -245,7 +249,7 @@ export function useRequestCouncil() {
   return useMutation({
     mutationKey: ["chapter-affiliations", "request"],
     mutationFn: (councilId: string) =>
-      recorded("chapter", "ask", async () => {
+      recordCouncilLink("chapter", "ask", async () => {
         const { data, error } = await client.POST(
           "/v1/chapter/affiliations/councils",
           { body: { council_id: councilId } },
@@ -262,7 +266,7 @@ export function decideChapterCouncil(
   client: ReturnType<typeof useFrappClient>,
   input: { linkId: string; status: CouncilLinkDecision },
 ): Promise<CouncilLink> {
-  return recorded("chapter", input.status, async () => {
+  return recordCouncilLink("chapter", input.status, async () => {
     const { data, error } = await client.PATCH(
       "/v1/chapter/affiliations/councils/{linkId}",
       {
@@ -281,6 +285,8 @@ export function useDecideChapterCouncil() {
   const invalidate = useInvalidateChapterAffiliations();
   return useMutation({
     mutationKey: ["chapter-affiliations", "council-decide"],
+    // A yes whose answer was lost would come back as "already answered".
+    retry: false,
     mutationFn: (input: { linkId: string; status: CouncilLinkDecision }) =>
       decideChapterCouncil(client, input),
     onSettled: invalidate,
@@ -300,7 +306,8 @@ export function affiliationErrorCopy(error: unknown, fallback: string): string {
         code === AFFILIATION_INVALID_TRANSITION_CODE ||
         code === AFFILIATION_NO_SHARED_SCHOOL_CODE ||
         code === AFFILIATION_NOT_FOUND_CODE ||
-        code === AFFILIATION_SCHOOL_UNVERIFIED_CODE) &&
+        code === AFFILIATION_SCHOOL_UNVERIFIED_CODE ||
+        code === CHAPTER_ALREADY_ON_FRAPP_CODE) &&
       typeof message === "string" &&
       message.trim()
     ) {
@@ -444,11 +451,14 @@ export function councilChaptersView(input: {
   council: boolean;
   read: boolean;
   canManage: boolean;
+  /** Whether Frapp has approved it: no chapter's officers show until then. */
+  approved: boolean;
 }): {
   read: boolean;
   requests: boolean;
   invited: boolean;
   invite: boolean;
+  officers: boolean;
 } {
   const officer = input.council && input.canManage;
   return {
@@ -456,6 +466,7 @@ export function councilChaptersView(input: {
     requests: officer,
     invited: officer,
     invite: officer,
+    officers: officer && input.approved,
   };
 }
 
@@ -468,55 +479,4 @@ export function councilChapterStanding(row: CouncilChapterRow): string | null {
   return row.link.status === "suspended"
     ? councilLinkLabel(row.link.status, row.link.proposed_by_side)
     : null;
-}
-
-/**
- * Invite a chapter's list for a search: the suggested chapters (the
- * council type's archetypes) under Suggested, the rest under Other
- * chapters at your school, and only the groups that hold one.
- */
-export function inviteCandidateGroups(
-  items: readonly InviteCandidate[],
-  query: string,
-): { heading: string; items: InviteCandidate[] }[] {
-  // The name and its listing line, as the phone's picker matches an option
-  // by its label and its detail: one rule on both apps.
-  const shown = items.filter((item) =>
-    optionMatchesSearch(
-      {
-        label: item.chapter.name,
-        detail: chapterListingLine(item.chapter) || undefined,
-      },
-      query,
-    ),
-  );
-  return [
-    {
-      heading: COUNCIL_CHAPTERS_COPY.offered,
-      items: shown.filter((item) => item.offered),
-    },
-    {
-      heading: COUNCIL_CHAPTERS_COPY.others,
-      items: shown.filter((item) => !item.offered),
-    },
-  ].filter((group) => group.items.length > 0);
-}
-
-/**
- * What Invite a chapter says in place of its list: loading, a failed read,
- * or no chapter to invite; null once there is a list to draw.
- */
-export function inviteCandidatesStatus(query: {
-  isPending: boolean;
-  isError: boolean;
-  data: readonly InviteCandidate[] | undefined;
-}): string | null {
-  if (query.isPending) return COUNCIL_CHAPTERS_COPY.candidatesLoading;
-  if (query.isError && !query.data) {
-    return COUNCIL_CHAPTERS_COPY.candidatesFailed;
-  }
-  if ((query.data ?? []).length === 0) {
-    return COUNCIL_CHAPTERS_COPY.noCandidates;
-  }
-  return null;
 }

@@ -18,6 +18,7 @@ import {
   type CouncilRecruitmentView,
   type CouncilSort,
 } from "./council-recruitment";
+import { useChatOnly } from "./chapter-gates";
 import { useKeptView } from "./kept-view";
 import {
   useCouncilDuplicates,
@@ -25,15 +26,22 @@ import {
   useCouncilMasterList,
 } from "./use-council-recruitment";
 
-/** Who may open a council's Recruitment, and who runs it. */
-export function councilRecruitmentAccess(access: ShellAccess) {
+/**
+ * Who may open a council's Recruitment, and who runs it. A council that isn't
+ * paying reads it and changes nothing (#8877).
+ */
+export function useCouncilRecruitmentAccess(access: ShellAccess) {
   const allowed = hasCouncilRecruitment(access);
+  const runs = allowed && can("council:recruitment_manage", access.permissions);
+  const readOnly = useChatOnly();
   return {
     /** Whether the member's access is read yet, so a refusal isn't said early. */
     known: access.permissions !== undefined && access.kind !== undefined,
     allowed,
-    /** Makes seasons, sees phone numbers and settles duplicates. */
-    manage: allowed && can("council:recruitment_manage", access.permissions),
+    /** Sees phone numbers. */
+    canReveal: runs,
+    /** Makes seasons, changes the form and settles duplicates. */
+    manage: runs && !readOnly,
   };
 }
 
@@ -47,7 +55,7 @@ export function useCouncilRecruitmentSeason(
   access: ShellAccess,
   linked: string | null = null,
 ) {
-  const who = councilRecruitmentAccess(access);
+  const who = useCouncilRecruitmentAccess(access);
   const [kept, setTerm] = useKeptView<string | null>(
     "council-recruitment:season",
     null,

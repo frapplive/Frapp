@@ -1,0 +1,161 @@
+.meeting {
+  --paint: #3d3176;
+  --floor: #241c49;
+  --lamp: radial-gradient(56% 60% at 50% 42%, #7664cf, transparent);
+  --floor-height: 200px;
+  /* Over the chairs: the pipes run down past them. */
+  --pipes-layer: 4;
+}
+.words {
+  text-align: center;
+}
+.words h2 {
+  max-width: 15em;
+  margin: 0 auto;
+}
+.words p {
+  max-width: 38em;
+  margin: 20px auto 0;
+  text-wrap: balance;
+}
+
+.front {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(64px, 8.6vw, 124px);
+  margin-top: clamp(44px, 4.5vw, 60px);
+}
+.caption {
+  margin-bottom: 22px;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.3;
+}
+.afterward .caption {
+  margin-bottom: 31px;
+}
+
+/* The screen at the front of the room, showing the app's minutes page. */
+.screen {
+  position: relative;
+  margin: 0 9px;
+  padding: 26px 40px 40px;
+  border-radius: 5px;
+  background: #0b0a0d;
+  box-shadow:
+    0 0 0 9px #15121f,
+    0 0 120px rgba(190, 174, 255, 0.42);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 18px;
+  line-height: 1.62;
+}
+.screen h3 {
+  color: #fff;
+  font-size: 31px;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.screen p + p {
+  margin-top: 14px;
+}
+.screen .back {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 20px;
+  color: #c4c1cb;
+  font-size: 15px;
+}
+.screen .date {
+  margin: 5px 0 18px;
+  color: #a7a3b0;
+  font-size: 15px;
+}
+.screen mark {
+  background: none;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: var(--site-gold);
+  text-decoration-thickness: 2.5px;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 6px;
+}
+
+.attendance {
+  position: relative;
+  z-index: 2;
+  max-width: 27em;
+  margin: 0 auto;
+  padding: 20px 0 26px;
+  font-size: 16px;
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+}
+
+@media (min-width: 900px) and (max-width: 1239px) {
+  .front {
+    gap: 52px;
+  }
+  .screen {
+    padding: 22px 26px 28px;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .screen .back,
+  .screen .date {
+    margin-bottom: 14px;
+  }
+}
+@media (max-width: 899px) {
+  .meeting {
+    --floor-height: 120px;
+  }
+  .words {
+    text-align: left;
+  }
+  .words h2,
+  .words p {
+    margin-left: 0;
+    text-wrap: pretty;
+  }
+  .front {
+    display: block;
+    margin-top: 34px;
+  }
+  .afterward {
+    margin-top: 74px;
+  }
+  .caption {
+    margin-bottom: 18px;
+  }
+  .afterward .caption {
+    /* Clear of the pipe that comes down past it from the recorder. */
+    max-width: 82%;
+    margin-bottom: 27px;
+  }
+  .attendance {
+    max-width: none;
+    margin: 0;
+    padding: 18px 24px 26px 0;
+    text-align: left;
+    text-wrap: pretty;
+  }
+}
+@media (min-width: 600px) and (max-width: 899px) {
+  .recording {
+    width: max-content;
+    margin: 0 auto;
+  }
+}
+@media (max-width: 599px) {
+  .screen {
+    padding: 18px 20px 26px;
+    font-size: 16.5px;
+    line-height: 1.56;
+  }
+  .screen h3 {
+    font-size: 26px;
+  }
+}

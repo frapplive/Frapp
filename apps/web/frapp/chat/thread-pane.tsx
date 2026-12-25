@@ -10,7 +10,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  type ComposerTarget,
+  targetDeleted,
+} from "@repo/chat-core/composer-target";
 import type {
   MemberLookup,
   MessageActions,
@@ -34,13 +37,14 @@ import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import type { MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { Pane, paneEdgeClass } from "../ui/pane";
 import { paneEscape } from "../ui/pane-escape";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { useThreadMessages } from "@repo/hooks/thread-messages";
@@ -235,7 +239,8 @@ export function ThreadPane({
   // As the conversation: a new member is named above their reply. The
   // channel's own catch-up never sees replies, nor a first message it
   // doesn't hold.
-  useRosterCatchUp([], useThreadMessages(root, thread.messages));
+  const drawn = useThreadMessages(root, thread.messages);
+  useRosterCatchUp([], drawn);
 
   const draftKey = `${channelId}:${rootId}`;
   const [{ text: draft, picks: draftPicks }, setDraftState] = useState(
@@ -260,6 +265,8 @@ export function ThreadPane({
     [keepDraft],
   );
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+  // A message deleted underneath its edit takes the edit with it.
+  if (targetDeleted(target, drawn)) setTarget(null);
 
   // The first message's writes patch the channel's cache; a reply's, the
   // thread's. While the channel doesn't hold the first message, its write
@@ -376,6 +383,7 @@ export function ThreadPane({
           notSent(error),
         ),
       discard: (message) => discard(message.client_message_id),
+      replay: null,
       openThread: null,
       jumpTo: (messageId) =>
         scrollWithin(
@@ -449,6 +457,17 @@ export function ThreadPane({
     failed: Boolean(thread.repliesError) && replyCount === 0,
     onSettled: onSought,
   });
+  // Earlier replies takes the keyboard's place with it once the last page is
+  // in (#9041): the pane takes it, so Escape and Tab stay the thread's.
+  const { hasOlder } = thread;
+  const readingOlder = useRef(false);
+  useLayoutEffect(() => {
+    if (hasOlder || !readingOlder.current) return;
+    readingOlder.current = false;
+    if (document.activeElement === document.body) {
+      pane.current?.focus({ preventScroll: true });
+    }
+  }, [hasOlder]);
   const { landing } = jumping;
   const litId = landing?.id ?? null;
   useEffect(() => {
@@ -543,8 +562,11 @@ export function ThreadPane({
               <Button
                 size="small"
                 variant="quiet"
-                disabled={thread.isLoadingOlder}
-                onClick={() => void readOlder()}
+                pending={thread.isLoadingOlder}
+                onClick={() => {
+                  readingOlder.current = true;
+                  void readOlder();
+                }}
               >
                 {SIDE_PANE_WORDS.earlierReplies}
               </Button>
@@ -566,7 +588,7 @@ export function ThreadPane({
               <SkeletonRow lead="person" />
             </Skeleton>
           ) : rows.length === 0 && blocked.heldCount === 0 ? (
-            <EmptyLine>{SIDE_PANE_WORDS.noReplies}</EmptyLine>
+            <EmptyPlace place="thread" />
           ) : null}
           {blocked.heldCount > 0 ? (
             <p className="fr:m-0 fr:py-2 fr:text-center fr:text-meta fr:text-text-faint">
@@ -588,6 +610,7 @@ export function ThreadPane({
             typingUsers={thread.typingUsers}
             blockState={blockState}
             viewerId={viewerId}
+            onTypists={null}
           />
         </div>
       </div>
@@ -598,7 +621,9 @@ export function ThreadPane({
     <Pane
       ref={pane}
       width={back ? "fill" : "side"}
+      tabIndex={-1}
       aria-label={SIDE_PANE_WORDS.thread}
+      className="fr:outline-none"
       // Escape closes the thread, or goes back from it in a narrow window.
       onKeyDown={paneEscape(back?.onBack ?? onClose)}
     >

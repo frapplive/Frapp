@@ -21,7 +21,7 @@ Tokens are in [`design-system/tokens.md`](design-system/tokens.md), and a chapte
 - **"Signet" is the old design system's internal name.** It never appears in user-visible text, and the new tree never uses it. [The sweep](cutover.md#the-sweep-pr) removes it from the code and renames the mark's files. The mark itself does not change.
 - **"Legacy Frapp" means the retired pre-Signet visuals and code** (bone, bronze, Geist, `#2563EB`), not the product name.
 - **Code identifiers are frapp permanently:** the repo and package names (`@repo/*`); `frapp.live` and its subdomains, including `app.frapp.live` and `api.frapp.live`, the API origin every mobile binary bakes in; the `frapp://` scheme; the Expo slug `frapp`; the Sentry org `frapp-live`; and `live.frapp.mobile` as both the iOS bundle id and the Android package, which the stores fix on the first upload.
-- **The staging variant has its own three names** (Paul, 2026-11-13, [#2511](https://github.com/frapplive/Frapp/issues/2511)): the home-screen name `Frapp Staging`, the scheme `frapp-staging://`, and `live.frapp.mobile.staging` as its iOS bundle id and Android package. They are as permanent as the production ones. Everything else is shared: the Expo slug, the EAS project and the Sentry org. It is for the people who build Frapp and for beta testing (`frapp-internal/releases/frapp-staging-app.mdx`).
+- **The staging variant has its own three names** (Paul, 2026-11-13, [#2511](https://github.com/frapplive/Frapp/issues/2511)): the home-screen name `Frapp Staging`, the scheme `frapp-staging://`, and `live.frapp.mobile.staging` as its iOS bundle id and Android package. They are as permanent as the production ones. Everything else is shared: the Expo slug, the EAS project and the Sentry org. No new build of it goes out: staging is gone (Paul, 2026-12-21, [#7643](https://github.com/frapplive/Frapp/issues/7643)), and beta testing happens in Frapp itself ([release rings](../behavior/release-rings.md)). The names stay taken.
 
 ---
 
@@ -79,7 +79,7 @@ Link it, never restate it.
 | How every screen looks | The picked boards in [`reference/`](reference/MANIFEST.md), read with the rulings in the manifest |
 | What good UI means for Frapp, and Paul's rulings | [`rulebook.md`](../../.claude/skills/ui-development/rulebook.md) |
 | A colour, a size, a radius, a type role, a shadow, a duration | `packages/theme/src/tokens.ts`; what each is for and the rules for using it: [`design-system/tokens.md`](design-system/tokens.md) |
-| A component: what it is for and its rules | The code in `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`; [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
+| A component: what it is for and its rules | The code in `packages/ui/`, or for one not moved there yet `apps/web/frapp/ui/` and `apps/mobile/frapp/ui/`; [`design-system/frapp-ui.md`](design-system/frapp-ui.md) |
 | A chapter's colour | [`design-system/accent-engine.md`](design-system/accent-engine.md) |
 | Icons | [`design-system/iconography.md`](design-system/iconography.md) |
 | Voice | [`design-system/writing.md`](design-system/writing.md) |

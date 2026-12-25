@@ -1,11 +1,14 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  ActivityMinutesToWrite,
-  MeetingSummary,
-  ResourceDocumentRow,
-  ResourceFolderRow,
-  ResourcesData,
+import { EMPTY_PLACES } from "@repo/validation";
+import {
+  DRIVE_STATE_MARK,
+  RESOURCES_WORDS,
+  type ActivityMinutesToWrite,
+  type MeetingSummary,
+  type ResourceDocumentRow,
+  type ResourceFolderRow,
+  type ResourcesData,
 } from "@repo/hooks";
 
 // Tuesday, December 8, at noon, built from local parts so the days hold in
@@ -26,6 +29,8 @@ const state = vi.hoisted(() => ({
   permissions: ["backwork:upload"] as string[],
   hold: null as string | null,
   chatOnly: false,
+  /** The chapter's Drive connection, or none. */
+  drive: null as unknown,
   backwork: [] as unknown[],
   drafts: [] as unknown[],
   fetchBackwork: vi.fn(async (id: string) => ({
@@ -133,7 +138,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         available: true,
         service_account_email: null,
         picker: null,
-        connection: null,
+        connection: state.drive,
       },
     }),
     useDocumentFolders: () => ({
@@ -205,6 +210,7 @@ describe("the phone's Resources", () => {
     state.permissions = ["backwork:upload"];
     state.hold = null;
     state.chatOnly = false;
+    state.drive = null;
     state.drafts = [];
     state.backwork = [
       {
@@ -353,9 +359,45 @@ describe("the phone's Resources", () => {
     state.data = resources({ folders: [], documents: [] }, false);
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain("No documents yet");
-    expect(text).toContain("Officers put the chapter's files here.");
-    expect(named("Connect")).toBeUndefined();
+    expect(text).toContain(EMPTY_PLACES.documents.line);
+    expect(named("Connect Google Drive")).toBeUndefined();
+  });
+
+  it.each([
+    ["Drive up to date", {}, "current"],
+    ["Copying from Drive", { syncing: true }, "copying"],
+    ["Drive folder unreachable", { status: "no_access" }, "lost"],
+  ] as const)(
+    "marks the Drive symbol's corner by its state: %s (#8631)",
+    async (name, patch, mark) => {
+      state.drive = {
+        folder_id: "d-root",
+        folder_name: "Chapter files",
+        folder_url: "https://drive.google.com/drive/folders/d-root",
+        status: "active",
+        last_synced_at: null,
+        synced_count: 494,
+        skipped_count: 0,
+        folders_left_out: 0,
+        syncing: false,
+        who_can_see: null,
+        ...patch,
+      };
+      await draw();
+      const drawn = named(name)!
+        .findAll((node) => typeof node.props.d === "string")
+        .map((node) => node.props.d as string);
+      expect(drawn).toContain(DRIVE_STATE_MARK.paths[mark]);
+    },
+  );
+
+  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(RESOURCES_WORDS.upload);
+    expect(text.indexOf("Resources")).toBeGreaterThan(
+      text.indexOf(RESOURCES_WORDS.upload),
+    );
   });
 
   it("offers an officer the ways in on day one", async () => {
@@ -363,6 +405,14 @@ describe("the phone's Resources", () => {
     await draw();
     expect(named("Connect")).toBeDefined();
     expect(named("New folder")).toBeDefined();
+  });
+
+  it("offers no Backwork on a folder's page before its library is read", async () => {
+    state.data = resources(library(), true, { index: null, failed: true });
+    await draw("d-c");
+    expect(named(RESOURCES_WORDS.backwork)).toBeUndefined();
+    await draw();
+    expect(named(RESOURCES_WORDS.backwork)).toBeDefined();
   });
 
   it("says it didn't load, with Try again", async () => {

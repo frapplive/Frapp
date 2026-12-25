@@ -72,7 +72,7 @@ import {
   radius,
   space,
   text,
-} from "@/frapp/theme";
+} from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
@@ -251,6 +251,23 @@ describe("a message on the phone, in the new look", () => {
     expect(flat).toContain(reason);
     expect(flat).not.toContain('"Retry"');
     expect(flat).toContain('"Delete"');
+  });
+
+  it("says what a form saved when its card didn't post, with no Retry or Delete (#8592)", () => {
+    const line = "Task created. Its card didn't post, so don't send it again.";
+    const flat = JSON.stringify(
+      draw(
+        message("Creating task…", {
+          sender_id: "u2",
+          kind: "loading",
+          _status: "recorded",
+          _error: line,
+        }),
+      ).toJSON(),
+    );
+    expect(flat).toContain(line);
+    expect(flat).not.toContain('"Retry"');
+    expect(flat).not.toContain('"Delete"');
   });
 
   it("offers Retry and Delete under Not sent on any other failure", () => {

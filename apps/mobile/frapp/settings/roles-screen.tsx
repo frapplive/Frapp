@@ -40,10 +40,11 @@ import {
 } from "@repo/hooks/use-roles-overview";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -111,7 +112,7 @@ export function RolesPageScreen({
 const roleRoute = (id: string) =>
   settingsPageRoute({ id: "roles" }, { view: "role", item: id });
 
-export function RolesScreen({ straight = false }: { straight?: boolean }) {
+function RolesScreen({ straight = false }: { straight?: boolean }) {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (
@@ -330,7 +331,7 @@ function Overview({ data }: { data: RolesPageData }) {
 }
 
 /** Groups, as web's `GroupsView`: each with its count and its @mention switch. */
-export function GroupsScreen() {
+function GroupsScreen() {
   const { canManage } = useRolesPageData();
   const isOffline = useOffline();
   const { groups, lists, disabled, setMentionable } = useGroupMentions({
@@ -357,7 +358,9 @@ export function GroupsScreen() {
           onRetry={() => void groups.refetch()}
         />
       ) : lists.length === 0 ? (
-        <EmptyLine line={ROLES_PAGE_WORDS.groupsEmpty} />
+        <Group>
+          <EmptyPlace place="groups" />
+        </Group>
       ) : (
         <View style={rolesStyles.groups}>
           {lists.map((list) => (
@@ -408,7 +411,7 @@ function PresidencyStatus() {
 }
 
 /** Transfer presidency, as web's `TransferView`: the President's alone. */
-export function TransferScreen() {
+function TransferScreen() {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (

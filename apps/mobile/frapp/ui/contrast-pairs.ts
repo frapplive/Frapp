@@ -1,5 +1,5 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
-import { accent, color, glass, size, space, wash } from "../theme";
+import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
 import {
   COMPOSER_QUIET_INK,
   CONVERSATION_QUIET_INK,

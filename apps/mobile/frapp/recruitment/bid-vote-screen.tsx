@@ -17,7 +17,7 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { CONTROL_WORDS } from "@repo/validation";
 import { attachBidVote } from "@/lib/notifications/use-bid-vote-live";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
-import { color, size, text } from "../theme";
+import { color, size, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";

@@ -43,7 +43,7 @@ import { InvalidInputError, NotFoundError } from '#domain/errors/domain-error';
  * more time only moves a copy later. With every copy confirmed, it is the one
  * confirmed last, which saw the most edits.
  */
-export function groupTemplate(asked: Task, copies: readonly Task[]): Task {
+function groupTemplate(asked: Task, copies: readonly Task[]): Task {
   // The one asked on first, so it is the template whenever it agrees.
   const open = [asked, ...copies.filter((copy) => copy.id !== asked.id)].filter(
     (copy) => !copy.points_awarded,
