@@ -212,7 +212,7 @@ describe("the bar", () => {
     await bar();
     const share = (label: string) => {
       const { style } = pressable(label).props;
-      return flat(
+      return flatStyle(
         typeof style === "function" ? style({ pressed: false }) : style,
       ).flexGrow as number;
     };
