@@ -43,9 +43,11 @@ export function BowlingAlley() {
               alt="put bowling on for saturday the 12th, 8 to 10 at lakeside lanes"
               unoptimized
             />
+            {/* Folded away, a picture would only load once it's asked for. */}
             <div className={styles.fold} data-folded={created || undefined}>
               <Image
                 src={bowlingDraft}
+                loading="eager"
                 alt="New event, Bowling, Saturday, December 12, 8:00 to 10:00 PM, Lakeside Lanes, 26 people invited, no points."
                 unoptimized
               />
@@ -53,6 +55,7 @@ export function BowlingAlley() {
             <div className={styles.fold} data-folded={!created || undefined}>
               <Image
                 src={bowlingCreated}
+                loading="eager"
                 alt="Event created. Bowling"
                 unoptimized
               />

@@ -46,7 +46,7 @@ export function Night({
 }) {
   return (
     <section
-      className={`${words.words} ${styles.outside}`}
+      className={`${words.words} ${styles.outside} ${building ? "" : styles.far}`}
       aria-labelledby="start-title"
     >
       <WashField tone="night" />

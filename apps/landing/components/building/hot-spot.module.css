@@ -54,12 +54,12 @@
   .spot[data-going-in] {
     animation: going-in 0.5s ease-in-out;
   }
-  /* The arrow and the ring wait for the picture under them to change (`--fade` and `--fade-wait`, as in `tasks/stacked.module.css`). Until then a double click doesn't start over what it just did. */
+  /* The arrow and the ring wait for the picture under them to change (`--fade` and `--fade-wait`, as in `tasks/stacked.module.css`). The arrow waits long enough that a double click doesn't start over what it just did. */
   .spot {
     --changed: calc(var(--fade, 0s) + var(--fade-wait, 0s));
   }
   .again {
-    animation: come-in 0.25s var(--changed) backwards;
+    animation: come-in 0.25s max(0.4s, var(--changed)) backwards;
   }
   .spot[data-next]::after {
     animation:

@@ -10,9 +10,9 @@ export const isNarrow = () =>
 
 /**
  * What `measure` reads off an element on the page, read again whenever its size
- * changes and once the font is in. `before` stands until the first reading, and
- * a `null` reading keeps the last one. `measure` has to be the same function on
- * every render.
+ * changes, or that of a part marked `data-pipe`, and once the font is in.
+ * `before` stands until the first reading, and a `null` reading keeps the last
+ * one. `measure` has to be the same function on every render.
  */
 export function useMeasured<E extends Element, T>(
   ref: React.RefObject<E | null>,
@@ -29,6 +29,7 @@ export function useMeasured<E extends Element, T>(
     };
     const observer = new ResizeObserver(read);
     observer.observe(el);
+    el.querySelectorAll("[data-pipe]").forEach((end) => observer.observe(end));
     document.fonts?.ready.then(read);
     return () => observer.disconnect();
   }, [ref, measure]);

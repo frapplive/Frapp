@@ -54,7 +54,7 @@ type Stepped = Omit<ReturnType<typeof useSteps>, "ref"> & {
   spot: Spot;
   row?: boolean;
   button?: React.Ref<HTMLButtonElement>;
-  /** What a press brings into view, when it isn't the button. */
+  /** What a press brings into view, when it isn't the button. Starting over brings the button back. */
   shows?: React.RefObject<Element | null>;
 };
 
@@ -88,7 +88,7 @@ function PressHere({
 }: Omit<Stepped, "className" | "pictures"> & { on: Size }) {
   const [pressed, setPressed] = useState<HTMLButtonElement>();
   useEffect(() => {
-    if (pressed) bringIntoView(shows?.current ?? pressed);
+    if (pressed) bringIntoView((step > 0 && shows?.current) || pressed);
   }, [pressed, shows, step]);
   return (
     <>

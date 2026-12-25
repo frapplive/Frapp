@@ -89,6 +89,8 @@ describe("the cabinet with a drawer for each folder", () => {
 describe("the minutes going to Documents", () => {
   const folder = () =>
     document.querySelector("[data-pipe=folder]")!.getAttribute("aria-label");
+  const folderHas = (part: unknown) =>
+    document.querySelector("[data-pipe=folder]")!.contains(part as Element);
 
   it("posts them when the visitor only looks", async () => {
     await enter(<MinutesRoom />);
@@ -117,6 +119,18 @@ describe("the minutes going to Documents", () => {
       "post-minutes",
       "post-minutes",
     ]);
+  });
+
+  it("shows the folder after a press, and the button again after starting over", async () => {
+    await enter(<MinutesRoom />);
+    const scrolled = vi.mocked(Element.prototype.scrollIntoView);
+    const post = button("Post minutes")!;
+    await press("Post minutes");
+    expect(scrolled.mock.contexts).toHaveLength(1);
+    expect(folderHas(scrolled.mock.contexts[0])).toBe(true);
+    await press("Start over");
+    expect(scrolled.mock.contexts).toHaveLength(2);
+    expect(scrolled.mock.contexts[1]).toBe(post);
   });
 });
 

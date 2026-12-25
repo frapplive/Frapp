@@ -104,7 +104,11 @@
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: radial-gradient(#fff 0 57%, transparent 59% 64%, #fff 66%);
+  background: radial-gradient(
+    var(--shutter, #fff) 0 57%,
+    transparent 59% 64%,
+    var(--shutter, #fff) 66%
+  );
   filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.4));
   translate: 0 -50%;
   cursor: pointer;
@@ -116,8 +120,8 @@
   scale: 0.92;
 }
 .shutter[aria-disabled="true"] {
+  --shutter: rgba(255, 255, 255, 0.35);
   scale: none;
-  opacity: 0.35;
   cursor: default;
 }
 .flash {

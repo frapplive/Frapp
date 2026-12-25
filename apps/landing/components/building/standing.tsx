@@ -53,7 +53,7 @@ export function Standing({ who, shirt }: { who: string; shirt?: string }) {
 export function Someone({ who }: { who: string }) {
   return (
     <>
-      <ellipse cy="3" rx="52" ry="8" opacity=".3" />
+      <ellipse cy="1" rx="46" ry="6.5" opacity=".28" />
       <Standing who={who} shirt={SHIRTS[who]} />
     </>
   );

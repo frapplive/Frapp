@@ -96,7 +96,6 @@ function measure(floors: HTMLElement): Pipes | null {
 /** The two floors the pipes run between: the meeting room and the office under it. */
 export function TaskPipes({ children }: { children: React.ReactNode }) {
   const floors = useRef<HTMLDivElement>(null);
-  // Any change of width or of the text's height changes the size of the floors.
   const pipes = useMeasured(floors, measure, NO_PIPES);
   return (
     <PipesContext value={pipes}>
