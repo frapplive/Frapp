@@ -88,7 +88,8 @@ console.log(
       await join(A, name, `zebra${i}@example.com`);
     await join(B, "Jordan Other", "other@example.com");
 
-    // [name, description, days from now]
+    // [name, description, days from now]. No two events a search below finds
+    // share a day: a tie falls to the event's random id.
     const EVENTS = [
       ["Highway Cleanup", null, 9],
       ["Highway Cleanup", null, 2],
@@ -100,7 +101,7 @@ console.log(
       ["Rush - Round 1", null, 7],
       ["Weekly Meeting", null, 8],
       ["Bake Sale", "We meet at noon", 1],
-      ["Trivia", "Bring cleats and high socks", 1],
+      ["Trivia", "Bring cleats and high socks", 1.5],
       ["🎉Founder's Day", null, 10],
       ["Q&A with Alumni", null, 11],
     ];
