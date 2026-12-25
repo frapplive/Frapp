@@ -10,7 +10,7 @@ import {
   useMemberAvatarPaint,
 } from "@repo/hooks/member-avatar-paint";
 import { FacePaint } from "./face-paint";
-import { faceTint } from "./theme";
+import { faceTint } from "@repo/theme/phone";
 
 /**
  * The new tree draws under the current app's root, which mounts the legacy

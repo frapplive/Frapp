@@ -14,7 +14,7 @@ import {
   space,
   text,
   useEntryPad,
-} from "../theme";
+} from "@repo/theme/phone";
 
 /**
  * A box to write more than a line in and send: Frapp Intelligence's field,

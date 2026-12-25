@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks/study-hours-page";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EventDot } from "../ui/chip";
 import { EmptyPlace } from "../ui/empty-place";

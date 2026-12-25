@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { failureLine } from "@repo/hooks/error-copy";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   type ActionFailure,

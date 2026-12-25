@@ -14,7 +14,7 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";

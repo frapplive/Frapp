@@ -37,7 +37,7 @@ import {
   size,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { besideTop, type Box } from "./beside";
 import { IconButton } from "./button";
 import type { ControlSize } from "./control-size";

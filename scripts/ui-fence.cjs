@@ -49,12 +49,14 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  * `@repo/color`), `crest.ts`, Frapp's own mark as one path (it imports
  * nothing), which the house drawn before the app wears over its door, and
  * `empty-art/`, the empty screens' pictures (#9088; it imports nothing from
- * outside its folder).
+ * outside its folder), and `phone/`'s two modules, the tokens as React Native
+ * styles and the density they are built with, which only the phone and a
+ * component's phone drawing may import.
  * Another module crosses only by being added here on purpose.
  */
 const THEME_PACKAGE = "(^|/)packages/theme/";
 const THEME_PACKAGE_OPEN =
-  "(^|/)packages/theme/src/(tokens\\.ts|frapp\\.css|symbols\\.ts|role-tint\\.ts|crest\\.ts|empty-art/.+\\.ts)$";
+  "(^|/)packages/theme/src/(tokens\\.ts|frapp\\.css|symbols\\.ts|role-tint\\.ts|crest\\.ts|empty-art/.+\\.ts|phone/(index|density)\\.ts)$";
 
 /**
  * The phone's `lib/` holds plumbing a new screen must go through (the API

@@ -15,7 +15,7 @@ import { recordMentionToken } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { openBodyLink } from "../chat/open-link";
 import { councilVisitPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";

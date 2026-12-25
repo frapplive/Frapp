@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Group } from "./row";
 import { Skeleton, SkeletonHead, SkeletonHeading, SkeletonRow } from "./states";
 

@@ -141,7 +141,7 @@ import {
   minutesCardLine,
   recordMentionToken,
 } from "@repo/validation";
-import { color, eventTypeColor, opacity } from "@/frapp/theme";
+import { color, eventTypeColor, opacity } from "@repo/theme/phone";
 import { StyleSheet } from "react-native";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";

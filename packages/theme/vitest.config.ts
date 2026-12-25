@@ -8,5 +8,9 @@ export default defineConfig({
     // rule guards against.
     environment: "node",
     globals: true,
+    setupFiles: ["./vitest.setup.ts"],
   },
+  // `src/phone` is React Native's; the phone's own suite reads it the same way
+  // (`apps/mobile/vitest.config.ts`).
+  resolve: { alias: { "react-native": "react-native-web" } },
 });

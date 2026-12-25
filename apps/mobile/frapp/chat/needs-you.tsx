@@ -14,7 +14,7 @@ import {
   type NeedsYouRow,
 } from "@repo/hooks";
 import { CHANNELS_HOME_WORDS } from "@repo/validation";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import {
   bidVotePath,
   councilVisitPath,

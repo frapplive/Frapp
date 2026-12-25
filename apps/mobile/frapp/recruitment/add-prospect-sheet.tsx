@@ -9,7 +9,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { RUSH_ADD_FAILED } from "@repo/hooks/rush-work";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
 import { Sheet } from "../ui/sheet";

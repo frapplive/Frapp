@@ -12,7 +12,7 @@ import {
   type EventPageTab,
 } from "@repo/hooks/event-page-tabs";
 import { MINUTES_TABS, type MinutesPart } from "@repo/validation";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Tabs, type SegmentOption } from "../ui/segments";
 import { AgendaTabPanel } from "./event-agenda";
 import { minutesTabPanels } from "./minutes-tabs";

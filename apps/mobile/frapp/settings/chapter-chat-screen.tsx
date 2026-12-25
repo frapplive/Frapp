@@ -57,7 +57,7 @@ import {
 } from "../shell/places";
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";

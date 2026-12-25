@@ -9,7 +9,7 @@ import {
 } from "@repo/hooks/forward-destinations";
 import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { SearchField } from "../ui/field";
 import { Sheet } from "../ui/sheet";

@@ -22,7 +22,7 @@ import { useAuthSession } from "@/lib/auth-session";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { tenantRowBody } from "@/lib/tenant-kind";
 import { START_COUNCIL_FLOW_PATH } from "../start/paths";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";

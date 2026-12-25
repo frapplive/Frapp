@@ -171,7 +171,7 @@ export default [
     // The new tree (UI cutover, #6440) draws from its own tokens only
     // (spec/ui/cutover.md § The fence): no colour, size or face written where
     // a token belongs. The values live in `@repo/theme/tokens` (#6444), so
-    // no file here is exempt, frapp/theme.ts included: it only adapts them.
+    // no file here is exempt.
     // Restates the native-module guard, as below.
     files: NEW_TREE_FILES,
     rules: {

@@ -42,7 +42,7 @@ import { RUSH_NOTE_MAX } from "@repo/validation";
 import { useSettledPress } from "@/lib/use-settled-press";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteSheet } from "../directory/invite-sheet";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";

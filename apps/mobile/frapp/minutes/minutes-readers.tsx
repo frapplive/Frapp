@@ -12,7 +12,7 @@ import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_READERS_COPY } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { asRoute } from "@/lib/href";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Chip } from "../ui/chip";
 import { PickerPill } from "../ui/picker";

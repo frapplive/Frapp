@@ -26,7 +26,7 @@ import {
   type RushStageCategory,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";

@@ -3,7 +3,15 @@ import { Keyboard, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { type SheetCloseHow, SheetRecord } from "@repo/hooks/sheet-record";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, lifted, motion, radius, size, space, text } from "../theme";
+import {
+  color,
+  lifted,
+  motion,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { Layer } from "./layer";
 
 type DialogProps = {

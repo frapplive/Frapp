@@ -5,7 +5,7 @@ import {
 } from "@repo/hooks/chapter-intelligence-settings";
 import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";

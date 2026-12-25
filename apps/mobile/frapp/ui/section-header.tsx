@@ -8,7 +8,7 @@ import {
   type GestureResponderEvent,
 } from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { holdHoverWord, useHoverWord } from "./hover-word";

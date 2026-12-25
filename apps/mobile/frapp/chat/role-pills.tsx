@@ -15,7 +15,7 @@ import {
 import { roleColorOrNull } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { ColorDot } from "../settings/roles-parts";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Beside, openBeside, type Box } from "../ui/beside";
 import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";

@@ -20,7 +20,14 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
-import { color, opacity, radius, scrollbar, size, space } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  scrollbar,
+  size,
+  space,
+} from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { ViewSwitch } from "../ui/segments";

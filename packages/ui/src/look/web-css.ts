@@ -1,6 +1,7 @@
 import { tokenName } from "@repo/theme/frapp-css";
 import { partClass, pickClass } from "./class-name";
 import {
+  isWords,
   rulesOf,
   type Colour,
   type Length,
@@ -39,10 +40,21 @@ const DECLARE: {
   borderWidth: () => "border-width: 1px",
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
   overflow: (value) => `overflow: ${value}`,
+  text: (role) =>
+    [
+      `font-size: ${token("text", role)}`,
+      ...["line-height", "letter-spacing", "font-weight"].map(
+        (key) => `${key}: var(--fr-text-${tokenName(role)}--${key})`,
+      ),
+    ].join(";\n    "),
+  textWeight: (value) => `font-weight: ${token("font-weight", value)}`,
+  color: (value) => `color: ${colour(value)}`,
 };
 
-const declarations = (style: Style) =>
-  Object.entries(style).map(([key, value]) =>
+/** A role says its own weight, so it is written first, whichever the look
+ * names first: the phone reads the two the same way. */
+const declarations = ({ text, ...style }: Style) =>
+  Object.entries({ ...(text && { text }), ...style }).map(([key, value]) =>
     (DECLARE[key as keyof Style] as (value: unknown) => string)(value),
   );
 
@@ -58,6 +70,14 @@ const VIEW = [
   "min-width: 0",
 ];
 
+/** And what it gives words: a block of them, with no room of its own. */
+const WORDS = [
+  "position: relative",
+  "margin: 0",
+  "flex-shrink: 0",
+  "min-width: 0",
+];
+
 const block = (selector: string, lines: readonly string[]) =>
   [`  ${selector} {`, ...lines.map((line) => `    ${line};`), "  }"].join("\n");
 
@@ -65,7 +85,7 @@ export function cssOf(it: Look): string {
   const rules = Object.keys(it.parts).flatMap((part) => {
     const at = partClass(it.name, part);
     return [
-      block(`.${at}`, VIEW),
+      block(`.${at}`, isWords(it, part) ? WORDS : VIEW),
       ...rulesOf(it, part)
         .filter(({ style }) => Object.keys(style).length > 0)
         .map(({ of, style }) => {

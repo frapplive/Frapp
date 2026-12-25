@@ -13,7 +13,7 @@ const palette = vi.hoisted(() => ({
 }));
 
 import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { accent, color, size, space } from "@/frapp/theme";
+import { accent, color, size, space } from "@repo/theme/phone";
 import { ActionBar } from "@/frapp/ui/action-bar";
 import { Button } from "@/frapp/ui/button";
 import { GlassTabBar } from "@/frapp/ui/glass-tab-bar";

@@ -21,7 +21,7 @@ import {
 import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";

@@ -11,7 +11,7 @@ import {
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import {
   actionFailure,
   useFailureToast,

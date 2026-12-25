@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { color, opacity, radius, size } from "../theme";
+import { color, opacity, radius, size } from "@repo/theme/phone";
 import { Symbol } from "./symbol";
 
 /**

@@ -20,7 +20,7 @@ import {
   type AskHistoryMade,
 } from "@repo/validation";
 import { TABS, askThreadPath } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";

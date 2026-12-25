@@ -12,7 +12,7 @@ import {
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Group } from "../ui/row";

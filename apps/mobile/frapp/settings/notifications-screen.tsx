@@ -47,7 +47,7 @@ import {
 } from "@/lib/use-notification-preferences-sync";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space, timing } from "../theme";
+import { color, space, timing } from "@repo/theme/phone";
 import { TimeField } from "../ui/date-field";
 import { Header } from "../ui/header";
 import { MenuSheet, type MenuEntry } from "../ui/menu";

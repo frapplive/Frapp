@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { Children, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { faceInitials, faceLabel } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize =

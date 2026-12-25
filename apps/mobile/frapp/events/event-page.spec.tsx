@@ -13,7 +13,7 @@ import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { tellOpenedAgain } from "../ui/opened-again";
 
 /**

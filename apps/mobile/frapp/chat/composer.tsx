@@ -29,7 +29,7 @@ import {
   type MentionRolePick,
   COMPOSER_CARD_WORDS,
 } from "@repo/validation";
-import { composerAnatomy as anatomy } from "../theme";
+import { composerAnatomy as anatomy } from "@repo/theme/phone";
 import { dismissToast, errorToast } from "../ui/toast";
 import type { Box } from "../ui/beside";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";

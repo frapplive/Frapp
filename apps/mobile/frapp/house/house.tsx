@@ -31,7 +31,7 @@ import { launchGate } from "@/lib/launch/launch-gate";
 import { ownPage } from "@/lib/own-page";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
-import { color, motion, timing } from "../theme";
+import { color, motion, timing } from "@repo/theme/phone";
 import { reportHouseFailure, reportHousePace } from "./house-report";
 import { houseStill, stillPlace } from "./house-still";
 

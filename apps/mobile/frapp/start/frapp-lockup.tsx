@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { FRAPP_CREST_PATH, FRAPP_CREST_VIEW_BOX } from "@repo/theme/crest";
 import { START_WORDS } from "@repo/validation";
-import { accent, color, space, text } from "../theme";
+import { accent, color, space, text } from "@repo/theme/phone";
 
 /**
  * Frapp's crest and its name side by side, over the house on the first

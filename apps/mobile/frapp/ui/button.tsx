@@ -9,7 +9,7 @@ import type { BrandMarkName } from "@repo/hooks";
 import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { BrandMark } from "./brand-marks";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";

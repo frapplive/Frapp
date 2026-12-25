@@ -70,7 +70,7 @@ import {
   LastYearRowView,
 } from "@/frapp/calendar/last-year";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
 

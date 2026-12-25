@@ -27,7 +27,7 @@ import {
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, newEventPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { NewButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";

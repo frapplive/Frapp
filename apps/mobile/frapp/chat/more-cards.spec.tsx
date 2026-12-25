@@ -127,7 +127,7 @@ import {
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { ProgressBar } from "@/frapp/ui/progress";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";

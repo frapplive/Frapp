@@ -11,7 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MEMBER_STATUS_TONE } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { type ProfileFigure } from "@repo/hooks/profile-records";
-import { color, opacity, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { SkeletonWords } from "../ui/states";

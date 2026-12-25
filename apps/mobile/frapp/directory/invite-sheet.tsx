@@ -12,7 +12,7 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Radio } from "../ui/checkbox";
 import { Chip } from "../ui/chip";

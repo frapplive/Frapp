@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { asRoute } from "@/lib/href";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";

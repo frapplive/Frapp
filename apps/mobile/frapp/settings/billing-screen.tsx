@@ -14,7 +14,7 @@ import {
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";

@@ -14,7 +14,7 @@ import { localIsoDate } from "@repo/formatting";
 import type { StudyRequirementKind } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { ChoiceMark } from "../ui/choice-mark";
 import { DateField } from "../ui/date-field";

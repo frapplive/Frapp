@@ -1062,7 +1062,7 @@ test("mobile new tree: tokens only", async () => {
   // #6444); legacy keeps its own rules.
   const raw =
     'export const s = { color: "white", borderRadius: 12, width: 13, fontWeight: "600", fontFamily: "Figtree_600SemiBold", gap: space(3) + 2 };';
-  assert.notDeepEqual(await uiHits("mobile", "frapp/theme.ts", raw), []);
+  assert.notDeepEqual(await uiHits("mobile", "frapp/font-faces.ts", raw), []);
   assert.deepEqual(await uiHits("mobile", MOBILE_FILE, raw), []);
 });
 

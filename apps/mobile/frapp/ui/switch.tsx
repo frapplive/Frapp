@@ -1,7 +1,7 @@
 import { Platform, StyleSheet, Switch as NativeSwitch } from "react-native";
 import { LOCKED_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, opacity } from "../theme";
+import { color, opacity } from "@repo/theme/phone";
 import { LockedValue, useLock } from "./locked";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";

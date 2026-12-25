@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { CONTROL_WORDS, filterButtonLabel } from "@repo/validation";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button, IconButton } from "./button";
 import { Sheet } from "./sheet";
 

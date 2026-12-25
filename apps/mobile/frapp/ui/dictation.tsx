@@ -14,7 +14,7 @@ import {
   sendCorner,
   space,
   text,
-} from "../theme";
+} from "@repo/theme/phone";
 import { type as typeRole } from "@repo/theme/tokens";
 import { COMPOSER_QUIET_INK, COMPOSER_QUIET_MARK } from "./on-wash";
 import { Symbol } from "./symbol";

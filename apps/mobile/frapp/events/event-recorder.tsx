@@ -5,7 +5,7 @@ import { useRecorderPage } from "@repo/hooks/recorder-page";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useConnection } from "@/lib/connection/use-connection";
 import { recorderPlace } from "@/lib/minutes/recorder/place";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { useMeetGate } from "../ask/meet-sheet";
 import { RecordingNotes } from "../minutes/notes";
 import { NoteComposer, RecorderBar } from "../minutes/recorder-bar";
