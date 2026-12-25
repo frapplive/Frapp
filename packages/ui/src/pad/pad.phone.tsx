@@ -58,9 +58,10 @@ export function PadHeading({ children, count, late }: PadHeadingProps) {
 }
 
 /** One thing on the pad. What a press does, and a tick, is the caller's. */
-export function PadLine({ title, when, late, box }: PadLineProps) {
+export function PadLine({ title, when, late, box, current }: PadLineProps) {
+  const at = current ? "current" : undefined;
   return (
-    <View {...ui("row")}>
+    <View {...ui("row", { at })}>
       <View {...ui("box")}>
         <TickBox state={box} />
       </View>
@@ -73,7 +74,7 @@ export function PadLine({ title, when, late, box }: PadLineProps) {
         </Text>
         {when ? (
           <Text
-            {...ui("when", { line: late ? "late" : undefined })}
+            {...ui("when", { line: late ? "late" : undefined, at })}
             numberOfLines={2}
           >
             {when}

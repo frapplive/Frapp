@@ -602,7 +602,8 @@ describe("the phone's Calendar", () => {
     state.hold = "You're offline";
     state.tasks = [taskRead("t-late", "Return the cash box")];
     await openTasks();
-    expect(named("Mark done: Return the cash box")?.props.disabled).toBe(true);
+    expect(named("Mark done: Return the cash box")).toBeUndefined();
+    expect(named("Return the cash box")).toBeDefined();
   });
 
   // Paul, 2026-12-15: right click on web is a long press here (#8003). Its
@@ -750,13 +751,13 @@ describe("the phone's Calendar", () => {
       ),
     ).toEqual(new Set(["Posting 10, Due Sunday"]));
     // Scrolled to once, on its first layout.
-    const held = tree!.root.findAll(
+    const laidOut = tree!.root.findAll(
       (node) =>
         node.props.collapsable === false &&
         typeof node.props.onLayout === "function",
-    )[0]!;
-    act(() => held.props.onLayout());
-    act(() => held.props.onLayout());
+    );
+    for (const node of [...laidOut, ...laidOut])
+      act(() => node.props.onLayout());
     expect(state.scrolledTo).toHaveLength(1);
   });
 
@@ -780,7 +781,7 @@ describe("the phone's Calendar", () => {
     );
   });
 
-  it("leads an officer's Tasks with the minutes whose suggested tasks wait, and opens their event (#7460)", async () => {
+  it("lists the minutes whose suggested tasks wait after an officer's own, and opens their event (#7460)", async () => {
     state.manage = true;
     state.suggestions = [
       {
@@ -821,8 +822,7 @@ describe("the phone's Calendar", () => {
       "#3366aa",
     );
     const text = screenText(tree!);
-    expect(text.indexOf("Suggested")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("Suggested")).toBeLessThan(
+    expect(text.indexOf("Suggested")).toBeGreaterThan(
       text.indexOf("Book the bus"),
     );
     expect(text).toContain("December 1 · 1 suggested task");

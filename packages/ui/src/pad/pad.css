@@ -184,6 +184,9 @@
     border-bottom-width: 1px;
     border-color: var(--fr-color-paper-ruled);
   }
+  .ui-pad-row:where(.ui-pad-row--at-current) {
+    background-color: var(--fr-color-paper-yellow-fold);
+  }
   .ui-pad-box {
     position: relative;
     display: flex;
@@ -243,6 +246,9 @@
   .ui-pad-when:where(.ui-pad-when--line-late) {
     color: var(--fr-color-paper-stamp-rust);
     font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-pad-when:where(.ui-pad-when--at-current) {
+    color: var(--fr-color-paper-ink);
   }
   .ui-pad-more {
     position: relative;

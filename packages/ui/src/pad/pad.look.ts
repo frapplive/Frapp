@@ -9,6 +9,7 @@ export const padLook = look({
   variants: {
     line: ["late"],
     state: ["done"],
+    at: ["current"],
   },
   parts: {
     frame: { base: { width: "full", paddingBottom: 2 } },
@@ -101,6 +102,7 @@ export const padLook = look({
         borderBottomWidth: "hair",
         borderColor: "paper.ruled",
       },
+      when: { at: { current: { backgroundColor: "paper.yellowFold" } } },
     },
     box: { base: { width: 12, alignItems: "center" } },
     words: {
@@ -121,6 +123,7 @@ export const padLook = look({
       base: { text: "label", color: "paper.inkMuted", marginTop: 0.5 },
       when: {
         line: { late: { color: "paper.stampRust", textWeight: "bold" } },
+        at: { current: { color: "paper.ink" } },
       },
     },
     more: {

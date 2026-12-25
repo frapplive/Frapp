@@ -16,6 +16,8 @@ export type PadLineProps = {
   when?: string;
   late?: boolean;
   box: BoxState;
+  /** What it opens is open beside it. */
+  current?: boolean;
 };
 
 /** The thread along the binding: how long a stitch is, and how far apart. */

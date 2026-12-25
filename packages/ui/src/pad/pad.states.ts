@@ -27,6 +27,16 @@ export const padLineStates: Record<
     props: { title: "Order pizza", when: "Done today", box: "done" },
     draws: LINE,
   },
+  "one that is open": {
+    props: {
+      title: "Order pizza",
+      when: "Due yesterday",
+      late: true,
+      box: "open",
+      current: true,
+    },
+    draws: LINE,
+  },
   "one with no day": {
     props: { title: "Thank the Founders Day speakers", box: "open" },
     draws: ["row", "box", "words", "title"],

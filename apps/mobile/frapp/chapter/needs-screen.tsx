@@ -7,7 +7,7 @@ import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
-import { NoteGrid } from "../ui/notes";
+import { PaperGrid } from "../ui/paper";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
@@ -56,20 +56,20 @@ export function NeedsScreen() {
             />
           ) : null}
           {waiting.length > 0 ? (
-            <NoteGrid>
+            <PaperGrid>
               {waiting.map((draw, at) => draw(layOf(at, waiting.length)))}
-            </NoteGrid>
+            </PaperGrid>
           ) : null}
           {ahead.length > 0 ? (
             <View>
               <SectionHeader
                 title={CHANNELS_HOME_WORDS.remindersSet(ahead.length)}
               />
-              <NoteGrid>
+              <PaperGrid>
                 {ahead.map((row, at) =>
                   notes.drawAhead(row, layOf(at, ahead.length)),
                 )}
-              </NoteGrid>
+              </PaperGrid>
             </View>
           ) : null}
         </View>

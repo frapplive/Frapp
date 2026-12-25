@@ -40,6 +40,52 @@ export function tasksEmptyPlace(
 }
 
 /**
+ * What a section of the Tasks page is drawn as: clipped notes, a page of the
+ * yellow pad, flyers to tear a tab off, or rows.
+ */
+export type TaskBlock = {
+  key: string;
+  look: "notes" | "pad" | "flyers" | "rows";
+  /** Each with its place in the view, for a tick to hold (`TickPlace`). */
+  sections: { section: TaskViewSection; at: number }[];
+};
+
+/** Read from the key, which a section a tick emptied still has. */
+function lookOf(key: string): TaskBlock["look"] {
+  if (key === "waiting") return "notes";
+  if (key === "up-for-grabs") return "flyers";
+  const mine = key.startsWith("mine:") || key === "handed-in" || key === "done";
+  return mine ? "pad" : "rows";
+}
+
+/** What nobody has to do yet: beside the rest on a wide page, else after it. */
+const ASIDE = new Set(["up-for-grabs", "suggested", "last-year"]);
+
+/**
+ * The Tasks page as it is drawn (#9143): what waits on you as notes, your own
+ * on one pad with a heading for each day, what anyone may take as flyers, and
+ * other people's as rows. `main` is never empty while there is anything.
+ */
+export function taskBlocks(sections: readonly TaskViewSection[]): {
+  main: TaskBlock[];
+  aside: TaskBlock[];
+} {
+  const main: TaskBlock[] = [];
+  const aside: TaskBlock[] = [];
+  sections.forEach((section, at) => {
+    const look = lookOf(section.key);
+    const into = ASIDE.has(section.key) ? aside : main;
+    const last = into.at(-1);
+    if (look === "pad" && last?.look === "pad") {
+      last.sections.push({ section, at });
+    } else {
+      into.push({ key: section.key, look, sections: [{ section, at }] });
+    }
+  });
+  return main.length === 0 ? { main: aside, aside: [] } : { main, aside };
+}
+
+/**
  * The rows a section draws and its Show all, kept for the visit. A held
  * posting past the first few opens the section whole, worked out each
  * render, so one a refetch adds later is still shown.
@@ -91,6 +137,21 @@ export function taskRowLead(
   if (row.tick && ticks) return { kind: "tick", task: row.tick, done: false };
   if (row.face) return { kind: "face", userId: row.face };
   return { kind: "circle", done: false, overdue: row.overdue };
+}
+
+/** What a tick reads as and is recorded under, wherever it is drawn. */
+export function taskBox(
+  { task, done }: Extract<TaskRowLead, { kind: "tick" }>,
+  press: (task: TaskRowModel) => void,
+) {
+  return {
+    done,
+    label: done
+      ? TASK_VIEW_WORDS.untick(task.title)
+      : TASK_VIEW_WORDS.tick(task.title),
+    track: done ? "tasks-view: mark not done" : "tasks-view: mark done",
+    onPress: () => press(task),
+  };
 }
 
 /**

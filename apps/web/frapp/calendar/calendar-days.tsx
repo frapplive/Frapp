@@ -36,7 +36,13 @@ import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu } from "../ui/menu";
-import { type NoteBox, NoteGrid, PAPER_CLASS, PressedNote } from "../ui/notes";
+import { PressedNote } from "../ui/notes";
+import {
+  PAPER_CLASS,
+  PAPER_CURRENT_CLASS,
+  type PaperBox,
+  PaperGrid,
+} from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { S } from "../ui/symbol";
@@ -73,7 +79,8 @@ function EventTicket({
       aria-current={current || undefined}
       className={cn(
         PAPER_CLASS,
-        current && "fr:ring-2 fr:ring-text",
+        "fr:rounded-control",
+        current && PAPER_CURRENT_CLASS,
         FOCUS_CLASS,
       )}
     >
@@ -100,7 +107,7 @@ function TaskNote({
   lay,
 }: {
   row: TaskRow;
-  box: NoteBox | null;
+  box: PaperBox | null;
   lay: NoteLay;
 }) {
   const id = calendarTaskOpenId(row.task);
@@ -159,7 +166,7 @@ export function WaitingOnYou({
           ) : undefined
         }
       />
-      <NoteGrid>
+      <PaperGrid>
         {first.map((row, at) => (
           <PressedNote
             key={row.taskId}
@@ -181,7 +188,7 @@ export function WaitingOnYou({
             current={row.taskId === openId}
           />
         ))}
-      </NoteGrid>
+      </PaperGrid>
     </section>
   );
 }
@@ -220,7 +227,7 @@ function Day({
         const tasks = run.filter((row) => row.kind === "task");
         if (tasks.length > 0) {
           return (
-            <NoteGrid key={tasks[0]!.key}>
+            <PaperGrid key={tasks[0]!.key}>
               {tasks.map((row, at) => (
                 <TaskNote
                   key={row.key}
@@ -229,7 +236,7 @@ function Day({
                   lay={layOf(at, tasks.length)}
                 />
               ))}
-            </NoteGrid>
+            </PaperGrid>
           );
         }
         return run.map((row) =>

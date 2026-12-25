@@ -32,7 +32,7 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
-import { NoteGrid } from "../ui/notes";
+import { PaperGrid } from "../ui/paper";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
@@ -142,9 +142,9 @@ export function ChapterTab() {
           {onTop.length > 0 || more ? (
             <View style={styles.notes}>
               {onTop.length > 0 ? (
-                <NoteGrid>
+                <PaperGrid>
                   {onTop.map((draw, at) => draw(layOf(at, onTop.length)))}
-                </NoteGrid>
+                </PaperGrid>
               ) : null}
               {more ? (
                 <View style={styles.more}>

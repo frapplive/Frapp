@@ -1,31 +1,18 @@
-import { type ReactNode, useRef } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet } from "react-native";
 import { Note, type NoteLay } from "@repo/ui/phone/note";
 import { paper } from "@repo/theme/paper";
-import { opacity, size, space } from "@repo/theme/phone";
 import { emojiText } from "./emoji";
-import { type MenuEntry, useThingMenu } from "./menu";
-import { pressTag } from "./press-name";
+import {
+  BoxPress,
+  type PaperAction,
+  type PaperBox,
+  PressedPaper,
+} from "./paper";
 import { Symbol, type SymbolName } from "./symbol";
 
-/** A row of a note's menu, told the note: what it opens is beside it. */
-export type NoteAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
-  onSelect: (note: View | null) => void;
-};
-
-export type NoteBox = {
-  done: boolean;
-  label: string;
-  track: string;
-  onPress: () => void;
-};
-
-/**
- * A note under a finger. Its box is a press of its own over the drawing,
- * beside the note's and not inside it, so a screen reader finds both.
- */
+/** A note under a finger. */
 export function PressedNote({
-  track,
   title,
   line,
   late = false,
@@ -33,9 +20,7 @@ export function PressedNote({
   lead,
   box = null,
   lay,
-  menu,
-  onPressIn,
-  onOpen,
+  ...press
 }: {
   track: string;
   title: string;
@@ -45,99 +30,32 @@ export function PressedNote({
   symbol: SymbolName;
   /** Whose it is, drawn in the symbol's place: a face. */
   lead?: ReactNode;
-  box?: NoteBox | null;
+  box?: PaperBox | null;
   lay: NoteLay;
-  /** Its menu. */
-  menu?: readonly (NoteAction | "separator")[];
+  menu?: readonly (PaperAction | "separator")[];
   onPressIn?: () => void;
   onOpen?: () => void;
 }) {
-  const node = useRef<View>(null);
-  const label = `${title}, ${line}`;
-  const thing = useThingMenu(
-    menu?.map((action) =>
-      action === "separator"
-        ? action
-        : { ...action, onSelect: () => action.onSelect(node.current) },
-    ),
-    { label: title, box: node },
-  );
   return (
-    <View ref={node} collapsable={false} style={styles.note}>
-      <Pressable
-        {...pressTag(track)}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ disabled: !onOpen }}
-        {...thing.actions}
-        onPress={onOpen}
-        onPressIn={onPressIn}
-        onLongPress={thing.onLongPress}
-        style={({ pressed }) => [
-          styles.sheet,
-          ((pressed && onOpen) || thing.isOpen) && styles.pressed,
-        ]}
-      >
-        <Note
-          title={emojiText(title, "title")}
-          line={line}
-          late={late}
-          box={box ? (box.done ? "done" : "open") : undefined}
-          lead={
-            lead ?? <Symbol name={symbol} size="large" tint={paper.stampRust} />
-          }
-          {...lay}
-        />
-      </Pressable>
-      {box ? (
-        <Pressable
-          {...pressTag(box.track)}
-          accessibilityRole="checkbox"
-          accessibilityLabel={box.label}
-          accessibilityState={{ checked: box.done }}
-          onPress={box.onPress}
-          style={[styles.box, lay.size === "strip" && styles.boxStrip]}
-        />
-      ) : null}
-      {thing.node}
-    </View>
+    <PressedPaper
+      {...press}
+      title={title}
+      label={`${title}, ${line}`}
+      over={box ? <BoxPress box={box} corner={lay.size === "square"} /> : null}
+      style={styles.note}
+    >
+      <Note
+        title={emojiText(title, "title")}
+        line={line}
+        late={late}
+        box={box ? (box.done ? "done" : "open") : undefined}
+        lead={
+          lead ?? <Symbol name={symbol} size="large" tint={paper.stampRust} />
+        }
+        {...lay}
+      />
+    </PressedPaper>
   );
 }
 
-/** Notes laid out: one alone is a strip, and more are squares in twos. */
-export function NoteGrid({ children }: { children: readonly ReactNode[] }) {
-  const rows: ReactNode[][] = [];
-  for (let at = 0; at < children.length; at += 2)
-    rows.push(children.slice(at, at + 2) as ReactNode[]);
-  return (
-    <View style={styles.grid}>
-      {rows.map((row, at) => (
-        <View key={at} style={styles.pair}>
-          {row}
-          {row.length === 1 && children.length > 1 ? (
-            <View style={styles.note} />
-          ) : null}
-        </View>
-      ))}
-    </View>
-  );
-}
-
-/** From the note's edges to past its box, a thumb wide. */
-const BOX_REACH = size.touch + space[2];
-
-const styles = StyleSheet.create({
-  grid: { gap: space[4], paddingHorizontal: size.screenInset },
-  pair: { flexDirection: "row", alignItems: "stretch", gap: space[3.5] },
-  note: { flex: 1 },
-  sheet: { flexGrow: 1 },
-  pressed: { opacity: opacity.pressed },
-  box: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    width: BOX_REACH,
-    height: BOX_REACH,
-  },
-  boxStrip: { height: "auto", bottom: 0 },
-});
+const styles = StyleSheet.create({ note: { flex: 1 } });

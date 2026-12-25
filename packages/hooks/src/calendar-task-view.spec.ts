@@ -369,14 +369,11 @@ describe("Calendar's Tasks view (#7004)", () => {
         now: NOW,
       });
 
-    it("leads an officer's view on every scope, above Waiting on you, one row per minutes, newest meeting first", () => {
+    it("ends an officer's view on every scope, Waiting on you leading it, one row per minutes, newest meeting first", () => {
       for (const scope of ["mine", "given", "chapter"] as const) {
         const sections = officer(scope);
-        expect(sections.slice(0, 2).map((s) => s.key)).toEqual([
-          "suggested",
-          "waiting",
-        ]);
-        const [first] = sections;
+        expect(sections.map((s) => s.key)).toEqual(["waiting", "suggested"]);
+        const first = sections.at(-1);
         expect(first?.title).toBe("Suggested");
         expect(first?.count).toBe("3");
         expect(first?.rows).toEqual([

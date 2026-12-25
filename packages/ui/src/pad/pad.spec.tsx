@@ -53,6 +53,13 @@ describe("a pad", () => {
     expect(seen("one to do", "title").textDecorationLine).toBeUndefined();
   });
 
+  it("darkens the line that is open, and its words with it", () => {
+    expect(seen("one that is open", "row").backgroundColor).toBe(
+      paper.yellowFold,
+    );
+    expect(seen("one that is open", "when").color).toBe(paper.ink);
+  });
+
   it("says what is late in rust", () => {
     expect(seen("one that is late", "when").color).toBe(paper.stampRust);
   });

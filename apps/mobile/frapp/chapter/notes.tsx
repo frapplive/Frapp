@@ -26,7 +26,8 @@ import {
 } from "../shell/places";
 import { useHomeReads } from "../shell/use-home-reads";
 import { type Box, openBeside } from "../ui/beside";
-import { type NoteAction, PressedNote } from "../ui/notes";
+import { PressedNote } from "../ui/notes";
+import type { PaperAction } from "../ui/paper";
 import type { SymbolName } from "../ui/symbol";
 import { tellNoticeAs } from "../ui/toast";
 import { WhenMenu, type WhenStep } from "../ui/when-menu";
@@ -109,7 +110,10 @@ export function useNotes(onOpenPath: (path: string) => void) {
     step: Exclude<WhenStep, null>;
   } | null>(null);
 
-  const menuOf = (row: NeedsYouRow, due: boolean): NoteAction[] | undefined => {
+  const menuOf = (
+    row: NeedsYouRow,
+    due: boolean,
+  ): PaperAction[] | undefined => {
     if (!("messageId" in row)) return undefined;
     const path = pathOf(row);
     const open = () => {

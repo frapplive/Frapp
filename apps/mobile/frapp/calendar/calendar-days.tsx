@@ -36,7 +36,8 @@ import { useOwnInset } from "../ui/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useThingMenu } from "../ui/menu";
-import { NoteGrid, type NoteBox, PressedNote } from "../ui/notes";
+import { PressedNote } from "../ui/notes";
+import { type PaperBox, PaperGrid } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { tellNoticeAs } from "../ui/toast";
@@ -97,7 +98,7 @@ function TaskNote({
   lay,
 }: {
   row: TaskRow;
-  box: NoteBox | null;
+  box: PaperBox | null;
   lay: NoteLay;
 }) {
   const router = useRouter();
@@ -151,7 +152,7 @@ function WaitingOnYou({
           ) : undefined
         }
       />
-      <NoteGrid>
+      <PaperGrid>
         {first.map((row, at) => (
           <PressedNote
             key={row.taskId}
@@ -172,7 +173,7 @@ function WaitingOnYou({
             onOpen={() => router.push(asRoute(taskPath(row.taskId)))}
           />
         ))}
-      </NoteGrid>
+      </PaperGrid>
     </View>
   );
 }
@@ -195,14 +196,14 @@ function Day({
 }) {
   // A plan's hold leaves nothing to tick, as on the Tasks page.
   const held = usePaidWriteHold().hold !== null;
-  const box = (row: TaskRow): NoteBox | null => {
+  const box = (row: TaskRow): PaperBox | null => {
     const own = held ? null : boxOf(entry, row);
     return own;
   };
   return (
     <DaySection heading={entry.heading} date={entry.date}>
       {overdue ? (
-        <NoteGrid>
+        <PaperGrid>
           {[
             <PressedNote
               key="overdue"
@@ -215,13 +216,13 @@ function Day({
               onOpen={onTasks}
             />,
           ]}
-        </NoteGrid>
+        </PaperGrid>
       ) : null}
       {dayRuns(entry.rows).map((run) => {
         const tasks = run.filter((row) => row.kind === "task");
         if (tasks.length > 0) {
           return (
-            <NoteGrid key={tasks[0]!.key}>
+            <PaperGrid key={tasks[0]!.key}>
               {tasks.map((row, at) => (
                 <TaskNote
                   key={row.key}
@@ -230,7 +231,7 @@ function Day({
                   lay={layOf(at, tasks.length)}
                 />
               ))}
-            </NoteGrid>
+            </PaperGrid>
           );
         }
         return run.map((row) =>

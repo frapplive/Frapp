@@ -778,7 +778,7 @@ describe("Tasks (#7004)", () => {
     await openTasks();
     expect(headings()).toEqual(["Overdue", "This week", "Up for grabs"]);
     expect(
-      screen.getByRole("link", { name: "Return the cash box" }),
+      screen.getByRole("link", { name: /^Return the cash box/ }),
     ).toHaveAttribute("href", "/events?task=t-late");
     expect(screen.queryByText("Someone else's")).toBeNull();
   });
@@ -790,14 +790,14 @@ describe("Tasks (#7004)", () => {
     ];
     await openTasks();
     await userEvent.click(
-      screen.getByRole("button", { name: "Mark done: Wipe the counters" }),
+      screen.getByRole("checkbox", { name: "Mark done: Wipe the counters" }),
     );
     expect(state.markDone).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t-plain" }),
       { photoPaths: [] },
     );
     expect(
-      screen.queryByRole("button", { name: "Mark done: Wash the rags" }),
+      screen.queryByRole("checkbox", { name: "Mark done: Wash the rags" }),
     ).toBeNull();
   });
 
@@ -805,15 +805,12 @@ describe("Tasks (#7004)", () => {
     state.tasks = [taskRead("t-plain", "Wipe the counters")];
     state.toasts = [];
     await openTasks();
-    const tick = screen.getByRole("button", {
-      name: "Mark done: Wipe the counters",
-    });
-    await userEvent.hover(tick);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Mark done");
-    await userEvent.click(tick);
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Mark done: Wipe the counters" }),
+    );
     // The read still says open here; the held row is drawn done over it.
     expect(
-      await screen.findByRole("button", {
+      await screen.findByRole("checkbox", {
         name: "Mark not done: Wipe the counters",
       }),
     ).toBeInTheDocument();
@@ -836,9 +833,7 @@ describe("Tasks (#7004)", () => {
   it("opens a member's own task's menu on a right click (#8003)", async () => {
     state.tasks = [taskRead("t-plain", "Wipe the counters")];
     await openTasks();
-    // The row itself takes the right click: nothing between it and its
-    // list, so the list's lines between rows stay (review, #8003).
-    const link = screen.getByRole("link", { name: "Wipe the counters" });
+    const link = screen.getByRole("link", { name: /^Wipe the counters/ });
     expect(link.closest('[role="listitem"]')?.parentElement).toHaveAttribute(
       "role",
       "list",
@@ -855,7 +850,7 @@ describe("Tasks (#7004)", () => {
     );
     // The row's own tick: it stays, ticked, and the toast offers Undo.
     expect(
-      await screen.findByRole("button", {
+      await screen.findByRole("checkbox", {
         name: "Mark not done: Wipe the counters",
       }),
     ).toBeInTheDocument();
@@ -977,7 +972,9 @@ describe("Tasks (#7004)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
-    await userEvent.click(screen.getByRole("button", { name: "Claim" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Claim: Set up chairs" }),
+    );
     expect(state.claim).toHaveBeenCalledWith("o-1");
     expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
   });
@@ -1032,7 +1029,7 @@ describe("Tasks (#7004)", () => {
     await openTasks();
     await pickWhose(TASK_VIEW_WORDS.given);
     expect(headings()).toEqual(["Waiting on you", "Open"]);
-    const waiting = screen.getByRole("link", { name: "Wash the rags" });
+    const waiting = screen.getByRole("link", { name: /^Wash the rags/ });
     expect(waiting).toHaveAttribute("href", "/events?task=t-done");
     expect(screen.getAllByRole("link", { name: "Housing form" })).toHaveLength(
       1,
@@ -1040,7 +1037,7 @@ describe("Tasks (#7004)", () => {
     expect(screen.getByText(/3 people/)).toBeTruthy();
   });
 
-  it("leads an officer's Tasks with the minutes whose suggested tasks wait (#7460)", async () => {
+  it("lists the minutes whose suggested tasks wait after an officer's own (#7460)", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.suggestions = [
       {
@@ -1075,7 +1072,7 @@ describe("Tasks (#7004)", () => {
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
     await openTasks();
-    expect(headings()[0]).toBe("Suggested");
+    expect(headings()).toEqual(["This week", "Suggested"]);
     expect(
       screen.getByRole("link", { name: "Chapter meeting" }),
     ).toHaveAttribute("href", "/events?event=e-1");
@@ -1203,9 +1200,7 @@ describe("Tasks (#7004)", () => {
     );
     // The section opens whole, so the held row is drawn.
     expect(screen.getAllByRole("listitem")).toHaveLength(12);
-    const held = screen
-      .getAllByRole("listitem")
-      .filter((row) => row.getAttribute("aria-current") === "true");
+    const held = screen.getAllByRole("link", { current: true });
     expect(held.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Posting 10"),
     ]);
@@ -1232,9 +1227,7 @@ describe("Tasks (#7004)", () => {
     expect(state.scrolled).toEqual([]);
     state.open = [...state.open, posting("o-new", "Fresh posting")];
     view.rerender(<TasksPage />);
-    const held = screen
-      .getAllByRole("listitem")
-      .filter((row) => row.getAttribute("aria-current") === "true");
+    const held = screen.getAllByRole("link", { current: true });
     expect(held.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Fresh posting"),
     ]);
@@ -1246,11 +1239,7 @@ describe("Tasks (#7004)", () => {
     state.params = new URLSearchParams({ posting: "o-gone" });
     draw(<TasksPage />);
     expect(screen.getByText("Set up chairs")).toBeTruthy();
-    expect(
-      screen
-        .getAllByRole("listitem")
-        .some((row) => row.getAttribute("aria-current") === "true"),
-    ).toBe(false);
+    expect(screen.queryByRole("link", { current: true })).toBeNull();
     expect(state.scrolled).toEqual([]);
   });
 

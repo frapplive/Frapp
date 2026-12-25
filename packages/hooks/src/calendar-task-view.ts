@@ -37,7 +37,6 @@ import {
   TASK_DUE_BUCKET_LABELS,
   type TaskDueBucket,
 } from "./task-views";
-import { personLine } from "./use-task-page";
 import {
   isWaitingTask,
   useAiSuggestions,
@@ -60,15 +59,16 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (`apps/web/frapp/calendar/tasks-view.tsx`) and the phone
  * (`apps/mobile/frapp/calendar/tasks-view.tsx`).
  *
- * The order: for an officer, Suggested first (minutes whose suggested tasks
- * wait for a decision, #7460), then This time last year (last year's events
- * and tasks, for whoever may decide them, #7811), then Waiting on you
- * (completions to confirm or send back, and asks for more time), then the
- * sections, then Up for grabs last. The page's word says whose: Yours, Given
- * by you (an officer's), and Everyone's. `GET /v1/tasks` gives everyone's
- * tasks only to a `tasks:manage` holder, so for a member the last is Up for
- * grabs alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new
- * endpoint), after This time last year's events for one who may edit events.
+ * The order: for an officer, Waiting on you first (completions to confirm or
+ * send back, and asks for more time), then the sections, then Up for grabs,
+ * then what nobody has asked for yet: Suggested (minutes whose suggested tasks
+ * wait for a decision, #7460) and This time last year (last year's events and
+ * tasks, for whoever may decide them, #7811). The page's word says whose:
+ * Yours, Given by you (an officer's), and Everyone's. `GET /v1/tasks` gives
+ * everyone's tasks only to a `tasks:manage` holder, so for a member the last
+ * is Up for grabs alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no
+ * new endpoint), before This time last year's events for one who may edit
+ * events. How each section is drawn is `taskBlocks` (`use-tasks-view.ts`).
  *
  * Yours ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
@@ -105,8 +105,8 @@ export const TASK_VIEW_WORDS = {
   /** One's own tasks done in the last week (`DONE_LIST_DAYS`), signed off. */
   doneRecently: "Done",
   upForGrabs: TASK_AUDIENCE_COPY.upForGrabs,
-  nobodyClaimed: "Unclaimed",
   claim: "Claim",
+  claimIt: (title: string) => `Claim: ${title}`,
   claimed: "It's yours",
   claimLost: "Someone claimed it first.",
   showAll: (count: number) => `Show all ${count}`,
@@ -594,7 +594,7 @@ function upForGrabsSection(
     {
       key: "up-for-grabs",
       title: TASK_VIEW_WORDS.upForGrabs,
-      count: `${postings.length} · ${TASK_VIEW_WORDS.nobodyClaimed}`,
+      count: String(postings.length),
       rows: postings.map((posting) => ({
         kind: "open",
         key: `open:${posting.id}`,
@@ -659,7 +659,7 @@ function suggestedSection(
 }
 
 /**
- * This time last year (#7811; Paul's pick, 2026-12-16): under Suggested,
+ * This time last year (#7811; Paul's pick, 2026-12-16), last on the page:
  * last year's events and tasks the chapter hasn't got this year, each
  * decided in place.
  */
@@ -711,11 +711,19 @@ function waitingOnYou({
 const asksForTime = (row: TaskRowModel) =>
   row.extension?.status === "pending" && !row.isDone;
 
+/** Whose it is and what they did, as a note says it: "Aaron finished it". */
+function waitingLine(row: TaskRowModel, name: string | null): string {
+  const words = asksForTime(row)
+    ? TASK_VIEW_WORDS.asksForTime
+    : TASK_VIEW_WORDS.finishedIt;
+  return words(name && firstNameOf(name));
+}
+
 /** One thing waiting on a task manager, as a note says it. */
 export type WaitingOnYou = {
   taskId: string;
   title: string;
-  /** Whose it is and what they did: "Aaron finished it". */
+  /** `waitingLine`. */
   line: string;
   /** Whose it is, for their face. */
   from: string | null;
@@ -736,11 +744,8 @@ export function useWaitingOnYou(taskRows: unknown): WaitingOnYou[] {
         canManage,
       }).map((row) => {
         const from = row.assigneeId;
-        const name = from && firstNameOf(nameFor(from));
-        const words = asksForTime(row)
-          ? TASK_VIEW_WORDS.asksForTime
-          : TASK_VIEW_WORDS.finishedIt;
-        return { taskId: row.id, title: row.title, line: words(name), from };
+        const line = waitingLine(row, (from && nameFor(from)) ?? null);
+        return { taskId: row.id, title: row.title, line, from };
       }),
     [taskRows, viewerId, canManage, nameFor],
   );
@@ -774,29 +779,26 @@ export function calendarTaskView(input: {
   // Last year's suggestions are read for whoever may decide one (an
   // event's takes Edit events, a task's Manage tasks, #4549), and the
   // server lists only those this viewer may, so they show as listed.
-  const lastYear = lastYearSection(input.suggestions ?? []);
+  const last = lastYearSection(input.suggestions ?? []);
 
   // A member with Everyone's: Up for grabs alone (Paul, #7004).
   if (scope === "chapter" && !canManage) {
     return [
-      ...lastYear,
       ...upForGrabsSection(
         open.filter((posting) => posting.viewer_can_claim === true),
         now,
         words,
       ),
+      ...last,
     ];
+  }
+  if (canManage && input.meetings !== null) {
+    last.unshift(
+      ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
+    );
   }
 
   const sections: TaskViewSection[] = [];
-  if (canManage) {
-    if (input.meetings !== null) {
-      sections.push(
-        ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
-      );
-    }
-  }
-  sections.push(...lastYear);
   if (canManage) {
     const waiting = waitingOnYou(input);
     if (waiting.length > 0) {
@@ -809,7 +811,10 @@ export function calendarTaskView(input: {
           key: `waiting:${row.id}`,
           taskId: row.id,
           title: row.title,
-          meta: personLine(row, now),
+          meta: waitingLine(
+            row,
+            row.assigneeId && input.nameOf(row.assigneeId),
+          ),
           overdue: false,
           face: row.assigneeId,
           tick: null,
@@ -859,7 +864,7 @@ export function calendarTaskView(input: {
         words,
       ),
     );
-    return sections;
+    return [...sections, ...last];
   }
 
   if (scope === "given") {
@@ -894,7 +899,7 @@ export function calendarTaskView(input: {
         words,
       ),
     );
-    return sections;
+    return [...sections, ...last];
   }
 
   sections.push(
@@ -905,8 +910,7 @@ export function calendarTaskView(input: {
       { nudgeOverdue: true },
     ),
   );
-  sections.push(...upForGrabsSection(open, now, words));
-  return sections;
+  return [...sections, ...upForGrabsSection(open, now, words), ...last];
 }
 
 /** A scope named in an address (`?whose=`), else Yours. */
@@ -1020,8 +1024,8 @@ export function useCalendarTaskView(asked: TaskViewScope) {
     scopes,
     /** The one shown: the one asked for, or yours when it isn't offered. */
     scope,
-    // An officer's view also waits for Suggested, which leads it, so the
-    // rows under it don't move as it arrives.
+    // An officer's view also waits for Suggested, which stands beside the rest
+    // on a wide page, so nothing makes room for it as it arrives.
     loading:
       (tasksQuery.data === undefined && !tasksQuery.isError) ||
       (readsSuggestions && suggestionsQuery.isLoading) ||
