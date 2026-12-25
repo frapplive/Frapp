@@ -56,8 +56,9 @@ CROSS JOIN UNNEST(JSON_QUERY_ARRAY(facts, '$.kinds')) AS done
 WHERE week >= DATE_TRUNC(since, WEEK(MONDAY)) AND members >= 3;
 
 -- The Mondays of the weeks when most schools are in class. The gap in November is Thanksgiving's.
+-- Spring break isn't here, because each school has its own.
 CREATE OR REPLACE TEMP TABLE school_weeks AS
 SELECT week
 FROM UNNEST(GENERATE_DATE_ARRAY(DATE_TRUNC(DATE_SUB(CURRENT_DATE(), INTERVAL 30 WEEK), WEEK(MONDAY)), CURRENT_DATE(), INTERVAL 1 WEEK)) AS week,
   UNNEST([FORMAT_DATE('%m%d', week)]) AS day
-WHERE day BETWEEN '0108' AND '0503' OR day BETWEEN '0820' AND '1117' OR day BETWEEN '1125' AND '1214';
+WHERE day BETWEEN '0108' AND '0503' OR day BETWEEN '0820' AND '1118' OR day BETWEEN '1126' AND '1214';

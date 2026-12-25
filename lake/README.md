@@ -18,7 +18,7 @@ What happened in Frapp's API and apps, as rows in BigQuery that never say who: a
 - **An answer from the nightly count**, the `state` rows, reads `whole_night`, which `nights.sql` makes, and never `lake.events`, where part of a night can be missing.
 - **An answer about what people tried or what went wrong** reads what `tries.sql` makes and never `lake.events`, so that no two answers count differently.
 - **What counts as going wrong** is one rule in `tries.sql`, with a made-up story in `check/tries.sql` that it catches and one that it only just doesn't.
-- **Removing an answer**: delete its file, and an owner drops its table by hand. Until then the old numbers stay.
+- **Removing an answer**: delete its file, and drop its table at the end of `tables.sql`. Take that line out again once it has run.
 - **A kind of row** goes in the list in `load.sql`. Until then its rows are counted as `skipped`.
 - **A column** goes in `tables.sql`, `load.sql` and `made_up` in `check/load.sql`. One that leads to a person also goes in `LEADS_TO_A_PERSON` in `lake-deploy.mjs`. In `tables.sql` it is an `ALTER TABLE lake.events ADD COLUMN IF NOT EXISTS` below the `CREATE`, which never changes: a table that is there keeps the shape it was made with, and `check/` starts without one, so it can't notice.
 - **A table with a person in it** needs its own `DELETE` in `forget.sql`, and its name in the last `ASSERT` of `check/forget.sql`.

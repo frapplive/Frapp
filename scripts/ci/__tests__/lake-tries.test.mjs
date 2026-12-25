@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { isPreviewBlockedWrite } from "../../../packages/hooks/src/role-preview.ts";
@@ -51,12 +51,21 @@ test("what tries.sql knows by its name in the API's code still has that name", (
   for (const [name, file, said] of [
     ["'SupabaseAuthGuard.'", "interface/guards/supabase-auth.guard.ts", "class SupabaseAuthGuard "],
     ["'CustomThrottlerGuard.'", "interface/guards/custom-throttler.guard.ts", "class CustomThrottlerGuard "],
-    ["'ai-run-'", "application/workers/ai-run-worker.service.ts", "`ai-run-$"],
     ["'ai-run-execute'", "application/workers/ai-run-worker.service.ts", "site: 'ai-run-execute'"],
   ]) {
     assert.ok(sql.includes(name), `tries.sql has no ${name}`);
     assert.ok(read(`apps/api/src/${file}`).includes(said), `${file} has no ${said}`);
   }
+});
+
+test("the AI runs are the kinds that somebody asks for, and none that a timer starts", () => {
+  const services = "apps/api/src/application/services";
+  const kinds = readdirSync(new URL(`../../../${services}`, import.meta.url), { recursive: true })
+    .filter((file) => /(?<!\.spec)\.ts$/.test(file))
+    .map((file) => read(`${services}/${file}`))
+    .flatMap((code) => [...code.matchAll(/_RUN_KIND = '(\w+)'/g)].map(([, kind]) => [`ai-run-${kind.replaceAll("_", "-")}`, !code.includes("requestedBy: null")]));
+  assert.ok(kinds.some(([, asked]) => !asked));
+  assert.deepEqual(listAfter("OR name IN (").sort(), kinds.filter(([, asked]) => asked).map(([name]) => name).sort());
 });
 
 test("every write that gets 90 seconds is never called slow", () => {

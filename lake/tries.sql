@@ -17,7 +17,7 @@ DECLARE by_themselves ARRAY<STRING> DEFAULT [
   'POST /v1/ai/chat-hints', 'POST /v1/ai/away-summary', 'POST /v1/ai/ask/{ask_id}/signals',
   -- And the reads they send as a POST.
   'POST /v1/frapp-links/resolve', 'POST /v1/channels/{id}/messages/avatars', 'POST /v1/invites/preview', 'POST /v1/invites/details',
-  'POST /v1/council-reviews/open', 'POST /v1/council-check-ins/mine', 'POST /v1/calendar-feed', 'POST /v1/google-drive-links/filing'
+  'POST /v1/council-reviews/open', 'POST /v1/calendar-feed', 'POST /v1/google-drive-links/filing'
 ];
 
 -- One call leaves the API's row, the app's, and the app's `waiting` one before it, all with its
@@ -42,8 +42,8 @@ WITH recent AS (
     MAX(IF(kind = 'request', NULL, happened_at)) OVER (PARTITION BY person, app) AS last_heard_at
   FROM lake.events
   WHERE arrived_on >= first_day
-    -- Any other row without an app is a webhook's, a script's or a job's of our own. An AI run is one somebody asked for.
-    AND (app IS NOT NULL OR happened_at = TIMESTAMP_TRUNC(happened_at, DAY) OR kind = 'job' AND STARTS_WITH(name, 'ai-run-'))
+    -- Any other row without an app is a webhook's, a script's or a job's of our own. These AI runs are the ones somebody asks for.
+    AND (app IS NOT NULL OR happened_at = TIMESTAMP_TRUNC(happened_at, DAY) OR name IN ('ai-run-minutes-draft', 'ai-run-meeting-transcription'))
     AND name NOT IN UNNEST(by_themselves)
 ),
 told AS (
@@ -71,7 +71,7 @@ told AS (
       -- An answer's code is a status or has a dot in it. An error's name is neither.
       WHEN kind = 'act' AND (outcome = 'timed_out' OR outcome = 'failed' AND NOT REGEXP_CONTAINS(IFNULL(code, ''), r'^\d{3}$|\.')) THEN IF(out_of_reach, NULL, 'no-answer')
       WHEN kind = 'act' AND (code = 'client.role_preview' OR request_id IS NULL AND outcome != 'ok') THEN NULL
-      WHEN name = 'upload-failed' THEN CASE JSON_VALUE(facts, '$.kind')
+      WHEN name = 'upload-failed' AND outcome = 'failed' THEN CASE JSON_VALUE(facts, '$.kind')
         WHEN 'network' THEN IF(out_of_reach, NULL, 'no-answer')
         -- To the app any answer but yes is a refusal, our server's own failure too.
         WHEN 'refused' THEN IF(STARTS_WITH(JSON_VALUE(facts, '$.status'), '5'), 'failed', 'refused')
@@ -200,7 +200,10 @@ judged AS (
       LIMIT 1
     ) AS during,
     -- Somebody's next try at the same thing, in the same visit. `target` tells one message or one event from another.
-    visit IS NOT NULL AND MAX(IF(how = 'ok', happened_at, NULL)) OVER (PARTITION BY visit, name, IFNULL(target, 0)) >= happened_at AS worked_later,
+    -- Nothing does for files. One that was already on its way, or left at once, is another of those picked together.
+    visit IS NOT NULL AND MAX(
+      IF(how = 'ok', TIMESTAMP_SUB(happened_at, INTERVAL IF(what = 'upload', IFNULL(took, 0) + 1000, 0) MILLISECOND), NULL)
+    ) OVER (PARTITION BY visit, name, IFNULL(target, 0)) >= happened_at AS worked_later,
     -- A screen that a save opens is timed from the press on Save, whatever kept the save.
     visit IS NOT NULL AND IFNULL(
       MAX(IF(what = 'write' AND took > 5000, ended_at, NULL)) OVER (PARTITION BY visit ORDER BY IF(what = 'write', ended_at, happened_at)) >= TIMESTAMP_SUB(happened_at, INTERVAL 5 SECOND), FALSE
@@ -267,7 +270,9 @@ WHERE arrived_on >= first_day
   -- The app's rows have a place in the visit, and the API's have none.
   AND seq IS NOT NULL
   -- Nor does anybody do what an app reads for a screen.
-  AND name NOT IN UNNEST(by_themselves) AND NOT STARTS_WITH(name, 'GET ');
+  AND name NOT IN UNNEST(by_themselves) AND NOT STARTS_WITH(name, 'GET ')
+  -- Its `upload-failed` row says so too.
+  AND NOT (name = 'upload' AND outcome = 'failed');
 
 -- `PATCH /v1/tasks/{id}/status` is "Tasks: status (change)". Made from the name, so that a new one has words by itself.
 CREATE OR REPLACE TEMP TABLE words AS

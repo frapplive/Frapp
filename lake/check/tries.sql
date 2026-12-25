@@ -99,10 +99,11 @@ WITH line AS (
     (1, '11:40:00', 'p1', 'POST /v1/answered-twice', 'failed', NULL, '503', '{"request":"twice"}'),
     (1, '11:40:01', 'p1', 'POST /v1/answered-twice', 'ok', 'ok', NULL, '{"request":"twice"}'),
     (1, '12:00:00', 'p1', 'GET /v1/one-page', 'failed', 'failed', '503', NULL),
-    -- What an AI run was asked for and never made. The first will be tried again, and nobody asked for the last.
+    -- What an AI run was asked for and never made. The first will be tried again, and nobody asked for the last two.
     (1, '12:10:00', NULL, 'ai-run-minutes-draft', NULL, 'failed', 'ai-run-execute', '{"kind":"job","app":"","platform":"","version":""}'),
     (1, '12:10:09', NULL, 'ai-run-minutes-draft', NULL, 'ok', 'ai-run-handler-threw', '{"kind":"job","app":"","platform":"","version":""}'),
     (1, '12:10:20', NULL, 'ai-run-minutes-draft', NULL, 'failed', 'ai-run-failed', '{"kind":"job","app":"","platform":"","version":""}'),
+    (1, '12:10:25', NULL, 'ai-run-corpus-index', NULL, 'failed', 'ai-run-failed', '{"kind":"job","app":"","platform":"","version":""}'),
     (1, '12:10:30', NULL, 'a-sweep', NULL, 'failed', 'a-sweep-read', '{"kind":"job","app":"","platform":"","version":""}'),
     -- Seven days are today and the six before it.
     (6, '00:01:00', 'p1', 'POST /v1/window', 'refused', 'refused', '400', NULL),
@@ -121,7 +122,11 @@ WITH line AS (
     (1, '12:40:00', 'p3', 'upload-failed', NULL, 'failed', 'TypeError', '{"kind":"shown","facts":{"kind":"error","offline":true}}'), -- by the app's own doing
     (1, '12:50:00', 'p4', 'upload', NULL, 'ok', NULL, '{"kind":"shown","ms":60000}'),
     (1, '13:00:00', 'p5', 'upload-failed', NULL, 'failed', NULL, '{"kind":"shown","facts":{"kind":"network"}}'),
-    (1, '13:00:09', 'p5', 'upload', NULL, 'ok', NULL, '{"kind":"shown"}'),
+    (1, '13:00:09', 'p5', 'upload', NULL, 'ok', NULL, '{"kind":"shown","ms":3000}'),
+    -- One of three picked together. Another was on its way, and the third left as this one failed.
+    (1, '13:05:00', 'p6', 'upload-failed', NULL, 'failed', '500', '{"kind":"shown","facts":{"kind":"refused","status":500}}'),
+    (1, '13:05:05', 'p6', 'upload', NULL, 'ok', NULL, '{"kind":"shown","ms":8000}'),
+    (1, '13:05:12', 'p6', 'upload', NULL, 'ok', NULL, '{"kind":"shown","ms":11900}'),
     (1, '13:00:20', 'p1', 'upload-failed', NULL, 'failed', 'TypeError', '{"kind":"shown","facts":{"kind":"network","away":true}}'),
     (1, '13:00:30', 'p1', 'upload-failed', NULL, 'failed', 'TypeError', '{"kind":"shown","facts":{"kind":"network","offline":true}}'),
 
@@ -334,7 +339,10 @@ FROM (
     (1, 'request', 'GET /v1/quiet/page', 'failed', '503'),
     -- One that heard nothing, and another that was still going a day later.
     (2, 'act', 'POST /v1/quiet/d', 'timed_out', NULL),
-    (1, 'act', 'POST /v1/quiet/d', 'waiting', NULL)
+    (1, 'act', 'POST /v1/quiet/d', 'waiting', NULL),
+    -- Two files, and the second had no connection.
+    (1, 'shown', 'upload-failed', 'failed', NULL),
+    (1, 'shown', 'upload-failed', 'abandoned', NULL)
   ]) WITH OFFSET AS n
 );
 
@@ -376,7 +384,7 @@ ASSERT ARRAY_TO_STRING(ARRAY(
   'failed|POST /v1/worked-before|ThingService.save|mobile 1',
   'failed|PUT /v1/bug/c|ThingService.read|mobile 1',
   'failed|ai-run-minutes-draft|ai-run-failed| 1',
-  'failed|upload|500|mobile 1',
+  'failed|upload|500|mobile 2',
   'failed|upload|TypeError|mobile 3',
   'failed|upload|too-late|mobile 1',
   'no-answer|POST /v1/after-it||mobile 1',
@@ -437,6 +445,7 @@ ASSERT ARRAY_TO_STRING(ARRAY(
   'quiet|POST /v1/quiet/b|| 1',
   'quiet|POST /v1/quiet/c|| 1',
   'quiet|POST /v1/quiet/d|| 1',
+  'quiet|upload|| 1',
   'wrong-screen|notification:events|chat|mobile 1',
   'wrong-screen|notification:unknown|chat|mobile 1'
 ], '\n') AS 'answers.causes has each wrong screen and each check that failed, and of a quiet feature only that it went wrong';
@@ -460,10 +469,13 @@ ASSERT (
 
 -- And of what somebody did before it.
 ASSERT ARRAY_TO_STRING(ARRAY(
-  SELECT steps FROM lake_check.answers_causes WHERE REGEXP_CONTAINS(key, '/(things|window)[|]') ORDER BY key
+  SELECT steps FROM lake_check.answers_causes WHERE REGEXP_CONTAINS(key, '/(things|window)[|]|^no-answer[|]upload') ORDER BY key
 ), '\n') = ARRAY_TO_STRING([
   '0:00 Things (change), failed. 0:10 Things (change). 0:15 Names in a chat, failed. 0:30 Things (change), still waiting after 10 seconds. '
   || '0:40 Things (change), failed after 20 seconds. 0:50 Things (change), failed',
+  '0:00 Opened Too early. 0:01 Opened Calendar with the app put away. 0:11 Sheet new event. 0:21 Notification opened tasks. '
+  || '1:01 Left with it open (add), still waiting with the app put away. 1:11 Left without a connection (add), still waiting with no connection. '
+  || '1:21 Photo or file. 1:26 Photo or file, failed. 1:31 Photo or file, failed',
   '0:00 Opened The day before. 1:30 Window (add), refused'
 ], '\n') AS 'answers.causes has the two minutes before a cause, in order and in words';
 ASSERT (
@@ -506,7 +518,7 @@ ASSERT ARRAY_TO_STRING(ARRAY(
   '(night)', CAST(DATE_SUB(DATE(now, 'America/New_York'), INTERVAL 6 DAY) AS STRING)) AS 'answers.causes starts an issue about a cause';
 
 -- One of these tries is load.sql's.
-ASSERT (SELECT SUM(tries) = 120 AND COUNT(*) = 7 FROM lake_check.answers_days) AS 'answers.days counts each try once, and no quiet or signed-out one';
+ASSERT (SELECT SUM(tries) = 123 AND COUNT(*) = 7 FROM lake_check.answers_days) AS 'answers.days counts each try once, and no quiet or signed-out one';
 ASSERT (SELECT SUM(problems) FROM lake_check.answers_days) = (SELECT SUM(times) FROM lake_check.answers_causes) AS 'answers.days adds up to answers.causes';
 ASSERT ARRAY_TO_STRING(ARRAY(
   SELECT FORMAT('%s, %s: %d', page, app, times) FROM lake_check.answers_pages WHERE page IN ('Settings', 'Tasks', 'Calendar', 'Choose chapter') ORDER BY page, app

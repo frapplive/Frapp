@@ -42,9 +42,9 @@ did AS (
   WHERE ago = 0
   GROUP BY chapter
 ),
--- The middle one of its school weeks before that, once there are three.
+-- The middle one of its school weeks before that, once there are three, and the last of them if that was the week before.
 usually AS (
-  SELECT chapter, APPROX_QUANTILES(people, 2)[OFFSET(1)] AS usual
+  SELECT chapter, APPROX_QUANTILES(people, 2)[OFFSET(1)] AS usual, MAX(IF(ago = 1, people, NULL)) AS week_before
   FROM chapter_weeks
   JOIN school_weeks USING (week)
   WHERE kind = 'any' AND ago > 0 AND whole_week
@@ -53,7 +53,7 @@ usually AS (
 ),
 noted AS (
   SELECT
-    * EXCEPT (this_week),
+    * EXCEPT (this_week, week_before),
     CASE
       WHEN DATE_DIFF(today, night, DAY) > 1 THEN FORMAT_DATE('Last counted %b %e', night)
       WHEN recording_off THEN 'Recording is off'
@@ -62,8 +62,8 @@ noted AS (
       WHEN this_week NOT IN (SELECT week FROM school_weeks) THEN 'School is out'
       WHEN members < 10 AND days_since_joined >= 7 AND DATE_SUB(this_week, INTERVAL 1 WEEK) IN (SELECT week FROM school_weeks)
         THEN FORMAT('Nobody has joined in %d days', days_since_joined)
-      -- One or two days of a week are no match for whole ones.
-      WHEN active * 2 < usual AND DATE_DIFF(night, this_week, DAY) >= 3 THEN 'Less than half its usual week'
+      -- One quiet week can be a spring break. One or two days of a week are no match for whole ones.
+      WHEN GREATEST(active, week_before) * 2 < usual AND DATE_DIFF(night, this_week, DAY) >= 3 THEN 'Less than half its usual for two weeks'
       WHEN members < 3 THEN 'Too small to count'
       WHEN started_on >= this_week THEN 'Started this week'
       WHEN members < 10 THEN FORMAT('%d short of 10 members', 10 - members)

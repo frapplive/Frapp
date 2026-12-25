@@ -22,8 +22,8 @@ import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 
-/** The check takes a few minutes. The job's own limit is 15 minutes, for the check and the change together. */
-const GIVE_UP_AFTER_MS = 10 * 60_000;
+/** The check runs the hourly job many times over. The job's own limit is 25 minutes, for the check and the change together. */
+const GIVE_UP_AFTER_MS = 20 * 60_000;
 
 const read = (tree, file) => readFileSync(path.join(tree, "lake", file), "utf8");
 
@@ -101,7 +101,7 @@ export async function main({ env = process.env, fetchImpl = fetch, logger = cons
         if (unread) logger.log(`Could not read the job (${unread}); asking again.`);
         return status?.state === "DONE" ? { failed: status.errorResult?.message } : null;
       },
-      onTimeout: () => ({ failed: "BigQuery was still working after ten minutes." }),
+      onTimeout: () => ({ failed: "BigQuery was still working after twenty minutes." }),
     });
     if (failed) throw new Error(failed);
   };
