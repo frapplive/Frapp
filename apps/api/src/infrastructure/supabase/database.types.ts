@@ -1925,7 +1925,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261222165646`, the strip's rows since `20261225015502` (#8804). What
+       * `20261222165646`, the strip's rows since `20261225030919` (#8804). What
        * `read_chapter_people` answers, plus the channel, its newest `p_limit`
        * messages, the reactions, files and link images on them, the messages
        * its photo background rests on, and the newest `p_important_limit`
