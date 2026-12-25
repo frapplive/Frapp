@@ -7,7 +7,7 @@ import {
   partsOnWeb,
   styleOnPhone,
   words,
-} from "../look/parts";
+} from "../../testing/parts";
 import { ticketLook } from "./ticket.look";
 import { ticketPicks, type TicketProps } from "./ticket.model";
 import { Ticket as PhoneTicket } from "./ticket.phone";

@@ -1,0 +1,123 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  ordered: [] as { id: string; name: string; type: string }[],
+  unread: [] as {
+    channel_id: string;
+    unread_count: number;
+    mention_count: number;
+  }[],
+}));
+
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const badge = await vi.importActual<
+    typeof import("@repo/hooks/channel-badge")
+  >("@repo/hooks/channel-badge");
+  const sidebar = await vi.importActual<
+    typeof import("@repo/hooks/channel-sidebar")
+  >("@repo/hooks/channel-sidebar");
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
+  const hide = await vi.importActual<
+    typeof import("@repo/hooks/hide-conversation")
+  >("@repo/hooks/hide-conversation");
+  return {
+    ...badge,
+    ...hide,
+    ...sidebar,
+    ...names,
+    useChapterAccent: () => null,
+    useViewerUserId: () => "me",
+    useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
+    useMemberDisplayNames: () => ({
+      nameFor: () => null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
+  };
+});
+// Which conversations there are, their order and a hold's rows are Messages'
+// own (`messages-list.spec.tsx`).
+vi.mock("./messages-list", () => ({
+  useListedConversations: () => ({
+    ordered: state.ordered,
+    titleOf: (channel: { name: string }) => channel.name,
+    previewOf: (channel: { id: string }) => `Last line in ${channel.id}`,
+    query: { data: state.ordered },
+  }),
+  useConversationMenus: () => ({ entriesFor: () => [], node: null }),
+}));
+
+import { screenText } from "@/test/screen-text";
+import { FrappUi } from "../ui/provider";
+import { PeopleStrip } from "./people-strip";
+
+const person = (id: string, name: string) => ({
+  id,
+  name,
+  type: "DM",
+  member_ids: ["me", `u-${id}`],
+});
+
+describe("the people atop Chat (#9142)", () => {
+  let tree: ReactTestRenderer | undefined;
+  const onOpen = vi.fn();
+  beforeEach(() => {
+    onOpen.mockClear();
+    state.ordered = [person("a", "Ava Stone"), person("b", "Jordan Ellis")];
+    state.unread = [];
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const draw = () =>
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <PeopleStrip onOpen={onOpen} />
+        </FrappUi>,
+      );
+    });
+  const people = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityRole === "button",
+    );
+
+  it("says each by first name, in Messages' order, and opens one", () => {
+    draw();
+    expect(people().map((node) => node.props.accessibilityLabel)).toEqual([
+      "Ava Stone",
+      "Jordan Ellis",
+    ]);
+    expect(screenText(tree!)).toContain("Jordan");
+    expect(screenText(tree!)).not.toContain("Ellis");
+    act(() => people()[1]!.props.onPress());
+    expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("lets only the first with something new say it", () => {
+    state.unread = ["a", "b"].map((channel_id) => ({
+      channel_id,
+      unread_count: 1,
+      mention_count: 0,
+    }));
+    draw();
+    expect(screenText(tree!)).toContain("Last line in a");
+    expect(screenText(tree!)).not.toContain("Last line in b");
+    expect(people()[1]!.props.accessibilityLabel).toMatch(/1 unread/);
+  });
+
+  it("isn't there with nobody to show", () => {
+    state.ordered = [];
+    draw();
+    expect(screenText(tree!)).toBe("");
+  });
+});

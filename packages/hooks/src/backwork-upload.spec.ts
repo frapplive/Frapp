@@ -24,7 +24,10 @@ function draft(
 
 describe("a file not saved yet", () => {
   it("reads as the board's states", () => {
-    expect(queueRowState("queued", null)).toEqual({ meta: "Loading", symbol: "waiting" });
+    expect(queueRowState("queued", null)).toEqual({
+      meta: "Loading",
+      symbol: "waiting",
+    });
     expect(queueRowState("ready", null)).toEqual({
       meta: "Needs its details",
       symbol: "waiting",
@@ -85,7 +88,9 @@ describe("a saved draft", () => {
       word: "Copy not picked",
       mark: "Copy not picked",
     });
-    expect(draftNeedsCopy(draft({ document_variant: "Blank Copy" }, false))).toBe(false);
+    expect(
+      draftNeedsCopy(draft({ document_variant: "Blank Copy" }, false)),
+    ).toBe(false);
     // A flattened draft was redacted whatever its copy, so it isn't held.
     expect(draftNeedsCopy(draft({}))).toBe(false);
   });

@@ -131,16 +131,23 @@ describe("describeIdentityLinkError", () => {
   it("names the provider account that already belongs to someone else", () => {
     expect(
       describeIdentityLinkError({ code: "identity_already_exists" }, "Google"),
-    ).toMatch(/That Google account already signs in to a different Frapp account/);
+    ).toMatch(
+      /That Google account already signs in to a different Frapp account/,
+    );
   });
 
   it("says linking is off rather than echoing GoTrue", () => {
     expect(
       describeIdentityLinkError(
-        { code: "manual_linking_disabled", message: "Manual linking is disabled" },
+        {
+          code: "manual_linking_disabled",
+          message: "Manual linking is disabled",
+        },
         "Apple",
       ),
-    ).toBe("Linking another sign-in method isn't turned on yet. Try again later.");
+    ).toBe(
+      "Linking another sign-in method isn't turned on yet. Try again later.",
+    );
   });
 
   it("says a provider the project hasn't set up isn't available", () => {

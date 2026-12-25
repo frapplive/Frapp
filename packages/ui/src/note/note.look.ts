@@ -61,7 +61,13 @@ export const noteLook = look({
         lean: { left: { rotate: "left" }, right: { rotate: "right" } },
       },
     },
-    lead: { base: { alignItems: "center", justifyContent: "center" } },
+    lead: {
+      base: {
+        alignItems: "center",
+        justifyContent: "center",
+        color: "paper.stampRust",
+      },
+    },
     box: {
       base: { width: 7, height: 7 },
       when: { size: { small: { width: 5, height: 5 } } },

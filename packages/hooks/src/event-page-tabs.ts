@@ -40,11 +40,7 @@ export function eventPageTabs(parts: {
   minutes: readonly MinutesTab[];
 }): readonly EventPageTab[] {
   const minutes = parts.minutes.filter((tab) => tab !== "people");
-  return [
-    ...(parts.agenda ? (["agenda"] as const) : []),
-    ...minutes,
-    "people",
-  ];
+  return [...(parts.agenda ? (["agenda"] as const) : []), ...minutes, "people"];
 }
 
 /** Where the page opens: Summary when there are minutes, else the first. */

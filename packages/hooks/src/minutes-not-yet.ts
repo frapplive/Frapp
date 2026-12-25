@@ -112,16 +112,20 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     enabled: !!ownDraft,
   });
   const noneOfMine = list.isSuccess && !own;
-  const taking = useMeetingNoteTaking({ enabled: enabled && noneOfMine, eventId });
+  const taking = useMeetingNoteTaking({
+    enabled: enabled && noneOfMine,
+    eventId,
+  });
   const live = useLiveMeetingRecordings({ enabled: enabled && noneOfMine });
-  const request = useMinutesRequest({ enabled: enabled && noneOfMine, eventId });
+  const request = useMinutesRequest({
+    enabled: enabled && noneOfMine,
+    eventId,
+  });
   const asking = useRequestMinutes();
 
   if (!enabled) return { status: "hidden" };
   if (list.isPending) {
-    return canRecord
-      ? { status: "loading", own: false }
-      : { status: "hidden" };
+    return canRecord ? { status: "loading", own: false } : { status: "hidden" };
   }
   // Unknown is not "nobody wrote them": offering a start on a failed read
   // would only meet a 409.
@@ -154,20 +158,25 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     // row, rather than a loading one that never ends (#7604: it also held
     // the event page's click-to-content timer open).
     if (!ownRead.data) {
-      return ownRead.isError 
+      return ownRead.isError
         ? { status: "hidden" }
         : { status: "loading", own: true };
     }
-    const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
+    const empty = isMeetingContentEmpty(
+      readMeetingContent(ownRead.data.content),
+    );
     return empty
-      ? { status: "start", meetingId: ownDraft.id, role: "author", authorName: null }
+      ? {
+          status: "start",
+          meetingId: ownDraft.id,
+          role: "author",
+          authorName: null,
+        }
       : { status: "draft", meetingId: ownDraft.id };
   }
 
   if (taking.isPending || live.isPending) {
-    return canRecord
-      ? { status: "loading", own: false }
-      : { status: "hidden" };
+    return canRecord ? { status: "loading", own: false } : { status: "hidden" };
   }
   const notes = taking.data?.[0];
   if (notes) {
@@ -194,7 +203,12 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
     };
   }
   if (canRecord) {
-    return { status: "start", meetingId: null, role: "author", authorName: null };
+    return {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
   }
   return { status: "hidden" };
 }
@@ -328,9 +342,9 @@ export function useMinutesStartCard({
   const [problem, setProblem] = useState<string | null>(null);
   const [failed, setFailed] = useState<MinutesStartFailure | null>(null);
   const [addingTranscript, setAddingTranscript] = useState(false);
-  const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
-    null,
-  );
+  const [startPromise, setStartPromise] = useState<Promise<
+    string | null
+  > | null>(null);
   // A start that failed isn't tried again on every keystroke: only a press
   // (Draft, Own notes only, Upload a transcript, Add a note-taker)
   // tries again.
@@ -347,7 +361,10 @@ export function useMinutesStartCard({
     if (meetingId) return Promise.resolve(meetingId);
     if (startPromise) return startPromise;
     setFailed(null);
-    const run = start({ kind: "event", event: { id: eventId, name: eventName } })
+    const run = start({
+      kind: "event",
+      event: { id: eventId, name: eventName },
+    })
       .then(async (started) => {
         setStartedId(started.id);
         // What was typed before the minutes existed goes to them now.
@@ -357,7 +374,8 @@ export function useMinutesStartCard({
       .catch((error: unknown) => {
         setStartPromise(null);
         setStartFailed(true);
-        const already = error instanceof MinutesStartError && error.alreadyStarted;
+        const already =
+          error instanceof MinutesStartError && error.alreadyStarted;
         // Someone else started them: read the event's minutes again, as
         // `useStartMinutes` asks, so the slot moves on to whatever this
         // member may see of them.
@@ -375,7 +393,9 @@ export function useMinutesStartCard({
               : MINUTES_NOT_YET_COPY.startFailed,
           retry:
             !already &&
-            canTryAgain(error instanceof MinutesStartError ? error.cause : error),
+            canTryAgain(
+              error instanceof MinutesStartError ? error.cause : error,
+            ),
         });
         return null;
       });
@@ -406,43 +426,45 @@ export function useMinutesStartCard({
     !addingTranscript;
 
   async function draftFrom(typed: string): Promise<void> {
-      const text = typed.trim();
-      if (!text && !recordingReady) {
-        setProblem(MEETING_NOTES_COPY.empty);
-        return;
-      }
-      if (text.length > MEETING_NOTES_MAX_LENGTH) {
-        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length));
-        return;
-      }
-      setProblem(null);
-      setFailed(null);
-      const id = await ensureStarted({ of: "draft" });
-      if (!id) return;
-      if (!(await autosave.flush(id))) return;
-      const fresh = (await meetingRead.refetch()).data;
-      if (!fresh) {
-        setFailed({
-          of: "draft",
-          line: MEETING_NOTES_COPY.startFailed,
-          retry: true,
-        });
-        return;
-      }
-      try {
-        await requestDraft.mutateAsync({
-          id,
-          body: {
-            expected_updated_at: fresh.updated_at,
-            meeting_date: meetingLocalDay(eventStart),
-          },
-        });
-      } catch (error) {
-        setFailed({
-          of: "draft",
-          ...actionFailure(error, meetingDraftRefusal(error)),
-        });
-      }
+    const text = typed.trim();
+    if (!text && !recordingReady) {
+      setProblem(MEETING_NOTES_COPY.empty);
+      return;
+    }
+    if (text.length > MEETING_NOTES_MAX_LENGTH) {
+      setProblem(
+        MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length),
+      );
+      return;
+    }
+    setProblem(null);
+    setFailed(null);
+    const id = await ensureStarted({ of: "draft" });
+    if (!id) return;
+    if (!(await autosave.flush(id))) return;
+    const fresh = (await meetingRead.refetch()).data;
+    if (!fresh) {
+      setFailed({
+        of: "draft",
+        line: MEETING_NOTES_COPY.startFailed,
+        retry: true,
+      });
+      return;
+    }
+    try {
+      await requestDraft.mutateAsync({
+        id,
+        body: {
+          expected_updated_at: fresh.updated_at,
+          meeting_date: meetingLocalDay(eventStart),
+        },
+      });
+    } catch (error) {
+      setFailed({
+        of: "draft",
+        ...actionFailure(error, meetingDraftRefusal(error)),
+      });
+    }
   }
 
   async function addNoteTaker(userId: string): Promise<boolean> {
@@ -499,7 +521,9 @@ export function useMinutesStartCard({
       if (!canAddTranscript) return;
       const notes = notesWithTranscript(autosave.text, transcript);
       if (notes.length > MEETING_NOTES_MAX_LENGTH) {
-        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length));
+        setProblem(
+          MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length),
+        );
         return;
       }
       setProblem(null);

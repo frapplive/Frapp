@@ -51,17 +51,25 @@ describe("timed notes", () => {
 
   it("adds a line at the end, keeping what is there", () => {
     expect(withTimedNote("", "7:02 PM A")).toBe("7:02 PM A");
-    expect(withTimedNote("Roll call\n\n", "7:02 PM A")).toBe("Roll call\n7:02 PM A");
+    expect(withTimedNote("Roll call\n\n", "7:02 PM A")).toBe(
+      "Roll call\n7:02 PM A",
+    );
   });
 });
 
 describe("the recorder's gap line (#8045)", () => {
   it("says when nothing was recorded, sharing one AM or PM when it can", () => {
     expect(
-      gapNoteLine(new Date(2026, 11, 15, 16, 14), new Date(2026, 11, 15, 16, 16)),
+      gapNoteLine(
+        new Date(2026, 11, 15, 16, 14),
+        new Date(2026, 11, 15, 16, 16),
+      ),
     ).toBe("Not recorded 4:14 to 4:16 PM");
     expect(
-      gapNoteLine(new Date(2026, 11, 15, 11, 58), new Date(2026, 11, 15, 12, 1)),
+      gapNoteLine(
+        new Date(2026, 11, 15, 11, 58),
+        new Date(2026, 11, 15, 12, 1),
+      ),
     ).toBe("Not recorded 11:58 AM to 12:01 PM");
   });
 
@@ -73,4 +81,3 @@ describe("the recorder's gap line (#8045)", () => {
     expect(noteRowsOf(line)).toEqual([{ time: null, text: line }]);
   });
 });
-

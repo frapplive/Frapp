@@ -6,7 +6,7 @@ import {
   partsOnWeb,
   styleOnPhone,
   words,
-} from "../look/parts";
+} from "../../testing/parts";
 import { noteLook } from "./note.look";
 import type { NoteProps } from "./note.model";
 import { Note as PhoneNote } from "./note.phone";

@@ -10,7 +10,9 @@ function doc(content_type: string | null, storage_path = "c/documents/x/file") {
 
 const BYLAWS = doc("application/pdf");
 const PHOTO = doc("image/jpeg");
-const BUDGET = doc("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+const BUDGET = doc(
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+);
 
 describe("previewKind", () => {
   it("previews PDFs and chat's raster images, and nothing else", () => {
@@ -28,7 +30,9 @@ describe("previewKind", () => {
     expect(previewKind(doc(null, "c/documents/x/minutes.docx"))).toBe("none");
     // The declared type wins over the name, even an unrecognised one the
     // filter groups by its extension.
-    expect(previewKind(doc("text/plain", "c/documents/x/minutes.pdf"))).toBe("none");
+    expect(previewKind(doc("text/plain", "c/documents/x/minutes.pdf"))).toBe(
+      "none",
+    );
     const legacy = doc("application/x-pdf", "c/documents/x/minutes.pdf");
     expect(fileKind(legacy)).toBe("pdf");
     expect(previewKind(legacy)).toBe("none");

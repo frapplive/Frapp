@@ -89,7 +89,9 @@ export const UPLOAD_WORDS = {
         : `Upload ${count.toLocaleString("en-US")} files`,
   done: "Done",
   filedAll: (count: number) =>
-    count === 1 ? "Uploaded 1 file" : `Uploaded ${count.toLocaleString("en-US")} files`,
+    count === 1
+      ? "Uploaded 1 file"
+      : `Uploaded ${count.toLocaleString("en-US")} files`,
   filedSome: (filed: number, refused: number) =>
     `Uploaded ${filed.toLocaleString("en-US")}, ${refused.toLocaleString("en-US")} not uploaded`,
   /** Google Drive file by link (`chapter-docs.md` § Google Drive file by link). */
@@ -129,16 +131,14 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
   const add = useCallback((picked: readonly PickedUpload<F>[]) => {
     setRows((current) => [
       ...current,
-      ...picked.map(
-        (pick): UploadRow<F> => ({
-          key: `upload-${++nextKey}`,
-          name: pick.name,
-          file: pick.file,
-          state: pick.refusal ? "refused" : "waiting",
-          reason: pick.refusal ?? null,
-          retryable: false,
-        }),
-      ),
+      ...picked.map((pick): UploadRow<F> => ({
+        key: `upload-${++nextKey}`,
+        name: pick.name,
+        file: pick.file,
+        state: pick.refusal ? "refused" : "waiting",
+        reason: pick.refusal ?? null,
+        retryable: false,
+      })),
     ]);
   }, []);
 
@@ -146,7 +146,9 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
   const removed = useRef(new Set<string>());
   const remove = useCallback((key: string) => {
     removed.current.add(key);
-    setRows((current) => current.filter((row) => row.key !== key || row.state === "sending"));
+    setRows((current) =>
+      current.filter((row) => row.key !== key || row.state === "sending"),
+    );
   }, []);
 
   // One run at a time, held in a ref so a second press in the same render
@@ -196,7 +198,12 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
             row.key,
             typeof answer === "string"
               ? { state: "refused", reason: answer, retryable: true }
-              : { state: "refused", reason: answer.reason, file: answer.file, retryable: true },
+              : {
+                  state: "refused",
+                  reason: answer.reason,
+                  file: answer.file,
+                  retryable: true,
+                },
           );
         }
       }
@@ -215,7 +222,8 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
 
 /** How the queue stands, for its main button and the line once it's done. */
 export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
-  const count = (state: UploadRowState) => rows.filter((row) => row.state === state).length;
+  const count = (state: UploadRowState) =>
+    rows.filter((row) => row.state === state).length;
   const waiting = count("waiting");
   const filed = count("filed");
   const refused = count("refused");
@@ -227,7 +235,8 @@ export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
     filed,
     refused,
     /** Refused rows Try again would send. */
-    retryable: rows.filter((row) => row.state === "refused" && row.retryable).length,
+    retryable: rows.filter((row) => row.state === "refused" && row.retryable)
+      .length,
     finished,
     /** The main button's words, and why it can't be pressed yet. */
     button: finished ? UPLOAD_WORDS.done : UPLOAD_WORDS.send(waiting + sending),

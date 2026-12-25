@@ -78,13 +78,10 @@ export function useMemberPoints(
   return useQuery({
     queryKey: ["points", chapterId, "member", userId, window],
     queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET(
-        "/v1/points/members/{userId}",
-        {
-          signal,
-          params: { path: { userId }, query: { window } },
-        },
-      );
+      const { data, error } = await client.GET("/v1/points/members/{userId}", {
+        signal,
+        params: { path: { userId }, query: { window } },
+      });
       if (error) throw error;
       return data as unknown;
     },

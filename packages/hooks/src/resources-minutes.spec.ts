@@ -299,7 +299,9 @@ describe("minutesList", () => {
 
   it("finds the folder's own files by name in a search", () => {
     const result = list("Minutes", { query: "spring" });
-    expect(result.files.map((doc) => doc.title)).toEqual(["Spring minutes.pdf"]);
+    expect(result.files.map((doc) => doc.title)).toEqual([
+      "Spring minutes.pdf",
+    ]);
     expect(result.posted).toEqual([]);
     expect(result.series).toEqual([]);
   });
@@ -370,9 +372,10 @@ describe("where minutes open", () => {
       meetingId: "m-17",
     });
     // Not read yet: today's minutes page.
-    expect(
-      minutesRowOpening({ ...nov17, noEvent: false } as never),
-    ).toEqual({ kind: "today", meetingId: "m-17" });
+    expect(minutesRowOpening({ ...nov17, noEvent: false } as never)).toEqual({
+      kind: "today",
+      meetingId: "m-17",
+    });
     const draft = list("Minutes").notPosted.find((row) => row.kind === "draft");
     expect(minutesRowOpening(draft as never)).toEqual({
       kind: "editor",

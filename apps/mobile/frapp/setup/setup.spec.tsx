@@ -34,10 +34,9 @@ import { SETUP_CHECKLIST_WORDS as WORDS } from "@repo/validation";
 import { SetupScreen } from "@/frapp/setup/setup-screen";
 import {
   DIRECTORY_INVITE_PATH,
-  HOME_PATH,
   newEventPath,
   resourceUploadPath,
-  SHELL_PATHS,
+  TABS,
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
@@ -134,10 +133,10 @@ describe("the setup page", () => {
     expect(retry).toHaveBeenCalled();
   });
 
-  it("goes back to Chat once hidden, or for a chapter it was never for", async () => {
+  it("goes to the Chapter tab once hidden, or for a chapter it was never for", async () => {
     h.setup = setup({ offered: false, list: null });
     await draw(<SetupScreen />);
-    expect(router.dismissTo).toHaveBeenCalledWith(HOME_PATH);
+    expect(router.dismissTo).toHaveBeenCalledWith(TABS.chapter.path);
   });
 
   it("waits, going nowhere, until it knows", async () => {

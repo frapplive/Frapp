@@ -341,7 +341,7 @@ export function addressedUnreadTotal(
 }
 
 /**
- * The counts the phone's Chat and Messages tabs wear, and web's Messages row
+ * The counts the phone's Chat tab wears, and web's Messages row
  * (#8300; Paul, 2026-12-19): `pings`, the mentions the chapter's channel rows
  * count, and `conversations`, how many direct conversations address the
  * member, one each however long. A channel that is only unread adds nothing.
@@ -563,7 +563,7 @@ export function arrangeChannelSidebar<C extends SidebarChannelLike>(
  * unfolds every folded section of the list (`all`, the arrangement's input),
  * hidden ones included, so nothing stays folded out of sight. Both leave out
  * Pinned, which holds what the member chose to keep in view, and Direct
- * messages, which web lists on its own page and the phone on its Messages tab.
+ * messages, which web lists on its own page, as the phone does.
  */
 export function foldAllWrites({
   drawn,

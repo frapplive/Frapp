@@ -58,6 +58,5 @@ export const CHANNELS_HOME_WORDS = {
   /** The tick on a due reminder and the X on one to come, spoken in full. */
   doneWith: (title: string) => `Done: ${title}`,
   clearReminder: "Clear reminder",
-  clearReminderOf: (title: string) => `Clear reminder: ${title}`,
   failed: "Couldn't save that.",
 } as const;

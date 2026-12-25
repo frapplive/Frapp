@@ -1,4 +1,7 @@
-import { EMPTY_MEETING_CONTENT, MEETING_NOTES_MAX_LENGTH } from "@repo/validation";
+import {
+  EMPTY_MEETING_CONTENT,
+  MEETING_NOTES_MAX_LENGTH,
+} from "@repo/validation";
 
 /**
  * One officer's notes on one meeting's minutes (`m1`, on event `e1`), as the

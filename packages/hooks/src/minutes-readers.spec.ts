@@ -27,12 +27,16 @@ describe("minutesReadersView", () => {
     expect(view.name).toBe("Actives");
     expect(view.open).toBe(false);
     expect(view.line).toBe("38 can read: Actives, President");
-    expect(view.folderLine).toBe("Minutes / Chapter Meeting: Actives, President");
+    expect(view.folderLine).toBe(
+      "Minutes / Chapter Meeting: Actives, President",
+    );
   });
 
   it("orders rows folder, always, added, invited-off, not invited", () => {
     const view = minutesReadersView(dto());
-    expect(view.rows.map((row) => [row.entry, row.kind, row.ticked, row.tickable])).toEqual([
+    expect(
+      view.rows.map((row) => [row.entry, row.kind, row.ticked, row.tickable]),
+    ).toEqual([
       ["role:actives", "folder", true, false],
       ["tier:top", "always", true, false],
       ["role:new", "invitedOff", false, true],
@@ -48,7 +52,12 @@ describe("minutesReadersView", () => {
         groups: [
           { entry: "role:new", label: "New members", count: 9, state: "added" },
           { entry: "tier:top", label: "President", count: 1, state: "always" },
-          { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+          {
+            entry: "role:actives",
+            label: "Actives",
+            count: 37,
+            state: "on_folder",
+          },
         ],
         total: 47,
       }),
@@ -90,7 +99,9 @@ describe("minutesReadersView", () => {
   it("names kept tiers alone when the folder lists nothing else", () => {
     const view = minutesReadersView(
       dto({
-        groups: [{ entry: "tier:top", label: "President", count: 1, state: "always" }],
+        groups: [
+          { entry: "tier:top", label: "President", count: 1, state: "always" },
+        ],
         total: 1,
       }),
     );
@@ -100,7 +111,9 @@ describe("minutesReadersView", () => {
   it("names a removed role", () => {
     const view = minutesReadersView(
       dto({
-        groups: [{ entry: "role:x", label: null, count: 2, state: "on_folder" }],
+        groups: [
+          { entry: "role:x", label: null, count: 2, state: "on_folder" },
+        ],
       }),
     );
     expect(view.rows[0]!.label).toBe("A removed role");

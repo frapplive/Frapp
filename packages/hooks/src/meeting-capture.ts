@@ -495,7 +495,10 @@ function newestNotes(
  * hold more than it sent, put with them from elsewhere (#8747), and the same
  * words can be noted twice in a minute, so its line is counted.
  */
-function landedIn(note: WaitingNote, notes: string | null | undefined): boolean {
+function landedIn(
+  note: WaitingNote,
+  notes: string | null | undefined,
+): boolean {
   if (note.sent === null) return false;
   const line = note.line.trim();
   const times = (text: string) =>

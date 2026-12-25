@@ -111,7 +111,7 @@ type ListedChannel = {
  * A row shows a count only where something addresses the member (a
  * mention), a dot where there is something new, and nothing where the
  * counts could not be read: unknown is never drawn as read. Direct
- * messages are not here; they are the Messages tab.
+ * messages are not here; they are in Messages.
  *
  * The word is Everything, Unread or Not muted, in the chapter's color while
  * a filter is on (#9142). Its menu is Unread only, Hide muted and Fold all,

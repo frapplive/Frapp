@@ -165,7 +165,6 @@ export function isMinutesPlace(
   return !!place?.folder?.minutes_series_key;
 }
 
-
 /**
  * The chapter's Minutes folder, which every series folder sits in, or null
  * when this member's library holds none (no minutes filed yet, or none they
@@ -193,7 +192,10 @@ export function placeFromAddress(
   folder: string | null | undefined,
   type: string | null | undefined,
 ): ResourcesPlace | null | undefined {
-  if ((folder === null || folder === undefined) && type === MINUTES_TYPE_PARAM_VALUE) {
+  if (
+    (folder === null || folder === undefined) &&
+    type === MINUTES_TYPE_PARAM_VALUE
+  ) {
     return minutesRootPlace(index) ?? undefined;
   }
   return placeFromParam(index, folder);
@@ -396,9 +398,7 @@ export function minutesList({
     posted: posted.filter(keeps),
     files: found.files
       .filter((doc) => named(doc.title))
-      .sort(
-        (a, b) => time(documentChangedAt(b)) - time(documentChangedAt(a)),
-      ),
+      .sort((a, b) => time(documentChangedAt(b)) - time(documentChangedAt(a))),
     folders: found.folders.filter((inside) => named(inside.label)),
     series: series.filter((inside) => named(inside.label)),
     counts,

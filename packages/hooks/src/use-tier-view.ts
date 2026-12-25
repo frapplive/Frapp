@@ -48,10 +48,7 @@ export function useTierView(
   const updateTier = useUpdateRoleTier();
   const reorderTiers = useReorderRoleTiers();
   const deleteTier = useDeleteRoleTier();
-  const [rolesOpen, setRolesOpen] = useKeptView(
-    `roles:tier:${tier.id}`,
-    false,
-  );
+  const [rolesOpen, setRolesOpen] = useKeptView(`roles:tier:${tier.id}`, false);
   const [confirming, setConfirming] = useState(false);
   const holdersList = useMemo(() => [tier], [tier]);
   const overlay = useTierPermissionToggle(holdersList, (holder, error) =>

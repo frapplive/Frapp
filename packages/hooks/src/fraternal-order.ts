@@ -54,8 +54,7 @@ export type RollCallPerson = { user_id: string; display_name?: string | null };
  */
 export function rollCallComparator(
   members:
-    | readonly (FraternalOrderMember & { user_id?: string | null })[]
-    | null,
+    readonly (FraternalOrderMember & { user_id?: string | null })[] | null,
   classes: readonly OrderedClass[] | null,
 ): (a: RollCallPerson, b: RollCallPerson) => number {
   const byName = (a: RollCallPerson, b: RollCallPerson) =>
@@ -211,7 +210,10 @@ export function fraternalDrop(input: {
   );
   const activeIds = (list: ClassOrder) =>
     list.member_ids.filter((id) => !alumni.has(id)).join(",");
-  if (fromClassId === toClassId && activeIds(next[0]!) === activeIds(before[0]!)) {
+  if (
+    fromClassId === toClassId &&
+    activeIds(next[0]!) === activeIds(before[0]!)
+  ) {
     return null;
   }
 
@@ -236,7 +238,10 @@ export function fraternalDrop(input: {
 
 /** One line of the order view as a drag reads it: a class heading, or a member row under the heading above it. */
 export type OrderViewLine =
-  | { heading: true; /** `null` for "No pledge class". */ classId: string | null }
+  | {
+      heading: true;
+      /** `null` for "No pledge class". */ classId: string | null;
+    }
   | { heading: false };
 
 /**

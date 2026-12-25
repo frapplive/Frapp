@@ -59,9 +59,9 @@ describe("waitOutRateLimit", () => {
     const call = vi.fn(async () => {
       throw limited;
     });
-    await expect(
-      waitOutRateLimit(call, { sleep, beforeEach }),
-    ).rejects.toBe(switched);
+    await expect(waitOutRateLimit(call, { sleep, beforeEach })).rejects.toBe(
+      switched,
+    );
     expect(call).toHaveBeenCalledTimes(1);
   });
 });

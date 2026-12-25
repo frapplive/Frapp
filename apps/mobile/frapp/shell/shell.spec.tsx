@@ -191,7 +191,6 @@ import {
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
   SHELL_PLACES,
-  SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import {
   dropAllStagedPhotos,

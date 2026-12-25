@@ -159,7 +159,6 @@ const rows = {
     taskId: "t-1",
     title: "Book the bus",
     detail: "Due yesterday",
-    day: "Yesterday",
     late: true,
     tick: {} as never,
   },
@@ -169,7 +168,6 @@ const rows = {
     voteId: "v-1",
     title: "Bid vote · 3 left",
     detail: "Voting closes tomorrow at 8:00 PM",
-    day: "Tomorrow",
   },
   poll: {
     ...place,
@@ -177,7 +175,6 @@ const rows = {
     key: "poll:m-1",
     title: "Which night for formal?",
     detail: "Poll in social · closes tomorrow",
-    day: "Tomorrow",
   },
   reminder: {
     ...place,
@@ -187,7 +184,6 @@ const rows = {
     key: "reminder:m-2",
     title: "Send the venue contract",
     detail: "Reminder · Jordan Park in exec",
-    day: "Today",
     opens: true,
   },
   signup: {
@@ -197,7 +193,6 @@ const rows = {
     key: "signup:m-3",
     title: "Parents weekend setup",
     detail: "Sign-up in events",
-    day: null,
   },
   council: {
     kind: "council",
@@ -209,7 +204,6 @@ const rows = {
     recruits: true,
     title: "Interfraternity Council",
     detail: "Council invite",
-    day: null,
   },
   request: {
     kind: "council-request",
@@ -220,7 +214,6 @@ const rows = {
     chapterName: "Phi Gamma Delta",
     title: "Phi Gamma Delta",
     detail: "Asks to join",
-    day: null,
   },
 } satisfies Record<string, NeedsYouRow>;
 

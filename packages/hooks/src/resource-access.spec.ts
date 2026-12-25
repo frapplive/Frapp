@@ -15,7 +15,11 @@ import {
   withRowLevel,
 } from "./resource-access";
 
-const option = (kind: "tier" | "role" | "group", id: string, name: string): ChannelAccessOption => ({
+const option = (
+  kind: "tier" | "role" | "group",
+  id: string,
+  name: string,
+): ChannelAccessOption => ({
   entry: `${kind}:${id}`,
   kind,
   id,
@@ -58,7 +62,11 @@ describe("folderAccessState", () => {
 
   it("fixes a kept tier at Can view at least, and a row that outranks the member", () => {
     const state = folderAccessState(
-      { who_can_see: ["tier:exec"], can_edit: [], can_manage: ["role:president"] },
+      {
+        who_can_see: ["tier:exec"],
+        can_edit: [],
+        can_manage: ["role:president"],
+      },
       options,
       rank,
     );
@@ -69,7 +77,9 @@ describe("folderAccessState", () => {
     expect(president.locked).toBe(true);
     expect(rowLevels(president, "none")).toEqual(["manage"]);
     // A locked row doesn't change.
-    expect(withRowLevel(state, "role:president", "view").rows).toEqual(state.rows);
+    expect(withRowLevel(state, "role:president", "view").rows).toEqual(
+      state.rows,
+    );
   });
 });
 
@@ -100,12 +110,18 @@ describe("saving", () => {
       "role:president",
     ]);
     const narrowed = withRowLevel(closed, "tier:actives", "none");
-    expect(folderAccessBody(narrowed).who_can_see).not.toContain("tier:actives");
+    expect(folderAccessBody(narrowed).who_can_see).not.toContain(
+      "tier:actives",
+    );
   });
 
   it("keeps a pledge class on the list it was on", () => {
     const state = folderAccessState(
-      { who_can_see: ["tier:exec", "group:fall"], can_edit: [], can_manage: [] },
+      {
+        who_can_see: ["tier:exec", "group:fall"],
+        can_edit: [],
+        can_manage: [],
+      },
       options,
       rank,
     );
@@ -115,7 +131,9 @@ describe("saving", () => {
   it("tells a change from the lists as read, ignoring case and order", () => {
     const lists = { who_can_see: null, can_edit: [], can_manage: [] };
     expect(folderAccessChanged(open, lists)).toBe(false);
-    expect(folderAccessChanged(withEveryoneElse(open, "none"), lists)).toBe(true);
+    expect(folderAccessChanged(withEveryoneElse(open, "none"), lists)).toBe(
+      true,
+    );
   });
 });
 
@@ -129,13 +147,21 @@ describe("rows the member can't see a choice for", () => {
       { keptTiers: [], outranking: [] },
     );
     expect(open.rows.map((row) => row.entry)).toEqual(["tier:actives"]);
-    const closed = withRowLevel(withEveryoneElse(open, "none"), "tier:actives", "none");
+    const closed = withRowLevel(
+      withEveryoneElse(open, "none"),
+      "tier:actives",
+      "none",
+    );
     expect(folderAccessBody(closed).who_can_see).toEqual([]);
   });
 
   it("keeps a hidden role's levels as they were", () => {
     const state = folderAccessState(
-      { who_can_see: ["role:everyone"], can_edit: ["role:everyone"], can_manage: [] },
+      {
+        who_can_see: ["role:everyone"],
+        can_edit: ["role:everyone"],
+        can_manage: [],
+      },
       [everyone],
       { keptTiers: [], outranking: [] },
     );
@@ -198,11 +224,22 @@ describe("folderAudienceCounts", () => {
     withUsers("role", "actives", "Actives", ["a1", "a2", "p"]),
     withUsers("role", "new", "New members", ["n1", "n2"]),
     withUsers("role", "alumni", "Alumni", ["al1"]),
-    withUsers("role", "everyone", "Everyone", ["p", "a1", "a2", "n1", "n2", "al1", "x"], true),
+    withUsers(
+      "role",
+      "everyone",
+      "Everyone",
+      ["p", "a1", "a2", "n1", "n2", "al1", "x"],
+      true,
+    ),
   ];
   const state = (everyoneElse: "view" | "none") =>
     folderAccessState(
-      { who_can_see: everyoneElse === "view" ? null : ["tier:top", "role:actives"], can_edit: [], can_manage: [] },
+      {
+        who_can_see:
+          everyoneElse === "view" ? null : ["tier:top", "role:actives"],
+        can_edit: [],
+        can_manage: [],
+      },
       people,
       { keptTiers: ["tier:top"], outranking: [] },
     );
@@ -224,7 +261,9 @@ describe("folderAudienceCounts", () => {
     expect(audiencePartsLine(counts.everyoneElse)).toBe(
       "New members 2 · Alumni 1 · Others 1",
     );
-    expect(everyoneElseLine(counts)).toBe("New members 2 · Alumni 1 · Others 1");
+    expect(everyoneElseLine(counts)).toBe(
+      "New members 2 · Alumni 1 · Others 1",
+    );
     expect(
       everyoneElseLine({ total: 7, everyoneElse: [], everyoneElseCount: 0 }),
     ).toBe("Nobody else");

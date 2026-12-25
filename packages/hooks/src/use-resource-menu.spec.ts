@@ -19,11 +19,21 @@ describe("resourceMenuEntries", () => {
     );
     expect(
       entries.map((entry) => (entry === "separator" ? "—" : entry.label)),
-    ).toEqual(["Open", "Download", "—", "Rename", "—", "Pin for the chapter", "—", "Delete"]);
+    ).toEqual([
+      "Open",
+      "Download",
+      "—",
+      "Rename",
+      "—",
+      "Pin for the chapter",
+      "—",
+      "Delete",
+    ]);
     const rename = entries.find(
       (entry) => entry !== "separator" && entry.label === "Rename",
     );
-    if (rename === undefined || rename === "separator") throw new Error("No Rename");
+    if (rename === undefined || rename === "separator")
+      throw new Error("No Rename");
     rename.onSelect();
     expect(acted).toEqual(["rename"]);
   });

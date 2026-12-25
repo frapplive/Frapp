@@ -204,7 +204,8 @@ describe("the phone's channel list", () => {
     await act(async () => {
       tree = create(list(true));
     });
-    expect(labels()).toEqual([]);
+    // The word is the page's own, so it is there throughout.
+    expect(labels()).toEqual([ALL_SHOWN]);
     await act(async () => tree!.update(list(false)));
     expect(labels()).toContain("announcements");
   });
@@ -726,9 +727,7 @@ describe("the phone's channel list", () => {
     chatList.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
     await draw();
     expect(labels()).not.toContain("Exec");
-    expect((await openFilters(NO_MUTED_SHOWN)).at(-1)).toBe(
-      UNFOLD_ALL_LABEL,
-    );
+    expect((await openFilters(NO_MUTED_SHOWN)).at(-1)).toBe(UNFOLD_ALL_LABEL);
     await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
     expect(chatList.setCollapsed).toHaveBeenCalledWith({
       sectionKey: "category:k3",

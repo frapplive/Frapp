@@ -85,6 +85,15 @@ vi.mock("@/frapp/chat/channel-row-menu", () => ({
   }),
 }));
 
+// As is a person's, over the channels.
+vi.mock("../chat/conversation-menu", () => ({
+  useConversationActions: () => ({
+    name: () => {},
+    leave: () => {},
+    node: null,
+  }),
+}));
+
 vi.mock("../ask/ask-access", () => ({
   useMayAsk: () => "no",
   useMayAskReads: () => "in",

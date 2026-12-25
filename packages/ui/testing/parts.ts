@@ -6,7 +6,7 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
-import type { Look } from "./look";
+import type { Look } from "../src/look/look";
 
 /** For specs: what each drawing of a component put on the screen. */
 

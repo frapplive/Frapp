@@ -202,7 +202,7 @@ export const SHELL_PATHS = {
   councilEventNew: "/council-event-new",
   /** The council's own sign-up form (#8802), as web's `?form=1`. */
   councilForm: "/council-form",
-  /** The officer setup checklist (#6563), pushed from its row atop Chat. */
+  /** The officer setup checklist (#6563), opened from its note on the Chapter tab. */
   setup: "/setup",
   whatsNew: "/whats-new",
   /** Suggestions for Frapp (#8869), pushed from your own menu. */

@@ -64,6 +64,7 @@
   .ui-note-lead {
     align-items: center;
     justify-content: center;
+    color: var(--fr-color-paper-stamp-rust);
   }
   .ui-note-box {
     position: relative;

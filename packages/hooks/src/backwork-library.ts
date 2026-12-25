@@ -47,7 +47,11 @@ export type BackworkResource = {
   created_at: string;
 };
 
-export type BackworkDepartment = { id: string; code: string; name: string | null };
+export type BackworkDepartment = {
+  id: string;
+  code: string;
+  name: string | null;
+};
 export type BackworkProfessor = { id: string; name: string };
 /**
  * What the chapter calls one course (#3848). A file joins it by its
@@ -156,7 +160,10 @@ const TERM_ORDER: Record<string, number> = {
  * stores it (`backworkCourseNumber`, #5580), case-insensitively, so a file
  * stored as "MATH 2010" before that rule joins the "2010" course.
  */
-function courseKey(department: BackworkDepartment, courseNumber: string): string {
+function courseKey(
+  department: BackworkDepartment,
+  courseNumber: string,
+): string {
   return `${department.id}:${backworkCourseNumber(department.code, courseNumber).toLowerCase()}`;
 }
 
@@ -202,7 +209,8 @@ export function toLibraryRows(
       : null;
     const courseEntry =
       department && resource.course_number?.trim()
-        ? (courseByKey.get(courseKey(department, resource.course_number)) ?? null)
+        ? (courseByKey.get(courseKey(department, resource.course_number)) ??
+          null)
         : null;
     const course = backworkCourseCode(department?.code, resource.course_number);
     const coursePhrases = phrasesFor(courseEntry);
@@ -217,7 +225,9 @@ export function toLibraryRows(
       term: backworkTerm(resource),
       title: backworkFileTitle(resource, course),
       words: [] as readonly string[],
-      courseWords: [...new Set(coursePhrases.flatMap((phrase) => phrase.textWords))],
+      courseWords: [
+        ...new Set(coursePhrases.flatMap((phrase) => phrase.textWords)),
+      ],
     };
     row.words = normalizeWords(searchText(row, { courseNames: false }));
     return row;
@@ -242,7 +252,9 @@ export function searchText(
     department?.code && resource.course_number
       ? `${department.code}${resource.course_number}`
       : null,
-    ...(courseNames ? [row.courseEntry?.name, ...(row.courseEntry?.nicknames ?? [])] : []),
+    ...(courseNames
+      ? [row.courseEntry?.name, ...(row.courseEntry?.nicknames ?? [])]
+      : []),
     professor?.name,
     resource.semester,
     resource.year,
@@ -274,12 +286,19 @@ function passesFilters(row: LibraryRow, filters: LibraryFilters): boolean {
       : row.course === filters.course;
     if (!matches) return false;
   }
-  if (filters.professorId !== null && row.resource.professor_id !== filters.professorId) {
+  if (
+    filters.professorId !== null &&
+    row.resource.professor_id !== filters.professorId
+  ) {
     return false;
   }
   if (filters.term !== null && row.term !== filters.term) return false;
-  if (filters.type !== null && row.resource.assignment_type !== filters.type) return false;
-  if (filters.variant !== null && row.resource.document_variant !== filters.variant) {
+  if (filters.type !== null && row.resource.assignment_type !== filters.type)
+    return false;
+  if (
+    filters.variant !== null &&
+    row.resource.document_variant !== filters.variant
+  ) {
     return false;
   }
   return true;
@@ -335,13 +354,20 @@ function isGatedCourseWord(word: string): boolean {
  * in either spelling ("1" finds "I", never "II"), and any other word with a
  * digit matches the phrase's words as search matches a number (never by typo).
  */
-function courseMatch(row: LibraryRow, queryWords: readonly string[]): PhraseMatch[] {
+function courseMatch(
+  row: LibraryRow,
+  queryWords: readonly string[],
+): PhraseMatch[] {
   return row.coursePhrases.map((phrase) => {
     const matched = new Set<string>();
     const hits: string[] = [];
     for (const word of queryWords) {
       if (isGatedCourseWord(word)) continue;
-      const { hit } = matchQueryWord(word, phrase.textWords, BACKWORK_SEARCH_ALIASES);
+      const { hit } = matchQueryWord(
+        word,
+        phrase.textWords,
+        BACKWORK_SEARCH_ALIASES,
+      );
       if (hit) {
         matched.add(word);
         hits.push(hit);
@@ -358,7 +384,11 @@ function courseMatch(row: LibraryRow, queryWords: readonly string[]): PhraseMatc
           }
           continue;
         }
-        const { hit } = matchQueryWord(word, phrase.textWords, BACKWORK_SEARCH_ALIASES);
+        const { hit } = matchQueryWord(
+          word,
+          phrase.textWords,
+          BACKWORK_SEARCH_ALIASES,
+        );
         if (hit) {
           matched.add(word);
           hits.push(hit);
@@ -381,7 +411,9 @@ export function queryLibrary(
   query: string,
   filters: LibraryFilters,
 ): LibraryResult[] {
-  const ordered = rows.filter((row) => passesFilters(row, filters)).sort(compareByTerm);
+  const ordered = rows
+    .filter((row) => passesFilters(row, filters))
+    .sort(compareByTerm);
   const queryWords = normalizeWords(query);
   // Per row, at most once per query: only for a row whose own words failed a
   // query word, or that matched and is being ranked.
@@ -409,12 +441,18 @@ export function queryLibrary(
     const phrase = phrasesOf(row).find((p) => p.matched.has(word));
     if (!phrase) return { score: 0, hit: null };
     if (!isNumeralWord(word)) {
-      return matchQueryWord(word, phrase.phrase.textWords, BACKWORK_SEARCH_ALIASES);
+      return matchQueryWord(
+        word,
+        phrase.phrase.textWords,
+        BACKWORK_SEARCH_ALIASES,
+      );
     }
     const numeral = phrase.phrase.numerals.find((n) => n.forms.includes(word));
     // No `hit`: the numeral lights up the course line (`courseHits`), never
     // an "I" in the title, tags or professor.
-    return numeral ? { score: NUMERAL_SCORE, hit: null } : { score: 0, hit: null };
+    return numeral
+      ? { score: NUMERAL_SCORE, hit: null }
+      : { score: 0, hit: null };
   };
   const matched = fuzzyMatchWords(
     ordered,
@@ -424,23 +462,33 @@ export function queryLibrary(
     courseFallback,
   );
   if (queryWords.length === 0) {
-    return matched.map((result) => ({ ...result, nickname: null, courseHits: [] }));
+    return matched.map((result) => ({
+      ...result,
+      nickname: null,
+      courseHits: [],
+    }));
   }
   return matched
     .map((result, index) => {
-      const phrases = result.item.coursePhrases.length ? phrasesOf(result.item) : [];
+      const phrases = result.item.coursePhrases.length
+        ? phrasesOf(result.item)
+        : [];
       let best: PhraseMatch | null = null;
       for (const p of phrases) {
         if (p.matched.size > (best?.matched.size ?? 0)) best = p;
       }
-      const nameMatched = phrases.find((p) => !p.phrase.isNickname)?.matched.size ?? 0;
+      const nameMatched =
+        phrases.find((p) => !p.phrase.isNickname)?.matched.size ?? 0;
       return {
         index,
         result: {
           ...result,
-          score: result.score + (best?.matched.size ?? 0) * COURSE_PHRASE_WEIGHT,
+          score:
+            result.score + (best?.matched.size ?? 0) * COURSE_PHRASE_WEIGHT,
           nickname:
-            best?.phrase.isNickname && best.matched.size > nameMatched ? best.phrase.text : null,
+            best?.phrase.isNickname && best.matched.size > nameMatched
+              ? best.phrase.text
+              : null,
           courseHits: phrases.flatMap((p) => p.hits),
         },
       };
@@ -452,7 +500,6 @@ export function queryLibrary(
 export function hasActiveFilters(filters: LibraryFilters): boolean {
   return Object.values(filters).some((value) => value !== null);
 }
-
 
 type Options = ReturnType<typeof filterOptions>;
 
@@ -470,12 +517,18 @@ export const OPTION_FOR: Record<keyof LibraryFilters, keyof Options> = {
  * filter naming a professor a merge just deleted cannot empty the list or
  * leave its chip showing a raw id.
  */
-export function liveFilters(filters: LibraryFilters, options: Options): LibraryFilters {
+export function liveFilters(
+  filters: LibraryFilters,
+  options: Options,
+): LibraryFilters {
   let changed = false;
   const next = { ...filters };
   for (const key of Object.keys(OPTION_FOR) as (keyof LibraryFilters)[]) {
     const value = filters[key];
-    if (value !== null && !options[OPTION_FOR[key]].some((o) => o.value === value)) {
+    if (
+      value !== null &&
+      !options[OPTION_FOR[key]].some((o) => o.value === value)
+    ) {
       next[key] = null;
       changed = true;
     }
@@ -518,9 +571,11 @@ export function filterOptions(rows: readonly LibraryRow[]): {
     if (row.professor) professors.set(row.professor.id, row.professor.name);
     if (row.term && !terms.has(row.term)) terms.set(row.term, row);
     if (row.resource.assignment_type) types.add(row.resource.assignment_type);
-    if (row.resource.document_variant) variants.add(row.resource.document_variant);
+    if (row.resource.document_variant)
+      variants.add(row.resource.document_variant);
   }
-  const byLabel = (a: FilterRowOption, b: FilterRowOption) => a.label.localeCompare(b.label);
+  const byLabel = (a: FilterRowOption, b: FilterRowOption) =>
+    a.label.localeCompare(b.label);
   return {
     // Each course, plus "every course" for a department that has more than
     // one, which sorts first among its courses ("COGS · all courses" before
@@ -537,7 +592,9 @@ export function filterOptions(rows: readonly LibraryRow[]): {
           short: entry.code,
         })),
     ].sort(byLabel),
-    professor: [...professors].map(([value, label]) => ({ value, label })).sort(byLabel),
+    professor: [...professors]
+      .map(([value, label]) => ({ value, label }))
+      .sort(byLabel),
     term: [...terms.values()]
       .sort(compareByTerm)
       .map((row) => ({ value: row.term!, label: row.term! })),
@@ -547,7 +604,10 @@ export function filterOptions(rows: readonly LibraryRow[]): {
   };
 }
 
-function inEnumOrder(found: ReadonlySet<string>, order: readonly string[]): FilterRowOption[] {
+function inEnumOrder(
+  found: ReadonlySet<string>,
+  order: readonly string[],
+): FilterRowOption[] {
   const rank = (value: string) => {
     const index = order.indexOf(value);
     return index === -1 ? order.length : index;

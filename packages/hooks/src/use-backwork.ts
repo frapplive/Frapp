@@ -716,10 +716,9 @@ export function useDeleteBackworkCourse() {
   return useMutation({
     mutationKey: ["backwork", "delete-course"],
     mutationFn: async (id: string) => {
-      const { data, error } = await client.DELETE(
-        "/v1/backwork/courses/{id}",
-        { params: { path: { id } } },
-      );
+      const { data, error } = await client.DELETE("/v1/backwork/courses/{id}", {
+        params: { path: { id } },
+      });
       if (error) throw error;
       return data;
     },

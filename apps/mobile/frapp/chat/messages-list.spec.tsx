@@ -113,6 +113,10 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/use-chat", () => ({
   useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
 }));
+// What the page's word counts, from the unread rows (its own spec).
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: () => ({ pings: 0, conversations: state.unread.length }),
+}));
 // A row's menu is `useChannelRowMenus`' and its questions
 // `useConversationActions`', each checked in its own spec; here only that a
 // shown row carries it and a hidden one doesn't.
@@ -171,7 +175,10 @@ import {
   SHELL_PATHS,
   threadPath,
 } from "@/frapp/shell/places";
+import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
+import { ViewWord } from "@/frapp/ui/view-word";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
@@ -548,6 +555,24 @@ describe("the phone's Messages starts a new message", () => {
     expect(labelled(NEW_MESSAGE_TITLE)).toHaveLength(1);
   });
 
+  it("counts who has something new beside Unread, and looks through everyone while searching", async () => {
+    state.channels = [dm("new", "u2"), dm("old", "u1")];
+    state.unread = [{ channel_id: "new", unread_count: 2, mention_count: 0 }];
+    await draw();
+    const word = () => tree!.root.findAllByType(ViewWord);
+    expect(
+      word()[0]!.props.views.map((view: { count?: number }) => view.count),
+    ).toEqual([undefined, 1]);
+    await act(async () => word()[0]!.props.onChange("unread"));
+    expect(screenText(tree!)).not.toContain("Jordan Ellis");
+    const { search } = tree!.root.findByType(Screen).props.bar as {
+      search: BarSearch;
+    };
+    await act(async () => search.onChange("jordan"));
+    expect(word()).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Jordan Ellis");
+  });
+
   it("offers New message where the list is empty, and not on a search that matched nothing", async () => {
     await draw();
     expect(screenText(tree!)).toContain(EMPTY_PLACES.messages.line);
@@ -561,10 +586,11 @@ describe("the phone's Messages starts a new message", () => {
 
     state.channels = [dm("old", "u1")];
     await draw();
-    const field = tree!.root.find(
-      (node) => (node.type as unknown) === "TextInput",
-    );
-    await act(async () => field.props.onChangeText("zzz"));
+    // Its search is the bar's (#9142).
+    const { search } = tree!.root.findByType(Screen).props.bar as {
+      search: BarSearch;
+    };
+    await act(async () => search.onChange("zzz"));
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noMatch);
     expect(labelled(EMPTY_PLACES.messages.add)).toHaveLength(1);
   });

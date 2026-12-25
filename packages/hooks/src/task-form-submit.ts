@@ -78,11 +78,7 @@ export function taskFormStages(draft: TaskFormDraft, now: Date): boolean {
  */
 export function taskFormNewStep(
   draft: TaskFormDraft,
-  {
-    inChat,
-    canStage,
-    now,
-  }: { inChat: boolean; canStage: boolean; now: Date },
+  { inChat, canStage, now }: { inChat: boolean; canStage: boolean; now: Date },
 ): TaskFormNewStep {
   const checked = taskFormCreate(
     inChat ? { ...draft, upForGrabs: false } : draft,

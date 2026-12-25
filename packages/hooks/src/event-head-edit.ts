@@ -150,8 +150,7 @@ export function useEventHeadEdit(
   } | null>(null);
   const target = edit.ready ? edit.target : null;
   const draft = useMemo(
-    () =>
-      target ? eventFormDraftOf(target.event, target.seriesRule) : null,
+    () => (target ? eventFormDraftOf(target.event, target.seriesRule) : null),
     [target],
   );
 

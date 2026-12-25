@@ -102,7 +102,12 @@ describe("eventWithSaved", () => {
         location: undefined,
         point_value: 5,
       }),
-    ).toEqual({ id: "e1", name: "Chapter meeting", location: "Hall", extra: 1 });
+    ).toEqual({
+      id: "e1",
+      name: "Chapter meeting",
+      location: "Hall",
+      extra: 1,
+    });
   });
 
   it("draws a moved time and a cleared last day at once", () => {

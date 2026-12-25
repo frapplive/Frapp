@@ -134,7 +134,12 @@ describe("a draft's To tell picker (#7531)", () => {
 
   it("sends to the member picked, or to the conversation", () => {
     expect(
-      tellRecipientOf({ id: ALICE, label: "Alice Chen", direct: true, userId: ALICE }),
+      tellRecipientOf({
+        id: ALICE,
+        label: "Alice Chen",
+        direct: true,
+        userId: ALICE,
+      }),
     ).toEqual({ userId: ALICE });
     expect(
       tellRecipientOf({ id: "c-random", label: "#random", direct: false }),

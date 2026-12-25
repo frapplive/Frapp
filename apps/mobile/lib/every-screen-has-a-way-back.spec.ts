@@ -106,9 +106,11 @@ describe("every phone screen is walked, or named with what it owes", () => {
     expect(ROUTES.length).toBeGreaterThan(40);
   });
 
-  it("finds the four tabs", () => {
+  it("finds the five tabs", () => {
     expect(ROUTES.filter((route) => route.startsWith(TABS)).sort()).toEqual(
-      ["calendar", "chat", "messages", "profile"].map((tab) => `${TABS}${tab}`),
+      ["calendar", "chapter", "chat", "notifications", "profile"].map(
+        (tab) => `${TABS}${tab}`,
+      ),
     );
   });
 

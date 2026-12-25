@@ -769,9 +769,7 @@ describe("the segment", () => {
     expect(texts()).toEqual([says]);
     // The one time the word takes the chapter's color.
     expect(inkOf(says)).toBe(accent.text);
-    act(() =>
-      pressable("Calendar views, Schedule, 2 filters").props.onPress(),
-    );
+    act(() => pressable("Calendar views, Schedule, 2 filters").props.onPress());
     act(() => pressable("Filter, 2 on").props.onPress());
     expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
     expect(texts()).not.toContain("Month");
@@ -2465,11 +2463,14 @@ describe("the header", () => {
     expect(order()).toEqual([]);
   });
 
-  it("marks a door with a down chevron", async () => {
-    await draw(<Header title="Northfield" onTitle={vi.fn()} />);
-    expect(drawnSymbols(tree!.root).map((symbol) => symbol.name)).toEqual([
-      "expand",
-    ]);
+  it("points a door's chevron to its page, or down to a pick", async () => {
+    const marks = () => drawnSymbols(tree!.root).map((symbol) => symbol.name);
+    await draw(<Header title="Messages" onTitle={vi.fn()} />);
+    expect(marks()).toEqual(["open"]);
+    await draw(
+      <Header title="Northfield" onTitle={vi.fn()} titleOpens="pick" />,
+    );
+    expect(marks()).toEqual(["expand"]);
   });
 
   it("draws no More for an empty menu, and nothing trailing on a bare header", async () => {
@@ -2488,9 +2489,7 @@ describe("the header", () => {
     await draw(<Header view={<Text>Yours</Text>} />);
     expect(texts()).toEqual(["Yours"]);
     expect(
-      drawn().filter(
-        (node) => flat(node.props.style).minHeight === size.touch,
-      ),
+      drawn().filter((node) => flat(node.props.style).minHeight === size.touch),
     ).toEqual([]);
   });
 });

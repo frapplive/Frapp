@@ -94,9 +94,13 @@ export const ACCESS_WORDS = {
     `Covers the ${count.toLocaleString("en-US")} ${count === 1 ? "folder" : "folders"} inside`,
   saved: "Saved",
   savedInside: (changed: number, kept: number) => {
-    const parts = [`Saved. ${changed.toLocaleString("en-US")} ${changed === 1 ? "folder" : "folders"} inside took the new lists`];
+    const parts = [
+      `Saved. ${changed.toLocaleString("en-US")} ${changed === 1 ? "folder" : "folders"} inside took the new lists`,
+    ];
     if (kept > 0) {
-      parts.push(`${kept.toLocaleString("en-US")} kept ${kept === 1 ? "its" : "their"} own`);
+      parts.push(
+        `${kept.toLocaleString("en-US")} kept ${kept === 1 ? "its" : "their"} own`,
+      );
     }
     return parts.join(", ");
   },
@@ -199,17 +203,25 @@ const ORDER: Record<AccessLevel, number> = {
  * Can view, so No access isn't offered; a kept tier never goes below Can
  * view; a row that outranks the member offers only its own level.
  */
-export function rowLevels(row: AccessRow, everyoneElse: EveryoneElse): AccessLevel[] {
+export function rowLevels(
+  row: AccessRow,
+  everyoneElse: EveryoneElse,
+): AccessLevel[] {
   if (row.locked) return [row.level];
   const floor =
-    everyoneElse === "view" ? Math.max(ORDER.view, ORDER[row.floor]) : ORDER[row.floor];
+    everyoneElse === "view"
+      ? Math.max(ORDER.view, ORDER[row.floor])
+      : ORDER[row.floor];
   return (["none", "view", "edit", "manage"] as const).filter(
     (level) => ORDER[level] >= floor,
   );
 }
 
 /** The level a row shows: Can view at least while Everyone else can view. */
-export function shownLevel(row: AccessRow, everyoneElse: EveryoneElse): AccessLevel {
+export function shownLevel(
+  row: AccessRow,
+  everyoneElse: EveryoneElse,
+): AccessLevel {
   if (everyoneElse === "view" && row.level === "none") return "view";
   return row.level;
 }
@@ -296,8 +308,9 @@ export function foldersInsideCount(
   folders: readonly { name: string }[],
 ): number {
   const prefix = `${name} / `.toLowerCase();
-  return folders.filter((folder) => folder.name.toLowerCase().startsWith(prefix))
-    .length;
+  return folders.filter((folder) =>
+    folder.name.toLowerCase().startsWith(prefix),
+  ).length;
 }
 
 /**
@@ -400,7 +413,11 @@ export function useFolderAccessForm({
       return;
     }
     save.mutate(
-      { id: folder.id, ...folderAccessBody(state), include_folders_inside: includeInside },
+      {
+        id: folder.id,
+        ...folderAccessBody(state),
+        include_folders_inside: includeInside,
+      },
       {
         onSuccess: (saved) =>
           onSaved(

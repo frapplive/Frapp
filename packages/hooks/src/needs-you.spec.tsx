@@ -147,14 +147,12 @@ describe("needsYouList (#8301)", () => {
       kind: "council",
       title: "Interfraternity Council",
       detail: "Council invite",
-      day: null,
       recruits: true,
     });
     expect(rows[1]).toMatchObject({
       kind: "council-request",
       title: "Phi Gamma Delta",
       detail: "Asks to join",
-      day: null,
     });
   });
 
@@ -167,7 +165,6 @@ describe("needsYouList (#8301)", () => {
     expect(rows[1]).toMatchObject({
       title: "Match 6 roles",
       detail: "Interfraternity Council",
-      day: "Council",
     });
   });
 
@@ -181,7 +178,7 @@ describe("needsYouList (#8301)", () => {
     expect(rows.map((row) => row.key)).toEqual(["poll:formal"]);
   });
 
-  it("says what each row is and when, the phone's line and web's day", () => {
+  it("says what each row is and when", () => {
     const { rows } = list(
       {
         asks: [
@@ -207,23 +204,15 @@ describe("needsYouList (#8301)", () => {
       ],
     );
     expect(
-      rows.map((row) => [
-        row.detail,
-        row.day,
-        row.kind === "task" ? row.late : null,
-      ]),
+      rows.map((row) => [row.detail, row.kind === "task" ? row.late : null]),
     ).toEqual([
-      ["Due yesterday", "Yesterday", true],
-      ["Reminder · Jordan Park in exec", "Today", null],
-      ["Due today at 9 PM", "Today", false],
-      ["Poll in social · closes tomorrow", "Tomorrow", null],
-      ["Sign-up in recruitment · closes Thursday", "Thursday", null],
-      [
-        "Headcount in a direct message · closes December 30",
-        "December 30",
-        null,
-      ],
-      ["Form in social", null, null],
+      ["Due yesterday", true],
+      ["Reminder · Jordan Park in exec", null],
+      ["Due today at 9 PM", false],
+      ["Poll in social · closes tomorrow", null],
+      ["Sign-up in recruitment · closes Thursday", null],
+      ["Headcount in a direct message · closes December 30", null],
+      ["Form in social", null],
     ]);
   });
 
@@ -247,7 +236,6 @@ describe("needsYouList (#8301)", () => {
       voteId: "v1",
       title: "Bid vote \u00b7 3 left",
       detail: "Closes tomorrow at 8:00 PM",
-      day: "Tomorrow",
     });
     expect(row(at(22, 9))?.detail).toBe("Closes today at 8:00 PM");
     // It is due by its closing time among the rest, and leaves with it.
@@ -270,7 +258,6 @@ describe("needsYouList (#8301)", () => {
       kind: "bid-vote",
       title: "Bid vote",
       detail: "Voting now",
-      day: "Now",
     });
     expect(rows).toHaveLength(2);
   });
@@ -283,26 +270,11 @@ describe("needsYouList (#8301)", () => {
       key: "billing:free_ending",
       title: "Free period ends",
       detail: "August 31, 2027 · no card added",
-      day: "August 31, 2027",
     });
     expect(row("plan_ending")).toMatchObject({
       title: "Frapp ends",
       detail: "August 31, 2027",
-      day: "August 31, 2027",
     });
-    // These two already happened: a day beside them would read as when, so
-    // they count what is left.
-    const left = (day: number) =>
-      list(
-        { billing: { kind: "card_failed", on: "2026-12-24" } },
-        [],
-        at(day, 9),
-      ).rows[0]?.day;
-    expect([21, 23, 24].map(left)).toEqual([
-      "3 days left",
-      "1 day left",
-      "Last day",
-    ]);
     expect(row("free_ended")).toMatchObject({
       title: "No card yet",
       detail: "Frapp ends August 31, 2027",

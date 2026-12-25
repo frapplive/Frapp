@@ -56,6 +56,10 @@ const ALLOWED: Record<string, Record<string, string>> = {
     scaleMembers: "sample members for the Directory tests",
     scaleRows: "sample members for the Directory tests",
   },
+  "packages/hooks/src/chapter-tiles.ts": {
+    Member: LISTS,
+    directoryTile: LISTS,
+  },
   "packages/hooks/src/fraternal-order.ts": {
     FraternalRankMember: "the order alumni sort in",
     fraternalRank: "the order alumni sort in",

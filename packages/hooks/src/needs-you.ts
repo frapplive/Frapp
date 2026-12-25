@@ -6,7 +6,6 @@ import type { components } from "@repo/api-sdk";
 import {
   formatClockShort,
   formatDay,
-  formatDayHeading,
   parseInstant,
   parseInstantOrBareLocalNoon,
 } from "@repo/formatting";
@@ -29,7 +28,6 @@ import {
 } from "./calendar-task-view";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import {
-  COUNCIL_VISIT_WORDS,
   visitsToFill,
   visitToFillLine,
   type CouncilVisit,
@@ -57,8 +55,8 @@ import { useViewerUserId } from "./use-user";
  * roles its council looks for that nobody has matched (#8921), a council's
  * event with a role left to fill, the running vote on bids while names in it
  * wait on them (#7674), what the chapter's plan needs from an officer
- * (#8877), and their reminders. Worked out here once; the phone draws a
- * row's `detail`, web's narrower one its `day`.
+ * (#8877), and their reminders. Worked out here once; each app draws them as
+ * notes (`@repo/ui`'s `Note`).
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
@@ -86,10 +84,8 @@ interface RowWords {
   /** Unique in the section, and stable while the row stands for one thing. */
   key: string;
   title: string;
-  /** The phone's second line: "Poll in social · closes tomorrow". */
+  /** Under it: "Poll in social · closes tomorrow". */
   detail: string;
-  /** Web's word at the end of the line: "Tomorrow", or nothing. */
-  day: string | null;
 }
 
 interface MessagePlace {
@@ -196,7 +192,6 @@ function taskRow({ row, overdue }: DueTask, now: Date): Dated<NeedsYouRow> {
       taskId: row.id,
       title: row.title,
       detail: `Due ${day}${clock}`,
-      day: due ? formatDayHeading(due, now) : null,
       late: overdue,
       tick: tickOf(row),
     },
@@ -218,7 +213,6 @@ function askRow(ask: Ask, now: Date): Dated<NeedsYouRow> {
       detail: closes
         ? `${what} · ${CHANNELS_HOME_WORDS.closes(dayInLine(closes, now))}`
         : what,
-      day: closes ? formatDayHeading(closes, now) : null,
     },
   };
 }
@@ -240,7 +234,6 @@ function councilRow(invite: CouncilInvite): Dated<NeedsYouRow> {
       recruits: invite.recruits,
       title: invite.council_name,
       detail: COUNCIL_INVITE_WORDS.row,
-      day: null,
     },
   };
 }
@@ -257,7 +250,6 @@ function councilJobsRow({
       key: "council-jobs",
       title: COUNCIL_OFFICERS_WORDS.match(left),
       detail: council_name,
-      day: COUNCIL_OFFICERS_WORDS.matchTag,
     },
   };
 }
@@ -275,7 +267,6 @@ function requestRow(request: CouncilRequest): Dated<NeedsYouRow> {
       chapterName: request.chapter_name,
       title: request.chapter_name,
       detail: COUNCIL_REQUEST_WORDS.row,
-      day: null,
     },
   };
 }
@@ -290,7 +281,6 @@ function councilEventRow(visit: CouncilVisit, now: Date): Dated<NeedsYouRow> {
       eventId: visit.id,
       title: visit.name,
       detail: visitToFillLine(visit, now),
-      day: COUNCIL_VISIT_WORDS.choose,
     },
   };
 }
@@ -311,12 +301,10 @@ function bidVoteRow(vote: BidVote, now: Date): Dated<NeedsYouRow> {
       voteId: vote.vote_id,
       title: closes ? `${title} · ${left(vote.left)}` : title,
       detail: closes ? bidVoteClosesWords(closes, now) : votingNow,
-      day: closes ? formatDayHeading(closes, now) : CHANNELS_HOME_WORDS.now,
     },
   };
 }
 
-/** Short enough to stand beside its day in web's sidebar. */
 const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
   free_ending: "Free period ends",
   free_ended: "No card yet",
@@ -324,7 +312,7 @@ const BILLING_TITLE: Record<NeedsYouBillingKind, string> = {
   plan_ending: "Frapp ends",
 };
 
-/** The phone's line for each, which names no price: it says the date. */
+/** The line under each, which names no price: it says the date. */
 const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   free_ending: (day) => `${day} · no card added`,
   free_ended: (day) => `Frapp ends ${day}`,
@@ -332,22 +320,9 @@ const BILLING_DETAIL: Record<NeedsYouBillingKind, (day: string) => string> = {
   plan_ending: (day) => day,
 };
 
-/** "2 days left", counted by the calendar, or "Last day". */
-function daysLeft(until: Date, now: Date): string {
-  const day = (date: Date) =>
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  const left = Math.round((day(until) - day(now)) / 86_400_000);
-  if (left <= 0) return "Last day";
-  return left === 1 ? "1 day left" : `${left} days left`;
-}
-
-/** "Free period ends", with the day after it on web, or "2 days left". */
 function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
   const at = parseInstantOrBareLocalNoon(on);
   const day = formatDay(on, now) ?? on;
-  // The other two happened already, so a day beside the title would read as
-  // the day they did: they count what is left instead.
-  const ending = kind === "free_ending" || kind === "plan_ending";
   return {
     at: at?.getTime() ?? 0,
     row: {
@@ -355,7 +330,6 @@ function billingRow({ kind, on }: Billing, now: Date): Dated<NeedsYouRow> {
       key: `billing:${kind}`,
       title: BILLING_TITLE[kind],
       detail: BILLING_DETAIL[kind](day),
-      day: ending || !at ? day : daysLeft(at, now),
     },
   };
 }
@@ -387,7 +361,6 @@ function reminderRow(
       threadRootId: reminder.thread_root_id,
       title: reminder.preview,
       detail: [CHANNELS_HOME_WORDS.reminder, facts].filter(Boolean).join(" · "),
-      day: at ? formatDayHeading(at, now) : null,
       opens: reminder.message_available,
     },
   };
@@ -444,10 +417,10 @@ export function needsYouList({
 }
 
 /** The rows drawn, and how many "Show 3 more" would add. */
-export function shownNeedsYou(
-  rows: readonly NeedsYouRow[],
+export function shownNeedsYou<Row>(
+  rows: readonly Row[],
   all: boolean,
-): { rows: readonly NeedsYouRow[]; more: number } {
+): { rows: readonly Row[]; more: number } {
   return {
     rows: all ? rows : rows.slice(0, NEEDS_YOU_ROWS),
     more: Math.max(0, rows.length - NEEDS_YOU_ROWS),

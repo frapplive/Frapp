@@ -164,8 +164,7 @@ export const TASK_PAGE_WORDS = {
   deleteOneBody: "Only this person's part goes. This can't be undone.",
   deleteForEveryone: "Delete for everyone",
   deleteForEveryoneTitle: "Delete this task for everyone?",
-  deleteForEveryoneBody:
-    "This deletes it for everyone. This can't be undone.",
+  deleteForEveryoneBody: "This deletes it for everyone. This can't be undone.",
   cancel: "Cancel",
   sendBackTitle: "Send it back",
   sendBackLabel: "What needs to change?",
@@ -194,8 +193,7 @@ export const TASK_PAGE_WORDS = {
   copyFailed: EVENT_MENU_WORDS.copyFailed,
   /** The head's facts' words (#7897), on hover or a tap of each symbol. */
   facts: {
-    repeats: (pattern: string) =>
-      `Repeats ${midSentence(pattern)}`,
+    repeats: (pattern: string) => `Repeats ${midSentence(pattern)}`,
     photo: "Photo needed",
     link: "Link needed",
     points: (points: string) => points,

@@ -654,7 +654,7 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and what it asks of the bar at its foot (`bar`, § Bar).
 Content never sits under the notch, the home indicator or the bar.
-A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
+A screen people read and browse (the five tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
 ### Header
@@ -662,11 +662,11 @@ A thread whose composer waits at the foot `fills`: short content still reaches d
 The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/9141); Paul, 2026-12-24, of the title beside glass buttons: "It looks off to me"): its name, large and bold on the ground (`pageName`), and under it the view someone is in (§ ViewWord). The way back, the page's main button and its search are in the bar (§ Bar).
 
 - It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island.
-- Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (the bell atop Chat, Resources' Google Drive).
+- Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (Resources' Google Drive).
 - A record's own name is its page's: an event's, a task's, a meeting's. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
 - A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
-- A name that opens something has a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
+- A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.
 - A page can have one quiet line under its name (`line`): an open file's "PDF in House". A page about one person leads with their face (`lead`).
 - Your Profile has your photo for its top, so your name is under the photo and the gear is at the end of its row.
 
@@ -688,7 +688,7 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 
 | Where                                                                                                                  | What it holds                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the four places under them                                                                     |
+| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the five places under them                                                                     |
 | A page opened from there                                                                                               | Back, the line or the page's own search, and the page's button                                                                                                |
 | A page with something to answer                                                                                        | Back, the quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut |
 | A form, or a page being changed                                                                                        | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X                                                                     |
@@ -703,7 +703,7 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 - **The button** is the one thing most visits to that screen come to do, or the form's commit, for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture. Edit is the button of an event, a task or a posting with nothing else to do there; otherwise it is the first row of the page's "...".
 - **The page's own search** is typed in the bar, which rides up on the keyboard. While someone types it has the bar to itself but for the way back. With words left in it the page's button is back as its symbol, since what it does may be for what was found (Copy emails). Its X, or Android's back, empties it and puts the keyboard away. It says what it searches ("Search 26 members") where that fits, and Search where it doesn't.
 - **The way back** does what the swipe does. In a mode of the page (the Directory's Edit order, giving a role to several) the bar's way out and Android's back both leave the mode, and the swipe waits until it is over. Cancel asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
-- **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
+- **The places** are the five tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
 
 On a tab, reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
 On an opened page it rides on the keyboard, and the field being typed in is scrolled clear of it, so Save is never under either.

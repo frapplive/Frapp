@@ -74,11 +74,17 @@ export function useSendMeetingTranscript(): {
           }),
         );
         if (read.error) return { ok: false, problem: errorCopy(read.error) };
-        const notes = notesWithTranscript(read.data?.mine.notes ?? "", transcript);
+        const notes = notesWithTranscript(
+          read.data?.mine.notes ?? "",
+          transcript,
+        );
         if (notes.length > MEETING_NOTES_MAX_LENGTH) {
           return {
             ok: false,
-            problem: MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, notes.length),
+            problem: MEETING_NOTES_COPY.tooLong(
+              MEETING_NOTES_MAX_LENGTH,
+              notes.length,
+            ),
           };
         }
         await save.mutateAsync({

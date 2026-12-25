@@ -241,7 +241,10 @@ describe("Change before creating", () => {
 
 describe("suggestedTaskFormWho", () => {
   it("opens the form with the card's people, Everyone invited or set", () => {
-    expect(suggestedTaskFormWho(null)).toEqual({ assigneeIds: [], audience: null });
+    expect(suggestedTaskFormWho(null)).toEqual({
+      assigneeIds: [],
+      audience: null,
+    });
     expect(suggestedTaskFormWho({ kind: "people", userIds: ["u1"] })).toEqual({
       assigneeIds: ["u1"],
       audience: null,
