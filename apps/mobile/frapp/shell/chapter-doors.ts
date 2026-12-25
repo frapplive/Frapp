@@ -22,16 +22,13 @@ export type ChapterDoor = {
   place?: ShellPlace;
 };
 
-/**
- * In the boards' order (R10Phones, "The chapter's page"). Messages and
- * Calendar are tabs, so they are not listed.
- */
+/** In the Chapter tab's order (#9142). Calendar is a tab, so it isn't listed. */
 const PLACES: readonly ShellPlace[] = [
   "directory",
   "resources",
-  "recruitment",
-  // The chapter's albums (Paul, 2026-12-11, the 3H sheet: P3HPhoneChapter).
+  // The chapter's albums (Paul, 2026-12-11), beside Resources on the tab.
   "photos",
+  "recruitment",
 ];
 
 const door = (place: ShellPlace): ChapterDoor => ({
@@ -43,8 +40,8 @@ const door = (place: ShellPlace): ChapterDoor => ({
 });
 
 /**
- * The chapter's places this member has, for the chapter's page and the bar's
- * Go to: one list, so a place is never in one and missing from the other. A
+ * The chapter's places this member has, for the Chapter tab's tiles and the
+ * bar's Go to: one list, so a place is never in one and missing from the other. A
  * council leads with its own Calendar, its Recruitment (#8788) and its
  * Chapters (#8307), as web's council sidebar draws them.
  *

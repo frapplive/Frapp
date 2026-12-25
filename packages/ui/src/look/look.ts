@@ -1,10 +1,17 @@
-import type { paper, ticket, TicketColour, turn } from "@repo/theme/paper";
+import type {
+  paper,
+  PAPERS,
+  ticket,
+  TicketColour,
+  turn,
+} from "@repo/theme/paper";
 import type {
   color,
   eventTypeColor,
   FontWeightToken,
   opacity,
   radius,
+  shadow,
   size,
   space,
   TypeRoleName,
@@ -35,7 +42,7 @@ export type Colour =
   | `ticket.${TicketColour}`
   | `ticketStub.${TicketColour}`;
 /** What a part is cut from: a color that falls away from its lit side. */
-export type Paper = "sheet" | `ticket.${keyof typeof ticket}`;
+export type Paper = (typeof PAPERS)[number] | `ticket.${keyof typeof ticket}`;
 export type Space = keyof typeof space;
 /** A size by name, a step of the spacing scale, or the whole width there is. */
 export type Length = keyof typeof size | Space | "full";
@@ -47,14 +54,17 @@ export type Style = {
   bottom?: Space;
   left?: Space;
   right?: Space;
-  flexDirection?: "row";
+  flexDirection?: "row" | "column";
   /** Takes what room is left. */
   flex?: 1;
-  alignItems?: "center";
+  flexGrow?: 1;
+  alignItems?: "center" | "flex-start";
   alignSelf?: "flex-start";
   justifyContent?: "center" | "flex-start";
   gap?: Space;
   marginTop?: Space;
+  /** Stands over the top edge by this much, never beside `marginTop`. */
+  raise?: Space;
   paddingVertical?: Space;
   paddingLeft?: Space;
   /** A size by name keeps words clear of what is drawn beside them. */
@@ -79,6 +89,7 @@ export type Style = {
   borderBottomRightRadius?: Radius;
   /** Laid by hand, a little off square. */
   rotate?: keyof typeof turn;
+  shadow?: keyof typeof shadow;
   opacity?: keyof typeof opacity;
   overflow?: "hidden";
   /** A part of words: the type role they are set in, whole. */

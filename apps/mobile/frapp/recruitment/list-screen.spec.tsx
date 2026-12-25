@@ -798,7 +798,7 @@ describe("the list's states", () => {
   it("goes back when the viewer's role or chapter can't use it", async () => {
     state.entry = entry([], { show: false, settled: true });
     await draw();
-    // Opened by a link, with nothing behind it: the chapter's page.
+    // Opened by a link, with nothing behind it: the Chapter tab.
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/chapter");
     act(() => tree!.unmount());
     vi.mocked(vi.mocked(useRouter)().canGoBack).mockReturnValueOnce(true);

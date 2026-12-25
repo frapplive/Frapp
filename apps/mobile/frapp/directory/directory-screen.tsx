@@ -79,8 +79,7 @@ import { useDirectoryRowActions } from "./row-actions";
 /**
  * The Directory on the phone (#6454, 3D2 to 3D4; boards R8Phones and
  * R15Directory's phones), web's `frapp/directory/directory-page.tsx` as a
- * pushed screen from the chapter's page. Reached from the chapter's name
- * (Paul, 2026-11-30, 11:50 AM).
+ * pushed screen from the Chapter tab.
  *
  * One list of the chapter. The header holds the way back and, by one rule
  * with web's (`directoryHeader`, #7898 row 13), Invite as its button on

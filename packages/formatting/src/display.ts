@@ -246,6 +246,15 @@ export function formatMessageTime(
 }
 
 /**
+ * When the last thing in a list of conversations was said: the clock today,
+ * and before that the day alone. Empty when it doesn't parse.
+ */
+export function formatListTime(value: unknown, now: Date = new Date()): string {
+  const at = toDate(value);
+  return at ? (pastDayWords(at, now) ?? time(at)) : "";
+}
+
+/**
  * When a thread's last reply came, after "Last reply": `"at 2:00 PM"` today,
  * then the day alone (`"yesterday"`, `"Friday"`, `"December 14"`), short
  * enough to share one line with the reply count on a phone. Empty when it

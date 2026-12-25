@@ -62,7 +62,7 @@ const HEADER_SYMBOLS: Record<ResourcesHeaderAction, SymbolName> = {
 /**
  * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
  * R4Phones3): web's `resources/resources-page.tsx`, pushed from the
- * chapter's page. At the top, Documents and Backwork under the title, then
+ * Chapter tab. At the top, Documents and Backwork under the title, then
  * the field, Pinned, Changed lately and the folders. A place is its own
  * screen, pushed over the one it was opened from (`?folder=<key>`), with
  * the folder's name as the title and the path under it, so Back steps out.

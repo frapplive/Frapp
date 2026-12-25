@@ -166,9 +166,8 @@ describe("the phone's notifications", () => {
       )
       .map((node) => screenText({ root: node } as ReactTestRenderer));
 
-  it("draws the shape of the list while it loads, with a way back", async () => {
+  it("draws the shape of the list while it loads", async () => {
     await draw(undefined);
-    expect(named("Back to Chat")).toBeDefined();
     expect(screenText(tree!)).not.toContain(EMPTY_PLACES.notifications.line);
     expect(
       tree!.root.findAll(

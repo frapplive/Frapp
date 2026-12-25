@@ -443,6 +443,10 @@ export const CHANNEL_LIST_WORDS = {
   failed: "The channels didn't load",
   loading: "Loading the channels",
   none: "No channels yet.",
+  /** What the phone's list shows, as the word beside Chat's title (#9142). */
+  everything: "Everything",
+  unread: "Unread",
+  notMuted: "Not muted",
   /** The group of a conversation's thread rows under it (#5277), spoken. */
   threadsIn: (conversation: string) => `Threads in ${conversation}`,
 } as const;
@@ -674,6 +678,10 @@ export const MESSAGES_PAGE_WORDS = {
   noMatch: "No conversations match.",
   loading: "Loading your conversations",
   failed: "Your conversations didn't load",
+  /** The phone's two views of the list (#9142). */
+  everyone: "Everyone",
+  unread: "Unread",
+  noneUnread: "Nothing unread.",
   /** With no conversation chosen, beside the list. */
   pick: "Pick a conversation.",
 } as const;

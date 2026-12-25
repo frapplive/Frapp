@@ -645,10 +645,10 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     renderHook(() => usePushRuntime());
 
     await waitFor(() =>
-      expect(mockState.router.push).toHaveBeenCalledWith("/notifications"),
+      expect(mockState.router.dismissTo).toHaveBeenCalledWith("/notifications"),
     );
     expect(mockState.markRead).not.toHaveBeenCalled();
-    expect(mockState.router.push).toHaveBeenCalledTimes(1);
+    expect(mockState.router.push).not.toHaveBeenCalled();
     // A refusal can't change on a retry.
     expect(mockState.selectChapter).toHaveBeenCalledTimes(1);
     // The held tap is let go, so the launch logo lifts.
@@ -672,7 +672,9 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     await waitFor(() =>
       expect(mockState.markRead).toHaveBeenCalledWith("notif-x"),
     );
-    expect(mockState.router.push).not.toHaveBeenCalledWith("/notifications");
+    expect(mockState.router.dismissTo).not.toHaveBeenCalledWith(
+      "/notifications",
+    );
   });
 
   it("lands on the notification list when the switch fails twice", async () => {
@@ -681,7 +683,7 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     renderHook(() => usePushRuntime());
 
     await waitFor(() =>
-      expect(mockState.router.push).toHaveBeenCalledWith("/notifications"),
+      expect(mockState.router.dismissTo).toHaveBeenCalledWith("/notifications"),
     );
     expect(mockState.selectChapter).toHaveBeenCalledTimes(2);
     expect(mockState.markRead).not.toHaveBeenCalled();
@@ -698,6 +700,7 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     );
     await act(async () => {});
     expect(mockState.router.push).not.toHaveBeenCalled();
+    expect(mockState.router.dismissTo).not.toHaveBeenCalled();
     // The tap is done with: the next one opens.
     act(() => {
       for (const listener of mockState.responseListeners) {
@@ -817,7 +820,7 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
       expect(mockState.markRead).toHaveBeenCalledWith("notif-y"),
     );
     // The replaced tap's failure doesn't send the member to the list.
-    expect(mockState.router.push).not.toHaveBeenCalledWith("/notifications");
+    expect(mockState.router.dismissTo).not.toHaveBeenCalled();
   });
 
   it("opens in place for a push from the active chapter", () => {

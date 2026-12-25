@@ -464,7 +464,7 @@ function untickOf(row: TaskRowModel): TaskRowModel | null {
 }
 
 /** The one press a row of one's own keeps: Mark done, when nothing is asked. */
-function tickOf(row: TaskRowModel): TaskRowModel | null {
+export function tickOf(row: TaskRowModel): TaskRowModel | null {
   if (row.isDone || row.proofKind !== "none" || rowIsSentBack(row)) return null;
   return nextTapSequence(row.storedStatus, row.displayStatus).length > 0
     ? row

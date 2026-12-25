@@ -56,9 +56,11 @@ export function Ticket(props: TicketProps) {
         </Svg>
       </View>
       <View {...ui("body", { cut, size, name })}>
-        <View {...ui("picture", { size, state })}>
-          <Picture name={picture} {...ui("art")} />
-        </View>
+        {size === "small" ? null : (
+          <View {...ui("picture", { size, state })}>
+            <Picture name={picture} {...ui("art")} />
+          </View>
+        )}
         <Text {...ui("title", { size })} numberOfLines={2}>
           {title}
         </Text>

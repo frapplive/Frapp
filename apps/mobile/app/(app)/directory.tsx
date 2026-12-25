@@ -6,7 +6,7 @@ import { DIRECTORY_LIST_PARAM } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 
 /**
- * The Directory (3D2, #7434), pushed from the chapter's page; `?list=` opens
+ * The Directory (3D2, #7434), pushed from the Chapter tab; `?list=` opens
  * it on one of its lists (`directoryPath`, web's `/members?tab=`), and
  * `?new=1` with its Invite sheet open, as New's Invite opens it
  * (`DIRECTORY_INVITE_PATH`, #8191).
