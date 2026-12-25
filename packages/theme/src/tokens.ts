@@ -415,6 +415,8 @@ export const size = {
   /** A pane's header, and the compact one over a file or a thread. */
   paneHeader: 68,
   paneHeaderCompact: 56,
+  /** An album's cover, across the top of its pane and under its header (web). */
+  albumCover: 400,
   /**
    * The least a pane header's title is given, about six letters: the
    * controls fold, and at a phone's width go behind one "...", before the
@@ -915,6 +917,11 @@ export const container = {
    * them in a narrower pane, where a ticket needs the whole width.
    */
   dayBeside: 480,
+  /**
+   * Photos puts four covers to a line and an album six photos from this wide,
+   * and the phone's two and three in a narrower pane.
+   */
+  photosWide: 560,
 } as const;
 
 /**

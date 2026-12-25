@@ -10,8 +10,10 @@ import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { type AlbumPhoto, type AlbumRead, useAlbumReadTo } from "@repo/hooks";
 import {
   ALBUM_GRIDS,
-  type AlbumBlock,
+  type AlbumBlocksDrawn,
   albumBlocks,
+  albumBlocksNear,
+  albumBlockTops,
   largePhotoAt,
 } from "@repo/hooks/album-look";
 import type { ScreenScroll } from "@/lib/screen-scroll";
@@ -19,32 +21,6 @@ import { color, radius, size, space } from "@repo/theme/phone";
 
 const GRID = ALBUM_GRIDS.phone;
 const GAP = space[1];
-
-/** The blocks drawn, from the first to before the last. */
-type Drawn = { from: number; to: number };
-
-/** Where each block starts under the grid's top, then where the last ends. */
-function blockTops(blocks: readonly AlbumBlock[], cell: number): number[] {
-  const tops = [0];
-  for (const { large } of blocks) {
-    const tall = large ? cell * 2 + GAP : cell;
-    tops.push(tops[tops.length - 1]! + tall + GAP);
-  }
-  return tops;
-}
-
-/**
- * The blocks to draw for what is on the screen, and as much again above and
- * below it, so a flick doesn't outrun them.
- */
-function drawnFor(tops: readonly number[], y: number, tall: number): Drawn {
-  const last = tops.length - 1;
-  let from = 0;
-  while (from < last - 1 && tops[from + 1]! < y - tall) from += 1;
-  let to = from + 1;
-  while (to < last && tops[to]! < y + tall * 2) to += 1;
-  return { from, to };
-}
 
 export type AlbumGridHandle = { scrolled: (scroll: ScreenScroll) => void };
 
@@ -78,13 +54,13 @@ export function AlbumGrid({
   const cell =
     (window.width - 2 * size.screenInset - (columns - 1) * GAP) / columns;
   const blocks = useMemo(() => albumBlocks(count, GRID), [count]);
-  const tops = useMemo(() => blockTops(blocks, cell), [blocks, cell]);
+  const tops = useMemo(() => albumBlockTops(blocks, cell, GAP), [blocks, cell]);
   // Where the grid starts in the page. Until it is laid out, the page is at
   // its top and the grid near enough to it.
   const top = useRef(0);
   const at = useRef({ y: 0, tall: window.height });
-  const [drawn, setDrawn] = useState<Drawn>(() =>
-    drawnFor(tops, 0, window.height),
+  const [drawn, setDrawn] = useState<AlbumBlocksDrawn>(() =>
+    albumBlocksNear(tops, 0, window.height),
   );
   // An album that lost photos has fewer blocks than were drawn of it.
   const to = Math.min(drawn.to, blocks.length);
@@ -92,7 +68,11 @@ export function AlbumGrid({
   useAlbumReadTo(read, blocks[to - 1]?.end ?? 0, onReadFailed);
 
   function look() {
-    const next = drawnFor(tops, at.current.y - top.current, at.current.tall);
+    const next = albumBlocksNear(
+      tops,
+      at.current.y - top.current,
+      at.current.tall,
+    );
     if (next.from !== from || next.to !== to) setDrawn(next);
   }
   useImperativeHandle(ref, () => ({
@@ -102,12 +82,14 @@ export function AlbumGrid({
     },
   }));
 
-  const large = { width: cell * 2 + GAP, height: cell * 2 + GAP };
-  const small = { width: cell, height: cell };
-  const draw = (index: number, box: { width: number; height: number }) => {
+  const large = cell * 2 + GAP;
+  const draw = (index: number, side: number) => {
     const photo = read.data?.photos[index];
     return (
-      <View key={photo?.id ?? index} style={[box, !photo && styles.coming]}>
+      <View
+        key={photo?.id ?? index}
+        style={[{ width: side, height: side }, !photo && styles.coming]}
+      >
         {photo ? children(photo, index) : null}
       </View>
     );
@@ -131,7 +113,7 @@ export function AlbumGrid({
           <View key={block.start} style={[styles.block, { top: tops[place] }]}>
             {block.large === "left" ? draw(big!, large) : null}
             <View style={big === null ? styles.line : styles.beside}>
-              {rest.map((index) => draw(index, small))}
+              {rest.map((index) => draw(index, cell))}
             </View>
             {block.large === "right" ? draw(big!, large) : null}
           </View>

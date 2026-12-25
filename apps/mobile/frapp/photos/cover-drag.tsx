@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   type AccessibilityActionEvent,
   StyleSheet,
@@ -17,6 +17,7 @@ import type { AlbumPhoto, CoverFocus } from "@repo/hooks";
 import {
   coverDragAxis,
   coverFocusAfterDrag,
+  coverFocusAfterStep,
   coverRoom,
 } from "@repo/hooks/album-look";
 import { PHOTOS_COPY } from "@repo/validation";
@@ -114,39 +115,28 @@ function Draggable({
   });
   const from = useSharedValue({ x: 0, y: 0 });
   const held = useSharedValue(0);
-  const resting = useRef(focus);
 
-  const moveTo = (next: CoverFocus) => {
-    resting.current = next;
-    onMoved(next);
-  };
-  const dropped = useRef<(moved: { x: number; y: number }) => void>(() => {});
-  useEffect(() => {
-    dropped.current = (moved) =>
-      moveTo(coverFocusAfterDrag({ from: resting.current, moved, room }));
-  });
-  const pan = useMemo(() => {
-    const drop = (x: number, y: number) => dropped.current({ x, y });
-    return Gesture.Pan()
-      .minDistance(0)
-      .onBegin(() => {
-        from.set(at.get());
-        held.set(withTiming(1, { duration: motion.micro.duration }));
-      })
-      .onUpdate((event) => {
-        const start = from.get();
-        at.set({
-          x: Math.min(0, Math.max(-across, start.x + event.translationX)),
-          y: Math.min(0, Math.max(-down, start.y + event.translationY)),
-        });
-      })
-      .onFinalize(() => {
-        held.set(withTiming(0, { duration: motion.standard.duration }));
-        const start = from.get();
-        const end = at.get();
-        runOnJS(drop)(end.x - start.x, end.y - start.y);
+  const drop = (x: number, y: number) =>
+    onMoved(coverFocusAfterDrag({ from: focus, moved: { x, y }, room }));
+  const pan = Gesture.Pan()
+    .minDistance(0)
+    .onBegin(() => {
+      from.set(at.get());
+      held.set(withTiming(1, { duration: motion.micro.duration }));
+    })
+    .onUpdate((event) => {
+      const start = from.get();
+      at.set({
+        x: Math.min(0, Math.max(-across, start.x + event.translationX)),
+        y: Math.min(0, Math.max(-down, start.y + event.translationY)),
       });
-  }, [across, down, at, from, held]);
+    })
+    .onFinalize(() => {
+      held.set(withTiming(0, { duration: motion.standard.duration }));
+      const start = from.get();
+      const end = at.get();
+      runOnJS(drop)(end.x - start.x, end.y - start.y);
+    });
 
   const slid = useAnimatedStyle(() => ({
     transform: [{ translateX: at.get().x }, { translateY: at.get().y }],
@@ -155,12 +145,9 @@ function Draggable({
   function step(event: AccessibilityActionEvent) {
     if (!axis) return;
     const by = event.nativeEvent.actionName === "increment" ? STEP : -STEP;
-    const next = {
-      ...resting.current,
-      [axis]: Math.min(100, Math.max(0, resting.current[axis] + by)),
-    };
+    const next = coverFocusAfterStep(focus, axis, by);
     at.set({ x: (-across * next.x) / 100, y: (-down * next.y) / 100 });
-    moveTo(next);
+    onMoved(next);
   }
 
   return (

@@ -5,7 +5,6 @@ import {
   useContext,
   useImperativeHandle,
   useRef,
-  type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
 } from "react";
 import { MainActionPlace } from "@repo/hooks/main-action";
@@ -136,8 +135,9 @@ export function PaneBody({
   className,
   keep,
   tight = false,
+  ref,
   ...props
-}: ComponentPropsWithoutRef<"div"> & {
+}: ComponentPropsWithRef<"div"> & {
   keep?: string;
   /**
    * Its rows need the room, in a pane too narrow for its own edge: they take
@@ -148,6 +148,7 @@ export function PaneBody({
   const own = usePaneEdge();
   const edgeClass = tight ? PANE_EDGE_CLASSES.side : own;
   const box = useRef<HTMLDivElement>(null);
+  useImperativeHandle(ref, () => box.current!, []);
   useKeptScroll(box, keep);
   return (
     <div

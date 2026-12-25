@@ -80,7 +80,7 @@ function photoName(index: number, total: number): string {
  * holds Copy Image (#8634) and Save to Photos, and for `can_edit` Make cover
  * and Remove from album (confirmed, saying whether it stays in chat). Change
  * cover is a pick, as Google Photos' "Set album cover" is, and then the photo
- * is dragged to the part of it to hold in view; the bar's Back is a step
+ * is dragged to the part of it to hold in view; the bar's Cancel is a step
  * back, and Make cover keeps it. Offline, the edits stay in the menus and say
  * why they can't be done.
  *
@@ -357,7 +357,7 @@ function AlbumPage({
     bar = { onBack: stepBack, fact: { title: PHOTOS_COPY.pickCover } };
   } else if (cover) {
     bar = {
-      onBack: stepBack,
+      onCancel: stepBack,
       main: {
         label: PHOTOS_COPY.makeCover,
         symbol: "addPhoto",

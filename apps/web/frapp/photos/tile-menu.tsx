@@ -17,6 +17,7 @@ export function TileMenu({
   name,
   entries,
   busy = false,
+  className,
   children,
 }: {
   /** The tile's name: the menu is "More for <name>". */
@@ -24,6 +25,8 @@ export function TileMenu({
   entries: readonly MenuEntry[];
   /** A write is running on it: dimmed in place, and nothing to press. */
   busy?: boolean;
+  /** The room it takes in its grid. */
+  className?: string;
   /** The tile itself: one element that takes a ref and spreads its props. */
   children: ReactNode;
 }) {
@@ -34,6 +37,7 @@ export function TileMenu({
       className={cn(
         "fr:group fr:relative fr:min-w-0",
         busy && "fr:pointer-events-none fr:opacity-disabled",
+        className,
       )}
     >
       {children}

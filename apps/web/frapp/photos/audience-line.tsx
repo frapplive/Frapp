@@ -18,10 +18,7 @@ export function AudienceLine({
       className="fr:m-0 fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-label fr:text-text-muted"
     >
       {lock ? (
-        <S.lock
-          aria-hidden="true"
-          className="fr:size-icon-small fr:shrink-0"
-        />
+        <S.lock aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
       ) : null}
       <span className="fr:min-w-0">{children}</span>
     </p>

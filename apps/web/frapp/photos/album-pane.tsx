@@ -1,21 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  albumLength,
   usePhotoAlbum,
   useRemoveAlbumPhoto,
   useUpdatePhotoAlbum,
   type AlbumPhoto,
+  type CoverFocus,
   type PhotoAlbum,
 } from "@repo/hooks";
 import { statusOf } from "@repo/api-sdk";
+import { COVER_MIDDLE, wholeFocus } from "@repo/hooks/album-look";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
   PHOTOS_COPY,
   PHOTOS_WRITE_FAILED,
-  photoCountLabel,
   removeAlbumPhotoConfirm,
 } from "@repo/validation";
 import { downloadPhotos } from "../chat/message-menu";
@@ -28,18 +30,16 @@ import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
 import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
+import { AlbumGrid } from "./album-grid";
+import { AlbumCover, AlbumName, AlbumWords } from "./album-poster";
 import { ALBUM_TILE_ATTRIBUTE, AlbumViewer } from "./album-viewer";
 import { SquaresSkeleton } from "./add-photos";
-import {
-  PHOTO_CORNER_CLASS,
-  PHOTO_GRID_CLASS,
-  PhotoSquare,
-} from "./photo-square";
+import { CoverDrag } from "./cover-drag";
+import { PHOTO_CORNER_CLASS, PhotoSquare } from "./photo-square";
 import { TileMenu } from "./tile-menu";
 
 const failed = (what: string, error: unknown) =>
@@ -51,27 +51,42 @@ const failed = (what: string, error: unknown) =>
     track: "album-pane: toast line",
   });
 
+const readFailed = (error: unknown) =>
+  failed(PHOTOS_COPY.morePhotosFailed, error);
+
 /**
- * One album (P3HAlbum; `spec/behavior/photos.md` § Screens), in place of the
- * grid with a back crumb to Photos, at `?album=<id>` as today. Its name and
- * "84 photos" are the content's first lines; the photos follow in the order
- * they were added, each opening the viewer. **Add photos** is the one main
- * action, for every member, and each photo's own menu holds Copy Image and
- * Download for everyone (#8634), as the phone's press and hold does. For the
- * album's maker or whoever manages albums (`can_edit`), "..." holds Rename,
- * Change cover and Delete album (red, last), and a photo's menu adds Make
- * cover and Remove from album.
+ * Change cover's two steps: a photo is picked, then dragged into place. A
+ * photo's own Make cover starts at the second.
+ */
+type CoverStep =
+  | { step: "pick" }
+  | { step: "place"; photo: AlbumPhoto; focus: CoverFocus; picked: boolean };
+
+/**
+ * One album (`spec/behavior/photos.md` § Screens), in place of the grid with
+ * a back crumb to Photos, at `?album=<id>` as today: its cover across the
+ * pane's top with its name, "84 photos", when they are from and who added
+ * them on its foot, and its photos under it, a large one every few lines
+ * (`AlbumGrid`), each opening the viewer. An album with nothing in it has its
+ * name in the pane's body. **Add photos** is the one main action, for every
+ * member, and each photo's own menu holds Copy Image and Download for
+ * everyone (#8634), as the phone's press and hold does. For the album's maker
+ * or whoever manages albums (`can_edit`), "..." holds Rename, Change cover
+ * and Delete album (red, last), and a photo's menu adds Make cover and Remove
+ * from album.
  *
- * Change cover is a pick, as Google Photos' "Set album cover" is: the count
- * line becomes "Pick a photo for the cover." with Cancel, and the next photo
- * pressed is the cover.
+ * Change cover is a pick, as Google Photos' "Set album cover" is: the line
+ * under the name becomes "Pick a photo for the cover.", and the next photo
+ * pressed comes up in the cover's place to be dragged to the part of it to
+ * hold in view (`CoverDrag`). In the header Cancel is a step back, and Make
+ * cover keeps it.
  *
- * An album whose read answers 404 was deleted elsewhere while the page's
- * list still held it: the body says so and `onGone` tells the page.
+ * An album whose read answers 404 was deleted elsewhere, or is no longer
+ * theirs to see, while the page's list still held it: the body says so and
+ * `onGone` tells the page.
  */
 export function AlbumPane({
   albumId,
-  knownTitle,
   back,
   onAdd,
   onRename,
@@ -80,8 +95,6 @@ export function AlbumPane({
   onClose,
 }: {
   albumId: string;
-  /** The album's title from the list, until its own read lands. */
-  knownTitle: string | null;
   /** Back to the albums, or to the page the album was opened from. */
   back: { to: string; onBack: () => void };
   onAdd: () => void;
@@ -92,30 +105,62 @@ export function AlbumPane({
   onClose?: () => void;
 }) {
   const albumQuery = usePhotoAlbum(albumId);
-  const album = albumQuery.data;
-  const deleted =
-    albumQuery.isError && !album && statusOf(albumQuery.error) === 404;
+  const deleted = albumQuery.isError && statusOf(albumQuery.error) === 404;
+  const album = deleted ? undefined : albumQuery.data;
   useEffect(() => {
     if (deleted) onGone();
   }, [deleted, onGone]);
   const update = useUpdatePhotoAlbum();
   const remove = useRemoveAlbumPhoto();
   const [viewing, setViewing] = useState<number | null>(null);
-  const [pickingCover, setPickingCover] = useState(false);
+  const [cover, setCover] = useState<CoverStep | null>(null);
   const [removing, setRemoving] = useState<AlbumPhoto | null>(null);
   // The photo a write is running on, dimmed in place.
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
-  const title = album?.title ?? knownTitle ?? PHOTOS_COPY.title;
+  const count = album ? albumLength(album) : 0;
+  const placing = cover?.step === "place" ? cover : null;
 
-  async function setCover(photo: AlbumPhoto) {
-    setPickingCover(false);
-    setBusyPhoto(photo.id);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const coverBox = useRef<HTMLDivElement | null>(null);
+  // Where the page was before a cover came up at its top, for going back.
+  const pickedFrom = useRef(0);
+
+  function placeCover(photo: AlbumPhoto, picked: boolean) {
+    pickedFrom.current = scroller.current?.scrollTop ?? 0;
+    scroller.current?.scrollTo?.({ top: 0 });
+    setCover({
+      step: "place",
+      photo,
+      picked,
+      // The cover there is starts where it is held.
+      focus:
+        (photo.id === album?.cover_photo_id ? album.cover_focus : null) ??
+        COVER_MIDDLE,
+    });
+  }
+
+  function stepBack() {
+    if (!placing) return setCover(null);
+    setCover(placing.picked ? { step: "pick" } : null);
+    scroller.current?.scrollTo?.({ top: pickedFrom.current });
+  }
+
+  async function makeCover({
+    photo,
+    focus,
+  }: {
+    photo: AlbumPhoto;
+    focus: CoverFocus;
+  }) {
     try {
-      await update.mutateAsync({ id: albumId, cover_photo_id: photo.id });
+      await update.mutateAsync({
+        id: albumId,
+        cover_photo_id: photo.id,
+        cover_focus: wholeFocus(focus),
+      });
+      setCover(null);
     } catch (error) {
       failed(PHOTOS_WRITE_FAILED.cover, error);
-    } finally {
-      setBusyPhoto(null);
     }
   }
 
@@ -138,12 +183,15 @@ export function AlbumPane({
           icon: <S.edit aria-hidden="true" />,
           onSelect: () => onRename(album),
         },
-        {
-          label: PHOTOS_COPY.changeCover,
-          icon: <S.addPhoto aria-hidden="true" />,
-          disabled: album.photos.length < 2,
-          onSelect: () => setPickingCover(true),
-        },
+        ...(album.photos.length > 0
+          ? [
+              {
+                label: PHOTOS_COPY.changeCover,
+                icon: <S.addPhoto aria-hidden="true" />,
+                onSelect: () => setCover({ step: "pick" }),
+              },
+            ]
+          : []),
         "separator",
         {
           label: PHOTOS_COPY.deleteAlbum,
@@ -172,12 +220,15 @@ export function AlbumPane({
     },
     ...(album?.can_edit
       ? [
-          {
-            label: PHOTOS_COPY.makeCover,
-            icon: <S.addPhoto aria-hidden="true" />,
-            disabled: photo.id === album.cover_photo_id,
-            onSelect: () => void setCover(photo),
-          },
+          ...(photo.id === album.cover_photo_id
+            ? []
+            : [
+                {
+                  label: PHOTOS_COPY.makeCover,
+                  icon: <S.addPhoto aria-hidden="true" />,
+                  onSelect: () => placeCover(photo, false),
+                },
+              ]),
           "separator" as const,
           {
             label: PHOTOS_COPY.removeFromAlbum,
@@ -192,13 +243,10 @@ export function AlbumPane({
   let body;
   if (albumQuery.isPending) {
     body = (
-      <>
-        <Skeleton label={PHOTOS_COPY.loadingAlbum}>
-          <SkeletonLine size="title" width="medium" />
-          <SkeletonLine size="meta" width="short" />
-        </Skeleton>
+      <Skeleton label={PHOTOS_COPY.loadingAlbum}>
+        <SkeletonWords size="display" width="medium" />
         <SquaresSkeleton />
-      </>
+      </Skeleton>
     );
   } else if (deleted) {
     body = <EmptyLine>{PHOTOS_COPY.albumGone}</EmptyLine>;
@@ -211,53 +259,40 @@ export function AlbumPane({
         onRetry={() => void albumQuery.refetch()}
       />
     );
-  } else {
-    const total = album.photos.length;
+  } else if (count === 0) {
     body = (
       <>
-        <div className="fr:flex fr:flex-col fr:gap-1">
-          {/* The header names the page for a screen reader (its `back`). */}
-          <p
-            aria-hidden="true"
-            className="fr:m-0 fr:truncate fr:text-display fr:text-text"
+        <AlbumName album={album} />
+        <EmptyPlace place="album" onAdd={onAdd} />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <AlbumWords album={album} count={count} cover={cover?.step ?? null} />
+        <div className={cn(placing && "fr:opacity-framed-rest")}>
+          <AlbumGrid
+            scroller={scroller}
+            read={albumQuery}
+            count={count}
+            onReadFailed={readFailed}
           >
-            {album.title}
-          </p>
-          {pickingCover ? (
-            <p
-              role="status"
-              className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text"
-            >
-              {PHOTOS_COPY.pickCover}
-              <LinkButton onClick={() => setPickingCover(false)}>
-                {CONTROL_WORDS.cancel}
-              </LinkButton>
-            </p>
-          ) : total > 0 ? (
-            <p className="fr:m-0 fr:text-label fr:text-text-muted fr:tabular-nums">
-              {photoCountLabel(total)}
-            </p>
-          ) : null}
-        </div>
-        {total === 0 ? (
-          <EmptyPlace place="album" onAdd={onAdd} />
-        ) : (
-          <ul role="list" className={PHOTO_GRID_CLASS}>
-            {album.photos.map((photo, index) => {
-              const name = MESSAGE_WORDS.showPhoto(index + 1, total);
+            {(photo, index, roomClass) => {
+              const name = MESSAGE_WORDS.showPhoto(index + 1, count);
               return (
                 <TileMenu
                   key={photo.id}
                   name={name}
                   busy={busyPhoto === photo.id}
-                  entries={pickingCover ? [] : photoEntries(photo)}
+                  entries={cover ? [] : photoEntries(photo)}
+                  className={roomClass}
                 >
                   <button
                     type="button"
                     aria-label={name}
                     {...{ [ALBUM_TILE_ATTRIBUTE]: photo.id }}
                     onClick={() =>
-                      pickingCover ? void setCover(photo) : setViewing(index)
+                      cover ? placeCover(photo, true) : setViewing(index)
                     }
                     className={cn(
                       "fr:block fr:w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0",
@@ -269,36 +304,93 @@ export function AlbumPane({
                   </button>
                 </TileMenu>
               );
-            })}
-          </ul>
-        )}
+            }}
+          </AlbumGrid>
+        </div>
         <AlbumViewer
-          photos={album.photos}
-          index={viewing !== null && viewing < total ? viewing : null}
+          read={albumQuery}
+          count={count}
+          index={viewing !== null && viewing < count ? viewing : null}
           albumTitle={album.title}
           onIndex={setViewing}
           onClose={() => setViewing(null)}
+          onReadFailed={readFailed}
         />
       </>
     );
   }
 
+  let action;
+  if (cover) {
+    action = (
+      <>
+        <Button variant="quiet" onClick={stepBack}>
+          {CONTROL_WORDS.cancel}
+        </Button>
+        {placing ? (
+          <Button
+            variant="main"
+            pending={update.isPending}
+            onClick={() => void makeCover(placing)}
+          >
+            {PHOTOS_COPY.makeCover}
+          </Button>
+        ) : null}
+      </>
+    );
+  } else if (!deleted) {
+    action = (
+      <Button variant="main" onClick={onAdd}>
+        {PHOTOS_COPY.addPhotos}
+      </Button>
+    );
+  }
+
   return (
-    <>
+    // The cover is the pane's, behind its header and its body.
+    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+      {album && count > 0 ? (
+        <AlbumCover ref={coverBox} album={album}>
+          {placing ? (
+            <CoverDrag
+              key={placing.photo.id}
+              photo={placing.photo}
+              focus={placing.focus}
+              onMoved={(focus) =>
+                setCover((now) =>
+                  now?.step === "place" ? { ...now, focus } : now,
+                )
+              }
+              onLeave={stepBack}
+            />
+          ) : null}
+        </AlbumCover>
+      ) : null}
       <PaneHeader
-        title={title}
+        title={album?.title ?? PHOTOS_COPY.title}
         back={back}
-        action={
-          deleted ? undefined : (
-            <Button variant="main" onClick={onAdd}>
-              {PHOTOS_COPY.addPhotos}
-            </Button>
-          )
-        }
-        more={more}
+        action={action}
+        more={cover ? undefined : more}
         onClose={onClose}
+        className="fr:relative fr:z-sticky"
       />
-      <PaneBody keep={`photos:${albumId}`}>{body}</PaneBody>
+      <PaneBody
+        ref={scroller}
+        keep={`photos:${albumId}`}
+        // A cover being dragged is under it, and takes the pointer.
+        inert={placing !== null}
+        onScroll={({ currentTarget: { scrollTop } }) => {
+          if (coverBox.current)
+            coverBox.current.style.transform = `translateY(${-scrollTop}px)`;
+        }}
+        // What scrolls up over the cover goes as it nears the header.
+        className={cn(
+          "fr:relative",
+          count > 0 && "fr:mask-t-from-95% fr:mask-t-to-100%",
+        )}
+      >
+        {body}
+      </PaneBody>
       <ConfirmDialog
         words={
           removing ? removeAlbumPhotoConfirm(removing.source === "chat") : null
@@ -308,6 +400,6 @@ export function AlbumPane({
           if (removing) void removePhoto(removing);
         }}
       />
-    </>
+    </div>
   );
 }

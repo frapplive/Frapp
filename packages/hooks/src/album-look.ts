@@ -73,6 +73,44 @@ export function largePhotoAt(
     : block.start + (grid.columns - 2);
 }
 
+/**
+ * Where each block starts under the grid's top, then where one after the last
+ * would: `cell` is a photo's side and `gap` what is between two.
+ */
+export function albumBlockTops(
+  blocks: readonly AlbumBlock[],
+  cell: number,
+  gap: number,
+): number[] {
+  const tops = [0];
+  for (const { large } of blocks) {
+    const tall = large ? cell * 2 + gap : cell;
+    tops.push(tops[tops.length - 1]! + tall + gap);
+  }
+  return tops;
+}
+
+/** Some of an album's blocks: the first of them, and the one after the last. */
+export type AlbumBlocksDrawn = { from: number; to: number };
+
+/**
+ * The blocks to draw where the grid is scrolled to `y` in a window `tall`
+ * high: what shows, and as much again above and below it, so a flick doesn't
+ * outrun them.
+ */
+export function albumBlocksNear(
+  tops: readonly number[],
+  y: number,
+  tall: number,
+): AlbumBlocksDrawn {
+  const last = tops.length - 1;
+  let from = 0;
+  while (from < last - 1 && tops[from + 1]! < y - tall) from += 1;
+  let to = Math.min(last, from + 1);
+  while (to < last && tops[to]! < y + tall * 2) to += 1;
+  return { from, to };
+}
+
 /** "October 10 to 12": an album's first photo to its last. */
 export function albumWhen(
   album: Pick<PhotoAlbum, "first_posted_at" | "last_posted_at">,
@@ -147,6 +185,15 @@ export function coverFocusAfterDrag({
     x: along(from.x, moved.x, room.width),
     y: along(from.y, moved.y, room.height),
   };
+}
+
+/** A cover moved without dragging it: by a screen reader, or an arrow key. */
+export function coverFocusAfterStep(
+  from: CoverFocus,
+  axis: "x" | "y",
+  by: number,
+): CoverFocus {
+  return { ...from, [axis]: Math.min(100, Math.max(0, from[axis] + by)) };
 }
 
 /** The focus as the API keeps it: whole percents. */

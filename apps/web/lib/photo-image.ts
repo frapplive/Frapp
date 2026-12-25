@@ -18,6 +18,11 @@ export function blurStyle(placeholder: string | null): CSSProperties {
     : {};
 }
 
+/** The smaller copy behind a photo drawn at full size, until it paints. */
+export function smallCopyStyle(url: string): CSSProperties {
+  return { backgroundImage: `url("${url}")`, backgroundSize: "cover" };
+}
+
 /**
  * Which URL a photo draws and its blur: the preview copy when there is one,
  * the original when there is not or the preview fails to load, and the
@@ -35,6 +40,7 @@ export function usePhotoSource({
 }): {
   src: string;
   placeholder: string | null;
+  loaded: boolean;
   onLoad: () => void;
   onError: () => void;
 } {
@@ -44,6 +50,7 @@ export function usePhotoSource({
   return {
     src,
     placeholder: loaded ? null : thumbhashPlaceholderUrl(thumbhash),
+    loaded,
     onLoad: () => setLoaded(true),
     onError: () => {
       if (src !== url) setPreviewFailed(true);
