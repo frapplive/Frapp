@@ -10,6 +10,7 @@ import { QueryProvider } from "@/lib/providers/query-provider";
 import { FacePaint } from "../face-paint";
 import { ShapeStyle } from "../shape";
 import { placeInThisTab } from "../start/find/kept-place";
+import { useStarted } from "./use-started";
 
 /**
  * The new Frapp's own root (#6447): everything a page under it reads from
@@ -43,6 +44,7 @@ export function FrappRoot({
   account?: boolean;
   children: ReactNode;
 }) {
+  useStarted();
   return (
     <QueryProvider>
       <FrappProvider onAccountSwap={forgetLastAccount}>

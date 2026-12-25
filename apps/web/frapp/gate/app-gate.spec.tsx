@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Read<T> = {
@@ -111,7 +112,12 @@ vi.mock("../start/gate/chapters-page", () => ({
 }));
 
 vi.mock("../shell/app-frame", () => ({
-  AppFrame: () => <p>the empty frame</p>,
+  AppFrame: ({ card }: { card?: ReactNode }) => (
+    <>
+      <p>the empty frame</p>
+      {card}
+    </>
+  ),
 }));
 
 import {
@@ -420,8 +426,29 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(screen.getByText("Frapp didn't load")).toBeTruthy();
+    // In the app's frame, whose sidebar stays (Paul, 2026-12-25).
+    expect(frameShows()).toBe(true);
     screen.getByRole("button", { name: "Try again" }).click();
     expect((state.legal as Read<unknown>).refetch).toHaveBeenCalled();
+  });
+
+  it("keeps saying it while the read is asked again, and opens once it answers", () => {
+    state.legal = read(undefined, true);
+    const view = drawGate();
+    state.legal = { ...read(undefined), isFetching: true };
+    view.rerender(gate());
+    expect(screen.getByText("Frapp didn't load")).toBeTruthy();
+    state.legal = read({ required: false });
+    view.rerender(gate());
+    expect(screen.queryByText("Frapp didn't load")).toBeNull();
+    expect(pageShows()).toBe(true);
+  });
+
+  it("says there is no connection when a read can't even be sent, with nothing to press", () => {
+    state.permissions = { ...read(undefined), fetchStatus: "paused" };
+    drawGate();
+    expect(screen.getByText("No connection.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
   it("keeps the page up through a refetch that fails", () => {

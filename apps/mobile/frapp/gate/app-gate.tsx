@@ -91,7 +91,7 @@ export function AppGate({ children }: { children: ReactNode }) {
   const retry = () => {
     for (const read of failedReads) void read.refetch();
   };
-  const drawKept = useKeptGate({
+  const { drawn: drawKept, failure } = useKeptGate({
     verdict,
     mayDraw:
       kept?.open === true &&
@@ -104,6 +104,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       permissionsError: permissions.error,
     }),
     copy,
+    error: failedReads[0]?.error,
     retry,
     toasts: { errorToast, dismissToast },
   });
@@ -125,13 +126,15 @@ export function AppGate({ children }: { children: ReactNode }) {
       <GateOpenProvider value={verdict === "open"}>{children}</GateOpenProvider>
     );
   }
-  if (verdict === "failed") {
+  // It stays while the check is asked again: the still shape of a screen in
+  // between would come and go with every try.
+  if (failure) {
     return (
       <GateFrame>
         <ErrorCard
           title={APP_GATE_WORDS.failedTitle}
-          error={failedReads[0]?.error}
-          retrying={failedReads.some((read) => read.isFetching)}
+          error={failure.error}
+          retrying={verdict === "hold"}
           onRetry={retry}
         />
       </GateFrame>

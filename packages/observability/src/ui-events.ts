@@ -213,6 +213,15 @@ export const UI_EVENTS = {
    * (not found); `cold` is whether the link started the app.
    */
   "app-link-opened": ["page", "opened", "cold"],
+  /**
+   * The web app opened after a start that got stuck on its empty frame. It is
+   * told by the start that worked, because a stuck page runs nothing that
+   * could. `cause` is `unreachable` (a file of the app's didn't arrive),
+   * `missing` (the server had no such file) or `silent` (all of them were
+   * there); `itself` is whether the page got going with nobody's help, and
+   * `ms` how long that took, or until the member opened Frapp again.
+   */
+  "start-stuck": ["cause", "reloads", "itself", "ms"],
 } as const;
 
 export type UiEventName = keyof typeof UI_EVENTS;

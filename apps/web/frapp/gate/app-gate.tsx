@@ -23,7 +23,12 @@ import {
   useKeptGate,
 } from "@repo/hooks/kept-gate";
 import { useKeptShell } from "@repo/hooks/kept-shell";
-import { APP_GATE_WORDS, isTenantKind, owesRealName } from "@repo/validation";
+import {
+  APP_GATE_WORDS,
+  isTenantKind,
+  OFFLINE_COPY,
+  owesRealName,
+} from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { goOnTo } from "@/lib/go-on";
 import { useChapterStore } from "@/lib/stores/chapter-store";
@@ -44,7 +49,6 @@ import { TermsPage } from "../start/gate/terms-page";
 import { useContentReady } from "../ui/content-ready";
 import { ErrorCard } from "../ui/states";
 import { dismissToast, errorToast } from "../ui/toast";
-import { GateFrame } from "./gate-frame";
 import { NoAccessPage } from "./no-access-page";
 import { useSpaceFromLink } from "./use-space-from-link";
 
@@ -179,7 +183,14 @@ export function AppGate({ children }: { children: ReactNode }) {
   const retry = () => {
     for (const read of failedReads) void read.refetch();
   };
-  const drawKept = useKeptGate({
+  // The browser says it has no connection: what the gate waits on isn't sent
+  // however often it is asked, and goes by itself once there is one.
+  const offline =
+    verdict === "hold" &&
+    [chapters, legal, permissions, me].some(
+      (read) => read.fetchStatus === "paused",
+    );
+  const { drawn: drawKept, failure } = useKeptGate({
     verdict,
     mayDraw:
       kept?.open === true && !followingLink && !outsideFor(kind ?? keptKind),
@@ -191,6 +202,7 @@ export function AppGate({ children }: { children: ReactNode }) {
       permissionsError: permissions.error,
     }),
     copy,
+    error: failedReads[0]?.error,
     retry,
     toasts: { errorToast, dismissToast },
   });
@@ -247,22 +259,24 @@ export function AppGate({ children }: { children: ReactNode }) {
       </GatePage>
     );
   }
-  if (verdict === "failed") {
-    return (
-      <GateFrame label={APP_GATE_WORDS.failedLabel}>
-        <ErrorCard
-          title={APP_GATE_WORDS.failedTitle}
-          error={failedReads[0]?.error}
-          retrying={failedReads.some((read) => read.isFetching)}
-          onRetry={retry}
-        />
-      </GateFrame>
-    );
-  }
   // Leaving for a page outside the shell: nothing of the app is drawn.
   if (leavesTo) return null;
   // Holding, or on the way to the app's first page: the app's empty frame,
   // which holds nothing about the account. The server renders it, so it is
-  // on screen before any code has run.
-  return <AppFrame />;
+  // on screen before any code has run. A check that failed is said in it.
+  return (
+    <AppFrame
+      card={
+        failure || offline ? (
+          <ErrorCard
+            title={APP_GATE_WORDS.failedTitle}
+            body={offline ? OFFLINE_COPY : undefined}
+            error={failure?.error}
+            retrying={verdict === "hold"}
+            onRetry={offline ? undefined : retry}
+          />
+        ) : undefined
+      }
+    />
+  );
 }

@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { WEB_PRESS_NAME_ATTRIBUTE } from "@repo/observability";
 import { SHELL_WORDS } from "@repo/validation";
 import {
   FRAME_ATTRIBUTE,
   FRAME_ROW_ATTRIBUTE,
 } from "@/lib/shell-cache/frame-copy";
+import { SLOW_START_MS, START_ATTRIBUTE } from "../root/watch-start";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -22,9 +29,7 @@ import { ChannelListSkeleton } from "./channel-list-skeleton";
 import { FRAME_DEFAULT_CSS } from "./frame-copy-css";
 import { shellPageFor } from "./pages";
 import {
-  CHAPTERS_ROW,
-  COUNCIL_CALENDAR_ROW,
-  COUNCIL_RECRUITMENT_ROW,
+  COUNCIL_ROWS,
   NAV_ROW_BASE_CLASS,
   NAV_ROW_CLASSES,
   PLACE_ROWS,
@@ -33,6 +38,7 @@ import {
   SIDEBAR_ACTIONS_CLASS,
   SIDEBAR_HEAD_CLASS,
 } from "./sidebar-look";
+import { NotePane, START_NOTES_CSS, StartNotes } from "./start-notes";
 import { FrappLoading } from "./system-pages";
 
 /**
@@ -54,23 +60,54 @@ import { FrappLoading } from "./system-pages";
  *
  * The sidebar folds to its rail by a breakpoint here, because the server
  * has no window to measure; `useWindowForm` reads the same width.
+ *
+ * `card` is what the gate has to say in the page's place: a check that
+ * failed. Before any code runs the frame speaks for itself (`StartNotes`).
  */
-export function AppFrame() {
+export function AppFrame({ card }: { card?: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
   useHandOnFocus(frame);
+  useSaySlow(frame);
   return (
-    <div ref={frame} {...{ [FRAME_ATTRIBUTE]: "" }} className="fr:contents">
-      <style>{FRAME_DEFAULT_CSS}</style>
+    <div
+      ref={frame}
+      {...{ [FRAME_ATTRIBUTE]: "", [START_ATTRIBUTE]: "" }}
+      // The page's script may have said something here before React came.
+      suppressHydrationWarning
+      className="fr:contents"
+    >
+      <style>{FRAME_DEFAULT_CSS + START_NOTES_CSS}</style>
       <Window>
         <SidebarFrame />
         <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
           <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
-            <FrappLoading />
+            {card ? (
+              <NotePane>{card}</NotePane>
+            ) : (
+              <StartNotes>
+                <FrappLoading />
+              </StartNotes>
+            )}
           </main>
         </div>
       </Window>
     </div>
   );
+}
+
+/**
+ * Says so when the app has kept the frame up for long. The page's script says
+ * it before the app runs, by the same attribute, which React leaves alone.
+ */
+function useSaySlow(frame: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // Not over a truer word: a file of the page may still be missing.
+      if (frame.current?.getAttribute(START_ATTRIBUTE) === "")
+        frame.current.setAttribute(START_ATTRIBUTE, "slow");
+    }, SLOW_START_MS);
+    return () => clearTimeout(timer);
+  }, [frame]);
 }
 
 /**
@@ -102,13 +139,7 @@ const MARK_BAR_CLASS =
 function SidebarFrame() {
   const currentRow = shellPageFor(usePathname())?.row ?? null;
   const [messages, ...places] = PLACE_ROWS;
-  const rows = [
-    messages!,
-    COUNCIL_CALENDAR_ROW,
-    COUNCIL_RECRUITMENT_ROW,
-    CHAPTERS_ROW,
-    ...places,
-  ].map((row) => ({
+  const rows = [messages!, ...COUNCIL_ROWS, ...places].map((row) => ({
     ...row,
     state: row.row === currentRow ? ("current" as const) : ("rest" as const),
   }));

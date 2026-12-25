@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { APP_GATE_WORDS } from "@repo/validation";
+import { canTryAgain } from "./error-copy";
 import {
   accessHold,
   endAccessHold,
@@ -37,7 +38,7 @@ export function lostTheChapter({
 }
 
 /** How long after a check that failed the gate asks again by itself. */
-export const KEPT_RETRY_MS = 15_000;
+export const GATE_RETRY_MS = 15_000;
 
 /** The gate's two hands on what a device keeps, from each app's `useKeptCopy`. */
 export interface KeptCopy {
@@ -64,16 +65,29 @@ const UNSETTLED: ReadonlySet<AppGateVerdict> = new Set([
   "elsewhere",
 ]);
 
+/** What a gate draws while it has no answer. */
+export interface Waiting {
+  /** The app, from its saved copy. */
+  drawn: boolean;
+  /**
+   * The check that failed, with nothing drawn to toast over. It stays while
+   * the check is asked again, so its card doesn't come and go with each try.
+   */
+  failure: { error: unknown } | null;
+}
+
 /**
  * Drawing the app from its saved copy while the gate's reads are out, for
- * both apps' gates (#8691). True while the app should be drawn that way:
+ * both apps' gates (#8691). `drawn` while the app should be drawn that way:
  * this device opened it here before (`mayDraw`), and the gate hasn't answered
  * once yet. From the first answer on, the gate's own verdict draws.
  *
  * A check that fails (a server error, a timeout) isn't an answer: what is on
- * screen stays, still held, an error toast says so with Try again, and the
- * gate also asks again by itself every `KEPT_RETRY_MS`. A failure never starts
- * a drawing.
+ * screen stays, still held, and an error toast says so with Try again. With
+ * nothing drawn the gate says it itself (`failure`). Either way the gate also
+ * asks again by itself every `GATE_RETRY_MS`, where asking again can help: on
+ * a bad network nothing else would, because the device never went offline. A
+ * failure never starts a drawing.
  *
  * Requests are held for as long (`access-hold.ts`), from before the app is
  * drawn, so the first thing a screen asks already waits. When the drawing
@@ -88,6 +102,7 @@ export function useKeptGate({
   previewingRole,
   lost,
   copy,
+  error,
   retry,
   toasts,
 }: {
@@ -99,10 +114,12 @@ export function useKeptGate({
   /** `lostTheChapter`'s answer. */
   lost: boolean;
   copy: KeptCopy;
+  /** What the first failed read failed with. */
+  error: unknown;
   /** Asks the gate's failed reads again. */
   retry: () => void;
   toasts: GateToasts;
-}): boolean {
+}): Waiting {
   const out = verdict === "hold" || verdict === "failed";
   const may = mayDraw && !previewingRole && !lost;
   const [drawing, setDrawing] = useState(false);
@@ -142,24 +159,31 @@ export function useKeptGate({
   }, [verdict, previewingRole, copy]);
 
   const drawn = drawing && out && may;
-  const failing = drawn && verdict === "failed";
+  const failed = verdict === "failed";
+  const toasting = drawn && failed;
   useEffect(() => {
-    if (!failing) return;
-    const again = () => hands.current.retry();
+    if (!toasting) return;
     const { errorToast, dismissToast } = hands.current.toasts;
     const said = errorToast({
       line: APP_GATE_WORDS.failedTitle,
-      retry: again,
+      retry: () => hands.current.retry(),
       lasting: true,
     });
-    const timer = setInterval(again, KEPT_RETRY_MS);
-    return () => {
-      clearInterval(timer);
-      dismissToast(said);
-    };
-  }, [failing]);
+    return () => void dismissToast(said);
+  }, [toasting]);
+  const asking = failed && (drawn || canTryAgain(error));
+  useEffect(() => {
+    if (!asking) return;
+    const timer = setInterval(() => hands.current.retry(), GATE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [asking]);
 
-  return drawn;
+  const [failure, setFailure] = useState<Waiting["failure"]>(null);
+  if (failed) {
+    if (!failure || failure.error !== error) setFailure({ error });
+  } else if (failure && !out) setFailure(null);
+
+  return { drawn, failure: drawn ? null : failure };
 }
 
 const GateOpenContext = createContext(true);

@@ -558,7 +558,7 @@ One muted line where the rows would be, with at most one link after it, for what
 
 ### ErrorCard
 
-The only state that is a card.
+The only state that is a card. A start that drags borrows it, without the symbol and with nothing to press ([`connection-state.md`](../resilience/connection-state.md#starting-on-a-bad-network)).
 It says what happened and what to do in plain words, with one way to try again.
 A part that failed to load never reads as empty.
 

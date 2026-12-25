@@ -242,6 +242,17 @@ describe("the new Frapp's gate on the phone", () => {
     expectNoLeaving();
   });
 
+  it("keeps saying it while the read is asked again, and opens once it answers", () => {
+    state.legal = read(undefined, true);
+    draw();
+    state.legal = read(undefined);
+    act(() => tree!.update(<AppGate>{null}</AppGate>));
+    expect(screenText(tree!)).toContain(APP_GATE_WORDS.failedTitle);
+    state.legal = read({ required: false });
+    act(() => tree!.update(<AppGate>{null}</AppGate>));
+    expect(screenText(tree!)).not.toContain(APP_GATE_WORDS.failedTitle);
+  });
+
   it("draws its own page for a member whose roles grant nothing", () => {
     state.permissions = read({ permissions: [] });
     draw();

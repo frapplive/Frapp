@@ -1,8 +1,9 @@
 /**
  * What the window shows when the web app can't load (no network, Wi-Fi
  * captive portal, Vercel down), in place of Chromium's own error page. It
- * reloads by itself when the computer comes back online, and has a button for
- * when it doesn't notice.
+ * reloads by itself when the computer comes back online, and once the app's
+ * address answers, because on a bad network the computer never says it was
+ * offline. The button is for someone who won't wait.
  */
 
 import { color, radius, size, space, type } from "@repo/theme/tokens";
@@ -13,6 +14,9 @@ import { color, radius, size, space, type } from "@repo/theme/tokens";
  * else, so the strip, this page and the web app under them are one black.
  */
 export const WINDOW_BACKGROUND = color.ground;
+
+/** How often the page asks whether the app answers. */
+export const RETRY_MS = 10_000;
 
 /** A type role as a CSS `font` size and line height. */
 const sized = (role: { size: number; lineHeight: number }) =>
@@ -27,7 +31,7 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src ${new URL(appUrl).origin}">
 <title>${name}</title>
 <style>
   html, body { height: 100%; margin: 0; }
@@ -60,6 +64,12 @@ export function offlinePageHtml(appUrl: string, appName: string): string {
   const retry = () => { location.href = target; };
   document.getElementById("retry").addEventListener("click", retry);
   window.addEventListener("online", retry);
+  // It asks before it goes: going to an address that doesn't answer lands
+  // back here, one step of history longer each time.
+  setInterval(() => {
+    fetch(target, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(${3 * RETRY_MS}) })
+      .then(retry, () => {});
+  }, ${RETRY_MS});
 </script>
 </body>
 </html>`;

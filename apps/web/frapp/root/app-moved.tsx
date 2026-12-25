@@ -21,6 +21,7 @@ import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { S } from "../ui/symbol";
+import { useStarted } from "./use-started";
 
 /** How often an open page asks again, beside every return to the tab. */
 const MOVED_RECHECK_MS = 5 * 60_000;
@@ -132,6 +133,7 @@ const WEB_MOVED_DEVICES = APP_MOVED_DEVICES.filter(
 );
 
 function AppMovedNotice() {
+  useStarted();
   const here = useMovedDevice();
   return (
     <GateFrame label={APP_MOVED_WORDS.title}>

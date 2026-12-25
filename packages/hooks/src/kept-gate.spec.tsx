@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accessHold, accessHoldFor, endAccessHold } from "./access-hold";
 import type { AppGateVerdict } from "./app-gate";
-import { KEPT_RETRY_MS, useKeptGate } from "./kept-gate";
+import { GATE_RETRY_MS, useKeptGate } from "./kept-gate";
 
 const copy = { keepOpen: vi.fn(), forget: vi.fn() };
 const toasts = { errorToast: vi.fn(() => 7), dismissToast: vi.fn() };
@@ -14,16 +14,26 @@ type Ask = {
   mayDraw?: boolean;
   previewingRole?: boolean;
   lost?: boolean;
+  error?: unknown;
 };
+/** A request that got no answer: asking again may help. */
+const DOWN = { statusCode: 503, message: "down" };
 const gate = (first: Ask) =>
   renderHook(
-    ({ verdict, mayDraw = true, previewingRole = false, lost = false }: Ask) =>
+    ({
+      verdict,
+      mayDraw = true,
+      previewingRole = false,
+      lost = false,
+      error = DOWN,
+    }: Ask) =>
       useKeptGate({
         verdict,
         mayDraw,
         previewingRole,
         lost,
         copy,
+        error: verdict === "failed" ? error : undefined,
         retry,
         toasts,
       }),
@@ -44,30 +54,57 @@ describe("useKeptGate", () => {
 
   it("keeps the app up when the check fails, says so, and asks again by itself", () => {
     const { result, rerender } = gate({ verdict: "hold" });
-    expect(result.current).toBe(true);
+    expect(result.current.drawn).toBe(true);
     rerender({ verdict: "failed" });
-    expect(result.current).toBe(true);
+    expect(result.current.drawn).toBe(true);
     expect(held()).not.toBeNull();
     expect(copy.keepOpen).not.toHaveBeenCalled();
     expect(toasts.errorToast).toHaveBeenCalledTimes(1);
     expect(toasts.errorToast).toHaveBeenCalledWith(
       expect.objectContaining({ line: "Frapp didn't load" }),
     );
-    vi.advanceTimersByTime(KEPT_RETRY_MS);
+    vi.advanceTimersByTime(GATE_RETRY_MS);
     expect(retry).toHaveBeenCalledTimes(1);
 
     rerender({ verdict: "open" });
-    expect(result.current).toBe(false);
+    expect(result.current.drawn).toBe(false);
     expect(held()).toBeNull();
     expect(toasts.dismissToast).toHaveBeenCalledWith(7);
-    vi.advanceTimersByTime(KEPT_RETRY_MS * 3);
+    vi.advanceTimersByTime(GATE_RETRY_MS * 3);
     expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  // On a bad network the device never goes offline, so nothing else asks.
+  it("asks again by itself with nothing drawn, and holds the failure up meanwhile", () => {
+    const { result, rerender } = gate({ verdict: "hold", mayDraw: false });
+    expect(result.current.failure).toBeNull();
+    rerender({ verdict: "failed", mayDraw: false });
+    expect(result.current.failure).toEqual({ error: DOWN });
+    expect(toasts.errorToast).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(GATE_RETRY_MS);
+    expect(retry).toHaveBeenCalledTimes(1);
+
+    // Asked again: the card stays until there is an answer.
+    rerender({ verdict: "hold", mayDraw: false });
+    expect(result.current.failure).toEqual({ error: DOWN });
+    rerender({ verdict: "open", mayDraw: false });
+    expect(result.current.failure).toBeNull();
+    vi.advanceTimersByTime(GATE_RETRY_MS * 3);
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't ask again by itself what was refused", () => {
+    const error = { statusCode: 403, message: "no" };
+    const { result } = gate({ verdict: "failed", mayDraw: false, error });
+    expect(result.current.failure).toEqual({ error });
+    vi.advanceTimersByTime(GATE_RETRY_MS * 3);
+    expect(retry).not.toHaveBeenCalled();
   });
 
   it("never starts drawing over a check that has failed", () => {
     const { result, rerender } = gate({ verdict: "failed", mayDraw: false });
     rerender({ verdict: "failed", mayDraw: true });
-    expect(result.current).toBe(false);
+    expect(result.current.drawn).toBe(false);
     expect(toasts.errorToast).not.toHaveBeenCalled();
   });
 
@@ -75,7 +112,7 @@ describe("useKeptGate", () => {
     const { result, rerender } = gate({ verdict: "hold" });
     const write = held();
     rerender({ verdict: "hold", mayDraw: false });
-    expect(result.current).toBe(false);
+    expect(result.current.drawn).toBe(false);
     expect(held()).toBeNull();
     // Asked for the chapter that was on screen: sent now it would go out
     // under the new one.
@@ -83,7 +120,7 @@ describe("useKeptGate", () => {
 
     // The new chapter's own copy, once read, draws under a hold of its own.
     rerender({ verdict: "hold", mayDraw: true });
-    expect(result.current).toBe(true);
+    expect(result.current.drawn).toBe(true);
     expect(held()).not.toBeNull();
   });
 
@@ -115,7 +152,7 @@ describe("useKeptGate", () => {
       verdict: "hold",
       previewingRole: true,
     });
-    expect(result.current).toBe(false);
+    expect(result.current.drawn).toBe(false);
     rerender({ verdict: "no-access", previewingRole: true });
     expect(copy.keepOpen).not.toHaveBeenCalled();
   });
@@ -123,7 +160,7 @@ describe("useKeptGate", () => {
   it("deletes the copy once for a member who has lost the chapter", () => {
     const { result, rerender } = gate({ verdict: "hold" });
     rerender({ verdict: "hold", lost: true });
-    expect(result.current).toBe(false);
+    expect(result.current.drawn).toBe(false);
     rerender({ verdict: "no-access", lost: true });
     expect(copy.forget).toHaveBeenCalledTimes(1);
   });
