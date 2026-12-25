@@ -3,8 +3,6 @@ import XCTest
 final class ProofTests: XCTestCase {
   let app = XCUIApplication(bundleIdentifier: "live.frapp.proof")
   let dir = ProcessInfo.processInfo.environment["PROOF_DIR"] ?? "/tmp/proof"
-  static let modes = ["plain", "guard", "select", "nudge", "blur", "handoff", "native", "reload"]
-
   func note(_ text: String) {
     NSLog("PROOF %@", text)
     let url = URL(fileURLWithPath: dir + "/results.txt")
@@ -41,28 +39,28 @@ final class ProofTests: XCTestCase {
     return field
   }
 
-  func run(_ mode: String, _ words: String) {
+  /// `next` is typed straight after Send, as fast as the test can.
+  func run(_ mode: String, _ words: String, next: String? = nil) {
     let field = open(mode)
     type(words)
-    shot("\(mode)-\(words.split(separator: " ").last!)-1-typed")
-    app.buttons["send"].tap()
-    usleep(700_000)
-    shot("\(mode)-\(words.split(separator: " ").last!)-2-after")
+    if !mode.hasPrefix("auto-") { app.buttons["send"].tap() }
+    if let next { type(next) }
     let report = app.staticTexts["report"]
     let done = NSPredicate(format: "label BEGINSWITH 'sent='")
-    _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: done, object: report)], timeout: 15)
-    shot("\(mode)-\(words.split(separator: " ").last!)-3-settled")
-    note("=== \(mode) | typed \"\(words)\" | box now \"\(field.value ?? "nil")\"\n\(report.label)\n")
+    _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: done, object: report)], timeout: 20)
+    shot("\(mode)-\(words.split(separator: " ").last!)\(next == nil ? "" : "-next")")
+    note("=== \(mode) | typed \"\(words)\"\(next.map { " then \"\($0)\"" } ?? "") | box now \"\(field.value ?? "nil")\"\n\(report.label)\n")
   }
 
-  /** The keyboard corrects at all: the word followed by a space. */
-  func test0Space() {
-    let field = open("plain")
-    type("go to mcdonalds i will recieve ")
-    note("=== space | box now \"\(field.value ?? "nil")\"\n")
-    shot("space")
+  func test1Fix() {
+    for words in ["go to mcdonalds", "i will recieve", "see you tomorow", "thnaks", "see you there"] { run("hook", words) }
+    run("hook", "go to mcdonalds", next: "ok")
   }
-
-  func test1Mcdonalds() { for mode in Self.modes { run(mode, "go to mcdonalds") } }
-  func test2Recieve() { for mode in Self.modes { run(mode, "i will recieve") } }
+  func test2Why() {
+    for mode in ["plain", "wait0", "wait50", "auto-wait", "auto-select", "auto-nudge", "auto-plain"] {
+      run(mode, "go to mcdonalds")
+    }
+    run("wait0", "i will recieve")
+    run("auto-nudge", "i will recieve")
+  }
 }

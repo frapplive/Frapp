@@ -7,6 +7,25 @@ extension UIResponder {
   @objc fileprivate func proofFind(_ sender: Any?) { found = self }
 }
 
+/// What the main thread saw: touches as the app gets them and words as they
+/// change, with the run loop's turn, in ms from the last touch that ended.
+private var stamps: [(at: Double, turn: Int, what: String)] = []
+private var turn = 0
+
+extension UIApplication {
+  @objc fileprivate func proofSendEvent(_ event: UIEvent) {
+    for touch in event.allTouches ?? [] where event.type == .touches {
+      let place = String(describing: type(of: touch.window ?? UIWindow()))
+      if touch.phase == .began { stamps.append((CACurrentMediaTime(), turn, "down in \(place)")) }
+      if touch.phase == .ended { stamps.append((CACurrentMediaTime(), turn, "up in \(place)")) }
+    }
+    self.proofSendEvent(event)
+    if event.type == .touches, event.allTouches?.contains(where: { $0.phase == .ended }) == true {
+      stamps.append((CACurrentMediaTime(), turn, "up handled"))
+    }
+  }
+}
+
 public final class FrappKeyboardModule: Module {
   private func current() -> (UIView & UITextInput)? {
     found = nil
@@ -26,17 +45,29 @@ public final class FrappKeyboardModule: Module {
       self.current().map { self.words($0) }
     }.runOnQueue(.main)
 
-    AsyncFunction("accept") { () -> String? in
-      guard let field = self.current() else { return nil }
-      field.inputDelegate?.selectionWillChange(field)
-      field.inputDelegate?.selectionDidChange(field)
-      return self.words(field)
+    AsyncFunction("trace") { () -> [String] in
+      let last = stamps.suffix(14)
+      let zero = last.last(where: { $0.what.hasPrefix("up in") })?.at ?? last.first?.at ?? 0
+      return last.map { String(format: "%.1fms #%d %@", ($0.at - zero) * 1000, $0.turn, $0.what) }
     }.runOnQueue(.main)
 
-    AsyncFunction("reload") { () -> String? in
-      guard let field = self.current() else { return nil }
-      field.reloadInputViews()
-      return self.words(field)
-    }.runOnQueue(.main)
+    OnCreate {
+      DispatchQueue.main.async {
+        if let from = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.sendEvent(_:))),
+          let to = class_getInstanceMethod(UIApplication.self, #selector(UIApplication.proofSendEvent(_:)))
+        {
+          method_exchangeImplementations(from, to)
+        }
+        CFRunLoopAddObserver(
+          CFRunLoopGetMain(),
+          CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.afterWaiting.rawValue, true, 0) { _, _ in turn += 1 },
+          .commonModes)
+        NotificationCenter.default.addObserver(
+          forName: UITextView.textDidChangeNotification, object: nil, queue: nil
+        ) { note in
+          stamps.append((CACurrentMediaTime(), turn, "words \"\((note.object as? UITextView)?.text ?? "")\""))
+        }
+      }
+    }
   }
 }

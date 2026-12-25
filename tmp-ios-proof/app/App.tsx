@@ -6,31 +6,31 @@ import {
   KeyboardStickyView,
 } from "react-native-keyboard-controller";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
+import { useSettledPress } from "@/lib/use-settled-press";
 
 const native = requireOptionalNativeModule<{
   read: () => Promise<string | null>;
-  accept: () => Promise<string | null>;
-  reload: () => Promise<string | null>;
+  trace: () => Promise<string[]>;
 }>("FrappKeyboard");
 
+/**
+ * `auto-*` sends by itself four seconds after the last letter, with no tap on
+ * the app, so what a command does to the pending correction shows apart from
+ * what the tap does.
+ */
 const MODES = [
   "plain",
-  "guard",
-  "select",
-  "nudge",
-  "blur",
-  "handoff",
-  "native",
-  "reload",
+  "wait0",
+  "wait50",
+  "hook",
+  "auto-wait",
+  "auto-select",
+  "auto-nudge",
+  "auto-plain",
 ] as const;
 type Mode = (typeof MODES)[number];
-/** How long an accepting mode waits before it reads the words and sends. */
-const WAIT_MS = 400;
-
 function Box({ mode }: { mode: Mode }) {
   const field = useRef<TextInput>(null);
-  const other = useRef<TextInput>(null);
-  const back = useRef(false);
   const [draft, setDraft] = useState("");
   const now = useRef("");
   const sent = useRef<string | null>(null);
@@ -70,9 +70,17 @@ function Box({ mode }: { mode: Mode }) {
   const finish = () => {
     sent.current = now.current;
     log(`SEND "${now.current}"`);
-    if (mode === "guard") markSent();
+    if (mode === "hook") markSent();
     write("");
   };
+  // The app's own: the words as this render has them, so a press that ran on
+  // an older render would send older words.
+  const settled = useSettledPress(() => {
+    sent.current = draft;
+    log(`SEND "${draft}"`);
+    markSent();
+    write("");
+  });
   const press = () => {
     from.current = performance.now();
     lines.current = [];
@@ -80,46 +88,48 @@ function Box({ mode }: { mode: Mode }) {
     const end = now.current.length;
     switch (mode) {
       case "plain":
-      case "guard":
+      case "auto-plain":
         finish();
         break;
-      case "select":
-        field.current?.setSelection(end, end);
-        setTimeout(finish, WAIT_MS);
+      case "wait0":
+        setTimeout(finish, 0);
         break;
-      case "nudge":
+      case "wait50":
+        setTimeout(finish, 50);
+        break;
+      case "hook":
+        settled();
+        break;
+      case "auto-wait":
+        setTimeout(finish, 1000);
+        break;
+      case "auto-select":
+        field.current?.setSelection(end, end);
+        setTimeout(finish, 1000);
+        break;
+      case "auto-nudge":
         field.current?.setSelection(0, 0);
         field.current?.setSelection(end, end);
-        setTimeout(finish, WAIT_MS);
-        break;
-      case "blur":
-        field.current?.blur();
-        field.current?.focus();
-        setTimeout(finish, WAIT_MS);
-        break;
-      case "handoff":
-        back.current = true;
-        other.current?.focus();
-        setTimeout(finish, WAIT_MS);
-        break;
-      case "native":
-        void native?.accept().then((words) => log(`accept -> "${words}"`));
-        setTimeout(finish, WAIT_MS);
-        break;
-      case "reload":
-        void native?.reload().then((words) => log(`reload -> "${words}"`));
-        setTimeout(finish, WAIT_MS);
+        setTimeout(finish, 1000);
         break;
     }
-    setTimeout(() => void native?.read().then((w) => log(`native text "${w}"`)), 1500);
-    setTimeout(
-      () =>
-        setReport(
-          `sent="${sent.current}" draft="${now.current}"\n${lines.current.join("\n")}`,
-        ),
-      5000,
-    );
+    setTimeout(async () => {
+      const words = await native?.read();
+      const trace = (await native?.trace()) ?? [];
+      setReport(
+        `sent="${sent.current}" draft="${now.current}" native="${words}"\n${lines.current.join("\n")}\nnative: ${trace.join(" | ")}`,
+      );
+    }, 4000);
   };
+  const auto = useRef(press);
+  useEffect(() => {
+    auto.current = press;
+  });
+  useEffect(() => {
+    if (!mode.startsWith("auto-") || !draft || sent.current !== null) return;
+    const id = setTimeout(() => auto.current(), 4000);
+    return () => clearTimeout(id);
+  }, [mode, draft]);
 
   return (
     <>
@@ -136,7 +146,7 @@ function Box({ mode }: { mode: Mode }) {
             value={draft}
             onChangeText={(next) => {
               log(`change "${next}"`);
-              if (mode === "guard" && isStaleEcho(next)) {
+              if (mode === "hook" && isStaleEcho(next)) {
                 log("turned away");
                 return;
               }
@@ -149,20 +159,6 @@ function Box({ mode }: { mode: Mode }) {
               log(`selection ${start},${end}`);
             }}
             style={{ color: "#fff", fontSize: 18, minHeight: 40 }}
-          />
-          <TextInput
-            ref={other}
-            multiline
-            accessible={false}
-            onFocus={() => {
-              log("other focus");
-              if (back.current) {
-                back.current = false;
-                field.current?.focus();
-              }
-            }}
-            onBlur={() => log("other blur")}
-            style={{ position: "absolute", opacity: 0, width: 1, height: 1 }}
           />
           <Pressable
             testID="send"
