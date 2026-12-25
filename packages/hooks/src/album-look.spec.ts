@@ -17,7 +17,6 @@ import {
   largePhotoAt,
   wholeFocus,
 } from "./album-look";
-import type { PhotoAlbum } from "./use-photo-albums";
 
 const { web, phone } = ALBUM_GRIDS;
 /** Every length an album's first screens can have. */
