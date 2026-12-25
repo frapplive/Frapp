@@ -1,5 +1,5 @@
 import { Bust } from "../building/bust";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 
 /** How big a head is in `Bust`. */
 const HEAD = 34;

@@ -1,7 +1,6 @@
 import { Crest } from "./crest";
 import { Glow } from "./glow";
 import { Glyph } from "./glyph";
-import { PEOPLE, type Person } from "./who";
 
 /*
  * Frapp on a computer, in a browser and on a phone, each showing a different
@@ -10,11 +9,35 @@ import { PEOPLE, type Person } from "./who";
  * three places, three things it does (Paul, 2026-12-09: not three copies of
  * one screen).
  */
-const LINES: { who: Person; text: string }[] = [
-  { who: PEOPLE.elias, text: "tailgate at 11, lot C" },
-  { who: PEOPLE.tess, text: "i can drive 4" },
-  { who: PEOPLE.maya, text: "@Jordan can you bring the grill" },
-  { who: PEOPLE.jordan, text: "yeah i got it" },
+const LINES = [
+  {
+    who: "Elias Brandt",
+    initials: "EB",
+    bg: "rgba(242,153,74,0.18)",
+    fg: "#f2994a",
+    text: "tailgate at 11, lot C",
+  },
+  {
+    who: "Tess Vaughn",
+    initials: "TV",
+    bg: "rgba(92,200,240,0.18)",
+    fg: "#5cc8f0",
+    text: "i can drive 4",
+  },
+  {
+    who: "Maya Kim",
+    initials: "MK",
+    bg: "rgba(244,127,164,0.18)",
+    fg: "#f47fa4",
+    text: "@Jordan can you bring the grill",
+  },
+  {
+    who: "Jordan Ellis",
+    initials: "JE",
+    bg: "rgba(75,194,98,0.18)",
+    fg: "#7fdc97",
+    text: "yeah i got it",
+  },
 ];
 
 function Messages({ count }: { count: number }) {
@@ -22,11 +45,9 @@ function Messages({ count }: { count: number }) {
     <div className="ms">
       {LINES.slice(0, count).map((l) => (
         <div key={l.text} className="m">
-          <i style={{ background: l.who.bg, color: l.who.fg }}>
-            {l.who.initials}
-          </i>
+          <i style={{ background: l.bg, color: l.fg }}>{l.initials}</i>
           <div>
-            <div className="n">{l.who.name}</div>
+            <div className="n">{l.who}</div>
             <div className="x">{l.text}</div>
           </div>
         </div>

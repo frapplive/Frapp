@@ -6,6 +6,7 @@ import type { LandingCta } from "../../lib/posthog/events";
 import { Crest } from "../site/crest";
 import styles from "./answers-room.module.css";
 import { BINDERS, type Binder } from "./binders";
+import { isNarrow } from "../building/measured";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 
@@ -53,7 +54,7 @@ function measureWires(
   source: HTMLElement,
   layer: SVGSVGElement,
 ): Wire[] {
-  if (window.matchMedia("(max-width: 899px)").matches) return [];
+  if (isNarrow()) return [];
   const room = layer.getBoundingClientRect();
   const line = source.getBoundingClientRect();
   return [...shelf.querySelectorAll<HTMLElement>("[data-used]")].map(

@@ -3,7 +3,7 @@ import { YOU } from "../building/people";
 import { RecorderBar } from "../building/recorder-bar";
 import { Room } from "../building/room";
 import { ScreenPicture } from "../building/screen-picture";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 import { Mug, Papers } from "../building/tabletop";
 import words from "../building/words.module.css";
 import buttons from "../site/button.module.css";

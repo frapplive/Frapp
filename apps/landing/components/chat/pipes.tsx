@@ -1,10 +1,9 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { stepped, type Pipe, type Point } from "../building/pipes";
 
-const isNarrow = () => window.matchMedia(NARROW).matches;
 const pipe = (path: string, ...ends: Point[]): Pipe => ({ path, ends });
 
 /** Each note that matters: how far down the summary its line is, and how far across the note its pipe starts on a phone. */

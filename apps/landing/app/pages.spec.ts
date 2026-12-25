@@ -126,7 +126,10 @@ const FOOTER_ONLY = new Set([
 const SIGN_ONLY = new Set<string>([
   ROUTES.chat,
   ROUTES.events,
+  ROUTES.tasks,
   ROUTES.meetings,
+  ROUTES.documents,
+  ROUTES.ask,
   ROUTES.councils,
 ]);
 
@@ -268,7 +271,7 @@ describe("/pricing", () => {
 describe("the pages for one feature", () => {
   const shown = (route: string) => text(page(route));
 
-  it.each([ROUTES.chat, ROUTES.events, ROUTES.meetings])(
+  it.each(FEATURES.map((feature) => feature.href))(
     "%s gives the price once, after everything it shows",
     (route) => {
       const html = page(route);
@@ -280,7 +283,7 @@ describe("the pages for one feature", () => {
   );
 
   // What each leaves off because the app doesn't do it: the spec's § Chat,
-  // Events and Meetings.
+  // Events and Meetings, and § Tasks, Documents and Ask.
   it.each([
     [
       ROUTES.chat,
@@ -291,8 +294,23 @@ describe("the pages for one feature", () => {
       ROUTES.meetings,
       /who said what|play (it )?back|export|\bPDF\b|desktop app|Android/i,
     ],
+    [
+      ROUTES.tasks,
+      /committee|automatic|every(one|body) (can )?sees?\b|approves? (itself|by itself)/i,
+    ],
+    [
+      ROUTES.documents,
+      /search inside|full[- ]text|version history|\bdrive\b|preview|\bscan/i,
+    ],
+    [
+      ROUTES.ask,
+      /any source|every source|inside threads|\bscan|(any|every)(one|body) can have it/i,
+    ],
   ] as const)("%s claims nothing the app doesn't do", (route, claims) => {
-    expect(shown(route)).not.toMatch(claims);
+    const [, html, metadata] = PAGES.find(([r]) => r === route)!;
+    expect([text(html), ...headStrings(metadata)].join(" ")).not.toMatch(
+      claims,
+    );
   });
 
   it("says who gets the reminder, and what happens to a recording", () => {
@@ -302,6 +320,11 @@ describe("the pages for one feature", () => {
     expect(shown(ROUTES.meetings)).toContain(
       "The audio is deleted after you post.",
     );
+  });
+
+  it("says what Frapp Intelligence can't read", () => {
+    expect(shown(ROUTES.ask)).toContain("It only reads what you can open");
+    expect(shown(ROUTES.ask)).toContain("It never reads your DMs.");
   });
 });
 
