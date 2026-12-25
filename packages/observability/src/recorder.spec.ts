@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PressedNotification } from "./notification-open";
 import {
   createRecorder,
+  type Ending,
   type PostRows,
   type Recorder,
   type RowsPost,
@@ -201,9 +202,18 @@ describe("the calls an app makes", () => {
         }),
       )({ outcome: "ok" });
     }
+    // A card shared again carries another such id, and is still the same event.
+    for (const mine of ["m-3", "m-4"]) {
+      recorder.call(
+        call("POST /v1/events/{id}/share", {
+          path: { id: "event-1" },
+          body: { client_message_id: mine },
+        }),
+      )({ outcome: "ok" });
+    }
     await after(LATER);
-    expect(sent().map(({ target }) => target)).toEqual([1, 2, 1]);
-    expect(JSON.stringify(sent())).not.toMatch(/chat-1|m-1|way/);
+    expect(sent().map(({ target }) => target)).toEqual([1, 2, 1, 3, 3]);
+    expect(JSON.stringify(sent())).not.toMatch(/chat-1|event-1|m-\d|way/);
   });
 });
 
@@ -291,6 +301,38 @@ describe("still waiting", () => {
     expect(saved().map(({ seq }) => seq)).toEqual([1, 2]);
   });
 
+  it("says that there was no connection when the device hears so just after the failure", async () => {
+    const { recorder, connect, sent } = device();
+    connect("a");
+    const fails = (ended: (ending: Ending) => void, code?: string) =>
+      ended(
+        code
+          ? { outcome: "failed", code }
+          : { outcome: "failed", error: new TypeError("Failed to fetch") },
+      );
+    fails(recorder.call(call(SAVE)));
+    recorder.uiEvent("upload-failed", { kind: "network" });
+    // Our server's answer, so it was there.
+    fails(recorder.call(call("PATCH /v1/tasks/{id}")), "500");
+    await after(40);
+    recorder.online(false);
+    recorder.online(true);
+    await after(2_000);
+    fails(recorder.call(call(READ)));
+    await after(2_000);
+    recorder.online(false);
+    await after(LATER);
+    expect(
+      sent().map(({ name, facts, seq }) => [name, facts?.offline, seq]),
+    ).toEqual([
+      ["PATCH /v1/tasks/{id}", undefined, 1],
+      [SAVE, true, 2],
+      ["upload-failed", true, 3],
+      // It went two seconds later, for a reason of its own.
+      [READ, undefined, 4],
+    ]);
+  });
+
   it("watches an upload the same way, and leaves a quick failure to `upload-failed`", async () => {
     const { recorder, connect, sent } = device();
     connect("a");
@@ -313,37 +355,86 @@ describe("still waiting", () => {
     expect(late).not.toBe(quick);
   });
 
-  it("says on `upload-failed` that its file had no connection, or was left", async () => {
+  /** What the `upload-failed` rows say. */
+  const failures = (rows: readonly ClientRow[]) =>
+    rows
+      .filter(({ name }) => name === "upload-failed")
+      .map(({ facts }) => facts);
+
+  it.each([
+    ["the file itself", "upload"],
+    ["the ask for its link", "call"],
+    ["what the phone's own uploader sends", "byThePhone"],
+  ])(
+    "says on `upload-failed` that %s had no connection, or was left",
+    async (_what, how) => {
+      const { recorder, connect, sent } = device();
+      connect("a");
+      const failing = async (during: () => void) => {
+        const ended =
+          how === "call"
+            ? recorder.call(call("POST /v1/channels/{id}/upload-urls"))
+            : recorder.upload(how === "byThePhone");
+        during();
+        const error = new TypeError("Network request failed");
+        ended({ outcome: "failed", error });
+        await after(1);
+        return error;
+      };
+      const tell = (error?: Error) =>
+        recorder.uiEvent("upload-failed", { kind: "network" }, error);
+      const unconnected = await failing(() => {
+        recorder.online(false);
+        recorder.online(true);
+      });
+      const left = await failing(() => {
+        recorder.away();
+        recorder.back();
+      });
+      // Every file of a pick fails with the one ask for their links.
+      for (const error of [unconnected, left, unconnected]) tell(error);
+      tell(await failing(() => undefined));
+      // A pick that failed before there was a file to send.
+      tell(new Error("The picker threw"));
+      tell();
+      await after(LATER);
+      expect(failures(sent())).toEqual([
+        { kind: "network", offline: true },
+        { kind: "network", away: true },
+        { kind: "network", offline: true },
+        { kind: "network" },
+        { kind: "network" },
+        { kind: "network" },
+      ]);
+    },
+  );
+
+  it("leaves nothing of what the phone's own uploader sends, which goes on without the app", async () => {
     const { recorder, connect, sent } = device();
     connect("a");
-    const failing = (during: () => void) => {
-      const ended = recorder.upload();
-      during();
-      ended({ outcome: "failed" });
-      recorder.uiEvent("upload-failed", { kind: "network" });
-    };
-    failing(() => {
-      recorder.online(false);
-      recorder.online(true);
+    const ends = ["ok", "failed"].map((outcome) => {
+      const ended = recorder.upload(true);
+      return () => ended({ outcome: outcome as "ok" | "failed" });
     });
-    failing(() => {
-      recorder.away();
-      recorder.back();
-    });
-    failing(() => undefined);
-    // A pick that failed before there was a file to send.
-    recorder.uiEvent("upload-failed", { kind: "error" });
+    await after(11_000);
+    recorder.away();
+    for (const end of ends) end();
     await after(LATER);
-    expect(
-      sent()
-        .filter(({ name }) => name === "upload-failed")
-        .map(({ facts }) => facts),
-    ).toEqual([
-      { kind: "network", offline: true },
-      { kind: "network", away: true },
-      { kind: "network" },
-      { kind: "error" },
-    ]);
+    expect(sent()).toEqual([]);
+  });
+
+  it("doesn't say that a file failed when the page was closed on it", async () => {
+    const { recorder, connect, saved, answers } = device();
+    answers(null);
+    connect("a");
+    const ended = recorder.upload();
+    const error = new TypeError("Failed to fetch");
+    ended({ outcome: "failed", error });
+    recorder.uiEvent("upload-failed", { kind: "network" }, error);
+    recorder.away();
+    for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+    expect(names(saved())).toEqual([["upload", "waiting"]]);
+    expect(saved().map(({ seq }) => seq)).toEqual([1]);
   });
 });
 
@@ -506,6 +597,33 @@ describe("the screens", () => {
       [SAVE, "failed", true],
       ["tasks", "ok", true],
       [SAVE, "ok", undefined],
+    ]);
+  });
+
+  it("isn't timed before it can be seen, when it comes up behind another app", async () => {
+    const { recorder, connect, sent } = device(undefined, -1_000);
+    connect("a");
+    recorder.away();
+    // Nobody is there yet, so nobody waits for this one ...
+    recorder.screenOpened("home", 0);
+    await after(MINUTE);
+    expect(sent()).toEqual([]);
+    recorder.back();
+    await after(200);
+    // ... nor waited that minute for the one it goes on to.
+    recorder.screenOpened("channel", 0);
+    await after(11_000);
+    recorder.screenShown();
+    recorder.away();
+    recorder.screenOpened("tasks", 0);
+    recorder.screenShown();
+    recorder.back();
+    await after(LATER);
+    expect(sent().map((row) => [...whole(row), row.facts])).toEqual([
+      ["channel", undefined, "waiting", 10_000, { start: "cold" }],
+      ["channel", undefined, "ok", 12_200, { start: "cold" }],
+      // Its content was there before anybody was.
+      ["tasks", "channel", "ok", 0, { away: true }],
     ]);
   });
 
@@ -774,6 +892,127 @@ describe("a pressed notification", () => {
     expect(onEnd).toHaveBeenCalledExactlyOnceWith("wrong-screen", 150);
   });
 
+  const chat = ["chat", undefined, "ok", 0];
+  const screens = (rows: readonly ClientRow[]) =>
+    rows.filter(({ kind }) => kind === "screen").map(whole);
+  /** The chat is in front, and has been for a minute. */
+  const inTheChat = async () => {
+    const here = device();
+    here.connect("a");
+    here.recorder.screenOpened("chat", 0);
+    here.recorder.screenShown();
+    await after(MINUTE);
+    return here;
+  };
+
+  it.each([
+    ["before it, as they read the chat", 4_000],
+    ["as its chapter was being switched to", -1_500],
+  ])(
+    "times its screen from the press, whatever they last touched %s",
+    async (_when, before) => {
+      const { recorder, sent } = await inTheChat();
+      const press = recorder.notificationPressed(() => pushed({ was: "open" }));
+      await after(2_000);
+      press?.went();
+      // The app sees no press of a banner, only how long ago the last touch was.
+      recorder.screenOpened("home", 2_000 + before);
+      recorder.screenOpened("event", 2_000 + before);
+      await after(300);
+      recorder.screenShown();
+      await after(LATER);
+      expect(screens(sent())).toEqual([chat, ["event", "chat", "ok", 2_300]]);
+      expect(sent().find(({ kind }) => kind === "fact")?.ms).toBe(2_300);
+    },
+  );
+
+  it("doesn't time its screen by a chat that never came, which they had opened before", async () => {
+    const { recorder, sent } = await inTheChat();
+    recorder.screenOpened("channel", 100);
+    await after(20_000);
+    recorder.notificationPressed(() => pushed({ was: "open" }))?.went();
+    recorder.screenOpened("event", 20_100);
+    await after(300);
+    recorder.screenShown();
+    await after(LATER);
+    expect(screens(sent())).toEqual([
+      chat,
+      ["channel", "chat", "waiting", 10_000],
+      ["channel", "chat", "abandoned", 20_100],
+      ["event", "channel", "ok", 300],
+    ]);
+  });
+
+  it("times its screen from the press though they look elsewhere before it comes", async () => {
+    const { recorder, sent } = await inTheChat();
+    const press = recorder.notificationPressed(() => pushed({ was: "open" }));
+    await after(1_000);
+    recorder.screenOpened("tasks", 100);
+    await after(5_000);
+    press?.went();
+    recorder.screenOpened("event", 5_100);
+    await after(300);
+    recorder.screenShown();
+    await after(LATER);
+    expect(screens(sent())).toEqual([
+      chat,
+      ["tasks", "chat", "abandoned", 5_100],
+      ["event", "tasks", "ok", 6_300],
+    ]);
+  });
+
+  it("times its screen though the phone hands over the press before the app is in front", async () => {
+    const { recorder, sent } = await inTheChat();
+    recorder.away();
+    await after(MINUTE);
+    recorder.notificationPressed(() => pushed())?.went();
+    recorder.screenOpened("event", 0);
+    await after(200);
+    recorder.back();
+    await after(12_000);
+    recorder.screenShown();
+    await after(LATER);
+    expect(
+      sent()
+        .filter(({ name }) => name === "event")
+        .map(({ outcome, ms, facts }) => [outcome, ms, facts]),
+    ).toEqual([
+      ["waiting", 10_000, { start: "back" }],
+      ["ok", 12_000, { start: "back" }],
+    ]);
+  });
+
+  it.each([
+    ["for good", MINUTE],
+    ["only as they pressed it", 100],
+  ])(
+    "says that the connection was gone %s, which may be why another screen opened",
+    async (_howLong, ms) => {
+      const { recorder, connect, sent } = device();
+      connect("a");
+      recorder.online(false);
+      const press = recorder.notificationPressed(() => pushed());
+      setTimeout(() => recorder.online(true), ms);
+      await after(200);
+      press?.went();
+      recorder.screenOpened("notifications", 0);
+      recorder.screenShown();
+      await after(2_000);
+      // The next one is told by its own connection.
+      await after(MINUTE);
+      recorder.notificationPressed(() => pushed({ was: "open" }))?.stayed();
+      await after(LATER);
+      expect(
+        sent()
+          .filter(({ kind }) => kind === "fact")
+          .map(({ code, facts }) => [code, facts]),
+      ).toEqual([
+        ["wrong-screen", { category: "events", was: "behind", offline: true }],
+        ["wrong-screen", { category: "events", was: "open" }],
+      ]);
+    },
+  );
+
   it("costs nobody anything when what the app says of it throws", () => {
     const { recorder, connect, onBroken } = device();
     connect("a");
@@ -938,6 +1177,55 @@ describe("a quiet feature", () => {
     // Nor does the next screen say it was opened from there.
     expect(named[1]).toMatchObject({ name: "tasks" });
     expect(named[1]).not.toHaveProperty("screen");
+  });
+
+  it("doesn't say that something failed which only had no connection, or was left", async () => {
+    const VOTE = "PUT /v1/rush/bid-votes/names/{nameId}/ballot";
+    const { recorder, connect, sent } = device();
+    connect("a");
+    const lost = { outcome: "failed", code: "TypeError", error: {} } as const;
+    recorder.call(call(VOTE))(lost);
+    await after(2_000);
+    recorder.call(call(VOTE))(lost);
+    recorder.online(false);
+    recorder.call(call(VOTE))({ ...lost, outcome: "timed_out" });
+    recorder.notificationPressed(() => pushed({ quiet: true }))?.stayed();
+    recorder.online(true);
+    await after(1);
+    const answered = recorder.call(call(VOTE));
+    const left = recorder.call(call(VOTE));
+    recorder.away();
+    recorder.back();
+    // An answer is one, wherever the app was.
+    answered({ outcome: "failed", code: "500" });
+    left(lost);
+    recorder.screenOpened("rush", 0);
+    const file = recorder.upload();
+    recorder.online(false);
+    const error = new TypeError("Failed to fetch");
+    file({ outcome: "failed", error });
+    recorder.uiEvent("upload-failed", { kind: "network" }, error);
+    await after(QUIET_LATER);
+    expect(
+      sent().map(({ name, outcome, code, facts }) => [
+        name === VOTE ? "vote" : name,
+        outcome,
+        code,
+        facts,
+      ]),
+    ).toEqual([
+      ["vote", "failed", "TypeError", undefined],
+      ["vote", "abandoned", undefined, undefined],
+      ["vote", "abandoned", undefined, undefined],
+      ["notification-opened", "abandoned", undefined, undefined],
+      // Each said it was going as the app was left.
+      ["vote", "waiting", undefined, undefined],
+      ["vote", "waiting", undefined, undefined],
+      ["vote", "failed", "500", undefined],
+      ["vote", "abandoned", undefined, undefined],
+      ["upload-failed", "abandoned", undefined, undefined],
+      ["rush", "waiting", undefined, undefined],
+    ]);
   });
 
   it("asks from its screen under no visit, so the API's row says no more", () => {

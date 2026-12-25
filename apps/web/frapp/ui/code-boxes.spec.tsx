@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CodeBoxes } from "./code-boxes";
+import { webMoveTimer } from "./content-ready";
 import { OnHouseProvider } from "./on-house";
 
 /**
@@ -74,6 +75,17 @@ describe("CodeBoxes", () => {
     expect(done).not.toHaveBeenCalled();
     await userEvent.keyboard("6");
     expect(done.mock.calls).toEqual([["123456"]]);
+  });
+
+  it("starts the wait for what it opens at its last digit, which is no press", () => {
+    webMoveTimer.cancel();
+    render(<Held />);
+    const typed = (value: string) => {
+      fireEvent.change(field(), { target: { value } });
+      return webMoveTimer.open();
+    };
+    expect(typed("12345")).toBeNull();
+    expect(typed("123456")).not.toBeNull();
   });
 
   it("takes a pasted code with words and spaces around it", () => {

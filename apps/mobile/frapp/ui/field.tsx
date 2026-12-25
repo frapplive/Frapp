@@ -26,6 +26,7 @@ import {
   text,
   useEntryPad,
 } from "../theme";
+import { phoneMoveTimer } from "./content-ready";
 import type { ControlSize } from "./control-size";
 import { useOnHouse } from "./on-house";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
@@ -195,6 +196,17 @@ export function useControl(
 }
 
 /**
+ * What the keyboard's own button does. It can open a screen and is no touch, so
+ * the wait for that screen begins here.
+ */
+export const onKeyboardButton = (then: TextInputProps["onSubmitEditing"]) =>
+  then &&
+  ((event: Parameters<typeof then>[0]) => {
+    phoneMoveTimer.press();
+    then(event);
+  });
+
+/**
  * One line of text. States: rest, focus, filled, error (from its `Field`),
  * disabled. `ref` reaches the field, for a page that focuses it again or a
  * form that moves on to the next one (sign-in's Next to Password).
@@ -215,6 +227,7 @@ export function TextField({
       {...entryPaint(control.accent)}
       onFocus={control.onFocus}
       onBlur={control.onBlur}
+      onSubmitEditing={onKeyboardButton(props.onSubmitEditing)}
       style={[
         styles.input,
         onHouse && styles.onHouse,

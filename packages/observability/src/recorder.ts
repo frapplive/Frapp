@@ -100,6 +100,8 @@ type PickedProperties = Readonly<Record<string, string | number | boolean>>;
 export interface Ending {
   outcome: Outcome;
   code?: string;
+  /** What it threw, when no answer came. Looked at and never kept. */
+  error?: unknown;
 }
 
 type Draft = Pick<ClientRow, "kind" | "name"> &
@@ -109,12 +111,14 @@ type Draft = Pick<ClientRow, "kind" | "name"> &
     quiet?: boolean;
     /** What the screen it is about started with. */
     start?: Start;
+    /** Nothing answered. */
+    unanswered?: boolean;
   };
 
 /** Something begun and not ended, as what happens meanwhile reaches it. */
 interface Going {
   /** The app left the front. */
-  left: () => void;
+  left?: () => void;
   /** The connection went. */
   cut?: () => void;
   /** Something of the phone's came down over the app. */
@@ -140,6 +144,8 @@ const STILL_WAITING_MS = 10_000;
 /** A message is watched as it goes. */
 const SEND_WAITING_MS = 3_000;
 const CHAT_SEND = "POST /v1/channels/{id}/messages";
+/** How long after a failure the device may still say that the connection went. */
+const CUT_WITHIN_MS = 1_000;
 
 const KEYS = "frapp-rows:";
 const keysOf = (account: string) => `${KEYS}${account}:`;
@@ -184,7 +190,7 @@ const PICKED: Readonly<Record<string, Outcome>> = {
 /** How a pressed notification ended, in the same words. */
 const PRESSED: Readonly<Record<NotificationEnd, Ending>> = {
   shown: { outcome: "ok" },
-  // Its chat said why it can't show the message.
+  // The app said why it can't show it.
   unreachable: { outcome: "refused" },
   left: { outcome: "abandoned" },
   "wrong-screen": { outcome: "failed", code: "wrong-screen" },
@@ -210,6 +216,7 @@ function shown(event: UiEventName, picked: PickedProperties): Draft {
           ? "ok"
           : PICKED[String(outcome)],
     code: typeof code === "string" ? code : undefined,
+    unanswered: event === "upload-failed" && facts.kind === "network",
     ms: typeof ms === "number" ? ms : undefined,
     facts: Object.fromEntries(
       Object.entries(facts).map(([name, value]) => [
@@ -464,11 +471,20 @@ export function createRecorder({
   const launch: Start = { since: startedAt, how: "cold" };
   /** A notification just pressed: the clock of the screen it opens. */
   let starting: Start | undefined;
+  /** Whether the connection was gone at any time since that press. */
+  let cutSincePress = false;
   let front = true;
   let offline = false;
-  /** Of the upload that just failed, for the `upload-failed` that tells it. */
-  let failedUpload: Meanwhile | undefined;
-  /** When something of the phone's came down over the app, while it is there. */
+  /**
+   * What happened to the app while the thing went on that failed with an error.
+   * A file's `upload-failed` asks by its error, whether the file or the ask for
+   * its link failed: a whole pick shares the one ask, and its error.
+   */
+  const happenedDuring = new WeakMap<object, Meanwhile>();
+  /**
+   * Since when nobody can see the app: something of the phone's came down over
+   * it, or it is behind another.
+   */
   let coveredAt: number | null = null;
   const comingBack = new Set<() => void>();
   const notification = createNotificationWatch(
@@ -480,7 +496,9 @@ export function createRecorder({
         name: NOTIFICATION_OPENED,
         ...PRESSED[how],
         ms,
-        facts: { category, was },
+        // Why nothing it promised came up, when it had no connection.
+        unanswered: how === "wrong-screen",
+        facts: { category, was, ...(cutSincePress && { offline: true }) },
         quiet: quietHere || isQuietPress(pressed),
       });
       onEnd?.(how, ms);
@@ -512,13 +530,19 @@ export function createRecorder({
   };
   /**
    * The different things this visit wrote to, by the ids in their paths. A
-   * message is one of its own, by the id its sender gave it: the next one to
-   * the same chat that goes doesn't bring back one that was lost.
+   * chat message is one of its own, by the id its sender gave it: the next one
+   * to the same chat that goes doesn't bring back one that was lost.
    */
   const targets = new Map<string, number>();
-  const targetOf = ({ path, body }: StartedCall): number | undefined => {
-    const own = (body as { client_message_id?: unknown } | null | undefined)
-      ?.client_message_id;
+  const targetOf = (
+    name: string,
+    { path, body }: StartedCall,
+  ): number | undefined => {
+    // A card that is shared again goes with a new one, and is the same thing.
+    const own =
+      name === CHAT_SEND &&
+      (body as { client_message_id?: unknown } | null | undefined)
+        ?.client_message_id;
     const thing =
       typeof own === "string" ? own : Object.values(path ?? {}).join("|");
     if (!thing) return undefined;
@@ -543,7 +567,6 @@ export function createRecorder({
     opening = null;
     notification.forget();
     for (const each of [begun, quietCalls, quietSheets, targets]) each.clear();
-    failedUpload = undefined;
   };
   startVisit();
 
@@ -555,16 +578,7 @@ export function createRecorder({
   const add = (draft: Draft): ClientRow | undefined => {
     if (account === null || optedOut) return undefined;
     const row = { chapter, screen, ...draft };
-    const { kind, name, outcome, code } = row;
-    const said = {
-      id: newId(),
-      at: new Date().toISOString(),
-      kind,
-      name,
-      outcome,
-      code,
-      chapter: row.chapter,
-    };
+    const { kind, name, outcome } = row;
     const quiet =
       (row.quiet ?? quietNow()) ||
       isQuietRow(row) ||
@@ -576,6 +590,21 @@ export function createRecorder({
       ...(start && { start: start.how }),
     });
     if (start && !quiet) start.told = true;
+    // A quiet row can't say that the app was put away or had no connection, so
+    // what heard nothing for that is no failure in it.
+    const letGo =
+      quiet &&
+      row.unanswered &&
+      (facts.away === true || facts.offline === true);
+    const said = {
+      id: newId(),
+      at: new Date().toISOString(),
+      kind,
+      name,
+      outcome: letGo ? "abandoned" : outcome,
+      code: letGo ? undefined : row.code,
+      chapter: row.chapter,
+    } as const;
     // A quiet row says no more than what it is, and takes no number.
     const kept: ClientRow = quiet
       ? { ...said, quiet }
@@ -596,15 +625,48 @@ export function createRecorder({
     schedule();
     return kept;
   };
-  /** Unsays a row: its number too, or the gap would say that one was lost. */
-  const takeBack = (row: ClientRow): void => {
-    if (!rows.includes(row)) return;
+  /**
+   * Unsays a row: its number too, or the gap would say that one was lost.
+   * Whether it could: one that was sent stays said.
+   */
+  const takeBack = (row: ClientRow): boolean => {
+    if (!rows.includes(row)) return false;
     rows = rows.filter((each) => each !== row);
-    if (row.seq === undefined) return;
+    if (row.seq === undefined) return true;
     for (const each of rows) {
       if (each.visit === visit && each.seq && each.seq > row.seq) each.seq -= 1;
     }
     seq -= 1;
+    return true;
+  };
+
+  /** Lets something that has failed hear for a moment what may be why. */
+  const hearing = (going: Going, forMs = 0): void => {
+    begun.add(going);
+    setTimeout(() => begun.delete(going), forMs);
+  };
+  /**
+   * A browser fails what a closing page has open just before the page hears
+   * that it is going. Then nothing failed, so the row that says so goes: it was
+   * `left`.
+   */
+  const unlessClosing = (row: ClientRow | undefined, left?: () => void) => {
+    hearing({
+      left: () => {
+        if (row) takeBack(row);
+        left?.();
+      },
+    });
+  };
+  /**
+   * What got no answer can fail a moment before the device says that the
+   * connection is gone. Then the row is said `again`, with that.
+   */
+  const onceCut = (row: ClientRow | undefined, again: () => void) => {
+    const cut = () => {
+      if (row && takeBack(row)) again();
+    };
+    hearing({ cut }, CUT_WITHIN_MS);
   };
 
   /**
@@ -616,33 +678,38 @@ export function createRecorder({
    */
   const watch = (
     draft: Draft,
-    limit: number,
+    /** Null: it doesn't say so by itself. */
+    limit: number | null,
     waitedMs: number,
     worthSaying: (outcome: Outcome, ms: number) => boolean,
-    /** Filled with what happened to the app while it went on. */
-    meanwhile: Meanwhile = {},
   ): ((ending: Ending) => void) => {
     const begunAt = performance.now();
     let since = begunAt - waitedMs;
     const about = { screen, quiet: quietNow(), ...draft };
     const [from, begunIn] = [visit, chapter];
-    if (!front) meanwhile.away = true;
+    const meanwhile: Meanwhile = {};
+    const isScreen = draft.kind === "screen";
+    // Nobody waits for a screen before it can be seen. A phone can hand over
+    // the push that was tapped before it says that the app is in front.
+    if (!front && !isScreen) meanwhile.away = true;
+    // One that somebody left runs on: its rows find each other by when it began.
+    const pauses = () => isScreen && !meanwhile.away;
     if (offline) meanwhile.offline = true;
     let said = false;
     let ended = false;
-    const pauses = draft.kind === "screen";
     const soFar = () =>
-      (pauses && coveredAt !== null
+      (pauses() && coveredAt !== null
         ? Math.max(coveredAt, begunAt)
         : performance.now()) - since;
     // Once another account has signed in, it is not theirs to tell.
-    const say = (ending: Ending, ms: number) =>
+    const say = ({ error, ...ending }: Ending, ms: number) =>
       from === visit
         ? add({
             // The first screen comes up before the chapter is known.
             chapter: begunIn ?? chapter,
             ...about,
             ...ending,
+            unanswered: error !== undefined,
             ms,
             facts: { ...about.facts, ...meanwhile },
           })
@@ -653,7 +720,7 @@ export function createRecorder({
     };
     let late: unknown;
     const sayLate = () => {
-      if (pauses && coveredAt !== null) return;
+      if (limit === null || (pauses() && coveredAt !== null)) return;
       late = setTimeout(safely(waiting), Math.max(0, limit - soFar()));
     };
     const going: Going = {
@@ -665,11 +732,14 @@ export function createRecorder({
         meanwhile.offline = true;
       },
       covered: () => {
-        if (pauses) clearTimeout(late);
+        if (pauses()) clearTimeout(late);
       },
       uncovered: (at) => {
-        if (!pauses) return;
-        since += performance.now() - Math.max(at, begunAt);
+        if (!pauses()) return;
+        const unseen = performance.now() - Math.max(at, begunAt);
+        since += unseen;
+        // The app may go on from it by itself, to one that has the same start.
+        if (draft.start) draft.start.since += unseen;
         sayLate();
       },
     };
@@ -680,22 +750,22 @@ export function createRecorder({
       ended = true;
       clearTimeout(late);
       begun.delete(going);
+      if (!front) meanwhile.away = true;
+      const { error } = ending;
+      if (typeof error === "object" && error)
+        happenedDuring.set(error, meanwhile);
       const ms = soFar();
       const row =
         said || worthSaying(ending.outcome, ms) ? say(ending, ms) : undefined;
       // Lost, the row before it would say that this never finished.
       if (said) saveSoon();
       if (ending.outcome !== "failed") return;
-      // A browser fails what a closing page has open just before the page hears
-      // that it is going. Then nothing failed: it was left.
-      const closing: Going = {
-        left: () => {
-          if (row) takeBack(row);
-          going.left();
-        },
-      };
-      begun.add(closing);
-      setTimeout(() => begun.delete(closing), 0);
+      unlessClosing(row, going.left);
+      if (error === undefined) return;
+      onceCut(row, () => {
+        meanwhile.offline = true;
+        say(ending, ms);
+      });
     });
   };
   /** A way in that answers with how to end what it began. */
@@ -775,7 +845,13 @@ export function createRecorder({
     // Told first: a notification's row says the screen they leave.
     const opener = notification.screenOpened(name, waitedMs);
     const now = performance.now();
-    const byItself = waitedMs === 0;
+    // The app sees no press of a banner. So the last touch it did see, before
+    // that or while the notification's screen was on its way, opened nothing.
+    const byItself =
+      waitedMs === 0 ||
+      opener !== undefined ||
+      (starting !== undefined && now - waitedMs <= starting.since);
+    const waited = byItself ? 0 : waitedMs;
     const from = opening;
     if (from && !from.start?.told && !starting) {
       // Whatever was pressed was pressed before that one came up.
@@ -787,7 +863,8 @@ export function createRecorder({
     const start = [launch, ...(byItself ? [starting, from?.start] : [])].find(
       (each) => each && !each.told,
     );
-    starting = undefined;
+    // Who goes elsewhere by hand meanwhile still waits for the notification's.
+    if (byItself) starting = undefined;
     const back = quietHere && name === namedScreen;
     quietlyOpened = opener
       ? isQuietPress(opener)
@@ -797,7 +874,7 @@ export function createRecorder({
     // opened from itself, which is how anyone could tell where they had been.
     if (back && !quietHere && launch.told) return;
     if (start?.heldAt !== undefined) {
-      start.since += Math.max(0, now - waitedMs - start.heldAt);
+      start.since += Math.max(0, now - waited - start.heldAt);
       start.heldAt = undefined;
     }
     const next: Opening = {
@@ -817,7 +894,7 @@ export function createRecorder({
         start,
       },
       STILL_WAITING_MS,
-      start ? now - start.since : waitedMs,
+      start ? now - start.since : waited,
       (outcome) => outcome !== "abandoned" || !next.passedOn,
     );
     opening = next;
@@ -835,21 +912,38 @@ export function createRecorder({
     /** Something that has just happened. */
     add: safely(add),
     /** An interface event. */
-    uiEvent: safely((event: UiEventName, picked: PickedProperties) => {
-      const sheet = String(picked.sheet);
-      if (
-        event === "sheet-opened" &&
-        (quietSheets.size > 0 || isQuietName(sheet))
-      ) {
-        quietSheets.add(sheet);
-      }
-      const { how, ...rest } = picked;
-      const tells = how !== undefined && !offersQuietChoice(sheet);
-      const about = event === "upload-failed" ? failedUpload : undefined;
-      if (about) failedUpload = undefined;
-      add(shown(event, { ...rest, ...(tells && { how }), ...about }));
-      if (event === "sheet-closed") quietSheets.delete(sheet);
-    }),
+    uiEvent: safely(
+      (
+        event: UiEventName,
+        picked: PickedProperties,
+        /** What a file failed with. */
+        error?: object,
+      ) => {
+        const sheet = String(picked.sheet);
+        if (
+          event === "sheet-opened" &&
+          (quietSheets.size > 0 || isQuietName(sheet))
+        ) {
+          quietSheets.add(sheet);
+        }
+        const { how, ...rest } = picked;
+        const tells = how !== undefined && !offersQuietChoice(sheet);
+        const during = error && happenedDuring.get(error);
+        const draft = shown(event, {
+          ...rest,
+          ...(tells && { how }),
+          ...during,
+        });
+        const row = add(draft);
+        if (event === "upload-failed") unlessClosing(row);
+        if (draft.unanswered) {
+          onceCut(row, () =>
+            add({ ...draft, facts: { ...draft.facts, offline: true } }),
+          );
+        }
+        if (event === "sheet-closed") quietSheets.delete(sheet);
+      },
+    ),
     /** `record()` in the apps. */
     fact: safely((name: string, facts: Readonly<Record<string, unknown>>) =>
       add({ kind: "fact", name, facts }),
@@ -868,7 +962,7 @@ export function createRecorder({
           name,
           request_id: call.requestId,
           chapter: call.chapterId ?? undefined,
-          target: read || quiet ? undefined : targetOf(call),
+          target: read || quiet ? undefined : targetOf(name, call),
           quiet,
         },
         name === CHAT_SEND ? SEND_WAITING_MS : STILL_WAITING_MS,
@@ -882,22 +976,18 @@ export function createRecorder({
 
     /**
      * One photo or file going up, which passes our API by. One that failed is
-     * told by `upload-failed`, so here only if a row said it was going.
+     * told by `upload-failed`, so here only if a row said it was going. One the
+     * phone's own uploader sends goes on after the app has closed, so a row
+     * that says it is going would say nothing, and it leaves none.
      */
-    upload: beginning(() => {
-      const meanwhile: Meanwhile = {};
-      const ended = watch(
+    upload: beginning((byThePhone = false) =>
+      watch(
         { kind: "shown", name: "upload", request_id: `req_${newId()}` },
-        STILL_WAITING_MS,
+        byThePhone ? null : STILL_WAITING_MS,
         0,
-        (outcome) => outcome !== "failed",
-        meanwhile,
-      );
-      return (ending) => {
-        if (ending.outcome === "failed") failedUpload = meanwhile;
-        ended(ending);
-      };
-    }),
+        (outcome) => !byThePhone && outcome !== "failed",
+      ),
+    ),
 
     /** A screen came up, `waitedMs` after the press that opened it, or 0 for none. */
     screenOpened: safely((name: string, waitedMs: number) => {
@@ -931,6 +1021,7 @@ export function createRecorder({
           pressed,
           () => screen,
         );
+        if (!again) cutSincePress = offline;
         // One that started the app is timed from that.
         if (!again && pressed.was !== "closed") {
           starting = {
@@ -961,8 +1052,8 @@ export function createRecorder({
     /** The app left the front, perhaps for good. */
     away: safely(() => {
       front = false;
-      for (const each of begun) each.left();
-      coveredAt = null;
+      for (const each of begun) each.left?.();
+      coveredAt ??= performance.now();
       notification.left();
       save();
       named.sendIfRested();
@@ -999,7 +1090,9 @@ export function createRecorder({
     /** Whether the device has a connection: what waits without one says so. */
     online: (is: boolean) => {
       offline = !is;
-      if (offline) for (const each of begun) each.cut?.();
+      if (!offline) return;
+      cutSincePress = true;
+      for (const each of begun) each.cut?.();
     },
 
     connect: safely(connect),

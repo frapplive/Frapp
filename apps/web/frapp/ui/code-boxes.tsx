@@ -4,6 +4,7 @@ import { type Ref, useEffect, useRef, useState } from "react";
 import { motion } from "@repo/theme/tokens";
 import { typedCode } from "@repo/validation";
 import { cn } from "./cn";
+import { webMoveTimer } from "./content-ready";
 import { FIELD_BOX_CLASS } from "./filled-field";
 import { useOnHouse } from "./on-house";
 import { usePrefersReducedMotion } from "./reduced-motion";
@@ -116,6 +117,9 @@ export function CodeBoxes({
         onChange={(event) => {
           const code = typedCode(event.target.value, value, length);
           if (checking || code === null) return;
+          // The last digit is what sends it, and no press the page sees: the
+          // wait for what it opens begins here.
+          if (code.length === length) webMoveTimer.press();
           onChange(code);
           if (code.length === length) onComplete?.(code);
         }}

@@ -8,17 +8,21 @@ import {
 /**
  * Records one file going up. It passes our API by, so it would show nowhere: a
  * row says how it ended, and past ten seconds, or when the app is left, one
- * says that it is still going.
+ * says that it is still going. Neither for one the phone's own uploader sends
+ * (`byThePhone`), which goes on after the app has closed.
  */
-export async function recordUpload<T>(work: () => Promise<T>): Promise<T> {
-  const ended = getRecorder()?.upload();
+export async function recordUpload<T>(
+  work: () => Promise<T>,
+  { byThePhone }: { byThePhone?: boolean } = {},
+): Promise<T> {
+  const ended = getRecorder()?.upload(byThePhone);
   try {
     const result = await work();
     ended?.({ outcome: "ok" });
     return result;
   } catch (error) {
     const name = (error as { name?: unknown } | null)?.name;
-    ended?.({ outcome: name === "AbortError" ? "abandoned" : "failed" });
+    ended?.({ outcome: name === "AbortError" ? "abandoned" : "failed", error });
     throw error;
   }
 }
@@ -47,11 +51,15 @@ export function recordUploadFailure(error: unknown): void {
   const status = statusOf(error) ?? responseStatusOf(error);
   // `ResumableUploadError` says which way a video's upload failed.
   const reason = typeof failure === "string" ? failure : undefined;
-  captureUiEvent("upload-failed", {
-    kind: uploadFailureKind(error, status, reason),
-    status: status ?? "none",
-    code: codeOf(error) ?? reason ?? (typeof name === "string" ? name : null),
-  });
+  captureUiEvent(
+    "upload-failed",
+    {
+      kind: uploadFailureKind(error, status, reason),
+      status: status ?? "none",
+      code: codeOf(error) ?? reason ?? (typeof name === "string" ? name : null),
+    },
+    error,
+  );
 }
 
 /**
@@ -64,12 +72,19 @@ export function recordPutFailure(error: unknown): void {
   if (typeof error === "object" && error !== null) putFailures.add(error);
 }
 
+/** What the phone's own uploader (`expo-file-system`) throws when no answer came. */
+const PHONE_UPLOAD_UNANSWERED = "ERR_UNABLE_TO_UPLOAD";
+
 function uploadFailureKind(
   error: object,
   status: number | undefined,
   reason: string | undefined,
 ): "network" | "refused" | "error" {
-  if (reason === "network" || deadFetchMessage(error) !== undefined) {
+  if (
+    reason === "network" ||
+    codeOf(error) === PHONE_UPLOAD_UNANSWERED ||
+    deadFetchMessage(error) !== undefined
+  ) {
     return "network";
   }
   return status !== undefined || reason !== undefined ? "refused" : "error";
