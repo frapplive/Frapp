@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text } from "react-native";
 import { roleChipsFor } from "@repo/hooks/mention-chips";
 import { foldMentionName, type PickedMentionSpan } from "@repo/validation";
-import { font } from "../theme";
+import { font } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 import type { ComposerMentions } from "./use-mention-list";
 

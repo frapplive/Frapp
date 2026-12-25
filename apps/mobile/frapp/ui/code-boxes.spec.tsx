@@ -5,7 +5,7 @@ import { withSequence } from "react-native-reanimated";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { color } from "../theme";
+import { color } from "@repo/theme/phone";
 import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
 import { OnHouseProvider } from "./on-house";
 import { FrappUi } from "./provider";

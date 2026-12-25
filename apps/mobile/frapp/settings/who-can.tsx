@@ -9,7 +9,7 @@ import {
 } from "@repo/hooks";
 import { modulePermissions } from "@repo/hooks/module-settings";
 import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { ViewOnly } from "../ui/locked";

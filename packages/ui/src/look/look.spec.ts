@@ -1,4 +1,12 @@
-import { color, eventTypeColor, radius, size, space } from "@repo/theme/tokens";
+import {
+  color,
+  eventTypeColor,
+  font,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import { look, type Style } from "./look";
@@ -6,9 +14,9 @@ import { phoneLook } from "./phone";
 import { webLook } from "./web";
 import { cssOf } from "./web-css";
 
-/** Every key a look can set: what it becomes on web, and on the phone. */
+/** Every key a box can set: what it becomes on web, and on the phone. */
 const KEYS: {
-  [K in keyof Style]-?: [
+  [K in Exclude<keyof Style, "text" | "textWeight" | "color">]-?: [
     value: NonNullable<Style[K]>,
     css: string,
     phone: unknown,
@@ -53,6 +61,56 @@ describe.each(Object.entries(KEYS))("%s", (key, [value, css, phone]) => {
   it("is the same token on both sides", () => {
     expect(cssOf(it_)).toContain(`.ui-probe-box {\n    ${css};\n  }`);
     expect(phoneLook(it_)("box").style).toEqual([{ [key]: phone }]);
+  });
+});
+
+describe("a part of words", () => {
+  const line = look({
+    name: "line",
+    variants: { state: ["unread"] },
+    parts: {
+      name: {
+        base: { text: "bodyLarge", color: "textMuted" },
+        when: { state: { unread: { textWeight: "bold", color: "text" } } },
+      },
+    },
+  });
+  const phone = phoneLook(line);
+
+  it("is set in the whole role on both sides", () => {
+    expect(cssOf(line)).toContain(
+      `.ui-line-name {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    color: var(--fr-color-text-muted);
+  }`,
+    );
+    expect(StyleSheet.flatten(phone("name").style)).toEqual({
+      ...text("bodyLarge"),
+      color: color.textMuted,
+    });
+  });
+
+  it("changes its weight and nothing else of the role", () => {
+    expect(cssOf(line)).toContain(
+      `:where(.ui-line-name--state-unread) {
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-text);
+  }`,
+    );
+    expect(
+      StyleSheet.flatten(phone("name", { state: "unread" }).style),
+    ).toEqual({
+      ...text("bodyLarge"),
+      fontFamily: font.bold,
+      color: color.text,
+    });
+  });
+
+  it("lays out as words, not as a column", () => {
+    expect(cssOf(line)).not.toContain("display: flex");
   });
 });
 

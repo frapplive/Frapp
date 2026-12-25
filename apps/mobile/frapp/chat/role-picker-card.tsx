@@ -14,7 +14,7 @@ import {
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";

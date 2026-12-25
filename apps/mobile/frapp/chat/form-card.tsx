@@ -16,7 +16,7 @@ import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { ChatCard } from "@repo/ui/phone/chat-card";
 import { formPath } from "../shell/places";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";

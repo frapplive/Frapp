@@ -17,7 +17,7 @@ import { TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
 import { getSupabaseClient } from "@/lib/supabase";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";

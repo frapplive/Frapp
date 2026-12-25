@@ -43,7 +43,7 @@ import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
 } from "@repo/chat-core/chat-backgrounds";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import {
   useConversationBackground,
   type BackgroundChannel,

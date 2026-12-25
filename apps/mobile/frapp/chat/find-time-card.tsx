@@ -34,7 +34,7 @@ import {
   MORE_CARD_WORDS,
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";

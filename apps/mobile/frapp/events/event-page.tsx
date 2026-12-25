@@ -34,7 +34,7 @@ import {
   minutesPath,
 } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
 import { EventDot } from "../ui/chip";

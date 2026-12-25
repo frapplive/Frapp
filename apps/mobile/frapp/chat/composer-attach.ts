@@ -35,7 +35,7 @@ import {
 } from "@/lib/chat/use-staged-photos";
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
-import { timing } from "../theme";
+import { timing } from "@repo/theme/phone";
 import { errorToast } from "../ui/toast";
 import { useChapterModules } from "./chapter-modules";
 

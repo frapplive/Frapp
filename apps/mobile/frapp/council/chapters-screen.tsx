@@ -40,7 +40,7 @@ import { CouncilNotice } from "./council-notice";
 import { CouncilOfficers } from "./council-officers";
 import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";

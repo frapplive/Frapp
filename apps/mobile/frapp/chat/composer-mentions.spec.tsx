@@ -97,7 +97,7 @@ import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@/frapp/theme";
+import { accent } from "@repo/theme/phone";
 import { drawnText } from "@/test/screen-text";
 
 /**

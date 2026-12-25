@@ -27,7 +27,7 @@ import { LastYearRowView } from "./last-year";
 import { postingPath, taskPath } from "../shell/places";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { ConfirmStep } from "../tasks/task-sheets";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
 import { CircleButton, TaskCircle } from "../ui/day-list";

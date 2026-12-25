@@ -6,7 +6,7 @@ import { createReportOnce } from "@repo/observability";
 import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
 import { UntilChecked } from "../gate/until-checked";
-import { size } from "../theme";
+import { size } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { ErrorCard } from "../ui/states";

@@ -7,7 +7,14 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { color, entryText, size, space, text, useEntryPad } from "../theme";
+import {
+  color,
+  entryText,
+  size,
+  space,
+  text,
+  useEntryPad,
+} from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { PickerList, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";

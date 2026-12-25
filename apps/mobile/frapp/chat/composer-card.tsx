@@ -8,7 +8,15 @@ import {
 import type { WaitingCardWarn } from "@repo/hooks/use-event-reach";
 import { ChatCardStripe } from "@repo/ui/phone/chat-card";
 import { COMPOSER_CARD_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
-import { color, elevation, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  elevation,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { ChoiceMark } from "../ui/choice-mark";

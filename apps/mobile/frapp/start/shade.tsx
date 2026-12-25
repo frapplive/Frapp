@@ -4,7 +4,7 @@ import Animated, {
   useAnimatedStyle,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { color, opacity, size, startShade } from "../theme";
+import { color, opacity, size, startShade } from "@repo/theme/phone";
 
 /** The fade at its top, from nothing to all of it. */
 const EDGE = startShade.over + startShade.into;

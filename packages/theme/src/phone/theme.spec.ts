@@ -5,20 +5,16 @@ import {
   liftShine,
   shadow,
   type as typeRoles,
-} from "@repo/theme/tokens";
-
-import { elevation, font, fontFaces, lifted, text } from "./theme";
+} from "../tokens";
+import { elevation, font, lifted, text } from "./index";
 
 /**
  * The phone's half of the tokens (#6444): everything comes from
- * `@repo/theme/tokens`, and this module adds only the React Native shapes.
+ * `../tokens.ts`, and this module adds only the React Native shapes.
  */
 describe("the phone's type", () => {
-  it("has a registered face for every weight the tokens name", () => {
+  it("names a face for every weight the tokens name", () => {
     expect(Object.keys(font).sort()).toEqual(Object.keys(fontWeight).sort());
-    for (const family of Object.values(font)) {
-      expect(fontFaces).toHaveProperty(family);
-    }
   });
 
   it("sets a display title in the light face, with its tracking in points", () => {

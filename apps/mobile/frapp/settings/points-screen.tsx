@@ -14,7 +14,7 @@ import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Group, Row, GroupNote } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";

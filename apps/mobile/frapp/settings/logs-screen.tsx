@@ -4,7 +4,7 @@ import {
   useChapterLogsSettings,
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { FilterButton } from "../ui/filter-button";

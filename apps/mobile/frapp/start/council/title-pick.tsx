@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { CouncilFlow } from "@repo/hooks/use-council-flow";
 import { COUNCIL_TITLE_MAX, START_WORDS } from "@repo/validation";
-import { color, space, text } from "../../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Field, TextField } from "../../ui/field";
 import { Picks } from "../picks";
 import { Aside } from "../stage";

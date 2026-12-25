@@ -144,7 +144,7 @@ import {
   EMPTY_PLACES,
 } from "@repo/validation";
 import { ChaptersScreen } from "@/frapp/council/chapters-screen";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 import { tellOpenedAgain } from "@/frapp/ui/opened-again";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";

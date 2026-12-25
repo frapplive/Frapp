@@ -10,7 +10,7 @@ import { AccessibilityInfo } from "react-native";
 import { type ChapterAccentRoles, useChapterAccent } from "@repo/hooks";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { FacePaint } from "../face-paint";
-import { accent as houseAccent } from "../theme";
+import { accent as houseAccent } from "@repo/theme/phone";
 import { LayerHost } from "./layer";
 
 /**

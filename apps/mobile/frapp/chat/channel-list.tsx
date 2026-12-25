@@ -49,7 +49,7 @@ import {
   isDirectChannel,
   showAllLabel,
 } from "@repo/validation";
-import { color, radius, size, space } from "../theme";
+import { color, radius, size, space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";

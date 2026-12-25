@@ -98,7 +98,7 @@ import {
   threadPath,
   type TabKey,
 } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";

@@ -148,7 +148,7 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 | `@repo/theme`        | `packages/theme/src/tokens.ts`                                           | The one source of every value for both apps and the desktop frame. Web reads it as `./frapp.css` (generated), the phone as `./tokens`. Some exports (`signet*`, `tailwind`, `glass`, `chat-backgrounds`) are read only by legacy code and go with the sweep (#6461); others are live (`symbols`, `role-tint`, and `crest` and `nav-glyphs` for the landing), so check an export's callers before using or removing it |
 | Web                  | `apps/web/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/web/app/(frapp)/` | Next.js App Router; Tailwind 4 with every class `fr:`-prefixed                                                                                  |
 | Landing              | `apps/landing/app/`, `apps/landing/components/`                          | Separate Next.js app on `@repo/theme/frapp.css` and its own `app/site.css` and CSS modules; no Tailwind utilities                             |
-| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `frapp/theme.ts`; no Tailwind classes                                                     |
+| Phone                | `apps/mobile/frapp/` (screens, shell, kit in `frapp/ui/`), routes in `apps/mobile/app/(app)/` and `(auth)/` | React Native `StyleSheet` on the tokens through `@repo/theme/phone`; no Tailwind classes                                                     |
 
 Where each page and tab goes, and the shell's tables, are in
 [`spec/ui/cutover.md` § Where the new tree lives](../../../spec/ui/cutover.md#where-the-new-tree-lives).
@@ -189,7 +189,7 @@ this PR when small ([`AGENTS.md` § Tech debt protocol](../../../AGENTS.md#tech-
 
 These are the constraints web habits most often break:
 
-- Style with typed `StyleSheet`s on the tokens from `frapp/theme.ts` (`color`, `space`, `size`,
+- Style with typed `StyleSheet`s on the tokens from `@repo/theme/phone` (`color`, `space`, `size`,
   `radius`, and `text(role, weight)` for type). No raw hex, `fontSize` or `fontWeight` in screen code;
   the fence's token lint catches them ([`spec/ui/cutover.md` § Tokens](../../../spec/ui/cutover.md#tokens)).
   The theme is dark-only.

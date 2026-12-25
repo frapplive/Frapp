@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 
 /** What a message's row and its parts draw alike, whichever file draws it. */

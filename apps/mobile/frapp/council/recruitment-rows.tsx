@@ -13,7 +13,7 @@ import {
 } from "@repo/hooks/council-recruitment";
 import type { KeptChapter } from "@repo/hooks/kept-shell";
 import { ChapterMark } from "../shell/chapter-mark";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { Symbol } from "../ui/symbol";

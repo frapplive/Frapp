@@ -12,7 +12,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { color, wash } from "../theme";
+import { color, wash } from "@repo/theme/phone";
 import { WASH_FADE_STOPS } from "./on-wash";
 
 /**

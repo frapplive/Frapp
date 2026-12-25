@@ -65,7 +65,7 @@ import { asRoute } from "@/lib/href";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { ActionBar } from "../ui/action-bar";
 import { TaskHeadView } from "./task-head";
 import { Beside, openBeside, type Box } from "../ui/beside";

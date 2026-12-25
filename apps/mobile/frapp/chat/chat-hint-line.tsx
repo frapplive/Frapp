@@ -14,7 +14,7 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { CHAT_HINT_COPY } from "@repo/validation";
 import { AskAnswerCards } from "../ask/ask-card";
 import { eventPath } from "../shell/places";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 

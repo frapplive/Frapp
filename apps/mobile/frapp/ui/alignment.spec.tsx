@@ -13,7 +13,7 @@ vi.mock("react-native", async () => {
 });
 
 import { Text } from "react-native";
-import { size, space } from "@/frapp/theme";
+import { size, space } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
 import { Button, IconButton } from "@/frapp/ui/button";
 import type { ControlSize } from "@/frapp/ui/control-size";

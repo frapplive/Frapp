@@ -7,7 +7,7 @@ import {
   type MinutesCardPayload,
 } from "@repo/validation";
 import { ChatCard } from "@repo/ui/phone/chat-card";
-import { space } from "../theme";
+import { space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { openBodyLink } from "./open-link";

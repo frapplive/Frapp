@@ -42,7 +42,7 @@ import { useIsCouncil } from "@/lib/tenant-kind";
 import { useLatestTrack } from "@/lib/use-latest-track";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";

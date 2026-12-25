@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassTest } from "@/frapp/dev/glass-test";
 import { TestScreenGate } from "@/frapp/dev/test-screen-gate";
-import { color } from "@/frapp/theme";
+import { color } from "@repo/theme/phone";
 
 /**
  * The glass test (#3545): measures on a real phone whether the new Frapp's

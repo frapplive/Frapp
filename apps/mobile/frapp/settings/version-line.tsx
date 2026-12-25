@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from "react-native";
 import { SETTINGS_WINDOW_WORDS, useMyReleaseRing } from "@repo/hooks";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 
 /**

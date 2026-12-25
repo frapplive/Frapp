@@ -10,7 +10,7 @@ import { NEW_MINUTES_WORDS } from "@repo/hooks/new-minutes";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_LINK_COPY, TOAST_UNDO_WORD } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";

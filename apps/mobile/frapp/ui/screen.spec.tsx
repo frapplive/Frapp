@@ -15,7 +15,7 @@ vi.mock("react-native", async () => {
 import { StyleSheet, type ViewStyle } from "react-native";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import type { ScreenScroll } from "@/lib/screen-scroll";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { Screen, useScrollToView } from "./screen";
 
 const VIEWPORT = 600;

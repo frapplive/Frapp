@@ -5,7 +5,7 @@ import {
   useNotesNotSaved,
   type RecordingScreen,
 } from "@repo/hooks/meeting-capture";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
 import { copyText } from "../ui/copy";
 import { Sortable } from "../ui/sortable";

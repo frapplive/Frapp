@@ -8,7 +8,7 @@
  *
  * - web reads `@repo/theme/frapp.css` (a Tailwind 4 `@theme` block, imported
  *   by `apps/web/frapp/frapp.css`), and so will the desktop frame (#6447);
- * - the phone reads this module through `apps/mobile/frapp/theme.ts`, which
+ * - the phone reads this module through `./phone` (`@repo/theme/phone`), which
  *   only adds what React Native needs (a font family per weight, tracking in
  *   points).
  *
@@ -1035,7 +1035,7 @@ export type TypeRoleName = keyof typeof type;
  * each part is, how far apart, what type the words are set in, what Send
  * is filled with, and which glyph each control draws. Web's stylesheet
  * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
- * the phone's `theme.ts` re-exports it, so the two composers can't size or
+ * `./phone` re-exports it, so the two composers can't size or
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *

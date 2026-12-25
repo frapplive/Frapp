@@ -8,7 +8,7 @@ import {
 import type { ForwardedFrom } from "@repo/chat-core/types";
 import { formatMessageTime } from "@repo/formatting";
 import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "@repo/theme/phone";
 import { MessageBody, parseMessageBody } from "./message-body";
 
 export type { ForwardedFacts };

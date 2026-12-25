@@ -9,7 +9,7 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, scrollbar, size, space, text } from "../theme";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";

@@ -6,7 +6,7 @@ import {
   TextInput,
   type TextInputProps,
 } from "react-native";
-import { color, entryText, radius, size, space, text } from "../theme";
+import { color, entryText, radius, size, space, text } from "@repo/theme/phone";
 import { entryPaint, onKeyboardButton } from "./field";
 import { useAccent } from "./provider";
 

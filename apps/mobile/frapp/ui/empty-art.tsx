@@ -28,7 +28,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { curve, emptyPiece, motion } from "../theme";
+import { curve, emptyPiece, motion } from "@repo/theme/phone";
 import { useUi } from "./provider";
 
 const POP = Easing.bezier(...curve.pop);

@@ -21,7 +21,7 @@ import { ObservabilityIdentityProvider } from "@/lib/observability-identity-prov
 import { AuthSessionProvider } from "@/lib/auth-session";
 import { KeyboardProviderGuarded } from "@/lib/keyboard";
 import { DoorLight, doorLight } from "@/frapp/house/door-light";
-import { fontFaces } from "@/frapp/theme";
+import { fontFaces } from "@/frapp/font-faces";
 import { FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { startRecorder } from "@/lib/observability/recorder";

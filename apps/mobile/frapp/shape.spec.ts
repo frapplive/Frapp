@@ -21,7 +21,8 @@ vi.mock("@repo/hooks", () => ({
   useUserSettings: () => ({ data: settings.data }),
 }));
 
-import { chooseShape, readShape, useShapeFollow } from "./shape";
+import { readShape } from "@repo/theme/phone-density";
+import { chooseShape, useShapeFollow } from "./shape";
 
 // Corners and spacing, a member's own setting (#6720).
 const store = SecureStore as unknown as Record<string, unknown>;

@@ -21,7 +21,7 @@ import {
   postingEditPath,
   taskPath,
 } from "../shell/places";
-import { color, size, space, text } from "../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";

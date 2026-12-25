@@ -13,7 +13,7 @@ import {
   type RepeatOwner,
 } from "@repo/chat-core/repeat-panel";
 import type { RepeatDraft, RepeatEditSeries } from "@repo/validation";
-import { color, space, text } from "../theme";
+import { color, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextField } from "../ui/field";

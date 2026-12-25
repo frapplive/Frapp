@@ -144,18 +144,21 @@ const apiLayerRules = [
     severity: "error",
     comment:
       "The domain layer is imported by its `#domain/*` subpath (declared in " +
-      "apps/api/package.json \"imports\"), never by climbing. The three rules above cannot " +
+      'apps/api/package.json "imports"), never by climbing. The three rules above cannot ' +
       "see the difference — both spellings resolve to the same module, so every layer edge " +
       "looks identical either way, and tsc is indifferent too. This rule sees it because " +
       "dependency-cruiser tags a subpath edge `aliased-subpath-import` and a relative edge " +
       "not, which also means it covers the forms a lint rule on the specifier string misses: " +
-      "dynamic import(), require(), and `import(\"...\").T` type positions. " +
+      'dynamic import(), require(), and `import("...").T` type positions. ' +
       "src/domain/ importing itself is exempt — there is no subpath for an intra-domain edge. " +
       "test/ is out of scope by construction (this cruise is rooted at the workspace and the " +
       "rule is anchored to ^src/): those files reach every layer as ../src/<layer>/ and use no " +
       "subpath at all, which is its own consistent convention.",
     from: { path: "^src/", pathNot: "^src/domain/" },
-    to: { path: "^src/domain/", dependencyTypesNot: ["aliased-subpath-import"] },
+    to: {
+      path: "^src/domain/",
+      dependencyTypesNot: ["aliased-subpath-import"],
+    },
   },
   {
     name: "api-modules-wiring-only",
@@ -188,7 +191,11 @@ const apiLayerRules = [
     comment:
       "api-modules-wiring-only for a non-module file under modules/ with no edges at all. " +
       "Specs are orphans by nature, so `*.module.spec.ts` stays exempt.",
-    from: { orphan: true, path: "^src/modules/", pathNot: "\\.module(\\.spec)?\\.ts$" },
+    from: {
+      orphan: true,
+      path: "^src/modules/",
+      pathNot: "\\.module(\\.spec)?\\.ts$",
+    },
     to: {},
   },
   {
@@ -264,6 +271,12 @@ const SHARED_DECISION =
 const PLATFORM =
   "(^|/)node_modules/(react|react-dom|react-native|react-native-[^/]+|expo|expo-[^/]+|@expo/[^/]+|next)(/|$)";
 
+/**
+ * The tokens as React Native styles (`@repo/theme/phone`). An app reaches them
+ * as `../../packages/theme/`, `packages/ui` as `../theme/`.
+ */
+const PHONE_THEME = "(^|/)(packages|\\.\\.)/theme/src/phone/";
+
 const sharedComponentRules = [
   ...(WORKSPACE === "packages/ui"
     ? [
@@ -276,7 +289,7 @@ const sharedComponentRules = [
             "them. A type is fine.",
           from: { path: SHARED_DECISION },
           to: {
-            path: `${PLATFORM}|^src/look/phone\\.ts$|\\.(web|phone)\\.tsx$`,
+            path: `${PLATFORM}|${PHONE_THEME}|^src/look/phone\\.ts$|\\.(web|phone)\\.tsx$`,
             dependencyTypesNot: ["type-only"],
           },
         },
@@ -287,7 +300,7 @@ const sharedComponentRules = [
             "The web drawing of a component never imports the phone's side, nor the phone's the web's.",
           from: { path: "\\.web\\.tsx$" },
           to: {
-            path: "\\.phone\\.tsx$|^src/look/phone\\.ts$|(^|/)node_modules/react-native(/|$)",
+            path: `\\.phone\\.tsx$|^src/look/phone\\.ts$|${PHONE_THEME}|(^|/)node_modules/react-native(/|$)`,
           },
         },
         {
@@ -309,10 +322,14 @@ const sharedComponentRules = [
           severity: "error",
           comment:
             "The web app imports @repo/ui/web/* and the phone imports @repo/ui/phone/*. The other " +
-            "side's file would load, and draw the wrong platform's component.",
+            "side's file would load, and draw the wrong platform's component. @repo/theme/phone is the " +
+            "phone's too.",
           from: {},
           to: {
-            path: `(^|/)packages/ui/src/.+\\.${WORKSPACE === "apps/web" ? "phone" : "web"}\\.tsx$`,
+            path:
+              WORKSPACE === "apps/web"
+                ? `(^|/)packages/ui/src/.+\\.phone\\.tsx$|${PHONE_THEME}`
+                : "(^|/)packages/ui/src/.+\\.web\\.tsx$",
           },
         },
       ]
@@ -400,7 +417,9 @@ module.exports = {
       to: {
         dependencyTypes: ["npm-dev"],
         dependencyTypesNot: ["type-only"],
-        ...(WORKSPACE === "apps/desktop" ? { pathNot: "(^|/)node_modules/(electron|electron-updater)/" } : {}),
+        ...(WORKSPACE === "apps/desktop"
+          ? { pathNot: "(^|/)node_modules/(electron|electron-updater)/" }
+          : {}),
       },
     },
     {

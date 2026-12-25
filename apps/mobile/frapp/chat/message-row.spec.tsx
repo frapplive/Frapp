@@ -72,7 +72,7 @@ import {
   radius,
   space,
   text,
-} from "@/frapp/theme";
+} from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { drawnText, screenText } from "@/test/screen-text";

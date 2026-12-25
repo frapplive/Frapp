@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { color, opacity, radius, space } from "../theme";
+import { color, opacity, radius, space } from "@repo/theme/phone";
 import { useAccent } from "../ui/provider";
 import { ReplyBubble } from "./reply-quote";
 import { RowByline, RowFace } from "./row-author";

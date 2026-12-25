@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 // The phone's theme under a member's density (#7947; #6720): what every
 // component's styles are built from.
-vi.mock("@/frapp/shape", () => ({ SHAPE_IN_FORCE: "crisp" }));
+vi.mock("./density", () => ({ SHAPE_IN_FORCE: "crisp" }));
 
 describe("the phone's theme under a member's set", () => {
   it("draws with the set's insets, and everyone's corners", async () => {
-    const { radius, sendCorner, size } = await import("./theme");
+    const { radius, sendCorner, size } = await import("./index");
     expect(size.screenInset).toBe(10);
     // Corners are no longer the member's (#7947): buttons and one-line
     // fields are round, cards keep theirs.

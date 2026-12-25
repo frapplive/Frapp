@@ -10,7 +10,7 @@ import {
   radius,
   size,
   space,
-} from "../theme";
+} from "@repo/theme/phone";
 import { pressTag } from "../ui/press-name";
 import { ProgressRing } from "../ui/progress";
 import { useUi } from "../ui/provider";

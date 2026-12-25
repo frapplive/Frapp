@@ -19,7 +19,7 @@ import {
   RUSH_BID_VOTE_WORDS,
 } from "@repo/hooks/rush-bid-vote-words";
 import { useRushBidVoteRunner } from "@repo/hooks/use-rush-bid-vote";
-import { color, space } from "../theme";
+import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";

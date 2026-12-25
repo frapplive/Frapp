@@ -40,7 +40,7 @@ import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
-import { size, space } from "../theme";
+import { size, space } from "@repo/theme/phone";
 import { ResourcesBars } from "./resources-bars";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";

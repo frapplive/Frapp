@@ -15,7 +15,7 @@ import {
 } from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage } from "@/lib/photo-image";
-import { color, radius, space, text } from "../theme";
+import { color, radius, space, text } from "@repo/theme/phone";
 import { useFailureToast } from "../ui/failure-toast";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";

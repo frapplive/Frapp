@@ -81,7 +81,14 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import { FindTimeScreen, type PostFindTime } from "../chat/find-time-form";
-import { color, eventTypeColor, radius, size, space, text } from "../theme";
+import {
+  color,
+  eventTypeColor,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";

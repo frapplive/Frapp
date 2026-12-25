@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { InviteCardWords, InviteFlow } from "@repo/hooks/use-invite-flow";
 import { START_WORDS } from "@repo/validation";
-import { color, size, space, text } from "../../theme";
+import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { LinkField } from "../find/asks";

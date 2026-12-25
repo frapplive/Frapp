@@ -175,7 +175,7 @@ import {
   FILLED_SYMBOLS,
   type SymbolName as IconName,
 } from "@repo/theme/symbols";
-import { color, size, text } from "../theme";
+import { color, size, text } from "@repo/theme/phone";
 
 /**
  * The new Frapp's symbols on the phone, by meaning (`@repo/theme/symbols`),

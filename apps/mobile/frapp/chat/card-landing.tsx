@@ -14,7 +14,13 @@ import {
   type ComposerCard,
 } from "@repo/chat-core/composer-card";
 import { selectionHaptic } from "@/lib/haptics";
-import { composerAnatomy, curve, motion, radius, space } from "../theme";
+import {
+  composerAnatomy,
+  curve,
+  motion,
+  radius,
+  space,
+} from "@repo/theme/phone";
 import { useAccent, useUi } from "../ui/provider";
 
 const SETTLE = Easing.bezier(...curve[motion.signature.curve]);

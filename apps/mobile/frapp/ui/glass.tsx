@@ -18,7 +18,7 @@ import {
 import { BlurTargetView, BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { color, glass } from "../theme";
+import { color, glass } from "@repo/theme/phone";
 import { useUi } from "./provider";
 
 /**
