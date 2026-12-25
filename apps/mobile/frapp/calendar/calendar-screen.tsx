@@ -133,7 +133,7 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * plan holds writes; on Tasks it is New task (`/task-new`,
  * `TASK_CREATE_PERMISSIONS`), as web's.
  *
- * `initialPosting` (`?posting=<id>`, #7713) opens Tasks on All
+ * `initialPosting` (`?posting=<id>`, #7713) opens the chapter's tasks
  * with that posting up for grabs held, as web's `?posting=`.
  */
 export function CalendarScreen({
@@ -145,7 +145,7 @@ export function CalendarScreen({
   initialView?: CalendarViewKey;
   /** The day Month opens on, `YYYY-MM-DD` (an old day's link). */
   initialDay?: string;
-  /** A posting up for grabs to hold in Tasks, on All. */
+  /** A posting up for grabs to hold among the chapter's tasks. */
   initialPosting?: string;
 } = {}) {
   const router = useRouter();

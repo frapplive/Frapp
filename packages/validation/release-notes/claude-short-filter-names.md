@@ -1,1 +1,1 @@
-Calendar, Tasks and attendance filters have shorter names, such as All, Given and Unmarked.
+Calendar and attendance filters have shorter names, such as All, Absent and Unmarked.

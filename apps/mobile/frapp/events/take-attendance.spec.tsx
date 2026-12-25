@@ -150,7 +150,7 @@ describe("Take attendance on the phone", () => {
     expect(at("1 here · 1 late · 5 not marked")).toBeLessThan(
       at(TAKE_ATTENDANCE_WORDS.everyone),
     );
-    expect(at("Unmarked")).toBeGreaterThan(-1);
+    expect(await viewWord(() => tree!).views()).toContain("Unmarked. 5");
     // One list in order, marked rows where they stand, with their places.
     const order = everyone().map((entry) => at(entry.name));
     expect(order.every((index) => index >= 0)).toBe(true);

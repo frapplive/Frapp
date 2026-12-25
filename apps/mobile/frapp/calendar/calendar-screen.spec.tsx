@@ -637,7 +637,7 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
-  it("holds the posting a link names, on All, past a long section's first rows (#7713)", async () => {
+  it("holds the posting a link names, among the chapter's tasks, past a long section's first rows (#7713)", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = Array.from({ length: 12 }, (_, index) => ({
       id: `o-${index}`,

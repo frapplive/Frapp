@@ -117,8 +117,8 @@ function asItCame(path: string, params: Params): string {
 
 /**
  * Activity's arrivals (`activity` and `tasks`), as web's `/activity` goes
- * to Calendar, first match wins: a posting up for grabs opens Calendar's
- * Tasks on All with it held (#7713); a task, its review or its
+ * to Calendar, first match wins: a posting up for grabs opens the
+ * chapter's tasks with it held (#7713); a task, its review or its
  * request for more time the task's screen, where they are reviewed and
  * decided; New task Calendar's New task; hours a member logged Settings'
  * Waiting for review, where the list opens them (`notificationPath`);

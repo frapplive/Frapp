@@ -64,11 +64,12 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (last year's events and tasks, for whoever may decide them, #7811), then
  * Waiting on you
  * (completions to confirm or send back, and asks for more time), then the
- * sections, then Up for grabs last. Whose is the chip row: Mine, Given (an officer's),
- * and All. `GET /v1/tasks` gives everyone's tasks only to a
- * `tasks:manage` holder, so under All a member sees Up for grabs
- * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint),
- * after This time last year's events for one who may edit events.
+ * sections, then Up for grabs last. Whose is Mine, Given (an officer's) and All
+ * on web, and part of the phone's one list of views (`taskViewLists`).
+ * `GET /v1/tasks` gives everyone's tasks only to a `tasks:manage` holder, so
+ * under All a member sees Up for grabs alone (Paul, 2026-12-06 on #7004: "Only
+ * Up for grabs"; no new endpoint), after This time last year's events for one
+ * who may edit events.
  *
  * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be

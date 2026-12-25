@@ -130,7 +130,7 @@ export function TasksView({
 type Ticks = ReturnType<typeof useTaskTicks>;
 type Claims = ReturnType<typeof useTaskRowClaim>;
 
-/** Nudge all on the Overdue heading under All (`useNudgeAll`). */
+/** Nudge all on the Overdue heading of everyone's tasks (`useNudgeAll`). */
 function NudgeAll({ nudge }: { nudge: TaskNudgeAll }) {
   const hold = usePaidWriteHold();
   const all = useNudgeAll(nudge, { held: hold.hold !== null, toasts: TOASTS });
