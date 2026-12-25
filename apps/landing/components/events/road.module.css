@@ -1,0 +1,194 @@
+.road {
+  --paint: linear-gradient(#2f6f9f, #5aa0bd 56%, #a8cdc4);
+  --floor: none;
+  --floor-height: 0px;
+  --lamp: none;
+}
+.road .scene {
+  --pipes-layer: 5;
+  --pipes-wait: 1.6s;
+  --pipes-take: 0.8s;
+  height: clamp(530px, 41vw, 580px);
+}
+.road .scene h2 {
+  position: relative;
+  z-index: 3;
+  max-width: 13em;
+}
+
+.cloud {
+  position: absolute;
+  z-index: -1;
+}
+.first {
+  top: 70px;
+  left: 44%;
+  width: 170px;
+  opacity: 0.75;
+}
+.second {
+  top: 236px;
+  left: 50.5%;
+  width: 120px;
+  opacity: 0.5;
+}
+.third {
+  top: 46px;
+  right: -40px;
+  width: 220px;
+  opacity: 0.6;
+}
+.hills {
+  position: absolute;
+  bottom: 96px;
+  left: 0;
+  z-index: -1;
+  width: 100%;
+  height: 230px;
+}
+.street {
+  position: relative;
+  height: 172px;
+  margin: -20px calc(var(--site-gutter) * -1) 0;
+  background:
+    linear-gradient(#e6dcc6 0 7px, transparent 7px),
+    linear-gradient(#4a4556, #322e3e);
+}
+.street::after {
+  content: "";
+  position: absolute;
+  top: 78px;
+  right: 0;
+  left: 0;
+  height: 6px;
+  background: repeating-linear-gradient(
+    90deg,
+    #f0e3cd 0 56px,
+    transparent 56px 104px
+  );
+}
+
+.invited {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 4;
+  width: clamp(300px, 25vw, 352px);
+  padding-bottom: 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #1f1d26;
+  box-shadow:
+    0 0 0 1.5px #6d93a8,
+    0 26px 54px rgba(6, 28, 48, 0.44);
+}
+.invited img {
+  width: 100%;
+}
+.bus {
+  position: absolute;
+  bottom: -40px;
+  left: -14px;
+  z-index: 3;
+  width: clamp(500px, 57vw, 810px);
+}
+.car {
+  position: absolute;
+  right: -6px;
+  bottom: -118px;
+  z-index: 4;
+  width: clamp(270px, 25vw, 364px);
+}
+.bus svg,
+.car svg {
+  width: 100%;
+  height: auto;
+}
+.bus .narrow {
+  display: none;
+}
+
+/* The bus pulls in from one side and the car backs in from the other. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .bus svg {
+    transform: translateX(-110vw);
+    transition: transform 1.5s 0.1s cubic-bezier(0.16, 0.8, 0.3, 1);
+  }
+  .car svg {
+    transform: translateX(70vw);
+    transition: transform 1.2s 0.5s cubic-bezier(0.16, 0.8, 0.3, 1);
+  }
+  .road[data-lit] :is(.bus, .car) svg {
+    transform: none;
+  }
+}
+@media (max-width: 899px) {
+  .road .scene {
+    height: auto;
+    max-width: 520px;
+    padding-bottom: 300px;
+  }
+  .first {
+    top: 26px;
+    right: -44px;
+    left: auto;
+    width: 118px;
+  }
+  .second,
+  .third {
+    display: none;
+  }
+  .hills {
+    bottom: 190px;
+    height: 260px;
+  }
+  .street {
+    height: 252px;
+  }
+  .street::after {
+    top: 100px;
+  }
+  .invited {
+    position: relative;
+    width: min(100%, 360px);
+    margin-top: 32px;
+  }
+  .bus {
+    bottom: -56px;
+    left: -6px;
+    width: min(410px, 86%);
+  }
+  .bus .wide {
+    display: none;
+  }
+  .bus .narrow {
+    display: block;
+  }
+  .car {
+    right: -4px;
+    bottom: -198px;
+    width: min(290px, 60%);
+  }
+}
+@media (min-width: 480px) and (max-width: 899px) {
+  .street {
+    height: 286px;
+  }
+  .car {
+    bottom: -232px;
+  }
+}
+@media (min-width: 700px) and (max-width: 899px) {
+  .first {
+    top: 236px;
+    right: 52px;
+    width: 156px;
+  }
+  .second {
+    top: 372px;
+    right: 196px;
+    left: auto;
+    display: block;
+    width: 96px;
+  }
+}

@@ -1,4 +1,5 @@
 import type { LandingCta, LandingCtaSurface } from "../../lib/posthog/events";
+import { ROUTES } from "../../lib/site";
 import styles from "./button.module.css";
 import { RecordedLink } from "./recorded-link";
 
@@ -64,5 +65,17 @@ export function OutlinedLink({
     >
       {children}
     </RecordedLink>
+  );
+}
+
+/** A page's first two buttons: start a chapter, or see what it costs. */
+export function HeroButtons({ startUrl }: { startUrl: string }) {
+  return (
+    <>
+      <StartLink href={startUrl} surface="hero" />
+      <OutlinedLink href={ROUTES.pricing} cta="see-pricing" surface="hero">
+        See pricing
+      </OutlinedLink>
+    </>
   );
 }

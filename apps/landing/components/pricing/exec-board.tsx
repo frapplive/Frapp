@@ -4,6 +4,7 @@ import { Bust } from "../building/bust";
 import { tintFor, YOU } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
+import { Mug, Papers } from "../building/tabletop";
 import { ChatMessage } from "../site/chat-message";
 import { Crest } from "../site/crest";
 import styles from "./exec-board.module.css";
@@ -31,18 +32,6 @@ const QUESTIONS = [
   },
 ];
 
-/** What's on the table in front of them. */
-function Papers({ className }: { className: string | undefined }) {
-  return (
-    <svg className={`${styles.papers} ${className}`} viewBox="0 0 92 20">
-      <path d="M4 14h80v6H4Z" fill="#cfc4b2" />
-      <path d="M0 8h82v6H0Z" fill="#efe6d6" />
-      <path d="M8 2h80v6H8Z" fill="#fbf5ea" />
-      <path d="M60-2h26v4H60Z" fill="#c0603f" />
-    </svg>
-  );
-}
-
 /** The table the exec board sits at, one person under each question. */
 function Table() {
   return (
@@ -55,21 +44,12 @@ function Table() {
         </svg>
       ))}
       <div className={styles.top}>
-        <Papers className={styles.first} />
+        <Papers className={`${styles.papers} ${styles.first}`} tab />
         <div className={styles.laptop}>
           <Crest width={22} height={26} />
         </div>
-        <svg className={styles.mug} viewBox="0 0 34 30">
-          <path
-            d="M24 8h3a6 6 0 0 1 0 13h-3"
-            fill="none"
-            stroke="#e9dfcf"
-            strokeWidth="3.5"
-          />
-          <path d="M3 2h22v23q0 5-5 5H8q-5 0-5-5Z" fill="#f3ebdd" />
-          <path d="M3 2h22v5H3Z" fill="#d8ccb8" />
-        </svg>
-        <Papers className={styles.last} />
+        <Mug className={styles.mug} />
+        <Papers className={`${styles.papers} ${styles.last}`} tab />
       </div>
       <div className={styles.front} />
     </div>
