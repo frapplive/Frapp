@@ -60,6 +60,8 @@ const PHOTO_URL_TTL_SECONDS = 60 * 60;
 
 /** Separates the two halves of a photos page cursor. */
 const CURSOR_SEPARATOR = '|';
+const TIMESTAMP =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -67,10 +69,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * album's: its time and id together, since photos can share a time (a Discord
  * import's batch does).
  */
-export function photosCursor(row: {
-  created_at: string;
-  id: string;
-}): string {
+export function photosCursor(row: { created_at: string; id: string }): string {
   return `${row.created_at}${CURSOR_SEPARATOR}${row.id}`;
 }
 
@@ -82,7 +81,11 @@ export function parsePhotosCursor(raw: string): {
   const at = raw.lastIndexOf(CURSOR_SEPARATOR);
   const createdAt = raw.slice(0, at);
   const id = raw.slice(at + 1);
-  if (at <= 0 || !UUID.test(id) || Number.isNaN(Date.parse(createdAt))) {
+  if (
+    !UUID.test(id) ||
+    !TIMESTAMP.test(createdAt) ||
+    Number.isNaN(Date.parse(createdAt))
+  ) {
     throw new InvalidInputError('That is not a page cursor');
   }
   return { created_at: createdAt, id };
@@ -151,7 +154,7 @@ export interface AlbumPhotoImage {
 }
 
 /** A channel, named. */
-interface ChannelRef {
+export interface ChannelRef {
   id: string;
   name: string;
 }

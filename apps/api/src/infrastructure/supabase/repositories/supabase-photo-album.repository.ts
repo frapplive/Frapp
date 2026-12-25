@@ -18,10 +18,13 @@ import type {
   VisibleAlbumPhoto,
 } from '#domain/entities/photo-album.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
 import {
   PG_INSUFFICIENT_PRIVILEGE,
   PG_UNIQUE_VIOLATION,
 } from '#domain/constants/postgres-error-codes';
+
+const PAGE_SIZE = 1000;
 
 /**
  * Photos (#6263): `photo_albums`, `photo_album_photos`, and the reads that
@@ -95,13 +98,22 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
   }
 
   async delete(id: string, chapterId: string): Promise<AlbumUploadObject[]> {
-    const { data: uploads, error: readError } = await this.supabase
-      .from('photo_album_photos')
-      .select('storage_path, preview_storage_path')
-      .eq('album_id', id)
-      .eq('chapter_id', chapterId)
-      .not('storage_path', 'is', null);
-    if (readError) throw new SupabaseQueryError(readError);
+    // Every upload, however many: one the read missed would keep its file.
+    const uploads = await fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('photo_album_photos')
+          .select(
+            'storage_path, preview_storage_path',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('album_id', id)
+          .eq('chapter_id', chapterId)
+          .not('storage_path', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: PAGE_SIZE },
+    );
 
     const { error } = await this.supabase
       .from('photo_albums')
@@ -110,7 +122,7 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
       .eq('chapter_id', chapterId);
     if (error) throw new SupabaseQueryError(error);
 
-    return (uploads ?? []).flatMap((row) =>
+    return uploads.flatMap((row) =>
       row.storage_path
         ? [
             {

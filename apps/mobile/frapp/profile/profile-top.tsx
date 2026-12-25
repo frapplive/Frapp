@@ -1,13 +1,5 @@
 import { Image } from "expo-image";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { MEMBER_STATUS_TONE } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { type ProfileFigure } from "@repo/hooks/profile-records";
@@ -15,6 +7,7 @@ import { SHELL_WORDS } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Menu, type MenuEntry, MoreMenu, useMenu } from "../ui/menu";
+import { Poster } from "../ui/poster";
 import { SkeletonWords } from "../ui/states";
 import { FigureBars } from "./profile-bars";
 
@@ -24,19 +17,12 @@ type Status = {
   until: string | null;
 };
 
-/** How dark the poster is under the clock, so the time stays readable. */
-const CLOCK_SHADE = 0.45;
-
-/** How tall the poster is against the screen's width. */
-const POSTER_RATIO = 1.1;
-
 /**
  * The top of your Profile (Paul, 2026-12-14, "Photo poster"): your photo,
  * your name, your status, and your three numbers.
  *
- * With a photo, the photo is a poster: it fills the screen's width from its
- * very top, under the status bar, and fades into the ground where your name
- * and status sit on it (BeReal's profile). With none, a portrait: your
+ * With a photo, the photo is a poster (`Poster`), and your name and status
+ * sit on its foot (BeReal's profile). With none, a portrait: your
  * initials on your tint at 128, centred, your name under it (Telegram), so
  * the page never stretches a placeholder across the top.
  *
@@ -87,8 +73,6 @@ export function ProfileTop({
   onHours: () => void;
   onStudy: () => void;
 }) {
-  const window = useWindowDimensions();
-  const insets = useSafeAreaInsets();
   const menu = useMenu();
   const poster = photoUrl !== null;
   const who = (
@@ -145,23 +129,22 @@ export function ProfileTop({
   );
 
   if (poster) {
-    const height = Math.round(window.width * POSTER_RATIO);
     return (
       <View>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={WORDS.changePhoto}
           onPress={menu.openAt}
-          style={{ height }}
         >
-          <Image
-            source={{ uri: photoUrl }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          />
-          <Fade width={window.width} height={height} top={insets.top} />
+          <Poster>
+            <Image
+              source={{ uri: photoUrl }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          </Poster>
         </Pressable>
         {/* Over the photo's faded foot, outside its press. */}
         <View style={styles.onPoster} pointerEvents="box-none">
@@ -243,36 +226,6 @@ function Figure({
       <Text style={styles.figureValue}>{figure.figure}</Text>
       <Text style={styles.figureLabel}>{figure.label}</Text>
     </Pressable>
-  );
-}
-
-/**
- * The poster's shading: a little dark under the status bar so the clock reads
- * on a bright photo, clear through the middle, then into the ground at the
- * foot, where the name sits.
- */
-function Fade({
-  width,
-  height,
-  top,
-}: {
-  width: number;
-  height: number;
-  top: number;
-}) {
-  const head = Math.min(0.3, (top + space[14]) / height);
-  return (
-    <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
-      <Defs>
-        <LinearGradient id="poster-fade" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={color.ground} stopOpacity={CLOCK_SHADE} />
-          <Stop offset={head} stopColor={color.ground} stopOpacity={0} />
-          <Stop offset="0.55" stopColor={color.ground} stopOpacity={0} />
-          <Stop offset="1" stopColor={color.ground} stopOpacity={1} />
-        </LinearGradient>
-      </Defs>
-      <Rect width={width} height={height} fill="url(#poster-fade)" />
-    </Svg>
   );
 }
 

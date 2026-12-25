@@ -149,6 +149,8 @@ export const color = {
   text: "#f5f5f5",
   /** Meta lines, section titles, quiet labels. */
   textMuted: "rgba(255, 255, 255, 0.66)",
+  /** The same over a photo's dark foot (`coverShade`), which is never as dark. */
+  textOnPhoto: "rgba(255, 255, 255, 0.78)",
   /** Placeholders, counts, timestamps. */
   textFaint: "rgba(255, 255, 255, 0.52)",
   /** Something that cannot be used: a day the date picker won't take, a disabled label. */
@@ -1342,7 +1344,6 @@ export type LiftLevel = keyof typeof lift;
 /** The light along a lifted layer's top edge. */
 export const liftShine = "rgba(255, 255, 255, 0.09)";
 
-/** Stacking order, bottom to top. */
 /**
  * The dark that goes with the words over the house, on the screens before the
  * app, while they move. The picture has one of its own, which comes after them.
@@ -1357,6 +1358,28 @@ export const startShade = {
   words: 0.86,
 } as const;
 
+/**
+ * The ground laid over an album's cover, so its name reads on any photo: how
+ * dark it is, from the cover's top (0) to its foot (1). `tile` is an album on
+ * Photos; `pane` the cover across the top of an album on web, dark enough
+ * under the pane's header for its buttons and gone into the pane at its foot.
+ * The phone's is the poster your Profile has (`ui/poster.tsx`).
+ */
+export const coverShade = {
+  tile: [
+    { at: 0.46, dark: 0 },
+    { at: 1, dark: 0.82 },
+  ],
+  pane: [
+    { at: 0, dark: 0.78 },
+    { at: 0.14, dark: 0.45 },
+    { at: 0.32, dark: 0 },
+    { at: 0.46, dark: 0 },
+    { at: 1, dark: 1 },
+  ],
+} as const;
+
+/** Stacking order, bottom to top. */
 export const layer = {
   /** Behind everything in the window: the wash. */
   wash: -1,
@@ -1410,6 +1433,12 @@ export const opacity = {
    * while the next answer is on its way (Find your chapter, #3436).
    */
   inFlight: 0.6,
+  /**
+   * While an album's new cover is dragged into place: its name, still there to
+   * see how the two sit together, and the photos under it.
+   */
+  framedName: 0.45,
+  framedRest: 0.28,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

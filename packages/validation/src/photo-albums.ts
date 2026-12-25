@@ -70,6 +70,8 @@ export const PHOTOS_COPY = {
   loadingAlbums: "Loading albums",
   loadingAlbum: "Loading album",
   albumLoadFailed: "Couldn't load this album",
+  /** Further down an album than has been read. */
+  morePhotosFailed: "Couldn't load more photos.",
   albumGone: "This album was deleted.",
   uploading: "Uploading",
   findChannel: "Find a channel",

@@ -324,13 +324,12 @@ export function canAccessChannel(input: ChannelAccessInput): boolean {
 /**
  * Whether every member of the chapter can read `channel`: a PUBLIC channel
  * with no who-can-see list (ROLE_GATED is exactly "has a list"), and not the
- * audit log. Photos (#6263) pulls only from these, so a channel's photos never
- * reach a member it doesn't show to. Its database twin is
+ * audit log. An album made from the photos of one that isn't is limited to
+ * its readers (Photos, #6263). Its database twin is
  * `chat_channel_open_to_chapter` (migration `20261203105420`, #6465), which
- * the album reads (which also stop showing a pulled photo once its channel
- * closes), `channel_photo_attachments` and the trigger that hides a deleted
- * closed channel's album call. Change both together. Which channels can keep
- * an album is a different, wider rule (`canKeepPhotoAlbum`).
+ * the album reads and the trigger that hides a deleted closed channel's
+ * albums call. Change both together. Which channels' photos an album can hold
+ * is a different, wider rule (`canKeepPhotoAlbum`).
  */
 export function isOpenToWholeChapter(
   channel: Pick<ChannelAccessRecord, 'type' | 'who_can_see' | 'is_audit_log'>,

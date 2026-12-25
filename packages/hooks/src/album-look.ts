@@ -104,46 +104,52 @@ export function coverPosition(focus: CoverFocus | null | undefined): {
 
 type Box = { width: number; height: number };
 
-/** How far a photo that fills `frame` runs past it, each way. */
-function overflow(photo: Box, frame: Box): Box {
+/**
+ * How far a photo that fills `frame` runs past it, each way: the room there
+ * is to drag it in. Under a point is none.
+ */
+export function coverRoom(photo: Box, frame: Box): Box {
   if (!photo.width || !photo.height) return { width: 0, height: 0 };
   const scale = Math.max(
     frame.width / photo.width,
     frame.height / photo.height,
   );
+  const past = (side: number, of: number) =>
+    side * scale - of < 1 ? 0 : side * scale - of;
   return {
-    width: photo.width * scale - frame.width,
-    height: photo.height * scale - frame.height,
+    width: past(photo.width, frame.width),
+    height: past(photo.height, frame.height),
   };
 }
 
-/** Which way a photo can be dragged in a frame it fills. */
-export function coverDragAxis(photo: Box, frame: Box): "x" | "y" | null {
-  const over = overflow(photo, frame);
-  if (Math.max(over.width, over.height) < 1) return null;
-  return over.width > over.height ? "x" : "y";
+/** Which way a cover can be dragged, or `null` for one that fits its frame. */
+export function coverDragAxis(room: Box): "x" | "y" | null {
+  if (room.width === 0 && room.height === 0) return null;
+  return room.width > room.height ? "x" : "y";
 }
 
 /**
  * Where a cover is held once it is dragged by `moved` from `from`, in the
- * same points as `frame`: it follows the finger and stops at its own edges.
+ * same points as its `room`: it follows the finger and stops at its edges.
  */
 export function coverFocusAfterDrag({
   from,
   moved,
-  photo,
-  frame,
+  room,
 }: {
   from: CoverFocus;
   moved: { x: number; y: number };
-  photo: Box;
-  frame: Box;
+  room: Box;
 }): CoverFocus {
-  const over = overflow(photo, frame);
-  const along = (at: number, by: number, room: number) =>
-    room < 1 ? at : Math.min(100, Math.max(0, at - (by / room) * 100));
+  const along = (at: number, by: number, most: number) =>
+    most === 0 ? at : Math.min(100, Math.max(0, at - (by / most) * 100));
   return {
-    x: along(from.x, moved.x, over.width),
-    y: along(from.y, moved.y, over.height),
+    x: along(from.x, moved.x, room.width),
+    y: along(from.y, moved.y, room.height),
   };
+}
+
+/** The focus as the API keeps it: whole percents. */
+export function wholeFocus({ x, y }: CoverFocus): CoverFocus {
+  return { x: Math.round(x), y: Math.round(y) };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useEffectEvent } from "react";
 import {
   infiniteQueryOptions,
   keepPreviousData,
@@ -30,8 +31,7 @@ export type PhotoAlbumSummary = components["schemas"]["PhotoAlbumSummaryDto"];
  */
 export type PhotoAlbum = components["schemas"]["PhotoAlbumDto"];
 /** A channel photos can be pulled from, and whether it is a locked one. */
-export type AlbumSourceChannel =
-  components["schemas"]["AlbumSourceChannelDto"];
+export type AlbumSourceChannel = components["schemas"]["AlbumSourceChannelDto"];
 /** The point of a cover to hold in view when it is cropped, in percent. */
 export type CoverFocus = components["schemas"]["CoverFocusDto"];
 /** One photo in an album. */
@@ -165,20 +165,98 @@ export function usePhotoAlbums(options?: { enabled?: boolean }) {
 }
 
 /**
+ * An album as Photos lists it, to open on while its photos are read: its
+ * name, its cover and how many photos it has, and none of them yet.
+ */
+export function albumFromList(listed: PhotoAlbumSummary): PhotoAlbum {
+  return {
+    ...listed,
+    cover_chosen: false,
+    can_limit: false,
+    first_posted_at: null,
+    last_posted_at: null,
+    contributors: { user_ids: [], count: 0 },
+    photos: [],
+    next_after: listed.photo_count > 0 ? "" : null,
+  };
+}
+
+/**
  * One album, with the photos read so far: in the order they were added, or
- * newest first in one a channel keeps. `fetchNextPage` reads more.
+ * newest first in one a channel keeps. `fetchNextPage` reads more. Opened
+ * from Photos, it is there at once as that listed it (`albumFromList`).
  */
 export function usePhotoAlbum(
   albumId: string | null | undefined,
   options?: { enabled?: boolean },
 ) {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   return useInfiniteQuery({
     ...photoAlbumQuery(client, chapterId, albumId ?? ""),
+    placeholderData: (): AlbumPages | undefined => {
+      const listed = queryClient
+        .getQueryData<PhotoAlbumSummary[]>(photoAlbumKeys.list(chapterId ?? ""))
+        ?.find((album) => album.id === albumId);
+      return listed && { pages: [albumFromList(listed)], pageParams: [null] };
+    },
     select: wholeAlbum,
     enabled: (options?.enabled ?? true) && !!chapterId && !!albumId,
   });
+}
+
+/** An album being read a page at a time (`usePhotoAlbum`). */
+export type AlbumRead = Pick<
+  ReturnType<typeof usePhotoAlbum>,
+  "data" | "hasNextPage" | "isFetchingNextPage" | "fetchNextPage"
+>;
+
+/** How many photos an album is drawn with: all of it, read so far or not. */
+export function albumLength(
+  album: Pick<PhotoAlbum, "photo_count" | "photos" | "next_after">,
+): number {
+  const read = album.photos.length;
+  return album.next_after === null ? read : Math.max(album.photo_count, read);
+}
+
+/**
+ * Reads an album's next page as the member comes near it: `place` is the
+ * place after the last photo they are about to see. One that fails is told to
+ * `failed`, and asked for again as they move on, never by itself.
+ */
+export function useAlbumReadTo(
+  { data, hasNextPage, isFetchingNextPage, fetchNextPage }: AlbumRead,
+  place: number,
+  failed: (error: unknown) => void,
+): void {
+  const read = data?.photos.length ?? 0;
+  const readMore = useEffectEvent(async () => {
+    if (!hasNextPage || isFetchingNextPage) return;
+    const next = await fetchNextPage();
+    if (next.isFetchNextPageError) failed(next.error);
+  });
+  useEffect(() => {
+    if (place > read) void readMore();
+  }, [place, read]);
+}
+
+/**
+ * Every photo of an album, with the pages not read yet read first: to save
+ * them all. Throws when one of those can't be.
+ */
+export async function everyAlbumPhoto({
+  data,
+  hasNextPage,
+  fetchNextPage,
+}: AlbumRead): Promise<AlbumPhoto[]> {
+  let read = { data, hasNextPage };
+  while (read.hasNextPage) {
+    const next = await fetchNextPage();
+    if (next.error) throw next.error;
+    read = next;
+  }
+  return read.data?.photos ?? [];
 }
 
 /** The channels photos can be pulled from: every one the member reads. */

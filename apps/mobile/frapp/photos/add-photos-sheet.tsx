@@ -236,10 +236,7 @@ export function AddPhotosSheet({
     value: each.id,
     label: each.name,
     lead: (
-      <Symbol
-        name={each.locked ? "lock" : "channel"}
-        tint={color.textMuted}
-      />
+      <Symbol name={each.locked ? "lock" : "channel"} tint={color.textMuted} />
     ),
   }));
 

@@ -35,6 +35,9 @@ export const SYMBOLS = {
   expandPane: "maximize-2",
   collapsePane: "minimize-2",
   wide: "move-horizontal",
+  // The way an album's cover can be dragged.
+  dragAcross: "move-horizontal",
+  dragUpDown: "move-vertical",
   handle: "menu",
   grip: "grip-vertical",
   home: "house",
@@ -250,6 +253,7 @@ export const SYMBOL_SYNONYMS: readonly (readonly SymbolName[])[] = [
   ["status", "smileys"],
   ["thinkHarder", "objects"],
   ["report", "flags"],
+  ["wide", "dragAcross"],
 ];
 
 /** Drawn filled in its tint rather than as lines: a kept favorite. */
