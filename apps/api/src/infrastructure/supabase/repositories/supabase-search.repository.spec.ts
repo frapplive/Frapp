@@ -19,7 +19,7 @@ import { pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for the global-search reads, then the query shapes that decide
- * whether search is indexed, injection-proof and complete.
+ * whether search is injection-proof and complete.
  *
  * Every chapter-scoped source filters on its own `chapter_id`. Messages are the
  * exception: `chat_messages` has no chapter column, and the read is scoped by
@@ -35,24 +35,20 @@ const seed = () => ({
     inA({
       id: '0a000000-0000-4000-8000-000000000501',
       title: 'Budget memo',
-      search_vector: 'budget memo',
     }),
     inB({
       id: '0b000000-0000-4000-8000-000000000501',
       title: 'Budget memo',
-      search_vector: 'budget memo',
     }),
   ],
   events: [
     inA({
       id: '0a000000-0000-4000-8000-000000000502',
       name: 'Budget meeting',
-      search_vector: 'budget meeting',
     }),
     inB({
       id: '0b000000-0000-4000-8000-000000000502',
       name: 'Budget meeting',
-      search_vector: 'budget meeting',
     }),
   ],
   members: [
@@ -63,7 +59,6 @@ const seed = () => ({
       users: {
         id: USER_SHARED,
         display_name: 'Ann Budgetson',
-        display_name_search: 'ann budgetson',
         email: 'ann@x.dev',
       },
     }),
@@ -74,7 +69,6 @@ const seed = () => ({
       users: {
         id: USER_SHARED,
         display_name: 'Ann Budgetson',
-        display_name_search: 'ann budgetson',
         email: 'ann@x.dev',
       },
     }),
@@ -167,31 +161,49 @@ describe('SupabaseSearchRepository — tenant scope', () => {
     ]);
   });
 
-  it('searchEvents matches only in the caller chapter', async () => {
-    const hits = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.searchEvents(CHAPTER_B, 'budget', 10),
-    );
+  it.each([
+    [
+      'searchEvents',
+      'search_events',
+      (chapterId: string): Promise<{ chapter_id: string }[]> =>
+        repo.searchEvents(chapterId, 'budg', 10),
+      () => seed().events[1],
+    ],
+    [
+      'searchMembers',
+      'search_members',
+      (chapterId: string): Promise<{ chapter_id: string }[]> =>
+        repo.searchMembers(chapterId, 'budg', 10),
+      () => seed().members[1],
+    ],
+  ] as const)(
+    '%s names the caller chapter to the search function',
+    async (_name, fn, search, hit) => {
+      // As for backwork: each function's own chapter filter is proven in
+      // `scripts/pglite/tiers/event-and-member-search.mjs`.
+      harness = createTenantHarness({
+        tables: seed(),
+        untenantedTables: ['chat_messages'],
+        parentTenant: {
+          chat_messages: { column: 'channel_id', table: 'chat_channels' },
+        },
+        rpc: { [fn]: { data: [hit()] } },
+      });
+      repo = new SupabaseSearchRepository(harness.client);
 
-    expect(hits.map((h) => h.chapter_id)).toEqual([CHAPTER_B]);
-  });
+      const hits = await harness.expectTenantScoped(CHAPTER_B, () =>
+        search(CHAPTER_B),
+      );
 
-  it('searchMembers matches a shared user only through the caller chapter membership', async () => {
-    // `users` is global and the same person belongs to both chapters, so the
-    // outer chapter filter is the only thing keeping this source local.
-    const hits = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.searchMembers(CHAPTER_B, 'budgetson', 10),
-    );
-
-    expect(hits).toEqual([
-      {
-        id: '0b000000-0000-4000-8000-000000000503',
-        user_id: USER_SHARED,
-        chapter_id: CHAPTER_B,
-        display_name: 'Ann Budgetson',
-        email: 'ann@x.dev',
-      },
-    ]);
-  });
+      expect(hits.map((h) => h.chapter_id)).toEqual([CHAPTER_B]);
+      expect(harness.rpcCalls).toEqual([
+        {
+          fn,
+          args: { p_chapter_id: CHAPTER_B, p_query: 'budg', p_limit: 10 },
+        },
+      ]);
+    },
+  );
 
   it('findChannelsForAccess reads the caller chapter channels', async () => {
     const channels = await harness.expectTenantScoped(CHAPTER_B, () =>
@@ -248,10 +260,9 @@ describe('SupabaseSearchRepository — tenant scope', () => {
 });
 
 /**
- * The shapes below are what a passthrough harness cannot see: which
- * text-search parse mode reaches PostgREST, which columns are selected, and
- * which builder methods are never called. Each `from()` gets a recording chain
- * that resolves with `result`.
+ * The shapes below are what a passthrough harness cannot see: which function
+ * gets the query, which columns are selected, and which calls are never made.
+ * Each `from()` and `rpc()` gets a recording chain that resolves with `result`.
  */
 describe('SupabaseSearchRepository — query shape', () => {
   type Chain = Record<string, jest.Mock> & {
@@ -264,28 +275,13 @@ describe('SupabaseSearchRepository — query shape', () => {
     const chains: Record<string, Chain> = {};
     const from = jest.fn((table: string) => {
       const chain = {} as Chain;
-      for (const method of [
-        'select',
-        'eq',
-        'is',
-        'in',
-        'ilike',
-        'like',
-        'gte',
-        'lt',
-        'or',
-        'textSearch',
-        'limit',
-        'range',
-        'order',
-      ]) {
+      for (const method of ['select', 'eq', 'order', 'range']) {
         chain[method] = jest.fn(() => chain);
       }
       chain.then = (resolve) => Promise.resolve(result).then(resolve);
       chains[table] = chain;
       return chain;
     });
-    // Backwork searches through a function (#585): `rpc(...).select(...)`.
     const rpc = jest.fn(() => {
       const chain = {} as Chain;
       chain.select = jest.fn(() => chain);
@@ -302,22 +298,14 @@ describe('SupabaseSearchRepository — query shape', () => {
   };
 
   /**
-   * These replace a pair of tests that asserted `escapeFilterValue` quoting
-   * inside hand-built `.or(title.ilike.X,course_number.ilike.X)` strings. That
-   * construct is gone: every source matches through a generated tsvector, so
-   * there is no filter expression to inject into.
-   *
-   * The property still worth pinning is the one that replaced it — the raw
-   * query reaches PostgREST as ONE opaque parameter value and is never
-   * concatenated into a filter grammar. Verified against the local stack: a
-   * `test,id.eq.secret` query serialises to
-   * `search_vector=wfts%28english%29.test%2Cid.eq.secret`, with the comma
-   * percent-encoded inside the single value, so it cannot become a second
-   * filter.
+   * Every source asks a database function, and the raw query is one of its
+   * arguments: there is no filter expression to inject into. The functions
+   * parse it with `websearch_to_tsquery`, which never raises on stray
+   * punctuation, so a query is never a 500.
    */
-  it('passes a hostile query to text search as one opaque value, never a filter expression', async () => {
+  it('hands a hostile query to every source as one argument, and reads no table', async () => {
     const hostile = 'test,id.eq.secret';
-    const { client, chains, rpc } = recordingClient();
+    const { client, from, rpc } = recordingClient();
     const repo = new SupabaseSearchRepository(client);
 
     await repo.searchBackwork('ch-1', hostile, 10);
@@ -325,57 +313,39 @@ describe('SupabaseSearchRepository — query shape', () => {
     await repo.searchMembers('ch-1', hostile, 10);
     await repo.searchMessages(['c-1'], hostile, 10);
 
-    // Backwork and messages: one named argument to a function that parses
-    // it with `websearch_to_tsquery('english', …)` itself.
-    expect(rpc).toHaveBeenCalledWith('search_backwork_resources', {
-      p_chapter_id: 'ch-1',
-      p_query: hostile,
-      p_limit: 10,
-    });
+    for (const fn of [
+      'search_backwork_resources',
+      'search_events',
+      'search_members',
+    ]) {
+      expect(rpc).toHaveBeenCalledWith(fn, {
+        p_chapter_id: 'ch-1',
+        p_query: hostile,
+        p_limit: 10,
+      });
+    }
     expect(rpc).toHaveBeenCalledWith(
       'search_chat_messages_text',
       expect.objectContaining({ p_query: hostile }),
     );
-    for (const [table, column] of [
-      ['events', 'search_vector'],
-      ['members', 'users.display_name_search'],
-    ] as const) {
-      // `websearch`, never `to_tsquery`: stray punctuation ("?", "&", a
-      // quote) must not become a syntax error and a 500. Confirmed end to end
-      // against the local stack for `!!! ???`, `a & b | c`, a quoted phrase,
-      // `budget -draft` and `'; drop table users;--`.
-      expect(chains[table].textSearch).toHaveBeenCalledWith(
-        column,
-        // the raw query, unescaped and unwrapped — no `%…%`, no quoting
-        hostile,
-        { type: 'websearch', config: 'english' },
-      );
-      // the injection vector this replaces: no filter string is built at all
-      expect(chains[table].or).not.toHaveBeenCalled();
-      expect(chains[table].ilike).not.toHaveBeenCalled();
-    }
+    expect(from).not.toHaveBeenCalled();
   });
 
   /**
-   * #1085. The old implementation selected EVERY `members` row for the
-   * chapter and then filtered `users` with `.in(rosterIds).ilike(...)`, so a
-   * search cost O(roster) before it could match anything.
+   * #1085. The first member search selected EVERY `members` row for the
+   * chapter and then filtered `users` by those ids. Now one call matches in
+   * SQL and brings each hit's name and addresses back with it.
    */
-  it('member search never loads the chapter roster', async () => {
-    const { client, from, chains } = recordingClient();
+  it('member search is one call that names the user it embeds', async () => {
+    const { client, rpc, chains } = recordingClient();
     const repo = new SupabaseSearchRepository(client);
 
     await repo.searchMembers('ch-1', 'budgetson', 10);
 
-    // one query, with the join and the match both pushed into SQL
-    expect(chains.members.select).toHaveBeenCalledWith(
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(chains.rpc.select).toHaveBeenCalledWith(
       'id, user_id, chapter_id, users!members_user_id_fkey!inner(id, display_name, email, contact_email, contact_emails)',
     );
-    expect(chains.members.eq).toHaveBeenCalledWith('chapter_id', 'ch-1');
-    expect(chains.members.limit).toHaveBeenCalledWith(10);
-    // the roster fan-out is gone: no standalone `users` read, no `.in()` list
-    expect(from).not.toHaveBeenCalledWith('users');
-    expect(chains.members.in).not.toHaveBeenCalled();
   });
 
   it('maps the member embed whether it arrives as an object or an array', async () => {
@@ -656,10 +626,10 @@ describe('SupabaseSearchRepository — query shape', () => {
     const repo = new SupabaseSearchRepository(client);
 
     await repo.searchEvents('ch-1', 'meeting', 10);
+    expect(chains.rpc.select).toHaveBeenCalledWith(EVENT_SEARCH_COLUMNS);
     await repo.searchBackwork('ch-1', 'meeting', 10);
-
-    expect(chains.events.select).toHaveBeenCalledWith(EVENT_SEARCH_COLUMNS);
     expect(chains.rpc.select).toHaveBeenCalledWith(BACKWORK_SEARCH_COLUMNS);
+
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_zone');
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_zone_name');
     expect(EVENT_SEARCH_COLUMNS).toContain('check_in_opens_minutes');

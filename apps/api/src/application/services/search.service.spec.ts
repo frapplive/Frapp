@@ -129,7 +129,7 @@ describe('SearchService', () => {
       expect(repo.searchEvents).toHaveBeenCalledWith(
         'ch-1',
         'a'.repeat(199),
-        10,
+        50,
       );
     });
 
@@ -140,7 +140,7 @@ describe('SearchService', () => {
       expect(repo.searchEvents).toHaveBeenCalledWith(
         'ch-1',
         '🎉'.repeat(200),
-        10,
+        50,
       );
     });
 
@@ -148,7 +148,7 @@ describe('SearchService', () => {
       const atCap = 'a'.repeat(200);
       await service.search('ch-1', 'user-1', atCap);
 
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 10);
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 50);
     });
   });
 
@@ -221,13 +221,14 @@ describe('SearchService', () => {
       expect(result.messages).toHaveLength(0);
     });
 
-    it('hands every source the trimmed query, the chapter and the per-source cap', async () => {
+    it('hands every source the trimmed query, the chapter and how many to read', async () => {
       repo.findChannelsForAccess.mockResolvedValue([channel('pub', 'PUBLIC')]);
 
       await service.search('ch-1', 'user-1', '  meeting  ');
 
       expect(repo.searchBackwork).toHaveBeenCalledWith('ch-1', 'meeting', 10);
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 10);
+      // More than are shown: the ones the caller may not see are dropped after.
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 50);
       expect(repo.searchMembers).toHaveBeenCalledWith('ch-1', 'meeting', 10);
       expect(repo.searchMessages).toHaveBeenCalledWith(['pub'], 'meeting', 10);
     });
@@ -800,6 +801,33 @@ describe('SearchService', () => {
           'ch-1',
         );
         expect(result.events).toEqual([]);
+      });
+
+      it('finds an event the caller may see behind a run they may not, and shows ten (#9019)', async () => {
+        const open = {
+          ...targetedEvent,
+          required_role_ids: null,
+          others_invited: true,
+        };
+        repo.searchEvents.mockResolvedValue([
+          ...Array.from({ length: 12 }, (_, n) => ({
+            ...targetedEvent,
+            id: `exec-${n}`,
+          })),
+          ...Array.from({ length: 12 }, (_, n) => ({
+            ...open,
+            id: `open-${n}`,
+          })),
+        ]);
+        members.findByUserAndChapter.mockResolvedValue(
+          membership(['role-member']),
+        );
+
+        const result = await service.search('ch-1', 'user-1', 'mee');
+
+        expect(result.events.map((event) => event.id)).toEqual(
+          Array.from({ length: 10 }, (_, n) => `open-${n}`),
+        );
       });
 
       it('drops a role-targeted event for a caller with no membership', async () => {

@@ -30,8 +30,13 @@ What someone changing search has to know and cannot get from the code or the tes
 
 - A query past the length limit is cut and not refused, because no app explains the limit and a refusal would read as search being down.
 - The query and the stored index must use the same text-search configuration. A mismatch finds less and raises no error.
-- Only Backwork forgives typos and matches inside a word. It has no index and scores every row, which holds only because one chapter's library is small.
-- Chat, events and members are not ranked by relevance, and there is no paging. Anything that needs scores has to add them first.
+- People and events are found by the start of each word typed, in any order. Messages still match whole words, because three letters can match a large share of a busy chapter's messages: measure that before changing it.
+- The start of a word is matched against the name itself and not the English index, which drops common words. With the index alone, nobody named Will or Don could be found.
+- A search with a quoted phrase, `or` or a leading `-` matches whole words only. Otherwise an excluded word would bring its event back.
+- Only Backwork forgives typos and matches inside a word.
+- Backwork, people and events have no index and read every row the chapter has, which holds only because one chapter has few of each.
+- Nothing is scored but Backwork, and there is no paging. Events found by name come before ones found by description, then the soonest ahead, because the list is cut to a few.
+- More events are read than are shown, because the ones the caller may not see are dropped after the read.
 - The time budget is per source. A slow source comes back empty and is named in `x-search-timeout-sources`, so an app can tell "stopped looking" from "found nothing". A source that errors still fails the whole search.
 - The budget drops a slow result but doesn't cancel its query, so it doesn't protect the database.
 - Search lists its columns by name to leave the index column out. A new column on `events` or `backwork_resources` has to be added to that list, and `scripts/pglite/landmarks.mjs` fails until it is.

@@ -51,6 +51,12 @@ export interface SearchFilters extends SearchMessageFilters {
 }
 
 const SEARCH_LIMIT = 10;
+/**
+ * The events read before the ones the caller may not see are dropped. Part of
+ * a word matches many, and a run of an officers' weekly meeting would
+ * otherwise fill the ten and leave a member with nothing (#9019).
+ */
+const EVENT_CANDIDATES = 50;
 /** The most {@link SearchService.searchMessagesIn} returns in one call. */
 const SEARCH_IN_CHANNELS_MAX = 40;
 
@@ -325,8 +331,7 @@ export class SearchService {
       );
       return { backwork: [], events: [], members: [], messages };
     }
-    // Every source takes the raw query: all four parse it as a full-text query
-    // rather than matching it as a substring.
+    // Every source takes the raw query: how it matches is each one's own SQL.
     const [backwork, events, members, messages] = await Promise.all([
       wrap('backwork', this.searchBackwork(chapterId, userId, q), []),
       wrap('events', this.searchEvents(chapterId, userId, q), []),
@@ -381,11 +386,16 @@ export class SearchService {
     userId: string,
     query: string,
   ): Promise<Event[]> {
-    const events = await this.repo.searchEvents(chapterId, query, SEARCH_LIMIT);
-    return filterVisibleEvents(events, chapterId, userId, {
+    const events = await this.repo.searchEvents(
+      chapterId,
+      query,
+      EVENT_CANDIDATES,
+    );
+    const visible = await filterVisibleEvents(events, chapterId, userId, {
       rbac: this.rbacService,
       memberRepo: this.members,
     });
+    return visible.slice(0, SEARCH_LIMIT);
   }
 
   /**

@@ -2502,6 +2502,24 @@ export interface Database {
         Returns: ChatMessage[];
       };
       /**
+       * `20261225015515` (#9019). Event search: a word of the name starts with
+       * each word typed, or the full-text query matches the name or
+       * description. Name matches first, then soonest ahead. One chapter only;
+       * at most 50 rows, the caller decides which of them may be seen.
+       */
+      search_events: {
+        Args: { p_chapter_id: string; p_query: string; p_limit?: number };
+        Returns: Event[];
+      };
+      /**
+       * `20261225015515` (#9019). Member search by display name, matched as
+       * `search_events` matches a name. One chapter only; at most 50 rows.
+       */
+      search_members: {
+        Args: { p_chapter_id: string; p_query: string; p_limit?: number };
+        Returns: Member[];
+      };
+      /**
        * `20261124182353` (#5929). Schools by name, short name or alias for
        * the onboarding step, best match first; suspended schools left out.
        * Global reference data, no tenant scope; at most 50 rows.
