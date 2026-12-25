@@ -22,7 +22,6 @@ apps/
   mobile/     Expo app (iOS and Android)
   desktop/    Electron desktop app
   landing/    Next.js marketing site (frapp.live)
-  console/    The team's own developer console
 packages/     Shared workspaces (`@repo/*`)
 help/         The public help pages (frapp.live/help)
 spec/         Product, behavior, architecture and environments

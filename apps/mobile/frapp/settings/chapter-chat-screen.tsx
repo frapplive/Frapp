@@ -63,6 +63,7 @@ import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row, GroupNote } from "../ui/row";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
@@ -224,6 +225,7 @@ function ReportQueue({ channelId }: { channelId?: string }) {
     timeline: reportedMessageTimeline,
     tell: tellAs("chapter-chat-screen: line"),
   });
+  useOpenedAgain(() => setStatus("open"));
   return (
     <View style={styles.groups}>
       <Text style={styles.line}>{chatReportCopy.description}</Text>

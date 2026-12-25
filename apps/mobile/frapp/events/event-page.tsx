@@ -43,6 +43,7 @@ import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
+import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -179,6 +180,10 @@ export function EventScreen({
     });
   };
   const openPeople = () => openTab("people");
+  useOpenedAgain(() => {
+    setTab(null);
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  });
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);

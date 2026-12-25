@@ -15131,10 +15131,10 @@ export interface components {
             /** @description URL to redirect when leaving the portal */
             return_url: string;
             /**
-             * @description Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.
+             * @description Open the portal on one task: the card, or moving to the yearly plan. Left out, it opens on its own page.
              * @enum {string}
              */
-            flow?: "update_card" | "go_yearly" | "cancel";
+            flow?: "update_card" | "go_yearly";
             /** @description Where Stripe sends receipts, kept only if it has no address. */
             customer_email?: string;
         };

@@ -1,5 +1,6 @@
 import { isMoveScreenName } from "./move-timer";
 import {
+  CHECKS,
   cleanFacts,
   CLIENT_ROW_KINDS,
   type ClientRow,
@@ -14,7 +15,7 @@ const SHAPES = {
   /** The phone's `1.2.0`, or the seven characters of the web's commit. */
   version: /^(?:\d{1,4}\.\d{1,4}\.\d{1,4}|[0-9a-f]{7})$/,
   update_id: /^[0-9a-f]{8}$/,
-  /** An error code of the API's, a status, or an error's name. */
+  /** An error code of the API's, a status, an error's name, or a check's word. */
   code: /^[\w.-]{1,60}$/,
 } as const;
 const REQUEST_ID = /^req_[0-9a-f-]{36}$/;
@@ -59,7 +60,9 @@ export function clientRow(raw: unknown): ClientRow | null {
         ? isScreen(name)
         : kind === "shown"
           ? isShown(name)
-          : isWord(name);
+          : kind === "check"
+            ? CHECKS.some((each) => each === name)
+            : isWord(name);
   if (!kind || !named || Number.isNaN(at)) return null;
   if (typeof id !== "string" || id.length < 16 || id.length > 64) return null;
   return {

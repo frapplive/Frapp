@@ -26,7 +26,7 @@ One board, shared by every chapter: members suggest things for Frapp to build or
 - Only a verified sign-in email counts, never one typed into a profile, because the list opens every name on the board.
 - The team sees every name with its chapter, and each chapter's upvotes. What it reads is not hidden by its members' own blocks, since it has to answer everything.
 - An answer shows as Frapp. Only the team is told which of them wrote it.
-- The team's tools are on the board itself, in the app, and don't depend on the developer console reading the production database.
+- The team's tools are on the board itself, in the app.
 - Posting is limited by the day twice over: by the suggestions the board holds, and by the times asked, since one posted and deleted has still sent its email. Reports are limited by the times asked.
 - A new suggestion and a report each owe the team an email. What is owed is kept on the row and sent again if it fails, and never holds up the member's post.
 

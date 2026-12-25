@@ -1,4 +1,5 @@
 import {
+  Children,
   createContext,
   useCallback,
   useContext,
@@ -37,6 +38,7 @@ import { useHouse } from "../house/house";
 import { layer, motion, opacity, size, space, timing } from "../theme";
 import { useAndroidBack } from "../ui/android-back";
 import { IconButton } from "../ui/button";
+import { useHoldContent } from "../ui/content-ready";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { OnHouseProvider } from "../ui/on-house";
 import { useUi } from "../ui/provider";
@@ -144,6 +146,8 @@ export function Stage({
   // The drawing's own dark takes over from this one no more suddenly than that.
   useLayoutEffect(() => (drawn ? undefined : darken), [drawn, darken]);
   const shown = !away.words && (view?.place !== "room" || arrived);
+  // Its content is its words: a house with none yet is still loading.
+  useHoldContent(!shown || Children.toArray(children).length === 0);
   useEffect(() => {
     if (arrived) through?.();
   }, [arrived, through]);

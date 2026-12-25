@@ -1,5 +1,9 @@
 import { readdirSync } from "node:fs";
 import { basename, join } from "node:path";
+import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
+import { SETTINGS_PAGES } from "@repo/hooks/settings-pages";
+import { SETTINGS_INDEX } from "@repo/hooks/settings-search";
+import { isQuietRow } from "@repo/observability";
 import {
   recordedNames,
   undecidedNames,
@@ -10,6 +14,7 @@ import {
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation/web-addresses";
 import { describe, expect, it } from "vitest";
+import { moveScreenFor } from "../shell/move-screen";
 
 /**
  * A row about a bid vote, a report, a block, an excuse or a recruit never says
@@ -59,8 +64,26 @@ describe("quiet names", () => {
     expect(
       undecidedScreens([
         ...screens(),
+        // Settings' pages share one route file, and each names itself.
+        ...SETTINGS_PAGES.map((page) => page.id),
         ...opens.flatMap((page) => Object.values(page)),
       ]),
     ).toEqual([]);
+  });
+
+  it("knows Settings' lists of theirs, whose names leave the list out", () => {
+    const isQuiet = (name: string) => isQuietRow({ kind: "screen", name });
+    const lists = SETTINGS_INDEX.map((entry) => entry.home).filter(
+      ({ page, view }) => view && isQuiet(`${page}/${view}`),
+    );
+    // Blocked members, at least.
+    expect(lists.map(({ view }) => view)).toContain("blocked");
+    const loud = [...lists, CHAT_REPORTS_HOME]
+      .map(
+        (home) =>
+          moveScreenFor(["settings-page"], "/settings-page", home).screen,
+      )
+      .filter((name) => !isQuiet(name));
+    expect(loud).toEqual([]);
   });
 });

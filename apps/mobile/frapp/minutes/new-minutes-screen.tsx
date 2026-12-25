@@ -104,6 +104,7 @@ export function NewMinutesScreen() {
         <Header
           lead="back"
           title={WORDS.heading}
+          titleBelow
           action={
             <Button
               variant="main"

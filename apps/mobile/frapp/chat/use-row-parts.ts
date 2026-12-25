@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import {
   drawnCardNote,
@@ -82,7 +82,15 @@ export function useRowParts(
   // Not over a deleted reply, which no longer says anything (#8205).
   const quoting = quiet ? null : message.reply_to_id;
   const quote = useReplyQuote(kit.quotes, quoting);
-  const { jumpTo, openProfile, mentionedIn } = kit;
+  const { jumpTo, openProfile, mentionedIn, nameDrawn } = kit;
+  const quoted = quote?.author?.name;
+  useEffect(
+    () =>
+      quoting && quoted
+        ? nameDrawn?.({ on: "quote", messageId: quoting, drawn: quoted })
+        : undefined,
+    [nameDrawn, quoting, quoted],
+  );
   const quoteOpens = !!quote?.opens;
   const openQuote = useMemo(
     () => (quoting && quoteOpens && jumpTo ? () => jumpTo(quoting) : undefined),

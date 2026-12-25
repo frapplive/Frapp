@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { SYSTEM_SENDER_ID } from "@repo/validation";
+import {
+  SYSTEM_SENDER_ID,
+  type SentNotificationCategory,
+} from "@repo/validation";
 import {
   groupNotificationsBySource,
   notificationBadgeLook,
@@ -11,12 +14,15 @@ import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
+  NOTIFICATION_PROMISES,
+  notificationPromise,
   notificationTarget,
   notificationEntryCount,
   notificationLook,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
+  type NotificationDestination,
   type NotificationEntry,
   titleAroundName,
   unreadNonChatNotificationCount,
@@ -578,6 +584,10 @@ describe("notificationDestination", () => {
       to: "place",
       place: "directory",
     });
+    // An ask to join a council (#8757).
+    expect(opens(at("members", { view: "invited" }))).toEqual({
+      to: "invited",
+    });
     expect(opens(at("points"))).toEqual({ to: "profile", door: "points" });
     expect(opens(at("service"))).toEqual({ to: "profile", door: "service" });
     // What study hours you owe (#8758).
@@ -655,6 +665,120 @@ describe("notificationDestination", () => {
     expect(inShell({ ...chat, chatKind: "channel" }, nowhere)).toBe(true);
     // A message Frapp itself sent has no place.
     expect(inShell({ ...chat, senderId: SYSTEM_SENDER_ID })).toBe(false);
+  });
+});
+
+describe("what a notification promises", () => {
+  /** Each kind the API sends today: its category, its data and what it opens. */
+  const SENT: readonly [
+    SentNotificationCategory,
+    Record<string, unknown>,
+    NotificationDestination["to"] | null,
+  ][] = [
+    ["admin", { screen: "chat_reports" }, "reports"],
+    ["admin", { screen: "events", eventId: "e1" }, "event"],
+    ["admin", { screen: "events", meetingId: "m1" }, "minutes"],
+    ["announcements", { screen: "chat", channelId: "c1" }, "chat"],
+    ["billing", { screen: "billing" }, "billing"],
+    ["chat", { screen: "chat", channelId: "c1", threadRootId: "m1" }, "chat"],
+    ["council", { screen: "council_link" }, "school-and-council"],
+    ["council", { screen: "council_chapters" }, "council-chapters"],
+    ["events", { screen: "events", eventId: "e1", meetingId: "m1" }, "event"],
+    ["events", { screen: "ai_suggestions", sourceType: "last_year" }, "tasks"],
+    [
+      "events",
+      { screen: "ai_suggestions", sourceType: "meeting", sourceId: "m1" },
+      "minutes",
+    ],
+    ["members", { screen: "members" }, "place"],
+    ["members", { screen: "members", view: "invited" }, "invited"],
+    ["members", { screen: "rush", candidateId: "p1" }, "prospect"],
+    ["moderation", {}, null],
+    ["points", { screen: "points" }, "profile"],
+    ["points", { screen: "ai_suggestions" }, "tasks"],
+    ["reactions", { screen: "chat", channelId: "c1" }, "chat"],
+    ["recap", { screen: "activity" }, "place"],
+    ["reminder", { screen: "chat", channelId: "c1" }, "chat"],
+    ["reminder", { screen: "events", eventId: "e1" }, "event"],
+    ["reminder", { screen: "events", meetingId: "m1" }, "minutes"],
+    ["rush", { screen: "rush", candidateId: "p1" }, "prospect"],
+    ["rush", { screen: "bid_vote", voteId: "v1" }, "bid-vote"],
+    ["rush", { screen: "rush_settings" }, "card-channel"],
+    ["service", { screen: "service", view: "study" }, "profile"],
+    ["service", { screen: "activity", view: "hours" }, "service-review"],
+    [
+      "suggestions",
+      { screen: "suggestions", suggestionId: "s1" },
+      "suggestion",
+    ],
+    ["tasks", { screen: "tasks", taskId: "t1" }, "task"],
+    ["tasks", { screen: "tasks", openTaskId: "o1" }, "posting"],
+    ["tasks", { screen: "tasks" }, "place"],
+    ["tasks", { screen: "chat", channelId: "c1" }, "chat"],
+  ];
+  const promise = (
+    data: Record<string, unknown>,
+    screensOf = ({ to }: NotificationDestination) => [`the ${to}`],
+  ) => {
+    const row = { title: "Notice", data };
+    return notificationPromise(row, notificationDestination(row), screensOf);
+  };
+
+  it.each(SENT)("is kept by what %s, %j opens", (category, target, to) => {
+    const row = { title: "Notice", data: { category, target } };
+    expect(notificationDestination(row)?.to ?? null).toBe(to);
+    const right = NOTIFICATION_PROMISES[category];
+    if (to && right) expect(right).toContain(to);
+    expect(promise(row.data)).toMatchObject({
+      category,
+      promises: right && [`the ${to}`],
+    });
+  });
+
+  it("covers every category", () => {
+    expect([...new Set(SENT.map(([category]) => category))].sort()).toEqual(
+      Object.keys(NOTIFICATION_PROMISES).sort(),
+    );
+  });
+
+  it("is broken by one that names something else, or nothing", () => {
+    for (const target of [{ screen: "billing" }, { screen: "tasks" }, {}]) {
+      expect(promise({ category: "chat", target }).promises).toEqual([]);
+    }
+  });
+
+  it("is no screen for one about a place this member's app doesn't have", () => {
+    const row = {
+      data: { category: "events", target: { screen: "events", eventId: "e1" } },
+      placeOff: true,
+    };
+    expect(notificationPromise(row, null, () => []).promises).toBeNull();
+  });
+
+  it("is what an older one names, when that didn't say its category", () => {
+    expect(promise({ target: { screen: "billing" } })).toEqual({
+      category: "unknown",
+      promises: ["the billing"],
+      quiet: false,
+    });
+    expect(promise({ target: { screen: "gone" } }).promises).toBeNull();
+    // Nor does this build know what a later one is about.
+    expect(
+      promise({ category: "new", target: { screen: "billing" } }),
+    ).toMatchObject({ category: "new", promises: ["the billing"] });
+  });
+
+  it("says when it is a quiet feature's, whatever its category", () => {
+    const quiet = SENT.filter(
+      ([category, target]) => promise({ category, target }).quiet,
+    ).map(([category, , to]) => [category, to]);
+    expect(quiet).toEqual([
+      ["admin", "reports"],
+      ["members", "prospect"],
+      ["rush", "prospect"],
+      ["rush", "bid-vote"],
+      ["rush", "card-channel"],
+    ]);
   });
 });
 

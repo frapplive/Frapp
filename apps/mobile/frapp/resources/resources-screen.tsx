@@ -114,6 +114,9 @@ export function ResourcesScreen({
   const place = data.index
     ? placeFromAddress(data.index, folder, type)
     : undefined;
+  // A folder's own page before its library is read: still not the top, so it
+  // offers no Backwork that its page couldn't be left from once it opens.
+  const placeUnread = !data.index && (folder !== null || type !== null);
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files (3C6, #7298).
   const [selecting, setSelecting] = useState(false);
@@ -269,6 +272,7 @@ export function ResourcesScreen({
         <Header
           lead="back"
           title={title}
+          titleBelow
           more={more}
           filter={
             view === "documents" && minutesList && minutesList.total > 0 ? (
@@ -306,7 +310,7 @@ export function ResourcesScreen({
             ) : undefined
           }
           views={
-            place || views.length < 2 ? undefined : (
+            place || placeUnread || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={RESOURCES_WORDS.views}
                 views={resourcesViewOptions(views)}

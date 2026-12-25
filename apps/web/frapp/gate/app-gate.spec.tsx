@@ -40,6 +40,7 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => state.pathname,
   useRouter: () => ({ replace: state.routerReplace }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", async () => {
   const gate = await vi.importActual<typeof import("@repo/hooks/app-gate")>(
@@ -120,6 +121,9 @@ import {
 } from "@repo/hooks/access-hold";
 import { useGateOpen } from "@repo/hooks/kept-gate";
 import type { KeptShell } from "@repo/hooks/kept-shell";
+import { setRecorder } from "@repo/observability/identified-posthog";
+import { recordRows } from "@repo/observability/testing/recorded-rows";
+import { MoveTiming } from "../shell/content-marker";
 import { AppGate } from "./app-gate";
 
 /** What a device keeps for a member it opened the app for before (#8691). */
@@ -446,6 +450,64 @@ describe("AppGate", () => {
     drawGate();
     expect(pageShows()).toBe(false);
     expect(state.routerReplace).toHaveBeenCalledWith("/messages");
+  });
+});
+
+/** They sit outside the shell, whose marker would tell them. */
+describe("the pages the gate draws in place of the app", () => {
+  beforeEach(() => {
+    settle();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    setRecorder(null);
+    vi.useRealTimers();
+  });
+  const two = [member, { ...member, chapter_id: "c2" }];
+
+  it.each([
+    ["terms", () => (state.legal = read({ required: true }))],
+    ["no-access", () => (state.permissions = read({ permissions: [] }))],
+    [
+      "choose-chapter",
+      () => {
+        state.chapters = read(two);
+        state.activeChapterId = null;
+      },
+    ],
+  ])("%s is the screen a start that meets it opened", async (name, meet) => {
+    meet();
+    const { rows } = recordRows();
+    drawGate();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await rows()).toMatchObject([
+      { kind: "screen", name, outcome: "ok", facts: { start: "cold" } },
+    ]);
+  });
+
+  it("the app opened once the Terms are agreed to is a move of its own, not the start", async () => {
+    const app = () => (
+      <AppGate>
+        <MoveTiming />
+      </AppGate>
+    );
+    state.legal = read({ required: true });
+    const { rows } = recordRows();
+    const view = render(app());
+    await vi.advanceTimersByTimeAsync(30_000);
+    document.dispatchEvent(new Event("pointerdown"));
+    await vi.advanceTimersByTimeAsync(300);
+    state.legal = read({ required: false });
+    view.rerender(app());
+    await vi.advanceTimersByTimeAsync(100);
+    const [terms, messages, ...more] = await rows();
+    expect(terms).toMatchObject({ name: "terms", facts: { start: "cold" } });
+    expect(messages).toMatchObject({ name: "messages", outcome: "ok" });
+    expect(messages!.facts?.start).toBeUndefined();
+    // From the press that agreed.
+    expect(messages!.ms).toBeGreaterThanOrEqual(300);
+    expect(messages!.ms).toBeLessThan(1_000);
+    expect(more).toEqual([]);
   });
 });
 

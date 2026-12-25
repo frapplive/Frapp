@@ -16,8 +16,8 @@ const broken = (error: unknown) =>
 /**
  * Starts this page's recorder (`recorder.ts` in `@repo/observability`), which
  * keeps its rows in `localStorage`. It hears here, not from a screen, that the
- * tab was hidden or shown: a page outside the shell is left mid-save too, and
- * a hidden tab may never run again.
+ * tab was hidden or shown, or its connection went: a page outside the shell is
+ * left mid-save too, and a hidden tab may never run again.
  */
 export function startRecorder(): void {
   try {
@@ -30,6 +30,8 @@ export function startRecorder(): void {
       },
       newId: randomClientId,
       version: webBuild(),
+      // The page's own clock starts as the member goes to it.
+      startedAt: 0,
       onBroken: broken,
     });
     setRecorder(recorder);
@@ -38,6 +40,10 @@ export function startRecorder(): void {
     // A tab can be opened behind the one in front.
     seen();
     document.addEventListener("visibilitychange", seen);
+    const connected = () => recorder.online(navigator.onLine);
+    connected();
+    window.addEventListener("online", connected);
+    window.addEventListener("offline", connected);
   } catch (error) {
     broken(error);
   }

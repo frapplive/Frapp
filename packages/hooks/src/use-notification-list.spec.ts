@@ -169,6 +169,7 @@ describe("useNotificationList", () => {
       row("e", { read_at: at(3, 10) }),
     ];
     const [one, conversation, read] = open().current.today;
+    expect(conversation?.data).toEqual(chat());
     one!.read();
     expect(state.readOne.mock.calls).toEqual([["a"]]);
     expect(state.readMany.mutate).not.toHaveBeenCalled();

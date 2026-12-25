@@ -9,7 +9,9 @@ export const RESTART_TO_UPDATE_WORDS = {
   restart: "Restart to update",
   ready: (version: string) => `Version ${version} is ready.`,
   railLabel: (version: string) => `Restart to update to ${version}`,
-  /** The phone's pill, for a screen reader: what a press does. */
+  /** The phone's button, under a line that already says `restart`. */
+  restartButton: "Restart",
+  /** The phone's button, for a screen reader: what a press does. */
   restartHint: "Restarts Frapp now.",
   /** The phone's pill's Dismiss, for a screen reader. */
   dismissHint: "The update runs the next time you open Frapp.",

@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react";
 import { visibleTypingUsers, type BlockState } from "@repo/chat-core/blocks";
 import { typingLine, type TypingLine } from "@repo/chat-core/typing-label";
 import type { MemberAvatarTint } from "./member-avatar-color";
@@ -18,11 +19,16 @@ export type TypingFace = {
  * the first two typists' faces, which lead the row. A typist the loaded roster
  * doesn't hold yet sets off one re-read of it (`useRosterCatchUp`, #4493), so
  * they are named a moment later instead of never.
+ *
+ * `onTypists` is told who the row draws, by what name, each time it is drawn,
+ * and nobody once it is gone: the conversation checks them (`chat-checks.ts`).
+ * Null where nothing does (a thread).
  */
 export function useTypingRow(
   typingUsers: readonly string[],
   blockState: BlockState,
   viewerId: string | null,
+  onTypists: ((typists: TypingLine["typists"]) => void) | null,
 ): { line: TypingLine | null; faces: readonly TypingFace[] } {
   const { typistLabelFor, nicknameFor, avatarFor, avatarTintFor } =
     useMemberDisplayNames();
@@ -33,6 +39,8 @@ export function useTypingRow(
     typistLabelFor,
     (id) => nicknameFor(id) !== null,
   );
+  useLayoutEffect(() => onTypists?.(line?.typists ?? []));
+  useLayoutEffect(() => () => onTypists?.([]), [onTypists]);
   const faces = (line?.typists ?? []).slice(0, 2).map(({ id, name }) => ({
     id,
     name,

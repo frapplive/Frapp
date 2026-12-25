@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
-import { MONTHLY_DOLLARS, PRICE } from "../../lib/site";
+import { MONTHLY_CENTS, PRICE } from "../../lib/site";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { MOST_PEOPLE } from "./bleachers";
@@ -15,7 +15,7 @@ const TO_START = 48;
 const SETTLED_MS = 1_000;
 
 function eachPays(people: number): string {
-  const cents = Math.round((MONTHLY_DOLLARS * 100) / people);
+  const cents = Math.round(MONTHLY_CENTS / people);
   return cents < 100 ? `${cents}¢` : `$${(cents / 100).toFixed(2)}`;
 }
 

@@ -101,6 +101,8 @@ export function useMessageJump(input: {
    * opens, so the "New" line isn't scrolled to over it.
    */
   active: boolean;
+  /** The message that jump is for: null once it is given up, or over. */
+  sought: string | null;
   /**
    * The message a jump has reached, for as long as it stays lit: the
    * timeline scrolls to it once per `key`, and lights its row.
@@ -240,6 +242,7 @@ export function useMessageJump(input: {
     notice: jumpNotice(move),
     dismiss,
     active: jump !== null,
+    sought: id,
     landing,
   };
 }

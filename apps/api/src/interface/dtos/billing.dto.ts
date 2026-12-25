@@ -62,7 +62,7 @@ export class CreatePortalDto {
   @ApiPropertyOptional({
     enum: BILLING_PORTAL_FLOWS,
     description:
-      'Open the portal on one task: the card, moving to the yearly plan, or canceling. Left out, it opens on its own page.',
+      'Open the portal on one task: the card, or moving to the yearly plan. Left out, it opens on its own page.',
   })
   @IsOptional()
   @IsIn(BILLING_PORTAL_FLOWS)

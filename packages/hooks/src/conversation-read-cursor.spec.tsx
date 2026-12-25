@@ -14,6 +14,7 @@ import {
   useConversationReadCursor,
 } from "./conversation-read-cursor";
 import { isChannelHeldUnread, releaseChannelUnread } from "./read-cursor";
+import { useNewMessages } from "./use-new-messages";
 import { notificationKeys } from "./use-notifications";
 
 /**
@@ -319,6 +320,68 @@ describe("the New line after the opening stamp (#6081)", () => {
     expect(result.current?.count).toBe(2);
     expect(result.current?.lastReadAt).toBe("2026-12-04T18:30:00Z");
   });
+
+  /** The counts as they read once the stamp has landed. */
+  const after = [
+    {
+      channel_id: "general",
+      unread_count: 1,
+      last_read_at: "2026-12-04T19:00:00Z",
+      first_unread_at: "2026-12-04T19:01:00Z",
+    },
+  ];
+
+  it.each([
+    ["the counts first", [before], [before]],
+    ["the stamp first", undefined, after],
+  ])(
+    "opens on it once, whatever they did since: %s",
+    async (_order, counts, later) => {
+      calls.counts = counts;
+      calls.answer = { previous: before };
+      calls.slow = counts !== undefined;
+      const scrollToRow = vi.fn();
+      const at = (id: string, createdAt: string) => ({
+        id,
+        createdAt,
+        own: false,
+        silent: false,
+        uncounted: false,
+      });
+      const rows = [
+        at("read", "2026-12-04T18:00:00Z"),
+        at("new", "2026-12-04T18:05:00Z"),
+      ];
+      for (const did of ["sent", "userScrolled", "markRead"] as const) {
+        scrollToRow.mockClear();
+        calls.counts = counts;
+        const view = renderHook(() => {
+          const { stamped } = useReadCursor("general");
+          return useNewMessages({
+            channelKey: "general",
+            mark: useOpenMark("general", stamped),
+            rows,
+            hasOlder: false,
+            isLoadingOlder: false,
+            olderError: false,
+            scrollToRow,
+          });
+        });
+        await settle();
+        expect(scrollToRow).toHaveBeenCalledExactlyOnceWith(1);
+        act(() => view.result.current[did]());
+        calls.counts = later;
+        view.rerender();
+        await act(async () => void (await vi.advanceTimersByTimeAsync(5_000)));
+        expect(scrollToRow).toHaveBeenCalledTimes(1);
+        expect(view.result.current.count).toBe(3);
+        expect(view.result.current.dividerKey).toBe(
+          did === "markRead" ? null : "new",
+        );
+        view.unmount();
+      }
+    },
+  );
 });
 
 describe("on the phone, where a screen stays mounted under another", () => {

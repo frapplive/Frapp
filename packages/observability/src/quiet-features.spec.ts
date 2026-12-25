@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isQuietName, isQuietRequest, isQuietRow } from "./quiet-features";
+import {
+  isQuietName,
+  isQuietRequest,
+  isQuietRow,
+  NOTIFICATION_OPENED,
+} from "./quiet-features";
 
 describe("a quiet feature's names", () => {
   it.each([
@@ -21,12 +26,20 @@ describe("a quiet feature's names", () => {
     "Who voted",
     "Who-voted",
     "failed:title",
+    "settings-page/recruitment",
+    "settings-page/chat/view",
+    "settings-page/chapter-chat/tab/view",
+    "settings-page/chapter-chat/view",
   ])("knows %s", (name) => expect(isQuietName(name)).toBe(true));
 
   it.each([
     "events/event",
     "council-event",
     "settings/chapter/reports",
+    "settings-page/reports",
+    "settings-page/chat",
+    "settings-page/chapter-chat/tab",
+    "settings-page/roles/item/view",
     "reports-page:line",
     "forbidden",
     "form",
@@ -39,16 +52,28 @@ describe("a quiet feature's names", () => {
 
 describe("a quiet feature's rows", () => {
   const row = { kind: "shown", name: "toast-shown" } as const;
+  const opened = { kind: "fact", name: NOTIFICATION_OPENED } as const;
 
   it.each([
     [{ ...row, screen: "rush" }],
     [{ ...row, facts: { sheet: "Report-message" } }],
     [{ kind: "screen", name: "bid-vote" }],
     [{ kind: "act", name: "POST /v1/events/{eventId}/excuses" }],
+    [{ kind: "act", name: "PATCH /v1/notifications/{id}/read" }],
     // Whatever is done on one of its screens.
     [{ kind: "act", name: "GET /v1/members", screen: "rush" }],
     [{ kind: "fact", name: "message-reported" }],
     [{ kind: "fact", name: "attendance-marked", facts: { status: "EXCUSED" } }],
+    [
+      {
+        kind: "check",
+        name: "real-names",
+        screen: "settings/chapter/moderation",
+      },
+    ],
+    [{ ...opened, facts: { category: "rush" } }],
+    [{ ...opened, facts: { category: "moderation" } }],
+    [{ ...opened, facts: { category: "admin" }, screen: "bid-vote" }],
   ] as const)("knows %j", (quiet) => expect(isQuietRow(quiet)).toBe(true));
 
   it.each([
@@ -56,6 +81,8 @@ describe("a quiet feature's rows", () => {
     [{ kind: "act", name: "POST /v1/events", screen: "events" }],
     [{ kind: "fact", name: "contact-email", facts: { action: "send" } }],
     [{ kind: "request", name: "POST /v1/chat/reports" }],
+    [{ kind: "check", name: "real-names", screen: "channel" }],
+    [{ ...opened, facts: { category: "events" }, screen: "event" }],
   ] as const)("leaves %j alone", (named) =>
     expect(isQuietRow(named)).toBe(false),
   );

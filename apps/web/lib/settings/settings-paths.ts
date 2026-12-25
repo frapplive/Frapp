@@ -39,9 +39,6 @@ export function chatSettingsPagePath(page: ChatSettingsPage): string {
   return moduleSettingsHref("chat", page);
 }
 
-/** The report queue, where a new-report notification lands. */
-export const CHAT_REPORTS_SETTINGS_PATH = chatSettingsPagePath("reports");
-
 /** The export form, opened from the Reports page's row. */
 export const REPORTS_SETTINGS_PATH = moduleSettingsHref("reports", "reports");
 

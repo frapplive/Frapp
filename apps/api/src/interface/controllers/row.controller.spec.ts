@@ -176,14 +176,17 @@ describe('POST /v1/rows', () => {
       row({ kind: 'screen', name: 'chat', chapter: MINE.toUpperCase() }),
       row({ kind: 'shown', name: 'error-card', chapter: undefined }),
       row({ kind: 'fact', name: 'contact-email', somethingNew: 1 }),
+      row({ kind: 'check', name: 'real-names' }),
+      row({ kind: 'check', name: 'a-check-of-their-own' }),
     ]).expect(204);
     expect(rows.map(({ name, chapter }) => [name, chapter])).toEqual([
       ['chat', pseudonymizeChapterId(MINE)],
       ['error-card', undefined],
       ['contact-email', pseudonymizeChapterId(MINE)],
+      ['real-names', pseudonymizeChapterId(MINE)],
     ]);
     await send([]).expect(204);
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
   });
 
   it('keeps a quiet feature to its chapter, its ending and the day it came, whoever sent it', async () => {
@@ -193,10 +196,16 @@ describe('POST /v1/rows', () => {
       row({ name: 'POST /v1/chat/reports' }),
       row({ screen: 'rush' }),
       row({ kind: 'shown', name: 'sheet-opened', facts: { sheet: 'Block' } }),
+      row({ kind: 'check', name: 'real-names', screen: 'bid-vote' }),
+      row({
+        kind: 'fact',
+        name: 'notification-opened',
+        facts: { category: 'rush' },
+      }),
       // Only the app saw the body that makes this one quiet.
       row({ name: 'PUT /v1/events/{id}', quiet: true }),
     ]).expect(204);
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(7);
     for (const quiet of rows) {
       expect(quiet.at).toBe(`${now().slice(0, 10)}T00:00:00.000Z`);
       expect(Object.keys(quiet).sort()).toEqual(

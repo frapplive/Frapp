@@ -17,15 +17,20 @@ const TINTS: readonly Tint[] = [
 /** The people who speak keep one tint; everybody else's comes from their initials. */
 const SPEAKERS: Record<string, number> = {
   CH: 0,
+  JR: 0,
   TV: 0,
+  MH: 1,
   MK: 1,
   DO: 1,
   NL: 1,
   LA: 1,
+  PC: 2,
   SW: 2,
   GM: 3,
   AC: 4,
+  LS: 4,
   JP: 5,
+  ON: 5,
   PR: 5,
 };
 

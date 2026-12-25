@@ -50,6 +50,7 @@ import {
   oldSettingsLinkPath,
   profilePath,
   prospectPath,
+  serviceReviewPath,
   settingsPageRoute,
   taskPath,
   threadPath,
@@ -119,8 +120,9 @@ function asItCame(path: string, params: Params): string {
  * to Calendar, first match wins: a posting up for grabs opens Calendar's
  * Tasks on Whole chapter with it held (#7713); a task, its review or its
  * request for more time the task's screen, where they are reviewed and
- * decided; New task Calendar's New task; anything else, a feed item among
- * them, the bare Tasks view.
+ * decided; New task Calendar's New task; hours a member logged Settings'
+ * Waiting for review, where the list opens them (`notificationPath`);
+ * anything else, a feed item among them, the bare Tasks view.
  */
 function activityArrival(params: Params): string {
   const posting = one(params, "posting");
@@ -129,6 +131,7 @@ function activityArrival(params: Params): string {
     one(params, "task") ?? one(params, "review") ?? one(params, "extension");
   if (task) return taskPath(task);
   if (one(params, "new")) return SHELL_PATHS.taskNew;
+  if (one(params, "view") === "hours") return serviceReviewPath();
   return CALENDAR_TASKS_PATH;
 }
 

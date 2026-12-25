@@ -134,6 +134,9 @@ export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
 }
 
+/** The Directory's Invited list, which a council's asks to join are in too. */
+export const INVITED_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.tab}=invited`;
+
 /**
  * A member's page beside the Directory, `/members?member=<userId>` (3D3,
  * #7435): a row, Find, the bell. Your own opens your Profile there, as the

@@ -1,17 +1,14 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
-import rooms from "../building/room.module.css";
+import { createContext, useContext, useRef } from "react";
+import { NARROW, useMeasured } from "../building/measured";
+import { PipeDrawing, type Pipe, type Point } from "../building/pipes";
 
-type Point = readonly [x: number, y: number];
-type Pipe = { path: string; ends: Point[] };
 type PipedRoom = "meeting" | "tasks";
 type Pipes = Record<PipedRoom, Pipe[]>;
 
-const PipesContext = createContext<Pipes>({ meeting: [], tasks: [] });
-
-/** The page's phone layout, where everything sits closer together. */
-const NARROW = "(max-width: 899px)";
+const NO_PIPES: Pipes = { meeting: [], tasks: [] };
+const PipesContext = createContext(NO_PIPES);
 
 /**
  * Works the pipes out from where the words and the pictures really are. Each
@@ -99,20 +96,8 @@ function measure(floors: HTMLElement): Pipes | null {
 /** The two floors the pipes run between: the meeting room and the office under it. */
 export function TaskPipes({ children }: { children: React.ReactNode }) {
   const floors = useRef<HTMLDivElement>(null);
-  const [pipes, setPipes] = useState<Pipes>({ meeting: [], tasks: [] });
-  useEffect(() => {
-    const el = floors.current;
-    if (!el || !("ResizeObserver" in window)) return;
-    const draw = () => {
-      const next = measure(el);
-      if (next) setPipes(next);
-    };
-    // Any change of width or of the text's height changes the size of the floors.
-    const observer = new ResizeObserver(draw);
-    observer.observe(el);
-    document.fonts?.ready.then(draw);
-    return () => observer.disconnect();
-  }, []);
+  // Any change of width or of the text's height changes the size of the floors.
+  const pipes = useMeasured(floors, measure, NO_PIPES);
   return (
     <PipesContext value={pipes}>
       <div ref={floors}>{children}</div>
@@ -122,17 +107,7 @@ export function TaskPipes({ children }: { children: React.ReactNode }) {
 
 /** The part of the pipes that runs through one room. */
 export function PipeLayer({ room }: { room: PipedRoom }) {
-  const pipes = useContext(PipesContext)[room];
   return (
-    <svg className={rooms.pipes} data-pipes={room} aria-hidden="true">
-      {pipes.map((pipe, i) => (
-        <g key={i}>
-          <path className={rooms.drawn} d={pipe.path} pathLength={1} />
-          {pipe.ends.map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} />
-          ))}
-        </g>
-      ))}
-    </svg>
+    <PipeDrawing pipes={useContext(PipesContext)[room]} data-pipes={room} />
   );
 }

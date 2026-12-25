@@ -80,24 +80,6 @@
   z-index: 1;
   width: 33%;
 }
-.lid {
-  padding: 9px 9px 8px;
-  border-radius: 14px 14px 0 0;
-  background: #0b0a0d;
-  box-shadow:
-    0 0 0 1.5px #8a7f96,
-    0 24px 60px rgba(0, 0, 0, 0.4);
-}
-.lid img {
-  width: 100%;
-  border-radius: 5px;
-}
-.base {
-  height: 15px;
-  margin: 0 -6%;
-  border-radius: 2px 2px 14px 14px;
-  background: linear-gradient(#cfc6d8, #8f849d);
-}
 .lawn {
   position: absolute;
   right: 0;

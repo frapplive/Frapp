@@ -8,6 +8,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { gifComposerCard } from "@repo/chat-core/composer-card";
 import type { SlashCommand } from "@repo/chat-core/integrations";
 import type { OutboxStore } from "@repo/chat-core/adapters";
 import {
@@ -1105,6 +1106,31 @@ describe("useChatChannel — a confirmed send asks for a hint (#6299)", () => {
         body: { message_id: "server-1" },
       }),
     );
+  });
+
+  it("goes by the id its sender looks for it by, words, a GIF, or a GIF that waited", async () => {
+    const { result } = await mountChannel();
+    const gif = {
+      provider: "klipy" as const,
+      id: "g1",
+      title: "thumbs up",
+      url: "https://static.klipy.com/f.webp",
+      width: 480,
+      height: 320,
+      token: "signed",
+    };
+
+    await act(async () => {
+      await result.current.send("lol", { clientMessageId: "mine-1" });
+      await result.current.sendGif(gif, { clientMessageId: "mine-2" });
+      await result.current.sendCard(gifComposerCard(gif), null, "mine-3");
+    });
+
+    expect(
+      mocks.enqueue.mock.calls.map(
+        ([row]) => (row as { clientId: string }).clientId,
+      ),
+    ).toEqual(["mine-1", "mine-2", "mine-3"]);
   });
 
   it("does not ask about a message the gate rejects", async () => {

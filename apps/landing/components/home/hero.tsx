@@ -7,6 +7,7 @@ import { CampusBuilding } from "./campus-building";
 import styles from "./hero.module.css";
 import { PhoneChat } from "./phone-chat";
 import calendar from "./pictures/calendar-laptop.webp";
+import { Laptop } from "../building/laptop";
 import { LitOnceSeen } from "../building/room";
 
 /** Outside at dusk: what Frapp is, the phone chat, and the building the rest of the page walks through. */
@@ -43,17 +44,14 @@ export function Hero({ startUrl }: { startUrl: string }) {
         </div>
       </div>
       <div className={styles.stage}>
-        <div className={styles.laptop}>
-          <div className={styles.lid}>
-            <Image
-              src={calendar}
-              alt="January in the Frapp calendar on a laptop, with meetings, study hours, intramural basketball and one task due on Friday the 22nd"
-              unoptimized
-              preload
-            />
-          </div>
-          <div className={styles.base} />
-        </div>
+        <Laptop className={styles.laptop}>
+          <Image
+            src={calendar}
+            alt="January in the Frapp calendar on a laptop, with meetings, study hours, intramural basketball and one task due on Friday the 22nd"
+            unoptimized
+            preload
+          />
+        </Laptop>
         <PhoneChat className={styles.phone} />
         <LitOnceSeen className={styles.building}>
           <CampusBuilding />

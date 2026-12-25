@@ -441,14 +441,18 @@ describe('NotificationService', () => {
         expect(mockNotificationRepo.create).toHaveBeenCalledWith(
           expect.objectContaining({ chat_message_id: 'm-1' }),
         );
-        expect(
-          mockNotificationRepo.create.mock.calls[0][0].data,
-        ).not.toHaveProperty('chatMessageId');
+        // What it was sent as goes along, for the app's record of opening it.
+        expect(mockNotificationRepo.create.mock.calls[0][0].data).toEqual({
+          target: { screen: 'chat', channelId: 'c-1' },
+          category: 'chat',
+          priority: 'NORMAL',
+        });
         expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
           [basePushTarget],
           expect.objectContaining({
             data: expect.objectContaining({
               messageId: 'm-1',
+              category: 'chat',
               notificationId: baseNotification.id,
               // The row's chapter, so a tap from another chapter can switch
               // to it first (#3805).
@@ -579,7 +583,7 @@ describe('NotificationService', () => {
         user_id: 'u-1',
         title: 'New Announcement',
         body: 'Chapter meeting moved to 6pm',
-        data: { priority: 'URGENT' },
+        data: { category: 'announcements', priority: 'URGENT' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
         [basePushTarget],
@@ -698,7 +702,7 @@ describe('NotificationService', () => {
         user_id: 'u-1',
         title: 'Test',
         body: 'Body',
-        data: { priority: 'NORMAL' },
+        data: { category: 'events', priority: 'NORMAL' },
       });
       expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
         [basePushTarget],
@@ -1199,7 +1203,7 @@ describe('NotificationService', () => {
           title: 'for u-1',
           body: 'zone America/Chicago',
           // Its sender's own SILENT, not the member's quiet hours (#4842).
-          data: { priority: 'SILENT' },
+          data: { category: 'events', priority: 'SILENT' },
         }),
         expect.objectContaining({
           user_id: 'u-2',
@@ -1667,6 +1671,7 @@ describe('NotificationService', () => {
           chat_message_id: 'msg-1',
           data: {
             target: { screen: 'chat', channelId: 'c-1' },
+            category: 'events',
             priority: 'NORMAL',
           },
         }),
@@ -1675,6 +1680,7 @@ describe('NotificationService', () => {
           body: 'Original preview',
           data: {
             target: { screen: 'chat', channelId: 'c-1' },
+            category: 'events',
             mentioned: true,
             priority: 'SILENT',
             quieted: true,
@@ -1685,6 +1691,7 @@ describe('NotificationService', () => {
           body: 'Forwarded a message',
           data: {
             target: { screen: 'chat', channelId: 'c-1' },
+            category: 'events',
             priority: 'NORMAL',
           },
         }),

@@ -1,0 +1,151 @@
+.fair {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: clamp(840px, 64vw, 930px);
+  padding-top: clamp(124px, 10vw, 150px);
+}
+.words {
+  position: relative;
+  z-index: 3;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--site-gutter);
+  pointer-events: none;
+}
+.text {
+  max-width: 450px;
+  pointer-events: auto;
+}
+.text h1 {
+  font-size: clamp(38px, 4.1vw, 60px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.text .say {
+  text-wrap: balance;
+}
+.buttons {
+  margin-top: 28px;
+}
+
+.stage {
+  position: absolute;
+  inset: 0 max(0px, calc((100% - 1440px) / 2));
+  z-index: 1;
+}
+/* The lawn runs past the drawing on both sides. */
+.tents {
+  position: absolute;
+  top: 76px;
+  left: 39.5%;
+  width: 59%;
+  height: auto;
+  overflow: visible;
+}
+.narrow {
+  display: none;
+}
+.laptop {
+  position: absolute;
+  bottom: 36px;
+  left: 46%;
+  z-index: 2;
+  width: 46%;
+}
+.students {
+  position: absolute;
+  bottom: 18px;
+  left: max(var(--site-gutter), calc(5.5vw - 8px));
+  z-index: 2;
+  width: min(33%, 380px);
+  height: auto;
+}
+.phone {
+  display: none;
+}
+
+@media (min-width: 1240px) and (max-width: 1399px) {
+  .text .say {
+    max-width: 380px;
+  }
+  .tents {
+    left: 41.5%;
+    width: 57%;
+  }
+}
+@media (min-width: 900px) and (max-width: 1239px) {
+  .text {
+    max-width: 34vw;
+  }
+  .text .say {
+    max-width: 31vw;
+  }
+  .laptop {
+    left: 44%;
+    width: 50%;
+  }
+  .students {
+    width: min(30%, 310px);
+  }
+}
+@media (max-width: 899px) {
+  .fair {
+    min-height: 0;
+    padding-top: 104px;
+  }
+  .text {
+    max-width: none;
+  }
+  .stage {
+    position: relative;
+    inset: auto;
+    height: calc(93vw + 62px);
+    margin-top: 26px;
+    overflow: clip;
+  }
+  .tents {
+    top: 0;
+    left: 0;
+    width: 100%;
+  }
+  .laptop {
+    bottom: 22px;
+    left: 9%;
+    width: 82%;
+  }
+  .students {
+    display: none;
+  }
+}
+/* A phone has the app in front of three tents, cut off by the next room. */
+@media (max-width: 599px) {
+  .wide,
+  .laptop {
+    display: none;
+  }
+  .narrow {
+    top: 2vw;
+    display: block;
+  }
+  .stage {
+    height: auto;
+    margin-top: -34px;
+    padding-top: 89vw;
+    overflow: visible;
+  }
+  .phone {
+    --phone-height: 640px;
+    z-index: 2;
+    display: block;
+    margin: 0 auto -290px;
+  }
+}
+@media (max-width: 359px) {
+  .text h1 {
+    font-size: 33px;
+  }
+  .phone {
+    --phone-height: 560px;
+  }
+}
