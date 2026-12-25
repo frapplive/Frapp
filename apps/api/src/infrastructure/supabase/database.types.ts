@@ -129,6 +129,7 @@ import type {
   GifFavorite,
   GoogleCalendarConnection,
   GoogleCalendarOAuthState,
+  ImportantMessageRow,
   InterestFormSubmission,
   InterestFormVerification,
   Invite,
@@ -1924,9 +1925,12 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261222165646`. What `read_chapter_people` answers, plus the channel,
-       * its newest `p_limit` messages, the reactions, files and link images on
-       * them, and the messages its photo background rests on. Null for a caller who is no member of the chapter; only
+       * `20261222165646`, the strip's rows since `20261225030919` (#8804). What
+       * `read_chapter_people` answers, plus the channel, its newest `p_limit`
+       * messages, the reactions, files and link images on them, the messages
+       * its photo background rests on, and the newest `p_important_limit`
+       * flagged Important since `p_important_since` with which of them the
+       * caller has seen. Null for a caller who is no member of the chapter; only
        * `user_id` and a null `channel` for a channel that isn't the chapter's.
        * Rows only: the service decides who may see the channel.
        */
@@ -1936,6 +1940,8 @@ export interface Database {
           p_chapter_id: string;
           p_channel_id: string;
           p_limit: number;
+          p_important_since: string;
+          p_important_limit: number;
         };
         Returns:
           | ({
@@ -1943,6 +1949,8 @@ export interface Database {
               channel: ChatChannel;
               messages: ChatMessage[];
               background_lines: ChatMessage[];
+              important: ImportantMessageRow[];
+              important_seen: { message_id: string }[];
               blocked_user_ids: string[];
               actions: ChatMessageAction[];
               attachments: (ChatMessageAttachment & {
@@ -2500,6 +2508,29 @@ export interface Database {
           p_limit: number;
         };
         Returns: ChatMessage[];
+      };
+      /**
+       * `20261225015515` (#9019). Event search: a word of the name starts with
+       * each word typed, or the full-text query matches the name or
+       * description. Name matches first, then soonest ahead. One chapter only;
+       * at most 50 rows, the caller decides which of them may be seen.
+       */
+      search_events: {
+        Args: {
+          p_chapter_id: string;
+          p_query: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Event[];
+      };
+      /**
+       * `20261225015515` (#9019). Member search by display name, matched as
+       * `search_events` matches a name. One chapter only; at most 50 rows.
+       */
+      search_members: {
+        Args: { p_chapter_id: string; p_query: string; p_limit?: number };
+        Returns: Member[];
       };
       /**
        * `20261124182353` (#5929). Schools by name, short name or alias for

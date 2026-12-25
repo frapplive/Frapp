@@ -228,7 +228,7 @@ describe("a council's Recruitment on the phone", () => {
   });
 
   it("sets its name on a line of its own, after the buttons (#8866)", async () => {
-    h.list = { ...LIST, season: null, seasons: [], candidates: [] };
+    h.list = { ...LIST, season: null, seasons: [] };
     const said = await draw(<CouncilRecruitmentScreen />);
     expect(said).toContain("New season");
     expect(said.indexOf(WORDS.title)).toBeGreaterThan(

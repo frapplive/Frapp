@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_OPEN_HEADER, CHANNEL_OPEN_REREAD } from "@repo/api-sdk";
 import {
   IMPORTANT_SEEN_BATCH_MS,
   IMPORTANT_SEEN_RETRY_PAUSE_MS,
@@ -218,9 +219,39 @@ describe("useImportantMessages", () => {
 
     rerender({ loaded: [{ id: "a" }] });
     expect(GET).toHaveBeenCalledTimes(1);
+    expect(GET.mock.calls[0]![1]).not.toHaveProperty("headers");
 
+    // Past the open's held answer, which may be from before the flag.
     rerender({ loaded: [{ id: "a", flag: "important", flagged_at: "t" }] });
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+    expect(GET.mock.calls[1]![1]).toMatchObject({
+      headers: { [CHANNEL_OPEN_HEADER]: CHANNEL_OPEN_REREAD },
+    });
+  });
+
+  it("reads another channel's strip from its open after a flag changed in the last one (#8804)", async () => {
+    const { GET, wrapper } = setup(answer([]));
+    const { rerender } = renderHook(
+      ({ id, loaded }: { id: string; loaded: Flagged[] }) =>
+        useImportantMessages(id, loaded),
+      {
+        wrapper,
+        initialProps: { id: "chan-1", loaded: [{ id: "a" }] as Flagged[] },
+      },
+    );
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(1));
+    rerender({
+      id: "chan-1",
+      loaded: [{ id: "a", flag: "important", flagged_at: "t" }],
+    });
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+
+    rerender({ id: "chan-2", loaded: [{ id: "b" }] });
+    await waitFor(() => expect(GET).toHaveBeenCalledTimes(3));
+    expect(GET.mock.calls[2]![1]).toMatchObject({
+      params: { path: { id: "chan-2" } },
+    });
+    expect(GET.mock.calls[2]![1]).not.toHaveProperty("headers");
   });
 
   it("doesn't re-read when a channel's first messages arrive with a flag on one (#8804)", async () => {

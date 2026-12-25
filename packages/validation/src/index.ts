@@ -122,6 +122,8 @@ export * from "./edit-distance";
 // The new look as an email carries it (Cutover 4.8, #6566).
 export * from "./email-look";
 export * from "./email-reach";
+// What each empty place shows (#9088): its picture, line and button.
+export * from "./empty-places";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -441,6 +443,7 @@ export * from "./thumbhash";
 // ── Time zones (issue #687) ──────────────────────────────────────────────────
 export * from "./time-zone";
 export * from "./type-menu";
+export * from "./typed-code";
 // ── Upload MIME / extension allowlists + size caps (25 MB; backwork 100 MB) ──
 export {
   acceptAttribute,

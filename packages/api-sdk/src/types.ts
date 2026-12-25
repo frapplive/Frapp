@@ -1299,7 +1299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background */
+        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles, background and unseen Important messages */
         get: operations["ChatController_openChannel_v1"];
         put?: never;
         post?: never;
@@ -12020,6 +12020,29 @@ export interface components {
             /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
             holiday_season: boolean;
         };
+        ImportantMessageRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            flagged_at: string;
+            /**
+             * Format: uuid
+             * @description The sender, or null for an imported Discord row.
+             */
+            sender_id: string | null;
+            /** @description An imported row's Discord name; null for a member's message. */
+            author_name: string | null;
+            /** @description The message's first words on one line, at most 140 characters, for the strip's preview. */
+            excerpt: string;
+        };
+        ImportantMessagesDto: {
+            /** @description Unseen Important messages flagged in the last 14 days, oldest first, at most 50. */
+            messages: components["schemas"]["ImportantMessageRefDto"][];
+            /** @description How many unseen Important messages there are, among at most 1000 flagged in the window. */
+            total: number;
+        };
         ChannelOpenDto: {
             /** @description As `GET /v1/channels/{id}`: the channel, with `can_post`. */
             channel: Record<string, never>;
@@ -12041,6 +12064,8 @@ export interface components {
             mention_roles: components["schemas"]["MentionRoleDto"][];
             /** @description As `GET /v1/chat-backgrounds/channels/{id}`. */
             background: components["schemas"]["ChatBackgroundResponseDto"];
+            /** @description As `GET /v1/channels/{id}/important`. */
+            important: components["schemas"]["ImportantMessagesDto"];
         };
         MessageAttachmentDto: {
             storage_path: string;
@@ -12657,29 +12682,6 @@ export interface components {
         ReorderCategoriesDto: {
             /** @description The chapter’s categories, top to bottom. A category not listed keeps its relative order after them. */
             category_ids: string[];
-        };
-        ImportantMessageRefDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            flagged_at: string;
-            /**
-             * Format: uuid
-             * @description The sender, or null for an imported Discord row.
-             */
-            sender_id: string | null;
-            /** @description An imported row's Discord name; null for a member's message. */
-            author_name: string | null;
-            /** @description The message's first words on one line, at most 140 characters, for the strip's preview. */
-            excerpt: string;
-        };
-        ImportantMessagesDto: {
-            /** @description Unseen Important messages flagged in the last 14 days, oldest first, at most 50. */
-            messages: components["schemas"]["ImportantMessageRefDto"][];
-            /** @description How many unseen Important messages there are, among at most 1000 flagged in the window. */
-            total: number;
         };
         MarkImportantSeenDto: {
             /** @description Messages the caller jumped to or scrolled onto their screen. Ids the strip does not count are ignored. */

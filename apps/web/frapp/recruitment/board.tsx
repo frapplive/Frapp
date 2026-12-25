@@ -52,7 +52,7 @@ export type BoardProps = {
   onMarkJoined: (candidate: RushPipelineCandidate) => void;
   /** Beside the first Bid ready column's name: the vote on bids' link. */
   bidReadyAction?: ReactNode;
-  /** Drawn in New when the chapter has nobody yet (R15Empty). */
+  /** Drawn under the stages when the chapter has nobody yet. */
   empty?: ReactNode;
 };
 
@@ -136,12 +136,15 @@ export function Board({
     );
   };
 
-  return (
+  const board = (
     <div
       ref={box}
-      className="fr:flex fr:min-h-0 fr:flex-1 fr:gap-2.5 fr:overflow-x-auto fr:pb-2"
+      className={cn(
+        "fr:flex fr:gap-2.5 fr:overflow-x-auto fr:pb-2",
+        empty ? "fr:shrink-0" : "fr:min-h-0 fr:flex-1",
+      )}
     >
-      {columns.map((column, index) => {
+      {columns.map((column) => {
         const cards = byColumn.get(column.id) ?? [];
         const labelId = `recruitment-column-${column.id}`;
         return (
@@ -188,7 +191,6 @@ export function Board({
               </h2>
               {column.id === bidReadyId ? bidReadyAction : null}
             </div>
-            {index === 0 && empty ? empty : null}
             <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0">
               {cards.map((candidate) => {
                 const entries: MenuEntry[] = [
@@ -307,6 +309,14 @@ export function Board({
         );
       })}
     </div>
+  );
+  return empty ? (
+    <>
+      {board}
+      {empty}
+    </>
+  ) : (
+    board
   );
 }
 

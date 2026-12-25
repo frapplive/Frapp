@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 /**
@@ -362,7 +363,7 @@ describe("a form's responses", () => {
   it("says no one has answered, with nothing to export", async () => {
     data.responses = { responses: [], not_responded: [] };
     await draw("responses");
-    expect(text()).toContain(FORM_RESPONSES_WORDS.noneYet);
+    expect(text()).toContain(EMPTY_PLACES.responses.line);
     expect(controls("button", FORM_RESPONSES_WORDS.export)).toEqual([]);
   });
 });

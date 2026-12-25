@@ -9,6 +9,7 @@ The old text is in Git history at `d12b766`.
 - A message is kept in the outbox before the network is touched, and stays there until the server has it or the member discards it.
 - A failed message stays on screen with Retry and Discard. If its module is turned off, it offers only Discard, because Retry fails the same way until an officer turns the module back on.
 - A retry sends the same `client_message_id`, so a message whose answer was lost isn't posted twice.
+- On a reconnect the outbox is sent oldest first in each channel, and no channel waits for another. However many places ask for it to be sent, a message isn't posted again while its send is going. A send that hasn't ended after 30 seconds counts as lost, and the messages behind it go before it is tried again.
 - A slash command that writes a record bypasses the outbox. Never send it through the outbox's timeout and retry, because its unknown answers have rules of their own ([slash commands](../../behavior/chat/integrations.md#slash-command-dispatch)).
 - A row whose write is unconfirmed or recorded is never drawn as delivered or as failed, and never offers Discard, because it can be the only trace of a saved write. Only an unconfirmed `/points` offers Retry, and it resends the original request.
 

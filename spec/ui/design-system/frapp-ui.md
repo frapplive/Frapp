@@ -487,7 +487,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 An emailed code typed one box a digit (`apps/web/frapp/ui/code-boxes.tsx`, `apps/mobile/frapp/ui/code-boxes.tsx`): the interest form's email check (R15Recruit) and every email code a sign-in asks for (`N-PhoneStates` 1, [#6564](https://github.com/frapplive/Frapp/issues/6564)).
 
-- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box; six digits go at once.
+- The code fills from the phone's suggestion: `one-time-code` on web and iOS (`textContentType="oneTimeCode"`), `sms-otp` on Android. A paste anywhere fills from the first box, over any digits already there; six digits go at once (`typedCode`, `@repo/validation`). The field over the boxes is faint (`opacity.unseen`), never fully see-through: iOS lets nobody press or paste into a field it can't see ([#9084](https://github.com/frapplive/Frapp/issues/9084)).
 - Over the house (`OnHouseProvider`) its boxes, like every field there, are darker, so what is typed reads over the drawing.
 
 ### BulletBox
@@ -536,11 +536,25 @@ A form dialog passes `changed`; a dialog that keeps its draft passes none and sh
 
 ## States
 
+### EmptyPlace
+
+A page, a list or a section with nothing in it yet: a picture of its own, one line, and the button that adds the first one (Paul, 2026-12-24, #9088).
+
+- Its picture is a small night scene with the missing thing outlined in gold. The outline holds a + for someone who can add it, and pressing the picture does what the button does.
+- Someone who can't add gets the picture and the line, with no button and no +.
+- Pictures, lines and buttons are one table for both apps, `EMPTY_PLACES` ([`empty-places.ts`](../../../packages/validation/src/empty-places.ts)); the drawings are `EMPTY_ART` in `@repo/theme/empty-art`. A new place is a new entry, never a one-off in a screen. How its line reads: [`writing.md` § Empty state pattern](writing.md#4-empty-state-pattern).
+- An entry marked `row` is one row of a settings list or a section, inside a `Group`. Every other entry fills its page.
+- The header's white button steps aside while the page shows its own, and comes back with the first item. On web it leaves its room behind, so the views beside it don't slide as the page loads, except in a tight header, where the title takes it. A phone header's round + stays.
+- A search or a filter on a page that matched nothing is `NothingFound`: the flashlight, what was typed, and the way back.
+- The missing piece drops in the first time a picture is seen, then holds still, and never moves with reduced motion.
+
 ### EmptyLine
 
-One muted line where the rows would be, with at most one link after it.
-A search or a filter that matched nothing, and a list with nothing yet, are both this line and never a card.
-Changed in #8480 by stitch, 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day opened in Month's side pane (`DayPane`), which draws its desk-calendar picture (`DayArt`) above the line and New task / New event buttons for whoever may make one.
+One muted line where the rows would be, with at most one link after it, for what a picture would make light of or crowd:
+
+- something gone, off, offline, or not this person's to open;
+- a picker, a menu or a dialog with nothing to pick;
+- one quiet section of a page that has other things on it.
 
 ### ErrorCard
 

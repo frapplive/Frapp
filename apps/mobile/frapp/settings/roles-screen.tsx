@@ -44,6 +44,7 @@ import { size, space } from "../theme";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
@@ -357,7 +358,9 @@ function GroupsScreen() {
           onRetry={() => void groups.refetch()}
         />
       ) : lists.length === 0 ? (
-        <EmptyLine line={ROLES_PAGE_WORDS.groupsEmpty} />
+        <Group>
+          <EmptyPlace place="groups" />
+        </Group>
       ) : (
         <View style={rolesStyles.groups}>
           {lists.map((list) => (

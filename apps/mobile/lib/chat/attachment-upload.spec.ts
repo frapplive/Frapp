@@ -1004,6 +1004,7 @@ describe("a pick that threw is recorded, by the platform's own code (#9010)", ()
   const record = [
     "upload-failed",
     { kind: "error", status: "none", code: "ERR_FAILED_TO_WRITE_FILE" },
+    threw,
   ];
   let warned: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
@@ -1558,15 +1559,12 @@ describe("uploadChatPick (one request per pick, #8530)", () => {
       expect.objectContaining({ status: "refused", retryable: true }),
     ]);
     // One record a photo, though both failed on one request (#8706).
-    const record = {
-      kind: "network",
-      status: "none",
-      code: "TypeError",
-    };
-    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([
-      ["upload-failed", record],
-      ["upload-failed", record],
-    ]);
+    const record = [
+      "upload-failed",
+      { kind: "network", status: "none", code: "TypeError" },
+      expect.any(TypeError),
+    ];
+    expect(vi.mocked(captureUiEvent).mock.calls).toEqual([record, record]);
 
     const retried = await uploads[1]!(undefined, signal);
     expect(retried.status).toBe("attached");

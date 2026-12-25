@@ -18,13 +18,12 @@ import {
   changedRowWhen,
   isResourcesDayOne,
   menuFolderOf,
-  offersDayOne,
   placeAudience,
   placeFromParam,
   renamedFolderName,
   resourceFileMeta,
   resourceFileRowMeta,
-  resourcesDayOne,
+  mayUploadHere,
   resourcesTop,
 } from "./resources-view";
 
@@ -49,12 +48,22 @@ function library() {
       new Date(2026, 11, 7, 12).toISOString(),
       { content_type: "application/vnd.ms-excel" },
     ),
-    driveCopy("House rules", "Chapter files / Chapter-Wide", "2025-04-01T00:00:00Z", {
-      pinned_at: "2026-11-03T00:00:00Z",
-    }),
-    driveCopy("Chapter bylaws", "Chapter files / Chapter-Wide", "2025-04-01T00:00:00Z", {
-      pinned_at: "2026-11-01T00:00:00Z",
-    }),
+    driveCopy(
+      "House rules",
+      "Chapter files / Chapter-Wide",
+      "2025-04-01T00:00:00Z",
+      {
+        pinned_at: "2026-11-03T00:00:00Z",
+      },
+    ),
+    driveCopy(
+      "Chapter bylaws",
+      "Chapter files / Chapter-Wide",
+      "2025-04-01T00:00:00Z",
+      {
+        pinned_at: "2026-11-01T00:00:00Z",
+      },
+    ),
     recordingMinutesRow(),
   ];
   return { folders, documents, index: buildResourceIndex(folders, documents) };
@@ -109,9 +118,9 @@ describe("resourcesTop (R4Docs)", () => {
 
   it("lists the Drive's own folders at the first level, its wrapper skipped", () => {
     const { index } = library();
-    expect(resourcesTop(index, NOW).folders.map((place) => place.label)).toEqual(
-      ["Committees", "Chapter-Wide", "Minutes"],
-    );
+    expect(
+      resourcesTop(index, NOW).folders.map((place) => place.label),
+    ).toEqual(["Committees", "Chapter-Wide", "Minutes"]);
   });
 
   it("says a burst changed this month", () => {
@@ -124,10 +133,10 @@ describe("resourcesTop (R4Docs)", () => {
         { content_type: "image/jpeg" },
       ),
     );
-    const withBurst = buildResourceIndex(
-      library().folders,
-      [...index.documents, ...receipts],
-    );
+    const withBurst = buildResourceIndex(library().folders, [
+      ...index.documents,
+      ...receipts,
+    ]);
     const burst = resourcesTop(withBurst, NOW).changed.find(
       (row) => row.type === "burst",
     );
@@ -160,7 +169,9 @@ describe("placeFromParam", () => {
     const committees = index.byFolderName.get("Chapter files / Committees")!;
     expect(placeFromParam(index, committees.key)).toBe(committees);
     // A link from before the new look names the folder in full.
-    expect(placeFromParam(index, "Chapter files / Committees")).toBe(committees);
+    expect(placeFromParam(index, "Chapter files / Committees")).toBe(
+      committees,
+    );
   });
 
   it("is the top for no folder and for the skipped wrapper", () => {
@@ -201,13 +212,14 @@ describe("day one (R4Empty, R4Phones3)", () => {
     );
   });
 
-  it("offers an officer each way in they may use, and a member nothing", () => {
-    const manager = resourcesDayOne({ userId: "u", manages: true, uploads: false });
-    expect(manager).toEqual({ drive: true, upload: true, folder: true });
-    const uploader = resourcesDayOne({ userId: "u", manages: false, uploads: true });
-    expect(uploader).toEqual({ drive: false, upload: true, folder: false });
-    const member = resourcesDayOne({ userId: "u", manages: false, uploads: false });
-    expect(offersDayOne(member)).toBe(false);
+  it("lets someone add to a folder that takes their files, and not on a Late plan", () => {
+    const at = (my_can_add: boolean) =>
+      ({ folder: folderRow("Rush", { my_can_add }) }) as never;
+    const viewer = { userId: "u", manages: true, uploads: true };
+    expect(mayUploadHere(at(true), viewer)).toBe(true);
+    expect(mayUploadHere(at(false), viewer)).toBe(false);
+    expect(mayUploadHere({ folder: null } as never, viewer)).toBe(false);
+    expect(mayUploadHere(at(true), { ...viewer, readOnly: true })).toBe(false);
   });
 });
 
@@ -231,9 +243,13 @@ describe("rows' words", () => {
       "Sheet · Committees / Stewardship",
     );
     expect(resourceFileMeta("minutes", null)).toBe("Minutes");
-    expect(resourceFileRowMeta("image", new Date(2026, 10, 16, 12).toISOString(), NOW)).toBe(
-      "Image · November 16",
-    );
+    expect(
+      resourceFileRowMeta(
+        "image",
+        new Date(2026, 10, 16, 12).toISOString(),
+        NOW,
+      ),
+    ).toBe("Image · November 16");
   });
 });
 
@@ -264,7 +280,11 @@ describe("fileMenu on the phone (R4Phones2)", () => {
 describe("Find's Documents group (3C4)", () => {
   it("lists matching files with their kind, where and when, opening the folder", () => {
     const { index } = library();
-    const rows = searchResources(index, prepareResourceSearch(index), "stewardship");
+    const rows = searchResources(
+      index,
+      prepareResourceSearch(index),
+      "stewardship",
+    );
     const results = buildFindResults({
       query: "stewardship",
       filter: "All",
@@ -322,7 +342,10 @@ describe("who sees what", () => {
       "Everyone",
     );
     expect(
-      placeAudience(index.byFolderName.get("Chapter files / Committees")!, audience),
+      placeAudience(
+        index.byFolderName.get("Chapter files / Committees")!,
+        audience,
+      ),
     ).toBe("tier:officers only");
   });
 });

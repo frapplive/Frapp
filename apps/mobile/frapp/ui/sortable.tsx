@@ -471,6 +471,7 @@ export function AddLine({
   placeholder,
   maxLength,
   disabled = false,
+  autoFocus = false,
   ruled = true,
   onAdd,
 }: {
@@ -480,6 +481,8 @@ export function AddLine({
   placeholder: string;
   maxLength?: number;
   disabled?: boolean;
+  /** Opened by a press that asked to add one: the caret goes to it. */
+  autoFocus?: boolean;
   /** A line above it, when rows are above it in the group. */
   ruled?: boolean;
   onAdd: (text: string) => boolean;
@@ -491,6 +494,7 @@ export function AddLine({
       <Symbol name="plus" size="small" tint={color.textMuted} />
       <TextInput
         accessibilityLabel={label}
+        autoFocus={autoFocus}
         value={value}
         onChangeText={setValue}
         editable={!disabled}

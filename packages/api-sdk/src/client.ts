@@ -147,6 +147,8 @@ export type ApiCallEnd = {
   status: number | null;
   /** The API's error code, or what the call failed with. */
   code: string | null;
+  /** What the call threw, when no answer came: to know it by, never to keep. */
+  error?: unknown;
 };
 
 /**
@@ -375,16 +377,17 @@ function endingOf(
 ): ApiCallEnd {
   const name = error instanceof Error ? error.name : null;
   if (isRequestTimeout(error)) {
-    return { outcome: "timed_out", status: null, code: "timeout" };
+    return { outcome: "timed_out", status: null, code: "timeout", error };
   }
   if (signal?.aborted || name === "AbortError") {
     return { outcome: "abandoned", status: null, code: null };
   }
-  const cutOff = error instanceof SyntaxError;
+  const cutOff = error instanceof ResponseCutOffError;
   return {
     outcome: "failed",
     status: null,
     code: cutOff ? "response-cut-off" : name,
+    error,
   };
 }
 
@@ -550,15 +553,16 @@ export const createFrappClient = (config: FrappClientConfig) => {
         }
         await passed();
       } catch (error) {
-        const ending = endingOf(error, given?.signal);
+        // openapi-fetch parses only a 2xx body without a guard (an error
+        // body's parse is caught), so this is an answer that arrived cut off.
+        const thrown =
+          error instanceof SyntaxError ? new ResponseCutOffError(error) : error;
+        const ending = endingOf(thrown, given?.signal);
         // A read that failed before it could go (no sign-in to send) failed too;
         // one cancelled before it could go was never a call.
         if (ending.outcome !== "abandoned") started(headers);
         ended?.(ending);
-        // openapi-fetch parses only a 2xx body without a guard (an error
-        // body's parse is caught), so this is an answer that arrived cut off.
-        if (error instanceof SyntaxError) throw new ResponseCutOffError(error);
-        throw error;
+        throw thrown;
       }
       const { response } = result;
       if (response.ok) {

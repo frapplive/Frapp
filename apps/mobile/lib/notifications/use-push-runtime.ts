@@ -519,9 +519,9 @@ export function usePushRuntime(): void {
         // Refused (they left that chapter) or not answered twice: the row
         // can't be read from here and its target won't open, so nothing is
         // marked and the member lands on their notification list.
-        press?.ended("unreachable");
         setPendingTap(null);
         if (decision) {
+          press?.ended("unreachable");
           const notice =
             flight.outcome === "refused"
               ? EXCUSE_LEFT_CHAPTER_NOTICE
@@ -529,7 +529,9 @@ export function usePushRuntime(): void {
           appAlert(notice.title, notice.body);
         }
         // Already on it, they stay: a push would stack the list on itself.
-        if (pathnameRef.current !== SHELL_PATHS.notifications) {
+        if (pathnameRef.current === SHELL_PATHS.notifications) press?.stayed();
+        else {
+          press?.went();
           router.push(asRoute(SHELL_PATHS.notifications));
         }
         return;

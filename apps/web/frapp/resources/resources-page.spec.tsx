@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import {
   ACCESS_WORDS,
   DRIVE_STATE_MARK,
@@ -77,6 +78,7 @@ const state = vi.hoisted(() => ({
   /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
+  minutesReads: "read" as "waiting" | "failed" | "read",
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
   /** The chapter's document types (#7900), and what Upload filed. */
@@ -342,6 +344,7 @@ afterEach(cleanup);
 beforeEach(() => {
   state.meetings = [];
   state.toWrite = [];
+  state.minutesReads = "read";
   state.startMinutes.mockReset();
 });
 
@@ -592,20 +595,13 @@ describe("Documents and Backwork (3C12)", () => {
 });
 
 describe("day one (R4Empty, R4Phones3)", () => {
-  it("offers an officer the three ways in, and where minutes go", () => {
+  it("offers an officer Upload and Google Drive", () => {
     state.data = resources({ folders: [], documents: [] });
     render(<ResourcesPage />);
-    expect(
-      screen.getByRole("heading", { name: "No documents yet" }),
-    ).toBeInTheDocument();
-    for (const name of ["Connect", "Upload", "New folder"]) {
-      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+    expect(screen.getByText(EMPTY_PLACES.documents.line)).toBeInTheDocument();
+    for (const name of ["Connect Google Drive", "Upload"]) {
+      expect(screen.getAllByRole("button", { name })).toHaveLength(1);
     }
-    expect(
-      screen.getByText(
-        "Minutes written in Frapp are filed here, in a Minutes folder.",
-      ),
-    ).toBeInTheDocument();
   });
 
   it("offers a member nothing", () => {
@@ -616,10 +612,10 @@ describe("day one (R4Empty, R4Phones3)", () => {
       uploads: false,
     });
     render(<ResourcesPage />);
+    expect(screen.getByText(EMPTY_PLACES.documents.line)).toBeInTheDocument();
     expect(
-      screen.getByText("Officers put the chapter's files here."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+      screen.queryByRole("button", { name: "Connect Google Drive" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
   });
 });
@@ -1551,7 +1547,9 @@ describe("Google Drive (3C11)", () => {
   it("connects by the folder's link on day one, and offers no Connect without Drive", async () => {
     state.data = resources({ folders: [], documents: [] });
     const view = render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Connect Google Drive" }),
+    );
     const dialog = screen.getByRole("dialog", { name: "Connect Google Drive" });
     expect(dialog).toHaveTextContent("files@frapp.test");
     await userEvent.type(
@@ -1573,7 +1571,9 @@ describe("Google Drive (3C11)", () => {
       connection: null,
     };
     render(<ResourcesPage />);
-    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Connect Google Drive" }),
+    ).toBeNull();
   });
 });
 
@@ -1932,11 +1932,34 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.meetings = [];
     state.toWrite = [];
     render(<ResourcesPage />);
-    expect(
-      screen.getByText(
-        "No minutes yet. Minutes are filed here once they're posted.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.minutes.line)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
+  });
+
+  it("never calls it empty before drafts are read, and says when they couldn't be (#9088)", () => {
+    state.data = resources({
+      folders: [folderRow("Minutes", { minutes_series_key: "root" })],
+      documents: [],
+    });
+    state.meetings = [];
+    state.toWrite = [];
+    state.minutesReads = "waiting";
+    const { rerender } = render(<ResourcesPage />);
+    expect(screen.queryByText(EMPTY_PLACES.minutes.line)).toBeNull();
+    state.minutesReads = "failed";
+    rerender(<ResourcesPage />);
+    expect(screen.queryByText(EMPTY_PLACES.minutes.line)).toBeNull();
+    expect(screen.getByText("Minutes didn't load")).toBeInTheDocument();
+  });
+
+  it("keeps Upload beside New minutes in an empty folder (#9088)", () => {
+    state.data = resources({
+      folders: [folderRow("Minutes", { minutes_series_key: "root" })],
+      documents: [],
+    });
+    state.meetings = [];
+    state.toWrite = [];
+    render(<ResourcesPage />);
+    expect(screen.getAllByRole("button", { name: "Upload" })).toHaveLength(1);
   });
 });

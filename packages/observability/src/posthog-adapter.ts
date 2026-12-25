@@ -383,14 +383,16 @@ function capturePicked(
 /**
  * One interface event: a sheet, a toast, a copy. The recorder hears it before
  * PostHog has a say, because it has its own rule for an opted-out chapter and
- * goes on working where PostHog was never set up.
+ * goes on working where PostHog was never set up. Only the recorder is handed
+ * the `error` a file failed with, to know it by and never to keep.
  */
 export function captureUiEvent(
   event: UiEventName,
   properties: UiEventProperties = {},
+  error?: object,
 ): void {
   const picked = pickUiEventProperties(event, properties);
-  getRecorder()?.uiEvent(event, picked);
+  getRecorder()?.uiEvent(event, picked, error);
   capturePicked(event, picked);
 }
 
@@ -420,11 +422,12 @@ export function recordCall(
   outcome: Outcome;
   status: number | null;
   code: string | null;
+  error?: unknown;
 }) => void {
   const end = getRecorder()?.call(call);
-  return ({ outcome, status, code }) => {
+  return ({ outcome, status, code, error }) => {
     const refusal = status !== null && status >= 400 ? `${status}` : undefined;
-    end?.({ outcome, code: code ?? refusal });
+    end?.({ outcome, code: code ?? refusal, error });
     if (outcome === "ok" || outcome === "abandoned") return;
     // The reads of a batch that failed go out by themselves, and each says so
     // then. The recorder's own post never records that it failed.

@@ -19,11 +19,11 @@ import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { size } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { type MenuEntry, MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import {
-  EmptyLine,
   ErrorCard,
   Skeleton,
   SkeletonHeading,
@@ -42,7 +42,14 @@ import { copyText } from "../ui/copy";
  * symbols, the word on a press. What a row's menu (a long press, or its
  * "...") does is web's too (`@repo/hooks/invited-list`).
  */
-export function InvitedList({ dir }: { dir: Directory }) {
+export function InvitedList({
+  dir,
+  onInvite,
+}: {
+  dir: Directory;
+  /** Opens the invite, for someone who may invite. */
+  onInvite?: () => void;
+}) {
   const { invited } = dir;
   const asks = useJoinRequests(tellAs("invited-list: asked to join"));
   const list = useInvitedList({
@@ -83,7 +90,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
     !asks.failed &&
     asks.rows.length + invited.waiting.length + invited.recent.length === 0
   ) {
-    return <EmptyLine line={WORDS.noInvites} />;
+    return <EmptyPlace place="invites" onAdd={onInvite} />;
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>

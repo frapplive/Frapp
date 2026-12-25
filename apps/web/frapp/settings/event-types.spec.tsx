@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -247,7 +248,7 @@ describe("Settings › Chapter › Calendar › Event types", () => {
   it("says an empty list", () => {
     state.types = [];
     render(<EventTypesView />);
-    expect(screen.getByText("No event types yet.")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.types.line)).toBeInTheDocument();
   });
 
   it("says a failed read with a retry", () => {

@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type { IChatImportantSeenRepository } from '#domain/repositories/chat-important.repository.interface';
+import { readCoveredRows } from '../request-reads';
+import { sharedReadKeys } from '../shared-read-keys';
 import { SupabaseQueryError } from '../supabase-query-error';
 
 /**
@@ -19,20 +21,29 @@ export class SupabaseChatImportantSeenRepository implements IChatImportantSeenRe
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
+  /** Answered from a channel's early read when it holds them (`readCoveredRows`). */
   async findSeenMessageIds(
     chapterId: string,
     userId: string,
     messageIds: readonly string[],
   ): Promise<Set<string>> {
     if (messageIds.length === 0) return new Set();
-    const { data, error } = await this.supabase
-      .from('chat_message_important_seen')
-      .select('message_id')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId)
-      .in('message_id', [...messageIds]);
-    if (error) throw new SupabaseQueryError(error);
-    return new Set((data ?? []).map((row) => row.message_id));
+    const rows = await readCoveredRows<{ message_id: string }>(
+      sharedReadKeys.importantSeen(chapterId, userId),
+      'message_id',
+      messageIds,
+      async () => {
+        const { data, error } = await this.supabase
+          .from('chat_message_important_seen')
+          .select('message_id')
+          .eq('chapter_id', chapterId)
+          .eq('user_id', userId)
+          .in('message_id', [...messageIds]);
+        if (error) throw new SupabaseQueryError(error);
+        return data ?? [];
+      },
+    );
+    return new Set(rows.map((row) => row.message_id));
   }
 
   /**

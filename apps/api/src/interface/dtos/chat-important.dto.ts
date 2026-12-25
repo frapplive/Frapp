@@ -5,8 +5,8 @@ import {
   IMPORTANT_LIST_LIMIT,
   IMPORTANT_READ_CEILING,
   IMPORTANT_SEEN_BATCH_MAX,
-  IMPORTANT_WINDOW_DAYS,
 } from '../../application/services/chat-important.service';
+import { IMPORTANT_WINDOW_DAYS } from '#domain/constants/chat';
 
 /** One unseen Important message, as the strip needs it (#4186). */
 export class ImportantMessageRefDto {

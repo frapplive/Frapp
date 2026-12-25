@@ -232,6 +232,11 @@
   --spacing-photo-alone: 320px;
   --spacing-viewer-side: 120px;
   --spacing-qr-code: 264px;
+  --spacing-empty-art: 300px;
+  --spacing-empty-art-phone: 264px;
+  --spacing-empty-art-row: 104px;
+  --spacing-empty-art-row-phone: 84px;
+  --spacing-empty-line: 80px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
   --spacing-day-column: 176px;
@@ -381,6 +386,7 @@
 
   /* Opacity */
   --opacity-hidden: 0;
+  --opacity-unseen: 0.02;
   --opacity-shown: 1;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;

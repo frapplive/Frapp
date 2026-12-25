@@ -14,10 +14,11 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ConfirmDialog } from "../tasks/task-dialogs";
 import { Button } from "../ui/button";
 import { EventDot } from "../ui/chip";
+import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 
@@ -92,21 +93,18 @@ export function StudyList({ page }: { page: MyStudyPage }) {
         </section>
       ) : null}
 
-      <section>
-        <SectionHeader
-          title={WORDS.semester}
-          count={rows.length > 0 ? rows.length : undefined}
-        />
-        {rows.length === 0 ? (
-          <EmptyLine>{WORDS.none}</EmptyLine>
-        ) : (
+      {rows.length === 0 ? (
+        <EmptyPlace place="study" />
+      ) : (
+        <section>
+          <SectionHeader title={WORDS.semester} count={rows.length} />
           <Group aria-label={WORDS.semester}>
             {rows.map((row) => (
               <SessionRow key={row.id} row={row} onTakeOff={off.ask} />
             ))}
           </Group>
-        )}
-      </section>
+        </section>
+      )}
       <TakeOffStudyDialog off={off} />
     </div>
   );

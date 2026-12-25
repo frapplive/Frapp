@@ -11,11 +11,10 @@ import { S } from "./symbol";
 
 /**
  * The empty line: one muted line where the rows would be, and at most one
- * quiet action after it. A search that matched nothing, a quiet week, a list
- * with nothing in it yet. Never a card, never a picture, never a paragraph.
- * Inside a Group it reads as the group's only row. Changed in #8480 by stitch,
- * 2026-12-20 (Paul's ask of 2026-12-20): the one exception is an empty day in
- * Month's side pane (`DayPane`), which draws `DayArt` above the line.
+ * quiet action after it. For what is gone, off, offline or not this person's,
+ * a picker with nothing to pick, and one quiet section among others. A page or
+ * a list with nothing in it yet is an `EmptyPlace`. Never a card, never a
+ * paragraph. Inside a Group it reads as the group's only row.
  *
  * `waiting`: whether there is nothing isn't known yet, so a bar stands in the
  * line's own height instead of the words.

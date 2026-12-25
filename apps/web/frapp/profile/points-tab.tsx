@@ -5,9 +5,10 @@ import {
   PROFILE_RECORDS_WORDS as WORDS,
   pointsRecord,
 } from "@repo/hooks/profile-records";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
@@ -65,17 +66,14 @@ export function PointsTab() {
           ) : null}
         </p>
       </div>
-      <section
-        aria-label={WORDS.history}
-        className="fr:flex fr:flex-col fr:gap-1"
-      >
-        <SectionHeader
-          title={WORDS.history}
-          count={record.lines.length > 0 ? record.lines.length : undefined}
-        />
-        {record.lines.length === 0 ? (
-          <EmptyLine>{WORDS.noPoints(words)}</EmptyLine>
-        ) : (
+      {record.lines.length === 0 ? (
+        <EmptyPlace place="points" />
+      ) : (
+        <section
+          aria-label={WORDS.history}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          <SectionHeader title={WORDS.history} count={record.lines.length} />
           <Group aria-label={WORDS.history}>
             {record.lines.map((line) => (
               <Row
@@ -93,8 +91,8 @@ export function PointsTab() {
               />
             ))}
           </Group>
-        )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

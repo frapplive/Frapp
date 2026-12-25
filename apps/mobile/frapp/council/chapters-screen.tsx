@@ -44,6 +44,7 @@ import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { PickerList } from "../ui/picker";
@@ -226,14 +227,9 @@ export function ChaptersScreen() {
           </View>
         ) : null}
 
-        <View>
-          <SectionHeader
-            title={COPY.members}
-            count={sets.members.length > 0 ? sets.members.length : undefined}
-          />
-          {sets.members.length === 0 ? (
-            <EmptyLine line={COPY.empty} />
-          ) : (
+        {sets.members.length > 0 ? (
+          <View>
+            <SectionHeader title={COPY.members} count={sets.members.length} />
             <Group>
               {sets.members.map((row) => {
                 const entries = memberEntries(row);
@@ -256,8 +252,13 @@ export function ChaptersScreen() {
                 );
               })}
             </Group>
-          )}
-        </View>
+          </View>
+        ) : sets.requests.length === 0 ? (
+          <EmptyPlace
+            place="chapters"
+            onAdd={view.invite ? () => setInviting(true) : undefined}
+          />
+        ) : null}
 
         {view.invited && (invited.length > 0 || invitesFailed) ? (
           <View>

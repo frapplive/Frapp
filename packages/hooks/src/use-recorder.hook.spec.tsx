@@ -2,12 +2,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { createFrappClient } from "@repo/api-sdk";
 import {
   createRecorder,
+  recordCall,
   setRecorder,
 } from "@repo/observability/identified-posthog";
 import { useErrorCardRecord } from "./error-card-record";
-import { recordUpload } from "./upload-record";
+import { chatPickLinks } from "./pick-upload-links";
+import { recordUpload, recordUploadFailure } from "./upload-record";
 import { FrappClientProvider, type FrappClient } from "./use-frapp-client";
 import { useRecorder } from "./use-recorder";
 import { useDeleteAccount } from "./use-user";
@@ -57,10 +60,16 @@ function recorded() {
   return { recorder, session, wrapper, sent, POST, kept };
 }
 type SentRows = {
-  body: { account: string; rows: { outcome?: string; name: string }[] };
+  body: {
+    account: string;
+    rows: { outcome?: string; name: string; facts?: object }[];
+  };
 };
 
-afterEach(() => setRecorder(null));
+afterEach(() => {
+  setRecorder(null);
+  vi.unstubAllGlobals();
+});
 
 it("sends what was recorded as the signed-in member, in their chapter", async () => {
   const { recorder, wrapper, sent, POST } = recorded();
@@ -172,5 +181,53 @@ it("says how an upload ended, and that one was going as the app was left", async
     ["upload", "ok"],
     ["upload", "waiting"],
     ["upload", "abandoned"],
+  ]);
+});
+
+it("says of each photo of a pick that there was no connection, when it was the ask for their links that failed", async () => {
+  const { recorder, wrapper, sent } = recorded();
+  renderHook(() => useRecorder(false), { wrapper });
+  const noConnection = new TypeError("Failed to fetch");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw noConnection;
+    }),
+  );
+  const { POST } = createFrappClient({
+    baseUrl: "http://api.test",
+    onCall: recordCall,
+  });
+  const links = chatPickLinks(2, "chat-1", false, async ({ id, body }) => {
+    const params = { path: { id } };
+    const { data, error } = await POST("/v1/channels/{id}/upload-urls", {
+      params,
+      body,
+    });
+    if (error) throw error;
+    return data as never;
+  });
+  recorder.online(false);
+  const photo = {
+    filename: "a.jpg",
+    content_type: "image/jpeg",
+    size_bytes: 1,
+  };
+  await Promise.all(
+    [0, 1].map((index) =>
+      links.mint(index, photo as never).catch(recordUploadFailure),
+    ),
+  );
+  recorder.online(true);
+  // Left in that very moment, the page was closing and nothing failed.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const { rows } = await sent();
+  expect(
+    rows
+      .filter(({ name }) => name === "upload-failed")
+      .map(({ facts }) => facts),
+  ).toEqual([
+    { kind: "network", status: "none", offline: true },
+    { kind: "network", status: "none", offline: true },
   ]);
 });

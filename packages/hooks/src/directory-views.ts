@@ -115,18 +115,6 @@ export function directorySearchWords(
   }
 }
 
-/** An empty list's line. New members come and go, so theirs is "right now". */
-export function directoryEmptyWords(dir: Pick<Directory, "list">): string {
-  switch (dir.list) {
-    case "alumni":
-      return WORDS.noAlumni;
-    case "new":
-      return WORDS.emptyNow;
-    default:
-      return WORDS.emptyYet;
-  }
-}
-
 /**
  * How a row of a list marks itself: in a ranking, whether it draws its
  * place (a tie draws it once, so the row above's place is passed in), its
@@ -202,14 +190,4 @@ export function directoryRowFacts(row: DirectoryRow): string | null {
   const parts = [className, year === null ? null : WORDS.graduatesIn(year)];
   const shown = parts.filter((part): part is string => !!part);
   return shown.length > 0 ? shown.join(" · ") : null;
-}
-
-/** What a search that found nobody looked through. */
-export function directoryLookedThrough(
-  dir: Pick<Directory, "council" | "counts">,
-): string {
-  return WORDS.lookedThrough(
-    dir.counts.all,
-    dir.council ? null : dir.counts.alumni,
-  );
 }

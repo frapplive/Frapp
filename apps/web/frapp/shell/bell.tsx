@@ -31,14 +31,16 @@ import {
 import { getRecorder } from "@repo/observability/identified-posthog";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { FrappFace } from "../suggestions/parts";
+import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import { countLabel, UnreadDot } from "./count";
 import { moveScreenFor } from "./move-screen";
@@ -525,26 +527,17 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               </Skeleton>
             )
           ) : list.nothingYet ? (
-            <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8 fr:text-center">
-              <p className="fr:m-0 fr:text-body fr:font-semibold">
-                {NOTIFICATIONS_WORDS.nothingYet}
-              </p>
-              <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-                {NOTIFICATIONS_WORDS.nothingYetLine}
-              </p>
-            </div>
+            <EmptyPlace place="notifications" />
           ) : list.nothingShown ? (
-            <div className="fr:grid fr:justify-items-center fr:gap-1 fr:px-4 fr:py-8">
-              <EmptyLine
-                action={
-                  <LinkButton size="meta" onClick={() => setFilter("all")}>
-                    {NOTIFICATIONS_WORDS.showAll}
-                  </LinkButton>
-                }
-              >
-                {NOTIFICATIONS_WORDS.nothingUnread}
-              </EmptyLine>
-            </div>
+            <EmptyPlace
+              place="notifications"
+              line={NOTIFICATIONS_WORDS.nothingUnread}
+              also={
+                <Button size="small" onClick={() => setFilter("all")}>
+                  {NOTIFICATIONS_WORDS.showAll}
+                </Button>
+              }
+            />
           ) : (
             <>
               {group(NOTIFICATIONS_WORDS.today, list.today)}

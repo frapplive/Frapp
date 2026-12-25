@@ -287,9 +287,6 @@ export const NOTIFICATIONS_WORDS = {
   /** Unread, with nothing unread: the way back to everything. */
   nothingUnread: "Nothing unread",
   showAll: "Show all",
-  /** Someone new, with nothing at all yet: what will land here. */
-  nothingYet: "Nothing yet",
-  nothingYetLine: "Mentions, approvals and reminders show up here",
   failed: "Your notifications didn't load",
   loading: "Loading your notifications",
   markAllReadFailed: "Couldn't mark all read.",
@@ -328,11 +325,6 @@ export function searchPlaceholder(
 ): string {
   const name = chapterName?.trim();
   return name ? `Search ${name}` : "Search";
-}
-
-/** 'Nothing for "banquet"'. */
-export function nothingForLine(query: string): string {
-  return `Nothing for "${query.trim()}"`;
 }
 
 /** What a miss says it looked through: "Looked in messages, people and events". */

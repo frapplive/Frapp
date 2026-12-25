@@ -59,6 +59,12 @@ afterEach(() => {
   dropAllKeptDrafts();
 });
 
+// A phone always has frames; Vitest's Node environment has none. The timer is
+// looked up at the call, so a spec's fake timers run these too.
+globalThis.requestAnimationFrame = (run) =>
+  Number(setTimeout(() => run(performance.now()), 0));
+globalThis.cancelAnimationFrame = (id) => clearTimeout(id);
+
 // Mock global variables for Expo
 globalThis.expo = globalThis.expo || {};
 // @ts-expect-error mocking

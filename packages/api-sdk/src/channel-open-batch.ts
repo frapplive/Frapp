@@ -32,6 +32,13 @@ export const CHANNEL_OPEN_PAGE_LIMIT = 50;
 export const CHANNEL_OPEN_HEADER = "x-frapp-channel-open";
 
 /**
+ * {@link CHANNEL_OPEN_HEADER}'s value on a read that follows a change someone
+ * else made: it goes to its route, because an open's answer, held or on its
+ * way, may be from before the change (#8804).
+ */
+export const CHANNEL_OPEN_REREAD = "reread";
+
+/**
  * How long an open's answer serves the reads that follow it: the files and
  * link images a page asks for once its rows have drawn, and a screen part
  * that mounts a moment later. Past this, or after a write by the same
@@ -53,6 +60,7 @@ type Part =
   | { kind: "members" }
   | { kind: "mention_roles" }
   | { kind: "background" }
+  | { kind: "important" }
   | { kind: "attachments"; messageIds: string[] }
   | { kind: "link_preview_images"; messageIds: string[] };
 
@@ -108,6 +116,10 @@ export function channelOpenPartFor(
     case "/v1/chat-backgrounds/channels/{id}":
       return id && keys.length === 0
         ? { channelId: id, part: { kind: "background" } }
+        : null;
+    case "/v1/channels/{id}/important":
+      return id && keys.length === 0
+        ? { channelId: id, part: { kind: "important" } }
         : null;
     case "/v1/channels/mention-roles": {
       const channelId = query?.channel_id;
@@ -235,8 +247,8 @@ function sweep(now: number): void {
  * route.
  *
  * A whole part (the page, the channel, its members, the mention roles, the
- * background) is handed out once: a second read of it is a refetch, which
- * wants the server's answer now.
+ * background, the Important strip) is handed out once: a second read of it is
+ * a refetch, which wants the server's answer now.
  *
  * Files and link images are answered only where the open had something to
  * give, once per message. A message the open found no files or no image for
@@ -285,6 +297,8 @@ function answerFrom(
     }
     default: {
       if (entry.taken.has(part.kind)) return undefined;
+      // An API from before a part was added answers without it.
+      if (open[part.kind] === undefined) return undefined;
       entry.taken.add(part.kind);
       if (part.kind === "messages") {
         heldActions.set(channelId, {
@@ -325,17 +339,22 @@ function isChannelOpen(body: unknown): body is ChannelOpen {
   );
 }
 
-/** `request` without {@link CHANNEL_OPEN_HEADER}, and whether it had it. */
+/** `request` without {@link CHANNEL_OPEN_HEADER}, and what it said. */
 function withoutOpenHeader(request: Request): {
   request: Request;
   opening: boolean;
+  reread: boolean;
 } {
-  if (!request.headers.has(CHANNEL_OPEN_HEADER)) {
-    return { request, opening: false };
-  }
+  const mark = request.headers.get(CHANNEL_OPEN_HEADER);
+  if (mark === null) return { request, opening: false, reread: false };
   const headers = new Headers(request.headers);
   headers.delete(CHANNEL_OPEN_HEADER);
-  return { request: new Request(request, { headers }), opening: true };
+  const reread = mark === CHANNEL_OPEN_REREAD;
+  return {
+    request: new Request(request, { headers }),
+    opening: !reread,
+    reread,
+  };
 }
 
 /**
@@ -361,8 +380,9 @@ function withoutOpenHeader(request: Request): {
  * nothing), a failed, refused or stalled open (an API without the route, a
  * channel the member can't read, whose own routes then answer the 403 or 404
  * the screen knows how to show), a part it already handed out or had nothing
- * for (`answerFrom`), or anything after a write by the same session that may
- * change it (`leavesOpensTrue`). An open asked for before such a write
+ * for (`answerFrom`), a read that follows someone else's change
+ * ({@link CHANNEL_OPEN_REREAD}), or anything after a write by the same session
+ * that may change it (`leavesOpensTrue`). An open asked for before such a write
  * still answers the reads that were waiting on it, as their own routes would
  * have had they raced the write, but is not held.
  *
@@ -457,7 +477,7 @@ export function createChannelOpenMiddleware(options: {
   return {
     onRequest({ request: sent, schemaPath, params }) {
       // Taken off whatever happens next, so it never leaves the client.
-      const { request, opening } = withoutOpenHeader(sent);
+      const { request, opening, reread } = withoutOpenHeader(sent);
       const passOn = request === sent ? undefined : request;
       const session = sessionOf(request);
       sweep(Date.now());
@@ -467,6 +487,7 @@ export function createChannelOpenMiddleware(options: {
         }
         return passOn;
       }
+      if (reread) return passOn;
       const chapter = request.headers.get("x-chapter-id") ?? "";
       const keyOf = (channel: string) => `${session}|${chapter}|${channel}`;
       if (schemaPath === "/v1/channels/{id}/open") {

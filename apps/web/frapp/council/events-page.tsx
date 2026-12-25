@@ -35,6 +35,7 @@ import { useRecordBack } from "../shell/place-address";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useWindowForm } from "../shell/use-window-form";
+import { EmptyPlace } from "../ui/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -157,11 +158,12 @@ function CalendarPane({
       </Skeleton>
     );
   } else if (months.length === 0) {
-    body = (
-      <EmptyLine>
-        {view === "past" ? WORDS.nonePast : WORDS.noneUpcoming}
-      </EmptyLine>
-    );
+    body =
+      view === "past" ? (
+        <EmptyPlace place="archive" />
+      ) : (
+        <EmptyPlace place="councilEvents" onAdd={onNew} />
+      );
   } else {
     body = months.map((month) => (
       <section key={month.key} className="fr:flex fr:flex-col fr:gap-2">

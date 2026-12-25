@@ -1,5 +1,6 @@
 "use client";
 
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { RecordBars } from "../ui/record-bars";
 import { RecruitmentBars } from "./recruitment-bars";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -57,7 +58,6 @@ import {
 } from "../shell/place-address";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
-import { Button } from "../ui/button";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
@@ -342,23 +342,13 @@ function Pipeline() {
     read.candidates.some((c) => c.id === id),
   );
   const writable = hold.hold === null;
-  // Before the first prospect, on the board (in New) and on the list.
+  // Before the first prospect, under the board's stages and on the list.
   const noneYet = (
-    <EmptyLine
-      action={
-        access.add && !hold.chatOnly ? (
-          <Button
-            size="small"
-            unmet={hold.hold}
-            onClick={() => setAdding(true)}
-          >
-            {RUSH_BOARD_WORDS.addOne}
-          </Button>
-        ) : undefined
-      }
-    >
-      {RUSH_BOARD_WORDS.none}
-    </EmptyLine>
+    <EmptyPlace
+      place="recruitment"
+      onAdd={access.add && !hold.chatOnly ? () => setAdding(true) : undefined}
+      unmet={hold.hold}
+    />
   );
 
   // The prospect, once the read can say whether the list holds them.
@@ -530,7 +520,11 @@ function Pipeline() {
                 (view === "list"
                   ? shown.length === 0
                   : rushProspectCounts(data.stages, shown).open === 0) ? (
-                  <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
+                  <NothingFound
+                    query={query}
+                    line={RUSH_BOARD_WORDS.noMatch}
+                    onClear={typed ? () => setQuery("") : undefined}
+                  />
                 ) : view === "list" ? (
                   candidates.length === 0 ? (
                     noneYet

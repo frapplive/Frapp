@@ -8,6 +8,7 @@ import {
   type ApiCall,
   type ApiCallEnd,
   type FrappClientConfig,
+  RequestTimeoutError,
   ResponseCutOffError,
   isRequestTimeout,
   mintRequestId,
@@ -788,8 +789,14 @@ describe("createFrappClient onCall", () => {
     ],
   ])("tells %s", async (_what, respond, end) => {
     const { client, heard } = setup(respond);
-    await client.GET("/v1/events").catch(() => undefined);
-    expect(heard.map(({ ended }) => ended)).toEqual([[end]]);
+    const error = await client.GET("/v1/events").then(
+      () => undefined,
+      (thrown: unknown) => thrown,
+    );
+    // The very error its caller gets, when no answer came.
+    expect(heard.map(({ ended }) => ended)).toEqual([[{ ...end, error }]]);
+    expect(heard[0].ended[0].error).toBe(error);
+    expect(error === undefined).toBe(end.status !== null);
   });
 
   it("tells a call it gave up on", async () => {
@@ -801,7 +808,12 @@ describe("createFrappClient onCall", () => {
     await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS.write);
     await settled;
     expect(heard[0].ended).toEqual([
-      { outcome: "timed_out", status: null, code: "timeout" },
+      {
+        outcome: "timed_out",
+        status: null,
+        code: "timeout",
+        error: expect.any(RequestTimeoutError) as unknown,
+      },
     ]);
   });
 
@@ -844,7 +856,12 @@ describe("createFrappClient onCall", () => {
     signIn = () => Promise.reject(new Error("no session"));
     await expect(client.GET("/v1/events")).rejects.toThrow();
     expect(heard[1].ended).toEqual([
-      { outcome: "failed", status: null, code: "Error" },
+      {
+        outcome: "failed",
+        status: null,
+        code: "Error",
+        error: new Error("no session"),
+      },
     ]);
   });
 
@@ -875,7 +892,7 @@ describe("createFrappClient onCall", () => {
         requestId: sentRequest().headers.get(REQUEST_ID_HEADER),
         batch: false,
       });
-      expect(heard[0].ended).toEqual([end]);
+      expect(heard[0].ended).toMatchObject([end]);
     },
   );
 

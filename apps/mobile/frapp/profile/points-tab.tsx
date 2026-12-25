@@ -5,9 +5,10 @@ import {
   pointsRecord,
 } from "@repo/hooks/profile-records";
 import { color, size, space, text } from "../theme";
+import { EmptyPlace } from "../ui/empty-place";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
@@ -64,14 +65,11 @@ export function PointsTab() {
           ) : null}
         </Text>
       </View>
-      <View>
-        <SectionHeader
-          title={WORDS.history}
-          count={record.lines.length > 0 ? record.lines.length : undefined}
-        />
-        {record.lines.length === 0 ? (
-          <EmptyLine line={WORDS.noPoints(words)} />
-        ) : (
+      {record.lines.length === 0 ? (
+        <EmptyPlace place="points" />
+      ) : (
+        <View>
+          <SectionHeader title={WORDS.history} count={record.lines.length} />
           <Group>
             {record.lines.map((line) => (
               <Row
@@ -84,8 +82,8 @@ export function PointsTab() {
               />
             ))}
           </Group>
-        )}
-      </View>
+        </View>
+      )}
     </View>
   );
 }

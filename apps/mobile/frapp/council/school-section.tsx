@@ -35,6 +35,7 @@ import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
@@ -111,13 +112,18 @@ export function SchoolSection() {
         title={WORDS.section}
         count={shares.length > 0 ? shares.length : undefined}
         action={
-          readOnly ? undefined : (
+          readOnly || shares.length === 0 ? undefined : (
             <LinkButton label={WORDS.add} onPress={() => setEditing("new")} />
           )
         }
       />
       {shares.length === 0 ? (
-        <EmptyLine line={WORDS.none} />
+        <Group>
+          <EmptyPlace
+            place="schoolShares"
+            onAdd={readOnly ? undefined : () => setEditing("new")}
+          />
+        </Group>
       ) : (
         <Group>
           {shares.map((share) => (

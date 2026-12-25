@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
 import type { EventAttendanceFields } from "@repo/validation";
 import type { CalendarTask } from "./calendar-tasks";
@@ -9,6 +9,8 @@ import {
   calendarFilterCount,
   calendarMonth,
   calendarSchedule,
+  clearCalendarFilters,
+  nothingOnSchedule,
   readCalendarEvent,
   readCalendarEvents,
   readCalendarTypes,
@@ -148,6 +150,16 @@ describe("calendarSchedule", () => {
       rows: [],
     });
     expect(schedule.overdue).toBeNull();
+  });
+
+  it("holds nothing only with no event, no task and nothing overdue (#9088)", () => {
+    const nothing = (over: Partial<CalendarScheduleInput>) =>
+      nothingOnSchedule(calendarSchedule(input(over)));
+    expect(nothing({})).toBe(true);
+    expect(nothing({ events: events([eventRow("mine", 2, 20)]) })).toBe(false);
+    expect(nothing({ tasks: [task("late", -3, { state: "overdue" })] })).toBe(
+      false,
+    );
   });
 
   it("shows under Mine only what invites the viewer, and the rest under Whole chapter", () => {
@@ -543,6 +555,19 @@ describe("a council's event (#8909)", () => {
     expect(meta(8)).toContain("Interfraternity Council");
     expect(meta(8)).toContain("8 from us");
     expect(meta(0)).not.toContain("from us");
+  });
+});
+
+describe("clearCalendarFilters", () => {
+  it("offers a way back only with a filter on, and keeps the scope", () => {
+    const setPicks = vi.fn();
+    const picks = { ...DEFAULT_CALENDAR_PICKS, scope: "chapter" as const };
+    expect(clearCalendarFilters({ picks, setPicks })).toBeUndefined();
+    clearCalendarFilters({
+      picks: { ...picks, required: true, showTasks: false },
+      setPicks,
+    })!();
+    expect(setPicks).toHaveBeenCalledWith(picks);
   });
 });
 

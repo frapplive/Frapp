@@ -53,8 +53,6 @@ export const PHOTOS_COPY = {
   copyingImage: "Copying the image…",
   imageCopied: "Image copied",
   copyImageFailed: "Couldn't copy the image.",
-  emptyChapter: "No albums yet",
-  emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",
   /** What a screen reader hears while the albums, or one album, load. */
   loadingAlbums: "Loading albums",

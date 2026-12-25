@@ -53,9 +53,9 @@ test("a check that fails leaves the procedure in use as it is, and says what fai
 
 test("a check that never ends is given up on before GitHub ends the job", async () => {
   const { failed, ran, slept } = await deploy({ check: [{ status: { state: "RUNNING" } }] });
-  assert.match(failed, /still working after ten minutes/);
+  assert.match(failed, /still working after twenty minutes/);
   assert.equal(ran.length, 1);
-  assert.ok(slept < 11 * 60_000, `${slept} ms`);
+  assert.ok(slept < 21 * 60_000, `${slept} ms`);
 });
 
 test("one answer that can't be read doesn't end a check that is still running", async () => {

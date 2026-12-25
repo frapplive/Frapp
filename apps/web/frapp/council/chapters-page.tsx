@@ -43,6 +43,7 @@ import {
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
 import { ChapterMark } from "../shell/chapter-mark";
+import { EmptyPlace } from "../ui/empty-place";
 import { S } from "../ui/symbol";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -140,6 +141,7 @@ export function ChaptersPage() {
   // What each press does is the phone's too (`useCouncilChapterSteps`).
   const steps = useCouncilChapterSteps({ held, tell });
   const { asking } = steps;
+  const [picking, setPicking] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
 
   const sets = useMemo(
@@ -255,14 +257,9 @@ export function ChaptersPage() {
           </section>
         ) : null}
 
-        <section className="fr:flex fr:flex-col fr:gap-2">
-          <SectionHeader
-            title={COPY.members}
-            count={sets.members.length > 0 ? sets.members.length : undefined}
-          />
-          {sets.members.length === 0 ? (
-            <EmptyLine>{COPY.empty}</EmptyLine>
-          ) : (
+        {sets.members.length > 0 ? (
+          <section className="fr:flex fr:flex-col fr:gap-2">
+            <SectionHeader title={COPY.members} count={sets.members.length} />
             <Group>
               {sets.members.map((row) => (
                 <ChapterRow
@@ -273,8 +270,22 @@ export function ChaptersPage() {
                 />
               ))}
             </Group>
-          )}
-        </section>
+          </section>
+        ) : sets.requests.length === 0 ? (
+          <EmptyPlace
+            place="chapters"
+            onAdd={view.invite ? () => setPicking(true) : undefined}
+            opens={(button) => (
+              <InviteChapterPicker
+                open={picking}
+                onOpenChange={setPicking}
+                align="center"
+                trigger={button}
+                onPick={steps.invite}
+              />
+            )}
+          />
+        ) : null}
 
         {view.invited && (invited.length > 0 || invitesFailed) ? (
           <section className="fr:flex fr:flex-col fr:gap-2">
@@ -352,7 +363,13 @@ export function ChaptersPage() {
               <CopyEmailsButton emails={officers.emails} />
             ) : view.invite ? (
               <InviteChapterPicker
-                busy={steps.inviting}
+                open={picking}
+                onOpenChange={setPicking}
+                trigger={
+                  <Button variant="main" pending={steps.inviting}>
+                    {COPY.invite}
+                  </Button>
+                }
                 onPick={steps.invite}
               />
             ) : undefined
@@ -572,38 +589,39 @@ function EmailInviteRow({
 }
 
 /**
- * Invite a chapter: the header's main action, a list of the chapters at the
- * council's school it can invite, suggested ones (the council type's
+ * Invite a chapter: the header's main action, or the empty page's own
+ * button, opening a list of the chapters at the council's school it can invite, suggested ones (the council type's
  * archetypes) first and the ones not on Frapp yet last, with a search line.
  * Drawn only for someone who can invite, so only they read the list.
  */
 function InviteChapterPicker({
-  busy,
+  open,
+  onOpenChange,
+  trigger,
+  align = "end",
   onPick,
 }: {
-  busy: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger: React.ReactNode;
+  align?: "center" | "end";
   onPick: (option: InviteOption) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const { status, groups, missing } = useInviteOptions(open, query);
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        setOpen(next);
+        onOpenChange(next);
         if (!next) setQuery("");
       }}
-      align="end"
+      align={align}
       width="content"
       padded={false}
       label={COPY.invite}
       className="fr:min-w-menu"
-      trigger={
-        <Button variant="main" pending={busy}>
-          {COPY.invite}
-        </Button>
-      }
+      trigger={trigger}
     >
       {status ? (
         <p role="status" className={OPTION_EMPTY_CLASS}>
@@ -640,7 +658,7 @@ function InviteChapterPicker({
                     key={item.value}
                     value={item.value}
                     onSelect={() => {
-                      setOpen(false);
+                      onOpenChange(false);
                       setQuery("");
                       onPick(item);
                     }}

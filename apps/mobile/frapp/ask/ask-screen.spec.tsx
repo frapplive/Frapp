@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AskExchange } from "@repo/hooks";
@@ -302,10 +303,6 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.stubGlobal("requestAnimationFrame", (run: () => void) =>
-      setTimeout(run, 0),
-    );
-    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
     state.access = "yes";
     state.exchanges = [];
     state.working = false;
@@ -484,6 +481,33 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       }),
     );
     expect(field().props.value).toBe("");
+  });
+
+  // An iPhone's correction comes just behind the tap that makes it (#9105).
+  it("asks with the correction made as Send is tapped, and turns away its copy", async () => {
+    await draw();
+    vi.useFakeTimers();
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    try {
+      const wait = (ms: number) =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(ms);
+        });
+      await act(async () => field().props.onChangeText("where is mcdonalds"));
+      await press(ASK_COPY.send);
+      await act(async () => field().props.onChangeText("where is McDonald’s"));
+      await wait(100);
+      expect(state.ask).toHaveBeenCalledExactlyOnceWith(
+        "where is McDonald’s",
+        expect.anything(),
+      );
+      await wait(400);
+      await act(async () => field().props.onChangeText("where is McDonald’s"));
+      expect(field().props.value).toBe("");
+    } finally {
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      vi.useRealTimers();
+    }
   });
 
   describe("started from a screen's ⋯ (#7997)", () => {

@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import {
   DEFAULT_CALENDAR_PICKS,
   readCalendarEvents,
@@ -29,6 +30,9 @@ import { DayPane } from "./day-pane";
 const NOW = new Date(2026, 11, 8, 12, 0);
 const TODAY = "2026-12-08";
 const OTHER_DAY = "2026-12-10";
+
+/** An empty place's picture. */
+const PICTURE = "svg[viewBox='0 0 280 200']";
 
 const at = (dayOfMonth: number, hour: number) =>
   new Date(2026, 11, dayOfMonth, hour, 0).toISOString();
@@ -204,7 +208,7 @@ describe("DayPane", () => {
     expect(state.replace).toHaveBeenLastCalledWith(`/events?day=${TODAY}`);
   });
 
-  it("draws DayArt, Nothing on this day / today, and permission-gated New buttons", async () => {
+  it("draws an empty day: its picture, its line, and New task and New event", async () => {
     // Non-today empty day with both permissions.
     state.params = new URLSearchParams(`day=${OTHER_DAY}`);
     const { container } = render(
@@ -213,11 +217,8 @@ describe("DayPane", () => {
       </CalendarPanelHost>,
     );
 
-    expect(screen.getByText("Nothing on this day.")).toBeTruthy();
-    const svg = container.querySelector("svg[viewBox='0 0 176 160']");
-    expect(svg).toBeTruthy();
-    expect(svg!.getAttribute("aria-hidden")).toBe("true");
-    expect(svg!.textContent).toContain("10");
+    expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeTruthy();
+    expect(container.querySelector(PICTURE)).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "New task" }));
     expect(state.push).toHaveBeenLastCalledWith(
@@ -227,16 +228,6 @@ describe("DayPane", () => {
     expect(state.push).toHaveBeenLastCalledWith(
       `/events?new=1&day=${OTHER_DAY}`,
     );
-
-    // Today empty day says "Nothing on today."
-    cleanup();
-    state.params = new URLSearchParams(`day=${TODAY}`);
-    render(
-      <CalendarPanelHost open={{ kind: "day", id: TODAY }}>
-        <DayPane day={TODAY} />
-      </CalendarPanelHost>,
-    );
-    expect(screen.getByText("Nothing on today.")).toBeTruthy();
   });
 
   it("doesn't say a day is empty before its tasks are read", () => {
@@ -247,8 +238,8 @@ describe("DayPane", () => {
         <DayPane day={TODAY} />
       </CalendarPanelHost>,
     );
-    expect(screen.queryByText("Nothing on today.")).toBeNull();
-    expect(container.querySelector("svg[viewBox='0 0 176 160']")).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
+    expect(container.querySelector(PICTURE)).toBeNull();
   });
 
   it("gates New task and New event by permissions and greys both under the paid-write hold", () => {

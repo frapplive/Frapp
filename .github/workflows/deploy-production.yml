@@ -874,7 +874,7 @@ jobs:
     environment:
       name: production
       deployment: false
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
       id-token: write

@@ -17,6 +17,7 @@ import {
   View,
 } from "react-native";
 import { useKeptMemory } from "@repo/hooks/kept-view";
+import { MainActionPlace } from "@repo/hooks/main-action";
 import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -345,22 +346,24 @@ export function Screen({
     </View>
   ) : null;
   return (
-    <GlassBackdrop value={target.backdrop}>
-      <View style={styles.screen}>
-        <Wash />
-        {headerFloats ? null : head}
-        <BlurTarget
-          blurs={target.blurs}
-          onTarget={target.onTarget}
-          style={styles.fill}
-        >
-          {lifted}
-          {overlay}
-        </BlurTarget>
-        {headerFloats ? head : null}
-        {bar}
-      </View>
-    </GlassBackdrop>
+    <MainActionPlace>
+      <GlassBackdrop value={target.backdrop}>
+        <View style={styles.screen}>
+          <Wash />
+          {headerFloats ? null : head}
+          <BlurTarget
+            blurs={target.blurs}
+            onTarget={target.onTarget}
+            style={styles.fill}
+          >
+            {lifted}
+            {overlay}
+          </BlurTarget>
+          {headerFloats ? head : null}
+          {bar}
+        </View>
+      </GlassBackdrop>
+    </MainActionPlace>
   );
 }
 

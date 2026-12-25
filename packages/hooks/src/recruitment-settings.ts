@@ -124,7 +124,6 @@ export const RECRUITMENT_WORDS = {
   deleteQuestionTitle: "Delete this question?",
   deleteQuestionLine: "Answers already sent keep it.",
   questionGone: "This question isn't on the form anymore.",
-  noQuestions: "No questions of your own yet.",
   noCodes: "No codes yet.",
   needsTitle: "Write the question to save it.",
   needsOption: "Name an option to save it.",

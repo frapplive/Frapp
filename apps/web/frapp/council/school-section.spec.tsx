@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { FrappClientProvider } from "@repo/hooks";
 import {
   COUNCIL_SCHOOL_WORDS as WORDS,
@@ -210,7 +211,9 @@ describe("the school on a council's People", () => {
     api.DELETE.mockResolvedValue({ data: school({ shares: [] }) });
     await userEvent.click(dialog.getByRole("button", { name: WORDS.stop }));
     await waitFor(() =>
-      expect(screen.getByText(WORDS.none)).toBeInTheDocument(),
+      expect(
+        screen.getByText(EMPTY_PLACES.schoolShares.line),
+      ).toBeInTheDocument(),
     );
   });
 

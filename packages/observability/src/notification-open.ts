@@ -11,7 +11,7 @@ declare const performance: { now(): number };
 
 /**
  * - `shown`: the message was drawn.
- * - `unreachable`: the chat said why it couldn't show it.
+ * - `unreachable`: the app said why it couldn't show it, as the chat does.
  * - `left`: the member moved on, or left the app, before either. A chat that
  *   isn't there anymore ends this way too.
  */

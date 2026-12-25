@@ -13,9 +13,10 @@ vi.mock("../ui/toast", () => ({ errorToast: vi.fn() }));
 
 it("says a picker that threw in one toast, and records its code (#9010)", async () => {
   vi.spyOn(console, "warn").mockImplementationOnce(() => {});
-  vi.mocked(DocumentPicker.getDocumentAsync).mockRejectedValueOnce(
-    Object.assign(new Error("busy"), { code: "ERR_PICKING_IN_PROGRESS" }),
-  );
+  const busy = Object.assign(new Error("busy"), {
+    code: "ERR_PICKING_IN_PROGRESS",
+  });
+  vi.mocked(DocumentPicker.getDocumentAsync).mockRejectedValueOnce(busy);
 
   await expect(pickTranscriptText()).resolves.toBeNull();
 
@@ -26,6 +27,7 @@ it("says a picker that threw in one toast, and records its code (#9010)", async 
     [
       "upload-failed",
       { kind: "error", status: "none", code: "ERR_PICKING_IN_PROGRESS" },
+      busy,
     ],
   ]);
 });
