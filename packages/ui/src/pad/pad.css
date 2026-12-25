@@ -132,9 +132,6 @@
     min-width: 0;
   }
   .ui-pad-heading {
-    flex-direction: row;
-    align-items: center;
-    gap: var(--fr-spacing-2);
     padding-left: var(--fr-spacing-16);
     padding-right: var(--fr-spacing-4);
     padding-block: var(--fr-spacing-1_5);
@@ -147,10 +144,11 @@
     min-width: 0;
   }
   .ui-pad-heading-word {
-    font-size: var(--fr-text-heading);
-    line-height: var(--fr-text-heading--line-height);
-    letter-spacing: var(--fr-text-heading--letter-spacing);
-    font-weight: var(--fr-text-heading--font-weight);
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-paper-ink);
   }
   .ui-pad-heading-word:where(.ui-pad-heading-word--line-late) {
@@ -222,7 +220,6 @@
     line-height: var(--fr-text-title--line-height);
     letter-spacing: var(--fr-text-title--letter-spacing);
     font-weight: var(--fr-text-title--font-weight);
-    font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-paper-ink);
   }
   .ui-pad-title:where(.ui-pad-title--state-done) {

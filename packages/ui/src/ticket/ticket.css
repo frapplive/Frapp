@@ -30,8 +30,8 @@
     padding-left: var(--fr-spacing-1);
     align-items: center;
     justify-content: center;
-    border-top-left-radius: var(--fr-radius-control);
-    border-bottom-left-radius: var(--fr-radius-control);
+    border-top-left-radius: var(--fr-radius-group);
+    border-bottom-left-radius: var(--fr-radius-group);
   }
   .ui-ticket-stub:where(.ui-ticket-stub--color-plain) {
     background-color: var(--fr-color-ticket-stub-plain);
@@ -92,6 +92,8 @@
   }
   .ui-ticket-stub:where(.ui-ticket-stub--size-small) {
     width: var(--fr-spacing-ticket-stub-small);
+    border-top-left-radius: var(--fr-radius-control);
+    border-bottom-left-radius: var(--fr-radius-control);
   }
   .ui-ticket-hour {
     position: relative;
@@ -318,8 +320,8 @@
     padding-left: var(--fr-spacing-2);
     padding-right: var(--fr-spacing-2);
     overflow: hidden;
-    border-top-right-radius: var(--fr-radius-control);
-    border-bottom-right-radius: var(--fr-radius-control);
+    border-top-right-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
   }
   .ui-ticket-body:where(.ui-ticket-body--cut-plain) {
     background-image: var(--fr-background-image-paper-ticket-plain);
@@ -349,7 +351,7 @@
     background-image: var(--fr-background-image-paper-ticket-green);
   }
   .ui-ticket-body:where(.ui-ticket-body--cut-sheet) {
-    background-image: var(--fr-background-image-paper-sheet);
+    background-color: var(--fr-color-paper-sheet);
   }
   .ui-ticket-body:where(.ui-ticket-body--size-next) {
     justify-content: flex-start;
@@ -358,6 +360,8 @@
   .ui-ticket-body:where(.ui-ticket-body--size-small) {
     padding-block: var(--fr-spacing-2);
     padding-left: var(--fr-spacing-1);
+    border-top-right-radius: var(--fr-radius-control);
+    border-bottom-right-radius: var(--fr-radius-control);
   }
   .ui-ticket-body:where(.ui-ticket-body--name-long) {
     min-height: var(--fr-spacing-ticket-next-tall);
@@ -426,6 +430,9 @@
     font-weight: var(--fr-font-weight-bold);
     padding-right: var(--fr-spacing-0);
   }
+  .ui-ticket-title:where(.ui-ticket-title--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
+  }
   .ui-ticket-place {
     position: relative;
     margin: 0;
@@ -457,6 +464,9 @@
     margin-top: var(--fr-spacing-0);
     padding-right: var(--fr-spacing-0);
   }
+  .ui-ticket-place:where(.ui-ticket-place--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
+  }
   .ui-ticket-until {
     position: relative;
     margin: 0;
@@ -471,6 +481,9 @@
     color: var(--fr-color-paper-ink-muted);
     margin-top: var(--fr-spacing-2);
     padding-right: var(--fr-spacing-ticket-picture-next);
+  }
+  .ui-ticket-until:where(.ui-ticket-until--fit-narrow) {
+    padding-right: var(--fr-spacing-0);
   }
   .ui-ticket-label {
     position: relative;

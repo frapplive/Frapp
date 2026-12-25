@@ -39,6 +39,9 @@ export function notePicks({
     line: late ? "late" : undefined,
     state: box === "done" ? "done" : undefined,
     foot: take ? (held ? "held" : "open") : undefined,
+    // What anyone may take says who may and by when, which can be long.
+    titleLines: size === "square" ? 4 : take ? 3 : 2,
+    lines: take ? 3 : 2,
   } as const;
 }
 

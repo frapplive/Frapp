@@ -72,7 +72,7 @@ const BESIDE_WIDTH = size.listPane * 2 + space[8];
 
 /**
  * What the Tasks page lists (#7004, #9143): for an officer, Waiting on you as
- * clipped notes, then one's own on a pad with a box to tick, or other people's
+ * notes, then one's own on a pad with a box to tick, or other people's
  * as rows, and beside them what anyone may take, as offers. What each scope
  * lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a
  * section is drawn as is `taskBlocks`, both the phone's too. Everything opens
@@ -385,7 +385,6 @@ function Offers({
     scrolled.current = true;
     scrollWithin(offer, { block: "center" });
   });
-  const single = stacked || rows.length === 1;
   return (
     <div ref={box}>
       <Section section={section} more={more}>
@@ -399,7 +398,7 @@ function Offers({
                 current={
                   isHeldPosting(row, posting) || isHeldPosting(row, openPosting)
                 }
-                size={single ? "strip" : "square"}
+                size={noteSize(stacked ? 1 : rows.length)}
               />
             ) : (
               []
@@ -497,7 +496,7 @@ function ClaimPress({
           }}
           className={cn(
             OVER_PAPER_CLASS,
-            "fr:inset-x-0 fr:bottom-0 fr:h-16 fr:aria-disabled:cursor-default",
+            "fr:inset-x-3.5 fr:bottom-3.5 fr:h-10 fr:rounded-control fr:aria-disabled:cursor-default",
             FOCUS_CLASS,
           )}
         />

@@ -354,8 +354,8 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packages/ui/src/note`](../../../packages/ui/src/note), drawn from one look on web and the phone ([#9142](https://github.com/frapplive/Frapp/issues/9142)). It lies straight, with nothing clipped, taped or folded on it: the look keeps the paper and leaves out the craft supplies (Paul, 2026-12-25: "Keep it feeling like Frapp, but also not so so scrapbookey").
 
 - What is yours to do is yellow, with a box to tick; a reminder still to come has one too, which takes it back. What somebody else asks of you is a white slip, what kind of thing it is drawn on it, and no box: it opens. One past its day is peach, its line in rust.
-- `strip` stands alone, `square` beside another, and `small` in web's sidebar.
-- A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`).
+- `strip` stands alone, and one under another on the phone's Needs you; `square` beside another, and `small` in web's sidebar.
+- A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`). The caller's press lies over the button and no further, so the rest of the paper still opens the task.
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
 
 ### Wall

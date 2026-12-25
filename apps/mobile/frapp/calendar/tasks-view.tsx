@@ -63,7 +63,7 @@ function openTask(taskId: string) {
 /**
  * What the Tasks page lists on the phone (#7004, #9143), web's
  * `calendar/tasks-view.tsx` in one column: for an officer, Waiting on you as
- * clipped notes, then one's own on a pad with a box to tick, or other people's
+ * notes, then one's own on a pad with a box to tick, or other people's
  * as rows, then what anyone may take, as offers. What each scope lists is
  * `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a section is
  * drawn as is `taskBlocks`. Everything opens its own screen and keeps at most
@@ -428,6 +428,7 @@ function ClaimPress({
           if (unmet !== null) say(unmet);
           else if (!pending) onClaim();
         }}
+        hitSlop={space[1]}
         style={StyleSheet.absoluteFill}
       />
       {reason}
@@ -583,9 +584,9 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   claim: {
     position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: space[16],
+    left: space[3.5],
+    right: space[3.5],
+    bottom: space[3.5],
+    height: space[10],
   },
 });

@@ -52,9 +52,11 @@ const cutFrom = (key: Paper): PartStyle => {
   const { near, far } = plain
     ? { near: paper[plain], far: paper[`${plain}End`] }
     : ticket[key.slice("ticket.".length) as TicketColour];
+  // A sheet is lit from the top; a ticket gets darker toward its picture.
+  const angle = plain ? 180 : 90;
   return {
     backgroundColor: near,
-    experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
+    experimental_backgroundImage: `linear-gradient(${angle}deg, ${near}, ${far})`,
   };
 };
 /**

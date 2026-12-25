@@ -109,10 +109,10 @@
   --color-paper-ink-green: #1f5f38;
   --color-paper-ink-rust-light: #ffe2d5;
   --color-paper-ink-green-light: #bdf3d0;
-  --background-image-paper-sheet: linear-gradient(90deg, #fdf8ee, #e9dfcf);
-  --background-image-paper-yellow: linear-gradient(90deg, #fae6ad, #f3d684);
-  --background-image-paper-peach: linear-gradient(90deg, #fbd8c5, #f9cdb6);
-  --background-image-paper-coral: linear-gradient(90deg, #a85a43, #8f4936);
+  --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
+  --background-image-paper-yellow: linear-gradient(180deg, #fae6ad, #f3d684);
+  --background-image-paper-peach: linear-gradient(180deg, #fbd8c5, #f9cdb6);
+  --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
   --color-dot-plain: #999083;
   --color-dot-amber: #B28C49;
   --color-dot-coral: #BB6759;

@@ -132,7 +132,7 @@ describe("a part cut from paper", () => {
   const css = cssOf(slip);
   const phone = phoneLook(slip);
 
-  it("is lit from one side, over a flat color the phone can fall back on", () => {
+  it("is lit from the top, and a ticket from its stub, over a flat color the phone can fall back on", () => {
     expect(css).toContain(
       "background-image: var(--fr-background-image-paper-sheet)",
     );
@@ -141,7 +141,7 @@ describe("a part cut from paper", () => {
     );
     expect(phone("sheet").style[0]).toMatchObject({
       backgroundColor: paper.sheet,
-      experimental_backgroundImage: `linear-gradient(90deg, ${paper.sheet}, ${paper.sheetEnd})`,
+      experimental_backgroundImage: `linear-gradient(180deg, ${paper.sheet}, ${paper.sheetEnd})`,
     });
     const { near, far } = ticketPaper.sky;
     expect(phone("colored").style[0]).toMatchObject({

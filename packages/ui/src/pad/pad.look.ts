@@ -79,9 +79,6 @@ export const padLook = look({
     },
     heading: {
       base: {
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 2,
         paddingLeft: 16,
         paddingRight: 4,
         paddingVertical: 1.5,
@@ -89,7 +86,7 @@ export const padLook = look({
       },
     },
     headingWord: {
-      base: { text: "heading", color: "paper.ink" },
+      base: { text: "title", textWeight: "bold", color: "paper.ink" },
       when: { line: { late: { color: "paper.inkRust" } } },
     },
     headingCount: { base: { text: "label", color: "paper.inkMuted" } },
@@ -109,7 +106,7 @@ export const padLook = look({
       base: { flex: 1, paddingVertical: 2.5, paddingLeft: 4, paddingRight: 4 },
     },
     title: {
-      base: { text: "title", textWeight: "bold", color: "paper.ink" },
+      base: { text: "title", color: "paper.ink" },
       when: {
         state: {
           done: {

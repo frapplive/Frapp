@@ -1,5 +1,7 @@
-import { Text, View } from "react-native";
+import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Line, Path, Rect } from "react-native-svg";
+import { size as sizes } from "@repo/theme/phone";
+import { container } from "@repo/theme/tokens";
 import { Picture } from "../drawing/drawing.phone";
 import { phoneLook } from "../look/phone";
 import { ticketLook } from "./ticket.look";
@@ -11,6 +13,10 @@ const ui = phoneLook(ticketLook);
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, label } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
+  // A screen's width less its gutters, which is a ticket's on every page.
+  const across = useWindowDimensions().width - 2 * sizes.screenInset;
+  const narrow = across < container.ticketNarrow;
+  const fit = narrow ? "narrow" : undefined;
   return (
     <View {...ui("frame", { size })}>
       <View {...ui("stub", { ...stub, size })}>
@@ -56,20 +62,20 @@ export function Ticket(props: TicketProps) {
         </Svg>
       </View>
       <View {...ui("body", { cut, size, name })}>
-        {size === "small" ? null : (
+        {size === "small" || narrow ? null : (
           <View {...ui("picture", { size, state })}>
             <Picture name={picture} {...ui("art")} />
           </View>
         )}
-        <Text {...ui("title", { size })} numberOfLines={2}>
+        <Text {...ui("title", { size, fit })} numberOfLines={2}>
           {title}
         </Text>
         {place ? (
-          <Text {...ui("place", { size })} numberOfLines={next ? 3 : 2}>
+          <Text {...ui("place", { size, fit })} numberOfLines={next ? 3 : 2}>
             {place}
           </Text>
         ) : null}
-        {next && until ? <Text {...ui("until")}>{until}</Text> : null}
+        {next && until ? <Text {...ui("until", { fit })}>{until}</Text> : null}
         {label ? (
           <View {...ui("label", { ink })}>
             <Text {...ui("labelWord", { ink })}>{label.word}</Text>

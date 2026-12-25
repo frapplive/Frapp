@@ -24,6 +24,7 @@ export const ticketLook = look({
     worn: COLOURS,
     cut: [...COLOURS, "sheet"],
     size: ["next", "small"],
+    fit: ["narrow"],
     state: ["over"],
     name: ["long"],
     ink: ["good", "bad", "plain", "goodSheet", "badSheet", "plainSheet"],
@@ -44,8 +45,8 @@ export const ticketLook = look({
         paddingLeft: 1,
         alignItems: "center",
         justifyContent: "center",
-        borderTopLeftRadius: "control",
-        borderBottomLeftRadius: "control",
+        borderTopLeftRadius: "group",
+        borderBottomLeftRadius: "group",
       },
       when: {
         color: {
@@ -72,7 +73,11 @@ export const ticketLook = look({
         },
         size: {
           next: { width: "ticketStubNext" },
-          small: { width: "ticketStubSmall" },
+          small: {
+            width: "ticketStubSmall",
+            borderTopLeftRadius: "control",
+            borderBottomLeftRadius: "control",
+          },
         },
       },
     },
@@ -174,8 +179,8 @@ export const ticketLook = look({
         paddingLeft: 2,
         paddingRight: 2,
         overflow: "hidden",
-        borderTopRightRadius: "control",
-        borderBottomRightRadius: "control",
+        borderTopRightRadius: "group",
+        borderBottomRightRadius: "group",
       },
       when: {
         cut: {
@@ -188,13 +193,19 @@ export const ticketLook = look({
           lime: { paper: "ticket.lime" },
           teal: { paper: "ticket.teal" },
           green: { paper: "ticket.green" },
-          sheet: { paper: "sheet" },
+          // Flat, as the strip it tears along is drawn.
+          sheet: { backgroundColor: "paper.sheet" },
         },
         // The title stands over the picture's top, and a long one, which takes
         // two lines there, has its ticket grow so it still does.
         size: {
           next: { justifyContent: "flex-start", paddingVertical: 6 },
-          small: { paddingVertical: 2, paddingLeft: 1 },
+          small: {
+            paddingVertical: 2,
+            paddingLeft: 1,
+            borderTopRightRadius: "control",
+            borderBottomRightRadius: "control",
+          },
         },
         name: { long: { minHeight: "ticketNextTall" } },
       },
@@ -232,6 +243,8 @@ export const ticketLook = look({
           },
           small: { text: "label", textWeight: "bold", paddingRight: 0 },
         },
+        // With no room for the picture, the words have its place.
+        fit: { narrow: { paddingRight: 0 } },
       },
     },
     place: {
@@ -250,6 +263,7 @@ export const ticketLook = look({
           },
           small: { text: "meta", marginTop: 0, paddingRight: 0 },
         },
+        fit: { narrow: { paddingRight: 0 } },
       },
     },
     until: {
@@ -259,6 +273,7 @@ export const ticketLook = look({
         marginTop: 2,
         paddingRight: "ticketPictureNext",
       },
+      when: { fit: { narrow: { paddingRight: 0 } } },
     },
     label: {
       base: {

@@ -55,10 +55,21 @@ export const noteLook = look({
           yellow: { paper: "yellow" },
           peach: { paper: "peach" },
         },
-        // A button along its foot has the whole width under the words.
+        // A button along its foot has the whole width under the words, as far
+        // in from each edge, where a caller lays its own press over it.
         foot: {
-          open: { flexDirection: "column", alignItems: "flex-start" },
-          held: { flexDirection: "column", alignItems: "flex-start" },
+          open: {
+            flexDirection: "column",
+            alignItems: "flex-start",
+            paddingVertical: 3.5,
+            paddingRight: 3.5,
+          },
+          held: {
+            flexDirection: "column",
+            alignItems: "flex-start",
+            paddingVertical: 3.5,
+            paddingRight: 3.5,
+          },
         },
       },
     },
@@ -96,7 +107,7 @@ export const noteLook = look({
         width: "full",
         alignItems: "center",
         justifyContent: "center",
-        minHeight: 10,
+        height: 10,
         borderRadius: "control",
         backgroundColor: "paper.ink",
       },

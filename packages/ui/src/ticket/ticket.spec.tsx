@@ -1,6 +1,6 @@
 import { AA_NORMAL, contrastRatio, parseHex } from "@repo/color";
 import { paper, ticket as cuts } from "@repo/theme/paper";
-import { StyleSheet } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import {
   draw,
@@ -14,6 +14,11 @@ import { ticketPicks, type TicketProps } from "./ticket.model";
 import { Ticket as PhoneTicket } from "./ticket.phone";
 import { ticketStates } from "./ticket.states";
 import { Ticket as WebTicket } from "./ticket.web";
+
+/** A phone's window that wide, which a test runner has none of. */
+const windowOf = (width: number) =>
+  Dimensions.set({ window: { width, height: 852, scale: 3, fontScale: 1 } });
+windowOf(393);
 
 describe.each(Object.entries(ticketStates))("%s", (_, { props, draws }) => {
   it("draws its parts on web", () => {
@@ -91,6 +96,33 @@ describe("what a ticket looks like", () => {
   it("labels it in an ink that shows on the paper it is on", () => {
     expect(seen({ label }, "labelWord").color).toBe(paper.inkRustLight);
     expect(seen({ label, next: true }, "labelWord").color).toBe(paper.inkRust);
+  });
+
+  it("tints a label by the paper it is on: dark over a color, pale over white", () => {
+    for (const ink of ["good", "bad", "plain"] as const) {
+      const worn = { ...label, ink };
+      expect(seen({ label: worn }, "label").backgroundColor).toBe(
+        paper.labelNight,
+      );
+      expect(seen({ label: worn, next: true }, "label").backgroundColor).toBe(
+        paper.label,
+      );
+    }
+  });
+
+  it("leaves its picture out on a narrow phone, and gives the words its place", () => {
+    const drawnAt = (width: number) => {
+      windowOf(width);
+      const root = draw(PhoneTicket, { ...LATER, next: true });
+      return {
+        parts: partsOnPhone(ticketLook, root),
+        room: styleOnPhone(ticketLook, root, "place").paddingRight,
+      };
+    };
+    expect(drawnAt(393).parts).toContain("picture");
+    expect(drawnAt(320).parts).not.toContain("picture");
+    expect(drawnAt(320).room).toBe(0);
+    windowOf(393);
   });
 
   it("grows for a long name, so its second line clears the picture", () => {

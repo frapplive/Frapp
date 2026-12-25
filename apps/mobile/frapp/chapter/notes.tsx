@@ -87,7 +87,7 @@ function pathOf(row: NeedsYouRow): string | null {
 /**
  * What needs the member (`useNeedsYou`, one rule with web), as notes: a task
  * and a reminder have a box to tick, and what somebody else asks is a
- * white slip with a clip. A note opens its thing, a hold hides a card or
+ * white slip. A note opens its thing, a hold hides a card or
  * moves a reminder, and what a note opens in place is in `sheets`, drawn once
  * beside them.
  */
