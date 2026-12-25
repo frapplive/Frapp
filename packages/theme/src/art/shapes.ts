@@ -1,11 +1,12 @@
 import { paint, type Paint } from "./paint";
 
 /**
- * What the empty screens' pictures are made of. A picture is plain data: SVG's
- * own shapes and two kinds of gradient, nothing the phone's `react-native-svg`
- * can't draw (no filter, no mask, no font). Web and the phone each turn it into
- * elements in one small file (`frapp/ui/empty-art.tsx`), so a drawing is
- * written once. Attributes are SVG's, spelled as React spells them.
+ * What Frapp's pictures are made of: the empty screens' scenes (`empty/`) and
+ * the things on a card (`pictures/`). A picture is plain data: SVG's own shapes
+ * and two kinds of gradient, nothing the phone's `react-native-svg` can't draw
+ * (no filter, no mask, no font). `packages/ui/src/drawing` turns it into
+ * elements on web and the phone, so a drawing is written once. Attributes are
+ * SVG's, spelled as React spells them.
  */
 
 type Stop = Paint | readonly [color: Paint, opacity: number];
@@ -33,6 +34,8 @@ type Attributes = {
   readonly strokeLinejoin?: "round";
   readonly strokeDasharray?: string;
   readonly fillOpacity?: number;
+  /** `evenodd` for a shape with a hole in it. */
+  readonly fillRule?: "evenodd";
   readonly opacity?: number;
   readonly rx?: number;
 };
@@ -151,8 +154,14 @@ export function halo(
 }
 
 /** What a thing standing on the ground casts under it. */
-export function shade(cx: number, cy: number, rx: number, ry = 5): Node {
-  return ellipse(cx, cy, rx, ry, { fill: paint.black, opacity: 0.42 });
+export function shade(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry = 5,
+  opacity = 0.42,
+): Node {
+  return ellipse(cx, cy, rx, ry, { fill: paint.black, opacity });
 }
 
 export function star(

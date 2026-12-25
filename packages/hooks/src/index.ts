@@ -61,6 +61,7 @@ export * from "./event-agenda";
 export * from "./event-edit-target";
 export * from "./event-minutes";
 export * from "./event-page";
+export * from "./event-ticket";
 export * from "./event-roster";
 export * from "./event-series";
 export * from "./event-types-settings";

@@ -9,8 +9,10 @@ const places = Object.entries(EMPTY_PLACES) as [string, EmptyPlaceShown][];
 describe("EMPTY_PLACES", () => {
   it("names a picture there is, and no picture goes unused", () => {
     const drawings = readdirSync(
-      join(__dirname, "../../theme/src/empty-art/drawings"),
-    ).map((file) => file.replace(/\.ts$/, ""));
+      join(__dirname, "../../theme/src/art/empty"),
+    )
+      .filter((file) => !/^index\.ts$|\.spec\.ts$/.test(file))
+      .map((file) => file.replace(/\.ts$/, ""));
     expect([...new Set(places.map(([, shown]) => shown.art))].sort()).toEqual(
       drawings.sort(),
     );

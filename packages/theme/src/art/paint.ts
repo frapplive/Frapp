@@ -1,7 +1,7 @@
 /**
- * The paints of the empty screens' pictures: Frapp's wash (plum, rust and
+ * The paints of Frapp's pictures: its wash (plum, rust and
  * teal, `wash` in `tokens.ts`) from its darkest to its palest, the lit window's
- * warm light, and paper. The pictures mix nothing else, so 28 of them read as
+ * warm light, and paper. The pictures mix nothing else, so they read as
  * one set. Only the drawings use these; a screen's own colours are `color`.
  */
 export const paint = {

@@ -1,7 +1,8 @@
 import { tokenName } from "@repo/theme/frapp-css";
+import { turn } from "@repo/theme/paper";
 import { partClass, pickClass } from "./class-name";
 import {
-  isWords,
+  kindOf,
   rulesOf,
   type Colour,
   type Length,
@@ -29,16 +30,40 @@ const DECLARE: {
   top: (value) => `top: ${space(value)}`,
   bottom: (value) => `bottom: ${space(value)}`,
   left: (value) => `left: ${space(value)}`,
+  right: (value) => `right: ${space(value)}`,
+  flexDirection: (value) => `flex-direction: ${value}`,
+  flex: () => "flex: 1 1 0%",
+  alignItems: (value) => `align-items: ${value}`,
+  alignSelf: (value) => `align-self: ${value}`,
+  justifyContent: (value) => `justify-content: ${value}`,
+  gap: (value) => `gap: ${space(value)}`,
   marginTop: (value) => `margin-top: ${space(value)}`,
   paddingVertical: (value) => `padding-block: ${space(value)}`,
   paddingLeft: (value) => `padding-left: ${space(value)}`,
-  paddingRight: (value) => `padding-right: ${space(value)}`,
+  paddingRight: (value) => `padding-right: ${length(value)}`,
   width: (value) => `width: ${length(value)}`,
   maxWidth: (value) => `max-width: ${length(value)}`,
+  height: (value) => `height: ${length(value)}`,
+  minHeight: (value) => `min-height: ${length(value)}`,
   backgroundColor: (value) => `background-color: ${colour(value)}`,
+  paper: (value) =>
+    `background-image: ${token("background-image-paper", value.replace(".", "-"))}`,
+  fill: (value) => `fill: ${colour(value)}`,
+  stroke: (value) => `stroke: ${colour(value)}`,
   borderColor: (value) => `border-color: ${colour(value)}`,
-  borderWidth: () => "border-width: 1px",
+  // The app's own base rule gives every element a solid border of no width.
+  borderWidth: (value) => `border-width: ${value === "ink" ? "2px" : "1px"}`,
   borderRadius: (value) => `border-radius: ${token("radius", value)}`,
+  borderTopLeftRadius: (value) =>
+    `border-top-left-radius: ${token("radius", value)}`,
+  borderBottomLeftRadius: (value) =>
+    `border-bottom-left-radius: ${token("radius", value)}`,
+  borderTopRightRadius: (value) =>
+    `border-top-right-radius: ${token("radius", value)}`,
+  borderBottomRightRadius: (value) =>
+    `border-bottom-right-radius: ${token("radius", value)}`,
+  rotate: (value) => `transform: rotate(${turn[value]}deg)`,
+  opacity: (value) => `opacity: ${token("opacity", value)}`,
   overflow: (value) => `overflow: ${value}`,
   text: (role) =>
     [
@@ -78,6 +103,8 @@ const WORDS = [
   "min-width: 0",
 ];
 
+const BASE = { box: VIEW, words: WORDS, shape: [] };
+
 const block = (selector: string, lines: readonly string[]) =>
   [`  ${selector} {`, ...lines.map((line) => `    ${line};`), "  }"].join("\n");
 
@@ -85,7 +112,9 @@ export function cssOf(it: Look): string {
   const rules = Object.keys(it.parts).flatMap((part) => {
     const at = partClass(it.name, part);
     return [
-      block(`.${at}`, isWords(it, part) ? WORDS : VIEW),
+      ...[BASE[kindOf(it, part)]]
+        .filter(({ length }) => length > 0)
+        .map((lines) => block(`.${at}`, lines)),
       ...rulesOf(it, part)
         .filter(({ style }) => Object.keys(style).length > 0)
         .map(({ of, style }) => {

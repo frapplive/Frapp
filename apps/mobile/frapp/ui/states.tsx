@@ -175,8 +175,8 @@ export function SkeletonRow({
   meta = step === "large",
   width = "medium",
 }: {
-  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
-  lead?: "person" | "thing" | "time" | "circle" | "none";
+  /** `circle` is a task's row. */
+  lead?: "person" | "thing" | "circle" | "none";
   /** The size of the `Row` it becomes. */
   size?: "large" | "base" | "compact";
   /** Whether that row has a line under its title. */
@@ -196,11 +196,7 @@ export function SkeletonRow({
           style={
             lead === "circle"
               ? styles.leadCircle
-              : [
-                  styles.lead,
-                  lead === "thing" && styles.leadThing,
-                  lead === "time" && styles.leadTime,
-                ]
+              : [styles.lead, lead === "thing" && styles.leadThing]
           }
         />
       )}
@@ -209,6 +205,20 @@ export function SkeletonRow({
         {meta ? <SkeletonLine width="short" size="meta" /> : null}
       </View>
     </View>
+  );
+}
+
+/** An event's ticket that is loading, or the bigger one of the next event. */
+export function SkeletonTicket({ next = false }: { next?: boolean }) {
+  const inset = useOwnInset(size.screenInset);
+  return (
+    <View
+      style={[
+        styles.ticket,
+        next && styles.ticketNext,
+        { marginHorizontal: inset },
+      ]}
+    />
   );
 }
 
@@ -348,12 +358,12 @@ const styles = StyleSheet.create({
   words: { alignSelf: "stretch", justifyContent: "center" },
   head: { gap: space[1], paddingHorizontal: size.screenInset },
   leadThing: { borderRadius: radius.tile },
-  leadTime: {
-    width: size.timeColumn - space[3],
-    marginRight: space[3],
-    height: space[2.5],
-    borderRadius: radius.bar,
+  ticket: {
+    height: size.ticket,
+    borderRadius: radius.control,
+    backgroundColor: color.fillHover,
   },
+  ticketNext: { height: size.ticketNext },
   leadCircle: {
     width: size.icon,
     height: size.icon,

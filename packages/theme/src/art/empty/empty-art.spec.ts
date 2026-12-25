@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { drawArt, type DrawnShape } from "./draw";
+import { drawArt, type DrawnShape } from "../draw";
 import { EMPTY_ART, type EmptyArtName } from "./index";
-import { paint } from "./paint";
-import type { Art } from "./shapes";
+import { paint } from "../paint";
+import type { Art } from "../shapes";
 
 /** The empty screens' pictures (#9088): what every drawing has to hold. */
 const names = Object.keys(EMPTY_ART) as EmptyArtName[];

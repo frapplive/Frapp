@@ -2,12 +2,9 @@
 
 import type { ReactNode } from "react";
 import { cn } from "./cn";
-import type { MenuEntries } from "./menu";
-import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
 import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 import { pressAttributes } from "./press-name";
-import { Group, Row } from "./row";
 import { S } from "./symbol";
 
 /**
@@ -79,101 +76,6 @@ export function DaySection({
         </div>
       </div>
     </section>
-  );
-}
-
-/** A day's rows on one surface. */
-export function DayGroup({ children }: { children: ReactNode }) {
-  return <Group>{children}</Group>;
-}
-
-/**
- * One row of a day: a `Row` whose lead is the time in a column, with the
- * event type's colour as a rail down the row's edge; a task leads with its
- * circle instead (`lead`). It opens its thing as any `Row` does.
- */
-export function TimeRow({
-  time,
-  color,
-  lead,
-  title,
-  meta,
-  trailing,
-  href,
-  onOpen,
-  outline = null,
-  outlineWord,
-  menu,
-  menuLabel,
-  current = false,
-}: {
-  /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
-  time?: string;
-  /** The event type's colour; `null` draws the rail in the line's grey. */
-  color?: EventColor | null;
-  lead?: ReactNode;
-  title: string;
-  meta?: string;
-  trailing?: ReactNode;
-  href?: string;
-  onOpen?: () => void;
-  /**
-   * On now (green outline and wash) or starting soon (a plain outline): a
-   * sign, not words (Paul, 2026-12-14).
-   */
-  outline?: "live" | "soon" | null;
-  /** The outline's meaning, read to a screen reader after the title. */
-  outlineWord?: string;
-  /** Its right click, as `Row`'s (#7897, #8003). */
-  menu?: MenuEntries;
-  menuLabel?: string;
-  /** Its thing is the one open beside the list (#8003). */
-  current?: boolean;
-}) {
-  return (
-    <Row
-      className={cn(
-        outline === "live" &&
-          "fr:bg-ok-wash fr:ring-1 fr:ring-inset fr:ring-ok-edge",
-        outline === "soon" && "fr:ring-1 fr:ring-inset fr:ring-line-strong",
-      )}
-      menu={menu}
-      menuLabel={menuLabel}
-      current={current}
-      lead={
-        time !== undefined ? (
-          <>
-            {/* Absolute against the row, whose box is the positioned one. */}
-            <i
-              aria-hidden="true"
-              className={cn(
-                "fr:absolute fr:top-2 fr:bottom-2 fr:left-0 fr:block fr:w-rail fr:rounded-full",
-                color ? EVENT_COLOR_CLASSES[color] : "fr:bg-line-strong",
-              )}
-            />
-            <span className="fr:w-time-column fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
-              {time}
-            </span>
-          </>
-        ) : (
-          lead
-        )
-      }
-      title={
-        outline && outlineWord ? (
-          <>
-            {title}
-            <span className="fr:sr-only">, {outlineWord}</span>
-          </>
-        ) : (
-          title
-        )
-      }
-      meta={meta}
-      trailing={trailing}
-      href={href}
-      onOpen={onOpen}
-    />
   );
 }
 
