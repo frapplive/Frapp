@@ -13,7 +13,6 @@ import { usePresenceOf } from "@/lib/presence/presence-store";
 import { useOpenMember } from "../directory/member-sheet";
 import { size, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -22,7 +21,6 @@ import {
   EmptyLine,
   ErrorCard,
   Skeleton,
-  SkeletonControl,
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
@@ -73,11 +71,6 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   } else if (!members.data) {
     body = (
       <Skeleton label={SIDE_PANE_WORDS.membersLoading}>
-        {searchable ? (
-          <View style={styles.search}>
-            <SkeletonControl />
-          </View>
-        ) : null}
         {/* The officers, each with their title, over everyone else. */}
         <SkeletonHeading over="section" />
         <Group>
@@ -100,15 +93,6 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   } else {
     body = (
       <>
-        {searchable ? (
-          <View style={styles.search}>
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              placeholder={SIDE_PANE_WORDS.searchMembers(rows.length)}
-            />
-          </View>
-        ) : null}
         {groups.length === 0 ? (
           <EmptyLine line={SIDE_PANE_WORDS.noMemberMatch} />
         ) : (
@@ -137,20 +121,23 @@ export function MembersScreen({ channelId }: { channelId: string }) {
 
   return (
     <Screen
+      bar={{
+        backTo: channel
+          ? isDirectChannel(channel)
+            ? conversationTitle(channel, viewerId, byId)
+            : `# ${channel.name}`
+          : undefined,
+        search:
+          searchable && members.data
+            ? {
+                value: query,
+                onChange: setQuery,
+                placeholder: SIDE_PANE_WORDS.searchMembers(rows.length),
+              }
+            : null,
+      }}
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={
-            channel
-              ? isDirectChannel(channel)
-                ? conversationTitle(channel, viewerId, byId)
-                : `# ${channel.name}`
-              : undefined
-          }
-          title={SIDE_PANE_WORDS.members}
-        />
-      }
+      header={<Header title={SIDE_PANE_WORDS.members} />}
     >
       {body}
     </Screen>

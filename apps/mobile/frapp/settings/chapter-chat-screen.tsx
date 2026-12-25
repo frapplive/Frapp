@@ -208,13 +208,9 @@ export function ReportQueueScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={channelId ? undefined : CHAT_TITLE}
-          title={CHAPTER_CHAT_WORDS.reports}
-        />
-      }
+      bar={{ backTo: channelId ? undefined : CHAT_TITLE }}
+
+      header={<Header title={CHAPTER_CHAT_WORDS.reports} />}
     >
       {body}
     </Screen>

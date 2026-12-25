@@ -227,13 +227,10 @@ describe("a council's Recruitment on the phone", () => {
     expect(said).not.toContain("bid");
   });
 
-  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
+  it("offers New season to whoever runs recruitment when there is none", async () => {
     h.list = { ...LIST, season: null, seasons: [] };
-    const said = await draw(<CouncilRecruitmentScreen />);
-    expect(said).toContain("New season");
-    expect(said.indexOf(WORDS.title)).toBeGreaterThan(
-      said.indexOf("New season"),
-    );
+    await draw(<CouncilRecruitmentScreen />);
+    expect(labelled(/New season/)).not.toHaveLength(0);
   });
 
   it("is read only while the council isn't paying", async () => {

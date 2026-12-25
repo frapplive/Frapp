@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
 import { HOME_PATH } from "./places";
@@ -13,15 +12,10 @@ export function GoneScreen({ line }: { line: string }) {
   const router = useRouter();
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          // Opened cold from a link, nothing is under it.
-          onLead={() =>
-            router.canGoBack() ? router.back() : router.replace(HOME_PATH)
-          }
-        />
-      }
+      bar={{
+        onBack: () =>
+          router.canGoBack() ? router.back() : router.replace(HOME_PATH),
+      }}
     >
       <EmptyLine line={line} />
     </Screen>

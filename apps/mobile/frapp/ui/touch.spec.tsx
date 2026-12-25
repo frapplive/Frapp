@@ -283,7 +283,7 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it("a page title's door: its chevron, drawn 16", async () => {
-    await draw(<Header title="Bylaws" onTitle={vi.fn()} lead="none" />);
+    await draw(<Header title="Bylaws" onTitle={vi.fn()} />);
     const chevron = pressable("Bylaws", "button");
     expect(drawnHeight(chevron)).toBe(16);
     expect(answers(chevron)).toBeGreaterThanOrEqual(size.touch);

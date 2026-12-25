@@ -90,7 +90,6 @@ import {
   text,
 } from "@repo/theme/phone";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
-import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
@@ -279,13 +278,8 @@ export function EditEventScreen({
   if (!edit.ready || !edit.target) {
     return (
       <Screen
-        header={
-          <Header
-            lead="close"
-            title={EVENT_FORM_LABELS.editTitle}
-            onLead={onClose}
-          />
-        }
+        bar={{ onCancel: onClose }}
+        header={<Header title={EVENT_FORM_LABELS.editTitle} />}
       >
         <View style={styles.form}>
           {edit.failed ? (
@@ -466,23 +460,17 @@ function EventFormFrame({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={heading}
-          onLead={() => guard.attempt(onClose)}
-          action={
-            <Button
-              track="event-form-screen: action label"
-              variant="main"
-              label={actionLabel}
-              unmet={unmet}
-              pending={pending || grants.loading}
-              onPress={onAction}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () => guard.attempt(onClose),
+        main: {
+          track: "event-form-screen: action label",
+          label: actionLabel,
+          unmet,
+          pending: pending || grants.loading,
+          onPress: onAction,
+        },
+      }}
+      header={<Header title={heading} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>

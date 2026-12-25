@@ -52,7 +52,9 @@ import { MINUTES_PAGE_COPY, transcriptTurns } from "@repo/validation";
 import { MinutesPartScreen } from "@/frapp/events/minutes-part";
 import { Chip } from "@/frapp/ui/chip";
 import { Face } from "@/frapp/ui/face";
+import type { BarAsks } from "@/frapp/ui/bar-asks";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<MinutesPartPage, { status: "ready" }>;
@@ -155,13 +157,12 @@ describe("a part of the minutes on the phone", () => {
     expect(text).toContain("Three or four a semester.");
     // A named member leads with a face; a voice nobody named, or one not
     // on the roster, is a plain chip.
-    expect(tree!.root.findAllByType(Face).map((face) => face.props.name)).toEqual([
-      "Elias Brandt",
-    ]);
-    expect(tree!.root.findAllByType(Chip).map((chip) => chip.props.label)).toEqual([
-      "Speaker 4",
-      "Tess Vaughn",
-    ]);
+    expect(
+      tree!.root.findAllByType(Face).map((face) => face.props.name),
+    ).toEqual(["Elias Brandt"]);
+    expect(
+      tree!.root.findAllByType(Chip).map((chip) => chip.props.label),
+    ).toEqual(["Speaker 4", "Tess Vaughn"]);
     await act(async () => find().props.onChangeText("kitchen"));
     text = screenText(tree!);
     expect(text).toContain("kitchen");
@@ -182,6 +183,26 @@ describe("a part of the minutes on the phone", () => {
     );
   });
 
+  it("types the transcript's search in the bar, and a text part has none", async () => {
+    const bar = () => tree!.root.findByType(Screen).props.bar as BarAsks;
+    state.page = ready({
+      kind: "transcript",
+      turns: TRANSCRIPT,
+      speakers: new Map(),
+    });
+    await draw();
+    expect(bar().search?.placeholder).toBe(MINUTES_PAGE_COPY.transcript.find);
+    // The one search on the screen is the bar's.
+    expect(find().props.value).toBe("");
+    await act(async () => bar().search!.onChange("kitchen"));
+    expect(find().props.value).toBe("kitchen");
+    expect(screenText(tree!)).not.toContain("Three or four a semester.");
+    act(() => tree!.unmount());
+    state.page = ready({ kind: "lines", lines: [] }, "Announcements");
+    await draw();
+    expect(bar().search ?? null).toBeNull();
+  });
+
   it("says when the part isn't there", async () => {
     state.page = { status: "gone" };
     await draw();
@@ -191,7 +212,10 @@ describe("a part of the minutes on the phone", () => {
   it("draws a part of minutes with no event by their own id (#7809)", async () => {
     state.page = { status: "gone" };
     state.meetingPage = ready(
-      { kind: "lines", lines: [{ kind: "line", head: null, text: "Retreat is in March." }] },
+      {
+        kind: "lines",
+        lines: [{ kind: "line", head: null, text: "Retreat is in March." }],
+      },
       "Announcements",
     );
     await act(async () => {

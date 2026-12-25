@@ -16,7 +16,7 @@ import { INTELLIGENCE_PAGE_WORDS } from "./settings-user-pages";
  * (today's: web's Chapter settings and Settings, the phone's Chapter settings
  * and Settings; the new tree's: web's Settings window and the phone's two
  * lists, through `settings-pages.ts`) and by web's Find dialog and the phone's
- * Search screen, which list the matches as their Settings group
+ * bar, which list the matches as their Settings group
  * (`find-results.ts`).
  *
  * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of

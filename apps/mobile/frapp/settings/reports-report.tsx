@@ -53,9 +53,9 @@ export function ReportScreen({ kind }: { kind: ReportKindKey }) {
   const hold = useConnection().isOffline ? CHAT_CARD_WORDS.offline : null;
   return (
     <Screen
-      header={
-        <Header lead="back" backTo={WORDS.title} title={WORDS.kinds[kind]} />
-      }
+      bar={{ backTo: WORDS.title }}
+
+      header={<Header title={WORDS.kinds[kind]} />}
     >
       <View style={styles.stack}>
         <View>

@@ -340,6 +340,8 @@ const KNOWN_GROUPS = [
   "typingDots",
   "emptyPiece",
 ];
+/** The `size` keys the page lists as Phone: the one bar at its foot. */
+const PHONE_SIZES = new Set(["barRow", "barPlaces", "barControl", "tab"]);
 /** The `size` keys the page lists as Paper: a ticket's own sizes. */
 const isPaperSize = (key) => /^ticket/.test(key);
 /**
@@ -640,7 +642,7 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     },
     // Sizes outgrew one family (the type shows at most 60 tokens in one), so
     // the window's, panes' and floating layers' widths are their own, and so
-    // are the sizes of things cut from paper.
+    // are the phone's bar and the things cut from paper.
     size: {
       tokens: family(
         "size",
@@ -648,7 +650,13 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
         "--spacing",
         px,
         "size",
-        (key) => !LAYOUT_SIZES.has(key) && !isPaperSize(key),
+        (key) =>
+          !LAYOUT_SIZES.has(key) && !PHONE_SIZES.has(key) && !isPaperSize(key),
+      ),
+    },
+    phone: {
+      tokens: family("size", "size", "--spacing", px, "size", (key) =>
+        PHONE_SIZES.has(key),
       ),
     },
     paper: {

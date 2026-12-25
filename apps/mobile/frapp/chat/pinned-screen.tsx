@@ -142,10 +142,10 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
     : undefined;
   return (
     <Screen
+      bar={{ backTo: name }}
+
       refreshable
-      header={
-        <Header lead="back" backTo={name} title={SIDE_PANE_WORDS.pinned} />
-      }
+      header={<Header title={SIDE_PANE_WORDS.pinned} />}
     >
       {/* Its rows read their `@` words against the chapter's names and
           roles, as the channel's do (#7602). */}

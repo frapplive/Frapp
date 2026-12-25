@@ -51,6 +51,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { NO_DOCUMENT_TYPE } from "@repo/hooks";
+import { CONTROL_WORDS } from "@repo/validation";
 import { ResourceUploadScreen } from "@/frapp/resources/resource-upload-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 
@@ -62,7 +63,9 @@ import { FrappUi } from "@/frapp/ui/provider";
 describe("the phone's Upload Type", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
-    state.upload.mockReset().mockResolvedValue({ status: "uploaded", title: "x" });
+    state.upload
+      .mockReset()
+      .mockResolvedValue({ status: "uploaded", title: "x" });
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -113,6 +116,30 @@ describe("the phone's Upload Type", () => {
       expect.anything(),
       undefined,
     );
+  });
+
+  it("offers Cancel only until something is sent, which leaving doesn't stop", async () => {
+    const offered = () =>
+      [CONTROL_WORDS.cancel, CONTROL_WORDS.back].filter(
+        (label) =>
+          tree!.root.findAll(
+            (each) =>
+              (each.type as unknown) === "Pressable" &&
+              each.props.accessibilityLabel === label,
+          ).length > 0,
+      );
+    let done: (sent: { status: string; title: string }) => void = () => {};
+    state.upload.mockReturnValue(
+      new Promise((resolve) => {
+        done = resolve;
+      }),
+    );
+    await draw();
+    expect(offered()).toEqual([CONTROL_WORDS.cancel]);
+    await sendOne();
+    expect(offered()).toEqual([CONTROL_WORDS.back]);
+    await act(async () => done({ status: "uploaded", title: "x" }));
+    expect(offered()).toEqual([CONTROL_WORDS.back]);
   });
 
   it("files none when No type is picked again", async () => {

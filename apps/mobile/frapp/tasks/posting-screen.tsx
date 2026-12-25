@@ -22,7 +22,6 @@ import {
   taskPath,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
 import { RecordBars } from "../ui/record-bars";
 import { Header } from "../ui/header";
 import { useInFront } from "../ui/in-front";
@@ -68,8 +67,25 @@ export function PostingScreen({ postingId }: { postingId: string }) {
   const { page } = moves;
   const ready = page.status === "ready" ? page : null;
 
+  const edit = (id: string) => ({
+    label: POSTING_PAGE_WORDS.edit,
+    symbol: "edit" as const,
+    onPress: () => router.push(asRoute(postingEditPath(id))),
+  });
   const more: MenuEntry[] = ready?.canManage
     ? [
+        // Claim has the bar, so Edit is a row here.
+        ...(ready.canClaim
+          ? [
+              {
+                label: POSTING_PAGE_WORDS.edit,
+                icon: "edit" as const,
+                disabled: hold.hold !== null,
+                detail: hold.hold ?? undefined,
+                onSelect: edit(ready.posting.id).onPress,
+              },
+            ]
+          : []),
         {
           label: POSTING_PAGE_WORDS.takeDown,
           icon: "delete",
@@ -82,35 +98,23 @@ export function PostingScreen({ postingId }: { postingId: string }) {
 
   return (
     <Screen
+      bar={{
+        backTo: POSTING_PAGE_WORDS.back,
+        main: ready?.canClaim
+          ? {
+              label: POSTING_PAGE_WORDS.claim,
+              symbol: "check",
+              unmet: hold.hold,
+              pending: moves.claiming,
+              onPress: () => moves.claim(ready.posting),
+            }
+          : ready?.canManage
+            ? { ...edit(ready.posting.id), unmet: hold.hold }
+            : null,
+      }}
       header={
         <Header
-          lead="back"
-          backTo={POSTING_PAGE_WORDS.back}
           thing={ready ? ready.posting.title : undefined}
-          action={
-            ready && (ready.canClaim || ready.canManage) ? (
-              <View style={styles.actions}>
-                {ready.canClaim ? (
-                  <Button
-                    variant={ready.canManage ? "quiet" : "main"}
-                    label={POSTING_PAGE_WORDS.claim}
-                    unmet={hold.hold}
-                    pending={moves.claiming}
-                    onPress={() => moves.claim(ready.posting)}
-                  />
-                ) : null}
-                {ready.canManage ? (
-                  <Button
-                    label={POSTING_PAGE_WORDS.edit}
-                    unmet={hold.hold}
-                    onPress={() =>
-                      router.push(asRoute(postingEditPath(ready.posting.id)))
-                    }
-                  />
-                ) : null}
-              </View>
-            ) : undefined
-          }
           more={more.length > 0 ? more : undefined}
         />
       }

@@ -117,13 +117,9 @@ function RolesScreen({ straight = false }: { straight?: boolean }) {
   const permissions = useMyPermissions().data?.permissions;
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={ROLES_PAGE_WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={ROLES_PAGE_WORDS.title} />}
     >
       {permissions === undefined ? (
         <ScreenSkeleton />
@@ -341,13 +337,9 @@ function GroupsScreen() {
   });
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={ROLES_PAGE_WORDS.title}
-          title={ROLES_PAGE_WORDS.groups}
-        />
-      }
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+
+      header={<Header title={ROLES_PAGE_WORDS.groups} />}
     >
       {groups.isPending ? (
         <ScreenSkeleton rows={2} />
@@ -416,13 +408,9 @@ function TransferScreen() {
   const permissions = useMyPermissions().data?.permissions;
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={ROLES_PAGE_WORDS.title}
-          title={ROLES_PAGE_WORDS.transferPresidency}
-        />
-      }
+      bar={{ backTo: ROLES_PAGE_WORDS.title }}
+
+      header={<Header title={ROLES_PAGE_WORDS.transferPresidency} />}
     >
       {permissions === undefined ? (
         <ScreenSkeleton rows={2} />

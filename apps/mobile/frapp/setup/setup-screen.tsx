@@ -58,15 +58,10 @@ export function SetupScreen() {
   }, [gone, router]);
   return (
     <Screen
+      bar={{ onBack: () => router.back() }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          onLead={() => router.back()}
-          thing={setup.title}
-          more={[hide]}
-        />
-      }
+      header={<Header thing={setup.title} more={[hide]} />}
     >
       <CouncilNotice />
       <View style={styles.page}>

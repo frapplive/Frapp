@@ -377,8 +377,8 @@ describe("An album on the phone", () => {
 
   it("gives a member Save all photos, a photo's Copy Image and Save, and no edits", async () => {
     await drawAlbum();
-    await press(/^More for/);
-    expect(menuRows()).toEqual([PHOTOS_COPY.saveAll]);
+    // The album's one row is its own button, never a "..." of one.
+    expect(find(/^More for/)).toHaveLength(0);
     await press(PHOTOS_COPY.saveAll);
     expect(h.save).toHaveBeenCalledWith(
       "album:a-formal",

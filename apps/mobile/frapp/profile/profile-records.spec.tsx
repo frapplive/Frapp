@@ -53,6 +53,23 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     retry: vi.fn(),
   }),
 }));
+// Who may log is New's own rule, for the bar's Log hours too.
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/shell-look")>()),
+  useShellLook: () => ({
+    places: [],
+    access: {
+      kind: "chapter",
+      permissions: state.permissions,
+      enabledModules: { hours: state.modules.has("hours") },
+      chatOnly: plan.chatOnly,
+    },
+  }),
+}));
+vi.mock("@repo/hooks/use-my-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-my-roles")>()),
+  useIncludesMe: () => true,
+}));
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({ council: false }),
 }));
@@ -137,6 +154,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 
 import { useRouter } from "expo-router";
+import { profilePath } from "@/frapp/shell/places";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
 import {
   PROFILE_RECORDS_WORDS,
@@ -439,6 +457,18 @@ describe("a service entry", () => {
 });
 
 describe("who may log and withdraw", () => {
+  it("logs hours from the bar on your page, only for a member who can log", async () => {
+    await draw(<ProfileScreen />);
+    await press("Log hours");
+    expect(vi.mocked(useRouter().dismissTo)).toHaveBeenCalledWith(
+      profilePath("service", { logHours: true }),
+    );
+    act(() => tree!.unmount());
+    state.permissions = [];
+    await draw(<ProfileScreen />);
+    expect(text()).not.toContain("Log hours");
+  });
+
   it("shows no Log hours while the chapter is chat only (#8877)", async () => {
     plan.chatOnly = true;
     state.permissions = ["service:log"];
@@ -458,8 +488,11 @@ describe("who may log and withdraw", () => {
     expect(text()).not.toContain("Log it again");
     act(() => tree!.unmount());
     await draw(<ServiceEntryScreen entryId="wait" />);
-    await press("More for Service entry");
-    expect(menuLabels()).toEqual(["View proof"]);
+    // View proof is all there is, so it is a button and there is no menu.
+    expect(() => find("More for Service entry")).toThrow();
+    expect(find("View proof")).toBeTruthy();
+    expect(text()).not.toContain("Withdraw");
+    expect(() => find("Withdraw")).toThrow();
   });
 
   it("an approver without service:log may still withdraw a waiting entry", async () => {
