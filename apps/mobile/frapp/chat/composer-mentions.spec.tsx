@@ -668,6 +668,9 @@ describe("the phone composer's + list (R6Composer)", () => {
     await type("+ri");
     await pickRow(0);
     await send();
+    // From its first letter: the same words whole, this soon, would be the
+    // box handing back what was sent (`useClearedOnSend`).
+    await type("+");
     await type("+Ride list for formal");
     await send();
     expect(onSend).toHaveBeenLastCalledWith(

@@ -81,6 +81,7 @@ export function ComposerField({
   stacked,
   locked,
   busy,
+  isStaleEcho,
   onWords,
   onSelection,
 }: {
@@ -100,6 +101,8 @@ export function ComposerField({
   locked: boolean;
   /** Dimmed while the box waits for its send. */
   busy: boolean;
+  /** Whether a change is the words just sent, put back (`useClearedOnSend`). */
+  isStaleEcho: (words: string) => boolean;
   /** Each change the keyboard makes, after the list has it. */
   onWords: (words: string) => void;
   onSelection: (selection: { start: number; end: number }) => void;
@@ -130,6 +133,7 @@ export function ComposerField({
         {...drawn}
         {...list}
         onChangeText={(next) => {
+          if (isStaleEcho(next)) return;
           list.onChangeText(next);
           onWords(next);
         }}

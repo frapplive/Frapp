@@ -39,6 +39,7 @@ import {
 } from "@repo/hooks/rush-prospect-pane";
 import type { RushProspectActionKind } from "@repo/hooks/rush-prospect-actions";
 import { RUSH_NOTE_MAX } from "@repo/validation";
+import { useSettledPress } from "@/lib/use-settled-press";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { InviteSheet } from "../directory/invite-sheet";
 import { color, opacity, size, space, text } from "../theme";
@@ -610,7 +611,8 @@ function NoteLine({
     writable,
     failed,
   });
-  const { editing, setEditing, setDeleting, save } = line;
+  const { editing, setEditing, setDeleting } = line;
+  const save = useSettledPress(line.save);
   const entries: MenuEntry[] = line.actions.map(({ action, ...entry }) => ({
     ...entry,
     icon: NOTE_ACTION_SYMBOLS[action],
@@ -635,10 +637,7 @@ function NoteLine({
               onChangeText={setEditing}
             />
             <View style={styles.editActions}>
-              <Button
-                label={WORDS.cancel}
-                onPress={() => setEditing(null)}
-              />
+              <Button label={WORDS.cancel} onPress={() => setEditing(null)} />
               <Button
                 variant="main"
                 label={WORDS.save}
@@ -703,6 +702,7 @@ function NoteComposer({
     draftable,
     failed,
   });
+  const send = useSettledPress(submit);
 
   return (
     <View style={styles.composer}>
@@ -719,7 +719,7 @@ function NoteComposer({
         symbol="send"
         tone={body ? "on" : "plain"}
         label={WORDS.addNote}
-        onPress={submit}
+        onPress={send}
       />
     </View>
   );
