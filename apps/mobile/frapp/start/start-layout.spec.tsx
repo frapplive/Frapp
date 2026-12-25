@@ -222,21 +222,6 @@ describe("the frame of the screens before the app", () => {
     expect(light.heard).toEqual([]);
   });
 
-  // The app's launch is timed from here. Started any sooner, a slow phone spent
-  // it at the door and opened on the channel list.
-  it("says they are going only as they go", async () => {
-    const onGoes = vi.fn();
-    await draw({ screen: "away", to: "/chat", opens: true, onGoes });
-    act(() => route.away.through!());
-    act(() => void vi.advanceTimersByTime(timing.houseStays - 1));
-    expect(onGoes).not.toHaveBeenCalled();
-    act(() => app.onIn!());
-    expect(redirects()).toEqual(["/chat"]);
-    expect(onGoes).toHaveBeenCalledTimes(1);
-    act(() => void vi.advanceTimersByTime(1));
-    expect(onGoes).toHaveBeenCalledTimes(1);
-  });
-
   it("goes in anyway when the door is too long about it", async () => {
     await draw({ screen: "away", to: "/chat", opens: true });
     act(() => app.onIn!());

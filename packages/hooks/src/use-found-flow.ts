@@ -117,7 +117,10 @@ export type FoundCalls = {
 export type FoundGo = {
   /** Back to Find your chapter, which this follows. */
   toFind: () => void;
-  /** Into the app, at the chapter's channel once it is known. */
+  /**
+   * Into the app. Web opens the chapter's channel, once it is known; the phone
+   * opens on Chat home.
+   */
   intoApp: (channelId: string | null) => void;
 };
 

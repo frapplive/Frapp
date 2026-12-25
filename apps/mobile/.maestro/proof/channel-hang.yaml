@@ -64,16 +64,7 @@ tags:
     visible: "general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Signing in lands in the chapter's channel with the tabs under it, and the
-# subflow above took its "Back to Channels". If that label wasn't there, take
-# Android's Back as a member would: with the tabs under the channel it reaches
-# Chat home, known by its New message; without them it leaves Frapp and the
-# wait below fails, which is the bug it would be.
-- runFlow:
-    when:
-      notVisible: "New message"
-    commands:
-      - back
+# Signing in lands on Chat home, known by its New message, never in a channel.
 - extendedWaitUntil:
     visible: "New message"
     timeout: 60000

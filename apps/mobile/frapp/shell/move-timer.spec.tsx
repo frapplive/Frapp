@@ -157,8 +157,8 @@ describe("click to content on the phone (#7604)", () => {
       vi.mocked(useGlobalSearchParams).mockReturnValue(params as never);
       await draw(false);
     };
-    await at({ channel: "a1", message: "9", landing: "1" });
-    await at({ channel: "a1", message: "9", landing: undefined });
+    await at({ channel: "a1", message: "9", still: "1" });
+    await at({ channel: "a1", message: "9", still: undefined });
     await at({ channel: "a1" });
     expect(heard).toEqual(["channel/message"]);
     // Another message in it, from a notification, is somewhere they went.

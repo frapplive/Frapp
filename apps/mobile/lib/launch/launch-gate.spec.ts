@@ -56,7 +56,7 @@ describe("the launch gate (#5449)", () => {
     expect(gate.lifted()).toBe("ready");
   });
 
-  it("stays up through chat home's jump into the last channel, and lifts on the channel's rows", () => {
+  it("stays up while a tap's channel opens over chat home, and lifts on the channel's rows", () => {
     const { clock, gate } = setup();
     const home = {};
     const channel = {};

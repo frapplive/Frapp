@@ -159,19 +159,6 @@ const GENERAL_THREAD_SHOWN = () =>
   document.querySelectorAll('[aria-label*=" AM, "], [aria-label*=" PM, "]').length > 3;
 
 /**
- * Chat opens the member's last channel over the list on launch (#7153), so
- * a shot of the list itself steps back from it first.
- */
-async function backToChannels(page) {
-  await page.waitForTimeout(1500);
-  const back = page.locator('[aria-label="Back to Channels"]').first();
-  if (await back.isVisible().catch(() => false)) {
-    await back.click();
-    await page.waitForTimeout(2000);
-  }
-}
-
-/**
  * The "Signed in on this ..." card a fresh sign-in leaves in the first
  * channel is the operator's session, not the product: dismiss it if shown.
  */
@@ -196,7 +183,6 @@ const APP_SCREENS = [
     slug: "01-home-chat",
     route: "/chat",
     label: "Chat — the chapter's channels and Up next",
-    act: backToChannels,
     ready: GENERAL_ROW_SHOWN,
   },
   // There is no `02-ask-answer` shot since 2026-11-12: the seeded demo stack
@@ -234,7 +220,6 @@ const STORE_SCREENS = [
     slug: "01-chat-home",
     route: "/chat",
     label: "Chat — channels, unread marks, Up next",
-    act: backToChannels,
     // The channel rows are one query, Up next another, the unread marks a
     // third: wait for all three.
     ready: () =>
