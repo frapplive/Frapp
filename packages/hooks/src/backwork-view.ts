@@ -66,7 +66,8 @@ export const BACKWORK_WORDS = {
   noMatch: "No files match",
   clearAll: "Clear search and filters",
   /** The zip (§ Browsing and Search, "Zip download, capped"). */
-  zip: (count: number) => `Download ${count.toLocaleString("en-US")} as a zip`,
+  zip: (count: number) =>
+    `Download ${count.toLocaleString("en-US")} as a zip`,
   zipNarrow: `Narrow to ${MAX_BACKWORK_ZIP_FILES} files or fewer for a zip`,
   zipping: (done: number, total: number) => `Zipping ${done} of ${total}`,
   zipPartial: (added: number, total: number) =>
@@ -142,8 +143,7 @@ export const BACKWORK_WORDS = {
   save: "Save",
   /** A course's name and nicknames (§ Course Names). */
   nameCourse: (label: string) => `Name ${label}`,
-  nameCourseLine:
-    "What members call this class. Any of these names finds its files.",
+  nameCourseLine: "What members call this class. Any of these names finds its files.",
   courseName: "Course name",
   courseNameHint: "Calculus I",
   nameLocked: "Only a backwork admin can change a name that's set.",
@@ -152,8 +152,7 @@ export const BACKWORK_WORDS = {
   alsoCalled: "Also called",
   nicknameHint: "Calc 1, then Enter",
   nicknames: "Nicknames",
-  numbersMatch:
-    "Numbers match either way: \u201cCalc 1\u201d also finds \u201cCalc I\u201d.",
+  numbersMatch: "Numbers match either way: \u201cCalc 1\u201d also finds \u201cCalc I\u201d.",
   removeNickname: (text: string) => `Remove ${text}`,
   nothingChanged: "Nothing changed",
   savedCourse: (label: string) => `Saved ${label}`,
@@ -168,7 +167,8 @@ export const BACKWORK_WORDS = {
   saved: (name: string) => `Saved ${name}`,
   cantRename: "Couldn't rename it",
   mergeTitle: (label: string) => `Merge ${label}`,
-  mergeLine: "Its files move to the one you pick. This can't be undone.",
+  mergeLine:
+    "Its files move to the one you pick. This can't be undone.",
   mergeInto: "Merge into",
   mergeIntoHint: "Pick one",
   merge: "Merge",
@@ -218,22 +218,13 @@ export function backworkCleanupRows(library: {
   const byCourse = new Map<string, number>();
   for (const row of library.rows ?? []) {
     if (row.department) {
-      byDepartment.set(
-        row.department.id,
-        (byDepartment.get(row.department.id) ?? 0) + 1,
-      );
+      byDepartment.set(row.department.id, (byDepartment.get(row.department.id) ?? 0) + 1);
     }
     if (row.professor) {
-      byProfessor.set(
-        row.professor.id,
-        (byProfessor.get(row.professor.id) ?? 0) + 1,
-      );
+      byProfessor.set(row.professor.id, (byProfessor.get(row.professor.id) ?? 0) + 1);
     }
     if (row.courseEntry) {
-      byCourse.set(
-        row.courseEntry.id,
-        (byCourse.get(row.courseEntry.id) ?? 0) + 1,
-      );
+      byCourse.set(row.courseEntry.id, (byCourse.get(row.courseEntry.id) ?? 0) + 1);
     }
   }
   const departmentById = new Map(library.departments.map((d) => [d.id, d]));
@@ -241,10 +232,7 @@ export function backworkCleanupRows(library: {
     a.label.localeCompare(b.label, "en-US", { sensitivity: "base" });
   // "MATH 210" before "MATH 1010".
   const byCode = (a: BackworkCleanupRow, b: BackworkCleanupRow) =>
-    a.label.localeCompare(b.label, "en-US", {
-      sensitivity: "base",
-      numeric: true,
-    });
+    a.label.localeCompare(b.label, "en-US", { sensitivity: "base", numeric: true });
   const courses: BackworkCleanupRow[] = [];
   for (const entry of library.courses ?? []) {
     const department = departmentById.get(entry.department_id);
@@ -256,17 +244,12 @@ export function backworkCleanupRows(library: {
       entity: "course",
       id: entry.id,
       label: code,
-      fullName:
-        entry.name ??
-        (entry.nicknames.length ? entry.nicknames.join(", ") : null),
+      fullName: entry.name ?? (entry.nicknames.length ? entry.nicknames.join(", ") : null),
       current: entry.name ?? "",
       files: byCourse.get(entry.id) ?? 0,
       course: {
         departmentId: department.id,
-        courseNumber: backworkCourseNumber(
-          department.code,
-          entry.course_number,
-        ),
+        courseNumber: backworkCourseNumber(department.code, entry.course_number),
       },
     });
   }
@@ -619,8 +602,7 @@ export function useBackworkLibrary(enabled: boolean): BackworkLibrary {
     professors: (professors.data ?? []) as BackworkProfessor[],
     courses: (courses.data ?? []) as BackworkCourse[],
     failed,
-    error:
-      resources.error ?? departments.error ?? professors.error ?? undefined,
+    error: resources.error ?? departments.error ?? professors.error ?? undefined,
     retrying:
       resources.isFetching || departments.isFetching || professors.isFetching,
     retry: () => {
@@ -678,8 +660,7 @@ export function useBackworkSearch(
     setFilters((prev) => ({ ...prev, [key]: value }));
   const filterRows = FILTERS.filter(
     (filter) =>
-      options[OPTION_FOR[filter.key]].length > 0 ||
-      applied[filter.key] !== null,
+      options[OPTION_FOR[filter.key]].length > 0 || applied[filter.key] !== null,
   ).map((filter) =>
     anyFilterRow({
       key: filter.key,

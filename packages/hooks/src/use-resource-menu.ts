@@ -108,9 +108,9 @@ export function starredOf(
   target: { kind: "folder" | "document"; id: string } | null,
 ): boolean | undefined {
   if (!stars || !target) return undefined;
-  return (
-    target.kind === "folder" ? stars.folder_ids : stars.document_ids
-  ).includes(target.id);
+  return (target.kind === "folder" ? stars.folder_ids : stars.document_ids).includes(
+    target.id,
+  );
 }
 
 export function useResourceMenuState({
@@ -147,9 +147,7 @@ export function useResourceMenuState({
       { target, pinned },
       {
         onSuccess: () =>
-          toasts.say(
-            pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned,
-          ),
+          toasts.say(pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned),
         onError: (error) =>
           toasts.sayFailed(RESOURCES_WORDS.cantPin, errorCopy(error)),
       },
@@ -188,9 +186,7 @@ export function useResourceMenuState({
         // Minutes by their own address, which names them whatever has
         // loaded and opens on either app.
         copyLink(
-          doc.meeting_id
-            ? minutesWebHref(doc.meeting_id)
-            : documentWebHref(doc.id),
+          doc.meeting_id ? minutesWebHref(doc.meeting_id) : documentWebHref(doc.id),
         );
         return;
       case "details":

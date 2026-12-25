@@ -2,7 +2,11 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { formatDay, formatWeekdayDay } from "@repo/formatting";
-import { memberViewVocabulary, titleCase, vocab } from "@repo/org-archetypes";
+import {
+  memberViewVocabulary,
+  titleCase,
+  vocab,
+} from "@repo/org-archetypes";
 import {
   SEMESTER_SETTINGS_COPY,
   UNSAVED_CHANGES_WORDS,

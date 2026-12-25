@@ -145,11 +145,7 @@ describe("newSemesterForm", () => {
 
   it("is ready with a name, and the draft's own days win", () => {
     const form = newSemesterForm({
-      draft: {
-        ...EMPTY_SEMESTER_DRAFT,
-        label: " Fall 2026 ",
-        end: "2026-12-12",
-      },
+      draft: { ...EMPTY_SEMESTER_DRAFT, label: " Fall 2026 ", end: "2026-12-12" },
       status: "ready",
       archives: [spring],
       today: "2026-12-10",

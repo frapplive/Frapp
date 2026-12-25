@@ -60,10 +60,7 @@ export function placeNamer(index: {
     for (let at = place.parent; at; at = at.parent as typeof at) {
       above.unshift(at.label);
     }
-    return {
-      label: place.label,
-      path: above.length > 0 ? above.join(SEPARATOR) : null,
-    };
+    return { label: place.label, path: above.length > 0 ? above.join(SEPARATOR) : null };
   };
 }
 

@@ -15,13 +15,7 @@ const folders: PickerFolder[] = [
   { id: "f1", name: "Rush", my_can_add: true, who_can_see: null },
   { id: "f2", name: "Rush / Flyers", my_can_add: false, who_can_see: null },
   { id: "f3", name: "Exec", my_can_add: false, who_can_see: ["tier:exec"] },
-  {
-    id: "f4",
-    name: "Drive",
-    my_can_add: true,
-    drive_folder_id: "d1",
-    who_can_see: null,
-  },
+  { id: "f4", name: "Drive", my_can_add: true, drive_folder_id: "d1", who_can_see: null },
 ];
 
 const member = { userId: "u1", manages: false, uploads: false };
@@ -33,11 +27,7 @@ describe("folderChoice", () => {
       label: "Flyers",
       path: "Rush",
     });
-    expect(folderChoice(null, TOP)).toEqual({
-      name: null,
-      label: TOP,
-      path: null,
-    });
+    expect(folderChoice(null, TOP)).toEqual({ name: null, label: TOP, path: null });
   });
 });
 
@@ -68,9 +58,10 @@ describe("placeNamer", () => {
 
 describe("uploadFolderChoices", () => {
   it("offers the top only to Upload or Manage, and folders by my_can_add", () => {
-    expect(
-      uploadFolderChoices(folders, member, TOP).map((c) => c.name),
-    ).toEqual(["Drive", "Rush"]);
+    expect(uploadFolderChoices(folders, member, TOP).map((c) => c.name)).toEqual([
+      "Drive",
+      "Rush",
+    ]);
     expect(
       uploadFolderChoices(folders, { ...member, uploads: true }, TOP)[0]!.name,
     ).toBeNull();

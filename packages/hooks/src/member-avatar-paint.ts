@@ -12,9 +12,8 @@ import {
  * plainly not a design, so a tree that forgot its provider shows in review
  * and never passes for a look.
  */
-const UNPAINTED_MEMBER_AVATAR: MemberAvatarPaint = memberAvatarPaintByHue(
-  (hue) => ({ fill: "transparent", text: hue }),
-);
+const UNPAINTED_MEMBER_AVATAR: MemberAvatarPaint =
+  memberAvatarPaintByHue((hue) => ({ fill: "transparent", text: hue }));
 
 /**
  * The paint the member hooks tint an initials avatar with

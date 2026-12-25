@@ -5,7 +5,10 @@ import {
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
-import { lastYearBareDay, lastYearEventDay } from "@repo/formatting";
+import {
+  lastYearBareDay,
+  lastYearEventDay,
+} from "@repo/formatting";
 import {
   LAST_YEAR_COPY,
   aiSuggestionRefusalLine,
@@ -73,16 +76,16 @@ export function isLastYearSuggestion(item: AiSuggestion): boolean {
 export function lastYearRows(
   suggestions: readonly AiSuggestion[],
 ): LastYearRow[] {
-  const events = suggestions
-    .filter(isWaitingEvent)
-    .map((item): LastYearRow => ({
+  const events = suggestions.filter(isWaitingEvent).map(
+    (item): LastYearRow => ({
       key: `last-year:${item.id}`,
       suggestionId: item.id,
       kind: "event",
       title: item.event.name,
       meta: lastYearEventLine(lastYearEventDay(item.event), item.event.times),
       seed: null,
-    }));
+    }),
+  );
   const tasks = suggestions.filter(isLastYearTask).map((item): LastYearRow => {
     const task = item.task!;
     return {
@@ -144,8 +147,7 @@ export function useLastYearSuggestion(
   if (!suggestionId) return { status: "gone" };
   const kept = item ?? (found?.id === suggestionId ? found : null);
   if (kept) return { status: "ready", item: kept };
-  if (!list.data)
-    return list.isError ? { status: "error" } : { status: "loading" };
+  if (!list.data) return list.isError ? { status: "error" } : { status: "loading" };
   return { status: "gone" };
 }
 
@@ -221,9 +223,9 @@ export function useLastYearDecide(): {
 } {
   const dismiss = useDismissAiSuggestion();
   const pending = dismiss.isPending
-    ? typeof dismiss.variables === "string"
-      ? dismiss.variables
-      : (dismiss.variables?.id ?? null)
+    ? (typeof dismiss.variables === "string"
+        ? dismiss.variables
+        : (dismiss.variables?.id ?? null))
     : null;
   const decide = async (
     id: string,

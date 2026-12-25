@@ -210,9 +210,8 @@ export function categoryDropOrder(
   const place = entries
     .filter((_, index) => index !== from)
     .slice(0, to)
-    .filter(
-      (entry) => entry.kind === "heading" && entry.categoryId !== null,
-    ).length;
+    .filter((entry) => entry.kind === "heading" && entry.categoryId !== null)
+    .length;
   const next = ids.filter((id) => id !== held.categoryId);
   next.splice(place, 0, held.categoryId);
   return next.every((id, index) => id === ids[index]) ? null : next;

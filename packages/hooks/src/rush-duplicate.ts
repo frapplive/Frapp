@@ -144,10 +144,7 @@ export function rushCompareRows({
     {
       key: "stage",
       label: WORDS.stage,
-      ...pick(
-        (c) => ({ text: rushStageLabel(stages, c) }),
-        addedIsNew ? form : added,
-      ),
+      ...pick((c) => ({ text: rushStageLabel(stages, c) }), addedIsNew ? form : added),
     },
     {
       key: "bid",

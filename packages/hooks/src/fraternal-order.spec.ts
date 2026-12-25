@@ -87,7 +87,10 @@ describe("fraternalOrderComparator", () => {
 
   test("an equal place falls back to last name", () => {
     expect(
-      sorted([member("Al Zed", "alpha", 3), member("Bo Abe", "alpha", 3)]),
+      sorted([
+        member("Al Zed", "alpha", 3),
+        member("Bo Abe", "alpha", 3),
+      ]),
     ).toEqual(["Bo Abe", "Al Zed"]);
   });
 
@@ -224,13 +227,7 @@ describe("fraternalRank (#6529)", () => {
   test("a member without a user id is skipped", () => {
     expect(
       fraternalRank(
-        [
-          {
-            display_name: "x",
-            pledge_class_id: "alpha",
-            fraternal_position: 1,
-          },
-        ],
+        [{ display_name: "x", pledge_class_id: "alpha", fraternal_position: 1 }],
         CLASSES,
       ).size,
     ).toBe(0);
@@ -313,12 +310,7 @@ describe("fraternalDrop (#6529)", () => {
       fraternalDrop({ ...base, userId: "Ann", toClassId: "alpha", toIndex: 0 }),
     ).toBeNull();
     expect(
-      fraternalDrop({
-        ...base,
-        userId: "Nobody",
-        toClassId: "alpha",
-        toIndex: 0,
-      }),
+      fraternalDrop({ ...base, userId: "Nobody", toClassId: "alpha", toIndex: 0 }),
     ).toBeNull();
     expect(
       fraternalDrop({ ...base, userId: "Ann", toClassId: "gone", toIndex: 0 }),

@@ -14,12 +14,7 @@ function event(id: string, name: string, startsIn: number) {
 }
 
 function choices(events: ReturnType<typeof event>[]) {
-  return newMinutesChoices({
-    events,
-    meetings: [],
-    taken: new Set(),
-    now: NOW,
-  });
+  return newMinutesChoices({ events, meetings: [], taken: new Set(), now: NOW });
 }
 
 describe("newMinutesChoices", () => {

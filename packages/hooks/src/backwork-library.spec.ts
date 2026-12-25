@@ -101,14 +101,7 @@ describe("toLibraryRows", () => {
 
   it("drops a reference to an entry that no longer exists", () => {
     const [row] = toLibraryRows(
-      [
-        resource({
-          id: "x",
-          professor_id: "p-gone",
-          department_id: "d-gone",
-          course_number: "1",
-        }),
-      ],
+      [resource({ id: "x", professor_id: "p-gone", department_id: "d-gone", course_number: "1" })],
       departments,
       professors,
     );
@@ -133,14 +126,8 @@ describe("compareByTerm", () => {
   });
 
   it("orders terms inside one year Fall, Summer, Spring, Winter", () => {
-    const terms = ["Winter", "Fall", "Spring", "Summer"].map(
-      (semester, index) =>
-        resource({
-          id: semester,
-          semester,
-          year: 2026,
-          created_at: `2026-0${index + 1}-01`,
-        }),
+    const terms = ["Winter", "Fall", "Spring", "Summer"].map((semester, index) =>
+      resource({ id: semester, semester, year: 2026, created_at: `2026-0${index + 1}-01` }),
     );
     const ordered = toLibraryRows(terms, [], [])
       .sort(compareByTerm)
@@ -151,48 +138,38 @@ describe("compareByTerm", () => {
 
 describe("queryLibrary", () => {
   it("returns everything, newest term first, with no query or filter", () => {
-    const ids = queryLibrary(rows, "", NO_FILTERS).map(
-      (hit) => hit.item.resource.id,
-    );
+    const ids = queryLibrary(rows, "", NO_FILTERS).map((hit) => hit.item.resource.id);
     expect(ids).toEqual(["csci-mid", "cogs-hw", "undated"]);
   });
 
   it("forgives a typo", () => {
-    const ids = queryLibrary(rows, "homwork", NO_FILTERS).map(
-      (hit) => hit.item.resource.id,
-    );
+    const ids = queryLibrary(rows, "homwork", NO_FILTERS).map((hit) => hit.item.resource.id);
     expect(ids).toEqual(["cogs-hw"]);
   });
 
   it("expands shorthand such as hw and mt", () => {
-    expect(
-      queryLibrary(rows, "hw", NO_FILTERS).map((hit) => hit.item.resource.id),
-    ).toEqual(["cogs-hw"]);
-    expect(
-      queryLibrary(rows, "mt", NO_FILTERS).map((hit) => hit.item.resource.id),
-    ).toEqual(["csci-mid"]);
+    expect(queryLibrary(rows, "hw", NO_FILTERS).map((hit) => hit.item.resource.id)).toEqual([
+      "cogs-hw",
+    ]);
+    expect(queryLibrary(rows, "mt", NO_FILTERS).map((hit) => hit.item.resource.id)).toEqual([
+      "csci-mid",
+    ]);
   });
 
   it("finds a course typed without the space", () => {
-    const ids = queryLibrary(rows, "cogs2120", NO_FILTERS).map(
-      (hit) => hit.item.resource.id,
-    );
+    const ids = queryLibrary(rows, "cogs2120", NO_FILTERS).map((hit) => hit.item.resource.id);
     expect(ids).toEqual(["cogs-hw"]);
   });
 
   it("applies every filter before searching", () => {
     const filtered = (filters: Partial<typeof NO_FILTERS>) =>
-      queryLibrary(rows, "", { ...NO_FILTERS, ...filters }).map(
-        (hit) => hit.item.resource.id,
-      );
+      queryLibrary(rows, "", { ...NO_FILTERS, ...filters }).map((hit) => hit.item.resource.id);
     expect(filtered({ course: "COGS 2120" })).toEqual(["cogs-hw"]);
     expect(filtered({ professorId: "p-thompson" })).toEqual(["csci-mid"]);
     expect(filtered({ term: "Fall 2025" })).toEqual(["cogs-hw"]);
     expect(filtered({ type: "Notes" })).toEqual(["undated"]);
     expect(filtered({ variant: "Answer Key" })).toEqual(["csci-mid"]);
-    expect(filtered({ course: "COGS 2120", variant: "Answer Key" })).toEqual(
-      [],
-    );
+    expect(filtered({ course: "COGS 2120", variant: "Answer Key" })).toEqual([]);
   });
 });
 
@@ -207,21 +184,11 @@ describe("filterOptions", () => {
   it("offers only values some row has, in a useful order", () => {
     const options = filterOptions(rows);
     expect(options.course).toEqual([
-      {
-        value: "COGS 2120",
-        label: "COGS 2120 · Cognitive Science",
-        short: "COGS 2120",
-      },
+      { value: "COGS 2120", label: "COGS 2120 · Cognitive Science", short: "COGS 2120" },
       { value: "CSCI 1100", label: "CSCI 1100", short: "CSCI 1100" },
     ]);
-    expect(options.professor.map((option) => option.label)).toEqual([
-      "Bram",
-      "Thompson",
-    ]);
-    expect(options.term.map((option) => option.value)).toEqual([
-      "Spring 2026",
-      "Fall 2025",
-    ]);
+    expect(options.professor.map((option) => option.label)).toEqual(["Bram", "Thompson"]);
+    expect(options.term.map((option) => option.value)).toEqual(["Spring 2026", "Fall 2025"]);
     expect(options.variant.map((option) => option.value)).toEqual([
       "Student Copy",
       "Answer Key",
@@ -236,10 +203,7 @@ describe("liveFilters", () => {
     const kept = { ...NO_FILTERS, professorId: "p-bram", term: "Fall 2025" };
     expect(liveFilters(kept, options)).toBe(kept);
     expect(
-      liveFilters(
-        { ...NO_FILTERS, professorId: "p-merged-away", course: "COGS 2120" },
-        options,
-      ),
+      liveFilters({ ...NO_FILTERS, professorId: "p-merged-away", course: "COGS 2120" }, options),
     ).toEqual({ ...NO_FILTERS, course: "COGS 2120" });
   });
 });
@@ -377,16 +341,8 @@ describe("course names and nicknames (#3848)", () => {
 
   it("labels the Course filter option with the course name when there is one", () => {
     const options = filterOptions(rows).course;
-    expect(options).toContainEqual({
-      value: "MATH 1010",
-      label: "MATH 1010 · Calculus I",
-      short: "MATH 1010",
-    });
-    expect(options).toContainEqual({
-      value: "MATH 1020",
-      label: "MATH 1020 · Mathematics",
-      short: "MATH 1020",
-    });
+    expect(options).toContainEqual({ value: "MATH 1010", label: "MATH 1010 · Calculus I", short: "MATH 1010" });
+    expect(options).toContainEqual({ value: "MATH 1020", label: "MATH 1020 · Mathematics", short: "MATH 1020" });
   });
 });
 
@@ -394,13 +350,7 @@ describe("a number that repeats its department code (#5580)", () => {
   it("joins the course its bare number names, and reads the code once", () => {
     const math = { id: "d-math", code: "MATH", name: "Mathematics" };
     const [row] = toLibraryRows(
-      [
-        resource({
-          id: "r",
-          department_id: "d-math",
-          course_number: "MATH 1010",
-        }),
-      ],
+      [resource({ id: "r", department_id: "d-math", course_number: "MATH 1010" })],
       [math],
       [],
       [
@@ -421,12 +371,7 @@ describe("a number that repeats its department code (#5580)", () => {
 
 describe("numbers in course names (#3848 review)", () => {
   const math = { id: "d-math", code: "MATH", name: "Mathematics" };
-  const course = (
-    id: string,
-    number: string,
-    name: string,
-    nicknames: string[] = [],
-  ) => ({
+  const course = (id: string, number: string, name: string, nicknames: string[] = []) => ({
     id,
     department_id: "d-math",
     course_number: number,
@@ -434,17 +379,8 @@ describe("numbers in course names (#3848 review)", () => {
     name,
     nicknames,
   });
-  const file = (
-    id: string,
-    number: string,
-    overrides: Partial<BackworkResource> = {},
-  ) =>
-    resource({
-      id,
-      department_id: "d-math",
-      course_number: number,
-      ...overrides,
-    });
+  const file = (id: string, number: string, overrides: Partial<BackworkResource> = {}) =>
+    resource({ id, department_id: "d-math", course_number: number, ...overrides });
 
   it("'hw 1' ranks another course's Homework 1 first and leaves Calculus I's Homework 5 out", () => {
     const rows = toLibraryRows(
@@ -464,9 +400,7 @@ describe("numbers in course names (#3848 review)", () => {
       [],
       [course("c1", "1010", "Calculus I")],
     );
-    const ids = queryLibrary(rows, "hw 1", NO_FILTERS).map(
-      (r) => r.item.resource.id,
-    );
+    const ids = queryLibrary(rows, "hw 1", NO_FILTERS).map((r) => r.item.resource.id);
     expect(ids).toEqual(["stats-hw1"]);
   });
 
@@ -516,10 +450,7 @@ describe("numbers in course names (#3848 review)", () => {
     });
 
     it("returns the course words it matched, as written, for highlighting", () => {
-      expect(results("Calc 1")[0]?.courseHits.sort()).toEqual([
-        "calculus",
-        "i",
-      ]);
+      expect(results("Calc 1")[0]?.courseHits.sort()).toEqual(["calculus", "i"]);
     });
 
     it("reports a nickname only when it beat the name", () => {
@@ -534,12 +465,7 @@ describe("roman numerals in the query (#3848 second review)", () => {
   const math = { id: "d-math", code: "MATH", name: "Mathematics" };
   const rows = toLibraryRows(
     [
-      resource({
-        id: "calc1-final",
-        title: "Final",
-        department_id: "d-math",
-        course_number: "1010",
-      }),
+      resource({ id: "calc1-final", title: "Final", department_id: "d-math", course_number: "1010" }),
       resource({
         id: "calc2-hw5",
         title: "Homework 5",
@@ -570,8 +496,7 @@ describe("roman numerals in the query (#3848 second review)", () => {
       },
     ],
   );
-  const ids = (query: string) =>
-    queryLibrary(rows, query, NO_FILTERS).map((r) => r.item.resource.id);
+  const ids = (query: string) => queryLibrary(rows, query, NO_FILTERS).map((r) => r.item.resource.id);
 
   it("'calc i' finds only Calculus I: 'i' neither prefixes 'ii' nor 'integral'", () => {
     expect(ids("calc i")).toEqual(["calc1-final"]);
@@ -592,9 +517,9 @@ describe("roman numerals in the query (#3848 second review)", () => {
       [],
       [],
     );
-    expect(
-      queryLibrary(titled, "i", NO_FILTERS).map((r) => r.item.resource.id),
-    ).toEqual(["i-am"]);
+    expect(queryLibrary(titled, "i", NO_FILTERS).map((r) => r.item.resource.id)).toEqual([
+      "i-am",
+    ]);
   });
 });
 
@@ -602,12 +527,7 @@ describe("roman numerals in a title (#3848 fourth review)", () => {
   const math = { id: "d-math", code: "MATH", name: "Mathematics" };
   const rows = toLibraryRows(
     [
-      resource({
-        id: "calc1-final",
-        title: "Final",
-        department_id: "d-math",
-        course_number: "1010",
-      }),
+      resource({ id: "calc1-final", title: "Final", department_id: "d-math", course_number: "1010" }),
       resource({
         id: "calc2-mid",
         title: "Calculus II Midterm",
@@ -636,8 +556,7 @@ describe("roman numerals in a title (#3848 fourth review)", () => {
       },
     ],
   );
-  const ids = (query: string) =>
-    queryLibrary(rows, query, NO_FILTERS).map((r) => r.item.resource.id);
+  const ids = (query: string) => queryLibrary(rows, query, NO_FILTERS).map((r) => r.item.resource.id);
 
   it("'calc i' and 'calc 1' both find only Calculus I, not a title reading 'Calculus II'", () => {
     expect(ids("calc i")).toEqual(["calc1-final"]);
@@ -648,14 +567,7 @@ describe("roman numerals in a title (#3848 fourth review)", () => {
 describe("numbers through a course name or nickname (#3848 fourth review)", () => {
   const stats = { id: "d-stat", code: "STAT", name: "Statistics" };
   const rows = toLibraryRows(
-    [
-      resource({
-        id: "stat-final",
-        title: "Final",
-        department_id: "d-stat",
-        course_number: "2100",
-      }),
-    ],
+    [resource({ id: "stat-final", title: "Final", department_id: "d-stat", course_number: "2100" })],
     [stats],
     [],
     [
@@ -693,14 +605,7 @@ describe("numbers through a course name or nickname (#3848 fourth review)", () =
 describe("highlights for a numeral matched through the course (#3848 third review)", () => {
   it("'calc 1' lights the course name's 'I', never the title's", () => {
     const rows = toLibraryRows(
-      [
-        resource({
-          id: "ps1",
-          title: "Problem Set I",
-          department_id: "d-math",
-          course_number: "1010",
-        }),
-      ],
+      [resource({ id: "ps1", title: "Problem Set I", department_id: "d-math", course_number: "1010" })],
       [{ id: "d-math", code: "MATH", name: "Mathematics" }],
       [],
       [

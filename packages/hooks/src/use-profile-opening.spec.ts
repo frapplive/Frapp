@@ -1,7 +1,10 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { profileOpening } from "./profile-records";
-import { profileAddressProps, useProfileOpening } from "./use-profile-opening";
+import {
+  profileAddressProps,
+  useProfileOpening,
+} from "./use-profile-opening";
 
 /**
  * Your Profile opened from an address (3D7, #7439), as both apps read it:

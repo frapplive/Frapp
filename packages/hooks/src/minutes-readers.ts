@@ -184,9 +184,7 @@ export function toggledReaders(
  * Where the minutes are (to be) filed, for the Filed in pill:
  * "Minutes / Chapter Meeting". Null before the chapter has a Minutes folder.
  */
-export function minutesFiledIn(
-  view: Pick<MinutesReadersView, "folder">,
-): string {
+export function minutesFiledIn(view: Pick<MinutesReadersView, "folder">): string {
   return view.folder?.name ?? MINUTES_READERS_COPY.minutesFolder;
 }
 
@@ -276,7 +274,8 @@ export function useMinutesReadersPicker(
   const read = useMinutesReaders(meeting.id);
   const folders = useDocumentFolders();
   const permissions = useMyPermissions().data?.permissions as
-    string[] | undefined;
+    | string[]
+    | undefined;
   // The Documents row is read only once posted: a draft has none yet.
   const resources = useResourcesData({ enabled: posted });
   const updateRow = useUpdateDocument();
@@ -287,9 +286,8 @@ export function useMinutesReadersPicker(
     [read.data],
   );
   const row = posted
-    ? (resources.index?.documents.find(
-        (doc) => doc.meeting_id === meeting.id,
-      ) ?? null)
+    ? (resources.index?.documents.find((doc) => doc.meeting_id === meeting.id) ??
+      null)
     : null;
   const folderRow = view?.folder
     ? (folders.data ?? []).find((folder) => folder.id === view.folder!.id)

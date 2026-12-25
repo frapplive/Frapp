@@ -191,6 +191,7 @@ export function useDeleteResource({
   deleteFolder: ReturnType<typeof useDeleteDocumentFolder>;
   toasts: ResourceToasts;
 }) {
+
   const confirm = () => {
     if (!target) return;
     const failed = (failure: unknown) =>
@@ -263,18 +264,12 @@ export function useNewFolder({
     refused.clear();
     const inside = target.inside?.folder ?? null;
     create.mutate(
-      inside
-        ? { name: trimmed, inside_folder_id: inside.id }
-        : { name: trimmed },
+      inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },
       {
         onSuccess: (made) => {
           toasts.say(RESOURCES_WORDS.folderMade);
           onClose();
-          onMade?.(
-            made.name,
-            made,
-            !target.inside && made.my_level === "manage",
-          );
+          onMade?.(made.name, made, !target.inside && made.my_level === "manage");
         },
         onError: (failure: unknown) =>
           refused.say(
@@ -304,9 +299,7 @@ export function useNewFolder({
 }
 
 /** Move's title: the one file's, or how many move. */
-export function moveResourceTitle(
-  files: readonly ResourceDocumentRow[],
-): string {
+export function moveResourceTitle(files: readonly ResourceDocumentRow[]): string {
   return files.length === 1
     ? MOVE_DOCUMENT_TITLE
     : RESOURCES_WORDS.moveMany(files.length);

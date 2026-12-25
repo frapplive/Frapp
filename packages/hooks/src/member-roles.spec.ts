@@ -91,27 +91,9 @@ describe("holderTakeable (#7898 row 1)", () => {
     ...extra,
   });
   const TIERS: TierRow[] = [
-    {
-      id: "t-pres",
-      name: "President",
-      position: 1,
-      permissions: [],
-      mentionable: true,
-    },
-    {
-      id: "t-exec",
-      name: "Exec",
-      position: 2,
-      permissions: [],
-      mentionable: true,
-    },
-    {
-      id: "t-chairs",
-      name: "Chairs",
-      position: 3,
-      permissions: [],
-      mentionable: true,
-    },
+    { id: "t-pres", name: "President", position: 1, permissions: [], mentionable: true },
+    { id: "t-exec", name: "Exec", position: 2, permissions: [], mentionable: true },
+    { id: "t-chairs", name: "Chairs", position: 3, permissions: [], mentionable: true },
   ];
   const everyone = tiered("everyone", null, {
     is_system: true,
@@ -170,9 +152,9 @@ describe("holderTakeable (#7898 row 1)", () => {
     const pres = { user_id: "u-pres", role_ids: ["president", "secretary"] };
     expect(take({ role: secretary, member: pres })).toBe(false);
     // A viewer outside the tiers reaches no other member at all.
-    expect(take({ reach: { ...exec, rank: Number.POSITIVE_INFINITY } })).toBe(
-      false,
-    );
+    expect(
+      take({ reach: { ...exec, rank: Number.POSITIVE_INFINITY } }),
+    ).toBe(false);
   });
 
   it("offers none when the viewer may not change the role or manage roles, or isn't read yet", () => {

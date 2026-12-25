@@ -86,9 +86,10 @@ describe("who has which view", () => {
     expect(
       resourcesViews({ ...base, permissions: ["backwork:upload"] }),
     ).toEqual(["documents", "backwork"]);
-    expect(
-      resourcesViews({ ...base, permissions: ["backwork:admin"] }),
-    ).toEqual(["documents", "backwork"]);
+    expect(resourcesViews({ ...base, permissions: ["backwork:admin"] })).toEqual([
+      "documents",
+      "backwork",
+    ]);
     expect(resourcesViews({ ...base, permissions: [] })).toEqual(["documents"]);
     expect(
       resourcesViews({
@@ -152,23 +153,11 @@ describe("a row's lines", () => {
   it("names an untitled file by its type and course, and a bare one plainly", () => {
     const chem = rows.find((row) => row.resource.id === "b")!;
     expect(
-      backworkRowLines({
-        item: chem,
-        score: 0,
-        hits: [],
-        nickname: null,
-        courseHits: [],
-      }),
+      backworkRowLines({ item: chem, score: 0, hits: [], nickname: null, courseHits: [] }),
     ).toMatchObject({ title: "Quiz · CHEM 2250", meta: "CHEM 2250 · Quiz" });
     const bare = rows.find((row) => row.resource.id === "c")!;
     expect(
-      backworkRowLines({
-        item: bare,
-        score: 0,
-        hits: [],
-        nickname: null,
-        courseHits: [],
-      }),
+      backworkRowLines({ item: bare, score: 0, hits: [], nickname: null, courseHits: [] }),
     ).toEqual({ title: "Loose notes", meta: "", term: null, redacted: false });
   });
 });
@@ -185,9 +174,7 @@ describe("Details", () => {
       "Tags",
       "Added",
     ]);
-    expect(backworkDetails(rows[2]!).map((line) => line.label)).toEqual([
-      "Added",
-    ]);
+    expect(backworkDetails(rows[2]!).map((line) => line.label)).toEqual(["Added"]);
   });
 });
 
@@ -202,23 +189,19 @@ describe("the menu", () => {
     const menu = backworkMenu(rows[0]!, member, { coursesReady: true });
     expect(actions(menu)).toEqual(["download", "details", "name-course"]);
     // The course is named: an uploader only adds a nickname.
-    expect(menu[2]).toMatchObject({
-      label: "Add a nickname",
-      detail: "MATH 1010",
-    });
+    expect(menu[2]).toMatchObject({ label: "Add a nickname", detail: "MATH 1010" });
   });
 
   it("names an unnamed course, and waits for the course list first", () => {
     const chem = rows.find((row) => row.resource.id === "b")!;
-    expect(backworkMenu(chem, member, { coursesReady: true })[2]).toMatchObject(
-      {
-        label: "Name the course",
-        detail: "CHEM 2250",
-      },
-    );
-    expect(
-      actions(backworkMenu(chem, member, { coursesReady: false })),
-    ).toEqual(["download", "details"]);
+    expect(backworkMenu(chem, member, { coursesReady: true })[2]).toMatchObject({
+      label: "Name the course",
+      detail: "CHEM 2250",
+    });
+    expect(actions(backworkMenu(chem, member, { coursesReady: false }))).toEqual([
+      "download",
+      "details",
+    ]);
   });
 
   it("gives an admin the tidying, then Delete last, every write marked", () => {
@@ -234,10 +217,7 @@ describe("the menu", () => {
       "delete",
     ]);
     expect(menu[2]!.label).toBe("Rename the course");
-    expect(menu[3]).toMatchObject({
-      label: "Rename the professor",
-      detail: "Dr. Alvarez",
-    });
+    expect(menu[3]).toMatchObject({ label: "Rename the professor", detail: "Dr. Alvarez" });
     expect(menu.filter((row) => row.write).map((row) => row.action)).toEqual(
       actions(menu).slice(2),
     );
@@ -245,9 +225,11 @@ describe("the menu", () => {
   });
 
   it("leaves a row with no course or professor only what it has", () => {
-    expect(
-      actions(backworkMenu(rows[2]!, admin, { coursesReady: true })),
-    ).toEqual(["download", "details", "delete"]);
+    expect(actions(backworkMenu(rows[2]!, admin, { coursesReady: true }))).toEqual([
+      "download",
+      "details",
+      "delete",
+    ]);
   });
 
   it("keeps the phone's menu to saving, Details and an admin's Delete", () => {
@@ -257,9 +239,7 @@ describe("the menu", () => {
       ),
     ).toEqual(["Save or share", "Details", "Delete"]);
     expect(
-      actions(
-        backworkMenu(rows[0]!, member, { coursesReady: true, phone: true }),
-      ),
+      actions(backworkMenu(rows[0]!, member, { coursesReady: true, phone: true })),
     ).toEqual(["download", "details"]);
   });
 
@@ -289,9 +269,7 @@ describe("search and filters", () => {
       "Copy",
     ]);
     act(() => result.current.setFilter("type", "Quiz"));
-    expect(result.current.results.map((r) => r.item.resource.id)).toEqual([
-      "b",
-    ]);
+    expect(result.current.results.map((r) => r.item.resource.id)).toEqual(["b"]);
     expect(result.current.filterCount).toBe(1);
     expect(result.current.narrowed).toBe(true);
     act(() => result.current.clearFilters());

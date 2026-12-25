@@ -44,7 +44,9 @@ describe.each([
     broken.getItem.mockImplementation(() => {
       throw new Error("locked");
     });
-    broken.setItem.mockImplementation(() => Promise.reject(new Error("full")));
+    broken.setItem.mockImplementation(() =>
+      Promise.reject(new Error("full")),
+    );
     const store = askStarterStore({ storage: () => broken, keyPrefix });
     expect(await store.read("ana")).toBeUndefined();
     expect(await store.write("ana", "ask")).toBe(false);

@@ -99,10 +99,7 @@ export function useBackworkCourseEdit(
   ] as const) {
     for (const text of list) {
       const key = nicknameKey(text);
-      if (
-        (!local && removedKeys.has(key)) ||
-        chips.some((c) => c.key === key)
-      ) {
+      if ((!local && removedKeys.has(key)) || chips.some((c) => c.key === key)) {
         continue;
       }
       chips.push({ text, key, local });

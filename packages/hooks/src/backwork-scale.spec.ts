@@ -44,16 +44,7 @@ const CODES = [
   ["STAT", "Statistics"],
   ["ACCT", "Accounting"],
 ] as const;
-const TYPES = [
-  "Exam",
-  "Midterm",
-  "Final Exam",
-  "Quiz",
-  "Homework",
-  "Lab",
-  "Study Guide",
-  "Notes",
-];
+const TYPES = ["Exam", "Midterm", "Final Exam", "Quiz", "Homework", "Lab", "Study Guide", "Notes"];
 const VARIANTS = ["Student Copy", "Blank Copy", "Answer Key"];
 const SEMESTERS = ["Spring", "Summer", "Fall", "Winter"];
 
@@ -65,11 +56,7 @@ type Library = {
 };
 
 function synthetic(count: number): Library {
-  const departments = CODES.map(([code, name], i) => ({
-    id: `d${i}`,
-    code,
-    name,
-  }));
+  const departments = CODES.map(([code, name], i) => ({ id: `d${i}`, code, name }));
   const professors = Array.from({ length: 60 }, (_, i) => ({
     id: `p${i}`,
     name: `Professor ${String.fromCharCode(65 + (i % 26))}${i}`,
@@ -96,8 +83,7 @@ function synthetic(count: number): Library {
     const type = TYPES[i % TYPES.length]!;
     return {
       id: `bw-${i}`,
-      title:
-        i % 5 === 0 ? null : `${departments[d]!.code} ${type} ${(i % 4) + 1}`,
+      title: i % 5 === 0 ? null : `${departments[d]!.code} ${type} ${i % 4 + 1}`,
       department_id: departments[d]!.id,
       course_number: `${1000 + c * 110 + d}`,
       professor_id: i % 4 === 0 ? null : professors[i % professors.length]!.id,
@@ -127,16 +113,7 @@ function time<T>(label: string, run: () => T): { value: T; ms: number } {
   return { value, ms };
 }
 
-const QUERIES = [
-  "calc 1",
-  "chem midterm",
-  "quiz 2",
-  "hw",
-  "fall 2019",
-  "answer key",
-  "professor q",
-  "zzzz",
-];
+const QUERIES = ["calc 1", "chem midterm", "quiz 2", "hw", "fall 2019", "answer key", "professor q", "zzzz"];
 
 describe.each([
   ["the Drive's class material", DUMP ? null : REAL],

@@ -138,7 +138,9 @@ export function channelMeetingLine(event: MeetingFields, now: Date): string {
 
 /** "Today", "Tomorrow" and "Yesterday" open a line; mid-line they are lower case. */
 function midLine(when: string): string {
-  return /^(Today|Tomorrow|Yesterday)\b/.test(when) ? midSentence(when) : when;
+  return /^(Today|Tomorrow|Yesterday)\b/.test(when)
+    ? midSentence(when)
+    : when;
 }
 
 /**

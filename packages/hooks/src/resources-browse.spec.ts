@@ -328,9 +328,7 @@ describe("resourceAudienceLabel", () => {
   ];
 
   it("says Everyone in the chapter for a folder with no list", () => {
-    expect(resourceAudienceLabel(null, options)).toBe(
-      "Everyone in the chapter",
-    );
+    expect(resourceAudienceLabel(null, options)).toBe("Everyone in the chapter");
     expect(resourceAudienceLabel(undefined)).toBe("Everyone in the chapter");
     expect(resourceAudienceOpen(null)).toBe(true);
     expect(resourceAudienceOpen(["role:actives"])).toBe(false);
@@ -348,9 +346,9 @@ describe("resourceAudienceLabel", () => {
       ),
     ).toBe("Actives");
     // A tier below a gap isn't the top run: it is named.
-    expect(resourceAudienceLabel(["role:actives", "tier:exec"], options)).toBe(
-      "Actives and Exec",
-    );
+    expect(
+      resourceAudienceLabel(["role:actives", "tier:exec"], options),
+    ).toBe("Actives and Exec");
     // A list of the top tiers alone still names them.
     expect(resourceAudienceLabel(["tier:officers"], options)).toBe("Officers");
   });
