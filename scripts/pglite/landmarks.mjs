@@ -377,16 +377,11 @@ export const LANDMARKS = [
     ok: (rows) => rows.length === 1 && rows[0].gen === 1 && rows[0].old === 0,
   },
   {
-    // The other three `GET /v1/search` sources (#284). `chat_messages` got its
-    // index first because the archive import made it urgent; these finish the
-    // set, and each replaces an `ILIKE '%q%'` the planner could only answer with
-    // a sequential scan. `users.display_name_search` is the one to protect
-    // hardest: `users` is GLOBAL, so its scan cost is shared across every
-    // chapter and grows with total signups rather than with any one chapter.
-    //
-    // Pinned as generated-column + GIN together, because losing either half
-    // silently returns the source to a sequential scan while search still works.
-    name: "backwork/events/users full-text search: generated tsvector + GIN index",
+    // The stored vectors of the other `GET /v1/search` sources (#284).
+    // `search_events` and `search_members` match full text against theirs, so
+    // losing the generation would freeze them. Neither has an index: each
+    // search reads one chapter's rows (#9019).
+    name: "backwork/events/users full-text search: generated tsvectors",
     sql: `select
             (select count(*) from pg_attribute
               where attrelid = 'backwork_resources'::regclass
@@ -398,17 +393,14 @@ export const LANDMARKS = [
               where attrelid = 'users'::regclass
                 and attname = 'display_name_search' and attgenerated <> '')::int as us_gen,
             (select count(*) from pg_indexes
-              where indexname in (
-                'idx_backwork_resources_search',
-                'idx_events_search',
-                'idx_users_display_name_search'
-              ) and indexdef ilike '%using gin%')::int as gin_indexes`,
+              where indexname = 'idx_backwork_resources_search'
+                and indexdef ilike '%using gin%')::int as bw_gin`,
     ok: (rows) =>
       rows.length === 1 &&
       rows[0].bw_gen === 1 &&
       rows[0].ev_gen === 1 &&
       rows[0].us_gen === 1 &&
-      rows[0].gin_indexes === 3,
+      rows[0].bw_gin === 1,
   },
   {
     // Schema-drift guard for the two explicit select lists in

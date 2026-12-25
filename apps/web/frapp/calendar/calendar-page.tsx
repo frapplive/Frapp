@@ -197,6 +197,11 @@ export function CalendarPage({
     }
   };
 
+  const newEvent =
+    canCreate && !hold.chatOnly ? () => go.open(NEW_EVENT_PATH) : undefined;
+  const newTask =
+    canGive && !hold.chatOnly ? () => go.open(NEW_TASK_PATH) : undefined;
+
   let body;
   if (view === "tasks") {
     body = (
@@ -204,6 +209,8 @@ export function CalendarPage({
         view={taskView}
         scope={taskScope}
         onScope={setTaskScope}
+        onNew={newTask}
+        unmet={hold.hold}
         posting={posting}
         // The posting open beside the list now (#7840), held grey too.
         openPosting={params.get(CALENDAR_POSTING_PARAM)?.trim() || undefined}
@@ -225,6 +232,8 @@ export function CalendarPage({
         data={data}
         now={now}
         onOverdue={() => switchView("tasks")}
+        onNew={newEvent}
+        unmet={hold.hold}
       />
     );
   } else {
@@ -252,18 +261,18 @@ export function CalendarPage({
         }
         action={
           view === "tasks" ? (
-            canGive && !hold.chatOnly ? (
+            newTask ? (
               <NewButton
                 thing={CALENDAR_WORDS.task}
                 unmet={hold.hold}
-                onClick={() => go.open(NEW_TASK_PATH)}
+                onClick={newTask}
               />
             ) : undefined
-          ) : canCreate && !hold.chatOnly ? (
+          ) : newEvent ? (
             <NewButton
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}
-              onClick={() => go.open(NEW_EVENT_PATH)}
+              onClick={newEvent}
             />
           ) : undefined
         }

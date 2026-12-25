@@ -4,12 +4,14 @@ import type { ReactNode } from "react";
 import {
   CALENDAR_WORDS,
   calendarTaskOpenId,
+  nothingOnSchedule,
   useCalendarSchedule,
   useMemberDisplayNames,
   type CalendarData,
   type ScheduleDay,
   type ScheduleOverdue,
   type ScheduleRow,
+  clearCalendarFilters,
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
 import { calendarTaskMenuTarget } from "@repo/hooks/calendar-tasks";
@@ -23,6 +25,7 @@ import {
   useTaskPanel,
   useTaskPanelHref,
 } from "./calendar-panel";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FactSymbol } from "../ui/fact-symbol";
 import {
   DayGroup,
@@ -155,11 +158,7 @@ export function ScheduleDayView({
         empty
       ) : (
         <Group>
-          <EmptyLine waiting={waiting}>
-            {isToday
-              ? CALENDAR_WORDS.nothingToday
-              : CALENDAR_WORDS.nothingThisDay}
-          </EmptyLine>
+          <EmptyLine waiting={waiting}>{CALENDAR_WORDS.nothingToday}</EmptyLine>
         </Group>
       )
     ) : null;
@@ -196,24 +195,37 @@ export function ScheduleView({
   data,
   now,
   onOverdue,
+  onNew,
+  unmet,
 }: {
   data: CalendarData;
   now: Date;
   onOverdue: () => void;
+  /** New event, for someone who may make one, and why it can't be pressed. */
+  onNew?: () => void;
+  unmet?: string | null;
 }) {
   const schedule = useCalendarSchedule(data, now);
   // An event row's right click is the event's own ⋯ (#7897).
   const menu = useEventMenu();
   const today = localIsoDate(now);
+  if (!data.tasksLoading && nothingOnSchedule(schedule)) {
+    const clear = clearCalendarFilters(data);
+    return clear ? (
+      <NothingFound
+        query=""
+        line={CALENDAR_WORDS.nothingFits}
+        label={CALENDAR_WORDS.clearFilters}
+        onClear={clear}
+      />
+    ) : (
+      <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />
+    );
+  }
   return (
     <TaskMenuHost>
       <DayList label={CALENDAR_WORDS.schedule}>
         {menu.dialogs}
-        {data.picks.required &&
-        schedule.days.length === 0 &&
-        schedule.earlier.length === 0 ? (
-          <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
-        ) : null}
         {schedule.days.map((entry) => {
           const isToday = entry.day === today;
           return (

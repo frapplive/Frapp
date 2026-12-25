@@ -20,10 +20,11 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { errorToast } from "../ui/toast";
 import {
   AlbumTitleDialog,
@@ -125,8 +126,9 @@ export function PhotosScreen() {
   } else if (albums.data === undefined) {
     body = <AlbumsSkeleton />;
   } else if (albums.data.length === 0) {
-    // One line where the albums go; the header's plus is the way to start.
-    body = <EmptyLine line={PHOTOS_COPY.emptyChapter} />;
+    body = (
+      <EmptyPlace place="photos" onAdd={() => setAsking({ kind: "create" })} />
+    );
   } else {
     body = (
       <View style={styles.grid}>

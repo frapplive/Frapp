@@ -11,6 +11,7 @@ import { Chip } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -122,8 +123,10 @@ export function SearchPane({
           edgeClass,
         )}
       >
-        {search.shows === "hint" || search.shows === "none" ? (
+        {search.shows === "hint" ? (
           <EmptyLine>{search.line}</EmptyLine>
+        ) : search.shows === "none" ? (
+          <EmptyPlace place="search" line={search.line} />
         ) : search.shows === "searching" ? (
           <Skeleton label={SIDE_PANE_WORDS.searching}>
             <SkeletonRow lead="person" />

@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import type { CalendarData, CalendarPicks, CalendarTask } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
 
@@ -397,11 +398,11 @@ describe("the phone's Calendar", () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({}, { ...none, tasksLoading: true });
     await draw();
-    expect(screenText(tree!)).not.toContain("Nothing on today.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
     act(() => tree?.unmount());
     state.data = calendar({}, none);
     await draw();
-    expect(screenText(tree!)).toContain("Nothing on today.");
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.calendar.line);
   });
 
   it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {
@@ -911,5 +912,16 @@ describe("the phone's Calendar", () => {
     state.data = calendar({}, { failed: true });
     await draw();
     expect(screenText(tree!)).toContain("The calendar couldn't load.");
+  });
+
+  it("says when the filters hid everything, with the way back (#9088)", async () => {
+    state.data = calendar(
+      { showTasks: false },
+      { events: [], tasks: [], birthdays: [] },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Nothing fits these filters.");
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.calendar.line);
+    expect(named("Clear filters")).toBeDefined();
   });
 });

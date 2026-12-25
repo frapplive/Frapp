@@ -58,6 +58,7 @@ import {
 import { ReadNotices } from "../shell/read-notices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { LockedValue, ViewOnly } from "../ui/locked";
 import { Group, Row } from "../ui/row";
@@ -331,7 +332,9 @@ function ReportList({
         </p>
       ) : null}
       {reports.length === 0 ? (
-        <EmptyLine>{tab.empty}</EmptyLine>
+        <Group>
+          <EmptyPlace place={tab.status === "open" ? "reports" : "records"} />
+        </Group>
       ) : (
         <ul
           aria-label={`${tab.label} reports`}

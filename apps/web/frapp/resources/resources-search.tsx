@@ -14,7 +14,7 @@ import {
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
-import { nothingForLine } from "@repo/validation";
+import { NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -65,12 +65,15 @@ export function ResourcesSearch({
   place,
   query,
   menu,
+  onClear,
 }: {
   index: ResourcesIndex;
   library: readonly LibraryDocument<ResourceDocumentRow>[] | null;
   place: ResourcesPlace | null;
   query: string;
   menu: ReturnType<typeof useResourceMenu>;
+  /** Empties the field: a search that found nothing offers it. */
+  onClear: () => void;
 }) {
   const now = useNowDate();
   const [all, showAll] = useKeptShowAll(
@@ -84,7 +87,7 @@ export function ResourcesSearch({
     [index, library, query, place],
   );
   if (rows.length === 0) {
-    return <EmptyLine>{nothingForLine(query.trim())}</EmptyLine>;
+    return <NothingFound query={query} onClear={onClear} />;
   }
   const shown = all ? rows : rows.slice(0, SEARCH_SHOWN);
   return (

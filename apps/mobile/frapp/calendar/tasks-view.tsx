@@ -15,7 +15,7 @@ import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
   taskRowLead,
-  tasksViewNothing,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -31,6 +31,7 @@ import { size, space } from "../theme";
 import { TasksBars } from "./calendar-bars";
 import { Button } from "../ui/button";
 import { CircleButton, TaskCircle } from "../ui/day-list";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
 import { useInFront } from "../ui/in-front";
 import { Group, Row } from "../ui/row";
@@ -38,7 +39,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { useAccent } from "../ui/provider";
 import { ScrolledTo } from "../ui/scrolled-to";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -73,11 +74,16 @@ export function TasksView({
   view,
   scope,
   onScope,
+  onNew,
+  unmet,
   posting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
+  /** New task, for someone who may give one, and why it can't be pressed. */
+  onNew?: () => void;
+  unmet?: string | null;
   posting?: string;
 }) {
   const ticks = useTaskTicks(TELL_TICKED);
@@ -101,7 +107,13 @@ export function TasksView({
   } else if (view.loading) {
     body = <TasksBars />;
   } else if (sections.length === 0) {
-    body = <EmptyLine line={tasksViewNothing(scope, view)} />;
+    body = (
+      <EmptyPlace
+        place={tasksEmptyPlace(scope, view)}
+        onAdd={onNew}
+        unmet={unmet}
+      />
+    );
   } else {
     body = sections.map((section, sectionAt) => (
       <TasksSection

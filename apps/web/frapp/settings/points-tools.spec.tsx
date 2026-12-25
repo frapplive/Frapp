@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -238,7 +239,7 @@ describe("Points ledger", () => {
     state.transactions = [];
     render(<PointsLedgerView />);
     expect(
-      screen.getByText("No points have been recorded yet."),
+      screen.getByText(EMPTY_PLACES.pointsHistory.line),
     ).toBeInTheDocument();
   });
 
@@ -430,9 +431,7 @@ describe("Waiting for review (#7897)", () => {
   it("says when nothing waits", () => {
     state.entries = [];
     render(<ServiceReviewView />);
-    expect(
-      screen.getByText("Nothing is waiting for review."),
-    ).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.reviews.line)).toBeInTheDocument();
   });
 });
 
@@ -479,7 +478,7 @@ describe("Service history", () => {
   it("says when nothing is reviewed, and when it fails", () => {
     state.entries = [];
     const { unmount } = render(<ServiceHistoryView />);
-    expect(screen.getByText("Nothing reviewed yet.")).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.records.line)).toBeInTheDocument();
     unmount();
     state.entries = undefined;
     state.entriesFailed = true;

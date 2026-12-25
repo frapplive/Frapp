@@ -8,6 +8,7 @@ import {
   type ComponentPropsWithoutRef,
   type ComponentPropsWithRef,
 } from "react";
+import { MainActionPlace } from "@repo/hooks/main-action";
 import { cn } from "./cn";
 import { useFocusBack } from "./use-focus-back";
 import { useKeptScroll } from "./use-kept-scroll";
@@ -103,20 +104,22 @@ export function Pane({
   useFocusBack(box);
   return (
     <PaneWidthContext value={width}>
-      <section
-        ref={box}
-        hidden={hidden}
-        className={cn(
-          // A hidden pane stays mounted (a conversation under its thread in a
-          // narrow window), so its class must not draw it back as a flex box.
-          hidden
-            ? "fr:hidden"
-            : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-          !hidden && PANE_WIDTH_CLASSES[width],
-          className,
-        )}
-        {...props}
-      />
+      <MainActionPlace>
+        <section
+          ref={box}
+          hidden={hidden}
+          className={cn(
+            // A hidden pane stays mounted (a conversation under its thread in a
+            // narrow window), so its class must not draw it back as a flex box.
+            hidden
+              ? "fr:hidden"
+              : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+            !hidden && PANE_WIDTH_CLASSES[width],
+            className,
+          )}
+          {...props}
+        />
+      </MainActionPlace>
     </PaneWidthContext>
   );
 }

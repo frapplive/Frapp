@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { COUNCIL_EVENT_WORDS as WORDS } from "@repo/hooks/council-events";
 import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import { moreLabel, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { moreLabel, WEB_ADDRESS_PARAMS, EMPTY_PLACES } from "@repo/validation";
 
 /**
  * A council's Calendar and one event on it (#8909): what an officer can do,
@@ -181,7 +181,7 @@ describe("a council's Calendar", () => {
     await userEvent.click(row);
     expect(state.push).toHaveBeenCalledWith({ [PARAMS.event]: "e1" });
     await userEvent.click(screen.getByText(WORDS.past));
-    expect(screen.getByText(WORDS.nonePast)).toBeInTheDocument();
+    expect(screen.getByText(EMPTY_PLACES.archive.line)).toBeInTheDocument();
   });
 
   it("gives New event to the officers who run it, and to nobody else", async () => {

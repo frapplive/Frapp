@@ -386,8 +386,6 @@ export const RUSH_BOARD_WORDS = {
   openCount: (open: number) => `${open} open`,
   joinedCount: (joined: number) => `${joined} joined`,
   closedCount: (closed: number) => `${closed} closed`,
-  none: "No prospects yet.",
-  addOne: "Add a prospect",
   noMatch: "No prospects match.",
   /** The list, when nobody is still in play. */
   noneOpen: "No open prospects.",

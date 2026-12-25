@@ -37,3 +37,7 @@ CREATE TABLE IF NOT EXISTS lake.forgotten (
   forgotten_at TIMESTAMP NOT NULL,
   rows_removed INT64 NOT NULL OPTIONS (description = '0 is normal for someone whose rows never carried a code. For anyone else it means the code was wrong.')
 );
+
+-- Two answers that `chapters` and `weeks` have replaced (#8969).
+DROP TABLE IF EXISTS answers.chapter_names;
+DROP TABLE IF EXISTS answers.chapter_weeks;

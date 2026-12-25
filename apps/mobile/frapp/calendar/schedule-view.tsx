@@ -1,10 +1,13 @@
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   CALENDAR_WORDS,
   calendarTaskAccessibleLabel,
   calendarTaskMenuTarget,
+  nothingOnSchedule,
   useMemberDisplayNames,
+  type CalendarSchedule,
   type ScheduleDay,
   type ScheduleRow,
 } from "@repo/hooks";
@@ -16,6 +19,7 @@ import { color, size, space, text } from "../theme";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { useWarmRecord } from "@repo/hooks/place-reads";
 import { useEventMenu } from "../events/event-menu";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FactSymbol } from "../ui/fact-symbol";
 import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
 import { Face } from "../ui/face";
@@ -132,9 +136,9 @@ export function ScheduleDayView({
   entry: ScheduleDay;
   overdue?: { count: number; line: string } | null;
   onOverdue?: () => void;
-  /** What an empty day says, or nothing to leave it out. */
-  empty?: string;
-  /** The day's tasks aren't read yet, so an empty day doesn't say it is. */
+  /** What an empty day shows, or nothing to leave it out. */
+  empty?: ReactNode;
+  /** The day isn't read yet, so it doesn't say it is empty. */
   waiting?: boolean;
 }) {
   const names = useMemberDisplayNames();
@@ -181,7 +185,11 @@ export function ScheduleDayView({
         </Group>
       ) : birthdays.length === 0 && empty ? (
         <Group>
-          <EmptyLine line={empty} waiting={waiting} />
+          {waiting ? (
+            <EmptyLine line={CALENDAR_WORDS.nothingToday} waiting />
+          ) : (
+            empty
+          )}
         </Group>
       ) : null}
     </DaySection>
@@ -194,23 +202,35 @@ export function ScheduleDayView({
  * `useCalendarSchedule`, each day's name over its group.
  */
 export function ScheduleView({
-  days,
-  earlier,
-  overdue,
-  required,
+  schedule,
   waiting,
   onOverdue,
+  onNew,
+  unmet,
+  onClearFilters,
 }: {
-  days: readonly ScheduleDay[];
-  earlier: readonly ScheduleDay[];
-  overdue: { count: number; line: string } | null;
-  required: boolean;
+  schedule: CalendarSchedule;
   /** The tasks aren't read yet (`tasksLoading`). */
   waiting: boolean;
   onOverdue: () => void;
+  /** New event, for someone who may make one, and why it can't be pressed. */
+  onNew?: () => void;
+  unmet?: string | null;
+  /** While filters are on (`clearCalendarFilters`). */
+  onClearFilters?: () => void;
 }) {
-  if (required && days.length === 0 && earlier.length === 0) {
-    return <EmptyLine line={CALENDAR_WORDS.nothingRequired} />;
+  const { days, earlier, overdue } = schedule;
+  if (!waiting && nothingOnSchedule(schedule)) {
+    return onClearFilters ? (
+      <NothingFound
+        query=""
+        line={CALENDAR_WORDS.nothingFits}
+        label={CALENDAR_WORDS.clearFilters}
+        onClear={onClearFilters}
+      />
+    ) : (
+      <EmptyPlace place="calendar" onAdd={onNew} unmet={unmet} />
+    );
   }
   return (
     <View style={styles.days}>
@@ -220,7 +240,11 @@ export function ScheduleView({
           entry={entry}
           overdue={index === 0 ? overdue : null}
           onOverdue={onOverdue}
-          empty={index === 0 ? CALENDAR_WORDS.nothingToday : undefined}
+          empty={
+            index === 0 ? (
+              <EmptyLine line={CALENDAR_WORDS.nothingToday} />
+            ) : undefined
+          }
           waiting={waiting}
         />
       ))}

@@ -95,10 +95,9 @@ export interface ThreadRowWrites {
  * screen reads it.
  *
  * Its own hook rather than `useChatChannel`'s writes, because that hook
- * subscribes the channel's realtime topic and runs the outbox flush, and the
- * channel screen under this one already does both: a second subscription on
- * the topic is what `realtime-resilience` rules 1 and 2 guard, and a second
- * flush POSTs every queued message twice. This only dispatches, through the
+ * subscribes the channel's realtime topic, which the channel screen under this
+ * one already does: a second subscription on the topic is what
+ * `realtime-resilience` rules 1 and 2 guard. This only dispatches, through the
  * same chat-core actions and the runtime's `ctx` without its flush
  * (`useChatActionContext`). Its failures go to the channel's two sinks, kept
  * apart and guarded the same way (`reactWithErrorSink`, `actWithErrorSink`).

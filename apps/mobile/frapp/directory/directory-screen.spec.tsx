@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import { rangeFilterRow } from "@repo/hooks/filter-rows";
 import {
   directoryFixture,
@@ -458,7 +459,7 @@ describe("the Directory on the phone", () => {
   it("says nobody is here for an empty list, naming no role (#8818)", async () => {
     state.dir = directory({ rows: [], shown: 0, total: 0 });
     await draw();
-    expect(text()).toContain("Nobody here yet.");
+    expect(text()).toContain(EMPTY_PLACES.directory.line);
   });
 
   it("shows a filter that is on as a chip, with how many are left", async () => {
@@ -518,7 +519,7 @@ describe("the Directory on the phone", () => {
     expect(state.showRole).toHaveBeenCalledWith("rec");
   });
 
-  it("says what a search that found nobody looked through, and offers Invite someone to an inviter", async () => {
+  it("names who a search did not find, and offers Invite someone to an inviter", async () => {
     state.dir = directory({
       can: { invite: true, giveRole: false, seesPhoneReach: false },
       search: {
@@ -530,7 +531,6 @@ describe("the Directory on the phone", () => {
     });
     await draw();
     expect(text()).toContain(WORDS.nobodyNamed("zach"));
-    expect(text()).toContain(WORDS.lookedThrough(47, 212));
     expect(text()).toContain(WORDS.inviteSomeone);
   });
 

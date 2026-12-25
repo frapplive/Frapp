@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { eventWebHref } from "@repo/validation";
+import { eventWebHref, EMPTY_PLACES } from "@repo/validation";
 
 /**
  * Your Hours page's Study list (#8758): the solo timer with the server's time
@@ -318,9 +318,7 @@ describe("your Study list", () => {
     it("says there are none yet, with the timer still there", () => {
       state.mine = { can_start: true, running: null, sessions: [] };
       render(<Study />);
-      expect(
-        screen.getByText("No study hours yet this semester."),
-      ).toBeInTheDocument();
+      expect(screen.getByText(EMPTY_PLACES.study.line)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument();
     });
   });

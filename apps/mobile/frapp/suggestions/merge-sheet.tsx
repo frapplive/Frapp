@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import {
-  suggestionByline,
-  suggestionsEmptyLine,
-} from "@repo/hooks/suggestions-board";
+import { suggestionByline } from "@repo/hooks/suggestions-board";
 import { useSuggestionBoard } from "@repo/hooks/use-suggestions";
 import {
   SUGGESTION_WORDS as WORDS,
+  nothingMatchesLine,
   type SuggestionCard,
 } from "@repo/validation";
 import { space } from "../theme";
@@ -56,7 +54,9 @@ export function MergeSheet({
             <SkeletonRow lead="none" />
           </Skeleton>
         ) : others.length === 0 ? (
-          <EmptyLine line={suggestionsEmptyLine("top", board.query)} />
+          <EmptyLine
+            line={board.query ? nothingMatchesLine(board.query) : WORDS.none}
+          />
         ) : (
           <Group>
             {others.map((card) => (

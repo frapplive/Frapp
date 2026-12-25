@@ -38,6 +38,7 @@ import {
   ActiveFilterChips,
   FilterRowsBody,
 } from "../../ui/active-filter-chips";
+import { EmptyPlace, NothingFound } from "../../ui/empty-place";
 import { Face } from "../../ui/face";
 import { SearchField } from "../../ui/field";
 import type { MenuEntry } from "../../ui/menu";
@@ -89,10 +90,13 @@ const ICONS: Record<BackworkMenuAction, ReactNode> = {
 export function BackworkView({
   viewer,
   hold,
+  onUpload,
 }: {
   viewer: BackworkViewer;
   /** Why a paid write can't be made right now, or null. */
   hold: string | null;
+  /** Opens the upload, for someone who may add some. */
+  onUpload?: () => void;
 }) {
   const library = useBackworkLibrary(true);
   const drafts = useBackworkDraftCount(viewer.uploads);
@@ -120,7 +124,7 @@ export function BackworkView({
       </Skeleton>
     );
   } else if (library.rows.length === 0) {
-    body = <BackworkEmpty viewer={viewer} />;
+    body = <EmptyPlace place="backwork" onAdd={onUpload} unmet={hold} />;
   } else {
     body = (
       <>
@@ -179,20 +183,6 @@ function DraftsLine({ count }: { count: number }) {
   );
 }
 
-/** No backwork yet: one line, and Upload for whoever may add some. */
-function BackworkEmpty({ viewer }: { viewer: BackworkViewer }) {
-  return (
-    <div className="fr:flex fr:flex-col fr:items-center fr:gap-2 fr:pt-16 fr:text-center">
-      <h2 className="fr:m-0 fr:text-display">{BACKWORK_WORDS.noFiles}</h2>
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {viewer.uploads
-          ? BACKWORK_WORDS.noFilesUploader
-          : BACKWORK_WORDS.noFilesMember}
-      </p>
-    </div>
-  );
-}
-
 function BackworkList({
   library,
   search,
@@ -217,13 +207,12 @@ function BackworkList({
 
   if (results.length === 0) {
     return (
-      <EmptyLine
-        action={
-          <LinkButton onClick={onClear}>{BACKWORK_WORDS.clearAll}</LinkButton>
-        }
-      >
-        {BACKWORK_WORDS.noMatch}
-      </EmptyLine>
+      <NothingFound
+        query={query}
+        line={BACKWORK_WORDS.noMatch}
+        label={BACKWORK_WORDS.clearAll}
+        onClear={onClear}
+      />
     );
   }
   const shownCount = search.all

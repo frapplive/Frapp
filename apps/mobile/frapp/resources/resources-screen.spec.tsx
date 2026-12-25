@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 import {
   DRIVE_STATE_MARK,
   RESOURCES_WORDS,
@@ -358,9 +359,8 @@ describe("the phone's Resources", () => {
     state.data = resources({ folders: [], documents: [] }, false);
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain("No documents yet");
-    expect(text).toContain("Officers put the chapter's files here.");
-    expect(named("Connect")).toBeUndefined();
+    expect(text).toContain(EMPTY_PLACES.documents.line);
+    expect(named("Connect Google Drive")).toBeUndefined();
   });
 
   it.each([

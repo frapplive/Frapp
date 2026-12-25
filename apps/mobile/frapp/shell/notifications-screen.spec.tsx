@@ -70,7 +70,11 @@ vi.mock("@repo/hooks/use-members", () => ({
 }));
 
 import { setRecorder } from "@repo/observability/identified-posthog";
-import { NOTIFICATIONS_WORDS, SYSTEM_SENDER_ID } from "@repo/validation";
+import {
+  NOTIFICATIONS_WORDS,
+  SYSTEM_SENDER_ID,
+  EMPTY_PLACES,
+} from "@repo/validation";
 import { minutesArrivalRoute } from "@/frapp/resources/open-file";
 import { NotificationsScreen } from "@/frapp/shell/notifications-screen";
 import { SCHOOL_AND_COUNCIL_PATH } from "@/frapp/shell/places";
@@ -165,7 +169,7 @@ describe("the phone's notifications", () => {
   it("draws the shape of the list while it loads, with a way back", async () => {
     await draw(undefined);
     expect(named("Back to Chat")).toBeDefined();
-    expect(screenText(tree!)).not.toContain(NOTIFICATIONS_WORDS.nothingYet);
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.notifications.line);
     expect(
       tree!.root.findAll(
         (node) => node.props.accessibilityLabel === NOTIFICATIONS_WORDS.loading,
@@ -178,16 +182,15 @@ describe("the phone's notifications", () => {
     state.read.error = { statusCode: 503 };
     await draw(undefined);
     expect(screenText(tree!)).toContain(NOTIFICATIONS_WORDS.failed);
-    expect(screenText(tree!)).not.toContain(NOTIFICATIONS_WORDS.nothingYet);
+    expect(screenText(tree!)).not.toContain(EMPTY_PLACES.notifications.line);
     await press("Try again");
     expect(state.read.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("tells someone new what will land here", async () => {
+  it("shows its empty place, with nothing to mark read", async () => {
     await draw([]);
     const said = screenText(tree!);
-    expect(said).toContain(NOTIFICATIONS_WORDS.nothingYet);
-    expect(said).toContain(NOTIFICATIONS_WORDS.nothingYetLine);
+    expect(said).toContain(EMPTY_PLACES.notifications.line);
     expect(named(NOTIFICATIONS_WORDS.markAllRead)!.props.disabled).toBe(true);
   });
 

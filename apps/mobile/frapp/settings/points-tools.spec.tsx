@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   permissions: ["*"] as string[],
@@ -291,7 +292,7 @@ describe("the phone's Points and hours tools", () => {
     it("says empty and failed", async () => {
       state.transactions = [];
       await draw(<PointsLedgerScreen />);
-      expect(said()).toContain("No points have been recorded yet.");
+      expect(said()).toContain(EMPTY_PLACES.pointsHistory.line);
       act(() => tree?.unmount());
       state.transactions = undefined;
       state.transactionsFailed = true;
@@ -376,7 +377,7 @@ describe("the phone's Points and hours tools", () => {
     it("says empty and failed", async () => {
       state.entries = [];
       await draw(<ServiceHistoryScreen />);
-      expect(said()).toContain("Nothing reviewed yet.");
+      expect(said()).toContain(EMPTY_PLACES.records.line);
       act(() => tree?.unmount());
       state.entries = undefined;
       state.entriesFailed = true;

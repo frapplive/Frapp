@@ -50,7 +50,6 @@ export const EVENT_TYPES_WORDS = {
   /** One line (#5581): events already made keep their own. */
   line: (words: PointWords) =>
     `New events take a type's ${words.points} and attendance.`,
-  none: "No event types yet.",
   failed: "Couldn't load the event types.",
   points: (words: PointWords) => raised(words.points),
   attendance: "Attendance",

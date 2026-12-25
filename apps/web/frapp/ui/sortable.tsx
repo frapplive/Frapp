@@ -330,6 +330,7 @@ export function AddLine({
   placeholder,
   maxLength,
   disabled = false,
+  autoFocus = false,
   gripSpace = false,
   onAdd,
 }: {
@@ -339,6 +340,8 @@ export function AddLine({
   placeholder: string;
   maxLength?: number;
   disabled?: boolean;
+  /** Opened by a press that asked to add one: the caret goes to it. */
+  autoFocus?: boolean;
   /** Line the plus up under the titles of a list with grips. */
   gripSpace?: boolean;
   onAdd: (text: string) => boolean;
@@ -366,6 +369,7 @@ export function AddLine({
       />
       <input
         id={id}
+        autoFocus={autoFocus}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         disabled={disabled}

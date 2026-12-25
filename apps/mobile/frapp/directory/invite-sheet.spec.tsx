@@ -96,7 +96,7 @@ import {
   type RushInviteProspect,
 } from "@repo/hooks/rush-invite";
 import { COPY_STATE_WORDS } from "@repo/hooks/use-copy-state";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { InviteSheet } from "@/frapp/directory/invite-sheet";
 import { InvitedList } from "@/frapp/directory/invited-list";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -521,7 +521,7 @@ describe("who hasn't joined yet, on the phone", () => {
 
   it("says so when nobody is waiting", async () => {
     await draw(<InvitedList dir={dir([])} />);
-    expect(text()).toContain(WORDS.noInvites);
+    expect(text()).toContain(EMPTY_PLACES.invites.line);
   });
 
   it("lists who asked to join a council with nobody invited, to invite or dismiss (#8757)", async () => {
@@ -535,7 +535,7 @@ describe("who hasn't joined yet, on the phone", () => {
     await draw(<InvitedList dir={dir([])} />);
     expect(text()).toContain("Asked to join");
     expect(text()).toContain("sam@northfield.edu");
-    expect(text()).not.toContain(WORDS.noInvites);
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
     await press("Invite Sam Reyes");
     expect(state.invite).toHaveBeenCalledWith(sam);
     await press("Actions for Sam Reyes");
@@ -546,7 +546,7 @@ describe("who hasn't joined yet, on the phone", () => {
   it("says nobody is invited only once it knows nobody asked", async () => {
     state.asks = { ...state.asks, loading: true };
     await draw(<InvitedList dir={dir([])} />);
-    expect(text()).not.toContain(WORDS.noInvites);
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
     act(() => tree?.unmount());
     state.asks = {
       ...state.asks,
@@ -556,7 +556,7 @@ describe("who hasn't joined yet, on the phone", () => {
     };
     await draw(<InvitedList dir={dir([])} />);
     expect(text()).toContain("Couldn't load who asked to join");
-    expect(text()).not.toContain(WORDS.noInvites);
+    expect(text()).not.toContain(EMPTY_PLACES.invites.line);
     await press("Try again");
     expect(state.retryAsks).toHaveBeenCalled();
   });

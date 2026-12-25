@@ -19,7 +19,6 @@ import {
   PHOTOS_WRITE_FAILED,
   WEB_ADDRESS_PARAMS,
   deleteAlbumConfirm,
-  nothingForLine,
   photoCountLabel,
   searchAlbumsLabel,
 } from "@repo/validation";
@@ -34,10 +33,11 @@ import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { AddPhotosPane } from "./add-photos";
@@ -235,10 +235,11 @@ export function PhotosPage() {
       />
     );
   } else if (albums.length === 0) {
-    // One line where the covers go; the header's New album is the way in.
-    body = <EmptyLine>{PHOTOS_COPY.emptyChapter}</EmptyLine>;
+    body = (
+      <EmptyPlace place="photos" onAdd={() => setAsking({ kind: "create" })} />
+    );
   } else if (shown.length === 0) {
-    body = <EmptyLine>{nothingForLine(typed)}</EmptyLine>;
+    body = <NothingFound query={typed} onClear={() => setQuery("")} />;
   } else {
     body = (
       <ul role="list" className={ALBUM_GRID_CLASS}>

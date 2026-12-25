@@ -15,7 +15,7 @@ import { rowIsOverdue, type TaskRowModel } from "@repo/hooks/task-page";
 import { lingerInView, useTaskTicks } from "@repo/hooks/task-ticks";
 import {
   taskRowLead,
-  tasksViewNothing,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -34,12 +34,13 @@ import {
 import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { CircleButton, TaskCircle } from "../ui/day-list";
+import { EmptyPlace } from "../ui/empty-place";
 import { Face, FaceStack } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { dismissToast, errorToast, tellNoticeAs, toast } from "../ui/toast";
 
@@ -69,12 +70,17 @@ export function TasksView({
   view,
   scope,
   onScope,
+  onNew,
+  unmet,
   posting,
   openPosting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
+  /** New task, for someone who may give one, and why it can't be pressed. */
+  onNew?: () => void;
+  unmet?: string | null;
   posting?: string;
   openPosting?: string;
 }) {
@@ -97,7 +103,13 @@ export function TasksView({
   } else if (view.loading) {
     body = <TasksBars />;
   } else if (sections.length === 0) {
-    body = <EmptyLine>{tasksViewNothing(scope, view)}</EmptyLine>;
+    body = (
+      <EmptyPlace
+        place={tasksEmptyPlace(scope, view)}
+        onAdd={onNew}
+        unmet={unmet}
+      />
+    );
   } else {
     body = sections.map((section, sectionAt) => (
       <TasksSection

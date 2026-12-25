@@ -121,6 +121,7 @@ import {
   RUSH_CLOSED_REASON_LABELS,
   STATUS_WORDS,
   UNSAVED_CHANGES_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import {
   RecruitmentListScreen,
@@ -785,11 +786,12 @@ describe("the list's states", () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it("says there are no prospects yet, with Add a prospect", async () => {
+  it("says there are no prospects yet, with New prospect", async () => {
     state.pipeline = pipeline([]);
     await draw();
-    expect(text()).toContain(RUSH_BOARD_WORDS.none);
-    expect(find(RUSH_BOARD_WORDS.addOne)).toHaveLength(1);
+    expect(text()).toContain(EMPTY_PLACES.recruitment.line);
+    // The empty place's own: the header's steps aside for it.
+    expect(find(EMPTY_PLACES.recruitment.add)).toHaveLength(1);
   });
 
   it("goes back when the viewer's role or chapter can't use it", async () => {

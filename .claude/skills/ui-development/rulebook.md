@@ -47,7 +47,7 @@ When two lines below pull against each other, that sentence decides.
 | **Use Frapp's own pickers and dialogs,** not the browser's. **check** | The browser's look different on every machine. | The phone's own date picker, which people know. |
 | **Waiting is quiet and nothing moves.** Grey text until sent. Loading draws the shape of what is coming. | A jump makes people press the wrong thing. | |
 | **A failed action is an error toast,** never a line added to the page. | A line pushes the page around and stays after it stops being true. | A field's own error, which sits on the field. |
-| **An empty place is one line, with the first action.** | A big empty card reads as an error. | The first day of a chapter, which earns more. |
+| **An empty place is a picture, a joke and the first action** (`EmptyPlace`), never a line of narration.  | Paul: "It shouldn't just be a line of text. Let's go above and beyond." | Something is wrong, gone or not theirs, or it is one quiet section among others: one plain line (`EmptyLine`). |
 | **Status is a symbol, with its word on hover or tap.** | Rows of text pills are noise. | Two states would share a symbol and the difference matters. |
 | **One connection notice for the whole screen.** | Three at once was a real bug. | |
 

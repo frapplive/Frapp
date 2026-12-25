@@ -12,7 +12,7 @@ import {
 import { toTaskRow } from "./task-page";
 import {
   taskRowLead,
-  tasksViewNothing,
+  tasksEmptyPlace,
   useNudgeAll,
   useTaskRowClaim,
   useTasksViewSection,
@@ -46,16 +46,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("says what a scope with nothing in it is missing, a member's chapter apart", () => {
-  const nothing = TASK_VIEW_WORDS.nothing;
-  expect(tasksViewNothing("mine", { canManage: false })).toBe(nothing.mine);
-  expect(tasksViewNothing("given", { canManage: true })).toBe(nothing.given);
-  expect(tasksViewNothing("chapter", { canManage: true })).toBe(
-    nothing.chapter,
-  );
-  expect(tasksViewNothing("chapter", { canManage: false })).toBe(
-    nothing.memberChapter,
-  );
+it("never says the chapter's board is clear to someone who can't see it (#9088)", () => {
+  expect(tasksEmptyPlace("chapter", { canManage: true })).toBe("chapterTasks");
+  expect(tasksEmptyPlace("chapter", { canManage: false })).toBe("openTasks");
+  expect(tasksEmptyPlace("given", { canManage: true })).toBe("givenTasks");
+  expect(tasksEmptyPlace("mine", { canManage: true })).toBe("myTasks");
 });
 
 describe("a section's rows", () => {

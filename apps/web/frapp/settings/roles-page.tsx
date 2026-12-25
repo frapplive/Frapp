@@ -48,6 +48,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -477,7 +478,9 @@ function GroupsView({
           onRetry={() => void groups.refetch()}
         />
       ) : lists.length === 0 ? (
-        <EmptyLine>{ROLES_PAGE_WORDS.groupsEmpty}</EmptyLine>
+        <Group>
+          <EmptyPlace place="groups" />
+        </Group>
       ) : (
         <>
           {lists.map((list) => (

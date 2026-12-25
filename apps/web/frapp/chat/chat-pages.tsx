@@ -15,7 +15,6 @@ import {
   HIDDEN_CONVERSATIONS_LABEL,
   landingChannelId,
   lastChannelLandingId,
-  MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
   orderConversations,
   otherMemberId,
@@ -68,6 +67,7 @@ import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { warmsAddress } from "../shell/warms-address";
 import { cn } from "../ui/cn";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { ContextMenu } from "../ui/menu";
 import { EmojiText } from "../ui/emoji";
 import { SearchField } from "../ui/field";
@@ -76,7 +76,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SectionHeader } from "../ui/section-header";
 import { errorToast } from "../ui/toast";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationFrame } from "./conversation-frame";
@@ -352,6 +352,9 @@ export function MessagesPage() {
       </li>
     );
   };
+  const none =
+    query.data !== undefined && direct.length === 0 && hidden.length === 0;
+  const nothingYet = <EmptyPlace place="messages" onAdd={startNew} />;
   const backToList = { to: MESSAGES_PAGE_WORDS.title, onBack: stopNew };
 
   if (single && writing) return newMessage(backToList);
@@ -407,20 +410,17 @@ export function MessagesPage() {
             />
           ) : query.isPending ? (
             <MessagesListSkeleton />
-          ) : shown.length === 0 && (search.trim() || hidden.length === 0) ? (
-            <EmptyLine
-              action={
-                search.trim() ? undefined : (
-                  <LinkButton onClick={startNew}>
-                    {MESSAGES_EMPTY_COPY.action}
-                  </LinkButton>
-                )
-              }
-            >
-              {search.trim()
-                ? MESSAGES_PAGE_WORDS.noMatch
-                : MESSAGES_PAGE_WORDS.none}
-            </EmptyLine>
+          ) : shown.length === 0 && search.trim() ? (
+            <NothingFound
+              query={search}
+              line={MESSAGES_PAGE_WORDS.noMatch}
+              onClear={() => setSearch("")}
+            />
+          ) : none ? (
+            // Beside the list, the pane shows it.
+            single ? (
+              nothingYet
+            ) : null
           ) : (
             <>
               <ul className={LIST_CLASS}>
@@ -460,13 +460,13 @@ export function MessagesPage() {
         <Pane>
           <PaneBody className="fr:items-center fr:justify-center">
             {/* Nothing is said while the list is read again for a name. */}
-            {state.kind === "checking" ? null : (
-              <EmptyLine>
-                {state.kind === "gone"
-                  ? CHANNEL_VIEW_WORDS.gone
-                  : MESSAGES_PAGE_WORDS.pick}
-              </EmptyLine>
-            )}
+            {state.kind === "checking" ? null : state.kind === "gone" ? (
+              <EmptyLine>{CHANNEL_VIEW_WORDS.gone}</EmptyLine>
+            ) : none ? (
+              nothingYet
+            ) : query.data ? (
+              <EmptyLine>{MESSAGES_PAGE_WORDS.pick}</EmptyLine>
+            ) : null}
           </PaneBody>
         </Pane>
       )}

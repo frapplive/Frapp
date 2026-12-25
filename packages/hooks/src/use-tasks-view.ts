@@ -25,14 +25,18 @@ import { useNudgeTasks } from "./use-task-nudges";
  * each scope lists is `calendarTaskView`; the tick is `useTaskTicks`.
  */
 
-/** What the view says when its scope lists nothing. */
-export function tasksViewNothing(
+/**
+ * Which empty place a scope with nothing in it shows. Someone who can't manage
+ * tasks sees only what is up for grabs under All, so nothing there
+ * doesn't mean the chapter's board is clear.
+ */
+export function tasksEmptyPlace(
   scope: TaskViewScope,
-  view: Pick<CalendarTaskViewData, "canManage">,
-): string {
-  return scope === "chapter" && !view.canManage
-    ? TASK_VIEW_WORDS.nothing.memberChapter
-    : TASK_VIEW_WORDS.nothing[scope];
+  { canManage }: Pick<CalendarTaskViewData, "canManage">,
+) {
+  if (scope === "mine") return "myTasks";
+  if (scope === "given") return "givenTasks";
+  return canManage ? "chapterTasks" : "openTasks";
 }
 
 /**
