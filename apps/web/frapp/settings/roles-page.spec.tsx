@@ -991,5 +991,3 @@ describe("Roles and permissions", () => {
     });
   });
 });
-
-const ROLES_GROUPS_EMPTY = "No class year or major has members yet.";

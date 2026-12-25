@@ -6,11 +6,7 @@ import { formatChangedDay } from "@repo/formatting";
 import { CONTROL_WORDS, can } from "@repo/validation";
 import type { FileKind } from "./document-library";
 import { useChatOnly } from "./chapter-gates";
-import {
-  fileMenu,
-  mayUploadDocuments,
-  type ResourceViewer,
-} from "./resource-menu";
+import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
   FILE_KIND_WORD,

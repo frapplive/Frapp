@@ -1,4 +1,3 @@
-import { SUGGESTION_WORDS as WORDS } from "@repo/validation";
 import { describe, expect, it } from "vitest";
 import {
   suggestionByline,
