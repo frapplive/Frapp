@@ -341,18 +341,8 @@ export function Composer({
   // even if a reply or an edit takes its place meanwhile: the words in it are
   // the note.
   const forwardOut = sending === "forward" || askPost?.posting === true;
-  // The box on screen empties with its words on a send: an iPhone can put
-  // them back after the clear. An edit's words are the message's own, so one
-  // opened just after a send is no copy of it.
-  const { markSent, isStaleEcho, endWindow } = useClearedOnSend(
-    field,
-    text,
-    "chat",
-  );
-  const editOf = editing?.messageId ?? null;
-  useEffect(() => {
-    if (editOf !== null) endWindow();
-  }, [editOf, endWindow]);
+  // The box on screen empties with its words on a send.
+  const { markSent, isStaleEcho } = useClearedOnSend(field, text, "chat");
   const list = useMentionList({
     field,
     text,

@@ -3156,12 +3156,9 @@ describe("a correction made as Send is tapped", () => {
   });
 
   type Props = Partial<ComponentProps<typeof Composer>>;
-  let redraw: (props: Props) => void;
   /** The composer as a channel holds it: its hook empties the draft. */
-  function Channel({ start, first }: { start: string; first: Props }) {
+  function Channel({ start, onSend, ...props }: Props & { start: string }) {
     const [draft, setDraft] = useState(start);
-    const [{ onSend, ...props }, setProps] = useState(first);
-    redraw = setProps;
     return (
       <Composer
         placeholder="Message # Brothers"
@@ -3178,11 +3175,11 @@ describe("a correction made as Send is tapped", () => {
       />
     );
   }
-  const draw = (start: string, first: Props) =>
+  const draw = (start: string, props: Props) =>
     act(async () => {
       tree = create(
         <FrappUi>
-          <Channel start={start} first={first} />
+          <Channel start={start} {...props} />
         </FrappUi>,
         { createNodeMock: () => ({ focus: vi.fn(), clear: vi.fn() }) },
       );
@@ -3277,15 +3274,5 @@ describe("a correction made as Send is tapped", () => {
     expect(field().props.value).toBe("");
     await change("O");
     expect(field().props.value).toBe("O");
-  });
-
-  it("takes every change to an edit opened just after a send", async () => {
-    await draw(TYPED, { onSend: vi.fn() });
-    await tapSend(TYPED);
-    await act(async () =>
-      redraw({ target: { kind: "edit", messageId: "m1", text: TYPED } }),
-    );
-    await change(CORRECTED);
-    expect(field().props.value).toBe(CORRECTED);
   });
 });

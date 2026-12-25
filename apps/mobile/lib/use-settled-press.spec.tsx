@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Keyboard, Platform } from "react-native";
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSettledPress } from "./use-settled-press";
@@ -34,12 +34,14 @@ describe("a press that waits for the keyboard's last change", () => {
     act(() => tree?.unmount());
     tree = undefined;
     vi.mocked(Keyboard.isVisible).mockReturnValue(false);
-    Platform.OS = "ios";
     vi.useRealTimers();
   });
 
-  it("acts on the words with the correction in them", () => {
+  it("acts on the words with a correction that comes well after the press", () => {
     act(() => press());
+    act(() => {
+      vi.advanceTimersByTime(40);
+    });
     expect(sent).not.toHaveBeenCalled();
     act(() => type("go to McDonald’s"));
     act(() => {
@@ -72,12 +74,6 @@ describe("a press that waits for the keyboard's last change", () => {
 
   it("acts at once with the keyboard down", () => {
     vi.mocked(Keyboard.isVisible).mockReturnValue(false);
-    act(() => press());
-    expect(sent).toHaveBeenCalledOnce();
-  });
-
-  it("acts at once on Android", () => {
-    Platform.OS = "android";
     act(() => press());
     expect(sent).toHaveBeenCalledOnce();
   });

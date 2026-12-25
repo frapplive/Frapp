@@ -611,7 +611,8 @@ function NoteLine({
     writable,
     failed,
   });
-  const { editing, setEditing, setDeleting, save } = line;
+  const { editing, setEditing, setDeleting } = line;
+  const save = useSettledPress(line.save);
   const entries: MenuEntry[] = line.actions.map(({ action, ...entry }) => ({
     ...entry,
     icon: NOTE_ACTION_SYMBOLS[action],

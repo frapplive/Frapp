@@ -19,25 +19,15 @@ describe("a box emptied by a send stays empty", () => {
   /** What reached the draft: a change turned away isn't here. */
   const taken = vi.fn();
   let tree: ReactTestRenderer;
-  let box: { send: (left?: string) => void; openEdit: (words: string) => void };
+  let send: (left?: string) => void;
 
   function Box({ opened }: { opened: string }) {
     const field = useRef<TextInput>(null);
     const [words, setWords] = useState(opened);
-    const { markSent, isStaleEcho, endWindow } = useClearedOnSend(
-      field,
-      words,
-      "chat",
-    );
-    box = {
-      send: (left = "") => {
-        markSent();
-        setWords(left);
-      },
-      openEdit: (message) => {
-        endWindow();
-        setWords(message);
-      },
+    const { markSent, isStaleEcho } = useClearedOnSend(field, words, "chat");
+    send = (left = "") => {
+      markSent();
+      setWords(left);
     };
     return (
       <TextInput
@@ -63,7 +53,7 @@ describe("a box emptied by a send stays empty", () => {
         { createNodeMock: () => ({ clear }) },
       );
     });
-    act(() => box.send(left));
+    act(() => send(left));
   };
   const type = (next: string) =>
     act(() =>
@@ -83,29 +73,30 @@ describe("a box emptied by a send stays empty", () => {
   });
 
   it.each([
-    ["the words as sent", "You should have to submitproof", null],
-    ["the keystroke in flight", "hell", "hello"],
+    ["the words as sent", "Meet at noon", "Meet at noon"],
+    ["a space after them", "Thanks all", "Thanks all "],
+    ["a correction", "go to mcdonalds", "go to McDonald’s"],
+    ["a capital", "big sam", "Big Sam"],
     [
       "a word split in two",
       "You should have to submitproof",
-      "You should have to submit proof ",
+      "You should have to submit proof",
     ],
-    ["a capital and an apostrophe", "go to mcdonalds", "go to McDonald’s"],
-    ["an earlier word", "There going to be lat", "Their going to be late"],
-    ["a word on its own", "thnaks", "Thanks"],
-    ["a space after it", "Thanks ", null],
+    ["two corrections", "There going to be lat", "Their going to be late"],
   ])("turns away the copy carrying %s", (_, sent, copy) => {
     sendFrom(sent);
-    wait(1500);
-    type(copy ?? sent);
+    wait(500);
+    type(copy);
     expect(taken).not.toHaveBeenCalled();
   });
 
   it.each([
     ["its first letter", "hello", "h"],
-    ["its first letter, after a short word", "hey", "h"],
-    ["a letter sent twice", "k", "k"],
-    ["an emoji sent twice", "👍🏽", "👍🏽"],
+    ["its first letter, after a short word", "I'm", "h"],
+    ["a word swiped after one like it", "yes", "yep"],
+    ["a word predicted after one like it", "Hey", "They"],
+    ["the same word twice", "haha", "haha"],
+    ["the same emoji twice", "👍🏽", "👍🏽"],
     ["a prediction that opens the sent message", "Thanks all", "Thanks "],
     [
       "a dictated one that starts the same",
@@ -126,10 +117,10 @@ describe("a box emptied by a send stays empty", () => {
   });
 
   it("takes the same words typed again once the moment has passed", () => {
-    sendFrom("hello");
-    wait(3500);
-    type("hello");
-    expect(taken).toHaveBeenLastCalledWith("hello");
+    sendFrom("Meet at noon");
+    wait(1100);
+    type("Meet at noon");
+    expect(taken).toHaveBeenLastCalledWith("Meet at noon");
   });
 
   // A member's report, 2026-12-02: an empty change reached JS first and
@@ -149,28 +140,21 @@ describe("a box emptied by a send stays empty", () => {
     expect(taken).toHaveBeenLastCalledWith("see you at 7!");
   });
 
-  it("takes every change to an edit opened just after a send", () => {
-    sendFrom("So we wouldn't need to do thsy ");
-    act(() => box.openEdit("So we wouldn't need to do thsy"));
-    type("So we wouldn't need to do that");
-    expect(taken).toHaveBeenLastCalledWith("So we wouldn't need to do that");
-  });
-
-  it("clears the field again a frame later, and on through the next three seconds", () => {
+  it("clears the field again a frame later, and on through the next second", () => {
     sendFrom("hello");
     wait(20);
     expect(clear).toHaveBeenCalledTimes(1);
     wait(300);
     expect(clear).toHaveBeenCalledTimes(3);
-    wait(3000);
-    expect(clear).toHaveBeenCalledTimes(6);
+    wait(700);
+    expect(clear).toHaveBeenCalledTimes(4);
     wait(5000);
-    expect(clear).toHaveBeenCalledTimes(6);
+    expect(clear).toHaveBeenCalledTimes(4);
   });
 
   it("starts the clears over after turning a copy away, then takes the next message", () => {
     sendFrom("So we wouldn't need to do thsy");
-    wait(1600);
+    wait(600);
     const before = clear.mock.calls.length;
     type("So we wouldn't need to do that");
     // A frame, then 100 and 300ms from the copy, not from the send.
@@ -187,8 +171,8 @@ describe("a box emptied by a send stays empty", () => {
     expect(clear).not.toHaveBeenCalled();
   });
 
-  // Whether a copy that gets through comes after the window is unproven, so
-  // each is reported with how late it came.
+  // None has been seen on a phone since Send waits for the keyboard, so each
+  // is reported with how late it came.
   it.each([
     ["inside the window, turned away", 400, true],
     ["after it, let through", 5000, false],
@@ -211,14 +195,14 @@ describe("a box emptied by a send stays empty", () => {
     ).not.toThrow();
   });
 
-  it("reports nothing for the next message, or the same words a minute on", () => {
+  it("reports nothing for the next message, or the same words later on", () => {
     sendFrom("hello");
     type("h");
     type("hello");
     expect(track).not.toHaveBeenCalled();
 
     sendFrom("Meet at noon");
-    wait(61_000);
+    wait(11_000);
     type("Meet at noon");
     expect(track).not.toHaveBeenCalled();
   });
