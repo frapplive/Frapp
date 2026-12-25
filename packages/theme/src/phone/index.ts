@@ -18,7 +18,6 @@ import {
   type LiftLevel,
   type ShadowToken,
   type TypeRoleName,
-  composerAnatomy,
 } from "../tokens";
 import { SHAPE_IN_FORCE } from "./density";
 
