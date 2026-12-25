@@ -287,13 +287,14 @@ export function DirectoryScreen({
           }
           more={resting && items.length > 0 ? items : undefined}
           view={
-            // A search looks through every list at once.
-            !resting || dir.search.on ? undefined : viewsComing ? (
+            // A search looks through every list at once. Giving a role is
+            // on the list it began on, still narrowed by its filters.
+            ordering || dir.search.on ? undefined : viewsComing ? (
               <ViewWordComing />
             ) : (
               <ViewWord
                 label={WORDS.lists}
-                views={views}
+                views={mode.on ? undefined : views}
                 value={list}
                 onChange={setList}
                 filter={

@@ -901,7 +901,7 @@ export function taskViewScopes(
  * nothing. `GET /v1/tasks` is Schedule's read as well, so it is shared.
  */
 export function useCalendarTaskView(
-  scope: TaskViewScope,
+  asked: TaskViewScope,
   { enabled = true }: { enabled?: boolean } = {},
 ) {
   const nowMs = useNow();
@@ -909,6 +909,11 @@ export function useCalendarTaskView(
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const shownPermissions = useShellLook().access.permissions;
+  // Named from what this device kept until the live ones land, so an
+  // officer's third view doesn't arrive late and push the last one.
+  const scopes = taskViewScopes(can("tasks:manage", shownPermissions));
+  // One left on by someone who has since lost it falls back to their own.
+  const scope = scopes.some(({ value }) => value === asked) ? asked : "mine";
   const canManage = can("tasks:manage", permissions);
   // Suggestions from minutes are a task manager's (#7460); last year's
   // events are also for whoever may edit events (#7811, `ai.md` § Who
@@ -979,9 +984,9 @@ export function useCalendarTaskView(
   return {
     sections,
     canManage,
-    // Named from what this device kept until the live ones land, so an
-    // officer's third view doesn't arrive late and push the last one.
-    scopes: taskViewScopes(can("tasks:manage", shownPermissions)),
+    scopes,
+    /** The one shown: the one asked for, or yours when it isn't offered. */
+    scope,
     // An officer's view also waits for Suggested, which leads it, so the
     // rows under it don't move as it arrives.
     loading:

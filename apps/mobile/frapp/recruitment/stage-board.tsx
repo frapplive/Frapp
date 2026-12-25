@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   RUSH_MOVE_WORDS,
   type RushPipelineCandidate,
@@ -8,10 +8,10 @@ import { useKeptView } from "@repo/hooks/kept-view";
 import { rushStageTabs } from "@repo/hooks/rush-entry";
 import { rushCardMoves } from "@repo/hooks/rush-move";
 import { size, space } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
 import type { MenuEntry } from "../ui/menu";
-import { LinkButton, SectionHeader } from "../ui/section-header";
+import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { ViewWord } from "../ui/view-word";
 import { ProspectRows } from "./prospect-rows";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
 
@@ -27,10 +27,11 @@ type BoardVoteLink = {
 /**
  * The chair's board on the phone (R15Recruit, "The chair's board on the
  * phone"; web's `frapp/recruitment/board.tsx` at a phone's width): one
- * stage at a time, picked from chips that scroll sideways, each with its
- * count. The chips are the board's columns in its order (`rushStageTabs`):
- * the working stages, Bid given and Joined while someone is in them, then one
- * Closed chip for every Closed stage, whose rows say why each was closed.
+ * stage at a time, under the word that says which and opens the rest, each
+ * with its count (`ViewWord`, #9141). They are the board's columns in its
+ * order (`rushStageTabs`): the working stages, Bid given and Joined while
+ * someone is in them, then one Closed for every Closed stage, whose rows say
+ * why each was closed.
  *
  * Dragging is web's; here a long press on a row opens Move to in a sheet
  * headed by the row, the same targets as a web card's menu
@@ -52,7 +53,7 @@ export function StageBoard({
   onMarkJoined,
 }: {
   stages: readonly RushStage[];
-  /** Every prospect: the chips are drawn from all of them. */
+  /** Every prospect: the stages are drawn from all of them. */
   all: readonly RushPipelineCandidate[];
   /** What the filters leave: the rows drawn. */
   shown: readonly RushPipelineCandidate[];
@@ -79,9 +80,9 @@ export function StageBoard({
     "recruitment:stage",
     null,
   );
-  // The first chip until another is picked. When the picked one leaves (its
-  // last person joined, an officer hid its stage), the chip that took its
-  // place, so the eye stays where it was.
+  // The first stage until another is picked. When the picked one leaves (its
+  // last person joined, an officer hid it), the one that took its place, so
+  // the board stays where it was.
   const tab =
     tabs.find((t) => t.id === picked?.id) ??
     tabs[Math.min(picked?.at ?? 0, tabs.length - 1)] ??
@@ -99,64 +100,57 @@ export function StageBoard({
         }))
     : undefined;
 
+  if (!tab) return null;
   return (
-    <View style={styles.board}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityLabel={WORDS.stages}
-        contentContainerStyle={styles.chips}
-      >
-        {tabs.map((t, at) => (
-          <Chip
-            key={t.id}
-            label={`${t.label} ${t.candidates.length}`}
-            pressed={t.id === tab?.id}
-            onPress={() => setPicked({ id: t.id, at })}
-          />
-        ))}
-      </ScrollView>
-      {tab ? (
-        <View>
-          <SectionHeader
-            title={tab.label}
-            count={tab.candidates.length}
-            action={
-              vote && bidReady ? (
-                <LinkButton
-                  label={vote.label}
-                  track="Bid vote: open from the board"
-                  disabled={vote.disabled && vote.why === null}
-                  unmet={vote.why}
-                  onPress={vote.open}
-                />
-              ) : undefined
+    <View>
+      <View style={styles.head}>
+        <View style={styles.word}>
+          <ViewWord
+            label={WORDS.stages}
+            views={tabs.map((each) => ({
+              value: each.id,
+              label: each.label,
+              count: each.candidates.length,
+            }))}
+            value={tab.id}
+            onChange={(id) =>
+              setPicked({ id, at: tabs.findIndex((each) => each.id === id) })
             }
           />
-          {tab.candidates.length === 0 ? (
-            <EmptyLine line={WORDS.nobodyIn(tab.label)} />
-          ) : (
-            <ProspectRows
-              candidates={tab.candidates}
-              staleDays={staleDays}
-              today={today}
-              closed={tab.closed}
-              onOpen={onOpen}
-              menuFor={menuFor}
-              onMarkJoined={onMarkJoined}
-            />
-          )}
         </View>
-      ) : null}
+        {vote && bidReady ? (
+          <LinkButton
+            label={vote.label}
+            track="Bid vote: open from the board"
+            disabled={vote.disabled && vote.why === null}
+            unmet={vote.why}
+            onPress={vote.open}
+          />
+        ) : null}
+      </View>
+      {tab.candidates.length === 0 ? (
+        <EmptyLine line={WORDS.nobodyIn(tab.label)} />
+      ) : (
+        <ProspectRows
+          candidates={tab.candidates}
+          staleDays={staleDays}
+          today={today}
+          closed={tab.closed}
+          onOpen={onOpen}
+          menuFor={menuFor}
+          onMarkJoined={onMarkJoined}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  board: { gap: space[2] },
-  chips: {
+  head: {
     flexDirection: "row",
+    alignItems: "center",
     gap: space[2],
     paddingHorizontal: size.screenInset,
   },
+  word: { flex: 1 },
 });

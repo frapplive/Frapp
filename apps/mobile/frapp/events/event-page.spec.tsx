@@ -4,7 +4,8 @@ import {
   handedSuggestionChange,
   handedSuggestionEvent,
 } from "./suggestion-change";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance,
+  type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
@@ -13,9 +14,10 @@ import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import { color } from "@repo/theme/phone";
+import { color, space } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { tellOpenedAgain } from "../ui/opened-again";
+import { EventTabs } from "./event-tabs";
 
 /**
  * An event's screen on the phone (#7005), web's `EventPage`
@@ -23,6 +25,11 @@ import { tellOpenedAgain } from "../ui/opened-again";
  * `useEventPage`'s, specified where it lives; these pin what the screen
  * draws from it and the writes its buttons make, in web's words.
  */
+const INSETS = vi.hoisted(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => INSETS,
+}));
+
 const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
   removeMinutes: vi.fn(),
@@ -728,12 +735,18 @@ describe("an event's screen on the phone", () => {
     tree = undefined;
   });
 
+  /** What the page's own scroll view was told. */
+  const scrollTo = vi.fn();
   const draw = async (askOnOpen = false) => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <EventScreen eventId="e1" askOnOpen={askOnOpen} />
         </FrappUi>,
+        {
+          createNodeMock: (element) =>
+            (element.type as unknown) === "ScrollView" ? { scrollTo } : null,
+        },
       );
     });
     return tree!;
@@ -1388,6 +1401,35 @@ describe("an event's screen on the phone", () => {
     });
     await draw();
     expect(bar().main?.label).toBe(EVENT_PAGE_WORDS.takeAttendance);
+  });
+
+  it("stops with the section under the clock, never behind it, when Take attendance opens it", async () => {
+    INSETS.top = 59;
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    });
+    await draw();
+    // The body starts under the clock and the name; the sections, down it.
+    const measured = (from: ReactTestInstance) => {
+      let node = from.parent!;
+      while (!node.props.onLayout) node = node.parent!;
+      return node;
+    };
+    const sections = measured(tree!.root.findByType(EventTabs));
+    const at = (y: number) => ({ nativeEvent: { layout: { y } } });
+    act(() => {
+      measured(sections).props.onLayout(at(120));
+      sections.props.onLayout(at(400));
+    });
+    scrollTo.mockClear();
+    await press(EVENT_PAGE_WORDS.takeAttendance);
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      y: 120 + 400 - INSETS.top - space[3],
+      animated: true,
+    });
+    INSETS.top = 0;
   });
 
   it("brings the foot's bar once, when who is here and whose minutes are both read", async () => {

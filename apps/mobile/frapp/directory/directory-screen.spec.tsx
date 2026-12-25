@@ -1,3 +1,4 @@
+import { viewWord } from "@/test/view-word";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
@@ -676,6 +677,17 @@ describe("giving a role to several on the phone", () => {
     await draw();
     await press(WORDS.giveRoleToSeveral);
     expect(setQuery.mock.calls).toEqual([[""]]);
+  });
+
+  it("can still be narrowed by a filter, on the list it began on", async () => {
+    await draw();
+    await press(WORDS.giveRoleToSeveral);
+    const word = viewWord(() => tree!);
+    expect(word.shown()).toEqual([CONTROL_WORDS.filter]);
+    await press(WORDS.choose("Aaron Blake"));
+    await word.openFilter();
+    expect(text()).toContain(WORDS.sortBy);
+    expect(text()).toContain(WORDS.chosen(1));
   });
 
   it("shows a refusal's reason, and already held", async () => {

@@ -772,7 +772,7 @@ describe("the segment", () => {
     act(() =>
       pressable("Calendar views, Schedule, 2 filters").props.onPress(),
     );
-    act(() => pressable("Filter, 2 filters").props.onPress());
+    act(() => pressable("Filter, 2 on").props.onPress());
     expect(texts()).toEqual(expect.arrayContaining(["The filters"]));
     expect(texts()).not.toContain("Month");
   });
@@ -2424,6 +2424,27 @@ describe("the header", () => {
     } finally {
       Object.assign(phone, { width: 402, fontScale: 1 });
     }
+  });
+
+  it("keeps the name of a pictured page where it is when its word goes", async () => {
+    const top = () =>
+      flat(
+        tree!.root
+          .findByType(Header)
+          .findAll((node) => (node.type as unknown) === "View")[0]!.props.style,
+      ).justifyContent;
+    const word = (
+      <ViewWord label="Lists" filter={{ count: 0, onOpen: vi.fn() }} />
+    );
+    await draw(<Header title="Directory" picture="lanyard" view={word} />);
+    expect(top()).toBeUndefined();
+    await draw(<Header title="Directory" picture="lanyard" />);
+    expect(top()).toBeUndefined();
+    act(() => tree!.unmount());
+    tree = undefined;
+    // One that never has a word sits level with its picture.
+    await draw(<Header title="Settings" picture="keys" />);
+    expect(top()).toBe("center");
   });
 
   it("makes its title a door when it opens something, named for where it leads", async () => {

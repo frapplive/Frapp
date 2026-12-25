@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -74,8 +75,9 @@ import { handSuggestionChange } from "./suggestion-change";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
-/** Scrolls the page up to its tabs, wherever they are down it. */
+/** Scrolls the page up to its sections, to just under the clock. */
 function useTabsScroll() {
+  const { top } = useSafeAreaInsets();
   const scrollRef = useRef<ScrollView | null>(null);
   const bodyY = useRef(0);
   const tabsY = useRef(0);
@@ -89,7 +91,7 @@ function useTabsScroll() {
     },
     toTabs: () =>
       scrollRef.current?.scrollTo({
-        y: Math.max(0, bodyY.current + tabsY.current - space[3]),
+        y: Math.max(0, bodyY.current + tabsY.current - top - space[3]),
         animated: true,
       }),
   };

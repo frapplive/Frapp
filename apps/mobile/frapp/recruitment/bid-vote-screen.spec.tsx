@@ -702,6 +702,8 @@ describe("who voted", () => {
     expect(text()).toContain("Theo Lang");
     // Every answer is there at once, one under the other.
     expect(text().indexOf("Theo Lang")).toBeLessThan(text().indexOf("No 0"));
+    // An answer nobody gave says so, as web's does.
+    expect(text()).toContain(WORDS.nobody);
   });
 
   it("names whose vote it is", async () => {

@@ -639,7 +639,7 @@ describe("a council's Officers on the phone (#8921)", () => {
     await draw();
     expect(officers.enabled).not.toContain(true);
     await viewWord(() => tree!).pick("Officers");
-    await press("President");
+    await viewWord(() => tree!).pick("President");
     for (const words of [
       "Northfield · Archon",
       "jordan@example.com",

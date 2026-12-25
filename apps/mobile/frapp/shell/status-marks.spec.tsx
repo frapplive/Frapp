@@ -451,6 +451,9 @@ describe("the new Frapp's status marks", () => {
       );
     expect(over().findAllByType(StatusMark)).toHaveLength(0);
     expect(marks()[0]!.findAllByType(Glass)).toHaveLength(0);
+    // Still beside the page's buttons while they are in sight, never over them.
+    read(40);
+    expect(over().findAllByType(StatusMark)).toHaveLength(0);
     read(200);
     expect(marks()).toHaveLength(1);
     expect(over().findAllByType(StatusMark)).toHaveLength(1);

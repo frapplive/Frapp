@@ -1,10 +1,11 @@
 import { type ReactNode, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CONTROL_WORDS, filtersOn } from "@repo/validation";
+import { CONTROL_WORDS, filterButtonLabel, filtersOn } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "./beside";
 import { FilterSheet, type PageFilter } from "./filter-button";
 import { PickerList, type PickerOption } from "./picker";
+import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
 import { useAccent } from "./provider";
 import { SkeletonLine } from "./states";
@@ -103,7 +104,7 @@ export function ViewWord<T extends string>({
             numberOfLines={1}
             style={[styles.words, on > 0 && { color: accent.text }]}
           >
-            {words.join(" · ")}
+            {emojiText(words.join(" · "), "body")}
           </Text>
           <Symbol
             name="expand"
@@ -129,11 +130,7 @@ export function ViewWord<T extends string>({
         {filter ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={
-              on > 0
-                ? `${CONTROL_WORDS.filter}, ${filtersOn(on)}`
-                : CONTROL_WORDS.filter
-            }
+            accessibilityLabel={filterButtonLabel(on)}
             {...pressTag("Filter")}
             onPress={() => {
               close();

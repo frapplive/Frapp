@@ -22,7 +22,7 @@ import type { ScreenScroll } from "@/lib/screen-scroll";
 import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { color, scrollbar, space } from "@repo/theme/phone";
+import { color, scrollbar, size, space } from "@repo/theme/phone";
 import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./bar-foot";
 import { BarTeller, useBarScroll, useBarTab } from "./bar-host";
@@ -64,8 +64,8 @@ export function useScrollToView(): (node: View | null) => void {
 const ScreenNoticeContext = createContext<ReactNode>(null);
 export const ScreenNotice = ScreenNoticeContext.Provider;
 
-/** How far a page is read before its header's own marks are out of sight. */
-const HEADER_AWAY = space[3];
+/** How far a page is read before the header's row is wholly under the clock. */
+const HEADER_AWAY = space[1] + size.touch;
 
 /** The room left above a view scrolled to, so what is over it still shows. */
 const SCROLLED_ROOM = space[16];

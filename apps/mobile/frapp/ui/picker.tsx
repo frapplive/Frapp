@@ -15,6 +15,7 @@ import {
 import type { ControlSize } from "./control-size";
 import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";
+import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
 import { SearchField, useFieldControl } from "./field";
 import { Sheet } from "./sheet";
@@ -437,7 +438,7 @@ export function PickerList<T extends string>({
             numberOfLines={1}
             style={picked ? styles.optionPicked : styles.optionLabel}
           >
-            {item.label}
+            {emojiText(item.label, "bodyLarge")}
           </Text>
           {detail ? (
             <Text numberOfLines={1} style={styles.optionDetail}>

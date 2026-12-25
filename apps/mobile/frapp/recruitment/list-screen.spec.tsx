@@ -9,7 +9,7 @@ import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
  * R15Recruit's chair's phone board): Yours and Everyone with the three
  * sections, the chair's board and its Move to, Add a prospect behind
  * `rush:add` and the paid-write hold, the vote on bids (#7674), the loading,
- * failed and empty states, and the "..."'s Sign-ups. What the sections and chips hold is
+ * failed and empty states, and the "..."'s Sign-ups. What the sections and stages hold is
  * `@repo/hooks`' (`rushWorkSections`, `rushStageTabs`), each with its own
  * spec; here the reads are stand-ins and the rules are real.
  */
@@ -367,16 +367,16 @@ describe("the chair's board", () => {
     expect(await views()).toContain(RUSH_BOARD_WORDS.board);
   });
 
-  it("shows one stage at a time from its chips, with Closed folded and its reasons", async () => {
+  it("shows one stage at a time under its word, with Closed folded and its reasons", async () => {
     state.entry = entry(CHAIR);
     await draw();
     await pick(RUSH_BOARD_WORDS.board);
-    expect(find("New 3")).toHaveLength(1);
-    expect(find("Met 1")).toHaveLength(1);
-    expect(find("Closed 1")).toHaveLength(1);
+    expect(await views()).toEqual(
+      expect.arrayContaining(["New. 3", "Met. 1", "Closed. 1"]),
+    );
     expect(text()).toContain("Owen Bradley");
     expect(text()).not.toContain("Felix Arnold");
-    await press("Closed 1");
+    await pick("Closed");
     expect(text()).toContain("Miles Cortez");
     expect(text()).toContain(RUSH_CLOSED_REASON_LABELS.not_interested);
     expect(text()).not.toContain("Owen Bradley");
@@ -386,7 +386,7 @@ describe("the chair's board", () => {
     expect(text()).toContain("Miles Cortez");
   });
 
-  it("puts someone given a bid, and someone who joined, on their own chips", async () => {
+  it("puts someone given a bid, and someone who joined, under their own stages", async () => {
     const given = {
       bid_state: "extended" as const,
       bid_extended_at: new Date(2026, 11, 9, 20).toISOString(),
@@ -412,25 +412,26 @@ describe("the chair's board", () => {
     // Bid given is still open work; joined isn't, and isn't closed either.
     expect(await views()).toContain(`${WORDS.everyone}. 3`);
     await pick(RUSH_BOARD_WORDS.board);
-    expect(find("New 2")).toHaveLength(1);
-    expect(find("Closed 1")).toHaveLength(1);
+    expect(await views()).toEqual(
+      expect.arrayContaining(["New. 2", "Closed. 1"]),
+    );
 
-    await press("Bid given 1");
+    await pick("Bid given");
     expect(text()).toContain("Bid given yesterday");
     await longPress(/^Isaac Byrne/);
     // Their stage is hidden while the bid stands, so only closing is offered.
     expect(find(`${RUSH_MOVE_WORDS.moveTo} Met`)).toHaveLength(0);
     expect(find(`${RUSH_MOVE_WORDS.moveTo} Passed`)).toHaveLength(1);
 
-    await press("Joined 1");
+    await pick("Joined");
     expect(text()).toContain("Joined today");
     expect(find(/^Felix Arnold/, "onLongPress")).toHaveLength(0);
 
-    await press("Closed 1");
+    await pick("Closed");
     expect(text()).toContain("Said no to a bid");
   });
 
-  it("marks someone given a bid joined from the row's ring, then shows the chip that took its place", async () => {
+  it("marks someone given a bid joined from the row's ring, then shows the stage that took its place", async () => {
     const given = (extra: Partial<RushPipelineCandidate> = {}) =>
       PROSPECTS.map((each) =>
         each.id === "p3"
@@ -447,7 +448,7 @@ describe("the chair's board", () => {
     await draw();
     await pick(RUSH_BOARD_WORDS.board);
     expect(find(/^Mark joined/)).toHaveLength(0);
-    await press("Bid given 1");
+    await pick("Bid given");
     await press("Mark joined: Isaac Byrne");
     expect(state.mark).toHaveBeenCalledWith("joined", {
       candidateId: "p3",
@@ -455,7 +456,7 @@ describe("the chair's board", () => {
     });
     act(() => tree!.unmount());
 
-    // Nobody is left under Bid given, so its chip goes.
+    // Nobody is left under Bid given, so it goes.
     state.pipeline = pipeline(
       given({
         bid_state: "accepted",
@@ -463,8 +464,8 @@ describe("the chair's board", () => {
       }),
     );
     await draw();
-    expect(find(/^Bid given/)).toHaveLength(0);
     expect(text()).toContain("Joined today");
+    expect((await views()).join()).not.toContain("Bid given");
   });
 
   it("draws no ring for a role that can't mark bids", async () => {
@@ -476,7 +477,7 @@ describe("the chair's board", () => {
     state.entry = entry(CHAIR);
     await draw();
     await pick(RUSH_BOARD_WORDS.board);
-    await press("Bid given 1");
+    await pick("Bid given");
     expect(find(/^Mark joined/)).toHaveLength(0);
   });
 
@@ -622,9 +623,9 @@ describe("the chapter's vote on bids (#7674)", () => {
 
     await draw();
     await pick(RUSH_BOARD_WORDS.board);
-    await press("New 3");
+    await pick("New");
     expect(find(START.title)).toHaveLength(0);
-    await press("Bid ready 2");
+    await pick("Bid ready");
     await press(START.title);
     expect(text()).toContain(START.room);
     expect(text()).toContain(START.until);
@@ -635,7 +636,7 @@ describe("the chapter's vote on bids (#7674)", () => {
     state.vote = rushBidVoteFixture({ id: "v9", viewer_runs: true });
     await draw();
     await pick(RUSH_BOARD_WORDS.board);
-    await press("Bid ready 2");
+    await pick("Bid ready");
     expect(find(START.title)).toHaveLength(0);
     await press(RUSH_BID_VOTE_WORDS.title);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(

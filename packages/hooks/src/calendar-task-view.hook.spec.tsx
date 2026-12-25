@@ -177,6 +177,23 @@ describe("useCalendarTaskView's This time last year (#7811)", () => {
   });
 });
 
+describe("a list left on by someone who has since lost it", () => {
+  it("shows their own in its place, and says so", () => {
+    state.permissions = [];
+    const { result } = renderHook(() => useCalendarTaskView("given"));
+    expect(result.current.scope).toBe("mine");
+    expect(result.current.scopes.map(({ value }) => value)).not.toContain(
+      "given",
+    );
+  });
+
+  it("is kept while it is offered", () => {
+    state.permissions = ["tasks:manage"];
+    const { result } = renderHook(() => useCalendarTaskView("given"));
+    expect(result.current.scope).toBe("given");
+  });
+});
+
 describe("useDueTaskCount (#8448)", () => {
   afterEach(() => {
     vi.useRealTimers();

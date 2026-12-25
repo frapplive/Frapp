@@ -47,7 +47,6 @@ import {
   EmptyLine,
   ErrorCard,
   Skeleton,
-  SkeletonControl,
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
@@ -372,8 +371,7 @@ export function RecruitmentListScreen() {
     >
       <View style={styles.body}>
         <ReadOnlyRow />
-        {/* Its place stands while the list loads, so the rows land on their bars. */}
-        {banner || working || data === undefined ? (
+        {banner || filterCount > 0 ? (
           <View style={styles.top}>
             {banner ? (
               <Group>
@@ -416,18 +414,17 @@ export function RecruitmentListScreen() {
   );
 }
 
-/** The list's first section, or the board's stages over the picked one. */
+/** The list's first section, or the board's word over its stage. */
 function ListSkeleton({ board }: { board: boolean }) {
   return (
     <Skeleton label={RUSH_BOARD_WORDS.loading}>
       {board ? (
-        <View style={styles.stages}>
-          <SkeletonControl size="chip" />
-          <SkeletonControl size="chip" />
-          <SkeletonControl size="chip" />
+        <View style={styles.inset}>
+          <ViewWordComing />
         </View>
-      ) : null}
-      <SkeletonHeading over="section" />
+      ) : (
+        <SkeletonHeading over="section" />
+      )}
       <Group>
         <SkeletonRow />
         <SkeletonRow width="short" />
@@ -442,11 +439,4 @@ const styles = StyleSheet.create({
   body: { gap: space[4] },
   top: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
-  // As `StageBoard` spaces its chips.
-  stages: {
-    flexDirection: "row",
-    gap: space[2],
-    marginBottom: space[2],
-    paddingHorizontal: size.screenInset,
-  },
 });

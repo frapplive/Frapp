@@ -210,12 +210,10 @@ export const MESSAGE_WORDS = {
  */
 export const REACTORS_WORDS = {
   title: "Reactions",
-  /** The first tab: everyone, with what each reacted with. */
+  /** The first view: everyone, with what each reacted with. */
   all: "All",
-  /** The viewer's own row, first in every tab. */
+  /** The viewer's own row, first in every view. */
   you: "You",
-  /** A tab: the emoji, or All, and how many. */
-  tab: (label: string, count: number) => `${label} ${count}`,
   /** A row on All, for a screen reader: "Alex Brandt, 👍 🎉". */
   row: (name: string, emojis: string) => `${name}, ${emojis}`,
 } as const;

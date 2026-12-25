@@ -99,7 +99,7 @@ Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](
 
 - **The white fill** is the screen's one main action (`main-button`, § Button). In the phone's bar that button is filled with the chapter's colour instead (§ Bar).
 - **The grey fill** is every other control: a quiet button, a picker's pill, the search box, a text field and a number field, a segmented control's track, a chip that toggles and a picked chip. It is `fillControl` (white at 9%), `fillControlPressed` while pressed or open and, on web, `fillControlHover` under the pointer. It has no outline at rest: a focus or an error draws the edge, which is always there and `clear`, so drawing one moves nothing. A field doesn't change under the pointer, because an empty one's faint words clear 4.5:1 only on the resting fill. A quiet button held back (greyed or pending) keeps the fill with faint words.
-- **Glass** is chrome (§ Glass). Among controls it is only the phone's bar (§ Bar) and the round X of a sheet; nothing at the top of a phone screen is on glass (§ Header).
+- **Glass** is chrome (§ Glass). Among controls it is only the phone's bar (§ Bar) and the round X of a sheet; nothing at the top of a phone screen is on glass (§ Header), except on the sign-in and founding scenes, whose Back and "..." stand over a drawn sky.
 
 A control that is on takes the chapter's tint with no edge (`quietOn`); the confirming press of a delete is red (`danger`).
 A dropdown is a button with a chevron: the same height, fill and weight of words as the button beside it (§ Picker). An empty pill is a dashed `controlEdge` with no fill.
@@ -145,7 +145,7 @@ What is being replied to, changed or forwarded sits inside the composer's box, a
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
 On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
-On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included; a status mark on a page read past its top floats on it (§ StatusMark).
+On the phone nothing at a page's top is on glass, its name, its "..." and its status mark included. A status mark with no header to stand in floats on it: on a page read past its top, and over the photo atop your Profile (§ StatusMark).
 
 ### Wash
 
@@ -271,7 +271,7 @@ Where the symbol says whose status it is, the symbol stays and the shape sits on
 The app's own states, as one symbol with the phone header's buttons, bare as they are: the connection, a recording, a vacant presidency the viewer may claim, Restart to update (Paul, 2026-12-15, replacing the pills that floated over the window).
 One mark however many states, so a header never gives a row of them its room; it wears the most pressing one's symbol, and a second shows as a dot in its colour on the edge (`also`).
 Its name is the states' words. A press on a lone state that lives somewhere goes there (a recording's screen, the presidency's confirm sheet); any other press opens the states beside it (`openBeside`).
-The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header, or read past it, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
+The phone's is `apps/mobile/frapp/ui/status-mark.tsx`, gathered by `apps/mobile/frapp/shell/status-marks.tsx`; a screen with no header (your Profile, whose top is your photo), or one read until its header's row is under the clock, floats it in the top corner on a round of glass. Web draws the connection the same way in its sidebar's head (`apps/web/frapp/shell/connection-mark.tsx`), from the same symbol choice (`CONNECTION_SYMBOLS`). A recording under way is a row at the foot of web's sidebar, over the account (`recording-mark.tsx`), because it stays for a whole meeting and its clock needs room.
 
 ### ProgressBar
 
@@ -380,8 +380,9 @@ The view someone is in, on the phone, as a word with a chevron: the second line 
 - The page's filters are the last row of the same list. With any on, the word says so in the chapter's color: "Schedule · 2 filters".
 - A page puts everything that decides what is listed in the one word: Calendar's holds Schedule, Month, Your tasks, Tasks given by you and Everyone's tasks.
 - While another view has something waiting on someone, a dot in the warning color stands after the word.
-- A page's sections (an event's Minutes, Tasks and People) are `ViewSections`: the word, and the one section it names.
-- With one view and no filter there is nothing to pick, so there is no word.
+- A page's sections (an event's Minutes, Tasks and People) are `ViewSections`: the word, and the one section it names. A list shown one part at a time has the word at its own head, in its heading's place: Rush's stages, a council's officer roles, the emoji in who reacted.
+- Chips narrow what a search found (Find) or what a list holds (Photos); they never stand in for its views.
+- With one view and no filter there is nothing to pick, so there is no word. With only a filter the word is Filter, and a press opens it.
 
 ### Tabs
 
@@ -663,7 +664,7 @@ The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/914
 - It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island.
 - Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (the bell atop Chat, Resources' Google Drive).
 - A record's own name is its page's: an event's, a task's, a meeting's. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
-- A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line.
+- A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
 - A name that opens something has a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
 - A page can have one quiet line under its name (`line`): an open file's "PDF in House". A page about one person leads with their face (`lead`).

@@ -87,6 +87,7 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         now: NOW,
       }),
       canManage: true,
+      scope,
       scopes: real.taskViewScopes(true),
       loading: false,
       failed: false,

@@ -10,7 +10,7 @@ import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 /**
  * Who gave each answer on a name the chapter has voted on (#7674), over the
@@ -58,7 +58,11 @@ function Names({ nameId }: { nameId: string | null }) {
       {names.tabs.map((tab) => (
         <View key={tab.answer}>
           <SectionHeader title={tab.label} />
-          <People people={tab.people} />
+          {tab.people.length > 0 ? (
+            <People people={tab.people} />
+          ) : (
+            <EmptyLine line={WORDS.nobody} />
+          )}
         </View>
       ))}
     </>

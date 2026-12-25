@@ -218,7 +218,7 @@ export function CalendarScreen({
     body = (
       <TasksView
         view={taskView}
-        scope={taskScope}
+        scope={taskView.scope}
         onNew={newTask}
         unmet={hold.hold}
         posting={initialPosting}
@@ -285,7 +285,7 @@ export function CalendarScreen({
             <ViewWord
               label={CALENDAR_WORDS.views}
               views={[...EVENT_VIEWS, ...taskViewLists(taskView.scopes)]}
-              value={view === "tasks" ? taskScope : view}
+              value={view === "tasks" ? taskView.scope : view}
               onChange={pick}
               // What it hides is on Schedule and Month: a list of tasks has
               // nothing to filter.

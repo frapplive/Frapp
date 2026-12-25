@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -82,10 +82,21 @@ export function Header({
   const name = thing ?? title;
   const trails = aside || marks || (more && more.length > 0);
   const pictured = usePictured() && picture !== undefined;
+  // Under a word the name is at the top, where it is on a page with no
+  // picture. It stays there when the word goes (a search looks everywhere),
+  // so neither the name nor the "..." moves under a finger.
+  const [worded, setWorded] = useState(Boolean(view));
+  if (view && !worded) setWorded(true);
   // A page with no title and nothing to press has no row to leave empty.
   if (!title && !trails && !view) return null;
   return (
-    <View style={[styles.top, pictured && styles.topPictured]}>
+    <View
+      style={[
+        styles.top,
+        pictured && styles.topPictured,
+        pictured && !worded && styles.topNameOnly,
+      ]}
+    >
       {pictured ? (
         <View
           pointerEvents="none"
@@ -194,9 +205,9 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: size.screenInset, paddingTop: space[1] },
   topPictured: {
     minHeight: size.pagePicture + space[2],
-    justifyContent: "center",
     paddingRight: size.screenInset + size.pagePicture,
   },
+  topNameOnly: { justifyContent: "center" },
   picture: {
     position: "absolute",
     top: space[1],
