@@ -110,6 +110,10 @@ export function CalendarPage({
           )
       : undefined;
 
+  const notes =
+    !data.loading && showsWaiting && waiting ? (
+      <WaitingOnYou waiting={waiting} />
+    ) : null;
   let days;
   if (data.failed) {
     days = (
@@ -120,7 +124,8 @@ export function CalendarPage({
       />
     );
   } else if (data.loading || (!beside && showsWaiting && waiting === null)) {
-    // Under what waits on you, the days come with it.
+    // Under what waits on you, the days come with it: the bars stand for both,
+    // in one column, so nothing drawn is pushed down.
     days = <DayBars />;
   } else {
     days = (
@@ -172,11 +177,10 @@ export function CalendarPage({
             )}
           >
             <div
-              className={
-                beside
-                  ? "fr:sticky fr:top-0 fr:flex fr:w-wall fr:shrink-0 fr:flex-col fr:gap-8"
-                  : "fr:contents"
-              }
+              className={cn(
+                "fr:flex fr:flex-col fr:gap-8",
+                beside && "fr:sticky fr:top-0 fr:w-wall fr:shrink-0",
+              )}
             >
               <WallCalendar
                 data={data}
@@ -185,11 +189,10 @@ export function CalendarPage({
                 day={day}
                 beside={beside}
               />
-              {!data.loading && showsWaiting && waiting ? (
-                <WaitingOnYou waiting={waiting} />
-              ) : null}
+              {beside ? notes : null}
             </div>
             <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-6 fr:self-stretch">
+              {beside ? null : notes}
               {days}
             </div>
           </div>
