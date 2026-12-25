@@ -174,8 +174,7 @@ add(
 
 // The floating bars' glass over content: blurred (an iPhone before iOS 26,
 // and Android 12 and later where the chrome has a blur target, #7834) and
-// tinted (older Android, and Android glass with no target: the
-// bar). The system's own glass (iOS 26) is not here: it dims by itself, and
+// tinted (older Android, and Android glass with no target: the bar). The system's own glass (iOS 26) is not here: it dims by itself, and
 // only a screen can say how much.
 const GLASS_FILLS = { blur: glass.fill, tinted: glass.fillSolid } as const;
 for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
@@ -184,14 +183,31 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   add("A tab's label", "textMuted", color.textMuted, on, stack);
   add(
     "The selected tab's label",
-    "accentText",
-    accent.text,
+    "text",
+    color.text,
     `the held lens on ${on}`,
     [...stack, color.held],
   );
+  const well = [...stack, color.barWell];
+  const inWell = `the bar's line on ${on}`;
+  add(
+    "The line that opens the bar",
+    "textMuted",
+    color.textMuted,
+    inWell,
+    well,
+  );
+  add("Words left on the bar's line", "text", color.text, inWell, well);
+  add(
+    "The gold half of Frapp Intelligence's name on the bar's line",
+    "houseGold",
+    color.houseGold,
+    inWell,
+    well,
+  );
   add("An action bar's title", "text", color.text, on, stack);
   add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
-  // In a thread's header, and in the plus sheet's line.
+  // In a thread's header.
   add(
     "The gold half of Frapp Intelligence's name",
     "houseGold",

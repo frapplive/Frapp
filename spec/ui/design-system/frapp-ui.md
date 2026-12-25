@@ -88,7 +88,7 @@ So the phone has two heights, controls side by side share one, and every control
   | `base`  | `control`      | 36     | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `Picker`, `DateField`, `TimeField`; `TextField`, `SearchField` | none                                                                                                                                                                               |
   | `large` | `controlLarge` | 44     | **`TextField`**, **`SearchField`**                                                                                                                          | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`Choice`**, **`Picker`**, **`DateField`**, **`TimeField`**, **`TextField`**, **`SearchField`**; `ViewSwitch` and `Tabs` (always) |
 
-  A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
+  A `Chip` has no `size`: on web it is always `chip`, and on the phone a chip that only states something is `chip` and one that is a control is `small`. A `NumberField` sits in a row, so on the phone it is always `small`; on web it is `small` or `chip`. Both `alignment.spec.tsx` files pin this table.
 
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
   What scrolls under the phone's floating bar ends with the bar's room (`Screen` adds it; a screen never does).
@@ -144,7 +144,7 @@ Never under something that is read, and never inside content: what is read over 
 What is being replied to, changed or forwarded sits inside the composer's box, at its top (#8755): on the sent quote's fill on web, and on a solid surface over the phone's glass, as a waiting card does.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
-On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the tab bar, or on an older Android, is near solid (#7834).
+On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the phone's bar, or on an older Android, is near solid (#7834).
 The composer box keeps a field's edge over its glass.
 A floating header's buttons each sit in round glass of their own, which clips their press to the circle.
 
@@ -663,7 +663,7 @@ _Changed in #8548 by Paul, 2026-12-22: Frapp Intelligence's header has the two-b
 
 The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.com/frapplive/Frapp/issues/9140)): one piece of glass with the line to ask or find anything and the screen's own button, over the four places.
 
-- **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit. It is never cut.
+- **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit, or to Search's symbol alone. It is never cut. Words left half typed in the panel wait on it in white, until they are sent or emptied, or the panel is closed by its X.
 - **The screen's button** is the one thing most visits to that screen come to do (`Screen`'s `main`): New message on Chat and Messages, New event or New task on Calendar, Log hours on Profile, each only for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture.
 - **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
 
@@ -676,8 +676,10 @@ It is one height at any text size: its words stop growing at 1.3 times.
 
 What the bar opens into: the bar itself grown upward, solid, its line now a field at the foot with the keyboard up.
 It stands as tall as what is in it, up to a little under the clock.
-With nothing typed its round button is an X; with words typed it becomes the arrow that asks, for someone who may.
-A tap outside, Android's back and a screen reader's escape close it too.
+With nothing typed its round button is an X; with words typed it becomes the arrow that asks, for someone who may, and the field has its own button to empty it.
+A tap outside, Android's back and a screen reader's escape close it too, and keep what was typed.
+A page opened over it, from what a search found or by a notification, covers it, and Back finds it as it was left. Going to another tab closes it.
+Questions still being read as it opens have their room held, so nothing under them moves.
 What it holds is in [`surfaces.md`](../../product/surfaces.md#the-new-apps-shell-ui-cutover-behind-the-preview-switch).
 
 ### ActionBar

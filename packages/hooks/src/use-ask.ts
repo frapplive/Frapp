@@ -1,12 +1,18 @@
 "use client";
 
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
+import {
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { codeOf, throwUnlessOk } from "@repo/api-sdk";
 import type { AskConversationRead } from "./use-ask-history";
 import { askHistoryKeys } from "./use-ask-history";
 import {
   ASK_COPY,
   ASK_STREAM_VERSION,
+  ASK_SUGGESTED_QUESTIONS_MAX,
   askHistory,
   createAskStreamReader,
   type AskAnswer,
@@ -29,6 +35,7 @@ import {
   useFrappClient,
   type FrappClient,
 } from "./use-frapp-client";
+import { deviceConnection, mayWarm } from "./warm-reads";
 
 /**
  * Frapp Intelligence on the client (#450, #451, `spec/behavior/ai.md`), shared by web
@@ -67,24 +74,58 @@ const askSuggestionsKey = (chapterId: string | null | undefined) =>
  */
 export function useAskSuggestions(options?: { enabled?: boolean }): {
   suggestions: AskSuggestion[];
+  /**
+   * How many rows to hold room for while they are read: as many as last
+   * time, or as many questions as there may be. 0 once they are here.
+   */
+  coming: number;
 } {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const query = useQuery({
+    ...askSuggestionsQuery(client, chapterId),
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    enabled: (options?.enabled ?? true) && !!chapterId,
+  });
+  return {
+    suggestions: query.isFetching ? [] : (query.data ?? []),
+    coming: query.isFetching
+      ? (query.data?.length ?? ASK_SUGGESTED_QUESTIONS_MAX)
+      : 0,
+  };
+}
+
+/** Starts {@link useAskSuggestions}' read before Ask opens (#7607). */
+export function useWarmAskSuggestions(): () => void {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  const queryClient = useQueryClient();
+  return useCallback(() => {
+    if (chapterId && mayWarm(deviceConnection()))
+      void queryClient.prefetchQuery(askSuggestionsQuery(client, chapterId));
+  }, [client, chapterId, queryClient]);
+}
+
+function askSuggestionsQuery(
+  client: FrappClient,
+  chapterId: string | null | undefined,
+) {
+  return {
     queryKey: askSuggestionsKey(chapterId),
-    queryFn: async ({ signal }): Promise<AskSuggestion[]> => {
+    queryFn: async ({
+      signal,
+    }: {
+      signal: AbortSignal;
+    }): Promise<AskSuggestion[]> => {
       const result = await client.GET("/v1/ai/ask/suggestions", { signal });
       if (isAiNotAvailable(result.error)) return [];
       throwUnlessOk(result);
       return result.data?.suggestions ?? [];
     },
     staleTime: 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    enabled: (options?.enabled ?? true) && !!chapterId,
-  });
-  return { suggestions: query.isFetching ? [] : (query.data ?? []) };
+    retry: false as const,
+  };
 }
 
 /** How a proposal card ended, so its turn can say so in the card's place. */

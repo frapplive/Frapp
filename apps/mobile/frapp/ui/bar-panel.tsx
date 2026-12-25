@@ -33,16 +33,18 @@ import {
   space,
 } from "@repo/theme/phone";
 import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
+import { BAR_WORD_MAX_SCALE } from "./bar";
 import { useFloatingBarBottom } from "./bar-foot";
 import { EdgeTaken } from "./edge";
-import { entryPaint, onKeyboardButton } from "./field";
+import { ClearButton, entryPaint, onKeyboardButton } from "./field";
 import { Layer } from "./layer";
 import { pressTag } from "./press-name";
 import { useAccent, useUi } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 
 type BarPanelProps = {
-  onClose: () => void;
+  /** By its X, or left some other way: only the X says they are done with it. */
+  onClose: (how: SheetCloseHow) => void;
   /** What it is, for a screen reader and the record of its opening. */
   label: string;
   /** How tall the bar was, which it grows from and goes back to. */
@@ -52,7 +54,7 @@ type BarPanelProps = {
     onChange: (value: string) => void;
     placeholder: string;
     symbol?: SymbolName;
-    /** With words typed, the X becomes this. */
+    /** With words typed, the X becomes this, and the field can be emptied. */
     send?: { label: string; onPress: () => void } | null;
   };
   children: ReactNode;
@@ -66,7 +68,7 @@ type BarPanelProps = {
  * everything that is read is.
  *
  * It closes by its X, a tap outside, Android's back or a screen reader's
- * escape. Mount it to open it: the field starts empty and focused each time.
+ * escape. Mount it to open it: the field starts focused each time.
  */
 export function BarPanel({
   onClose,
@@ -84,7 +86,7 @@ export function BarPanel({
   const { closeHowRef, markClose } = useSheetCloseHow();
   const closeBy = (way: SheetCloseHow) => {
     markClose(way);
-    onClose();
+    onClose(way);
   };
   const [content, setContent] = useState(0);
   // The room under the clock; the keyboard's comes off it as the panel
@@ -121,7 +123,7 @@ export function BarPanel({
       <SheetRecord name={label} closeHowRef={closeHowRef} />
       <Layer
         onBack={() => closeBy("back")}
-        onGone={onClose}
+        onGone={() => onClose("app")}
         onOutside={() => closeBy("outside")}
       >
         <KeyboardAvoidingArea style={styles.fill} pointerEvents="box-none">
@@ -174,9 +176,16 @@ export function BarPanel({
                     onSubmitEditing={onKeyboardButton(() => send?.onPress())}
                     submitBehavior="submit"
                     autoCorrect={false}
+                    maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
                     {...entryPaint(accent)}
                     style={styles.input}
                   />
+                  {send ? (
+                    <ClearButton
+                      label={CONTROL_WORDS.clear}
+                      onPress={() => field.onChange("")}
+                    />
+                  ) : null}
                 </View>
                 <Pressable
                   {...pressTag(send ? "Send from the bar" : "Close the bar")}

@@ -1,5 +1,6 @@
 import { chapterSettingsPages, useSettingsPages } from "@repo/hooks";
 import { COUNCIL_RECRUITMENT_WORDS } from "@repo/hooks/council-recruitment";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
@@ -10,7 +11,6 @@ import {
 } from "@repo/validation";
 import type { SymbolName } from "../ui/symbol";
 import { PLACE_PATHS, PLACE_SYMBOLS, SHELL_PATHS } from "./places";
-import { useShellAccess } from "./use-shell-access";
 
 /** One of the chapter's places that has no tab of its own. */
 export type ChapterDoor = {
@@ -55,7 +55,9 @@ export function useChapterDoors(): {
   places: ChapterDoor[];
   settings: ChapterDoor | null;
 } {
-  const { places, access } = useShellAccess();
+  // As this phone last saw them until the live answers land (#8691): the bar
+  // opens over the shell before the gate has them.
+  const { places, access } = useShellLook();
   const settings = chapterSettingsPages(useSettingsPages("phone").pages);
   return {
     places: [

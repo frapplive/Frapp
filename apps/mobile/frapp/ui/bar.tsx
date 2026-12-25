@@ -30,7 +30,7 @@ import { UnreadCount } from "./unread-marks";
 import { PHONE_WORDS } from "./words";
 
 /** How far the bar's words grow with the phone's text size: it is one height. */
-const BAR_WORD_MAX_SCALE = 1.3;
+export const BAR_WORD_MAX_SCALE = 1.3;
 
 /** How far below the edge the bar waits, so none of its shadow shows. */
 const BAR_SHADOW = space[10];
@@ -64,14 +64,21 @@ export type BarMain = {
 };
 
 type BarProps<Key extends string> = {
-  /** The line that opens the bar: its words, and shorter ones for less room. */
+  /** The line that opens the bar. */
   line: {
-    full: ReactNode;
-    short: ReactNode;
+    /**
+     * Its words, the longest first: the first that fit are drawn, and the
+     * last whatever the room. End in `null` where the symbol says it alone.
+     */
+    words: readonly ReactNode[];
+    /** What someone typed and left there, drawn in the words' place. */
+    typed?: string;
     symbol?: SymbolName;
     /** What a screen reader hears. */
     label: string;
     onPress: () => void;
+    /** A finger has landed on it (`Row`'s `onPressIn`). */
+    onPressIn?: () => void;
   };
   main: BarMain | null;
   places: readonly BarPlace<Key>[];
@@ -174,13 +181,19 @@ export function Bar<Key extends string>({
             {...pressTag("Bar line")}
             accessibilityRole="button"
             accessibilityLabel={line.label}
+            accessibilityValue={line.typed ? { text: line.typed } : undefined}
             onPress={line.onPress}
+            onPressIn={line.onPressIn}
             style={({ pressed }) => [styles.line, pressed && styles.pressed]}
           >
             {line.symbol ? (
               <Symbol name={line.symbol} tint={color.textMuted} />
             ) : null}
-            <FitWords full={line.full} short={line.short} />
+            {line.typed ? (
+              <LineWords typed>{line.typed}</LineWords>
+            ) : (
+              <FitWords words={line.words} />
+            )}
           </Pressable>
           {main ? (
             <MainButton
@@ -297,33 +310,63 @@ function PlaceGlyph({ place, on }: { place: BarPlace; on: boolean }) {
   );
 }
 
+/** One line of the bar's words, at the size the whole bar stops growing at. */
+function LineWords({
+  typed = false,
+  children,
+}: {
+  typed?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Text
+      style={[styles.lineWords, typed && styles.typed]}
+      numberOfLines={1}
+      maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+    >
+      {children}
+    </Text>
+  );
+}
+
 /**
- * The full words where they fit on one line, else the short ones: a name is
- * never cut. An unseen copy, free to be as wide as it likes, says how much
- * room the full words need at the member's text size.
+ * The first of `words` that fit on one line, so a name is never cut. Unseen
+ * copies, free to be as wide as they like, say how much room each needs at
+ * the member's text size.
  */
-function FitWords({ full, short }: { full: ReactNode; short: ReactNode }) {
+function FitWords({ words }: { words: readonly ReactNode[] }) {
   const [room, setRoom] = useState<number | null>(null);
-  const [needs, setNeeds] = useState(0);
-  const fits = room === null || needs <= room;
+  const [needs, setNeeds] = useState<Readonly<Record<number, number>>>({});
+  const fitting = words.findIndex(
+    (_, at) => room === null || (needs[at] ?? 0) <= room,
+  );
+  const shown = words[fitting < 0 ? words.length - 1 : fitting];
   return (
     <View
       style={styles.fit}
       onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
     >
-      {fits ? full : short}
+      {shown ? <LineWords>{shown}</LineWords> : null}
       <View
         style={styles.measure}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         pointerEvents="none"
       >
-        <View
-          style={styles.measured}
-          onLayout={(event) => setNeeds(event.nativeEvent.layout.width)}
-        >
-          {full}
-        </View>
+        {words.slice(0, -1).map((each, at) => (
+          <View
+            key={at}
+            style={styles.measured}
+            onLayout={({ nativeEvent }) =>
+              setNeeds((before) => ({
+                ...before,
+                [at]: nativeEvent.layout.width,
+              }))
+            }
+          >
+            <LineWords>{each}</LineWords>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -463,6 +506,8 @@ const styles = StyleSheet.create({
     gap: space[2],
     paddingHorizontal: size.controlInset,
   },
+  lineWords: { ...text("label"), color: color.textMuted },
+  typed: { flex: 1, color: color.text },
   pressed: { opacity: opacity.pressed },
   fit: { flex: 1, overflow: "hidden" },
   measure: {

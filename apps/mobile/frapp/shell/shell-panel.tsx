@@ -7,6 +7,7 @@ import {
   useFind,
 } from "@repo/hooks";
 import { useWarmPlace } from "@repo/hooks/place-reads";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
   BAR_WORDS,
   NEW_ACTION_LABELS,
@@ -30,6 +31,7 @@ import { BarPanel } from "../ui/bar-panel";
 import { pressTag } from "../ui/press-name";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
+import { Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { useChapterDoors } from "./chapter-doors";
 import { FindResults } from "./find-results";
@@ -39,6 +41,7 @@ import {
   SHELL_PATHS,
   askThreadPath,
   askThreadsPath,
+  isTabPath,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
@@ -74,6 +77,7 @@ export function ShellPanel({
   from,
   mayAsk,
   main,
+  typed,
   onClose,
   onOpen,
 }: {
@@ -82,13 +86,22 @@ export function ShellPanel({
   mayAsk: boolean;
   /** The words on the bar's own button, which Start doesn't repeat. */
   main: string | null;
+  /** What is typed, held by the bar, so leaving to check something keeps it. */
+  typed: readonly [string, (words: string) => void];
   onClose: () => void;
   /** Opens a path, by the shell's rule (`useShellNav`). */
   onOpen: (path: string) => void;
 }) {
-  const { access, council } = useShellAccess();
+  const { access } = useShellAccess();
+  // As this phone last saw it until the live answer lands, as what can be
+  // started is (`useNewActionKeys`).
+  const council = useShellLook().access.kind === "council";
   const { startThread } = useAskThreads();
-  const { suggestions } = useAskSuggestions({ enabled: mayAsk });
+  const { suggestions, coming } = useAskSuggestions({ enabled: mayAsk });
+  // What was still being read as the bar opened keeps its room, whatever
+  // arrives, so nothing under it moves from under a thumb.
+  const [room, setRoom] = useState(coming);
+  if (coming > room) setRoom(coming);
   const doors = useChapterDoors();
   const warmPlace = useWarmPlace();
   const find = useFind({
@@ -96,15 +109,24 @@ export function ShellPanel({
     access,
     recentIds: useRecentChannelIds(),
     debounceMs: timing.searchDebounce,
+    typed,
   });
   const starts = useNewActionKeys().filter(
     (key) => NEW_ACTION_LABELS[key] !== main,
   );
 
-  const go = (path: string) => {
+  const done = () => {
+    find.setTyped("");
     onClose();
+  };
+  const go = (path: string) => {
+    done();
     onOpen(path);
   };
+  // What a search found opens over the panel, so Back is among what else it
+  // found. A tab is under it, so for one of those it closes.
+  const openFound = (path: string) =>
+    find.idle || isTabPath(path) ? go(path) : onOpen(path);
   const ask = (words: string, suggested: boolean) =>
     go(askThreadPath(startThread({ question: { words, suggested } })));
   const asking = () => ask(find.typed.trim(), false);
@@ -113,7 +135,7 @@ export function ShellPanel({
     <BarPanel
       label={mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search}
       from={from}
-      onClose={onClose}
+      onClose={(how) => (how === "x" ? done() : onClose())}
       field={{
         value: find.typed,
         onChange: find.setTyped,
@@ -133,7 +155,21 @@ export function ShellPanel({
                   onPress={() => go(askThreadsPath(startThread()))}
                 />
               </View>
-              <View style={styles.asks}>
+              <View
+                style={[styles.asks, { minHeight: room * size.rowCompact }]}
+              >
+                {coming > 0 ? (
+                  <Skeleton label={BAR_WORDS.loadingAsks}>
+                    {Array.from({ length: coming }, (_, at) => (
+                      <SkeletonRow
+                        key={at}
+                        lead="none"
+                        size="compact"
+                        width="long"
+                      />
+                    ))}
+                  </Skeleton>
+                ) : null}
                 <AskSuggestions
                   suggestions={suggestions}
                   onPick={(suggestion) =>
@@ -145,7 +181,7 @@ export function ShellPanel({
               </View>
             </View>
           ) : (
-            <FindResults find={find} open={go} />
+            <FindResults find={find} open={openFound} />
           )}
           <Tiles
             title={BAR_WORDS.goTo}
@@ -191,7 +227,7 @@ export function ShellPanel({
               />
             </Group>
           ) : null}
-          <FindResults find={find} open={go} />
+          <FindResults find={find} open={openFound} />
         </View>
       )}
     </BarPanel>

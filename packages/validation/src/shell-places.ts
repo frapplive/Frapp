@@ -426,6 +426,7 @@ export const BAR_WORDS = {
   search: SHELL_WORDS.search,
   askOrSearch: "Ask or search",
   threads: "Threads",
+  loadingAsks: "Loading questions",
   goTo: "Go to",
   start: "Start",
 } as const;

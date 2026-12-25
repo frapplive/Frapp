@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { StyleSheet, Text } from "react-native";
 import {
   useCurrentUser,
   useMyChatTimeout,
   useOwnAvatarTint,
+  useWarmAskSuggestions,
 } from "@repo/hooks";
 import { useWarmPlace } from "@repo/hooks/place-reads";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { useChatTabCounts, useDueTaskCount } from "@repo/hooks/tab-counts";
 import { BAR_WORDS, TAB_COUNT_WORDS } from "@repo/validation";
-import { color, size, text } from "@repo/theme/phone";
+import { useAuthSession } from "@/lib/auth-session";
+import { size } from "@repo/theme/phone";
 import { useMayAsk } from "../ask/ask-access";
 import { WithMark } from "../ask/wordmark";
 import { Bar, type BarPlace } from "../ui/bar";
@@ -29,7 +30,8 @@ import { useBarNav } from "./use-shell-nav";
  *
  * The line reads "Ask Frapp Intelligence" for someone who has it, by the
  * screen's own answer (`useMayAsk`), and Search for everyone else. A press
- * opens the bar into its panel (`ShellPanel`).
+ * opens the bar into its panel (`ShellPanel`). What someone typed there and
+ * left waits on the line, as a message half written does.
  *
  * A place is drawn only for someone who has it (`shellPlaces`): a chapter
  * with events off, or a council's space, has no Calendar. Profile shows the
@@ -54,7 +56,15 @@ export function ShellBar({
   // As this phone last saw them until the live answers land (#8691).
   const { places, access } = useShellLook();
   const mayAsk = useMayAsk() === "yes" && access.kind !== "council";
-  const [opened, setOpened] = useState(false);
+  const warmAsks = useWarmAskSuggestions();
+  // The tab its panel was opened on: it waits there under a page that covers
+  // it (#9064), and leaving for another tab closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  if (openOn !== null && openOn !== current) setOpenOn(null);
+  const { chapterId } = useAuthSession();
+  const [left, setLeft] = useState({ chapterId, words: "" });
+  // One chapter's half-typed question isn't another's.
+  const typed = left.chapterId === chapterId ? left.words : "";
   const user = useCurrentUser().data as
     | { id?: string; display_name?: string | null; avatar_url?: string | null }
     | undefined;
@@ -96,21 +106,22 @@ export function ShellBar({
 
   // One a screen reader is on never folds: its places would go from under it.
   const short = folded && !screenReader;
-  const words = (line: string) => (
-    <Text style={styles.line} numberOfLines={1}>
-      {mayAsk ? <WithMark words={line} size="label" /> : line}
-    </Text>
-  );
-
   return (
     <>
       <Bar
         line={{
-          full: words(mayAsk ? BAR_WORDS.ask : BAR_WORDS.search),
-          short: words(mayAsk ? BAR_WORDS.askShort : BAR_WORDS.search),
+          words: mayAsk
+            ? [
+                <WithMark key="whole" words={BAR_WORDS.ask} size="label" />,
+                BAR_WORDS.askShort,
+              ]
+            : [BAR_WORDS.search, null],
+          typed,
           symbol: mayAsk ? undefined : "search",
           label: mayAsk ? BAR_WORDS.askOrSearch : BAR_WORDS.search,
-          onPress: () => setOpened(true),
+          onPress: () => setOpenOn(current),
+          // Its questions start loading as the finger lands (#7607).
+          onPressIn: mayAsk ? warmAsks : undefined,
         }}
         main={main}
         places={tabs}
@@ -125,19 +136,16 @@ export function ShellBar({
         onUnfold={onUnfold}
         away={away}
       />
-      {opened && !away ? (
+      {openOn === current ? (
         <ShellPanel
           from={short ? size.barRow : BAR_TALL}
           mayAsk={mayAsk}
           main={main?.label ?? null}
-          onClose={() => setOpened(false)}
+          typed={[typed, (words) => setLeft({ chapterId, words })]}
+          onClose={() => setOpenOn(null)}
           onOpen={open}
         />
       ) : null}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  line: { ...text("label"), color: color.textMuted },
-});

@@ -4,7 +4,7 @@ What a person or an agent changing the phone app's routes, links, launch or nati
 
 A line belongs here only if it is an invariant across more than one path, a deliberate choice that looks like a mistake, an accepted risk, or the reason a behaviour must not change.
 
-This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land. The old text is in Git history at `89a0421`.
+This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its four tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
 ## The bar and its four tabs
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.

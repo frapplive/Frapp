@@ -1,6 +1,14 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StyleSheet, Text, TextInput, type ViewStyle } from "react-native";
+import {
+  AccessibilityInfo,
+  BackHandler,
+  StyleSheet,
+  Text,
+  TextInput,
+  type ViewStyle,
+} from "react-native";
+import { useReducedMotion, withTiming } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => palette.value }));
@@ -27,6 +35,7 @@ import {
 import { BarPanel } from "@/frapp/ui/bar-panel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
+import { pressNames } from "@/test/press-names";
 import { drawnSymbol } from "@/test/symbols";
 
 const flat = (style: unknown) =>
@@ -81,6 +90,22 @@ afterEach(() => {
   tree = undefined;
 });
 
+/** Draws under Reduce Motion, and says how many things moved meanwhile. */
+const movesWithLessMotion = async (draws: () => Promise<void>) => {
+  vi.mocked(useReducedMotion).mockReturnValue(true);
+  vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+  try {
+    // The setting is read as the provider mounts.
+    await draws();
+    vi.mocked(withTiming).mockClear();
+    await draws();
+    return vi.mocked(withTiming).mock.calls.length;
+  } finally {
+    vi.mocked(useReducedMotion).mockReturnValue(false);
+    vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(false);
+  }
+};
+
 const PLACES = [
   { key: "chat", label: "Chat", symbol: "chat" },
   { key: "calendar", label: "Calendar", symbol: "calendar" },
@@ -102,8 +127,7 @@ describe("the bar", () => {
     draw(
       <Bar
         line={{
-          full: <Text>Ask Frapp Intelligence</Text>,
-          short: <Text>Ask</Text>,
+          words: ["Ask Frapp Intelligence", "Ask"],
           label: "Ask or search",
           onPress: openIt,
         }}
@@ -248,8 +272,78 @@ describe("the bar", () => {
       needs!.props.onLayout({ nativeEvent: { layout: { width: 160 } } });
     });
     expect(said()).toEqual(["Ask", "Ask Frapp Intelligence"]);
+    // Every copy stops growing where the rest of the bar's words do.
+    for (const each of pressable("Ask or search").findAllByType(Text))
+      expect(each.props.maxFontSizeMultiplier).toBe(1.3);
     act(() => pressable("Ask or search").props.onPress());
     expect(openIt).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the symbol to say it where its one word doesn't fit", async () => {
+    await bar({
+      line: {
+        words: ["Search", null],
+        symbol: "search",
+        label: "Search",
+        onPress: openIt,
+      },
+    });
+    const line = () => pressable("Search");
+    const [room, needs] = line().findAll(
+      (node) => typeof node.type === "string" && !!node.props.onLayout,
+    );
+    act(() => {
+      room!.props.onLayout({ nativeEvent: { layout: { width: 40 } } });
+      needs!.props.onLayout({ nativeEvent: { layout: { width: 58 } } });
+    });
+    // Only the copy it is measured by is left.
+    expect(line().findAllByType(Text)).toHaveLength(1);
+    expect(drawnSymbol(line())).toBeTruthy();
+  });
+
+  it("holds what was left half typed, in the ink of something written", async () => {
+    await bar({
+      line: {
+        words: ["Search", null],
+        typed: "banquet",
+        label: "Search",
+        onPress: openIt,
+      },
+    });
+    const line = pressable("Search");
+    const [word] = line.findAllByType(Text);
+    expect(word!.props.children).toBe("banquet");
+    expect(flat(word!.props.style).color).toBe(color.text);
+    expect(line.props.accessibilityValue).toEqual({ text: "banquet" });
+  });
+
+  it("moves as it folds, and only changes for someone who asked for less motion", async () => {
+    await bar();
+    vi.mocked(withTiming).mockClear();
+    await bar({ folded: true });
+    expect(withTiming).toHaveBeenCalled();
+    act(() => tree?.unmount());
+    tree = undefined;
+    let folded = true;
+    const moves = await movesWithLessMotion(async () => {
+      folded = !folded;
+      await bar({ folded, away: folded, current: folded ? "chat" : "profile" });
+    });
+    expect(moves).toBe(0);
+    expect(box("bar").height).toBe(size.barRow);
+  });
+
+  it("names every press for the record of them", async () => {
+    await bar();
+    expect(pressNames(tree!.root)).toEqual([
+      "Show places",
+      "Bar line",
+      "New event",
+      "chat tab",
+      "calendar tab",
+      "messages tab",
+      "profile tab",
+    ]);
   });
 });
 
@@ -388,6 +482,7 @@ describe("the bar over the screens", () => {
 describe("the bar's panel", () => {
   const onClose = vi.fn();
   const onSend = vi.fn();
+  const onChange = vi.fn();
   const panel = (value: string, send = true) =>
     draw(
       <BarPanel
@@ -396,7 +491,7 @@ describe("the bar's panel", () => {
         onClose={onClose}
         field={{
           value,
-          onChange: vi.fn(),
+          onChange,
           placeholder: "Ask or search",
           send: send
             ? { label: "Ask Frapp Intelligence", onPress: onSend }
@@ -428,8 +523,56 @@ describe("the bar's panel", () => {
     expect(tree!.root.findByType(TextInput).props.autoFocus).toBe(true);
     expect(pressables("Ask Frapp Intelligence")).toEqual([]);
     const x = pressables(CONTROL_WORDS.close).at(-1)!;
+    expect(pressNames(x)).toEqual(["Close the bar"]);
     act(() => x.props.onPress());
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose.mock.calls).toEqual([["x"]]);
+  });
+
+  it("closes by a tap outside, Android's back and a screen reader's escape, each saying which", async () => {
+    const back = vi.mocked(BackHandler.addEventListener);
+    back.mockClear();
+    await panel("");
+    act(() => pressables(CONTROL_WORDS.close)[0]!.props.onPress());
+    const handler = back.mock.calls.at(-1)![1] as () => boolean;
+    act(() => {
+      // It goes no further: the page under the panel stays.
+      expect(handler()).toBe(true);
+    });
+    act(() =>
+      tree!.root
+        .find(
+          (node) =>
+            typeof node.type === "string" && node.props.testID === "bar-panel",
+        )
+        .props.onAccessibilityEscape(),
+    );
+    expect(onClose.mock.calls).toEqual([["outside"], ["back"], ["back"]]);
+  });
+
+  it("can be emptied, back to its X, once words have made the X an arrow", async () => {
+    await panel("banquet");
+    expect(pressables(CONTROL_WORDS.close)).toHaveLength(1);
+    act(() => pressable(CONTROL_WORDS.clear).props.onPress());
+    expect(onChange.mock.calls).toEqual([[""]]);
+    await panel("");
+    expect(pressables(CONTROL_WORDS.clear)).toEqual([]);
+    expect(pressables(CONTROL_WORDS.close)).toHaveLength(2);
+  });
+
+  it("is simply there for someone who asked for less motion", async () => {
+    await panel("");
+    settle(400);
+    vi.mocked(withTiming).mockClear();
+    box("bar-panel");
+    expect(withTiming).toHaveBeenCalled();
+    act(() => tree?.unmount());
+    tree = undefined;
+    const moves = await movesWithLessMotion(async () => {
+      await panel("");
+      settle(400);
+      box("bar-panel");
+    });
+    expect(moves).toBe(0);
   });
 
   it("sends what is typed, from the arrow the X becomes or the keyboard", async () => {

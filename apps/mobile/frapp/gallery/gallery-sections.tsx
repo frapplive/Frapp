@@ -1408,8 +1408,7 @@ export function Layers({ say }: { say: Say }) {
         <View style={[styles.stage, { height: stage }]}>
           <Bar
             line={{
-              full: <Text style={styles.cellMeta}>Ask Frapp Intelligence</Text>,
-              short: <Text style={styles.cellMeta}>Ask</Text>,
+              words: ["Ask Frapp Intelligence", "Ask"],
               label: "Ask or search",
               onPress: () => say("Ask or search"),
             }}

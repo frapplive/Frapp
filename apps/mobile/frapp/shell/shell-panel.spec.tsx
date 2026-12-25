@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TextInput } from "react-native";
+import { StyleSheet, TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
 
@@ -10,7 +11,9 @@ const state = vi.hoisted(() => ({
     name: "Northfield",
     enabled_modules: { events: true } as Record<string, boolean>,
     kind: "chapter",
-  } as Record<string, unknown>,
+  } as Record<string, unknown> | undefined,
+  /** The chapter as this phone last saw it. */
+  kept: undefined as Record<string, unknown> | undefined,
   permissions: [] as string[],
   channels: [] as { id: string; name: string; category?: string }[],
   recentIds: [] as string[],
@@ -28,6 +31,8 @@ const state = vi.hoisted(() => ({
   resources: { index: null, loading: false } as unknown,
   startThread: vi.fn<(start?: object) => string>(() => "t-new"),
   suggestions: [] as { text: string; request: boolean }[],
+  /** How many of them are still being read. */
+  coming: 0,
 }));
 
 vi.mock("@/frapp/face-paint", () => ({
@@ -37,6 +42,7 @@ vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
   useAskSuggestions: ({ enabled }: { enabled: boolean }) => ({
     suggestions: enabled ? state.suggestions : [],
+    coming: enabled ? state.coming : 0,
   }),
 }));
 vi.mock("@repo/hooks/place-reads", async (importOriginal) => ({
@@ -97,6 +103,18 @@ vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
   useCurrentChapter: () => ({ data: state.chapter }),
 }));
+vi.mock("@repo/hooks/shell-look", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/shell-look")>();
+  return {
+    ...actual,
+    useShellLook: () =>
+      actual.shellLook(
+        (state.kept ?? state.chapter) as never,
+        state.permissions,
+      ),
+  };
+});
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -136,6 +154,7 @@ vi.mock("@/lib/chat/last-channel", () => ({
 }));
 
 import { BAR_WORDS, SEARCH_WORDS } from "@repo/validation";
+import { size } from "@repo/theme/phone";
 import { ShellPanel } from "@/frapp/shell/shell-panel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressNames } from "@/test/press-names";
@@ -160,12 +179,14 @@ describe("the bar's open panel", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.suggestions = [];
+    state.coming = 0;
     state.chapter = {
       id: "c1",
       name: "Northfield",
       enabled_modules: { events: true },
       kind: "chapter",
     };
+    state.kept = undefined;
     state.permissions = ["members:view"];
     state.resources = { index: null, loading: false };
     state.channels = CHANNELS;
@@ -185,6 +206,16 @@ describe("the bar's open panel", () => {
     tree = undefined;
   });
 
+  /** What the bar that opened it holds. */
+  let left = "";
+  function Held(props: Omit<React.ComponentProps<typeof ShellPanel>, "typed">) {
+    const [typed, setTyped] = useState(left);
+    left = typed;
+    return <ShellPanel {...props} typed={[typed, setTyped]} />;
+  }
+  beforeEach(() => {
+    left = "";
+  });
   const draw = async ({
     mayAsk = false,
     main = null as string | null,
@@ -192,7 +223,7 @@ describe("the bar's open panel", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ShellPanel
+          <Held
             from={118}
             mayAsk={mayAsk}
             main={main}
@@ -247,6 +278,67 @@ describe("the bar's open panel", () => {
     expect(state.startThread).toHaveBeenLastCalledWith({
       question: { words: "Plan the banquet", suggested: false },
     });
+  });
+
+  it("holds the questions' room while they are read, so nothing under them moves", async () => {
+    state.coming = 3;
+    await draw({ mayAsk: true });
+    const room = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          (StyleSheet.flatten(node.props.style) as ViewStyle)?.minHeight ===
+            3 * size.rowCompact,
+      );
+    expect(room()).toHaveLength(1);
+    // One arrived where three might have: the room stays.
+    state.coming = 0;
+    state.suggestions = [{ text: "Is the house open?", request: false }];
+    await type("a");
+    await type("");
+    expect(names()).toContain("Is the house open?");
+    expect(room()).toHaveLength(1);
+  });
+
+  it("keeps what is typed when left, and lets it go at its X or once it is used", async () => {
+    await draw({ mayAsk: false });
+    await type("banquet");
+    // The dim behind it, then its X.
+    const close = (at: number) =>
+      act(async () =>
+        pressables()
+          .filter((node) => node.props.accessibilityLabel === "Close")
+          .at(at)!
+          .props.onPress(),
+      );
+    await close(0);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(left).toBe("banquet");
+    await close(-1);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(left).toBe("");
+    act(() => tree?.unmount());
+    left = "When is dues day?";
+    await draw({ mayAsk: true });
+    await press(BAR_WORDS.ask);
+    expect(state.startThread).toHaveBeenLastCalledWith({
+      question: { words: "When is dues day?", suggested: false },
+    });
+    expect(left).toBe("");
+  });
+
+  it("starts a council's event on the council's form, from what this phone kept", async () => {
+    // The live chapter is still out; the kept one says it is a council.
+    state.kept = {
+      ...state.chapter,
+      kind: "council",
+      enabled_modules: null,
+    };
+    state.permissions = ["council:calendar_manage"];
+    state.chapter = undefined;
+    await draw();
+    await press("New event");
+    expect(onOpen.mock.calls).toEqual([["/council-event-new"]]);
   });
 
   it("opens the list of threads", async () => {
@@ -383,6 +475,9 @@ describe("the bar's open panel", () => {
     expect(onOpen.mock.calls.at(-1)).toEqual([
       "/channel?channel=ch2&message=m1",
     ]);
+    // Back from any of them is among the rest of what it found.
+    expect(onClose).not.toHaveBeenCalled();
+    expect(left).toBe("banquet");
   });
 
   it("falls back to tabs when a message or event result is missing its id", async () => {
@@ -408,8 +503,12 @@ describe("the bar's open panel", () => {
     await type("banquet");
     await press("Mystery banquet");
     expect(onOpen.mock.calls).toEqual([["/calendar"]]);
+    // A tab is under the panel, so it closes on the way.
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await type("banquet");
     await press("Banquet orphan message");
     expect(onOpen.mock.calls.at(-1)).toEqual(["/chat"]);
+    await type("banquet");
     await press("Banquet update without id");
     expect(onOpen.mock.calls.at(-1)).toEqual(["/channel?channel=ch2"]);
   });
@@ -484,7 +583,14 @@ describe("the bar's open panel", () => {
       (node) => node.props.accessibilityLabel === BAR_WORDS.ask,
     );
     expect(ways).toHaveLength(2);
-    for (const way of ways) await act(async () => way.props.onPress());
+    for (const at of [0, 1]) {
+      await type("  who owes dues ");
+      await act(async () =>
+        pressables()
+          .filter((node) => node.props.accessibilityLabel === BAR_WORDS.ask)
+          [at]!.props.onPress(),
+      );
+    }
     expect(state.startThread.mock.calls).toEqual([
       [{ question: { words: "who owes dues", suggested: false } }],
       [{ question: { words: "who owes dues", suggested: false } }],

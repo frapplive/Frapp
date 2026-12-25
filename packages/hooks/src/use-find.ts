@@ -87,6 +87,7 @@ export function useFind({
   access,
   recentIds,
   debounceMs,
+  typed: held,
 }: {
   app: "web" | "phone";
   /** `shellLook`'s, from the open chapter and the member's permissions. */
@@ -95,8 +96,11 @@ export function useFind({
   recentIds: string[];
   /** `timing.searchDebounce`. */
   debounceMs: number;
+  /** What is typed and how it changes, when whoever opened this holds it. */
+  typed?: readonly [string, (typed: string) => void];
 }) {
-  const [typed, setTyped] = useState("");
+  const own = useState("");
+  const [typed, setTyped] = held ?? own;
   const [filter, setFilter] = useState<FindFilter>("All");
   const jump = useChannelJump(recentIds);
 

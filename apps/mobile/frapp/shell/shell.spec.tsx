@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccessibilityInfo } from "react-native";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
@@ -94,6 +95,7 @@ vi.mock("@repo/hooks", async () => {
     useOwnAvatarTint: () => null,
     useMyChatTimeout: () => ({ data: { until: null, mutes: [] } }),
     useAskThreads: () => ({ startThread: state.startThread }),
+    useWarmAskSuggestions: () => () => {},
     updateUserSettingsMutationKey: ["settings", "update-user-settings"],
     useUserSettings: () => ({ data: { shape: state.shape } }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
@@ -203,6 +205,7 @@ import {
 import { notificationPath } from "@/frapp/shell/notification-path";
 import { NOTIFICATION_PLACE } from "@repo/hooks/notification-rows";
 import { ShellBar } from "@/frapp/shell/shell-bar";
+import { Bar } from "@/frapp/ui/bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
 
@@ -427,17 +430,24 @@ describe("the phone's shell", () => {
   };
 
   describe("the bar", () => {
-    const bar = (place = "chat", toPlace = vi.fn(), away = false) =>
-      draw(
-        <ShellBar
-          place={place}
-          toPlace={toPlace}
-          main={null}
-          away={away}
-          folded={false}
-          onUnfold={vi.fn()}
-        />,
-      );
+    const theBar = (
+      place = "chat",
+      toPlace = vi.fn(),
+      { away = false, folded = false } = {},
+    ) => (
+      <ShellBar
+        place={place}
+        toPlace={toPlace}
+        main={null}
+        away={away}
+        folded={folded}
+        onUnfold={vi.fn()}
+      />
+    );
+    const bar = (...args: Parameters<typeof theBar>) => draw(theBar(...args));
+    /** The one bar, as the screens under it change. */
+    const then = (...args: Parameters<typeof theBar>) =>
+      act(async () => tree!.update(<FrappUi>{theBar(...args)}</FrappUi>));
 
     it("draws the four places in the boards' order", async () => {
       await bar();
@@ -503,9 +513,61 @@ describe("the phone's shell", () => {
       expect(router.push).not.toHaveBeenCalled();
     });
 
-    it("opens its panel from the line, and puts it away when a screen covers it", async () => {
+    const panels = () => tree!.root.findAllByType("ShellPanel" as never);
+
+    it("keeps its panel as it was under a page that covers it (#9064)", async () => {
       await bar();
-      const panels = () => tree!.root.findAllByType("ShellPanel" as never);
+      await press(BAR_WORDS.askOrSearch);
+      const was = panels()[0]!;
+      act(() => was.props.typed[1]("When is dues"));
+      // A notification opened its page over it, then Back.
+      await then("chat", vi.fn(), { away: true });
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      expect(panels()[0]!.props.typed[0]).toBe("When is dues");
+    });
+
+    it("closes its panel on the way to another tab, and opens it there", async () => {
+      await bar("chat");
+      await press(BAR_WORDS.askOrSearch);
+      // A notification went to a tab, so nothing covered the bar.
+      await then("profile");
+      expect(panels()).toHaveLength(0);
+      await press(BAR_WORDS.askOrSearch);
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      expect(panels()).toHaveLength(0);
+    });
+
+    it("holds what was typed and left on its line, for that chapter only", async () => {
+      await bar();
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.typed[1]("When is dues"));
+      act(() => panels()[0]!.props.onClose());
+      const line = () =>
+        pressables().find(
+          (node) => node.props.accessibilityLabel === BAR_WORDS.askOrSearch,
+        )!.props.accessibilityValue;
+      expect(line()).toEqual({ text: "When is dues" });
+      state.chapterId = "c2";
+      await then();
+      expect(line()).toBeUndefined();
+    });
+
+    it("never folds away its places from a screen reader", async () => {
+      const reads = vi.mocked(AccessibilityInfo.isScreenReaderEnabled);
+      const folds = () => tree!.root.findByType(Bar).props.folded as boolean;
+      await bar("chat", vi.fn(), { folded: true });
+      expect(folds()).toBe(true);
+      act(() => tree?.unmount());
+      reads.mockResolvedValue(true);
+      await bar("chat", vi.fn(), { folded: true });
+      expect(folds()).toBe(false);
+      reads.mockResolvedValue(false);
+    });
+
+    it("opens its panel from the line, one push a visit", async () => {
+      await bar();
       expect(panels()).toHaveLength(0);
       await press(BAR_WORDS.askOrSearch);
       expect(panels()[0]!.props).toMatchObject({ mayAsk: true, main: null });
