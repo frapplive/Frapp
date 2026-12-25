@@ -72,6 +72,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     web: [
       "A chat message's More list now stays on the screen.",
       "Tick a task off from the note in your sidebar.",
+      "Settings, Resources, Recruitment, notifications and forms fit a phone-sized browser window.",
     ],
     phone: [
       "In a chat sign-up, you can cancel a note you started writing on your answer.",
