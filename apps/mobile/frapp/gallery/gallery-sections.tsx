@@ -480,15 +480,22 @@ export function Lists({ say }: { say: Say }) {
       </Section>
       <Section title="Note">
         <Stack>
-          {Object.entries(noteStates).map(([state, { props }]) => (
-            <View key={state} style={styles.ticket}>
-              <PaperNote
-                {...props}
-                lead={props.lead && <Face name="Devin Okafor" size="small" />}
-              />
-              <Note>{state}</Note>
-            </View>
-          ))}
+          {Object.entries(noteStates).map(
+            ([
+              state,
+              {
+                props: { lead, ...props },
+              },
+            ]) => (
+              <View key={state} style={styles.ticket}>
+                <PaperNote
+                  {...props}
+                  lead={lead && <Face name="Devin Okafor" size="small" />}
+                />
+                <Note>{state}</Note>
+              </View>
+            ),
+          )}
         </Stack>
       </Section>
       <Section title="Section header">
