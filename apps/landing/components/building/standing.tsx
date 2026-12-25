@@ -1,21 +1,11 @@
 import { tintFor, YOU } from "./people";
 
-/** Somebody standing, 236 tall, with their feet at the origin. */
-export function Standing({
-  who,
-  shirt,
-  trousers = "#3d3556",
-}: {
-  who: string;
-  shirt?: string;
-  trousers?: string;
-}) {
+/** Somebody from the waist up, as high over the origin as when they stand on it. */
+export function UpperBody({ who, shirt }: { who: string; shirt?: string }) {
   const tint = tintFor(who);
   const you = who === YOU;
   return (
     <>
-      <path d="M-25-68h21v62h-21ZM4-68h21v62H4Z" fill={trousers} />
-      <path d="M-29-8h26v8h-26ZM3-8h26v8H3Z" fill="#17121f" />
       <path
         d="M-40-60v-62c0-24 16-36 35-37h10c19 1 35 13 35 37v62Z"
         fill={shirt ?? tint.shirt}
@@ -43,6 +33,25 @@ export function Standing({
       >
         {who}
       </text>
+    </>
+  );
+}
+
+/** Somebody standing, 236 tall, with their feet at the origin. */
+export function Standing({
+  who,
+  shirt,
+  trousers = "#3d3556",
+}: {
+  who: string;
+  shirt?: string;
+  trousers?: string;
+}) {
+  return (
+    <>
+      <path d="M-25-68h21v62h-21ZM4-68h21v62H4Z" fill={trousers} />
+      <path d="M-29-8h26v8h-26ZM3-8h26v8H3Z" fill="#17121f" />
+      <UpperBody who={who} shirt={shirt} />
     </>
   );
 }

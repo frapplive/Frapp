@@ -1,0 +1,16 @@
+/* Every side of a box is its --cardboard in another light. */
+.box {
+  --cardboard: #c98d52;
+}
+.side {
+  fill: var(--cardboard);
+}
+.lit {
+  fill: color-mix(in srgb, var(--cardboard), #fff 20%);
+}
+.shut {
+  fill: color-mix(in srgb, var(--cardboard), #2a1408 24%);
+}
+.within {
+  fill: color-mix(in srgb, var(--cardboard), #160a04 62%);
+}

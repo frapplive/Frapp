@@ -1,0 +1,20 @@
+.piped {
+  --pipes-layer: 3;
+  position: relative;
+}
+
+/* A pipe can wait for what it goes to (--pipes-wait) and be quicker (--pipes-take). Its ends show once it gets there. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .piped > svg:first-child path {
+    transition-delay: var(--pipes-wait, 0.5s);
+    transition-duration: var(--pipes-take, 1.3s);
+  }
+  .piped > svg:first-child circle {
+    opacity: 0;
+    transition: opacity 0.3s
+      calc(var(--pipes-wait, 0.5s) + var(--pipes-take, 1.3s) - 0.2s);
+  }
+  [data-lit] .piped > svg:first-child circle {
+    opacity: 1;
+  }
+}

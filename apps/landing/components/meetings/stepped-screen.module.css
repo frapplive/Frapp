@@ -1,0 +1,92 @@
+.screen {
+  position: relative;
+}
+.pictures {
+  display: grid;
+}
+.pictures img {
+  grid-area: 1 / 1;
+  width: 100%;
+  opacity: 0;
+}
+.pictures [data-shown] {
+  opacity: 1;
+}
+/* Under the phone's status bar, in the phone's own points (`phone-frame.module.css`). */
+.app {
+  margin-top: calc(54 * var(--pt));
+}
+
+.press {
+  position: absolute;
+  z-index: 4;
+  /* Clear of the nav, and of its own ring. */
+  scroll-margin: 110px 0 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  box-shadow: 0 0 0 2.5px var(--site-gold);
+  cursor: pointer;
+}
+.press[data-row] {
+  border-radius: 13px;
+}
+/* A finger needs more room than the button has in the picture. */
+.press::before {
+  content: "";
+  position: absolute;
+  inset: -9px 0;
+}
+
+/* A monitor hides the top of its own stand. */
+.monitor {
+  position: relative;
+  padding-bottom: 46px;
+}
+.monitor .screen {
+  z-index: 1;
+  border: 11px solid #0b0a0d;
+  border-radius: 16px;
+  background: #0b0a0d;
+  box-shadow:
+    0 0 0 1.5px #6d6790,
+    0 30px 70px rgba(0, 0, 0, 0.5);
+}
+.monitor img {
+  border-radius: 6px;
+}
+.monitor::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 250px;
+  height: 52px;
+  margin-left: -125px;
+  background:
+    linear-gradient(90deg, transparent 40%, #4b4766 0 60%, transparent 0),
+    linear-gradient(transparent 40px, #7b7699 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pictures img {
+    transition: opacity 0.15s;
+  }
+  .press::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    animation: press-here 1.6s ease-out infinite;
+  }
+}
+@keyframes press-here {
+  from {
+    box-shadow: 0 0 0 2px rgba(244, 203, 99, 0.6);
+  }
+  80%,
+  to {
+    box-shadow: 0 0 0 15px rgba(244, 203, 99, 0);
+  }
+}

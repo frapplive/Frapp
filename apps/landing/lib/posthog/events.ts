@@ -28,7 +28,6 @@ export const LANDING_CTAS = [
   "ask-buses",
   "ask-bylaws",
   "ask-example",
-  "pick-channel",
   "pick-folder",
   "mark-attendance",
   "try-card",

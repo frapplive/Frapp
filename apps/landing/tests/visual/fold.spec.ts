@@ -8,10 +8,10 @@ import { expect, test, type Page } from "@playwright/test";
  * (`.claude/skills/testing/SKILL.md`: no snapshot baselines in this repo).
  *
  *  1. No route opens a horizontal scrollbar at any width from a small phone to
- *     a desktop monitor. The rooms on Home, Pricing and Councils and the scenes
- *     on the other pages hold pieces placed by hand, so one that escapes shows up here first.
+ *     a desktop monitor. The rooms and scenes hold pieces placed by hand, so
+ *     one that escapes shows up here first.
  *  2. The fold carries the offer and the action: the headline and the main
- *     button of Home, Pricing and Councils sit wholly inside the first screen
+ *     button of every page in Home's look sit wholly inside the first screen
  *     at 1440x900 and 390x844.
  *  3. A page drawn as two compositions shows one of them on each side of 1024.
  *     Both render in the markup, so a broken media query would show both, or
@@ -27,6 +27,9 @@ import { expect, test, type Page } from "@playwright/test";
  *     at once.
  *  8. The number of people on Pricing moves from the keyboard and by touch, and
  *     so do the ticks on Councils that say what the school sees.
+ *  9. On Chat's phone the message box is one row until the reply is typed.
+ * 10. The poll, the movie screen, the draft and the attendance list on Chat,
+ *     Events and Meetings work from the keyboard.
  */
 
 const ROUTES = [
@@ -91,6 +94,12 @@ test.describe("the fold", () => {
     ["/pricing", "Set up your chapter", 390, 844],
     ["/councils", "Start a council", 1440, 900],
     ["/councils", "Start a council", 390, 844],
+    ["/chat", "Set up your chapter", 1440, 900],
+    ["/chat", "Set up your chapter", 390, 844],
+    ["/events", "Set up your chapter", 1440, 900],
+    ["/events", "Set up your chapter", 390, 844],
+    ["/minutes", "Set up your chapter", 1440, 900],
+    ["/minutes", "Set up your chapter", 390, 844],
   ] as const) {
     test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
       page,
@@ -114,7 +123,7 @@ test("one composition at a time on each side of 1024", async ({ page }) => {
     [1023, false],
     [1024, true],
   ] as const) {
-    await open(page, "/chat", width, 900);
+    await open(page, "/tasks", width, 900);
     await expect(page.locator("main .only-wide").first()).toBeVisible({
       visible: wide,
     });
@@ -130,6 +139,12 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
   await expect(page.locator("main [data-lit]")).toHaveCount(3);
   await open(page, "/councils", 1440, 900);
   await expect(page.locator("main [data-lit]")).toHaveCount(3);
+  await open(page, "/chat", 1440, 900);
+  await expect(page.locator("main [data-lit]")).toHaveCount(4);
+  await open(page, "/events", 1440, 900);
+  await expect(page.locator("main [data-lit]")).toHaveCount(5);
+  await open(page, "/minutes", 1440, 900);
+  await expect(page.locator("main [data-lit]")).toHaveCount(5);
   await open(page, "/", 1440, 900);
   const rooms = page.locator("main [data-room]");
   await expect(rooms).toHaveCount(6);
@@ -233,6 +248,22 @@ for (const [name, heading] of [
   });
 }
 
+test("Chat's message box is one row until the reply is typed", async ({
+  page,
+}) => {
+  await open(page, "/chat", 390, 844);
+  const empty = page.getByText("Message # general");
+  await empty.scrollIntoViewIfNeeded();
+  const box = empty.locator("..");
+  const rowHeight = (await box.boundingBox())!.height;
+  const reply = page.getByText("yeah how many");
+  await expect(reply).toBeVisible({ timeout: 15_000 });
+  await expect(empty).toHaveCount(0);
+  await expect
+    .poll(async () => (await reply.locator("..").boundingBox())!.height)
+    .toBeGreaterThan(rowHeight * 1.5);
+});
+
 test.describe("with a finger", () => {
   test.use({ hasTouch: true });
 
@@ -321,6 +352,52 @@ test.describe("from the keyboard", () => {
       await expect(list).toHaveCount(0);
     }
   });
+
+  for (const width of [1440, 390]) {
+    test(`a vote counts at ${width}`, async ({ page }) => {
+      await open(page, "/chat", width, 900);
+      const tacos = page.getByRole("button", { name: "Vote for tacos" });
+      await tacos.focus();
+      await page.keyboard.press("Enter");
+      await expect(tacos).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { pressed: true })).toHaveCount(1);
+    });
+
+    test(`a message becomes an event and back at ${width}`, async ({
+      page,
+    }) => {
+      await open(page, "/events", width, 900);
+      const make = page.getByRole("button", { name: "Make it an event" });
+      const back = page.getByRole("button", { name: "See the message again" });
+      await make.focus();
+      await page.keyboard.press("Enter");
+      await expect(back).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(make).toBeFocused();
+    });
+
+    test(`the draft goes from its last task to posted at ${width}`, async ({
+      page,
+    }) => {
+      await open(page, "/minutes", width, 900);
+      const steps = ["Add someone", "Cole Hartman", "Post minutes"];
+      await page.getByRole("button", { name: steps[0] }).focus();
+      for (const step of steps) {
+        const press = page.getByRole("button", { name: step });
+        await expect(press).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(press).toHaveCount(0);
+      }
+    });
+
+    test(`one press marks everybody here at ${width}`, async ({ page }) => {
+      await open(page, "/minutes", width, 900);
+      const markAll = page.getByRole("button", { name: "Mark all 24 here" });
+      await markAll.focus();
+      await page.keyboard.press("Enter");
+      await expect(markAll).toHaveCount(0);
+    });
+  }
 
   test("a question changes the answer", async ({ page }) => {
     await open(page, "/", 1440, 900);

@@ -1,0 +1,244 @@
+.building {
+  --trim: #efe2cf;
+  --dark: #1d3a48;
+  --boards:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 3px, transparent 3px),
+    repeating-linear-gradient(
+      transparent 0 15px,
+      rgba(6, 20, 30, 0.22) 15px 16.5px
+    ),
+    #2a5266;
+  position: relative;
+  padding-top: 52px;
+  background: var(--boards);
+  box-shadow: 0 0 0 1px var(--dark);
+}
+/* The name of the month is along the roof. */
+.building::before {
+  content: "";
+  position: absolute;
+  top: -14px;
+  right: -12px;
+  left: -12px;
+  height: 56px;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(
+    var(--trim) 0 12px,
+    var(--dark) 12px 48px,
+    var(--trim) 48px
+  );
+}
+.month {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  color: #ffe3a6;
+  font-weight: 600;
+  font-size: 20px;
+  line-height: 33px;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.weekdays,
+.windows {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  column-gap: 10px;
+  padding: 0 18px;
+}
+.weekdays {
+  padding-top: 8px;
+  padding-bottom: 5px;
+  color: #d8e8ea;
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+.windows {
+  row-gap: 8px;
+  padding-bottom: 16px;
+}
+
+/* A window is a frame, and a sill with the date on it. Nobody is in: the frame is dim. */
+.windows li {
+  --frame: #8fa3ab;
+  --sill: #8fa3ab;
+  --date: #14242c;
+  position: relative;
+}
+.windows svg {
+  width: 100%;
+  height: auto;
+  border-radius: 3px 3px 0 0;
+  background:
+    linear-gradient(
+      to bottom right,
+      rgba(156, 143, 214, 0.16) 30%,
+      transparent 31% 50%,
+      rgba(156, 143, 214, 0.12) 51% 64%,
+      transparent 65%
+    ),
+    #211a38;
+  box-shadow: 0 0 0 var(--frame-width, 3px) var(--frame);
+}
+.windows b {
+  display: block;
+  position: relative;
+  margin: 3px -3px 0;
+  border-radius: 0 0 3px 3px;
+  background: var(--sill);
+  color: var(--date);
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 19px;
+  text-align: center;
+}
+.windows li[data-on] {
+  --frame: var(--trim);
+  --sill: var(--trim);
+  --date: #2a2230;
+}
+.windows li[data-on] svg {
+  background:
+    linear-gradient(rgba(255, 231, 168, 0.5), rgba(255, 231, 168, 0)),
+    var(--wall);
+}
+.windows li[data-when="december"] :is(svg, b) {
+  opacity: 0.62;
+}
+.windows li[data-when="today"] {
+  --frame: #fdc554;
+  --sill: #fdc554;
+  --date: #3b2900;
+}
+.windows li[data-when="today"] svg {
+  box-shadow:
+    0 0 0 var(--frame-width, 3px) var(--frame),
+    0 0 30px 8px rgba(255, 208, 100, 0.6);
+}
+.windows li[data-when="today"] b {
+  font-weight: 700;
+}
+
+/* What is on, over the window you point at. */
+.windows span {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 6;
+  padding: 7px 11px 8px;
+  border-radius: 9px;
+  background: #f7f1e4;
+  box-shadow: 0 8px 20px rgba(10, 4, 30, 0.4);
+  color: #1d1826;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 4px;
+  transition:
+    opacity 0.18s,
+    translate 0.18s;
+  pointer-events: none;
+}
+.windows li:nth-child(7n + 1) span {
+  left: -4px;
+  translate: 0 4px;
+}
+.windows li:nth-child(7n) span {
+  right: -4px;
+  left: auto;
+  translate: 0 4px;
+}
+.windows li:hover span {
+  opacity: 1;
+  translate: -50% 0;
+}
+.windows li:nth-child(7n + 1):hover span,
+.windows li:nth-child(7n):hover span {
+  translate: 0 0;
+}
+.windows li[data-on]:not([data-when="today"]):hover {
+  --frame: #fff;
+}
+
+.doors {
+  width: 100%;
+  height: auto;
+}
+.people {
+  position: absolute;
+  bottom: -22px;
+  left: -30%;
+  z-index: 3;
+  width: 62%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .windows svg {
+    filter: brightness(0.28) saturate(0.5);
+    transition: filter 0.5s calc(0.25s + var(--order) * 0.055s);
+  }
+  [data-lit] .windows svg {
+    filter: none;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1099px) {
+  .people {
+    left: -36%;
+    width: 66%;
+  }
+}
+/* A phone stands in front of the ground floor, so the building goes on down behind it. */
+@media (max-width: 899px) {
+  .building {
+    --frame-width: 2px;
+    padding-top: 46px;
+  }
+  .building::before {
+    right: -8px;
+    left: -8px;
+  }
+  .building::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 600px;
+    background: var(--boards);
+    box-shadow: 0 0 0 1px var(--dark);
+  }
+  .weekdays,
+  .windows {
+    column-gap: 7px;
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+  .windows {
+    row-gap: 7px;
+    padding-bottom: 26px;
+  }
+  .windows li[data-when="today"] svg {
+    box-shadow:
+      0 0 0 2.5px var(--frame),
+      0 0 20px 5px rgba(255, 208, 100, 0.6);
+  }
+  .windows b {
+    margin: 2px -2px 0;
+    font-size: 13px;
+    line-height: 17px;
+  }
+  .windows span,
+  .doors,
+  .people {
+    display: none;
+  }
+}

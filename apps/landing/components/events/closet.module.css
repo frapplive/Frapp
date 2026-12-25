@@ -1,0 +1,87 @@
+.closet {
+  --paint: #2f6a58;
+  --floor: #17382f;
+  --floor-height: 70px;
+  --lamp: radial-gradient(
+    44% 60% at 24% 36%,
+    rgba(255, 224, 138, 0.3),
+    transparent
+  );
+}
+.closet .columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.09fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(34px, 4.4vw, 66px);
+  padding-bottom: 44px;
+}
+.words {
+  padding-bottom: 40px;
+}
+.shelves {
+  order: -1;
+  align-self: end;
+}
+.shelves svg {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.shelves .narrow {
+  display: none;
+}
+.calendar {
+  position: relative;
+  z-index: 2;
+  margin-top: clamp(34px, 3.4vw, 48px);
+  padding-bottom: 14px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #141317;
+  box-shadow:
+    0 0 0 1.5px #6fa893,
+    0 28px 60px rgba(4, 28, 20, 0.5);
+}
+/* The top of its window. */
+.calendar::before {
+  --dot: radial-gradient(circle, #5b5866 4.1px, transparent 4.6px);
+  content: "";
+  display: block;
+  height: 30px;
+  background:
+    var(--dot) 12px 50% / 16px 16px no-repeat,
+    var(--dot) 28px 50% / 16px 16px no-repeat,
+    var(--dot) 44px 50% / 16px 16px no-repeat,
+    #24222b;
+}
+.calendar img {
+  width: 100%;
+}
+
+@media (max-width: 899px) {
+  .closet .columns {
+    display: block;
+    max-width: 520px;
+    padding-bottom: 26px;
+  }
+  .words {
+    padding: 0;
+  }
+  .calendar {
+    margin-right: -6px;
+    margin-left: -6px;
+    padding: 0;
+  }
+  .calendar::before {
+    display: none;
+  }
+  .shelves {
+    margin: 34px -10px 0;
+  }
+  .shelves .wide {
+    display: none;
+  }
+  .shelves .narrow {
+    display: block;
+  }
+}
