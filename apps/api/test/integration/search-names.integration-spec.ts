@@ -82,6 +82,8 @@ describeIntegration('people and event search against live PostgREST', () => {
             event('Highway Cleanup (last)', -48),
             event('Highway Cleanup (later)', 48),
             event('Highway Cleanup (next)', 24),
+            event('Rush - Round 1', 72),
+            event('Rush - Round 2', 96),
           ] as never)
       ).error,
     );
@@ -127,15 +129,33 @@ describeIntegration('people and event search against live PostgREST', () => {
     expect(hits[0]).not.toHaveProperty('search_vector');
   });
 
-  it.each(['!!! ???', 'a & b | c', "'; drop table users;--", '"', '%%%'])(
-    'answers %s with nothing, not an error',
+  it('reads on from an offset, in the same order', async () => {
+    const hits = await repo.searchEvents(chapterId, 'hig', 10, 1);
+
+    expect(hits.map((hit) => hit.name)).toEqual([
+      'Highway Cleanup (later)',
+      'Highway Cleanup (last)',
+    ]);
+  });
+
+  it.each(['Rush - Round 1', 'rush - round 1 -'])(
+    'finds one event by its own name, dash and all: %s',
     async (query) => {
-      await expect(repo.searchEvents(chapterId, query, 10)).resolves.toEqual(
-        [],
-      );
-      await expect(repo.searchMembers(chapterId, query, 10)).resolves.toEqual(
-        [],
-      );
+      const hits = await repo.searchEvents(chapterId, query, 10);
+
+      expect(hits.map((hit) => hit.name)).toEqual(['Rush - Round 1']);
     },
   );
+
+  it.each([
+    '---',
+    '!!! ???',
+    'a & b | c',
+    "'; drop table users;--",
+    '"',
+    '%%%',
+  ])('answers %s with nothing, not an error', async (query) => {
+    await expect(repo.searchEvents(chapterId, query, 10)).resolves.toEqual([]);
+    await expect(repo.searchMembers(chapterId, query, 10)).resolves.toEqual([]);
+  });
 });

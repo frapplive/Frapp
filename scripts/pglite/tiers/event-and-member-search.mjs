@@ -7,15 +7,16 @@ import { db, miss } from "../harness.mjs";
 // find, so this tier seeds two chapters and checks the header's promises:
 //
 //   - each word typed must start a word of the name, in any order, whatever
-//     its accents, apostrophes and hyphens, English stop words included
-//     ("will" finds Will, "for" finds Formal);
+//     its alphabet, accents, apostrophes and hyphens, English stop words
+//     included ("will" finds Will, "for" finds Formal);
 //   - what the full-text query found still comes back: stems, descriptions,
 //     quoted phrases, `or` and a leading `-`, and an excluded word never
 //     brings its event back;
-//   - stray punctuation and a search with no letters are never an error and
+//   - stray punctuation and a search that leaves no words are never an error and
 //     never match everything;
 //   - nothing comes from another chapter, and an email is never matched;
-//   - the order, since the list is cut at the limit.
+//   - the order, since the list is cut at the limit, and that reading on from
+//     an offset neither repeats nor skips an event.
 //
 // Everything runs inside one transaction and is rolled back.
 console.log(
@@ -39,12 +40,13 @@ console.log(
         [chapter, query, limit],
       )
     ).rows.map((row) => row.display_name);
-  const events = async (query, { chapter = A, limit = 20 } = {}) =>
+  const events = async (query, { chapter = A, limit = 20, offset = 0 } = {}) =>
     (
-      await db.query(`select name from search_events($1, $2, $3)`, [
+      await db.query(`select name from search_events($1, $2, $3, $4)`, [
         chapter,
         query,
         limit,
+        offset,
       ])
     ).rows.map((row) => row.name);
 
@@ -59,6 +61,13 @@ console.log(
     "Anna Cole",
     "Hannah Ray",
     "Ann Lee",
+    "Jordan Orson",
+    "Phạm Văn Đức",
+    "Zoë Strauß",
+    // The same letter as é, typed as e and a mark of its own.
+    "Rene\u0301 Dubois",
+    "Анна Иванова",
+    "李小龙",
   ];
 
   try {
@@ -91,6 +100,9 @@ console.log(
       ["Rush - Round 1", null, 7],
       ["Weekly Meeting", null, 8],
       ["Bake Sale", "We meet at noon", 1],
+      ["Trivia", "Bring cleats and high socks", 1],
+      ["🎉Founder's Day", null, 10],
+      ["Q&A with Alumni", null, 11],
     ];
     const add = async (chapter, [name, description, days]) =>
       db.query(
@@ -103,8 +115,10 @@ console.log(
 
     // People.
     for (const [query, want] of [
-      ["jor", ["Jordan Smith"]],
-      ["JORD", ["Jordan Smith"]],
+      ["jor", ["Jordan Orson", "Jordan Smith"]],
+      ["JORD", ["Jordan Orson", "Jordan Smith"]],
+      // `or` is an operator only once a word follows it.
+      ["jor or", ["Jordan Orson"]],
       ["smi", ["Jordan Smith"]],
       ["smi jor", ["Jordan Smith"]],
       ["jordan smith", ["Jordan Smith"]],
@@ -117,6 +131,20 @@ console.log(
       ["o’br", ["Sean O'Brien"]],
       ["obrien", ["Sean O'Brien"]],
       ["brien", ["Sean O'Brien"]],
+      ["bri", ["Sean O'Brien"]],
+      ["o bri", ["Sean O'Brien"]],
+      ["sean o'", ["Sean O'Brien"]],
+      ["pham", ["Phạm Văn Đức"]],
+      ["Phạ", ["Phạm Văn Đức"]],
+      ["duc", ["Phạm Văn Đức"]],
+      ["zoe strauss", ["Zoë Strauß"]],
+      ["rene", ["Rene\u0301 Dubois"]],
+      ["ren\u00e9", ["Rene\u0301 Dubois"]],
+      ["ива", ["Анна Иванова"]],
+      ["ИВАНОВА анн", ["Анна Иванова"]],
+      ["李小", ["李小龙"]],
+      // A word in another alphabet still has to match.
+      ["Anna Иванова", []],
       ["jean-l", ["Jean-Luc Picard"]],
       ["jordan baker", []],
       ["ordan", []],
@@ -143,14 +171,19 @@ console.log(
     // Events.
     const highway = Array(4).fill("Highway Cleanup");
     for (const [query, want] of [
-      ["hig", highway],
       ["highwa", highway],
+      // By name before by description, though that one is sooner.
+      ["high", [...highway, "Trivia"]],
       ["clean high", highway],
       ["highway", [...highway, "Dinner"]],
       ["for", ["Formal at the Lake House"]],
       ["the", ["Theta Mixer", "Formal at the Lake House"].reverse()],
       ["formal at the la", ["Formal at the Lake House"]],
-      ["rush - rou", ["Rush - Round 1"]],
+      ["rush rou", ["Rush - Round 1"]],
+      ["founders d", ["🎉Founder's Day"]],
+      ["founder's d", ["🎉Founder's Day"]],
+      ["q&a", ["Q&A with Alumni"]],
+      ["q&a wi", ["Q&A with Alumni"]],
       ["meetin", ["Weekly Meeting"]],
       // The stem, by name before by description though that one is sooner.
       ["meetings", ["Weekly Meeting", "Bake Sale"]],
@@ -159,7 +192,7 @@ console.log(
     }
     same(
       "another chapter's events are never found",
-      await events("hig", { chapter: B }),
+      await events("highw", { chapter: B }),
       ["Highway Other"],
     );
     const days = (
@@ -174,6 +207,12 @@ console.log(
       [2, 9, -3, -30, 1],
     );
 
+    const read = [];
+    for (let offset = 0; offset < 8; offset += 2) {
+      read.push(...(await events("high", { limit: 2, offset })));
+    }
+    same("reading on neither repeats nor skips", read, [...highway, "Trivia"]);
+
     // The operators, which the full-text query alone answers.
     for (const [query, want] of [
       ['"highway cleanup"', highway],
@@ -185,10 +224,13 @@ console.log(
         "-highway",
         [
           "Bake Sale",
+          "Trivia",
           "Formal at the Lake House",
           "Theta Mixer",
           "Rush - Round 1",
           "Weekly Meeting",
+          "🎉Founder's Day",
+          "Q&A with Alumni",
         ],
       ],
     ]) {
@@ -196,7 +238,7 @@ console.log(
     }
     for (const query of [
       "!!!",
-      "&|&",
+      "|:|",
       "'''",
       '"',
       "%",

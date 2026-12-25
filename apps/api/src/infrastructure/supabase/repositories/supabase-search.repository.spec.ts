@@ -168,6 +168,7 @@ describe('SupabaseSearchRepository — tenant scope', () => {
       (chapterId: string): Promise<{ chapter_id: string }[]> =>
         repo.searchEvents(chapterId, 'budg', 10),
       () => seed().events[1],
+      { p_limit: 10, p_offset: 0 },
     ],
     [
       'searchMembers',
@@ -175,10 +176,11 @@ describe('SupabaseSearchRepository — tenant scope', () => {
       (chapterId: string): Promise<{ chapter_id: string }[]> =>
         repo.searchMembers(chapterId, 'budg', 10),
       () => seed().members[1],
+      { p_limit: 10 },
     ],
   ] as const)(
     '%s names the caller chapter to the search function',
-    async (_name, fn, search, hit) => {
+    async (_name, fn, search, hit, read) => {
       // As for backwork: each function's own chapter filter is proven in
       // `scripts/pglite/tiers/event-and-member-search.mjs`.
       harness = createTenantHarness({
@@ -199,7 +201,7 @@ describe('SupabaseSearchRepository — tenant scope', () => {
       expect(harness.rpcCalls).toEqual([
         {
           fn,
-          args: { p_chapter_id: CHAPTER_B, p_query: 'budg', p_limit: 10 },
+          args: { p_chapter_id: CHAPTER_B, p_query: 'budg', ...read },
         },
       ]);
     },
@@ -318,17 +320,49 @@ describe('SupabaseSearchRepository — query shape', () => {
       'search_events',
       'search_members',
     ]) {
-      expect(rpc).toHaveBeenCalledWith(fn, {
-        p_chapter_id: 'ch-1',
-        p_query: hostile,
-        p_limit: 10,
-      });
+      expect(rpc).toHaveBeenCalledWith(
+        fn,
+        expect.objectContaining({ p_chapter_id: 'ch-1', p_query: hostile }),
+      );
     }
     expect(rpc).toHaveBeenCalledWith(
       'search_chat_messages_text',
       expect.objectContaining({ p_query: hostile }),
     );
     expect(from).not.toHaveBeenCalled();
+  });
+
+  /**
+   * `websearch_to_tsquery` reads a dash on its own as "not the next word", so
+   * an event's own name, "Rush - Round 1", listed every other Rush event.
+   */
+  it.each([
+    ['Rush - Round 1', 'Rush  Round 1'],
+    ['rush -', 'rush '],
+    ['- - rush -- (- round)', '  rush  ( round)'],
+    ['---', ''],
+    ['rush -round', 'rush -round'],
+    ['jean-luc (-picard)', 'jean-luc (-picard)'],
+  ])('hands every source %j as %j', async (typed, asked) => {
+    const { client, rpc } = recordingClient();
+    const repo = new SupabaseSearchRepository(client);
+
+    await repo.searchBackwork('ch-1', typed, 10);
+    await repo.searchEvents('ch-1', typed, 10);
+    await repo.searchMembers('ch-1', typed, 10);
+    await repo.searchMessages(['c-1'], typed, 10);
+
+    for (const fn of [
+      'search_backwork_resources',
+      'search_events',
+      'search_members',
+      'search_chat_messages_text',
+    ]) {
+      expect(rpc).toHaveBeenCalledWith(
+        fn,
+        expect.objectContaining({ p_query: asked }),
+      );
+    }
   });
 
   /**

@@ -30,6 +30,16 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * `query` without its lone dashes. `websearch_to_tsquery`, which every source
+ * here parses its text with, reads "Rush - Round 1" as rush and not round, so
+ * the event's own name would list every other Rush event. A dash against a
+ * word ("rush -round") still leaves that word out.
+ */
+function withoutLoneDashes(query: string): string {
+  return query.replace(/(^|[\s()&|!])-+(?=\s|$)/g, '$1');
+}
+
+/**
  * Explicit column lists for the two sources that used to `select('*')`.
  *
  * They are explicit for one reason: `*` would also ship the generated
@@ -117,7 +127,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     const { data, error } = (await this.supabase
       .rpc('search_backwork_resources', {
         p_chapter_id: chapterId,
-        p_query: query,
+        p_query: withoutLoneDashes(query),
         p_limit: limit,
       })
       .select(BACKWORK_SEARCH_COLUMNS)) as QueryResult<BackworkResource>;
@@ -130,17 +140,20 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * (20261225015515_search_names_as_typed.sql, #9019): events whose name has a
    * word starting with each word typed, or whose name or description matches
    * the full-text query. Name matches come first, then what is still ahead.
+   * `offset` skips that many, for a caller reading on past hidden events.
    */
   async searchEvents(
     chapterId: string,
     query: string,
     limit: number,
+    offset = 0,
   ): Promise<Event[]> {
     const { data, error } = (await this.supabase
       .rpc('search_events', {
         p_chapter_id: chapterId,
-        p_query: query,
+        p_query: withoutLoneDashes(query),
         p_limit: limit,
+        p_offset: offset,
       })
       .select(EVENT_SEARCH_COLUMNS)) as QueryResult<Event>;
     if (error) throw new SupabaseQueryError(error);
@@ -170,7 +183,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     const { data, error } = (await this.supabase
       .rpc('search_members', {
         p_chapter_id: chapterId,
-        p_query: query,
+        p_query: withoutLoneDashes(query),
         p_limit: limit,
       })
       .select(
@@ -312,7 +325,10 @@ export class SupabaseSearchRepository implements ISearchRepository {
     };
     const request =
       fn === 'search_chat_messages_text'
-        ? this.supabase.rpc(fn, { ...args, p_query: filters.query ?? '' })
+        ? this.supabase.rpc(fn, {
+            ...args,
+            p_query: withoutLoneDashes(filters.query ?? ''),
+          })
         : this.supabase.rpc(fn, args);
     const { data, error } = (await request.select(
       MESSAGE_SEARCH_COLUMNS,

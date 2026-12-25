@@ -2508,7 +2508,12 @@ export interface Database {
        * at most 50 rows, the caller decides which of them may be seen.
        */
       search_events: {
-        Args: { p_chapter_id: string; p_query: string; p_limit?: number };
+        Args: {
+          p_chapter_id: string;
+          p_query: string;
+          p_limit?: number;
+          p_offset?: number;
+        };
         Returns: Event[];
       };
       /**

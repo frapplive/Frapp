@@ -130,6 +130,7 @@ describe('SearchService', () => {
         'ch-1',
         'a'.repeat(199),
         50,
+        0,
       );
     });
 
@@ -141,6 +142,7 @@ describe('SearchService', () => {
         'ch-1',
         '🎉'.repeat(200),
         50,
+        0,
       );
     });
 
@@ -148,7 +150,7 @@ describe('SearchService', () => {
       const atCap = 'a'.repeat(200);
       await service.search('ch-1', 'user-1', atCap);
 
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 50);
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 50, 0);
     });
   });
 
@@ -228,7 +230,7 @@ describe('SearchService', () => {
 
       expect(repo.searchBackwork).toHaveBeenCalledWith('ch-1', 'meeting', 10);
       // More than are shown: the ones the caller may not see are dropped after.
-      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 50);
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', 'meeting', 50, 0);
       expect(repo.searchMembers).toHaveBeenCalledWith('ch-1', 'meeting', 10);
       expect(repo.searchMessages).toHaveBeenCalledWith(['pub'], 'meeting', 10);
     });
@@ -803,31 +805,60 @@ describe('SearchService', () => {
         expect(result.events).toEqual([]);
       });
 
-      it('finds an event the caller may see behind a run they may not, and shows ten (#9019)', async () => {
+      describe('behind a run of events the caller may not see (#9019)', () => {
         const open = {
           ...targetedEvent,
           required_role_ids: null,
           others_invited: true,
         };
-        repo.searchEvents.mockResolvedValue([
-          ...Array.from({ length: 12 }, (_, n) => ({
-            ...targetedEvent,
-            id: `exec-${n}`,
-          })),
-          ...Array.from({ length: 12 }, (_, n) => ({
-            ...open,
-            id: `open-${n}`,
-          })),
-        ]);
-        members.findByUserAndChapter.mockResolvedValue(
-          membership(['role-member']),
-        );
+        /** `hidden` officers' events, then `shown` for everyone, a page at a time. */
+        const matches = (hidden: number, shown: number) => {
+          const all = [
+            ...Array.from({ length: hidden }, (_, n) => ({
+              ...targetedEvent,
+              id: `exec-${n}`,
+            })),
+            ...Array.from({ length: shown }, (_, n) => ({
+              ...open,
+              id: `open-${n}`,
+            })),
+          ];
+          repo.searchEvents.mockImplementation(
+            (_chapter: string, _query: string, limit: number, offset = 0) =>
+              Promise.resolve(all.slice(offset, offset + limit)),
+          );
+          members.findByUserAndChapter.mockResolvedValue(
+            membership(['role-member']),
+          );
+        };
+        const found = async () =>
+          (await service.search('ch-1', 'user-1', 'mee')).events.map(
+            (event) => event.id,
+          );
+        const ids = (count: number) =>
+          Array.from({ length: count }, (_, n) => `open-${n}`);
 
-        const result = await service.search('ch-1', 'user-1', 'mee');
+        it('shows ten of the ones they may, from one read', async () => {
+          matches(12, 12);
 
-        expect(result.events.map((event) => event.id)).toEqual(
-          Array.from({ length: 10 }, (_, n) => `open-${n}`),
-        );
+          expect(await found()).toEqual(ids(10));
+          expect(repo.searchEvents).toHaveBeenCalledTimes(1);
+        });
+
+        // A weekly officers' meeting set to repeat holds 120 dates.
+        it('reads on past a run longer than one read', async () => {
+          matches(120, 3);
+
+          expect(await found()).toEqual(ids(3));
+          expect(repo.searchEvents).toHaveBeenCalledTimes(3);
+        });
+
+        it('stops when there is nothing left to read', async () => {
+          matches(100, 0);
+
+          expect(await found()).toEqual([]);
+          expect(repo.searchEvents).toHaveBeenCalledTimes(3);
+        });
       });
 
       it('drops a role-targeted event for a caller with no membership', async () => {

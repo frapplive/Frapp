@@ -55,12 +55,14 @@ export interface ISearchRepository {
   ): Promise<BackworkResource[]>;
   /**
    * Events a word of whose name starts with each word typed, or whose name or
-   * description matches the full-text query; the best matches first.
+   * description matches the full-text query; the best matches first, after
+   * skipping `offset` of them.
    */
   searchEvents(
     chapterId: string,
     query: string,
     limit: number,
+    offset?: number,
   ): Promise<Event[]>;
   /**
    * Members whose display name matches the same way, within the chapter only.
