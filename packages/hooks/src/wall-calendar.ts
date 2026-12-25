@@ -25,7 +25,7 @@ import { useKeptView } from "./kept-view";
  */
 
 /** One dot per event in its type's color, or `plain`. */
-export type WallDot = EventTypeColorKey | "plain";
+type WallDot = EventTypeColorKey | "plain";
 
 export interface WallCell {
   /** `YYYY-MM-DD`. */

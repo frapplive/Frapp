@@ -998,7 +998,7 @@ function requiredSchedule(
   };
 }
 
-/** One day of the month, for web's grid and the phone's dots. */
+/** One day of the month, for the calendar on the wall. */
 export interface MonthDay {
   day: string;
   /** The day of the month: "14". */

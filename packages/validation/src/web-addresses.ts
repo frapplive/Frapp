@@ -580,7 +580,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/calendar-day",
         params: { [P.events.day]: "day" },
       },
-      // The Tasks view is today's phone's Activity (which hands a link on
+      // The Tasks page is today's phone's Activity (which hands a link on
       // to the new Calendar's Tasks with the switch on); whose tasks it
       // shows has no screen of its own there.
       {

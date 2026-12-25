@@ -53,6 +53,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - The name stays Calendar, though members asked for Activity (2026-11-29).
 - Its views are Schedule, Month and Tasks. There is no week or day view, and no RSVP (2026-11-28).
+  Changed in #9143: Calendar is one page, a calendar on the wall over its days, and Tasks is a page of its own that Calendar opens. R2Month is replaced.
 - Required is a filter with no count, here or on Profile (2026-11-30).
 - On the web a task or an event opens beside the list, not as a whole page (2026-12-16).
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).

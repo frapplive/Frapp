@@ -84,8 +84,6 @@ function pathOf(row: NeedsYouRow): string | null {
   }
 }
 
-export type NoteList = ReturnType<typeof useNotes>;
-
 /**
  * What needs the member (`useNeedsYou`, one rule with web), as notes: a task
  * and a reminder have a box to tick, and what somebody else asks is a
