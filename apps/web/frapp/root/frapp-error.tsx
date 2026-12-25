@@ -11,7 +11,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { GateFrame } from "../gate/gate-frame";
 import { Pane, PaneBody } from "../ui/pane";
 import { ErrorCard } from "../ui/states";
-
+import { useStarted } from "./use-started";
 
 /**
  * The new Frapp's own error page (#6447 review): a page that throws inside
@@ -37,6 +37,8 @@ export function FrappError({
   retry: () => void;
   inShell: boolean;
 }) {
+  // It may stand in place of the root that says so.
+  useStarted();
   const { linkOnline } = useNetwork();
   const online =
     linkOnline && (typeof navigator === "undefined" || navigator.onLine);
