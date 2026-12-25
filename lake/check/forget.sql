@@ -1,6 +1,8 @@
 -- Is someone who deleted their account gone for good, and nobody else? Goes on
 -- with the records of load.sql and answers.sql.
 
+SET before = (SELECT TO_JSON_STRING(ARRAY_AGG(e ORDER BY id)) FROM lake_check.lake_events AS e WHERE IFNULL(person, '') != 'person-a');
+
 -- person-a deletes their account. The list also names someone with no rows, one
 -- entry has no code, and one more row of person-a arrives in the same hour.
 INSERT INTO lake_check.raw_run_googleapis_com_stdout (timestamp, insertId, jsonPayload)
@@ -17,8 +19,9 @@ ASSERT (
   SELECT STRING_AGG(FORMAT('%s %d', person, rows_removed) ORDER BY person) = 'person-a 4,person-z 0' FROM lake_check.lake_forgotten
 ) AS 'what was removed is counted, for each code';
 ASSERT (
-  SELECT COUNTIF(person = 'person-b') = 5 AND COUNTIF(kind = 'job') = 171 AND COUNTIF(kind = 'skipped') = 4 AND COUNT(*) = 199
-  FROM lake_check.lake_events
+  SELECT TO_JSON_STRING(ARRAY_AGG(e ORDER BY id)) = before FROM lake_check.lake_events AS e WHERE id != 'line-forget-3/0'
+) AND EXISTS (
+  SELECT 1 FROM lake_check.lake_events WHERE id = 'line-forget-3/0' AND kind = 'skipped'
 ) AS 'nobody else lost a row, and an entry without a code is skipped';
 
 -- The next night's list has person-a again and someone new.

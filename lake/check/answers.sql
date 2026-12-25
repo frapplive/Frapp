@@ -52,6 +52,9 @@ made AS (
     (sunday, 'off', old, 7),
     (sunday, 'back', old, 8),
     (DATE_ADD(sunday, INTERVAL 1 WEEK), 'north', week_after_old, 9), -- the last row of this night never came
+    (last_night, 'north', DATE_SUB(DATE_TRUNC(last_night, WEEK(MONDAY)), INTERVAL 3 WEEK), 20),
+    (last_night, 'north', DATE_SUB(DATE_TRUNC(last_night, WEEK(MONDAY)), INTERVAL 2 WEEK), 30),
+    (last_night, 'north', DATE_SUB(DATE_TRUNC(last_night, WEEK(MONDAY)), INTERVAL 1 WEEK), 20),
     (last_night, 'north', DATE_TRUNC(last_night, WEEK(MONDAY)), 10),
     (last_night, 'back', DATE_TRUNC(last_night, WEEK(MONDAY)), 11),
     (last_night, 'small', DATE_TRUNC(last_night, WEEK(MONDAY)), 2)
@@ -73,7 +76,7 @@ made AS (
     STRUCT(DATE_SUB(sunday, INTERVAL 1 WEEK) AS night, 1 AS amount),
     (sunday, 5),
     (DATE_SUB(last_night, INTERVAL 1 DAY), 1),
-    (last_night, 7),
+    (last_night, 10),
     (today, 2) -- one row of tonight is missing
   ])
 )
@@ -81,32 +84,39 @@ SELECT 'row-' || GENERATE_UUID(), night, TIMESTAMP(night), 'state', name, chapte
 
 CALL lake_check.sql_hourly();
 ASSERT (
-  SELECT COUNT(*) = 4 AND COUNTIF(chapter = 'off' AND recording_off AND free_place AND members IS NULL) = 1
-    AND COUNTIF(TO_JSON_STRING(c) = TO_JSON_STRING(STRUCT(
-      'north' AS chapter, TRUE AS free_place, DATE '2026-01-05' AS started_on, DATE '2026-01-06' AS recorded_since,
+  SELECT COUNT(*) = 4 AND COUNTIF(chapter = 'off' AND recording_off AND free_place AND members IS NULL AND active IS NULL) = 1
+    AND COUNTIF(TO_JSON_STRING((SELECT AS STRUCT c.* EXCEPT (usual, note, needs_a_look))) = TO_JSON_STRING(STRUCT(
+      'north' AS chapter, 'Chapter North' AS name, TRUE AS free_place, DATE '2026-01-05' AS started_on, DATE '2026-01-06' AS recorded_since,
       'council' AS kind, 'active' AS plan, 3 AS founding_number, FALSE AS card_on_file, FALSE AS recording_off,
       24 AS members, 5 AS officers, 4 AS never_returned, 15 AS can_notify, 2 AS invites_unused, 16 AS oldest_invite_days,
       DATE '2026-01-07' AS last_joined_on, DATE '2026-01-08' AS first_invite_on, DATE '2026-01-09' AS tenth_member_on,
       DATE '2026-01-10' AS five_writing_on, CAST(NULL AS DATE) AS first_event_on,
-      TRUE AS team_left_out, DATE_SUB(DATE(now), INTERVAL 1 DAY) AS night
+      TRUE AS team_left_out, DATE_SUB(DATE(now), INTERVAL 1 DAY) AS night,
+      2 AS active, 0 AS wrote, 0 AS checked_in, 0 AS tasks
     ))) = 1
   FROM lake_check.answers_chapters AS c
-) AS 'answers.chapters has every chapter as the last whole night left it, and no name';
+) AS 'answers.chapters has every chapter as the last whole night left it, with what its members did that week';
+-- What this says hangs on the day it runs: over a break, in the first week after one, and later.
 ASSERT (
-  SELECT COUNT(*) = 3 AND STRING_AGG(FORMAT('%s is %s', chapter, name), ', ' ORDER BY chapter) = 'back is Chapter Back, north is Chapter North, small is Chapter Small'
-  FROM lake_check.answers_chapter_names
-) AS 'answers.chapter_names has the names of the last whole night, and none with recording off';
+  SELECT STRING_AGG(CONCAT(IF(needs_a_look, '! ', ''), name, ': ', REGEXP_REPLACE(note, r'\d+ days$', 'N days')), ', ' ORDER BY name)
+  FROM lake_check.answers_chapters
+) IN (
+  'A chapter: Recording is off, Chapter Back: School is out, Chapter North: A council. Its events are not counted, Chapter Small: School is out',
+  'A chapter: Recording is off, Chapter Back: 7 short of 10 members, Chapter North: A council. Its events are not counted, Chapter Small: Too small to count',
+  'A chapter: Recording is off, Chapter Back: 7 short of 10 members, Chapter North: A council. Its events are not counted, ! Chapter Small: Nobody has joined in N days'
+) AS 'answers.chapters says which chapter needs a look, and none over a break';
 ASSERT (
-  SELECT STRING_AGG(FORMAT('%s %s %d %d %d %s', chapter, kind, times, people, still_in, IFNULL(CAST(most_by_one AS STRING), '-')), ', ' ORDER BY chapter, week, kind)
-    = 'back any 40 11 2 11, back vote 1 1 1 -, north any 40 5 2 11, north vote 1 1 1 -, '
-    || 'north any 40 4 2 -, north vote 1 1 1 -, north any 40 10 2 11, north vote 1 1 1 -'
-  FROM lake_check.answers_chapter_weeks
-) AS 'answers.chapter_weeks has each week as the last whole night to count it left it, none from before the record began, and nothing that comes down to one person';
+  SELECT STRING_AGG(CAST(active AS STRING), ', ' ORDER BY week) = '5, 4, 20, 30, 20, 21' FROM lake_check.answers_weeks
+) AS 'answers.weeks has each week as the last whole night to count it left it, and none from before a record began or of a chapter of two';
+ASSERT (
+  SELECT STRING_AGG(FORMAT('%s: %d, %d, %d, %d', what, members, this_week, last_week, chapters)) = 'Voted in a poll: 2, 2, 1, 2' FROM lake_check.answers_activity
+) AS 'answers.activity has this week beside the last, for each kind of thing';
 
 -- And when no night has arrived whole for more than two weeks: the last Sunday's stands.
 DELETE FROM lake_check.lake_events WHERE name = 'night' AND arrived_on > DATE_SUB(DATE(now), INTERVAL 14 DAY);
 CALL lake_check.sql_hourly();
 ASSERT (
   SELECT STRING_AGG(FORMAT('%s %d', name, DATE_DIFF(DATE(now), night, DAY))) = FORMAT('Older name %d', DATE_DIFF(DATE(now), DATE_TRUNC(DATE(now), WEEK), DAY) + 70)
-  FROM lake_check.answers_chapters JOIN lake_check.answers_chapter_names USING (chapter)
+    AND LOGICAL_AND(STARTS_WITH(note, 'Last counted ') AND NOT needs_a_look)
+  FROM lake_check.answers_chapters
 ) AS 'an outage of weeks still says which night was the last';

@@ -22,7 +22,7 @@ import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
 
-/** The check takes a minute or two. The job's own limit is 15 minutes, for the check and the change together. */
+/** The check takes a few minutes. The job's own limit is 15 minutes, for the check and the change together. */
 const GIVE_UP_AFTER_MS = 10 * 60_000;
 
 const read = (tree, file) => readFileSync(path.join(tree, "lake", file), "utf8");
@@ -33,11 +33,11 @@ const answers = (tree) =>
     .map((file) => path.basename(file, ".sql"))
     .sort((a, b) => (a === "pulse") - (b === "pulse") || (a < b ? -1 : 1));
 
-/** The hourly procedure: load, forget, find the whole nights, then every answer. */
+/** The hourly procedure: load, forget, find the whole nights and what went wrong, then every answer. */
 export const hourly = (tree, version = "") =>
   [
     `CREATE OR REPLACE PROCEDURE lake_sql.hourly() OPTIONS (strict_mode = FALSE, description = '${version}') BEGIN`,
-    ...["tables.sql", "load.sql", "forget.sql", "nights.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
+    ...["tables.sql", "load.sql", "forget.sql", "nights.sql", "tries.sql"].map((file) => `BEGIN\n${read(tree, file)}END;`),
     ...answers(tree).map((name) => `CREATE OR REPLACE TABLE answers.${name} AS\n${read(tree, `answers/${name}.sql`)};`),
     "END;",
   ].join("\n");
@@ -61,6 +61,7 @@ export const check = (tree) =>
     "BEGIN",
     read(tree, "check/load.sql"),
     read(tree, "check/answers.sql"),
+    read(tree, "check/tries.sql"),
     ...answers(tree).map(saysNobody),
     read(tree, "check/forget.sql"),
     "END;",
@@ -106,7 +107,7 @@ export async function main({ env = process.env, fetchImpl = fetch, logger = cons
   };
 
   const { description } = await google("datasets/lake_sql/routines/hourly");
-  // The check costs about a gigabyte of the month's free reading, so a deploy that didn't change `lake/` skips it.
+  // The check costs about 3 GB of the month's free reading, so a deploy that didn't change `lake/` skips it.
   const checks = check(tree);
   const version = createHash("sha256").update(checks).digest("hex");
   if (description === version) return logger.log("Nothing in lake/ changed.");
