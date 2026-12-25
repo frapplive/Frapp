@@ -23,6 +23,7 @@
     "@repo/house-scene": "*",
     "@repo/observability": "*",
     "@repo/org-archetypes": "*",
+    "@repo/theme": "*",
     "@repo/validation": "*",
     "@tanstack/react-query": "^5.108.9",
     "react": "19.2.3"

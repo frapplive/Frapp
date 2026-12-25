@@ -27,8 +27,7 @@ import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { Group } from "../ui/row";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { useCalendarMoves } from "./calendar-moves";
 import { openFromList, PANEL_MARK, usePanelBack } from "./calendar-panel";
 import { ScheduleDayView } from "./schedule-view";
@@ -124,10 +123,10 @@ export function DayPane({
           />
         ) : data.loading ? (
           <Skeleton label={CALENDAR_WORDS.loading}>
-            <Group>
-              <SkeletonRow lead="time" />
-              <SkeletonRow lead="time" width="short" />
-            </Group>
+            <div className="fr:flex fr:flex-col fr:gap-2.5">
+              <SkeletonTicket />
+              <SkeletonTicket />
+            </div>
           </Skeleton>
         ) : (
           <TaskMenuHost>

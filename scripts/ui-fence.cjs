@@ -46,17 +46,19 @@ const NEW_TREE_TESTS = "\\.(spec|test|e2e-spec)\\.(ts|tsx|js|jsx|mjs)$";
  * register of which icon draws each meaning on both apps (#7952; it imports
  * nothing either), `role-tint.ts`, a role colour as a band or a chip's
  * fill over a token surface (#8176; it imports only `tokens.ts` and
- * `@repo/color`), `crest.ts`, Frapp's own mark as one path (it imports
+ * `@repo/color`), `ink.ts`, the two colors of words on paper (it imports
+ * nothing), `paper.ts`, what a ticket and a note are cut from (it adds only
+ * `ink.ts` to the same two), `crest.ts`, Frapp's own mark as one path (it imports
  * nothing), which the house drawn before the app wears over its door, and
- * `empty-art/`, the empty screens' pictures (#9088; it imports nothing from
- * outside its folder), and `phone/`'s two modules, the tokens as React Native
- * styles and the density they are built with, which only the phone and a
- * component's phone drawing may import.
+ * `art/`, Frapp's pictures (#9088, #9139; it imports nothing from outside its
+ * folder), and `phone/`'s two modules, the tokens as React Native styles and
+ * the density they are built with, which only the phone and a component's
+ * phone drawing may import.
  * Another module crosses only by being added here on purpose.
  */
 const THEME_PACKAGE = "(^|/)packages/theme/";
 const THEME_PACKAGE_OPEN =
-  "(^|/)packages/theme/src/(tokens\\.ts|frapp\\.css|symbols\\.ts|role-tint\\.ts|crest\\.ts|empty-art/.+\\.ts|phone/(index|density)\\.ts)$";
+  "(^|/)packages/theme/src/((tokens|ink|paper)\\.ts|frapp\\.css|symbols\\.ts|role-tint\\.ts|crest\\.ts|art/.+\\.ts|phone/(index|density)\\.ts)$";
 
 /**
  * The phone's `lib/` holds plumbing a new screen must go through (the API

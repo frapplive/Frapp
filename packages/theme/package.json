@@ -9,6 +9,8 @@
   "exports": {
     "./tailwind": "./src/tailwind.config.ts",
     "./tokens": "./src/tokens.ts",
+    "./ink": "./src/ink.ts",
+    "./paper": "./src/paper.ts",
     "./phone": "./src/phone/index.ts",
     "./phone-density": "./src/phone/density.ts",
     "./frapp.css": "./src/frapp.css",
@@ -20,7 +22,9 @@
     "./nav-glyphs": "./src/nav-glyphs.ts",
     "./crest": "./src/crest.ts",
     "./symbols": "./src/symbols.ts",
-    "./empty-art": "./src/empty-art/index.ts",
+    "./drawing": "./src/art/draw.ts",
+    "./empty-art": "./src/art/empty/index.ts",
+    "./pictures": "./src/art/pictures/index.ts",
     "./role-tint": "./src/role-tint.ts"
   },
   "scripts": {

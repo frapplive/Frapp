@@ -3,21 +3,13 @@
 import {
   ART_HEIGHT,
   ART_WIDTH,
-  drawArt,
   EMPTY_ART,
-  type DrawnArt,
-  type DrawnShape,
   type EmptyArtName,
 } from "@repo/theme/empty-art";
+import { drawArt } from "@repo/theme/drawing";
 import { curve, emptyPiece, motion } from "@repo/theme/tokens";
-import {
-  createElement,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
+import { Drawing } from "@repo/ui/web/drawing";
 import { cn } from "./cn";
 import { usePrefersReducedMotion } from "./reduced-motion";
 
@@ -90,57 +82,13 @@ export function EmptyArt({
       focusable="false"
       className={cn("fr:block fr:h-auto fr:max-w-full", className)}
     >
-      <Layer art={drawn.back} />
+      <Drawing art={drawn.back} />
       {drawn.piece ? (
         <g ref={piece}>
-          <Layer art={drawn.piece} />
+          <Drawing art={drawn.piece} />
         </g>
       ) : null}
-      {drawn.front ? <Layer art={drawn.front} /> : null}
+      {drawn.front ? <Drawing art={drawn.front} /> : null}
     </svg>
-  );
-}
-
-function Layer({ art }: { art: DrawnArt }) {
-  return (
-    <>
-      <defs>
-        {art.gradients.map((gradient) => {
-          const stops = gradient.stops.map((stop, index) => (
-            <stop
-              key={index}
-              offset={index}
-              stopColor={stop.color}
-              stopOpacity={stop.opacity}
-            />
-          ));
-          return gradient.kind === "fade" ? (
-            <linearGradient
-              key={gradient.id}
-              id={gradient.id}
-              x1={0}
-              y1={0}
-              x2={gradient.x2}
-              y2={gradient.y2}
-            >
-              {stops}
-            </linearGradient>
-          ) : (
-            <radialGradient key={gradient.id} id={gradient.id}>
-              {stops}
-            </radialGradient>
-          );
-        })}
-      </defs>
-      {art.shapes.map(shape)}
-    </>
-  );
-}
-
-function shape(drawn: DrawnShape, key: number): ReactNode {
-  return createElement(
-    drawn.shape,
-    { key, ...drawn.attributes },
-    ...drawn.children.map(shape),
   );
 }

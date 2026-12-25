@@ -330,12 +330,23 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 ### DayList
 
-`DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+`DaySection`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
 
-- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
-- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
-- An event on now (the event page's own live rule, `eventPagePhase`; a calendar-only event while it runs) is outlined in the "here" green with its wash; one starting within the hour gets a plain `lineStrong` outline. No words are added on screen: a screen reader hears "on now" or "starting soon" after the name (`scheduleNow`, `CALENDAR_WORDS.rowNow`; Paul, 2026-12-14: "indicators over words").
+- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour. On the phone, and on web in a list narrower than `dayBeside` (Schedule beside an open event on a small laptop), they share one line over the rows.
+- An event is a [`Ticket`](#ticket), each on its own. Tasks between two of them are rows of one `Group`, each led by its circle (`TaskCircle`; as a press, `CircleButton`, which also draws Mark joined on Recruitment's board). `dayRuns` in `@repo/hooks` splits a day into the two, in the day's own order.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
+
+### Ticket
+
+An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
+
+- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
+- One ticket on Schedule, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it, and Month's day list draws none bigger.
+- The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line, on Schedule and in Month's day list). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
+- One that is over is dark all through, its picture faded.
+- What a row said with a symbol is stamped on it in a word: Required, or how a required event went (Attended, Missed, Excused). A stamp's ink is never the only thing that says it.
+- The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the stamp (`eventTicketLabel`).
+- The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
 ### MonthGrid
 
