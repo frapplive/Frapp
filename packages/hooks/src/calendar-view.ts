@@ -74,10 +74,10 @@ import { usePointWords } from "./use-point-words";
  * web and the phone, so both apps put the same rows on the same day in the
  * same order and say the same words.
  *
- * - **Mine and Whole chapter.** `GET /v1/events` already returns only what
+ * - **Mine and All.** `GET /v1/events` already returns only what
  *   the viewer may see, and takes no filter, so the scope is worked out
  *   here. Mine is the events that ask the viewer to come, required or
- *   optional (`useAttendanceOfViewer`), and their own tasks. Whole chapter
+ *   optional (`useAttendanceOfViewer`), and their own tasks. All
  *   adds every other event they can see and the tasks they handed out
  *   (`selectCalendarTasks`' `assigned` groups).
  * - **Required** is the semester's required events from their own read
@@ -112,7 +112,7 @@ export const CALENDAR_WORDS = {
   tasks: "Tasks",
   scope: "Whose",
   mine: "Mine",
-  chapter: "Whole chapter",
+  chapter: "All",
   required: "Required",
   requiredOnly: "Required only",
   /** The phone's Required chip's X (R15Required: "The chip clears it"). */

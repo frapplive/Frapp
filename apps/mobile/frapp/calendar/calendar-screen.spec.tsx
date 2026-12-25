@@ -637,7 +637,7 @@ describe("the phone's Calendar", () => {
     expect(state.pushed).toEqual(["/task?id=t-new"]);
   });
 
-  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", async () => {
+  it("holds the posting a link names, among the chapter's tasks, past a long section's first rows (#7713)", async () => {
     state.tasks = [taskRead("t-mine", "Mine to do")];
     state.open = Array.from({ length: 12 }, (_, index) => ({
       id: `o-${index}`,
@@ -810,7 +810,7 @@ describe("the phone's Calendar", () => {
     await draw();
     await page.openFilter();
     expect(screenText(tree!)).toContain("Shown on Calendar");
-    await press("Whole chapter");
+    await press("All");
     expect(screenText(tree!)).toContain("Open game night");
   });
 

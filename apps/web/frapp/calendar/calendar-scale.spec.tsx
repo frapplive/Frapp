@@ -284,7 +284,7 @@ describe("Calendar for a 50-member chapter (3A10)", () => {
     state.tasks = sixtyOpenTasks();
     state.params = new URLSearchParams({ view: "tasks" });
     const first = timed(() => render(<CalendarPage />));
-    fireEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
     const showAll = screen.queryAllByRole("button", { name: /^Show all/ });
     const all = timed(() =>
       showAll.forEach((button) => fireEvent.click(button)),

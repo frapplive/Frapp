@@ -60,7 +60,7 @@ const SCOPES = [
 /**
  * "Shown on Calendar" (R2Phones, R15Required), web's
  * `calendar/calendar-filters.tsx` in the phone's filter sheet: Mine or
- * Whole chapter, Required only, the event types (the legend and the
+ * All, Required only, the event types (the legend and the
  * filter), then Tasks and Birthdays. Each takes effect as it is set.
  */
 function CalendarFilterSheet({ data }: { data: CalendarData }) {
@@ -133,7 +133,7 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * plan holds writes; on Tasks it is New task (`/task-new`,
  * `TASK_CREATE_PERMISSIONS`), as web's.
  *
- * `initialPosting` (`?posting=<id>`, #7713) opens Tasks on Whole chapter
+ * `initialPosting` (`?posting=<id>`, #7713) opens the chapter's tasks
  * with that posting up for grabs held, as web's `?posting=`.
  */
 export function CalendarScreen({
@@ -145,7 +145,7 @@ export function CalendarScreen({
   initialView?: CalendarViewKey;
   /** The day Month opens on, `YYYY-MM-DD` (an old day's link). */
   initialDay?: string;
-  /** A posting up for grabs to hold in Tasks, on Whole chapter. */
+  /** A posting up for grabs to hold among the chapter's tasks. */
   initialPosting?: string;
 } = {}) {
   const router = useRouter();

@@ -281,7 +281,7 @@ describe("Study hours, for whoever manages them", () => {
       const shown = lines();
       for (const { display_name } of chapter)
         expect(shown, display_name).toContain(display_name);
-      expect(await viewWord(() => tree!).views()).toContain("Owe hours. 50");
+      expect(await viewWord(() => tree!).views()).toContain("Assigned. 50");
     });
 
     it("opens a person from their row", async () => {

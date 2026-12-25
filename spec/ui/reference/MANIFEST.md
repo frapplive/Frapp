@@ -54,6 +54,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - The name stays Calendar, though members asked for Activity (2026-11-29).
 - Its views are Schedule, Month and Tasks. There is no week or day view, and no RSVP (2026-11-28).
 - Required is a filter with no count, here or on Profile (2026-11-30).
+- A filter or a view switch names a state in one word, where some boards draw a phrase: All for Whole chapter, Given for Given by you, Unmarked for Not marked, and Absent for Not here and Didn't come. A settings page may keep a name of several words, and the phone's one list of Calendar's views says whose tasks in full, because a lone Given there would not say it means tasks (2026-12-25, #9106).
 - On the web a task or an event opens beside the list, not as a whole page (2026-12-16).
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).
 - Minutes live on the event's page, and recording starts there and nowhere else (2026-12-15).

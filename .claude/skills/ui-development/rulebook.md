@@ -57,6 +57,7 @@ When two lines below pull against each other, that sentence decides.
 | --- | --- | --- |
 | **Built for any organization, whoever is reading.** Words, art, samples and structure never take the reader for a brother, for new, or for someone in a fraternity. Say the chapter's own word where it has one (`vocab()`), and a neutral one such as "member" where it doesn't. **check**, for "brother" and the like | Paul: "Could be someone not new at all just signing in. Could be a sorority sister." And: "so we can expand or at least not be constrained". | The chapter typed the word itself, or the screen really is about one kind, such as a council's. |
 | **Dates and words are written out.** Today, a weekday this week, then "November 14". | Abbreviations read as system text. | A tight grid, such as a calendar's own headings. |
+| **A filter or a view switch names a state in one word:** All, Assigned, Unmarked. | A row of phrases has to be read; a row of words is seen at a glance, and fits a phone. | A settings page can take several words, and so can a list the chapter names, such as New members, or a view beside others of another kind, such as Your tasks beside Month on the phone. |
 | **Nothing internal shows:** no ids, permission keys, raw links or error codes. | It is the chapter's app, not ours. | |
 | **A hover word names the thing in two to four words.** **check** | A hover that explains a rule is narration again. | |
 | **No emoji in anything Frapp writes.** **check** | Members' emoji are theirs. | |

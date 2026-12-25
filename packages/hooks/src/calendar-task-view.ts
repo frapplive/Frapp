@@ -64,11 +64,12 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * (last year's events and tasks, for whoever may decide them, #7811), then
  * Waiting on you
  * (completions to confirm or send back, and asks for more time), then the
- * sections, then Up for grabs last. Whose is the chip row: Mine, Given by you (an officer's),
- * and Whole chapter. `GET /v1/tasks` gives everyone's tasks only to a
- * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
- * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint),
- * after This time last year's events for one who may edit events.
+ * sections, then Up for grabs last. Whose is Mine, Given (an officer's) and All
+ * on web, and part of the phone's one list of views (`taskViewLists`).
+ * `GET /v1/tasks` gives everyone's tasks only to a `tasks:manage` holder, so
+ * under All a member sees Up for grabs alone (Paul, 2026-12-06 on #7004: "Only
+ * Up for grabs"; no new endpoint), after This time last year's events for one
+ * who may edit events.
  *
  * Mine ends with Done: one's own tasks signed off in the last
  * `DONE_LIST_DAYS`, newest first, so a task ticked by mistake can still be
@@ -89,8 +90,8 @@ export type TaskViewScope = "mine" | "given" | "chapter";
 export const TASK_VIEW_WORDS = {
   scope: "Whose tasks",
   mine: "Mine",
-  given: "Given by you",
-  chapter: "Whole chapter",
+  given: "Given",
+  chapter: "All",
   /** The same scopes as the phone's list of views names them (#9141). */
   yourTasks: "Your tasks",
   givenTasks: "Tasks given by you",
@@ -245,7 +246,7 @@ export interface TaskViewSection {
   count: string | null;
   rows: TaskViewRow[];
   /**
-   * Nudge all (#8003), on Whole chapter's Overdue heading for an officer:
+   * Nudge all (#8003), on the Overdue heading under All for an officer:
    * every open overdue task of someone else's not nudged today, and the
    * people it reaches, by name, for the confirm. Empty once all were
    * nudged today, when the heading's Nudge all waits.
@@ -711,7 +712,7 @@ export function calendarTaskView(input: {
   // server lists only those this viewer may, so they show as listed.
   const lastYear = lastYearSection(input.suggestions ?? []);
 
-  // A member under Whole chapter: Up for grabs alone (Paul, #7004).
+  // A member under All: Up for grabs alone (Paul, #7004).
   if (scope === "chapter" && !canManage) {
     return [
       ...lastYear,

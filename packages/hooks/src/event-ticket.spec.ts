@@ -53,7 +53,7 @@ const eventsOf = (days: ScheduleDay[]) =>
     day.rows.flatMap((row) => (row.kind === "event" ? [row] : [])),
   );
 
-/** The Schedule's events, under Whole chapter, each required if `required`. */
+/** The Schedule's events, under All, each required if `required`. */
 const rows = (...args: Parameters<typeof input>): EventRow[] =>
   eventsOf(calendarSchedule(input(...args)).days);
 const tickets = (...args: Parameters<typeof rows>) =>
