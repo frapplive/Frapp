@@ -1,7 +1,6 @@
 import { useId } from "react";
+import { FLOOR, Floorboards } from "../building/floorboards";
 
-const WIDTH = 2600;
-const FLOOR = 446;
 const BOARDS = Array.from({ length: 12 }, (_, i) => 40 + i * 212);
 /** The sockets on each of them, a row at a time. */
 const SOCKETS = Array.from({ length: 30 }, (_, i) => ({
@@ -15,7 +14,7 @@ const SOCKETS = Array.from({ length: 30 }, (_, i) => ({
 export function Exchange({ className }: { className?: string }) {
   const board = useId();
   return (
-    <svg className={className} viewBox={`0 0 ${WIDTH} 520`} aria-hidden="true">
+    <svg className={className} viewBox="0 0 2600 520" aria-hidden="true">
       <defs>
         <g id={board}>
           <path
@@ -43,16 +42,7 @@ export function Exchange({ className }: { className?: string }) {
           ))}
         </g>
       ))}
-      <path d={`M0 ${FLOOR}H${WIDTH}v74H0Z`} fill="#4a2c33" />
-      <path d={`M0 ${FLOOR}H${WIDTH}v8H0Z`} fill="#6d4648" />
-      <g stroke="#38202a" strokeWidth="2.5">
-        {Array.from({ length: 22 }, (_, i) => 20 + i * 118).map((x) => (
-          <path
-            key={x}
-            d={`M${x} ${FLOOR + 8}l${Math.round((x - WIDTH / 2) * 0.12)} 66`}
-          />
-        ))}
-      </g>
+      <Floorboards />
     </svg>
   );
 }

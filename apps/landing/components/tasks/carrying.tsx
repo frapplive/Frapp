@@ -1,17 +1,15 @@
-import { Arm, Holding } from "../building/arms";
+import { Arm, ArmDown, Holding } from "../building/arms";
 import { YOU } from "../building/people";
+import { Someone } from "../building/standing";
 import { FoldedChair } from "./crew";
-import { Someone } from "./people";
 
 const you = { who: YOU } as const;
-
-const LeftArm = () => <Arm {...you} elbow={[-56, -88]} hand={[-52, -50]} />;
 
 export const EmptyHanded = () => (
   <>
     <Someone {...you} />
-    <LeftArm />
-    <Arm {...you} elbow={[56, -88]} hand={[52, -50]} />
+    <ArmDown {...you} side="left" />
+    <ArmDown {...you} side="right" />
   </>
 );
 
@@ -35,7 +33,7 @@ export const WithThePizza = () => (
 export const WithTheKeys = () => (
   <>
     <Someone {...you} />
-    <LeftArm />
+    <ArmDown {...you} side="left" />
     <Arm {...you} elbow={[58, -92]} hand={[62, -142]}>
       <g transform="translate(62 -142)">
         <circle cy="19" r="14" fill="none" stroke="#e9e4f0" strokeWidth="4" />
@@ -64,7 +62,7 @@ export const WithTheChairs = () => (
       <FoldedChair key={x} x={x} y={-4} />
     ))}
     <Someone {...you} />
-    <LeftArm />
+    <ArmDown {...you} side="left" />
     <Arm {...you} elbow={[50, -78]} hand={[62, -58]} />
   </>
 );

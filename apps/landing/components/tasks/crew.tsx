@@ -1,7 +1,8 @@
-import { Arm, Holding } from "../building/arms";
+import { Arm, ArmDown, Holding } from "../building/arms";
 import { YOU } from "../building/people";
+import { Someone } from "../building/standing";
 import { LeafPile, Rake } from "./leaves";
-import { PhoneInHand, Someone } from "./people";
+import { PhoneInHand } from "./phone-in-hand";
 import { Slip, type Badge } from "./slip";
 
 /** A folding chair, folded up and leaning on somebody. */
@@ -29,7 +30,7 @@ function Raking({ who }: { who: string }) {
         <LeafPile width={108} height={56} count={110} leaf={4.5} />
       </g>
       <Someone who={who} />
-      <Arm who={who} elbow={[52, -84]} hand={[48, -46]} />
+      <ArmDown who={who} side="right" />
       <Arm who={who} elbow={[-60, -88]} hand={[-74, -122]}>
         <g transform="translate(-78 -44) rotate(3)">
           <Rake length={132} />
@@ -52,7 +53,7 @@ function HoldingTheShirt({ who }: { who: string }) {
   return (
     <>
       <Someone who={who} />
-      <Arm who={who} elbow={[-52, -84]} hand={[-48, -46]} />
+      <ArmDown who={who} side="left" />
       <Arm who={who} elbow={[50, -92]} hand={[72, -140]}>
         <g transform="translate(74 -116) rotate(5)" fill="none">
           <path d="M-34-26H34V68H-34Z" fill="#fbf7ee" stroke="#cdbfa6" />

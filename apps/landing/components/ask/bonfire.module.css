@@ -30,21 +30,12 @@
 }
 .phone {
   --fade: 0.25s;
+  /* The button to start over covers the one the app has there. */
+  --again: #212023;
+  --again-hover: #323134;
   grid-area: phone;
   margin-top: clamp(76px, 6.5vw, 96px);
 }
-.phone[data-going-in] button {
-  background: rgba(255, 255, 255, 0.22);
-  scale: 0.96;
-}
-/* The button to start over covers the one the app has there. */
-.phone button:has(svg) {
-  background: #212023;
-}
-.phone button:has(svg):hover {
-  background: #323134;
-}
-
 .wide,
 .narrow {
   overflow: visible;

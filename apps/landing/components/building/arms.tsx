@@ -1,4 +1,4 @@
-import { SHIRTS } from "./shirts";
+import { SHIRTS } from "./clothes";
 import { tintFor } from "./people";
 import type { Point } from "./pipes";
 
@@ -60,6 +60,18 @@ export function Arm({
       <Hand who={arm.who} at={arm.hand} />
     </>
   );
+}
+
+/** One arm down at somebody's side, the left or the right one as you look at them. */
+export function ArmDown({
+  who,
+  side,
+}: {
+  who: string;
+  side: "left" | "right";
+}) {
+  const across = side === "left" ? -1 : 1;
+  return <Arm who={who} elbow={[across * 52, -84]} hand={[across * 47, -46]} />;
 }
 
 /** Both arms around something: the sleeves behind it (`children`), the hands over it. */

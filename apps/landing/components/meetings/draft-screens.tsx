@@ -1,12 +1,11 @@
 "use client";
 
+import type { Spot } from "../building/hot-spot";
 import {
   SteppedMonitor,
   SteppedPhone,
   useSteps,
-  type Spot,
 } from "../building/stepped-screen";
-import { useSeen } from "../building/motion";
 import styles from "./draft-room.module.css";
 import appAssigned from "./pictures/draft-app-assigned.webp";
 import appPicking from "./pictures/draft-app-picking.webp";
@@ -60,11 +59,8 @@ const STEPS: readonly {
  * first two presses happen by themselves, and posting is always the visitor's.
  */
 export function DraftScreens() {
-  const [onMonitor, monitorSeen] = useSeen<HTMLButtonElement>();
-  const [onPhone, phoneSeen] = useSeen<HTMLButtonElement>();
-  const steps = useSteps(STEPS.length, {
-    seen: monitorSeen || phoneSeen,
-    plays: [2_600, 4_800],
+  const { ref, ...steps } = useSteps(STEPS.length, {
+    waits: [2_100, 1_700],
     cta: "check-draft",
   });
   const { shows, press, app, web, row } = STEPS[steps.step]!;
@@ -76,14 +72,14 @@ export function DraftScreens() {
         className={styles.monitor}
         pictures={WEB}
         spot={web}
-        button={onMonitor}
+        button={ref}
       />
       <SteppedPhone
         {...screen}
         className={styles.phone}
         pictures={APP}
         spot={app}
-        button={onPhone}
+        button={ref}
       />
     </>
   );

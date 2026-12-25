@@ -1,8 +1,8 @@
-/* At night it stands higher, in front of the building, and is lit (--sign-rise, --sign-light, --sign-glow). */
+/* At night it stands higher, in front of the building, and is lit (--sign-rise, --sign-width, --sign-light, --sign-glow). */
 .sign {
   position: relative;
   z-index: 4;
-  width: min(440px, 86%);
+  width: var(--sign-width, min(440px, 86%));
   margin: var(--sign-rise, 0) auto 0;
   padding-bottom: 30px;
 }
@@ -54,7 +54,7 @@
 
 @media (max-width: 899px) {
   .sign {
-    width: min(330px, 84%);
+    width: var(--sign-width, min(330px, 84%));
     padding-bottom: 24px;
   }
   .plate {

@@ -3,11 +3,10 @@
 import Image, { type StaticImageData } from "next/image";
 import { useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
-import { HotSpot } from "../building/hot-spot";
+import { HotSpot, type Spot } from "../building/hot-spot";
 import { useFirstPress } from "../building/motion";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import type { Spot } from "../building/stepped-screen";
 import {
   EmptyHanded,
   WithTheChairs,
@@ -89,9 +88,8 @@ export function Kitchen() {
   const [claimed, setClaimed] = useState<readonly number[]>([]);
   const [said, setSaid] = useState("");
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  const { ref, goingIn, stop } = useFirstPress<HTMLDivElement>(
-    { share: 0.8, wait: 2200 },
-    () => setClaimed((mine) => (mine.length ? mine : [PIZZA])),
+  const { ref, goingIn, stop } = useFirstPress({ share: 0.8, wait: 2200 }, () =>
+    setClaimed((mine) => (mine.length ? mine : [PIZZA])),
   );
   const yours = claimed.at(-1) ?? null;
   const allYours = claimed.length === TASKS.length;
@@ -148,8 +146,7 @@ export function Kitchen() {
                     }}
                     at={startsOver(i) ? AGAIN : CLAIM}
                     on={ROW}
-                    label={`Claim: ${title}`}
-                    again={startsOver(i)}
+                    label={startsOver(i) ? undefined : `Claim: ${title}`}
                     goingIn={goingIn && i === PIZZA}
                     onClick={() => press(i)}
                   />

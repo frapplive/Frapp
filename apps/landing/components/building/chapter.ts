@@ -7,7 +7,6 @@ type Member = {
   name: string;
   /** Their initials. */
   who: string;
-  trousers?: string;
   excused?: boolean;
 };
 
@@ -15,7 +14,7 @@ const MEMBERS = [
   { name: "Andre", who: "AB", excused: true },
   { name: "Ava", who: "AC" },
   { name: "Ben", who: "BP" },
-  { name: "Cole", who: "CH", trousers: "#3d2b4d" },
+  { name: "Cole", who: "CH" },
   { name: "Devin", who: "DO" },
   { name: "Elena", who: "EM" },
   { name: "Felix", who: "FN" },
@@ -26,14 +25,14 @@ const MEMBERS = [
   { name: "Kira", who: "KT" },
   { name: "Luke", who: "LA" },
   { name: "Maya", who: "MK" },
-  { name: "Nora", who: "NL", trousers: "#2c3a55" },
+  { name: "Nora", who: "NL" },
   { name: "Owen", who: "OB" },
   { name: "Peter", who: "PL" },
   { name: "Priya", who: "PR" },
   { name: "Quinn", who: "QT" },
   { name: "Rosa", who: "RS" },
   { name: "Sam", who: "SW" },
-  { name: "Tess", who: "TV", trousers: "#3d2b4d" },
+  { name: "Tess", who: "TV" },
   { name: "Will", who: "WC" },
   { name: "Xavier", who: "XC" },
   { name: "Yara", who: "YD" },

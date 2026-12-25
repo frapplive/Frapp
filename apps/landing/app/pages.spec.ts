@@ -294,14 +294,23 @@ describe("the pages for one feature", () => {
       ROUTES.meetings,
       /who said what|play (it )?back|export|\bPDF\b|desktop app|Android/i,
     ],
-    [ROUTES.tasks, /committee|automatic|every(one|body) (can )?sees?\b/i],
+    [
+      ROUTES.tasks,
+      /committee|automatic|every(one|body) (can )?sees?\b|approves? (itself|by itself)/i,
+    ],
     [
       ROUTES.documents,
       /search inside|full[- ]text|version history|\bdrive\b|preview|\bscan/i,
     ],
-    [ROUTES.ask, /any source|every source|inside threads|\bscan/i],
+    [
+      ROUTES.ask,
+      /any source|every source|inside threads|\bscan|(any|every)(one|body) can have it/i,
+    ],
   ] as const)("%s claims nothing the app doesn't do", (route, claims) => {
-    expect(shown(route)).not.toMatch(claims);
+    const [, html, metadata] = PAGES.find(([r]) => r === route)!;
+    expect([text(html), ...headStrings(metadata)].join(" ")).not.toMatch(
+      claims,
+    );
   });
 
   it("says who gets the reminder, and what happens to a recording", () => {

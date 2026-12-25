@@ -20,7 +20,6 @@ import styles from "./vault.module.css";
 type Asker = {
   who: string;
   role: string;
-  trousers: string;
   place: string | undefined;
   answer: { picture: StaticImageData; alt: string; place: string | undefined };
 };
@@ -29,7 +28,6 @@ type Asker = {
 const NEW_MEMBER: Asker = {
   who: "HG",
   role: "New members",
-  trousers: "#2c3a55",
   place: styles.them,
   answer: {
     picture: budgetNotFound,
@@ -40,7 +38,6 @@ const NEW_MEMBER: Asker = {
 const EXEC: Asker = {
   who: YOU,
   role: "Exec board",
-  trousers: "#3d2b4d",
   place: styles.you,
   answer: {
     picture: budgetFound,
@@ -48,11 +45,11 @@ const EXEC: Asker = {
     place: styles.yourAnswer,
   },
 };
-function WithTheirPhone({ who, trousers }: Asker) {
+function WithTheirPhone({ who }: Asker) {
   return (
     <svg viewBox="0 0 170 256" aria-hidden="true">
       <g transform="translate(85 244)">
-        <Someone who={who} trousers={trousers} />
+        <Someone who={who} />
         <Holding who={who} elbow={[52, -88]} hand={[13, -92]}>
           <rect x="-14" y="-128" width="28" height="46" rx="5" fill="#0d0b12" />
           <rect
@@ -73,7 +70,7 @@ function WithTheirPhone({ who, trousers }: Asker) {
 export function Vault() {
   const [asking, setAsking] = useState(NEW_MEMBER);
   const [said, setSaid] = useState("");
-  const { ref, stop } = useFirstPress<SVGSVGElement>(
+  const { ref, stop } = useFirstPress(
     { share: 0.7, wait: 1900, goesIn: false },
     () => setAsking(EXEC),
   );

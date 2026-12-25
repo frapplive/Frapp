@@ -1,14 +1,13 @@
 "use client";
 
 import type { StaticImageData } from "next/image";
-import { useRef, useState } from "react";
-import { captureLandingCta } from "../../lib/posthog/client";
-import { Arm } from "../building/arms";
-import { useFirstPress } from "../building/motion";
+import { useRef } from "react";
+import { Arm, ArmDown } from "../building/arms";
+import type { Spot } from "../building/hot-spot";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { Someone } from "../building/standing";
-import { SteppedScreen, type Spot } from "../building/stepped-screen";
+import { SteppedScreen, useSteps } from "../building/stepped-screen";
 import { Capsule } from "./capsule";
 import { MailTube } from "./mail-tube";
 import { MinutesFolder } from "./minutes-folder";
@@ -48,7 +47,7 @@ function Maya({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 220 292" aria-hidden="true">
       <g transform="translate(110 280) scale(1.12)">
         <Someone who="MK" />
-        <Arm who="MK" elbow={[-52, -84]} hand={[-48, -46]} />
+        <ArmDown who="MK" side="left" />
         <Arm who="MK" elbow={[66, -112]} hand={[62, -172]}>
           <g transform="translate(62 -187) rotate(-90)">
             <Capsule />
@@ -62,13 +61,13 @@ function Maya({ className }: { className?: string }) {
 /** Post the minutes on one side, and they go through the mail tube to their folder on the other. */
 export function MinutesRoom() {
   const scene = useRef<HTMLDivElement>(null);
-  const wide = useRef<HTMLButtonElement>(null);
-  const narrow = useRef<HTMLButtonElement>(null);
-  const [posted, setPosted] = useState(false);
-  const { ref, goingIn, stop } = useFirstPress<HTMLElement>(
-    { share: 0.9, wait: 1_800 },
-    () => setPosted(true),
-  );
+  const folder = useRef<HTMLDivElement>(null);
+  const { ref, ...steps } = useSteps(2, {
+    share: 0.9,
+    waits: [1_800],
+    cta: "post-minutes",
+  });
+  const posted = steps.step > 0;
   return (
     <Room className={styles.mailRoom} labelledBy="minutes-title">
       <h2 id="minutes-title" className={styles.title}>
@@ -78,14 +77,11 @@ export function MinutesRoom() {
         <div ref={scene} className={styles.scene}>
           <MailTube scene={scene} sent={posted} />
           <i ref={ref} className={styles.enough} />
-          <div
-            className={styles.meeting}
-            data-pipe="meeting"
-            data-going-in={goingIn || undefined}
-          >
-            {MEETINGS.map(({ className, pictures, on, post, again }, i) => (
+          <div className={styles.meeting} data-pipe="meeting">
+            {MEETINGS.map(({ className, pictures, on, post, again }) => (
               <SteppedScreen
                 key={on[0]}
+                {...steps}
                 className={className}
                 label={
                   posted
@@ -94,21 +90,14 @@ export function MinutesRoom() {
                 }
                 pictures={pictures}
                 on={on}
-                step={posted ? 1 : 0}
                 press={posted ? undefined : "Post minutes"}
                 spot={posted ? again : post}
-                button={[wide, narrow][i]!}
-                onFocus={stop}
-                onPress={() => {
-                  captureLandingCta("post-minutes", "scene");
-                  stop();
-                  setPosted(!posted);
-                }}
+                shows={folder}
               />
             ))}
           </div>
           <Maya className={styles.maya} />
-          <MinutesFolder posted={posted} />
+          <MinutesFolder posted={posted} top={folder} />
         </div>
       </div>
     </Room>

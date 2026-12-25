@@ -1,6 +1,6 @@
 "use client";
 
-import { NARROW, useMeasured } from "../building/measured";
+import { isNarrow, useMeasured } from "../building/measured";
 import { placeIn } from "../building/piped";
 import type { Point } from "../building/pipes";
 import { Capsule } from "./capsule";
@@ -24,7 +24,7 @@ function measure(scene: HTMLElement): Tube | null {
   const folder = placeIn(scene, "folder");
   if (!meeting || !folder) return null;
   const end = folder.top + BEHIND;
-  if (window.matchMedia(NARROW).matches) {
+  if (isNarrow()) {
     const x = meeting.left + meeting.width * 0.76;
     const start = meeting.bottom - BEHIND;
     return {

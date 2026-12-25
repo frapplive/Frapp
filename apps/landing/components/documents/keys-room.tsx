@@ -42,7 +42,7 @@ const RECRUITMENT = 1;
 export function KeysRoom() {
   const [open, setOpen] = useState(0);
   const [opened, setOpened] = useState(false);
-  const { ref, stop } = useFirstPress<HTMLDivElement>(
+  const { ref, stop } = useFirstPress(
     { share: 0.8, wait: 2_600, goesIn: false },
     () => {
       if (!prefersStill()) setOpen(RECRUITMENT);

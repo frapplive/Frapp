@@ -1,13 +1,12 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
-import { HotSpot } from "../building/hot-spot";
-import { prefersStill, useFirstPress } from "../building/motion";
+import { HotSpot, type Spot } from "../building/hot-spot";
+import { useFirstPress } from "../building/motion";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import type { Spot } from "../building/stepped-screen";
 import styles from "./bowling-alley.module.css";
 import { Lane } from "./lane";
 import { Neon } from "./neon";
@@ -20,30 +19,14 @@ const FOOT = [402, 65] as const;
 const CREATE: Spot = [28.5, 0, 130.5, 45];
 const AGAIN: Spot = [354, 27, 36, 36];
 
-/** How long the draft takes to fold up (`.fold`). */
-const FOLDED = 550;
-
 /** A bowling alley: create the event Frapp filled in, and the ball goes down the lane. */
 export function BowlingAlley() {
   const [created, setCreated] = useState(false);
   const [pressed, setPressed] = useState(false);
-  const { ref, goingIn, stop } = useFirstPress<HTMLButtonElement>(
+  const { ref, goingIn, stop } = useFirstPress(
     { share: 0.95, wait: 2200 },
     () => setCreated(true),
   );
-
-  // On a phone the button goes up and down with the fold, and the page follows it for whoever pressed it.
-  useEffect(() => {
-    if (!pressed) return;
-    const still = prefersStill();
-    const follow = () =>
-      ref.current?.scrollIntoView({
-        block: "nearest",
-        behavior: still ? "auto" : "smooth",
-      });
-    const timer = window.setTimeout(follow, still ? 0 : FOLDED);
-    return () => window.clearTimeout(timer);
-  }, [ref, pressed, created]);
 
   return (
     <Room className={styles.alley} labelledBy="ask-event">
@@ -79,8 +62,7 @@ export function BowlingAlley() {
                 ref={ref}
                 at={created ? AGAIN : CREATE}
                 on={FOOT}
-                label="Create event"
-                again={created}
+                label={created ? undefined : "Create event"}
                 next
                 goingIn={goingIn}
                 onFocus={stop}

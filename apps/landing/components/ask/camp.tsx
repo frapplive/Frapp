@@ -152,7 +152,7 @@ function ByTheFire({
       data-you={who === YOU || undefined}
       style={{ "--turn": turn } as React.CSSProperties}
     >
-      <Seated who={who} trousers="#3d3556" />
+      <Seated who={who} />
       <circle
         cy="-200"
         r="31"

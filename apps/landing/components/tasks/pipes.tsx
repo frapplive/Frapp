@@ -1,6 +1,6 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { stepped, type Pipe, type Point } from "../building/pipes";
 
@@ -28,7 +28,7 @@ function throughTheCalendar(scene: HTMLElement): Pipe[] {
   const calendar = placeIn(scene, "calendar");
   const yours = placeIn(scene, "yours");
   if (!asked || !calendar || !yours) return [];
-  if (window.matchMedia(NARROW).matches) return [];
+  if (isNarrow()) return [];
   const date = calendar.top + calendar.height * 0.42;
   const pipe = (from: Point, to: Point): Pipe => ({
     path: stepped(from, (from[0] + to[0]) / 2, to),

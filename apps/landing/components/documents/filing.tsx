@@ -1,4 +1,4 @@
-import { Arm, Holding } from "../building/arms";
+import { Arm, ArmDown, Holding } from "../building/arms";
 import { YOU } from "../building/people";
 import { Someone } from "../building/standing";
 import { Cabinet, Lamp, LastYear, Plant } from "./cabinet";
@@ -43,8 +43,8 @@ const FLOOR = 14;
 function You() {
   return (
     <>
-      <Someone who={YOU} trousers="#3d2b4d" />
-      <Arm who={YOU} elbow={[52, -84]} hand={[48, -46]} />
+      <Someone who={YOU} />
+      <ArmDown who={YOU} side="right" />
       <Arm who={YOU} elbow={[-62, -108]} hand={[-62, -158]}>
         <g transform="translate(-184 -232) rotate(-5 64 42)" data-pipe="budget">
           <Folder

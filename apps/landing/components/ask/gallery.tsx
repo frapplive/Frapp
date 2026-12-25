@@ -3,15 +3,14 @@
 import Image from "next/image";
 import { useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
-import { HotSpot } from "../building/hot-spot";
-import { prefersStill, useFirstPress, useSequence } from "../building/motion";
+import { ArmDown } from "../building/arms";
+import { HotSpot, type Spot } from "../building/hot-spot";
+import { isNarrow } from "../building/measured";
+import { bringIntoView, useFirstPress, useSequence } from "../building/motion";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { Someone } from "../building/standing";
-import type { Spot } from "../building/stepped-screen";
-import { ArmDown } from "./arm-down";
 import styles from "./gallery.module.css";
-import { isNarrow } from "./pipes";
 import excusedAnswer from "./pictures/excused-answer.webp";
 import meetingMinutes from "./pictures/meeting-minutes.webp";
 import quinnMessage from "./pictures/quinn-message.webp";
@@ -94,15 +93,15 @@ function Pictures({
 
 const VISITORS = [
   { who: "PR", x: 58 },
-  { who: "HG", x: 180, trousers: "#2c3a55" },
+  { who: "HG", x: 180 },
 ];
 
 function Visitors() {
   return (
     <svg className={styles.visitors} viewBox="0 0 240 236" aria-hidden="true">
-      {VISITORS.map(({ who, x, trousers }) => (
+      {VISITORS.map(({ who, x }) => (
         <g key={who} transform={`translate(${x} 224) scale(.9)`}>
-          <Someone who={who} trousers={trousers} />
+          <Someone who={who} />
           <ArmDown who={who} side="left" />
           <ArmDown who={who} side="right" />
         </g>
@@ -113,16 +112,19 @@ function Visitors() {
 
 /** A gallery with one answer's sources on the wall: press one in the answer and its picture is the one that's lit. */
 export function Gallery() {
-  const [lit, setLit] = useState<Lit>("none");
+  /** The source a visitor picked. Until then, the lamps come on by themselves. */
+  const [picked, setPicked] = useState<number | null>(null);
+  const [lamps, setLamps] = useState<Lit>("none");
   const [playing, setPlaying] = useState(false);
+  const lit = picked ?? lamps;
   const wall = useRef<HTMLDivElement>(null);
-  const { ref, stop } = useFirstPress<HTMLDivElement>(
+  const { ref, stop } = useFirstPress(
     { share: 0.6, wait: 700, goesIn: false },
     () => setPlaying(true),
   );
 
   // On a phone the pictures hang under the answer, all of them lit.
-  const light = (next: Lit) => () => setLit(isNarrow() ? "all" : next);
+  const light = (next: Lit) => () => setLamps(isNarrow() ? "all" : next);
   useSequence(playing, [
     [0, light(0)],
     [LAMP, light(1)],
@@ -133,20 +135,19 @@ export function Gallery() {
   function takeOver() {
     stop();
     setPlaying(false);
+    setLamps("all");
   }
 
   function see(source: number) {
     captureLandingCta("see-source", "scene");
     takeOver();
-    if (!isNarrow()) {
-      setLit(lit === source ? "all" : source);
-      return;
-    }
-    setLit(source);
-    wall.current?.children[source]?.scrollIntoView({
-      block: "center",
-      behavior: prefersStill() ? "auto" : "smooth",
-    });
+    // Beside the pictures, pressing it again lights all of them. Over them, it goes down to its picture again.
+    if (source === picked && !isNarrow()) return setPicked(null);
+    setPicked(source);
+    bringIntoView(
+      wall.current?.children[source],
+      isNarrow() ? "center" : "nearest",
+    );
   }
 
   return (
@@ -167,11 +168,9 @@ export function Gallery() {
                   at={at}
                   on={ANSWER}
                   label={`Show source ${i + 1}, ${name}`}
-                  aria-pressed={lit === i}
-                  onFocus={() => {
-                    takeOver();
-                    if (lit === "none") setLit("all");
-                  }}
+                  aria-pressed={picked === i}
+                  data-lit={lit === i || undefined}
+                  onFocus={takeOver}
                   onClick={() => see(i)}
                 />
               ))}

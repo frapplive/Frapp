@@ -1,6 +1,6 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { stepped, type Pipe } from "../building/pipes";
 
@@ -15,7 +15,7 @@ function measure(scene: HTMLElement): Pipe[] | null {
     (el) => placeIn(scene, el) ?? [],
   );
   if (!form || got.length !== TICKED.length) return null;
-  const narrow = window.matchMedia(NARROW).matches;
+  const narrow = isNarrow();
   const x = form.left + form.width * TICKS;
   return TICKED.map((share, i): Pipe => {
     const y = form.top + form.height * share;

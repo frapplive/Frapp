@@ -91,7 +91,7 @@ function Door() {
 }
 
 /** A round safe with the chapter's budget in it. */
-export function Safe({ ref }: { ref: React.RefObject<SVGSVGElement | null> }) {
+export function Safe({ ref }: { ref: React.Ref<SVGSVGElement> }) {
   return (
     <svg
       ref={ref}

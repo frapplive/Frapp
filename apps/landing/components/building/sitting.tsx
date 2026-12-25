@@ -1,8 +1,9 @@
 import { UpperBody } from "./standing";
-import { SHIRTS } from "./shirts";
+import { SHIRTS, trousersOf } from "./clothes";
 
 /** Somebody sitting on a step, seen from the front. The seat is at -64, and their shoes hang below it. */
-export function Seated({ who, trousers }: { who: string; trousers: string }) {
+export function Seated({ who }: { who: string }) {
+  const trousers = trousersOf(who);
   return (
     <>
       <path
@@ -26,15 +27,13 @@ export function Seated({ who, trousers }: { who: string; trousers: string }) {
 export function Sitting({
   className,
   who,
-  trousers,
 }: {
   className?: string;
   who: string;
-  trousers: string;
 }) {
   return (
     <svg className={className} viewBox="-60 -236 120 246" aria-hidden="true">
-      <Seated who={who} trousers={trousers} />
+      <Seated who={who} />
     </svg>
   );
 }

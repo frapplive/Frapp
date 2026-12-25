@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
+import { placedOn, type Spot } from "../building/hot-spot";
 import { prefersStill, useFirstPress } from "../building/motion";
 import { Room } from "../building/room";
-import { placedOn, type Spot } from "../building/stepped-screen";
 import { Bylaws } from "./bylaws";
 import styles from "./cork-board.module.css";
 import { Flyer } from "./flyer";
@@ -43,7 +43,8 @@ const LIFT: Keyframe[] = [
 export function CorkBoard() {
   const [landed, setLanded] = useState(false);
   const [opened, setOpened] = useState(false);
-  const { ref, stop } = useFirstPress<HTMLDivElement>(
+  const papers = useRef<HTMLDivElement>(null);
+  const { ref, stop } = useFirstPress(
     { share: 0.5, wait: 700, goesIn: false },
     () => setLanded(true),
   );
@@ -52,7 +53,7 @@ export function CorkBoard() {
     stop();
     setOpened(true);
     if (!landed) setLanded(true);
-    else if (!prefersStill()) ref.current?.animate(LIFT, 500);
+    else if (!prefersStill()) papers.current?.animate(LIFT, 500);
   }
   return (
     <Room className={styles.wall} labelledBy="link-title">
@@ -83,9 +84,9 @@ export function CorkBoard() {
             </div>
             <Flyer className={styles.flyer} />
           </div>
-          <div className={styles.pinned}>
+          <div ref={ref} className={styles.pinned}>
             <div
-              ref={ref}
+              ref={papers}
               className={styles.papers}
               role="img"
               aria-label={

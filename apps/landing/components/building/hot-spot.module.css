@@ -1,10 +1,15 @@
 .spot {
   position: absolute;
+  /* Clear of the nav, and of its own ring. */
+  scroll-margin: 110px 0 24px;
   padding: 0;
   border: 0;
   border-radius: 99px;
   background: none;
   cursor: pointer;
+}
+.spot[data-row] {
+  border-radius: 13px;
 }
 .spot:hover {
   background: var(--spot-hover, rgba(255, 255, 255, 0.12));
@@ -13,7 +18,7 @@
 .spot::before {
   content: "";
   position: absolute;
-  inset: -8px 0;
+  inset: -9px 0;
 }
 .spot::after {
   content: "";
@@ -27,15 +32,39 @@
   opacity: 1;
 }
 
+.again {
+  display: grid;
+  place-items: center;
+  background: var(--again, rgba(255, 255, 255, 0.09));
+  color: var(--color-text-muted);
+}
+.again:hover {
+  background: var(--again-hover, rgba(255, 255, 255, 0.16));
+  color: var(--color-text);
+}
+.again::before {
+  inset: -9px;
+}
+.again svg {
+  width: 50%;
+  height: auto;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .spot[data-going-in] {
     animation: going-in 0.5s ease-in-out;
   }
   /* The arrow and the ring wait for the picture under them to change (`--fade` and `--fade-wait`, as in `tasks/stacked.module.css`). Until then a double click doesn't start over what it just did. */
-  .again,
+  .spot {
+    --changed: calc(var(--fade, 0s) + var(--fade-wait, 0s));
+  }
+  .again {
+    animation: come-in 0.25s var(--changed) backwards;
+  }
   .spot[data-next]::after {
-    animation: come-in 0.25s calc(var(--fade, 0s) + var(--fade-wait, 0s))
-      backwards;
+    animation:
+      come-in 0.25s var(--changed) backwards,
+      press-here 1.6s ease-out infinite;
   }
 }
 @keyframes come-in {
@@ -48,5 +77,18 @@
   45% {
     scale: 0.92;
     background: rgba(0, 0, 0, 0.34);
+  }
+}
+@keyframes press-here {
+  from {
+    box-shadow:
+      0 0 0 var(--spot-ring, 2.5px) var(--site-gold),
+      0 0 0 2px rgba(244, 203, 99, 0.6);
+  }
+  80%,
+  to {
+    box-shadow:
+      0 0 0 var(--spot-ring, 2.5px) var(--site-gold),
+      0 0 0 15px rgba(244, 203, 99, 0);
   }
 }

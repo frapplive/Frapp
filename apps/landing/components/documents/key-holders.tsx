@@ -1,14 +1,14 @@
-import { Arm } from "../building/arms";
+import { Arm, ArmDown } from "../building/arms";
 import { YOU } from "../building/people";
 import { Someone } from "../building/standing";
 import styles from "./keys-room.module.css";
 
 /** Everybody a folder can be opened to, from the top. */
 const TIERS = [
-  { who: YOU, trousers: "#3d2b4d", tier: ["Exec board"] },
-  { who: "CH", trousers: "#33405c", tier: ["Officers", "and chairs"] },
-  { who: "LA", trousers: "#3a3148", tier: ["Members"] },
-  { who: "HG", trousers: "#2c3a55", tier: ["New", "members"] },
+  { who: YOU, tier: ["Exec board"] },
+  { who: "CH", tier: ["Officers", "and chairs"] },
+  { who: "LA", tier: ["Members"] },
+  { who: "HG", tier: ["New", "members"] },
 ];
 
 const SIZES = {
@@ -67,13 +67,13 @@ export function KeyHolders({
       viewBox={`0 0 ${width} ${height}`}
       aria-hidden="true"
     >
-      {TIERS.map(({ who, trousers, tier }, i) => (
+      {TIERS.map(({ who, tier }, i) => (
         <g key={who} transform={`translate(${first + i * apart} ${floor})`}>
           <g transform={`scale(${scale})`} data-key={i < keys || undefined}>
-            <Someone who={who} trousers={trousers} />
-            <Arm who={who} elbow={[-50, -84]} hand={[-46, -46]} />
+            <Someone who={who} />
+            <ArmDown who={who} side="left" />
             <g className={styles.without}>
-              <Arm who={who} elbow={[50, -84]} hand={[46, -46]} />
+              <ArmDown who={who} side="right" />
             </g>
             <g className={styles.with}>
               <Arm who={who} elbow={[58, -92]} hand={[56, -140]}>

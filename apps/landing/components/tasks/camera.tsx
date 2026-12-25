@@ -2,10 +2,9 @@
 
 import { useRef, useState } from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
-import { HotSpot } from "../building/hot-spot";
+import { HotSpot, type Size, type Spot } from "../building/hot-spot";
 import { useFirstPress } from "../building/motion";
 import { PhoneFrame } from "../building/phone-frame";
-import type { Spot } from "../building/stepped-screen";
 import cardConfirmed from "./pictures/photo-card-confirmed.webp";
 import cardToDo from "./pictures/photo-card-to-do.webp";
 import cardWaiting from "./pictures/photo-card-waiting.webp";
@@ -49,7 +48,7 @@ const ON_THE_CARD = STEPS.map(({ card, says }) => ({
 
 /** Where the buttons are on the whole phone, and on the card that takes its place where there is no room for one. */
 type Buttons = {
-  on: readonly [width: number, height: number];
+  on: Size;
   sendBack: Spot;
   confirm: Spot;
   /** Confirm again, beside Andre's name. */
@@ -98,9 +97,8 @@ function Answer({
         className={styles.confirm}
         at={waiting ? confirm : again}
         on={on}
-        label="Confirm it"
+        label={waiting ? "Confirm it" : undefined}
         next
-        again={!waiting}
         onClick={() => onStep(waiting ? CONFIRMED : TO_DO)}
       />
       {waiting && confirmAndre ? (
@@ -137,7 +135,7 @@ export function Camera({
     setPhotos((taken) => taken + 1);
     setStep(WAITING);
   };
-  const { ref, goingIn, stop } = useFirstPress<HTMLDivElement>(
+  const { ref, goingIn, stop } = useFirstPress(
     { share: 0.7, wait: 2200 },
     takePhoto,
   );

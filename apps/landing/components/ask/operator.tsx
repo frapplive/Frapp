@@ -1,8 +1,7 @@
-import { Arm } from "../building/arms";
+import { Arm, ArmDown } from "../building/arms";
 import { YOU } from "../building/people";
 import type { Point } from "../building/pipes";
 import { Someone } from "../building/standing";
-import { ArmDown } from "./arm-down";
 
 const ELBOW: Point = [-64, -104];
 const HAND: Point = [-76, -150];
@@ -39,7 +38,7 @@ export function Operator({
   const [x, y] = HAND;
   return (
     <g transform={`translate(${left} ${floor}) scale(.98)`}>
-      <Someone who={YOU} trousers="#3d2b4d" />
+      <Someone who={YOU} />
       <Headset />
       <ArmDown who={YOU} side="right" />
       <Arm who={YOU} elbow={ELBOW} hand={HAND}>

@@ -4,10 +4,9 @@ import { CHAPTER } from "../building/chapter";
 import { tintFor } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import { SHIRTS } from "../building/shirts";
+import { SHIRTS } from "../building/clothes";
 import { SteppedPhone, useSteps } from "../building/stepped-screen";
 import words from "../building/words.module.css";
-import { useSeen } from "../building/motion";
 import styles from "./attendance-room.module.css";
 import marked from "./pictures/attendance-marked.webp";
 import notMarked from "./pictures/attendance-not-marked.webp";
@@ -50,10 +49,8 @@ function Jacket({ who }: { who: string }) {
 
 /** A coat hook for everybody in the chapter. One press marks them all here, and their jackets go up. */
 export function AttendanceRoom() {
-  const [button, seen] = useSeen<HTMLButtonElement>();
-  const steps = useSteps(PICTURES.length, {
-    seen,
-    plays: [2_600],
+  const { ref, ...steps } = useSteps(PICTURES.length, {
+    waits: [2_100],
     cta: "mark-attendance",
   });
   const here = steps.step > 0;
@@ -84,7 +81,7 @@ export function AttendanceRoom() {
           pictures={PICTURES}
           press={here ? undefined : "Mark all 24 here"}
           spot={here ? [350, 290, 36, 36] : [279, 290, 117, 36]}
-          button={button}
+          button={ref}
         />
       </div>
     </Room>

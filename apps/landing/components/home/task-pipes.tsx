@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useRef } from "react";
-import { NARROW, useMeasured } from "../building/measured";
+import { isNarrow, useMeasured } from "../building/measured";
 import { PipeDrawing, type Pipe, type Point } from "../building/pipes";
 
 type PipedRoom = "meeting" | "tasks";
@@ -31,7 +31,7 @@ function measure(floors: HTMLElement): Pipes | null {
   if (!upstairs?.width || !downstairs || !monitor || !recorder || !minutes)
     return null;
 
-  const narrow = window.matchMedia(NARROW).matches;
+  const narrow = isNarrow();
   const bend = narrow ? 7 : 16;
   const pipes: Pipes = { meeting: [], tasks: [] };
 

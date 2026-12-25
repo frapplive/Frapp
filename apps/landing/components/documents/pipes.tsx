@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback } from "react";
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { rounded, stepped, type Pipe, type Point } from "../building/pipes";
 
-const isNarrow = () => window.matchMedia(NARROW).matches;
 const pipe = (path: string, ...ends: [Point, Point]): Pipe => ({ path, ends });
 /** Across, and then up or down. */
 const elbow = (from: Point, to: Point) =>

@@ -49,9 +49,6 @@
 .request img {
   width: 100%;
 }
-.light {
-  --spot-hover: rgba(0, 0, 0, 0.12);
-}
 .yours {
   --fade: 0.35s;
 }

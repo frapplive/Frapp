@@ -17,7 +17,7 @@ export function FarBuilding() {
         [...floor].map((light, i) => (
           <g
             key={`${row}-${i}`}
-            transform={`translate(${(26 + i * 37.2).toFixed(1)} ${26 + row * 38})`}
+            transform={`translate(${(31 + i * 37.2).toFixed(1)} ${26 + row * 38})`}
           >
             <rect width="20" height="24" fill={LIGHT[light] ?? "#1b1730"} />
             <rect x="-1.5" y="24" width="23" height="3" fill="#6d6090" />

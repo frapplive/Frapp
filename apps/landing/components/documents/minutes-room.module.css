@@ -80,6 +80,8 @@
   grid-area: 1 / 1;
 }
 .count {
+  /* Clear of the nav, and with room for the newest one under it. */
+  scroll-margin: 110px 0 96px;
   margin: 10px 0 4px;
 }
 .beforeAndAfter picture:last-child img,
@@ -126,23 +128,12 @@
   .folder[data-posted] .newest > div::after {
     animation: lit 1.8s var(--arrives) both;
   }
-  .meeting[data-going-in] button {
-    animation: go-in 0.48s;
-  }
 }
 @keyframes lit {
   from {
     opacity: 0.5;
   }
 }
-@keyframes go-in {
-  30%,
-  90% {
-    scale: 0.94;
-    background: rgba(0, 0, 0, 0.22);
-  }
-}
-
 @media (max-width: 1099px) {
   .wide {
     display: none;

@@ -1,11 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { captureLandingCta } from "../../lib/posthog/client";
-import { useFirstPress } from "../building/motion";
+import type { Spot } from "../building/hot-spot";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import { SteppedPhone, type Spot } from "../building/stepped-screen";
+import { SteppedPhone, useSteps } from "../building/stepped-screen";
 import words from "../building/words.module.css";
 import styles from "./bonfire.module.css";
 import { Camp } from "./camp";
@@ -42,18 +40,14 @@ const STEPS: {
   },
 ];
 
-/** How long each of the first two is looked at, before it's pressed by itself. */
-const LOOKED_AT = [2600, 1700];
-
 /** Around a bonfire: your answer is on your phone, until you post it and it's on everyone's. */
 export function Bonfire() {
-  const button = useRef<HTMLButtonElement>(null);
-  const [step, setStep] = useState(0);
-  const { ref, goingIn, stop } = useFirstPress<HTMLDivElement>(
-    { share: 0.75, wait: LOOKED_AT },
-    () => setStep((now) => now + 1),
-  );
-  const { label, press, spot } = STEPS[step]!;
+  const { ref, ...steps } = useSteps(STEPS.length, {
+    share: 0.75,
+    waits: [2_600, 1_700],
+    cta: "post-answer",
+  });
+  const { label, press, spot } = STEPS[steps.step]!;
   return (
     <Room className={styles.night} labelledBy="ask-chat">
       <div data-everyone={press ? undefined : true}>
@@ -65,24 +59,13 @@ export function Bonfire() {
               Keep the answer or post it for everyone.
             </p>
           </div>
-          <div
-            ref={ref}
-            className={styles.phone}
-            data-going-in={goingIn || undefined}
-          >
+          <div ref={ref} className={styles.phone}>
             <SteppedPhone
+              {...steps}
               pictures={STEPS.map(({ picture }) => picture)}
-              step={step}
               label={label}
               press={press}
               spot={spot}
-              button={button}
-              onFocus={stop}
-              onPress={() => {
-                captureLandingCta("post-answer", "scene");
-                stop();
-                setStep((step + 1) % STEPS.length);
-              }}
             />
           </div>
           <Camp size="narrow" />

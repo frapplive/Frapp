@@ -79,6 +79,11 @@ const pressed = () => [
       .map(nameOf),
   ),
 ];
+/** The sources in the answer with their lamps on, when it's not all of them. */
+const lit = () =>
+  buttons()
+    .filter((b) => b.hasAttribute("data-lit"))
+    .map(nameOf);
 /** What a screen reader is told about the last press. */
 const said = () => document.querySelector("[role=status]")!.textContent;
 
@@ -92,22 +97,48 @@ describe("the switchboard", () => {
     expect(said()).toContain("sign the retreat waiver Sunday");
     expect(recorded()).toEqual(["ask-question"]);
   });
+
+  it("moves a phone just far enough to show the answer, and a laptop not at all", async () => {
+    const scrollBy = vi.fn();
+    vi.stubGlobal("scrollBy", scrollBy);
+    vi.stubGlobal("innerHeight", 700);
+    await show(<PlugItIn />);
+    const phone = document.querySelector("[data-pipe=phone]")!;
+    const below = (top: number) =>
+      vi
+        .spyOn(phone, "getBoundingClientRect")
+        .mockReturnValue({ top, height: 800 } as DOMRect);
+    below(600);
+    await press("what do i have due");
+    expect(scrollBy).not.toHaveBeenCalled();
+    makeNarrow(true);
+    await press("what do i have due");
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+    const { top } = scrollBy.mock.calls[0]![0];
+    expect(top).toBeGreaterThan(0);
+    // Once it has moved, the answer is in view, and it stays where it is.
+    below(600 - top);
+    await press("what do i have due");
+    expect(scrollBy).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("the gallery", () => {
   const SOURCES = ["Show source 1", "Show source 2", "Show source 3"];
+  const only = (source: string) => [expect.stringContaining(source)];
 
   it("lights one source after the other, and then all of them", async () => {
     await show(<Gallery />);
     await wait(690);
-    expect(pressed()).toEqual([]);
+    expect(lit()).toEqual([]);
     await wait(10);
     for (const source of SOURCES) {
       await wait(0);
-      expect(pressed()).toEqual([expect.stringContaining(source)]);
+      expect(lit()).toEqual(only(source));
+      expect(pressed()).toEqual([]);
       await wait(1150);
     }
-    expect(pressed()).toEqual([]);
+    expect(lit()).toEqual([]);
     expect(recorded()).toEqual([]);
   });
 
@@ -115,12 +146,12 @@ describe("the gallery", () => {
     await show(<Gallery />);
     await wait(700);
     await wait(0);
-    expect(pressed()).toEqual([expect.stringContaining("Show source 1")]);
+    expect(lit()).toEqual(only("Show source 1"));
     makeNarrow(true);
     await wait(10_000);
     makeNarrow(false);
     await wait(10_000);
-    expect(pressed()).toEqual([]);
+    expect(lit()).toEqual([]);
   });
 
   it("stays on the one that's pressed, until it's pressed again", async () => {
@@ -128,9 +159,32 @@ describe("the gallery", () => {
     await press("Show source 2");
     await wait(10_000);
     expect(pressed()).toEqual([expect.stringContaining("Quinn Tavares")]);
+    expect(lit()).toEqual(pressed());
     await press("Show source 2");
     expect(pressed()).toEqual([]);
+    expect(lit()).toEqual([]);
     expect(recorded()).toEqual(["see-source", "see-source"]);
+  });
+
+  it("keeps the lamp on that a visitor presses while it's on by itself", async () => {
+    await show(<Gallery />);
+    await wait(700);
+    await wait(0);
+    expect(lit()).toEqual(only("Show source 1"));
+    await press("Show source 1");
+    await wait(10_000);
+    expect(pressed()).toEqual(only("Show source 1"));
+    expect(lit()).toEqual(pressed());
+  });
+
+  it("goes down to the picture on a phone, every time it's pressed", async () => {
+    makeNarrow(true);
+    await show(<Gallery />);
+    for (let presses = 1; presses <= 2; presses++) {
+      await press("Show source 3");
+      expect(pressed()).toEqual(only("Show source 3"));
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(presses);
+    }
   });
 });
 
@@ -192,18 +246,6 @@ describe("the bonfire", () => {
 });
 
 describe("the bowling alley", () => {
-  it("follows the button for whoever pressed it, once the draft has folded up", async () => {
-    await show(<BowlingAlley />);
-    await wait(10_000);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    await press("Start over");
-    await press("Create event");
-    await wait(540);
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    await wait(10);
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
-  });
-
   it("creates the event by itself, or for whoever presses, and starts over", async () => {
     await show(<BowlingAlley />);
     await wait(2_200);

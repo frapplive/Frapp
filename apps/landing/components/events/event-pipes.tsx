@@ -1,6 +1,6 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { Piped, placeIn } from "../building/piped";
 import { rounded, stepped, type Pipe, type Point } from "../building/pipes";
 import rooms from "../building/room.module.css";
@@ -13,7 +13,7 @@ const on = (place: DOMRect, across: number, down: number): Point => [
 
 /** From "Everyone" to the bus, and from "Exec board" around under the list to the car. */
 function onTheRoad(scene: HTMLElement): Pipe[] | null {
-  if (window.matchMedia(NARROW).matches) return [];
+  if (isNarrow()) return [];
   const list = placeIn(scene, "invited");
   const busAt = placeIn(scene, "bus");
   const carAt = placeIn(scene, "car");
@@ -45,7 +45,7 @@ function onTheRoad(scene: HTMLElement): Pipe[] | null {
 
 /** From the box you are holding to the same event in the calendar. */
 function fromTheCloset(scene: HTMLElement): Pipe[] | null {
-  if (window.matchMedia(NARROW).matches) return [];
+  if (isNarrow()) return [];
   const handAt = placeIn(scene, "hand");
   const calendar = placeIn(scene, "last-year");
   if (!handAt || !calendar) return null;

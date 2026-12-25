@@ -1,8 +1,7 @@
-import { Arm } from "../building/arms";
+import { Arm, ArmDown } from "../building/arms";
 import { YOU } from "../building/people";
 import type { Point } from "../building/pipes";
 import { Someone } from "../building/standing";
-import { ArmDown } from "./arm-down";
 import styles from "./bowling-alley.module.css";
 import { December } from "./december";
 
@@ -186,7 +185,7 @@ function You({ at, scale, pins }: View["you"] & { pins: Point }) {
   const floor = -10 / scale - 34 * BALL - HELD[1];
   return (
     <g transform={`translate(${at.join(" ")}) scale(${scale})`}>
-      <Someone who={YOU} trousers="#3d2b4d" />
+      <Someone who={YOU} />
       <ArmDown who={YOU} side="right" />
       <g transform={`translate(${HELD.join(" ")}) scale(${BALL})`}>
         <g

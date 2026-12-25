@@ -145,6 +145,16 @@ describe("the photo of the lawn", () => {
       Array(5).fill("take-photo"),
     );
   });
+
+  it("can be confirmed beside Andre's name too, and the keyboard goes to Start over", async () => {
+    await look(scene);
+    await press(SHUTTER);
+    await press("Confirm it for Andre Boateng");
+    expect(shown()).toContain("confirmed today");
+    expect(button("Confirm it for Andre Boateng")).toBeNull();
+    expect(focused()).toBe("Start over");
+    expect(recorded()).toHaveLength(2);
+  });
 });
 
 describe("two more days", () => {

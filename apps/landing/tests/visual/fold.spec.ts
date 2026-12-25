@@ -152,10 +152,20 @@ test("reduced motion lights every room without a scroll", async ({ page }) => {
   await expect(page.locator("main [data-lit]")).toHaveCount(5);
   await open(page, "/minutes", 1440, 900);
   await expect(page.locator("main [data-lit]")).toHaveCount(5);
-  for (const route of ["/tasks", "/documents", "/ask"]) {
+  // What plays by itself is at its end, so nothing is left out.
+  for (const [route, ends] of [
+    ["/tasks", { "Send it back": 1, "Start over": 1 }],
+    ["/documents", { "Start over": 1 }],
+    ["/ask", { "Start over": 2 }],
+  ] as const) {
     await open(page, route, 1440, 900);
     await expect(page.locator("main section[data-lit]")).toHaveCount(5);
+    for (const [name, count] of Object.entries(ends))
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(
+        count,
+      );
   }
+  await expect(page.locator("main [data-open]").first()).toBeVisible();
   await open(page, "/", 1440, 900);
   const rooms = page.locator("main [data-room]");
   await expect(rooms).toHaveCount(6);
@@ -327,8 +337,11 @@ test.describe("from the keyboard", () => {
       await summary.focus();
       await page.keyboard.press("Enter");
       await expect(meetings).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(meetings).toBeHidden();
+      // The menu opens without the page's script, and Escape needs it.
+      await expect(async () => {
+        await page.keyboard.press("Escape");
+        await expect(meetings).toBeHidden({ timeout: 250 });
+      }).toPass();
       await expect(summary).toBeFocused();
     });
   }

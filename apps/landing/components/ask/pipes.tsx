@@ -1,11 +1,8 @@
 "use client";
 
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { placeIn } from "../building/piped";
 import { rounded, stepped, type Pipe, type Point } from "../building/pipes";
-
-export const isNarrow = () =>
-  typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches;
 
 /**
  * From the question that's asked, out under the switchboard, to its bubble on

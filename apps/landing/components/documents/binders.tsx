@@ -1,8 +1,11 @@
+import { FLOOR, Floorboards } from "../building/floorboards";
+
 const BAYS = 8;
 const BAY = { width: 300, height: 330, apart: 332 };
 const SHELVES = 4;
 const SHELF = { height: BAY.height / SHELVES, board: 9 };
-const FLOOR = 452;
+/** The shelves stand a little behind the edge of the floor. */
+const FOOT = FLOOR + 6;
 
 /*
  * The binders, over and over. No two of these lists are as long as each other,
@@ -31,7 +34,7 @@ const GAPS_REPEAT = 31;
 
 const bayAt = (bay: number) => 60 + bay * BAY.apart;
 const boardAt = (shelf: number) =>
-  FLOOR - BAY.height + SHELF.height * (shelf + 1) - SHELF.board;
+  FOOT - BAY.height + SHELF.height * (shelf + 1) - SHELF.board;
 
 /** One path for each colour, and one for the labels on their spines. */
 function fillShelves() {
@@ -70,8 +73,8 @@ export function BinderWall({ className }: { className?: string }) {
     <svg className={className} viewBox="0 0 2600 520" aria-hidden="true">
       {times(BAYS).map((bay) => (
         <g key={bay} transform={`translate(${bayAt(bay)})`}>
-          <path d={`M-10 ${FLOOR}V110h320v342Z`} fill="#3b2c58" />
-          <path d={`M0 ${FLOOR}V122h300v330Z`} fill="#2a1f42" />
+          <path d={`M-10 ${FOOT}V110h320v342Z`} fill="#3b2c58" />
+          <path d={`M0 ${FOOT}V122h300v330Z`} fill="#2a1f42" />
         </g>
       ))}
       {cloth.map(([colour, binders]) => (
@@ -90,16 +93,7 @@ export function BinderWall({ className }: { className?: string }) {
           fill="#54417a"
         />
       ))}
-      <path d="M0 446h2600v74H0Z" fill="#4a2c33" />
-      <path d="M0 446h2600v8H0Z" fill="#6d4648" />
-      <path
-        d={times(22)
-          .map((i) => 20 + i * 118)
-          .map((x) => `M${x} 454l${Math.round((x - 1300) * 0.12)} 66`)
-          .join("")}
-        stroke="#38202a"
-        strokeWidth="2.5"
-      />
+      <Floorboards />
     </svg>
   );
 }

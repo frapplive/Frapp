@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Conversation } from "../building/conversation";
-import { NARROW } from "../building/measured";
+import { isNarrow } from "../building/measured";
 import { YOU } from "../building/people";
 import { useSeen, useSequence } from "../building/motion";
 import { Sitting } from "../building/sitting";
@@ -29,25 +29,22 @@ const BEFORE_YOU_TYPE = 1400;
 
 type OnTheSteps = {
   who: string;
-  trousers: string;
   says?: React.ReactNode;
   /** Which of the new messages this is, from 1. */
   message?: number;
 };
 /** From the bottom step up. */
 const PEOPLE: readonly OnTheSteps[] = [
-  { who: "DO", trousers: "#3d3556", says: "whoever fixed the wifi i love you" },
-  { who: "PR", trousers: "#2c3a55", says: "it was unplugged" },
+  { who: "DO", says: "whoever fixed the wifi i love you" },
+  { who: "PR", says: "it was unplugged" },
   {
     who: "NL",
-    trousers: "#3d2b4d",
     says: "friendsgiving is sunday at 5. who can cook",
     message: 1,
   },
-  { who: "CH", trousers: "#3d3556", says: "i can boil water", message: 2 },
+  { who: "CH", says: "i can boil water", message: 2 },
   {
     who: "AC",
-    trousers: "#2c3a55",
     says: (
       <>
         <em>{YOU}</em> can you bring the folding chairs
@@ -55,7 +52,7 @@ const PEOPLE: readonly OnTheSteps[] = [
     ),
     message: 5,
   },
-  { who: YOU, trousers: "#3d2b4d" },
+  { who: YOU },
 ];
 
 /**
@@ -70,7 +67,7 @@ function useChat() {
     [
       LAST_ON_A_PHONE,
       () => {
-        if (window.matchMedia(NARROW).matches) setArrived(NEW.length);
+        if (isNarrow()) setArrived(NEW.length);
       },
     ],
     ...NEW.map(({ after }, i): [number, () => void] => [
@@ -90,14 +87,14 @@ export function Porch() {
   return (
     <div className={styles.porch}>
       <ul className={styles.steps} aria-hidden="true">
-        {PEOPLE.map(({ who, trousers, says, message = 0 }, i) => (
+        {PEOPLE.map(({ who, says, message = 0 }, i) => (
           <li
             key={who}
             style={{ "--step": i } as React.CSSProperties}
             data-said={arrived >= message || undefined}
           >
             {says ? <p>{says}</p> : null}
-            <Sitting className={styles.person} who={who} trousers={trousers} />
+            <Sitting className={styles.person} who={who} />
             <div className={styles.stone} />
           </li>
         ))}

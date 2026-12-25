@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 /** The pages' phone layout, where everything sits closer together. */
 export const NARROW = "(max-width: 899px)";
+/** Whether the page is in that layout now. */
+export const isNarrow = () =>
+  typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches;
 
 /**
  * What `measure` reads off an element on the page, read again whenever its size

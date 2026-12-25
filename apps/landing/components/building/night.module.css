@@ -3,8 +3,9 @@
   --grass-edge: #35564f;
   --ground: #122024;
   --building: clamp(521px, 42.15vw, 599px);
-  /* The sign stops between two rows of windows. */
+  /* The sign stops between two rows of windows, and its sides between two windows. Its border is 4px. */
   --sign-rise: calc(var(--building) * -0.0785);
+  --sign-width: calc(var(--building) * 0.8137 - 8px);
   --sign-light: radial-gradient(
     80% 90% at 50% 110%,
     rgba(255, 206, 120, 0.35),
@@ -56,6 +57,7 @@
 @media (max-width: 899px) {
   .outside {
     --building: min(488px, 111vw + 27px);
+    --sign-width: calc(var(--building) * 0.6975 - 8px);
     border-top-width: 10px;
   }
   .start {

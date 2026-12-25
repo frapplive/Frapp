@@ -49,7 +49,7 @@
 .answer button::before {
   inset: 0;
 }
-.answer button[aria-pressed="true"] {
+.answer button[data-lit] {
   background: rgba(253, 197, 84, 0.1);
   box-shadow: inset 0 0 0 2px var(--site-gold);
 }
@@ -66,6 +66,8 @@
 .picture {
   position: relative;
   align-self: start;
+  /* Clear of the nav, with its lamp, and with its number. */
+  scroll-margin: 130px 0 70px;
 }
 .picture:first-child {
   grid-row: 1 / 3;

@@ -38,7 +38,14 @@ const Part = (crops: Crops) => (
 );
 
 /** The Meeting Minutes folder in Documents, with room for the new ones once they're `posted`. */
-export function MinutesFolder({ posted }: { posted: boolean }) {
+export function MinutesFolder({
+  posted,
+  top,
+}: {
+  posted: boolean;
+  /** Its top, down to where the new ones come in. */
+  top: React.Ref<HTMLDivElement>;
+}) {
   return (
     <div
       className={styles.folder}
@@ -52,7 +59,7 @@ export function MinutesFolder({ posted }: { posted: boolean }) {
       data-pipe="folder"
     >
       <Part {...PATH} />
-      <div className={`${styles.beforeAndAfter} ${styles.count}`}>
+      <div ref={top} className={`${styles.beforeAndAfter} ${styles.count}`}>
         {COUNT.map((crops) => (
           <Part key={crops.wide.src} {...crops} />
         ))}

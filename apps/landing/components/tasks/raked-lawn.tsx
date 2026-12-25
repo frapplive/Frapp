@@ -2,7 +2,7 @@ import { Arm } from "../building/arms";
 import { Room } from "../building/room";
 import words from "../building/words.module.css";
 import { Camera } from "./camera";
-import { Someone } from "./people";
+import { Someone } from "../building/standing";
 import styles from "./raked-lawn.module.css";
 import { Raked, Yard } from "./yard";
 
