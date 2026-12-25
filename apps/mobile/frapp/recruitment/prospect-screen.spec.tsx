@@ -608,8 +608,8 @@ describe("a prospect's bid, marked by hand", () => {
 
   it("offers no invite to a role that can't send one, and takes a join back", async () => {
     await show(joined, [...MEMBER, "rush:bid"]);
-    expect(labels()).not.toContain(ACTIONS.invite);
-    await openMore();
+    // Taking the join back is all there is, so it is its own button.
+    expect(labels()).not.toContain("More for Owen Bradley");
     expect(labels()).not.toContain(ACTIONS.invite);
     await press(ACTIONS.notJoined);
     expect(state.calls.notJoinedAsync).toHaveBeenCalledWith(byMe);
@@ -646,7 +646,8 @@ describe("a prospect's bid, marked by hand", () => {
   it("marks nothing for a role without rush:bid", async () => {
     await show(given, MEMBER);
     expect(labels()).not.toContain(ACTIONS.joined);
-    await openMore();
+    // Nothing waits behind a "...".
+    expect(labels()).not.toContain("More for Owen Bradley");
     expect(labels()).not.toContain(ACTIONS.saidNo);
     expect(labels()).not.toContain(ACTIONS.bidNotGiven);
   });

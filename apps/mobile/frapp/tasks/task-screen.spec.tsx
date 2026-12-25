@@ -175,10 +175,12 @@ import { TASK_PAGE_WORDS, taskPageMeta } from "@repo/hooks/use-task-page";
 import {
   ASK_COPY as ASK_ROW_COPY,
   COMPOSER_CARD_WORDS,
+  moreLabel,
   TASK_NUDGE_WORDS,
 } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
 import { TaskScreen } from "@/frapp/tasks/task-screen";
+import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -268,8 +270,21 @@ describe("a task's screen on the phone", () => {
   const press = async (label: string) => {
     const [target] = labelled(label);
     if (!target) throw new Error(`Nothing to press named "${label}"`);
-    await act(async () => target.props.onPress());
+    // A "..." opens its menu where it was pressed.
+    await act(async () =>
+      target.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
+
+  const openMore = () => press(moreLabel("Submit your spring housing form"));
+  const menuRows = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
 
   it("draws the head in the board's words", async () => {
     state.page = ready({});
@@ -638,9 +653,7 @@ describe("a task's screen on the phone", () => {
     // the ⋯, worded as what it does (sweep 12-14, finding 4).
     expect(labelled(TASK_PAGE_WORDS.markDone)).toHaveLength(0);
     expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(0);
-    const header = tree!.root.find(
-      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
-    );
+    const header = tree!.root.findByType(Header);
     // The ⋯ (#7897): Mark done for them, Duplicate, Copy link and Send in
     // chat (#8187), a line, then the deletes.
     expect(
@@ -671,9 +684,7 @@ describe("a task's screen on the phone", () => {
   it("gives a member's done task Copy link and Send in chat in its ⋯ (#8187)", async () => {
     state.page = ready({ status: "COMPLETED", stored_status: "COMPLETED" });
     await draw();
-    const header = tree!.root.find(
-      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
-    );
+    const header = tree!.root.findByType(Header);
     expect(
       header.props.more.map((entry: { label?: string }) => entry.label),
     ).toEqual([TASK_PAGE_WORDS.copyLink, COMPOSER_CARD_WORDS.sendInChat]);
@@ -684,9 +695,7 @@ describe("a task's screen on the phone", () => {
     try {
       state.page = ready({ status: "TODO", stored_status: "TODO" });
       await draw();
-      const header = tree!.root.find(
-        (node) => Array.isArray(node.props.more) && node.props.lead === "back",
-      );
+      const header = tree!.root.findByType(Header);
       const rows = header.props.more as (
         string | { label: string; onSelect: () => void }
       )[];
@@ -715,9 +724,7 @@ describe("a task's screen on the phone", () => {
   it("gives a member Copy link and Send in chat beside Start (#7897, #8187)", async () => {
     state.page = ready({ status: "TODO", stored_status: "TODO" });
     await draw();
-    const header = tree!.root.find(
-      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
-    );
+    const header = tree!.root.findByType(Header);
     expect(
       header.props.more.map((entry: { label?: string }) => entry.label),
     ).toEqual([
@@ -730,12 +737,39 @@ describe("a task's screen on the phone", () => {
   it("gives whoever may change the task Edit, which pushes its form (#7008)", async () => {
     state.page = ready({});
     await draw();
+    await openMore();
     expect(labelled(TASK_PAGE_WORDS.edit)).toHaveLength(0);
     act(() => tree?.unmount());
     state.page = ready({}, {}, { viewerId: "me", canManage: true });
     await draw();
+    await openMore();
     await press(TASK_PAGE_WORDS.edit);
     expect(state.pushed).toContain("/task-edit?id=t-1");
+  });
+
+  it("puts Edit first in the menu when the bar has a choice, and never in both (#9140)", async () => {
+    state.page = ready({}, {}, { viewerId: "me", canManage: true });
+    await draw();
+    expect(labelled(TASK_PAGE_WORDS.markDone)).toHaveLength(1);
+    expect(labelled(TASK_PAGE_WORDS.edit)).toHaveLength(0);
+    await openMore();
+    expect(menuRows()[0]).toBe(TASK_PAGE_WORDS.edit);
+  });
+
+  it("gives Edit the bar when there is no choice to make, and keeps it out of the menu (#9140)", async () => {
+    // One of many given it: each is nudged from their own row.
+    state.page = ready(
+      { assignee_id: "sam", group_id: "g-1" },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    expect(labelled(TASK_PAGE_WORDS.edit)).toHaveLength(1);
+    await openMore();
+    expect(menuRows()).toContain(TASK_PAGE_WORDS.duplicate);
+    expect(menuRows()).not.toContain(TASK_PAGE_WORDS.edit);
+    await press(TASK_PAGE_WORDS.edit);
+    expect(state.pushed).toEqual(["/task-edit?id=t-1"]);
   });
 
   it("says a stored link that won't open as its text", async () => {

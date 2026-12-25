@@ -84,13 +84,9 @@ function SemesterScreen({
   const { since, opensOn } = semesterRowValues(status, list);
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={COPY.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={COPY.title} />}
     >
       <View style={styles.groups}>
         <View>
@@ -215,7 +211,9 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
 
   return (
     <Screen
-      header={<Header lead="back" backTo={COPY.title} title={COPY.newTitle} />}
+      bar={{ backTo: COPY.title }}
+
+      header={<Header title={COPY.newTitle} />}
     >
       <View style={styles.form}>
         {semester.started ? (

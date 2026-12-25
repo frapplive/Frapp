@@ -8,9 +8,11 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Ticket } from "@repo/ui/phone/ticket";
+import { ticketStates } from "@repo/ui/states/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { BulletBox } from "../ui/bullet-box";
-import { Button, IconButton, NewButton } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -19,7 +21,8 @@ import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
 import { Glass, type GlassMode } from "../ui/glass";
-import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
+import { Bar, type BarPlace } from "../ui/bar";
+import { useFloatingBarRoom } from "../ui/bar-foot";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { MultiPicker, Picker } from "../ui/picker";
@@ -29,7 +32,7 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
-import { type QuickAction, QuickActions, Sheet } from "../ui/sheet";
+import { Sheet } from "../ui/sheet";
 import {
   EmptyLine,
   ErrorCard,
@@ -44,7 +47,6 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { PHONE_WORDS } from "../ui/words";
 import {
   Line,
   Note,
@@ -63,7 +65,7 @@ const GLASS_MODES: readonly {
 }[] = [
   { mode: "system", label: "System", where: "iPhone on iOS 26" },
   { mode: "blur", label: "Blur", where: "Older iPhone, Android 12 chrome" },
-  { mode: "tinted", label: "Near solid", where: "Older Android, the tab bar" },
+  { mode: "tinted", label: "Near solid", where: "Older Android, the bar" },
   { mode: "solid", label: "Solid", where: "Reduce Transparency" },
 ];
 
@@ -156,11 +158,6 @@ export function Controls({
             label="Edit"
             onPress={() => say("Edit")}
           />
-          <NewButton
-            size="small"
-            thing="event"
-            onPress={() => say("New event")}
-          />
         </Line>
         <Note>Work in flight: dimmed in place</Note>
         <Line>
@@ -170,11 +167,7 @@ export function Controls({
             pending
             onPress={() => undefined}
           />
-          <Button
-            label="Sending back"
-            pending
-            onPress={() => undefined}
-          />
+          <Button label="Sending back" pending onPress={() => undefined} />
         </Line>
         <Note>Greyed until it can be done: a press says why</Note>
         <Line>
@@ -471,6 +464,16 @@ export function Lists({ say }: { say: Say }) {
   ];
   return (
     <>
+      <Section title="Ticket">
+        <Stack>
+          {Object.entries(ticketStates).map(([state, { props }]) => (
+            <View key={state} style={styles.ticket}>
+              <Ticket {...props} />
+              <Note>{state}</Note>
+            </View>
+          ))}
+        </Stack>
+      </Section>
       <Section title="Section header">
         <SectionHeader
           title="People"
@@ -1192,7 +1195,7 @@ export function Forms({ say }: { say: Say }) {
   );
 }
 
-const TABS: readonly Tab[] = [
+const PLACES: readonly BarPlace[] = [
   { key: "chat", label: "Chat", symbol: "chat" },
   { key: "calendar", label: "Calendar", symbol: "calendar" },
   { key: "messages", label: "Messages", symbol: "messages" },
@@ -1204,13 +1207,13 @@ const TABS: readonly Tab[] = [
   },
 ];
 
-/** Headers, the menu, the sheet, the dialog, the toast and the tab bar. */
+/** Headers, the menu, the sheet, the dialog, the toast and the bar. */
 export function Layers({ say }: { say: Say }) {
   const [tab, setTab] = useState("chat");
-  const [plus, setPlus] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const [sheet, setSheet] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [headerSearch, setHeaderSearch] = useState("");
-  const stage = useFloatingBarRoom();
+  const stage = useFloatingBarRoom(true);
   const messageMenu: MenuEntry[] = [
     { label: "Reply", icon: "reply", onSelect: () => say("Reply") },
     { label: "Copy text", icon: "copy", onSelect: () => say("Copy text") },
@@ -1247,25 +1250,6 @@ export function Layers({ say }: { say: Say }) {
     "separator",
     { label: "Report", icon: "report", onSelect: () => say("Report") },
   ];
-  const quick: QuickAction[] = (
-    [
-      ["event", "New event", "event"],
-      ["task", "New task", "task"],
-      ["message", "New message", "message"],
-      ["hours", "Log hours", "hours"],
-      ["upload", "Upload", "upload"],
-      ["minutes", "New minutes", "minutes"],
-    ] as const
-  ).map(([key, label, symbol]) => ({
-    key,
-    label,
-    track: "gallery-sections: label",
-    symbol,
-    onPress: () => {
-      setPlus(false);
-      say(label);
-    },
-  }));
   const file = (
     <View style={styles.fileHead}>
       <Face
@@ -1290,14 +1274,6 @@ export function Layers({ say }: { say: Say }) {
         <View style={styles.pane}>
           <Header
             title="Calendar"
-            search={
-              <IconButton
-                surface="glass"
-                symbol="search"
-                label={CONTROL_WORDS.search}
-                onPress={() => say("Search")}
-              />
-            }
             filter={
               <FilterButton count={1}>
                 <Text style={styles.cellMeta}>
@@ -1307,51 +1283,12 @@ export function Layers({ say }: { say: Say }) {
             }
           />
           <View style={styles.rule} />
-          <Header
-            title="Notifications"
-            lead="back"
-            onLead={() => say("Back")}
-          />
-          <View style={styles.rule} />
-          <Header
-            title="Edit profile"
-            lead="close"
-            onLead={() => setAsking(true)}
-            action={
-              <Button
-                variant="main"
-                label="Save"
-                onPress={() => say("Save")}
-              />
-            }
-          />
-          <View style={styles.rule} />
-          <Header
-            thing="this event"
-            lead="back"
-            backTo="Calendar"
-            onLead={() => say("Back to Calendar")}
-            more={messageMenu.slice(0, 3)}
-          />
+          <Header thing="this event" more={messageMenu.slice(0, 3)} />
           <View style={styles.rule} />
           <Header
             title="Northfield"
             onTitle={() => say("The chapter's page")}
             titleLabel="Northfield, the chapter's page"
-          />
-          <View style={styles.rule} />
-          <Header
-            thing="Search"
-            lead="back"
-            onLead={() => say("Back")}
-            field={
-              <SearchField
-                onWash
-                value={headerSearch}
-                onChange={setHeaderSearch}
-                placeholder="Search Northfield"
-              />
-            }
           />
         </View>
       </Section>
@@ -1391,7 +1328,7 @@ export function Layers({ say }: { say: Say }) {
 
       <Section title="Sheet, dialog and toast">
         <Line>
-          <Button label="Open the plus sheet" onPress={() => setPlus(true)} />
+          <Button label="Open a sheet" onPress={() => setSheet(true)} />
           <Button label="Ask a question" onPress={() => setAsking(true)} />
           <Button
             label="Delete a file"
@@ -1412,24 +1349,40 @@ export function Layers({ say }: { say: Say }) {
         </Line>
       </Section>
 
-      <Section title="Tab bar">
+      <Section title="The bar">
+        <Line>
+          <Button
+            label="Fold the bar"
+            onPress={() => setFolded((before) => !before)}
+          />
+        </Line>
         <View style={[styles.stage, { height: stage }]}>
-          <GlassTabBar
-            tabs={TABS}
+          <Bar
+            line={{
+              words: ["Ask Frapp Intelligence", "Ask"],
+              label: "Ask or search",
+              onPress: () => say("Ask or search"),
+            }}
+            main={{
+              label: "New event",
+              symbol: "addToCalendar",
+              onPress: () => say("New event"),
+            }}
+            places={PLACES}
             current={tab}
-            onTab={setTab}
-            onPlus={() => setPlus(true)}
+            onPlace={setTab}
+            folded={folded}
+            onUnfold={() => setFolded(false)}
           />
         </View>
       </Section>
 
       <Sheet
-        open={plus}
-        onClose={() => setPlus(false)}
-        label={PHONE_WORDS.plus}
-        edge="flush"
+        open={sheet}
+        onClose={() => setSheet(false)}
+        title="How to Order Letters"
       >
-        <QuickActions actions={quick} />
+        {file}
       </Sheet>
       <Dialog
         open={asking}
@@ -1438,10 +1391,7 @@ export function Layers({ say }: { say: Say }) {
         line="They lose their roles and their place in every channel."
         actions={
           <>
-            <Button
-              label="Keep them"
-              onPress={() => setAsking(false)}
-            />
+            <Button label="Keep them" onPress={() => setAsking(false)} />
             <Button
               variant="danger"
               label="Remove"
@@ -1463,6 +1413,7 @@ const styles = StyleSheet.create({
     gap: space[2],
     paddingHorizontal: size.screenInset,
   },
+  ticket: { gap: space[1] },
   glassCell: { flex: 1, gap: space[1] },
   glassSample: {
     height: size.floatingBar,

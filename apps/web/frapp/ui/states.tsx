@@ -298,8 +298,8 @@ export function SkeletonRow({
   meta = size === "base",
   width = "medium",
 }: {
-  /** `time` is a day's row (`TimeRow`), `circle` a task's. */
-  lead?: "person" | "thing" | "time" | "circle" | "none";
+  /** `circle` is a task's row. */
+  lead?: "person" | "thing" | "circle" | "none";
   size?: "base" | "compact";
   /** Whether that row has a line under its title. */
   meta?: boolean;
@@ -318,10 +318,6 @@ export function SkeletonRow({
     >
       {lead === "none" ? null : lead === "person" ? (
         <SkeletonFace />
-      ) : lead === "time" ? (
-        <span className="fr:block fr:w-time-column fr:shrink-0">
-          <SkeletonLine width="long" />
-        </span>
       ) : lead === "circle" ? (
         <span className="fr:block fr:size-icon fr:shrink-0 fr:rounded-full fr:border-2 fr:border-fill-active" />
       ) : (
@@ -332,6 +328,19 @@ export function SkeletonRow({
         {meta ? <SkeletonWords width="short" size="meta" /> : null}
       </div>
     </div>
+  );
+}
+
+/** An event's ticket that is loading, or the bigger one of the next event. */
+export function SkeletonTicket({ next = false }: { next?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "fr:block fr:rounded-control fr:bg-fill-hover",
+        next ? "fr:h-ticket-next" : "fr:h-ticket",
+      )}
+    />
   );
 }
 

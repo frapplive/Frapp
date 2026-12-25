@@ -19,8 +19,8 @@ import { errorToast, toast } from "./toast";
  * included. Alumni's one header action (#8922), and a council's Officers'
  * (#8921). The button says Copied, as every worded copy does, and the toast says how many
  * and who was left out, which the button has no room for. In a tight header it
- * is the copy symbol alone, as it always is on the phone
- * (`apps/mobile/frapp/ui/copy-emails-button.tsx`).
+ * is the copy symbol alone. The phone's is its page's button in the bar
+ * (`apps/mobile/frapp/ui/copy-emails.ts`).
  */
 export function CopyEmailsButton({
   emails,

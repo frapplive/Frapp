@@ -16,7 +16,6 @@ import { asRoute } from "@/lib/href";
 import { NewEventScreen } from "../events/event-form-screen";
 import { handSuggestionChange } from "../events/suggestion-change";
 import { changeSuggestionPath, lastYearEventPath } from "../shell/places";
-import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
@@ -139,7 +138,7 @@ export function LastYearEventScreen({
   }, [failure]);
   if (form.status !== "ready") {
     return (
-      <Screen refreshable header={<Header lead="back" onLead={onLeave} />}>
+      <Screen bar={{ onBack: onLeave }} refreshable>
         <Skeleton label={LAST_YEAR_COPY.loading}>
           <SkeletonLine />
           <SkeletonRow />

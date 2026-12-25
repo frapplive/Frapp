@@ -86,7 +86,7 @@ function safeLiquidGlassAvailable(): boolean {
 /**
  * The width of every glass surface's edge, drawn inside the size it is given
  * (the frame is border-box). A child that lays out cells across the surface
- * measures from inside it (the quick-actions panel's cells, 2026-11-13).
+ * measures from inside it.
  */
 const GLASS_EDGE = StyleSheet.hairlineWidth;
 

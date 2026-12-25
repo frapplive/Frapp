@@ -23,12 +23,12 @@ import {
   SHELL_PLACE_NAMES,
   TASK_CREATE_PERMISSIONS,
   canAll,
+  newThingLabel,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, newEventPath } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, size, space, text } from "@repo/theme/phone";
-import { NewButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
 import { FilterButton } from "../ui/filter-button";
@@ -185,6 +185,21 @@ export function CalendarScreen({
     canGive && !hold.chatOnly
       ? () => router.push(SHELL_PATHS.taskNew)
       : undefined;
+  // What the bar's button makes: the view's own kind of thing.
+  const make =
+    view === "tasks"
+      ? newTask && {
+          thing: CALENDAR_WORDS.task,
+          track: "New task",
+          symbol: "task" as const,
+          open: newTask,
+        }
+      : newEvent && {
+          thing: CALENDAR_WORDS.event,
+          track: "New event",
+          symbol: "addToCalendar" as const,
+          open: () => newEvent(),
+        };
 
   let body;
   if (view === "tasks") {
@@ -236,27 +251,22 @@ export function CalendarScreen({
 
   return (
     <Screen
+      bar={{
+        main: make
+          ? {
+              label: newThingLabel(make.thing),
+              track: make.track,
+              symbol: make.symbol,
+              unmet: hold.hold,
+              onPress: () => make.open(),
+            }
+          : null,
+      }}
+
       refreshable
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}
-          action={
-            view === "tasks" ? (
-              newTask ? (
-                <NewButton
-                  thing={CALENDAR_WORDS.task}
-                  unmet={hold.hold}
-                  onPress={newTask}
-                />
-              ) : undefined
-            ) : newEvent ? (
-              <NewButton
-                thing={CALENDAR_WORDS.event}
-                unmet={hold.hold}
-                onPress={() => newEvent()}
-              />
-            ) : undefined
-          }
           filter={
             <FilterButton
               title={CALENDAR_WORDS.shown}

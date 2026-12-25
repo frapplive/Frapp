@@ -298,10 +298,9 @@ export function mayEditEvent(
  * create control on `events:create` alone hands a custom role a form whose
  * every save is refused.
  *
- * **The one spelling.** Code that reads it: mobile's `useCanCreateEvents`
- * (`new-event-sheet.tsx`) and quick actions (`quick-actions.ts`), the setup
- * checklist's event step (`setupLinesFor`), web's
- * Events page create controls, and the chat + menu's Event row and `/event`
+ * **The one spelling.** Code that reads it: the shared New list
+ * (`availableNewActions`), the setup checklist's event step
+ * (`setupLinesFor`), Calendar's New event on both apps, and the chat + menu's Event row and `/event`
  * form on both surfaces (`PLUS_MENU_PERMISSIONS` in `@repo/chat-core/plus-menu`).
  */
 export const EVENT_CREATE_PERMISSIONS = [

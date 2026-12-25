@@ -18,7 +18,7 @@ import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
-import { Header, TitleMark } from "../ui/header";
+import { FloatingHeader, TitleMark } from "../ui/floating-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
@@ -88,11 +88,7 @@ export function ResourceFileScreen({
   } else {
     // Keyed by the file, so opening another starts its own viewer.
     body = (
-      <FilePreview
-        key={doc.id}
-        doc={doc}
-        onShare={() => menu.shareFile(doc)}
-      />
+      <FilePreview key={doc.id} doc={doc} onShare={() => menu.shareFile(doc)} />
     );
   }
 
@@ -106,9 +102,7 @@ export function ResourceFileScreen({
   return (
     <FileFrame
       header={
-        <Header
-          floating
-          lead="back"
+        <FloatingHeader
           backTo={backTo}
           onLead={onBack}
           title={title}
@@ -127,9 +121,7 @@ export function ResourceFileScreen({
           titleLabel={RESOURCES_WORDS.details}
           titlePanel={
             doc && index && !minutes
-              ? (close) => (
-                  <FileFacts doc={doc} index={index} onLeave={close} />
-                )
+              ? (close) => <FileFacts doc={doc} index={index} onLeave={close} />
               : undefined
           }
           more={entries}
@@ -246,7 +238,9 @@ function NoPreview({
   };
   return (
     <View style={[styles.card, { paddingBottom: insets.bottom + space[16] }]}>
-      {drive ? <Symbol name="drive" size="large" tint={color.textFaint} /> : null}
+      {drive ? (
+        <Symbol name="drive" size="large" tint={color.textFaint} />
+      ) : null}
       <Text style={styles.cardTitle}>
         {RESOURCES_WORDS.cantPreview(previewLabel(doc))}
       </Text>
@@ -261,7 +255,11 @@ function NoPreview({
             <Button label={PHONE_DOWNLOAD_LABEL} onPress={onShare} />
           </>
         ) : (
-          <Button variant="main" label={PHONE_DOWNLOAD_LABEL} onPress={onShare} />
+          <Button
+            variant="main"
+            label={PHONE_DOWNLOAD_LABEL}
+            onPress={onShare}
+          />
         )}
       </View>
     </View>

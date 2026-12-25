@@ -95,13 +95,9 @@ export function AppearanceScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={SHELL_WORDS.appearance}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={SHELL_WORDS.appearance} />}
     >
       <SectionHeader title={SHAPE_WORDS.title} />
       <RadioGroup

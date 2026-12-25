@@ -56,13 +56,9 @@ export function IntelligenceScreen() {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={settingsPageById("intelligence").title}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={settingsPageById("intelligence").title} />}
     >
       {consent === undefined ? (
         consentRead.isError ? (

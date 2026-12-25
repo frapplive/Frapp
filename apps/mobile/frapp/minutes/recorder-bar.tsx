@@ -12,43 +12,16 @@ import {
 import { KeyboardAvoidingArea, ScreenBottomEdge } from "@/lib/keyboard";
 import type { RecorderBarView } from "@repo/hooks/recorder-bar-view";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { FloatingBar } from "../ui/action-bar";
-import { Button, IconButton } from "../ui/button";
+import type { BarAsks } from "../ui/bar-asks";
+import { Option, Round } from "../ui/bar-middle";
+import { BAR_WORD_MAX_SCALE } from "../ui/bar-words";
+import { Layer } from "../ui/layer";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
 import { WriteBox } from "../ui/write-box";
 import { Level, LiveDot, StillLevel } from "./recorder-parts";
 
-/**
- * The recorder, as the bar at the foot of a meeting's page while this phone
- * records it (#8045; Paul, 2026-12-15: the recorder in the header "takes
- * too much space", "put the recording at the bottom"). The same glass
- * capsule the page's other actions sit in (`FloatingBar`), so it is where
- * Start minutes was a moment before.
- *
- * What it holds is `recorderBarView`'s kind
- * (`@repo/hooks/recorder-bar-view`): the clock, the room's level, a note and Pause while it
- * records; Resume and End meeting once paused; the same shape greyed from
- * the press until the microphone opens. When nothing is being recorded and
- * the officer didn't ask for that (another app holds the microphone, it
- * never opened, the phone refuses it), the bar is edged in the warning
- * colour and says which, with the way on beside it. A taken microphone
- * keeps End meeting too: Resume can't succeed while the other app holds it,
- * and what was recorded must still be savable.
- *
- * The level is the first thing to give way on a narrow phone; every control
- * keeps its size.
- */
-export function RecorderBar({
-  view,
-  levels,
-  onNote,
-  onPause,
-  onResume,
-  onEnd,
-  onSettings,
-  onDismiss,
-}: {
+type RecorderProps = {
   view: RecorderBarView;
   /** The room's last readings (`useRecorderLevels`). */
   levels: readonly number[] | null;
@@ -60,13 +33,68 @@ export function RecorderBar({
   onSettings: () => void;
   /** Puts the refused microphone's bar away. */
   onDismiss: () => void;
-}) {
+};
+
+/**
+ * The recorder, as what the bar holds on a meeting's page while this phone
+ * records it (#8045; Paul, 2026-12-15: the recorder in the header "takes
+ * too much space", "put the recording at the bottom"), so it is where Start
+ * minutes was a moment before, with Back still leading.
+ *
+ * What it holds is `recorderBarView`'s kind
+ * (`@repo/hooks/recorder-bar-view`): the clock, the room's level, a note and
+ * Pause while it records; Resume and End meeting once paused; the same shape
+ * greyed from the press until the microphone opens. When nothing is being
+ * recorded and the officer didn't ask for that (another app holds the
+ * microphone, it never opened, the phone refuses it), it says which, in the
+ * warning colour, with the way on beside it. A taken microphone keeps End
+ * meeting too: Resume can't succeed while the other app holds it, and what
+ * was recorded must still be savable.
+ *
+ * Where Pause was, at the bar's end, only Resume takes its place, so a second
+ * press there never ends the meeting: End meeting is the bar's main button
+ * only where nothing was paused.
+ */
+export function recorderBar(
+  props: RecorderProps,
+): Pick<BarAsks, "holds" | "main"> {
+  const { view, onEnd, onSettings } = props;
+  const holds = <Recorder {...props} />;
+  switch (view.kind) {
+    case "stalled":
+      return {
+        holds,
+        main: { label: RECORDING_SCREEN_WORDS.endMeeting, onPress: onEnd },
+      };
+    case "mic_off":
+      return {
+        holds,
+        main: { label: RECORDING_SCREEN_WORDS.settings, onPress: onSettings },
+      };
+    default:
+      return { holds };
+  }
+}
+
+/**
+ * The level is the first thing to give way on a narrow phone; every control
+ * keeps its size.
+ */
+function Recorder({
+  view,
+  levels,
+  onNote,
+  onPause,
+  onResume,
+  onEnd,
+  onDismiss,
+}: RecorderProps) {
   switch (view.kind) {
     case "starting":
     case "recording": {
       const live = view.kind === "recording";
       return (
-        <FloatingBar>
+        <>
           <View style={styles.lead}>
             <LiveDot
               paused={!live}
@@ -74,7 +102,9 @@ export function RecorderBar({
             />
             <Clock>{view.clock}</Clock>
           </View>
-          {live ? <Level samples={levels} /> : <StillLevel />}
+          <View style={styles.level}>
+            {live ? <Level samples={levels} /> : <StillLevel />}
+          </View>
           {/* Grey in their place until the microphone is open, so nothing
               moves when it is (Paul's pending rule). */}
           <View
@@ -84,100 +114,75 @@ export function RecorderBar({
             importantForAccessibility={live ? "auto" : "no-hide-descendants"}
           >
             {onNote ? (
-              <IconButton
-                surface="inGlass"
+              <Round
                 symbol="edit"
                 label={RECORDING_SCREEN_WORDS.addNote}
                 onPress={onNote}
               />
             ) : null}
-            <IconButton
-              surface="inGlass"
+            <Round
               symbol="pause"
               label={RECORDING_SCREEN_WORDS.pause}
               onPress={onPause}
             />
           </View>
-        </FloatingBar>
+        </>
       );
     }
     case "paused":
-      return (
-        <FloatingBar>
-          <View style={styles.lead}>
-            <View accessible accessibilityLabel={RECORDING_SCREEN_WORDS.paused}>
-              <Symbol name="pause" size="small" tint={color.textMuted} />
-            </View>
-            <Clock>{view.clock}</Clock>
-          </View>
-          <StillLevel />
-          {/* Resume is where Pause was, at the bar's end, so a second
-              press in the same place never ends the meeting. */}
-          <View style={styles.controls}>
-            <Button
-              variant="main"
-              label={RECORDING_SCREEN_WORDS.endMeeting}
-              onPress={onEnd}
-            />
-            <IconButton
-              surface="inGlass"
-              symbol="play"
-              label={RECORDING_SCREEN_WORDS.resume}
-              onPress={onResume}
-            />
-          </View>
-        </FloatingBar>
-      );
     case "taken":
       return (
-        <FloatingBar tone="warn">
-          <Trouble title={RECORDING_SCREEN_WORDS.micInUse} meta={view.clock} />
-          {/* Resume is where Pause was, at the bar's end, so a second
-              press in the same place never ends the meeting. */}
-          <View style={styles.controls}>
-            <Button
-              variant="main"
-              label={RECORDING_SCREEN_WORDS.endMeeting}
-              onPress={onEnd}
+        <>
+          {view.kind === "taken" ? (
+            <Trouble
+              title={RECORDING_SCREEN_WORDS.micInUse}
+              meta={view.clock}
             />
-            <IconButton
-              surface="inGlass"
-              symbol="play"
-              label={RECORDING_SCREEN_WORDS.resume}
-              onPress={onResume}
-            />
-          </View>
-        </FloatingBar>
+          ) : (
+            <View style={styles.lead}>
+              <View
+                accessible
+                accessibilityLabel={RECORDING_SCREEN_WORDS.paused}
+              >
+                <Symbol name="pause" size="small" tint={color.textMuted} />
+              </View>
+              <Clock>{view.clock}</Clock>
+            </View>
+          )}
+          <Option
+            option={{
+              label: RECORDING_SCREEN_WORDS.endMeeting,
+              symbol: "done",
+              onPress: onEnd,
+            }}
+          />
+          <Round
+            symbol="play"
+            label={RECORDING_SCREEN_WORDS.resume}
+            onPress={onResume}
+          />
+        </>
       );
     case "stalled":
       return (
-        <FloatingBar tone="warn">
+        <View style={styles.fill}>
           <Trouble title={RECORDING_SCREEN_WORDS.micNotStarted} />
-          <Button
-            variant="main"
-            label={RECORDING_SCREEN_WORDS.endMeeting}
-            onPress={onEnd}
-          />
-        </FloatingBar>
+        </View>
       );
     case "mic_off":
       return (
-        <FloatingBar tone="warn">
-          <Trouble title={RECORDING_SCREEN_WORDS.micOff} />
+        <>
+          <View style={styles.fill}>
+            <Trouble title={RECORDING_SCREEN_WORDS.micOff} />
+          </View>
           {/* The way back to the page's own bar (Start minutes, Take
               attendance) for someone who won't change the setting. */}
-          <IconButton
-            surface="inGlass"
+          <Round
             symbol="close"
             label={CONTROL_WORDS.dismiss}
             onPress={onDismiss}
           />
-          <Button
-            variant="main"
-            label={RECORDING_SCREEN_WORDS.settings}
-            onPress={onSettings}
-          />
-        </FloatingBar>
+        </>
       );
   }
 }
@@ -196,7 +201,11 @@ function Trouble({ title, meta }: { title: string; meta?: string }) {
     <View style={styles.trouble} accessibilityLiveRegion="polite">
       <Symbol name="problem" size="small" tint={color.warn} />
       <View style={styles.words}>
-        <Text style={styles.title} numberOfLines={1}>
+        <Text
+          style={styles.title}
+          numberOfLines={meta ? 1 : 2}
+          maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+        >
           {title}
         </Text>
         {meta ? (
@@ -210,7 +219,7 @@ function Trouble({ title, meta }: { title: string; meta?: string }) {
 }
 
 /**
- * The note box, in the bar's place over the keyboard (#8045; Paul,
+ * The note box, over the keyboard (#8045; Paul,
  * 2026-12-15: the box in the list "doesn't expand" and slid behind the
  * keyboard). It opens from the bar's pencil or the list's Add a note, with
  * the keyboard already up. It grows with what is typed; Return is a new
@@ -244,7 +253,7 @@ export function NoteComposer({
   }, [onClose]);
   const ready = screen.draft.trim().length > 0;
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <Layer onBack={onClose}>
       <KeyboardAvoidingArea
         atScreenBottom
         pointerEvents="box-none"
@@ -278,7 +287,7 @@ export function NoteComposer({
           />
         </ScreenBottomEdge>
       </KeyboardAvoidingArea>
-    </View>
+    </Layer>
   );
 }
 
@@ -320,17 +329,17 @@ function ComposerMark({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // The dot sits where a bar's words start, clear of the capsule's round end.
   // It never gives way: on a narrow phone the level beside it does, so the
   // clock is always whole.
   lead: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    paddingLeft: space[3],
-    paddingRight: space[1],
+    paddingLeft: space[2],
     flexShrink: 0,
   },
+  // What room is left, the readings at its end beside the controls.
+  level: { flex: 1, alignItems: "flex-end" },
   // What is wrong gives way instead: these bars have no level, and their
   // buttons (End meeting, Settings) are the way out, so the words shorten
   // at a large text size and the buttons stay whole.
@@ -338,8 +347,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[2],
-    paddingLeft: space[3],
-    paddingRight: space[1],
+    paddingLeft: space[2],
     flexShrink: 1,
   },
   clock: {

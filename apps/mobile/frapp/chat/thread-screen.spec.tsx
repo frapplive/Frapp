@@ -359,7 +359,7 @@ import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
-import { Header } from "@/frapp/ui/header";
+import { FloatingHeader } from "@/frapp/ui/floating-header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText, screenText } from "@/test/screen-text";
 
@@ -606,7 +606,7 @@ describe("a thread on the phone", () => {
     tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
       .find((node) => node.props.accessibilityLabel === COMPOSER_WORDS.send)!;
-  const more = () => tree!.root.findByType(Header).props.more;
+  const more = () => tree!.root.findByType(FloatingHeader).props.more;
 
   describe("someone who joined after the roster loaded (#8288)", () => {
     beforeEach(() => {
@@ -666,7 +666,7 @@ describe("a thread on the phone", () => {
     await draw();
     const text = screenText(tree!);
     // Its title is the first message's first line (#7602).
-    expect(tree!.root.findByType(Header).props.title).toBe(
+    expect(tree!.root.findByType(FloatingHeader).props.title).toBe(
       "Who's driving Friday?",
     );
     expect(labelled("Back to # general").length).toBeGreaterThan(0);

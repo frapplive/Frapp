@@ -89,14 +89,10 @@ export function DevicesScreen() {
   const list = devices.data;
   return (
     <Screen
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={title}
-        />
-      }
+      header={<Header title={title} />}
     >
       {list === undefined ? (
         devices.isError ? (

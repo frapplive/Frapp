@@ -3,7 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { ticketStates } from "@repo/ui/states/ticket";
 import { ChatCard } from "@repo/ui/web/chat-card";
+import { Ticket } from "@repo/ui/web/ticket";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -272,6 +274,21 @@ function MessageCards() {
         </ChatCard>
       </Sample>
     </Samples>
+  );
+}
+
+/** Every state its spec draws, two up where there is room. */
+function Tickets() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(ticketStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <Ticket {...props} />
+          </Sample>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -1648,6 +1665,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Chip", body: <Chips /> },
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
+  { name: "Ticket", body: <Tickets /> },
   { name: "Status symbol", body: <StatusSymbols /> },
   { name: "Progress and Stars", body: <ProgressAndStars /> },
   { name: "Face", body: <Faces /> },

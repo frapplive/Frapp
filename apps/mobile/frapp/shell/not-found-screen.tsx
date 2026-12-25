@@ -17,7 +17,7 @@ import { HOME_PATH } from "./places";
 export function NotFoundScreen() {
   const router = useRouter();
   return (
-    <Screen header={<Header lead="back" title={NOT_FOUND_WORDS.phoneTitle} />}>
+    <Screen header={<Header title={NOT_FOUND_WORDS.phoneTitle} />}>
       <Group>
         <EmptyLine
           line={NOT_FOUND_WORDS.phoneLine}
