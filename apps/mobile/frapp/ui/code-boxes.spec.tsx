@@ -66,9 +66,9 @@ describe("an emailed code, a box for each digit", () => {
 
   it("is there to iOS, which passes over a field too faint to press, and draws nothing", () => {
     draw();
-    const style = StyleSheet.flatten(field().props.style);
+    const style = flatStyle(field().props.style);
     // iOS keeps opacity in 32 bits, where 0.01 is a hair under its own floor.
-    expect(Math.fround(style.opacity)).toBeGreaterThanOrEqual(0.01);
+    expect(Math.fround(style.opacity as number)).toBeGreaterThanOrEqual(0.01);
     expect(style.opacity).toBeLessThanOrEqual(0.02);
     expect(style.color).toBe(color.clear);
   });

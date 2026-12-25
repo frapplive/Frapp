@@ -3,7 +3,7 @@ import React from "react";
 import { act } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, StyleSheet, Text } from "react-native";
+import { AccessibilityInfo, Text } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { NavigationContext } from "expo-router/react-navigation";
 import {
@@ -93,6 +93,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { StatusMark } from "@/frapp/ui/status-mark";
 import { fakeScreen } from "@/test/fake-screen";
 import { screenText } from "@/test/screen-text";
+import { flatStyle } from "@/test/flat-style";
 
 const RECORDING: RecorderState = {
   phase: "recording",
@@ -330,7 +331,7 @@ describe("the new Frapp's status marks", () => {
       "Restart",
     ]);
     const row = buttons[0]!.parent!;
-    expect(StyleSheet.flatten(row.props.style)).toMatchObject({
+    expect(flatStyle(row.props.style)).toMatchObject({
       flexDirection: "row",
       flexWrap: "wrap",
     });
