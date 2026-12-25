@@ -135,10 +135,17 @@ describe("the bar where a page is for writing (#9140)", () => {
         field().props.onLayout({ nativeEvent: { layout: { height } } }),
       );
     const well = () => flatStyle(byId("drop-well")[0]!.props.style);
+    // A sibling whose order changes has the phone take the ones after it out
+    // and put them back, so the field lost its focus as the words wrapped.
+    const orders = () =>
+      tree!.root
+        .findAll((node) => typeof node.type === "string")
+        .map((node) => flatStyle(node.props.style).zIndex);
     const line = composerAnatomy.control;
     const taller = line - 2 * composerAnatomy.fieldPad;
     draw(at("On my way"));
     const first = field();
+    const inOrder = orders();
     stands(line);
     expect(well().marginLeft).toBeUndefined();
     draw(at("On my way, and I have the tent in my trunk"));
@@ -148,6 +155,7 @@ describe("the bar where a page is for writing (#9140)", () => {
     // Room for the buttons under the words.
     expect(well().paddingBottom).toBeGreaterThanOrEqual(size.barControl);
     expect(field()).toBe(first);
+    expect(orders()).toEqual(inOrder);
     // At that width it is one line again, and stays where it is.
     stands(line);
     expect(well().marginLeft).toBe(beside);

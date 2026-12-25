@@ -142,7 +142,7 @@ export function DropFoot({
         <View style={styles.row} testID="drop-row">
           {/* Over the well, which runs under it once the words are tall. */}
           {leads ? (
-            <View style={tall && styles.onWell}>
+            <View style={styles.onWell} testID="drop-start">
               {start ??
                 (back ? (
                   <Round
@@ -250,6 +250,9 @@ const styles = StyleSheet.create({
   },
   underStart: { marginLeft: -BESIDE },
   underEnd: { marginRight: -BESIDE },
+  // At every height, not only the tall one: a sibling whose `zIndex` changes
+  // has the ones after it taken out and put back, and the field, one of them,
+  // would lose its focus and what is typed next.
   onWell: { zIndex: 1 },
   leadUnder: { position: "absolute", left: WELL_PAD, bottom: WELL_PAD },
   leadBesideStart: { left: BESIDE },
