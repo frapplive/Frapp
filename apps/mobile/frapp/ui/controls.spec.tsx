@@ -315,7 +315,7 @@ describe("the menu", () => {
         typeof node.type === "string" &&
         node.props.accessibilityRole === "menu",
     );
-    expect(flat(menu.props.style)).toMatchObject({
+    expect(flatStyle(menu.props.style)).toMatchObject({
       left: 201 - size.menu / 2,
       top: 20 + 32 + 8,
     });
