@@ -1,0 +1,165 @@
+/* GENERATED from flyer.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-flyer-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-frame {
+    width: 100%;
+    background-image: var(--fr-background-image-paper-sheet);
+    border-radius: var(--fr-radius-bar);
+    box-shadow: var(--fr-shadow-paper);
+  }
+  .ui-flyer-frame:where(.ui-flyer-frame--size-square) {
+    flex-grow: 1;
+  }
+  .ui-flyer-frame:where(.ui-flyer-frame--lean-left) {
+    transform: rotate(-1.2deg);
+  }
+  .ui-flyer-frame:where(.ui-flyer-frame--lean-right) {
+    transform: rotate(1deg);
+  }
+  .ui-flyer-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-words {
+    flex-grow: 1;
+    padding-block: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+  }
+  .ui-flyer-words:where(.ui-flyer-words--size-square) {
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+  }
+  .ui-flyer-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-title {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-flyer-title:where(.ui-flyer-title--size-square) {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-flyer-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+    margin-top: var(--fr-spacing-0_5);
+  }
+  .ui-flyer-tear {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-tear {
+    width: 100%;
+    height: var(--fr-spacing-0_5);
+  }
+  .ui-flyer-cut {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-cut {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    width: 100%;
+    height: 100%;
+  }
+  .ui-flyer-holes {
+    stroke: var(--fr-color-paper-under);
+  }
+  .ui-flyer-tabs {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-tabs {
+    flex-direction: row;
+    width: 100%;
+    height: var(--fr-spacing-16);
+  }
+  .ui-flyer-tabs:where(.ui-flyer-tabs--size-square) {
+    height: var(--fr-spacing-14);
+  }
+  .ui-flyer-tabs:where(.ui-flyer-tabs--state-held) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-flyer-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-tab {
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: center;
+    border-left-width: 1px;
+    border-color: var(--fr-color-paper-under);
+  }
+  .ui-flyer-tab:where(.ui-flyer-tab--at-first) {
+    border-color: var(--fr-color-paper-sheet);
+  }
+  .ui-flyer-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-flyer-word {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    width: var(--fr-spacing-14);
+    text-align: center;
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-stamp-rust);
+    transform: rotate(90deg);
+  }
+  .ui-flyer-word:where(.ui-flyer-word--size-square) {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+}

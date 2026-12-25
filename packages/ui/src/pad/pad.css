@@ -1,0 +1,263 @@
+/* GENERATED from pad.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-pad-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-frame {
+    width: 100%;
+    padding-bottom: var(--fr-spacing-2);
+  }
+  .ui-pad-far {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-far {
+    position: absolute;
+    left: var(--fr-spacing-2);
+    right: var(--fr-spacing-2);
+    bottom: var(--fr-spacing-0);
+    height: var(--fr-spacing-6);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-paper-yellow-under-far);
+  }
+  .ui-pad-under {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-under {
+    position: absolute;
+    left: var(--fr-spacing-1);
+    right: var(--fr-spacing-1);
+    bottom: var(--fr-spacing-1);
+    height: var(--fr-spacing-6);
+    border-radius: var(--fr-radius-group);
+    background-color: var(--fr-color-paper-yellow-under);
+  }
+  .ui-pad-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-card {
+    width: 100%;
+    border-radius: var(--fr-radius-group);
+    overflow: hidden;
+    background-image: var(--fr-background-image-paper-yellow);
+  }
+  .ui-pad-band {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-band {
+    height: var(--fr-spacing-7);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    background-image: var(--fr-background-image-paper-coral);
+  }
+  .ui-pad-seam {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-seam {
+    flex: 1 1 0%;
+  }
+  .ui-pad-stitch {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-stitch {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    left: var(--fr-spacing-0);
+    width: 100%;
+    height: 100%;
+  }
+  .ui-pad-thread {
+    stroke: var(--fr-color-paper-sheet-fold);
+  }
+  .ui-pad-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-page {
+    width: 100%;
+    padding-bottom: var(--fr-spacing-3);
+  }
+  .ui-pad-margin {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-margin {
+    position: absolute;
+    top: var(--fr-spacing-0);
+    bottom: var(--fr-spacing-0);
+    left: var(--fr-spacing-12);
+    width: var(--fr-spacing-1);
+    border-left-width: 1px;
+    border-right-width: 1px;
+    border-color: var(--fr-color-paper-margin);
+  }
+  .ui-pad-heading {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-heading {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-16);
+    padding-right: var(--fr-spacing-4);
+    padding-block: var(--fr-spacing-1_5);
+    margin-top: var(--fr-spacing-2_5);
+  }
+  .ui-pad-heading-word {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-heading-word {
+    font-size: var(--fr-text-heading);
+    line-height: var(--fr-text-heading--line-height);
+    letter-spacing: var(--fr-text-heading--letter-spacing);
+    font-weight: var(--fr-text-heading--font-weight);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-pad-heading-word:where(.ui-pad-heading-word--line-late) {
+    color: var(--fr-color-paper-stamp-rust);
+  }
+  .ui-pad-heading-count {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-heading-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+  }
+  .ui-pad-row {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-row {
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    min-height: var(--fr-spacing-14);
+    border-bottom-width: 1px;
+    border-color: var(--fr-color-paper-ruled);
+  }
+  .ui-pad-box {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-box {
+    width: var(--fr-spacing-12);
+    align-items: center;
+  }
+  .ui-pad-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-words {
+    flex: 1 1 0%;
+    padding-block: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+  }
+  .ui-pad-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-pad-title:where(.ui-pad-title--state-done) {
+    color: var(--fr-color-paper-ink-muted);
+    text-decoration-line: line-through;
+  }
+  .ui-pad-when {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-when {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-muted);
+    margin-top: var(--fr-spacing-0_5);
+  }
+  .ui-pad-when:where(.ui-pad-when--line-late) {
+    color: var(--fr-color-paper-stamp-rust);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-pad-more {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-pad-more {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-stamp-rust);
+    padding-left: var(--fr-spacing-16);
+    padding-block: var(--fr-spacing-3);
+  }
+}

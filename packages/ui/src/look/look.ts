@@ -85,6 +85,10 @@ export type Style = {
   borderColor?: Colour;
   /** `hair` is the thinnest line a screen draws; `ink` is one drawn by hand. */
   borderWidth?: "hair" | "ink";
+  /** One side's line alone: a rule under a row, or between two tabs. */
+  borderLeftWidth?: "hair";
+  borderRightWidth?: "hair";
+  borderBottomWidth?: "hair";
   borderRadius?: Radius;
   /** The corners of one side, for a part that meets another. */
   borderTopLeftRadius?: Radius;
@@ -101,6 +105,7 @@ export type Style = {
   /** A weight over the role's own, where one line has two states. */
   textWeight?: FontWeightToken;
   textAlign?: "center";
+  textDecorationLine?: "line-through";
   /** Words take no colour from what holds them, so a part of words names one. */
   color?: Colour;
 };

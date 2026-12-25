@@ -70,12 +70,6 @@ export const noteLook = look({
       // The box's width, so the words of a column of notes line up.
       when: { size: { small: { width: 5 } } },
     },
-    box: {
-      base: { width: 7, height: 7 },
-      when: { size: { small: { width: 5, height: 5 } } },
-    },
-    boxLine: { base: { stroke: "paper.ink" } },
-    tick: { base: { stroke: "paper.ink" } },
     words: {
       base: { width: "full" },
       when: {

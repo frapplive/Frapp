@@ -1,0 +1,24 @@
+/* GENERATED from box.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-box-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-box-frame {
+    width: var(--fr-spacing-7);
+    height: var(--fr-spacing-7);
+  }
+  .ui-box-frame:where(.ui-box-frame--size-small) {
+    width: var(--fr-spacing-5);
+    height: var(--fr-spacing-5);
+  }
+  .ui-box-line {
+    stroke: var(--fr-color-paper-ink);
+  }
+  .ui-box-tick {
+    stroke: var(--fr-color-paper-ink);
+  }
+}

@@ -100,6 +100,9 @@ const RESOLVE: {
   stroke: colour,
   borderColor: colour,
   borderWidth: (key) => (key === "ink" ? 2 : StyleSheet.hairlineWidth),
+  borderLeftWidth: () => StyleSheet.hairlineWidth,
+  borderRightWidth: () => StyleSheet.hairlineWidth,
+  borderBottomWidth: () => StyleSheet.hairlineWidth,
   borderRadius: corner,
   borderTopLeftRadius: corner,
   borderBottomLeftRadius: corner,
@@ -108,6 +111,7 @@ const RESOLVE: {
   opacity: (key) => opacity[key],
   overflow: asIs,
   textAlign: asIs,
+  textDecorationLine: asIs,
   color: colour,
 };
 

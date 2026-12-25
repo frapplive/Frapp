@@ -18,9 +18,14 @@ export const paper = {
   /** The band a wall calendar's month hangs from, with light words on it. */
   coral: "#a85a43",
   coralEnd: "#8f4936",
-  /** The months under the one showing. */
+  /** The sheets under the top one: a wall calendar's months, a pad's pages. */
   under: "#b8ae9f",
   underFar: "#8f8679",
+  yellowUnder: "#cfae62",
+  yellowUnderFar: "#a78a4a",
+  /** What a pad is printed with: its lines, and the margin down its side. */
+  ruled: "#c5cbb4",
+  margin: "#dba176",
   /** The ring drawn by hand round the day picked. */
   ring: "#c4553a",
   /** The back of each, where a corner is folded over. */
@@ -103,4 +108,6 @@ export const turn = {
   left: -1.2,
   right: 1,
   clip: 6,
+  /** The word on a tab to tear off, read down it. */
+  tab: 90,
 } as const;

@@ -66,6 +66,17 @@ const KEYS: {
     color.lineStrong,
   ],
   borderWidth: ["hair", "border-width: 1px", StyleSheet.hairlineWidth],
+  borderLeftWidth: ["hair", "border-left-width: 1px", StyleSheet.hairlineWidth],
+  borderRightWidth: [
+    "hair",
+    "border-right-width: 1px",
+    StyleSheet.hairlineWidth,
+  ],
+  borderBottomWidth: [
+    "hair",
+    "border-bottom-width: 1px",
+    StyleSheet.hairlineWidth,
+  ],
   borderRadius: [
     "group",
     "border-radius: var(--fr-radius-group)",
@@ -93,6 +104,11 @@ const KEYS: {
   ],
   opacity: ["over", "opacity: var(--fr-opacity-over)", opacity.over],
   textAlign: ["center", "text-align: center", "center"],
+  textDecorationLine: [
+    "line-through",
+    "text-decoration-line: line-through",
+    "line-through",
+  ],
   overflow: ["hidden", "overflow: hidden", "hidden"],
 };
 
