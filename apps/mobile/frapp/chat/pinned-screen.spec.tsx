@@ -119,6 +119,7 @@ import {
   MESSAGE_MENU_WORDS,
   moreLabel,
   SIDE_PANE_WORDS,
+  EMPTY_PLACES,
 } from "@repo/validation";
 import { resetJumpRequests, useJumpRequests } from "@/frapp/chat/jump-request";
 import { PinnedScreen } from "@/frapp/chat/pinned-screen";
@@ -327,7 +328,7 @@ describe("a conversation's pinned messages on the phone", () => {
 
   it("says nothing is pinned yet in one line", async () => {
     await draw();
-    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noPins);
+    expect(screenText(tree!)).toContain(EMPTY_PLACES.pinned.line);
   });
 
   it("says when the list didn't load", async () => {

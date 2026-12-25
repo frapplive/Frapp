@@ -28,13 +28,14 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
-import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { S } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
@@ -154,6 +155,8 @@ export function TagsView() {
   const tags = useRecruitmentTags({ tell });
   const { setRenaming, nameEditor, deleting, setDeleting, confirmDelete } =
     useTagEditing(tags);
+  // The empty list's button puts the line to type the first tag in its place.
+  const [adding, setAdding] = useState(false);
   if (tags.pipeline.isPending) return <Loading />;
   if (tags.pipeline.isError) {
     return (
@@ -166,13 +169,18 @@ export function TagsView() {
     );
   }
   const manage = tags.access.manage;
+  const none = tags.tags.length === 0 && !adding;
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       {manage ? null : <ReadOnlyLine why={WORDS.cantChange} />}
       <Footnote>{WORDS.tags.hint}</Footnote>
       <Group>
-        {tags.tags.length === 0 ? (
-          <EmptyLine>{WORDS.tags.none}</EmptyLine>
+        {none ? (
+          <EmptyPlace
+            place="tags"
+            onAdd={manage ? () => setAdding(true) : undefined}
+            unmet={isOffline ? OFFLINE_WORD : null}
+          />
         ) : null}
         {tags.tags.map((tag) => (
           <Row
@@ -194,8 +202,9 @@ export function TagsView() {
             }
           />
         ))}
-        {manage && !tags.full ? (
+        {manage && !tags.full && !none ? (
           <AddLine
+            autoFocus={adding}
             label={WORDS.tags.add}
             placeholder={WORDS.tags.add}
             maxLength={RUSH_TAG_LABEL_MAX}

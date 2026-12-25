@@ -168,9 +168,8 @@ export const ASK_THREADS_COPY = {
   row: "Frapp Intelligence, new thread",
   /** The threads under that row, spoken as a group. */
   rowsLabel: "Your latest threads",
-  /** Under the list, and under the empty state. */
+  /** Under the list. */
   kept: "Kept for 90 days. Nobody in your chapter can see these.",
-  empty: "No threads yet",
   rename: "Rename",
   delete: "Delete thread",
   /** The row's ··· button. */
@@ -193,7 +192,6 @@ export const ASK_THREADS_COPY = {
   save: "Save",
   /** The search field past {@link ASK_THREADS_SEARCH_FROM} threads. */
   search: "Search threads",
-  noMatch: "No threads match",
   loadFailed: "Your threads couldn't load.",
   openFailed: "This thread couldn't open.",
   gone: "This thread is no longer here.",

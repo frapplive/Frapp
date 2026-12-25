@@ -55,7 +55,6 @@ export const FORM_RESPONSES_VIEWS_LABEL = "Show responses as";
 export const FORM_RESPONSES_WORDS = {
   loading: "Loading responses",
   loadFailed: "Couldn't load the responses",
-  noneYet: "No one has answered yet.",
   noAnswer: "No answer",
   export: "Export",
   /** The phone's share sheet's title. */

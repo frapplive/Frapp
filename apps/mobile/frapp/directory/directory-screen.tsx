@@ -12,8 +12,6 @@ import {
   type DirectoryRow,
 } from "@repo/hooks";
 import {
-  directoryEmptyWords,
-  directoryLookedThrough,
   directoryModulesOn,
   directoryRowFacts,
   directoryRowMarks,
@@ -46,6 +44,7 @@ import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Chip } from "../ui/chip";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { Field, SearchField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -55,7 +54,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, SkeletonControl } from "../ui/states";
+import { ErrorCard, SkeletonControl } from "../ui/states";
 import { HoverWord } from "../ui/hover-word";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
@@ -327,7 +326,10 @@ export function DirectoryScreen({
         {list === "invited" ? (
           <>
             {listPicker ? <View style={styles.tools}>{listPicker}</View> : null}
-            <InvitedList dir={dir} />
+            <InvitedList
+              dir={dir}
+              onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+            />
           </>
         ) : (
           <ListBody
@@ -482,22 +484,13 @@ function ListBody({
     );
   } else if (dir.total === 0) {
     body = (
-      <EmptyLine
-        line={directoryEmptyWords(dir)}
-        action={
-          onInvite && (list === "actives" || list === "all") ? (
-            <Button
-              size="small"
-              variant="quiet"
-              label={WORDS.inviteSomeone}
-              onPress={onInvite}
-            />
-          ) : undefined
-        }
+      <EmptyPlace
+        place={list === "alumni" ? "alumni" : "directory"}
+        onAdd={list === "actives" || list === "all" ? onInvite : undefined}
       />
     );
   } else if (dir.shown === 0) {
-    body = <EmptyLine line={WORDS.noMatch} />;
+    body = <NothingFound query="" line={WORDS.noMatch} />;
   } else if (mode.on) {
     body = <MemberRows rows={dir.rows} onOpen={onOpen} mode={mode} />;
   } else if (dir.standing?.isError) {
@@ -717,8 +710,7 @@ function Value({ words }: { words: string }) {
 /**
  * A search that looks through actives and alumni at once (R15Directory's
  * "Search on the phone"), in two short lists with the match lit. Nothing
- * found says what it looked through, and offers Invite someone to someone
- * who can invite.
+ * found offers the way back, and Invite someone to someone who can invite.
  */
 function SearchResults({
   dir,
@@ -744,19 +736,16 @@ function SearchResults({
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
-      <View style={styles.nobody}>
-        <Text style={styles.nobodyTitle}>
-          {WORDS.nobodyNamed(search.query.trim())}
-        </Text>
-        <Text style={styles.count}>{directoryLookedThrough(dir)}</Text>
-        {onInvite ? (
-          <Button
-            variant="quiet"
-            label={WORDS.inviteSomeone}
-            onPress={onInvite}
-          />
-        ) : null}
-      </View>
+      <NothingFound
+        query={search.query}
+        line={WORDS.nobodyNamed(search.query.trim())}
+        onClear={() => search.setQuery("")}
+        also={
+          onInvite ? (
+            <Button label={WORDS.inviteSomeone} onPress={onInvite} />
+          ) : undefined
+        }
+      />
     );
   }
   return (
@@ -967,13 +956,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingTop: space[3],
   },
-  nobody: {
-    alignItems: "center",
-    gap: space[1.5],
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[6],
-  },
-  nobodyTitle: { ...text("label", "semibold"), color: color.text },
   ranked: { flexDirection: "row", alignItems: "center", gap: space[3] },
   rank: {
     ...text("meta"),

@@ -39,8 +39,6 @@ export type ChatReportTab = {
   label: string;
   /** "Dismissed by …" on a resolved row. Unused on `open`. */
   resolvedVerb: string;
-  /** The tab at zero, as one line (empty-states plan rule 7). */
-  empty: string;
 };
 
 /** Open first: it is the queue, and the other three are its history. */
@@ -49,25 +47,21 @@ export const CHAT_REPORT_TABS: readonly ChatReportTab[] = [
     status: "open",
     label: "Open",
     resolvedVerb: "",
-    empty: "No open reports.",
   },
   {
     status: "reviewed",
     label: "Reviewed",
     resolvedVerb: "Reviewed",
-    empty: "No reviewed reports.",
   },
   {
     status: "actioned",
     label: "Actioned",
     resolvedVerb: "Actioned",
-    empty: "No actioned reports.",
   },
   {
     status: "dismissed",
     label: "Dismissed",
     resolvedVerb: "Dismissed",
-    empty: "No dismissed reports.",
   },
 ];
 

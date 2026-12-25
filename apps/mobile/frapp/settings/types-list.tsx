@@ -7,12 +7,13 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
 import { ReadOnlyLine } from "./chapter-profile-field";
@@ -51,7 +52,6 @@ export type TypesListSettings<T extends ListedType> = {
 /** What a kind says of its own; the rest is {@link SHARED}. */
 export type TypesListWords = {
   title: string;
-  none: string;
   failed: string;
   full: string;
   delete: string;
@@ -113,6 +113,7 @@ export function TypesListScreen<T extends ListedType>({
   const { query, types, canManage, full } = settings;
   const { isOffline } = useConnection();
   const [editing, setEditing] = useState<T | "new" | null>(null);
+  const unmet = full ? words.full : isOffline ? OFFLINE_WORD : null;
   const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
   let body;
@@ -131,18 +132,26 @@ export function TypesListScreen<T extends ListedType>({
       <View style={styles.stack}>
         {line ? <GroupNote>{line}</GroupNote> : null}
         {canManage ? (
-          <Button
-            variant="quiet"
-            label={SHARED.newType}
-            unmet={full ? words.full : isOffline ? OFFLINE_WORD : null}
-            onPress={() => setEditing("new")}
-          />
+          types.length === 0 ? null : (
+            <Button
+              variant="quiet"
+              label={SHARED.newType}
+              unmet={unmet}
+              onPress={() => setEditing("new")}
+            />
+          )
         ) : (
           // A role that can't change them reads them as facts.
           <ReadOnlyLine why={SHARED.cantChange} />
         )}
         {types.length === 0 ? (
-          <EmptyLine line={words.none} />
+          <Group>
+            <EmptyPlace
+              place="types"
+              onAdd={canManage ? () => setEditing("new") : undefined}
+              unmet={unmet}
+            />
+          </Group>
         ) : (
           <Group>
             {types.map((type) => (

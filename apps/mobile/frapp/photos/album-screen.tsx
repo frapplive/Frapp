@@ -27,6 +27,7 @@ import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoPages, type PhotoPage } from "../ui/photo-pages";
@@ -334,18 +335,17 @@ function AlbumPage({
         />
       }
       bar={
-        <ActionBar
-          summary={
-            photos.length > 0
-              ? { title: photoCountLabel(photos.length) }
-              : undefined
-          }
-          main={{
-            label: PHOTOS_COPY.addPhotos,
-            symbol: "plus",
-            onPress: () => setAdding(true),
-          }}
-        />
+        // An empty album's own button is the way in.
+        photos.length === 0 ? undefined : (
+          <ActionBar
+            summary={{ title: photoCountLabel(photos.length) }}
+            main={{
+              label: PHOTOS_COPY.addPhotos,
+              symbol: "plus",
+              onPress: () => setAdding(true),
+            }}
+          />
+        )
       }
     >
       {pickingCover ? (
@@ -358,8 +358,7 @@ function AlbumPage({
         </View>
       ) : null}
       {photos.length === 0 ? (
-        // One line where the photos go; the bar's Add photos is the way in.
-        <EmptyLine line={PHOTOS_COPY.emptyAlbum} />
+        <EmptyPlace place="album" onAdd={() => setAdding(true)} />
       ) : (
         <View style={styles.grid}>
           {gridRows(photos, PHOTO_COLUMNS).map((row, line) => (

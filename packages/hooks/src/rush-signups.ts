@@ -103,7 +103,6 @@ export const RUSH_SIGNUPS_WORDS = {
   giveToRecruiters: "Give to recruiters",
   showAll: (count: number) => `Show all ${count}`,
   showFewer: "Show fewer",
-  noneToday: "Nobody has signed up today.",
   copyLink: "Copy link",
   copyFailed: "Couldn't copy the link",
   /** The phone's Share: the system's share sheet, with the link. */

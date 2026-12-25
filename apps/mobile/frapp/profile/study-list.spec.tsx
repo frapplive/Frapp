@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_PLACES } from "@repo/validation";
 
 /**
  * Your Hours page on Study (#8758): what you owe or have done, the solo
@@ -330,14 +331,14 @@ describe("your Hours page on Study", () => {
   it("says nothing yet, still loading, and a read that failed", async () => {
     state.mine = { ...MINE, sessions: [] };
     await draw();
-    expect(said()).toContain("No study hours yet this semester.");
+    expect(said()).toContain(EMPTY_PLACES.study.line);
     // The timer is there for a first session.
     expect(find("Start").length).toBeGreaterThan(0);
     act(() => tree!.unmount());
 
     state.mine = undefined;
     await draw();
-    expect(said()).not.toContain("No study hours yet this semester.");
+    expect(said()).not.toContain(EMPTY_PLACES.study.line);
     expect(spoken("Loading study hours").length).toBeGreaterThan(0);
     expect(find("Start")).toHaveLength(0);
     act(() => tree!.unmount());

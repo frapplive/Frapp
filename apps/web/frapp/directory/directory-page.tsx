@@ -17,8 +17,6 @@ import {
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import {
   directoryColumns,
-  directoryEmptyWords,
-  directoryLookedThrough,
   directoryModulesOn,
   directorySearchWords,
   directoryViews,
@@ -48,6 +46,7 @@ import {
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
+import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { SearchField } from "../ui/field";
 import { CopyButton } from "../ui/copy-button";
 import { IconButton } from "../ui/icon-button";
@@ -58,7 +57,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard } from "../ui/states";
+import { ErrorCard } from "../ui/states";
 import { S } from "../ui/symbol";
 import { CopyEmailsButton } from "../ui/copy-emails-button";
 import { DirectoryBars } from "./directory-bars";
@@ -378,7 +377,10 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         )}
         <PaneBody keep={`directory:${list}`}>
           {list === "invited" ? (
-            <InvitedList dir={dir} />
+            <InvitedList
+              dir={dir}
+              onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+            />
           ) : (
             <div
               ref={setListEl}
@@ -564,20 +566,13 @@ function ListBody({
     );
   } else if (dir.total === 0) {
     body = (
-      <EmptyLine
-        action={
-          onInvite && (list === "actives" || list === "all") ? (
-            <Button size="small" onClick={onInvite}>
-              {WORDS.inviteSomeone}
-            </Button>
-          ) : undefined
-        }
-      >
-        {directoryEmptyWords(dir)}
-      </EmptyLine>
+      <EmptyPlace
+        place={list === "alumni" ? "alumni" : "directory"}
+        onAdd={list === "actives" || list === "all" ? onInvite : undefined}
+      />
     );
   } else if (dir.shown === 0) {
-    body = <EmptyLine>{WORDS.noMatch}</EmptyLine>;
+    body = <NothingFound query="" line={WORDS.noMatch} />;
   } else if (mode.on) {
     body = (
       <MemberRows rows={dir.rows} openId={null} onOpen={onOpen} mode={mode} />
@@ -636,8 +631,8 @@ function ListBody({
 
 /**
  * A search that looks through actives and alumni at once (R15Directory), in
- * two short lists with the match lit. Nothing found says what it looked
- * through, and offers Invite someone to someone who can invite.
+ * two short lists with the match lit. Nothing found offers Invite
+ * someone to someone who can invite.
  */
 function SearchResults({
   dir,
@@ -664,20 +659,16 @@ function SearchResults({
   }
   if (search.actives.length + search.alumni.length === 0) {
     return (
-      <EmptyLine
-        action={
+      <NothingFound
+        query={search.query}
+        line={WORDS.nobodyNamed(search.query.trim())}
+        onClear={() => search.setQuery("")}
+        also={
           onInvite ? (
-            <Button size="small" onClick={onInvite}>
-              {WORDS.inviteSomeone}
-            </Button>
+            <Button onClick={onInvite}>{WORDS.inviteSomeone}</Button>
           ) : undefined
         }
-      >
-        <span className="fr:block fr:font-semibold fr:text-text">
-          {WORDS.nobodyNamed(search.query.trim())}
-        </span>
-        <span className="fr:block">{directoryLookedThrough(dir)}</span>
-      </EmptyLine>
+      />
     );
   }
   return (

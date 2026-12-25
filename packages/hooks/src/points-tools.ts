@@ -88,7 +88,6 @@ export const POINTS_LEDGER_WORDS = {
   everything: "Every transaction",
   flaggedOnly: "Flagged only",
   flagged: "Flagged",
-  none: (words: PointWords) => `No ${words.points} have been recorded yet.`,
   noneMatch: "No transactions match these filters.",
   noneFlagged: "Nothing flagged.",
   noneOlder: "No older transactions.",
@@ -265,19 +264,19 @@ export const LEDGER_SHOW_OPTIONS: readonly FilterOption<LedgerShow>[] = [
 /**
  * What an empty page says: past the last full page, nothing older; with
  * Flagged only, nothing flagged; with a filter on, that nothing matches;
- * else that nothing has been recorded.
+ * else no line, because nothing has been recorded at all and the page shows
+ * its empty place.
  */
 export function ledgerEmptyLine(
   filters: LedgerFilters,
   pagedBack: boolean,
-  words: PointWords,
-): { line: string; clears: boolean } {
+): { line: string | null; clears: boolean } {
   if (pagedBack) return { line: POINTS_LEDGER_WORDS.noneOlder, clears: false };
   if (filters.show === "FLAGGED") {
     return { line: POINTS_LEDGER_WORDS.noneFlagged, clears: false };
   }
   if (filters.category === "ALL" && filters.member === "ALL") {
-    return { line: POINTS_LEDGER_WORDS.none(words), clears: false };
+    return { line: null, clears: false };
   }
   return { line: POINTS_LEDGER_WORDS.noneMatch, clears: true };
 }
@@ -344,7 +343,7 @@ export function usePointsLedger(options?: { member?: string | null }) {
           words,
         )
       : null,
-    empty: ledgerEmptyLine(filters, paging.history.length > 0, words),
+    empty: ledgerEmptyLine(filters, paging.history.length > 0),
     canGoNewer: paging.history.length > 0,
     canGoOlder: olderCursor !== undefined,
     newer: () =>
@@ -565,7 +564,6 @@ export const SERVICE_HISTORY_WORDS = {
   anyMember: "Any member",
   outcome: "Outcome",
   anyOutcome: "Approved and not approved",
-  none: "Nothing reviewed yet.",
   noneMatch: "No entries match these filters.",
   clearFilters: "Clear filters",
   viewProof: "View proof",
@@ -754,7 +752,6 @@ export const SERVICE_REVIEW_WORDS = {
   count: (count: number) =>
     count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
   failed: "Couldn't load the hours waiting for review.",
-  none: "Nothing is waiting for review.",
   approve: "Approve",
   reject: "Reject",
   /** A pending entry's card in a conversation, for an approver. */

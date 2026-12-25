@@ -20,6 +20,7 @@ import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
 import { NewButton } from "../ui/button";
+import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -67,9 +68,15 @@ export function CouncilEventsScreen() {
       </Skeleton>
     );
   } else if (months.length === 0) {
-    body = (
-      <EmptyLine line={view === "past" ? WORDS.nonePast : WORDS.noneUpcoming} />
-    );
+    body =
+      view === "past" ? (
+        <EmptyPlace place="archive" />
+      ) : (
+        <EmptyPlace
+          place="councilEvents"
+          onAdd={manage ? () => nav(SHELL_PATHS.councilEventNew) : undefined}
+        />
+      );
   } else {
     body = months.map((month) => (
       <View key={month.key}>

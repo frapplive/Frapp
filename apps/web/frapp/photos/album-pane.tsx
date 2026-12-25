@@ -22,6 +22,7 @@ import { downloadPhotos } from "../chat/message-menu";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { EmptyPlace } from "../ui/empty-place";
 import { FOCUS_CLASS } from "../ui/focus";
 import { canCopyImages, copyImage } from "../ui/copy-image";
 import type { MenuEntry } from "../ui/menu";
@@ -239,8 +240,7 @@ export function AlbumPane({
           ) : null}
         </div>
         {total === 0 ? (
-          // One line for an empty album, not "0 photos" over it as well.
-          <EmptyLine>{PHOTOS_COPY.emptyAlbum}</EmptyLine>
+          <EmptyPlace place="album" onAdd={onAdd} />
         ) : (
           <ul role="list" className={PHOTO_GRID_CLASS}>
             {album.photos.map((photo, index) => {

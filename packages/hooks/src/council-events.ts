@@ -43,8 +43,6 @@ export const COUNCIL_EVENT_WORDS = {
   past: "Past",
   loading: "Loading the calendar",
   cantLoad: "The calendar didn't load",
-  noneUpcoming: "Nothing is coming up",
-  nonePast: "Nothing has happened yet",
   noAccess: "Your council's officers can open the calendar for you",
   councilOnly: "Council only",
   // The form
