@@ -1,6 +1,7 @@
+import { viewWord } from "@/test/view-word";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_PLACES } from "@repo/validation";
+import { CONTROL_WORDS, EMPTY_PLACES } from "@repo/validation";
 import { rangeFilterRow } from "@repo/hooks/filter-rows";
 import {
   directoryFixture,
@@ -132,7 +133,9 @@ vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+import { BackHandler } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import { directoryRowFacts } from "@repo/hooks/directory-views";
@@ -206,6 +209,11 @@ const listRows = () => [
 ];
 const openLists = () => press(new RegExp(`^${WORDS.lists}, `));
 /** Opens the lists' dropdown and picks the list whose row starts so. */
+/** The filters are the last row of the lists' own list (#9141). */
+const openFilter = async () => {
+  await openLists();
+  await press(/^Filter/);
+};
 const chooseList = async (name: string) => {
   await openLists();
   const row = tree!.root.findAll(
@@ -241,8 +249,25 @@ const press = async (label: string | RegExp) => {
   );
 };
 
+/** Android's back button: the handler added last is asked first. */
+const held: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+const phoneBack = () => {
+  let taken = false;
+  act(() => {
+    taken = [...held]
+      .reverse()
+      .some((handler) => handler({} as never) === true);
+  });
+  return taken;
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
+  held.length = 0;
+  vi.mocked(BackHandler.addEventListener).mockImplementation((_, handler) => {
+    held.push(handler);
+    return { remove: () => held.splice(held.indexOf(handler), 1) } as never;
+  });
   state.dir = directory();
   state.classes = [];
   state.myLink = null;
@@ -324,14 +349,14 @@ describe("the Directory on the phone", () => {
     });
     await draw();
     expect(text()).toContain("Class of 2018 and later");
-    await press(/^Filter/);
+    await openFilter();
     await press("Class year, To, Any year");
     expect(text()).toContain("Class year, to");
     await press("2022");
     expect(picked).toHaveBeenCalledWith({ to: "2022" });
   });
 
-  it("opens on Members, offers Alumni in the lists' dropdown, and Invited only to someone who can invite (#8315)", async () => {
+  it("opens on Members, offers Alumni under the page's name, and Invited only to someone who can invite (#8315)", async () => {
     await draw();
     expect(text()).toContain(WORDS.members);
     await openLists();
@@ -366,7 +391,7 @@ describe("the Directory on the phone", () => {
     await chooseList(WORDS.alumni);
     expect(state.asked).toMatchObject({ list: "alumni", sort: null });
     // Sort is the Filter sheet's first row (#8315).
-    await press(/^Filter/);
+    await openFilter();
     await press(new RegExp(`^${WORDS.sortBy}`));
     await act(async () =>
       tree!.root
@@ -420,9 +445,9 @@ describe("the Directory on the phone", () => {
 
   it("keeps the sort in the Filter sheet, with the filters and how many are shown (#8315)", async () => {
     await draw();
-    // No sort pill beside the lists' dropdown and Filter.
+    // Nothing on the page says the plain order.
     expect(text()).not.toContain("Sorted by name");
-    await press(/^Filter/);
+    await openFilter();
     expect(text()).toContain(WORDS.sortBy);
     expect(text()).toContain("Status");
     expect(text()).toContain(WORDS.shownOf(3, 3));
@@ -448,7 +473,7 @@ describe("the Directory on the phone", () => {
     await draw();
     expect(text()).toContain("Sorted by graduation year");
     // Picked in the Filter sheet, then taken off by the chip's X.
-    await press(/^Filter/);
+    await openFilter();
     await press(new RegExp(`^${WORDS.sortBy}`));
     await press(/^Most points/);
     expect(state.asked?.sort).toBe("points:desc");
@@ -645,6 +670,26 @@ describe("giving a role to several on the phone", () => {
     );
   });
 
+  it("starts from everyone, not from what a search had found", async () => {
+    const setQuery = vi.fn();
+    const dir = state.dir as ReturnType<typeof directory>;
+    state.dir = { ...dir, search: { ...dir.search, setQuery } };
+    await draw();
+    await press(WORDS.giveRoleToSeveral);
+    expect(setQuery.mock.calls).toEqual([[""]]);
+  });
+
+  it("can still be narrowed by a filter, on the list it began on", async () => {
+    await draw();
+    await press(WORDS.giveRoleToSeveral);
+    const word = viewWord(() => tree!);
+    expect(word.shown()).toEqual([CONTROL_WORDS.filter]);
+    await press(WORDS.choose("Aaron Blake"));
+    await word.openFilter();
+    expect(text()).toContain(WORDS.sortBy);
+    expect(text()).toContain(WORDS.chosen(1));
+  });
+
   it("shows a refusal's reason, and already held", async () => {
     await draw();
     await press(WORDS.giveRoleToSeveral);
@@ -670,16 +715,42 @@ describe("giving a role to several on the phone", () => {
     expect(text()).not.toContain(WORDS.retryFailed);
   });
 
-  it("leaves by the way back, which clears the choice", async () => {
+  it("leaves by Cancel, which clears the choice", async () => {
     await draw();
     await press(WORDS.giveRoleToSeveral);
     await press(WORDS.choose("Aaron Blake"));
-    await press(/^Back/);
+    await press(CONTROL_WORDS.cancel);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(text()).toContain(WORDS.title);
     // Back in, nobody is chosen.
     await press(WORDS.giveRoleToSeveral);
     expect(text()).toContain(WORDS.chosen(0));
+  });
+
+  it("leaves the choosing, not the Directory, by the phone's own back", async () => {
+    const setOptions = vi.fn();
+    const navigation = {
+      setOptions,
+      isFocused: () => true,
+      addListener: () => () => {},
+      getState: () => undefined,
+    };
+    await draw(
+      <NavigationContext value={navigation as never}>
+        <DirectoryScreen />
+      </NavigationContext>,
+    );
+    // Nothing to leave yet: the press and the swipe pop the page.
+    expect(phoneBack()).toBe(false);
+    expect(setOptions).not.toHaveBeenCalled();
+    await press(WORDS.giveRoleToSeveral);
+    await press(WORDS.choose("Aaron Blake"));
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+    expect(phoneBack()).toBe(true);
+    expect(text()).toContain(WORDS.title);
+    expect(text()).not.toContain(WORDS.chosen(1));
+    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
+    expect(phoneBack()).toBe(false);
   });
 });
 
@@ -766,6 +837,14 @@ describe("the Directory's fraternal order on the phone", () => {
     await press("Done");
     expect(grips()).toHaveLength(0);
     expect(text()).toContain("Edit order");
+  });
+
+  it("closes Edit order by the phone's own back", async () => {
+    state.dir = ordered();
+    await draw();
+    await press("Edit order");
+    expect(phoneBack()).toBe(true);
+    expect(grips()).toHaveLength(0);
   });
 
   it("saves a drop into another class at once, and offers Undo", async () => {

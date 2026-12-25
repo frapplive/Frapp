@@ -7,6 +7,7 @@ import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
+  CHAPTER_TAB_WORDS,
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   CHECK_IN_LINK_TOKEN_PARAM,
@@ -28,15 +29,28 @@ import type { SymbolName } from "../ui/symbol";
  * `PLACE_PATHS` and `SHELL_PAGES` are for web: a tab, a row, a notification
  * and the gate all read a path from here, so none of them types one.
  */
-export const TAB_KEYS = ["chat", "calendar", "messages", "profile"] as const;
+export const TAB_KEYS = [
+  "chapter",
+  "chat",
+  "calendar",
+  "notifications",
+  "profile",
+] as const;
 
 export type TabKey = (typeof TAB_KEYS)[number];
 
-/** Each tab's route, its name and its symbol, in the boards' order (R10Phones). */
+/** Each tab's route, its name and its symbol, in the bar's order (#9142). */
 export const TABS: Record<
   TabKey,
   { path: string; label: string; symbol: SymbolName; place: ShellPlace | null }
 > = {
+  // A council's is named Council (`tabLabel`).
+  chapter: {
+    path: "/chapter",
+    label: SHELL_WORDS.chapter,
+    symbol: "home",
+    place: null,
+  },
   chat: {
     path: "/chat",
     label: SHELL_WORDS.chat,
@@ -49,11 +63,11 @@ export const TABS: Record<
     symbol: "calendar",
     place: "calendar",
   },
-  messages: {
-    path: "/messages",
-    label: SHELL_PLACE_NAMES.messages,
-    symbol: "messages",
-    place: "messages",
+  notifications: {
+    path: "/notifications",
+    label: SHELL_WORDS.notifications,
+    symbol: "notifications",
+    place: null,
   },
   profile: {
     path: "/profile",
@@ -63,12 +77,17 @@ export const TABS: Record<
   },
 };
 
-/** Where the new Frapp opens: Chat, as the boards draw ("What opens first"). */
-export const HOME_PATH = TABS.chat.path;
+/** A tab's name: a council's own is Council, not Chapter. */
+export const tabLabel = (tab: TabKey, council: boolean) =>
+  tab === "chapter" && council ? CHAPTER_TAB_WORDS.council : TABS[tab].label;
 
-/** Where each of the shell's places opens. Calendar and Messages are tabs. */
+/** The tab the new Frapp opens on, and goes back to: Chat. */
+export const HOME_TAB = "chat" satisfies TabKey;
+export const HOME_PATH = TABS[HOME_TAB].path;
+
+/** Where each of the shell's places opens. Calendar is a tab. */
 export const PLACE_PATHS: Record<ShellPlace, string> = {
-  messages: TABS.messages.path,
+  messages: "/messages",
   calendar: TABS.calendar.path,
   resources: "/resources",
   directory: "/directory",
@@ -77,7 +96,7 @@ export const PLACE_PATHS: Record<ShellPlace, string> = {
   chapterSettings: "/chapter-settings",
 };
 
-/** Each place's symbol on the chapter's page. */
+/** Each place's symbol, in the bar's Go to. */
 export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   messages: "messages",
   calendar: "calendar",
@@ -90,8 +109,8 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
 
 /** The shell's own pushed screens. */
 export const SHELL_PATHS = {
-  chapter: "/chapter",
-  search: "/search",
+  /** Everything that needs the member, over the Chapter tab (#9142). */
+  needsYou: "/needs-you",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
   channel: "/channel",
   /** A thread, pushed over its channel (#6979): `threadPath` names which. */
@@ -140,9 +159,8 @@ export const SHELL_PATHS = {
   posting: "/posting",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/channel-create",
-  /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
+  /** A new message, pushed from the bar (#6989). */
   newMessage: "/new-message",
-  notifications: "/notifications",
   ask: "/ask",
   /** Every thread, pushed over a thread by its header's button (#7369). */
   askThreads: "/ask-threads",
@@ -189,7 +207,7 @@ export const SHELL_PATHS = {
   councilEventNew: "/council-event-new",
   /** The council's own sign-up form (#8802), as web's `?form=1`. */
   councilForm: "/council-form",
-  /** The officer setup checklist (#6563), pushed from its row atop Chat. */
+  /** The officer setup checklist (#6563), opened from its note on the Chapter tab. */
   setup: "/setup",
   whatsNew: "/whats-new",
   /** Suggestions for Frapp (#8869), pushed from your own menu. */
@@ -843,35 +861,37 @@ export const COUNCIL_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.councilEventNew,
 ];
 
-/** Each quick action's symbol on the plus sheet. */
-export const NEW_ACTION_SYMBOLS: Record<NewActionKey, SymbolName> = {
+/** Each new action's symbol in the bar's Start. */
+export const NEW_ACTION_SYMBOLS: Record<PhoneNewActionKey, SymbolName> = {
   newMinutes: "minutes",
-  search: "search",
   newEvent: "event",
   newTask: "task",
   invite: "invite",
   message: "message",
-  hostCheckIn: "checkIn",
   logHours: "hours",
   study: "study",
   upload: "upload",
 };
 
+type NotOnPhone = "hostCheckIn" | "search";
+
 /**
- * The New list's actions the new Frapp offers: all but Host check-in. There
- * are no codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
- * officer's Take attendance on the event's screen.
+ * The New list's actions the phone's bar starts: all but Host check-in and
+ * Search. There are no codes in the new Frapp (Paul, 2026-12-06, #7005):
+ * attendance is the officer's Take attendance on the event's screen. Search
+ * is the bar itself (#9140).
  */
-export function plusSheetActions<T extends string>(
+export function phoneNewActions<T extends string>(
   available: readonly T[],
-): Exclude<T, "hostCheckIn">[] {
+): Exclude<T, NotOnPhone>[] {
   return available.filter(
-    (key): key is Exclude<T, "hostCheckIn"> => key !== "hostCheckIn",
+    (key): key is Exclude<T, NotOnPhone> =>
+      key !== "hostCheckIn" && key !== "search",
   );
 }
 
-/** What the new Frapp's New offers: every action but Host check-in. */
-export type PlusSheetActionKey = Exclude<NewActionKey, "hostCheckIn">;
+/** What the phone's bar starts (`phoneNewActions`). */
+export type PhoneNewActionKey = Exclude<NewActionKey, NotOnPhone>;
 
 /**
  * Points and hours' Waiting for review (#7897 row 12), where an approver's
@@ -922,7 +942,7 @@ export function settingsPageRoute(
   if (options.setting)
     route = `${route}&setting=${encodeURIComponent(options.setting)}`;
   // A chair's one area, opened in the list's place: its back goes to the
-  // chapter's page, not to a list of one.
+  // Chapter tab, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
 }
 

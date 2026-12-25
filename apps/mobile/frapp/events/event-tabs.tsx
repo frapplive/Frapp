@@ -13,8 +13,9 @@ import {
 } from "@repo/hooks/event-page-tabs";
 import { MINUTES_TABS, type MinutesPart } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { Tabs, type SegmentOption } from "../ui/segments";
+import { type SegmentOption } from "../ui/segments";
 import { AgendaTabPanel } from "./event-agenda";
+import { ViewSections } from "../ui/view-word";
 import { minutesTabPanels } from "./minutes-tabs";
 
 /**
@@ -138,12 +139,12 @@ export function EventTabs({
   }, [shown, onShown]);
   if (entries.length === 1) return <>{entries[0]?.content}</>;
   return (
-    <Tabs<EventPageTab>
+    <ViewSections<EventPageTab>
       track="event-tabs: event name"
       label={eventName}
       value={shown}
       onChange={onTab}
-      tabs={entries}
+      sections={entries}
     />
   );
 }

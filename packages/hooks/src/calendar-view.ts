@@ -11,6 +11,7 @@ import {
   formatDay,
   formatDayHeading,
   formatEventRowTime,
+  formatEventStart,
   formatPoints,
   formatTimeOfDay,
   formatWeekdayDay,
@@ -21,7 +22,6 @@ import {
 } from "@repo/formatting";
 import {
   DEFAULT_POINT_WORDS,
-  EVENT_ALL_DAY_LABEL,
   attendanceFieldsOf,
   eventIsDated,
   CHANNELS_HOME_WORDS,
@@ -518,15 +518,6 @@ function eventMeta(
     .join(" · ");
 }
 
-/** The time column: a timed event's start, else "All day" or "Time TBD". */
-function eventTime(event: CalendarEvent, now: Date): string {
-  if (!eventIsDated(event)) {
-    const start = parseInstant(event.start_time);
-    if (start) return formatTimeOfDay(start);
-  }
-  return formatEventRowTime(event, now)?.split(" · ")[0] ?? EVENT_ALL_DAY_LABEL;
-}
-
 function taskMeta(task: CalendarTask, now: Date): string {
   const today = localIsoDate(now);
   const due =
@@ -683,7 +674,7 @@ function eventRow(
     kind: "event",
     key: `event:${event.id}:${day}`,
     event,
-    time: eventTime(event, input.now),
+    time: formatEventStart(event),
     meta: said ?? eventMeta(event, now, words),
     place: said ?? place,
     picture: eventPicture({

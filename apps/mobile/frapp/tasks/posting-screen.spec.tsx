@@ -123,7 +123,7 @@ import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import type { OpenTask } from "@repo/hooks";
 import { PostingScreen } from "@/frapp/tasks/posting-screen";
 import { FrappUi } from "@/frapp/ui/provider";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, moreLabel } from "@repo/validation";
 import { screenText } from "@/test/screen-text";
 
 const posting = {
@@ -192,7 +192,10 @@ describe("a posting's screen on the phone", () => {
         typeof node.props.onPress === "function",
     )[0];
     if (!target) throw new Error(`Nothing to press named "${label}"`);
-    await act(async () => target.props.onPress());
+    // A "..." opens its menu where it was pressed.
+    await act(async () =>
+      target.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
   };
   const pressRow = async (start: string) => {
     const node = tree!.root
@@ -217,6 +220,15 @@ describe("a posting's screen on the phone", () => {
         node.props.accessibilityLabel === label &&
         typeof node.props.onPress === "function",
     ).length > 0;
+
+  const menuRows = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem",
+      )
+      .map((node) => node.props.accessibilityLabel as string);
 
   it("says a posting claimed or taken down is gone, with a way back", async () => {
     state.page = { status: "gone" };
@@ -262,6 +274,29 @@ describe("a posting's screen on the phone", () => {
     expect(state.pushed).toEqual(["/task-edit?posting=open-1"]);
   });
 
+  it("puts Edit first in the menu when Claim has the bar, and never in both (#9140)", async () => {
+    state.page = ready({ canManage: true });
+    await draw();
+    expect(pressable(POSTING_PAGE_WORDS.claim)).toBe(true);
+    expect(pressable(POSTING_PAGE_WORDS.edit)).toBe(false);
+    await press(moreLabel("Stock the pantry"));
+    expect(menuRows()).toEqual([
+      POSTING_PAGE_WORDS.edit,
+      POSTING_PAGE_WORDS.takeDown,
+    ]);
+    await press(POSTING_PAGE_WORDS.edit);
+    expect(state.pushed).toEqual(["/task-edit?posting=open-1"]);
+  });
+
+  it("gives Edit the bar when there is no Claim, and keeps it out of the menu (#9140)", async () => {
+    state.page = ready({ canManage: true, canClaim: false });
+    await draw();
+    expect(pressable(POSTING_PAGE_WORDS.claim)).toBe(false);
+    expect(pressable(POSTING_PAGE_WORDS.edit)).toBe(true);
+    await press(moreLabel("Stock the pantry"));
+    expect(menuRows()).toEqual([POSTING_PAGE_WORDS.takeDown]);
+  });
+
   it("opens the member's task once a hand-off lands", async () => {
     state.page = ready({ canManage: true });
     await draw();
@@ -280,7 +315,7 @@ describe("a posting's screen on the phone", () => {
     const header = tree!.root.find(
       (node) => Array.isArray(node.props.more) && node.props.more.length > 0,
     );
-    const [takeDown] = header.props.more;
+    const takeDown = header.props.more.at(-1);
     expect(takeDown.label).toBe(POSTING_PAGE_WORDS.takeDown);
     expect(takeDown.danger).toBe(true);
     await act(async () => takeDown.onSelect());

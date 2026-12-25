@@ -47,7 +47,6 @@ export interface HomePlaces {
 
 /** What a first visit draws together: the sections, and the channels under them. */
 type LandingPart = HomePart | "channels";
-const LANDING_PARTS: readonly LandingPart[] = [...HOME_PARTS, "channels"];
 
 /**
  * The longest a first visit's channels wait for the sections over them. The
@@ -85,25 +84,32 @@ function placesOver(
 /**
  * The places, for `HomePlacesProvider`. `keep` is the app's own storage.
  * `mounted` is false while the sections aren't on screen yet, so their reads
- * aren't out and the wait for them hasn't begun.
+ * aren't out and the wait for them hasn't begun. `parts` are the sections it
+ * draws: the phone's Chat has Up next alone.
  */
 export function useKeptHomePlaces(
   keep: (heights: HomeHeights) => void,
-  { mounted = true }: { mounted?: boolean } = {},
+  {
+    mounted = true,
+    parts = HOME_PARTS,
+  }: { mounted?: boolean; parts?: readonly HomePart[] } = {},
 ): HomePlaces {
   const kept = useKeptShell()?.home;
   const places = useMemo(() => placesOver(kept ?? {}, keep), [kept, keep]);
-  const [out, setOut] = useState<readonly LandingPart[]>(LANDING_PARTS);
+  const [out, setOut] = useState<readonly LandingPart[]>(() => [
+    ...parts,
+    "channels",
+  ]);
   const landed = useCallback((part: LandingPart) => {
-    setOut((parts) =>
-      parts.includes(part) ? parts.filter((other) => other !== part) : parts,
+    setOut((all) =>
+      all.includes(part) ? all.filter((other) => other !== part) : all,
     );
   }, []);
   const waiting = out.length > 0 && Object.keys(places.held).length === 0;
   useEffect(() => {
     if (!waiting || !mounted) return;
     const wait = setTimeout(
-      () => setOut((parts) => parts.filter((part) => part === "channels")),
+      () => setOut((all) => all.filter((part) => part === "channels")),
       FIRST_VISIT_WAIT_MS,
     );
     return () => clearTimeout(wait);

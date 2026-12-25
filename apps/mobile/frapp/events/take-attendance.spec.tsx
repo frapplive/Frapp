@@ -58,6 +58,7 @@ import { TAKE_ATTENDANCE_WORDS } from "@repo/hooks/take-attendance-page";
 import { AttendanceMarking } from "@/frapp/events/take-attendance";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
+import { viewWord } from "@/test/view-word";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
@@ -179,16 +180,12 @@ describe("Take attendance on the phone", () => {
     const text = screenText(tree!);
     expect(text).not.toContain("Marcus Hale");
     expect(text).toContain("Owen Park");
-    const everyoneOption = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "radio" &&
-        String(node.props.accessibilityLabel ?? "").startsWith(
-          TAKE_ATTENDANCE_WORDS.everyone,
-        ) &&
-        typeof node.props.onPress === "function",
-    );
-    await act(async () => everyoneOption.props.onPress());
+    const filter = viewWord(() => tree!);
+    await filter.pick(TAKE_ATTENDANCE_WORDS.everyone);
     expect(state.setFilter).toHaveBeenCalledWith("everyone");
+    // Picked again, the one shown lets the rows marked since leave it.
+    await filter.pick(TAKE_ATTENDANCE_WORDS.notMarked);
+    expect(state.setFilter).toHaveBeenLastCalledWith("not_marked");
   });
 
   it("marks with a tap, and passes on a tap on the held one to clear it", async () => {
@@ -322,7 +319,7 @@ describe("Take attendance on the phone", () => {
       expect(text).not.toContain("not marked");
       expect(text).not.toContain("Late");
       expect(controls.find(/^Mark all/)).toHaveLength(0);
-      await controls.press(/^Here/);
+      await viewWord(() => tree!).pick("Here");
       expect(state.setFilter).toHaveBeenCalledWith("here");
     });
 

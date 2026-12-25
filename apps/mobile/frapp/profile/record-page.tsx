@@ -20,15 +20,10 @@ export function RecordPage({
 }) {
   return (
     <Screen
+      bar={{ backTo: WORDS.title, onBack: onBack }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={WORDS.title}
-          onLead={onBack}
-          title={title}
-        />
-      }
+      header={<Header title={title} />}
     >
       {children}
     </Screen>

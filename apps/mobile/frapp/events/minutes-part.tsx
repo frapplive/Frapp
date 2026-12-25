@@ -22,7 +22,6 @@ import {
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
@@ -90,24 +89,39 @@ function MeetingPart({
 }
 
 function PartScreen({ page }: { page: MinutesPartData }) {
+  const [find, setFind] = useState("");
+  const ready = page.status === "ready" ? page : null;
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={page.status === "ready" ? page.eventName : undefined}
-          thing={page.status === "ready" ? page.title : undefined}
-        />
-      }
+      bar={{
+        backTo: ready?.eventName,
+        search:
+          ready?.body.kind === "transcript"
+            ? {
+                value: find,
+                onChange: setFind,
+                placeholder: MINUTES_PAGE_COPY.transcript.find,
+              }
+            : null,
+      }}
+
+      header={<Header title={ready?.title} />}
     >
       <View style={styles.body}>
-        <MinutesPartBody page={page} />
+        <MinutesPartBody page={page} find={find} />
       </View>
     </Screen>
   );
 }
 
-function MinutesPartBody({ page }: { page: MinutesPartData }) {
+function MinutesPartBody({
+  page,
+  find,
+}: {
+  page: MinutesPartData;
+  /** What is typed in a transcript's search. */
+  find: string;
+}) {
   switch (page.status) {
     case "loading":
       return (
@@ -135,15 +149,13 @@ function MinutesPartBody({ page }: { page: MinutesPartData }) {
       return (
         <>
           <View style={[styles.inset, styles.head]}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {page.title}
-            </Text>
             <Text style={styles.subtitle}>{page.subtitle}</Text>
           </View>
           {page.body.kind === "transcript" ? (
             <Transcript
               turns={page.body.turns}
               speakers={page.body.speakers}
+              query={find}
             />
           ) : page.body.kind === "topics" ? (
             <Topics topics={page.body.topics} />
@@ -182,7 +194,9 @@ function NoteLine({ line }: { line: MinutesNoteLine }) {
   }
   return (
     <Text style={styles.line}>
-      {line.head ? <Text style={styles.lineHead}>{`${line.head}: `}</Text> : null}
+      {line.head ? (
+        <Text style={styles.lineHead}>{`${line.head}: `}</Text>
+      ) : null}
       {line.text}
     </Text>
   );
@@ -203,7 +217,7 @@ function Topics({ topics }: { topics: readonly MinutesTopic[] }) {
 }
 
 /**
- * The transcript (R15Meetings): a find that keeps only the turns that say
+ * The transcript (R15Meetings): the bar's find keeps only the turns that say
  * it, the words marked as chat's search marks them, then each turn with its
  * speaker leading, a member's face where the voice is named and a plain
  * chip for "Speaker 4". Times aren't drawn: the stored transcript has none
@@ -212,23 +226,17 @@ function Topics({ topics }: { topics: readonly MinutesTopic[] }) {
 function Transcript({
   turns,
   speakers,
+  query,
 }: {
   turns: readonly TranscriptTurn[];
   speakers: ReadonlyMap<string, TranscriptSpeaker>;
+  query: string;
 }) {
   const accent = useAccent();
   const mark = { backgroundColor: accent.subtleBg, color: accent.text };
-  const [query, setQuery] = useState("");
   const found = transcriptFind(turns, query);
   return (
     <>
-      <View style={styles.inset}>
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={MINUTES_PAGE_COPY.transcript.find}
-        />
-      </View>
       {found.length === 0 ? (
         <EmptyLine line={MINUTES_PAGE_COPY.transcript.noMatch(query)} />
       ) : (
@@ -292,7 +300,6 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },
-  title: { ...text("display"), color: color.text },
   subtitle: { ...text("label"), color: color.textMuted },
   lines: { gap: space[2] },
   topicLine: { ...text("body", "semibold"), color: color.text },

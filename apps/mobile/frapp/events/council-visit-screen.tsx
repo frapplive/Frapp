@@ -76,14 +76,10 @@ export function CouncilVisitScreen({ eventId }: { eventId: string }) {
   }
   return (
     <Screen
+      bar={{ backTo: SHELL_PLACE_NAMES.calendar }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={SHELL_PLACE_NAMES.calendar}
-          thing={visit?.name}
-        />
-      }
+      header={<Header title={visit?.name} />}
     >
       {body}
     </Screen>
@@ -110,7 +106,6 @@ function VisitBody({ visit }: { visit: CouncilVisitDetail }) {
           <Text style={styles.councilName}>{visit.council.name}</Text>
         </View>
         <EventHead
-          name={visit.name}
           when={
             over
               ? councilEventDay(visit.starts_at, now)

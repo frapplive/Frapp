@@ -104,6 +104,9 @@ export const color = {
   onHouseField: "rgba(20, 19, 23, 0.78)",
   onHouseButton: "rgba(11, 10, 13, 0.28)",
 
+  /** The well in the phone's bar that the line to ask or find sits in. */
+  barWell: "rgba(9, 8, 11, 0.42)",
+
   /** The fill of a composer. */
   fillField: "rgba(255, 255, 255, 0.04)",
   /**
@@ -288,7 +291,7 @@ export const faceTint = [
 /* -------------------------------------------------------------------------- */
 
 /**
- * Glass, for chrome only: the sidebar, bars, headers and the tab bar. Anything
+ * Glass, for chrome only: the sidebar, bars and headers. Anything
  * that is read sits on a solid pane (Paul, 2026-11-28). Only the Glass
  * primitive draws with these.
  *
@@ -520,24 +523,33 @@ export const size = {
    */
   screenInset: 14,
   /**
-   * The phone's floating tab bar and action bar, and the least either sits
+   * The phone's floating action bar, and the least it and the bar sit
    * above the foot of the screen where there is no home indicator to clear.
    */
   floatingBar: 62,
   floatingBarFoot: 22,
   /**
-   * A tab in the phone's tab bar: the lens its glyph and label sit on, the
-   * bar's height less `space[1]` above and below, so the lens sits an even
-   * margin inside the bar (#6707).
+   * A place in the phone's bar: the lens its glyph and label sit on, the
+   * row's height (`barPlaces`) less the `space[2]` under it.
    */
   tab: 54,
+  /**
+   * The phone's one bar (`frapp/ui/bar.tsx`): the row that holds the line
+   * and the screen's own button, the row of places under it, and a control
+   * in the first of them.
+   */
+  barRow: 56,
+  barPlaces: 62,
+  barControl: 46,
+  /** The picture beside a phone page's name. */
+  pagePicture: 104,
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
   /** Progress drawn in parts: how thick each part is. */
   stepDashHeight: 4,
-  /** A round tile in the phone's plus sheet: one thing to start. */
-  quickAction: 56,
+  /** The chapter's mark at the top of its page on the phone. */
+  markLarge: 56,
   /** The widest a dialog gets on a phone. */
   dialogPhone: 320,
 
@@ -610,6 +622,9 @@ export const size = {
    * 2026-12-17: "could we make these shorter?").
    */
   faceCard: 64,
+  /** A person in the row of them atop the phone's Chat, and the room each has. */
+  faceStrip: 56,
+  stripPerson: 72,
   /** Whose name a page is showing a whole room, over it (`displayStage`). */
   faceStage: 84,
   /**
@@ -722,17 +737,36 @@ export const size = {
    * An event's ticket (`packages/ui/src/ticket`): how tall one is at least, its
    * stub, the strip it tears along, whose half is the bite out of each edge,
    * and the thing drawn in its corner. `Next` is the one coming up, which is
-   * bigger, and `Tall` holds a title of two lines over its picture.
+   * bigger, and `Tall` holds a title of two lines over its picture; `Small` is
+   * one in a sidebar, with no picture.
    */
   ticket: 88,
+  ticketSmall: 56,
   ticketNext: 148,
   ticketNextTall: 176,
   ticketStub: 76,
+  ticketStubSmall: 52,
   ticketStubNext: 96,
   ticketTear: 16,
+  ticketTearSmall: 12,
   ticketTearNext: 20,
   ticketPicture: 78,
   ticketPictureNext: 98,
+  /**
+   * A note (`packages/ui/src/note`): how tall a strip is at least, and one of
+   * two that stand side by side.
+   */
+  note: 68,
+  noteSquare: 142,
+  /**
+   * A tile on the phone's Chapter tab: a square one with its picture, a wide
+   * one, a wide one with only words, and a square one with nothing in it yet,
+   * whose picture is a scene.
+   */
+  tile: 156,
+  tileWide: 128,
+  tileShort: 74,
+  tileEmpty: 172,
   /**
    * The Directory's columns on a wide list (Paul picked columns, 12-17):
    * the office, the pledge class, and the graduation year. The name takes
@@ -787,6 +821,8 @@ export const radius = {
   hoverWord: 4,
   /** The top of a phone sheet. */
   sheet: 30,
+  /** The phone's bar, at two rows and grown open; one row is round. */
+  drop: 34,
   /**
    * A chat bubble, in the Bubbles density. Not in a member's
    * corners-and-spacing set: Bubbles is a pick of its own.
@@ -829,8 +865,7 @@ export const radius = {
    * Send, and any round button flush in the composer's corner: concentric
    * with the box it sits in (#7599). Read through `sendRadius`, so a set
    * that changes `composer` changes this with it. A circle on Soft (19 on a
-   * 32 or 36 button: web's CSS draws a corner over half the side as half;
-   * the phone clamps it with `sendCorner`).
+   * 32 or 36 button: web's CSS draws a corner over half the side as half).
    */
   send: sendRadius(size.composer / 2 + 1),
   full: 9999,
@@ -1026,7 +1061,9 @@ export const type = {
   timer: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
   /** The one name a page is showing a whole room: the bid vote's stage on web. */
   displayStage: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
-  /** A phone screen's title, and the title of an event's or a task's page. */
+  /** The name at the top of a phone page, on the ground (#9141). */
+  pageName: { size: 32, lineHeight: 36, weight: "bold", tracking: -0.04 },
+  /** The largest figure or name inside a page. */
   displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
   /** A pane's title on web. */
   display: { size: 28, lineHeight: 36, weight: "light", tracking: -0.02 },
@@ -1064,11 +1101,12 @@ export type TypeRoleName = keyof typeof type;
  * colour a part differently. What shows when is the composer model
  * (`@repo/chat-core/composer-model`).
  *
- * The one-line box is `height` inside its edge: the plus and Send, each
+ * Web's one-line box is `height` inside its edge: the plus and Send, each
  * `control` square, sit `inset` from the edge (36 + 2 × 6 = 48), so they
  * are flush in its corners and Send's corner is concentric with it
- * (`radius.send`, #7599). A line of words is centred in a control's height
- * by `fieldPad` above and below it.
+ * (`radius.send`, #7599). The phone's box is its bar (#9140), in the bar's
+ * sizes; a phone's Send is the bar's main button. A line of words is
+ * centred in a control's height by `fieldPad` above and below it.
  */
 /** How many lines the composer's field grows to before it scrolls (#7627). */
 const COMPOSER_MAX_LINES = 6;
@@ -1100,11 +1138,10 @@ export const composerAnatomy = {
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
   /**
-   * Web's box puts its tools under the words, as the phone's does, while it
-   * is narrower than this (#8151): in one row the plus, emoji, Send later and
-   * Send leave the words about 200 less than the box. A box this narrow is a
-   * phone-width window's, a thread's pane, or a conversation squeezed beside
-   * one.
+   * Web's box puts its tools under the words while it is narrower than this
+   * (#8151): in one row the plus, emoji, Send later and Send leave the words
+   * about 200 less than the box. A box this narrow is a phone-width window's,
+   * a thread's pane, or a conversation squeezed beside one.
    */
   stackBelow: 480,
   /**
@@ -1116,11 +1153,10 @@ export const composerAnatomy = {
   /** Between the lines over the box. */
   lines: space[2],
   /**
-   * What is replied to, changed or forwarded, at the box's top (#8755): its
-   * corner by radius name, from its edge to its words (the field's own
-   * start, where the words have a row to themselves), and above and below.
+   * What is replied to, changed or forwarded, at the box's top (#8755): from
+   * its edge to its words (the field's own start, where the words have a row
+   * to themselves), and above and below.
    */
-  quoteCorner: "group",
   quoteX: space[3.5],
   quoteY: space[1],
   /**
@@ -1156,12 +1192,6 @@ export const composerAnatomy = {
    * Web's panes set the space around their composer themselves.
    */
   above: space[2.5],
-  /**
-   * The phone's: from the box to the keyboard while it is up, and the least
-   * from the box to the screen's bottom edge while it is down (the home
-   * bar's inset is used where it is larger).
-   */
-  edge: space[2],
   /** The box's corner and Send's, by radius name, so a shape set reaches both. */
   corner: "composer",
   sendCorner: "send",
@@ -1185,13 +1215,10 @@ export const composerAnatomy = {
     stop: "close",
     /** Taking something back off the composer: a reply, an edit, a staged file. */
     remove: "close",
-    /** The phone's camera beside the mic while the field is empty (#6503). */
-    camera: "camera",
   },
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
   corner: keyof typeof radius;
-  quoteCorner: keyof typeof radius;
   sendCorner: keyof typeof radius;
   send: Record<string, ColorToken>;
 };
@@ -1248,9 +1275,10 @@ export function replyElbow(from: number, to: number) {
 
 /**
  * Shadows. A pane has none: it floats by the gap around it, its line and its
- * luminance. Only a layer above the page casts one, as the boards draw it: a
- * soft, dark, downward shadow, never a glow. The one exception is a
- * lit window's light (`roomGlow`, #6559), which sits on the page.
+ * luminance. A layer above the page casts one, as the boards draw it, and so
+ * does a slip of paper lying on it (`paper`): a soft, dark, downward shadow,
+ * never a glow. The one exception is a lit window's light (`roomGlow`, #6559),
+ * which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -1260,6 +1288,8 @@ export type Shadow = {
 };
 
 export const shadow = {
+  /** A slip of paper lying on the page: a note. */
+  paper: { y: 5, blur: 10, color: "rgba(0, 0, 0, 0.42)" },
   /** A small bar over content: the actions over a hovered message. */
   bar: { y: 8, blur: 24, color: "rgba(0, 0, 0, 0.45)" },
   /** A menu, a popover, a bubble beside its control, a toast. */
@@ -1332,7 +1362,7 @@ export const layer = {
   wash: -1,
   /** Something stuck to the top of a scrolling pane. */
   sticky: 10,
-  /** Floating chrome: the sidebar, the tab bar, an action bar. */
+  /** Floating chrome: the sidebar, the phone's bar, an action bar. */
   chrome: 20,
   /** A menu or a popover. */
   float: 40,

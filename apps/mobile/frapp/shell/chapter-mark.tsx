@@ -91,8 +91,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   large: {
-    width: size.quickAction,
-    height: size.quickAction,
+    width: size.markLarge,
+    height: size.markLarge,
     borderRadius: radius.group,
   },
   house: {

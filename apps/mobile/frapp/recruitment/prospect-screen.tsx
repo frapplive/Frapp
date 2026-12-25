@@ -147,9 +147,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
     } else {
       body = gone ? <EmptyLine line={RUSH_BOARD_WORDS.gone} /> : <Loading />;
     }
-    return (
-      <Screen header={<Header lead="back" thing={entry.term} />}>{body}</Screen>
-    );
+    return <Screen header={<Header thing={entry.term} />}>{body}</Screen>;
   }
 
   return (
@@ -234,11 +232,9 @@ function ProspectBody({
       fills
       header={
         <Header
-          // Plain "Back": it opens from the list and from the chat card.
-          lead="back"
           title={name}
-          titleIcon={<Face size="medium" name={name} />}
-          titleLine={page.meta}
+          lead={<Face size="medium" name={name} />}
+          line={page.meta}
           more={page.more}
         />
       }

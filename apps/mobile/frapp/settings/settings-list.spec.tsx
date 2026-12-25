@@ -1,7 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { Platform, Text } from "react-native";
+import { Text } from "react-native";
 
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
@@ -274,7 +274,7 @@ describe("the phone's Settings lists", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("backs out of a chair's one area to the chapter's page, not a list of one", async () => {
+  it("backs out of a chair's one area to the Chapter tab, not a list of one", async () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsPageScreen id="chapter-chat" straight />);
     expect(opened).toHaveBeenCalledWith(
@@ -450,28 +450,16 @@ describe("the phone's Settings lists", () => {
     expect(router.push).toHaveBeenCalledWith("/whats-new");
   });
 
-  it("empties the search and goes back to the list on Cancel", async () => {
+  it("empties the search and goes back to the list on its X", async () => {
     await draw(<SettingsListScreen area="personal" />);
     await type("quiet");
-    await press("Cancel");
+    await press("Clear search");
     const field = tree!.root.find(
       (node) => (node.type as unknown) === "TextInput",
     );
     expect(field.props.value).toBe("");
     expect(screenText(tree!)).toContain("Linked apps");
-    expect(names()).not.toContain("Cancel");
-  });
-
-  it("draws no Cancel on Android, whose search has none", async () => {
-    const was = Platform.OS;
-    Platform.OS = "android";
-    try {
-      await draw(<SettingsListScreen area="personal" />);
-      await type("quiet");
-      expect(names()).not.toContain("Cancel");
-    } finally {
-      Platform.OS = was;
-    }
+    expect(names()).not.toContain("Clear search");
   });
 
   it("reports each search once it ends, by its shape only", async () => {
@@ -492,14 +480,14 @@ describe("the phone's Settings lists", () => {
       }),
     );
     // Back on the same results, another open is a report of its own, and
-    // Cancel after it adds no "nothing".
+    // the X after it adds no "nothing".
     await press("Quiet hours");
     expect(tracked).toHaveBeenCalledTimes(2);
-    await press("Cancel");
+    await press("Clear search");
     expect(tracked).toHaveBeenCalledTimes(2);
     // A search cleared on nothing is reported as opening nothing.
     await type("zzzz");
-    await press("Cancel");
+    await press("Clear search");
     expect(tracked).toHaveBeenLastCalledWith(
       "settings-searched",
       expect.objectContaining({

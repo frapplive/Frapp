@@ -20,6 +20,7 @@ import {
 import { Button, IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { ChoiceMark } from "../ui/choice-mark";
+import { dropParts } from "../ui/drop-foot";
 import { Symbol } from "../ui/symbol";
 import { LandingRing, useCardLanding } from "./card-landing";
 
@@ -66,7 +67,7 @@ export function WaitingCard({
   return (
     <Animated.View
       testID="composer-card"
-      style={[styles.card, sending && styles.sending, pop]}
+      style={[dropParts.card, styles.card, sending && styles.sending, pop]}
     >
       <LandingRing glow={glow} corner="card" />
       <Pressable
@@ -148,8 +149,7 @@ const BUTTONS = size.controlSmall * 2 + space[1] + space[1.5];
 
 const styles = StyleSheet.create({
   card: {
-    marginHorizontal: space[1.5],
-    marginTop: space[1.5],
+    marginBottom: space[2],
     maxWidth: size.dialog,
     borderRadius: radius.group,
     borderWidth: StyleSheet.hairlineWidth,

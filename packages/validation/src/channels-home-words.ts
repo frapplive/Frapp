@@ -28,11 +28,11 @@ export const CHANNELS_HOME_WORDS = {
   upNext: "Up next",
   now: "Now",
   needsYou: "Needs you",
+  needsYouFailed: "What needs you didn't load",
   /** The green half of an event that is on: "Until 8:30 PM". */
   until: (clock: string) => `Until ${clock}`,
   /** The member's own mark on it, once it is taken. */
-  checkedIn: (clock: string | null) =>
-    clock ? `Checked in ${clock}` : "Checked in",
+  checkedIn: "Checked in",
   /** Said of web's folded channel list while something is on. */
   eventOn: "event on now",
   /** "Poll in social", "Sign-up in a direct message". */
@@ -56,9 +56,9 @@ export const CHANNELS_HOME_WORDS = {
   openMessage: "Open message",
   remindLater: "Remind me later",
   done: "Done",
-  /** The tick on a due reminder and the X on one to come, spoken in full. */
+  /** The box on a due reminder, and on one to come, spoken in full. */
   doneWith: (title: string) => `Done: ${title}`,
-  clearReminder: "Clear reminder",
   clearReminderOf: (title: string) => `Clear reminder: ${title}`,
+  clearReminder: "Clear reminder",
   failed: "Couldn't save that.",
 } as const;

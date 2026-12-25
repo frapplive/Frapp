@@ -74,7 +74,7 @@ export function SettingsPageScreen({
   setting,
 }: {
   id: string | undefined;
-  /** Opened in its list's place (a chair's one area): back is the chapter's page. */
+  /** Opened in its list's place (a chair's one area): back is the Chapter tab. */
   straight?: boolean;
   /** A list the page opens as its own screen. */
   view?: string;
@@ -102,15 +102,12 @@ export function SettingsPageScreen({
   if (page.area === "chapter" && !ready) {
     return (
       <Screen
-        header={
-          <Header
-            lead="back"
-            backTo={
-              opened || straight ? undefined : SETTINGS_LIST_TITLES[page.area]
-            }
-            title={opened ? undefined : page.title}
-          />
-        }
+        bar={{
+          backTo:
+            opened || straight ? undefined : SETTINGS_LIST_TITLES[page.area],
+        }}
+
+        header={<Header title={opened ? undefined : page.title} />}
       >
         {failed !== undefined ? (
           <ErrorCard error={failed} onRetry={retry} retrying={retrying} />
@@ -262,7 +259,7 @@ export const BUILT_PAGE_SCREENS: Partial<
  */
 function NoPageScreen() {
   return (
-    <Screen header={<Header lead="back" />}>
+    <Screen>
       <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
     </Screen>
   );

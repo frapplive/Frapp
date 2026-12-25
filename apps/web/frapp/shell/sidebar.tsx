@@ -29,7 +29,6 @@ import { useOpenChannel } from "./open-channel";
 import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
-import { OnDot } from "./home-sections";
 import { RecordingRow } from "./recording-row";
 import { RestartToUpdate } from "./restart-to-update";
 import { useShellPanelView } from "./shell-panel";
@@ -337,9 +336,7 @@ export const Sidebar = memo(function Sidebar({
                 className="fr:relative"
               >
                 <S.channel aria-hidden="true" />
-                {eventOn ? (
-                  <OnDot className="fr:absolute fr:top-1 fr:right-1" />
-                ) : null}
+                {eventOn ? <OnDot /> : null}
               </IconButton>
             }
           >
@@ -385,4 +382,14 @@ function useClosesForPanel() {
 function OpenChannelList({ onOpen }: { onOpen: (channelId: string) => void }) {
   const { channelId } = useOpenChannel();
   return <ChannelList openChannelId={channelId} onOpen={onOpen} />;
+}
+
+/** Something is on now: at the rail's channels. */
+function OnDot() {
+  return (
+    <span
+      aria-hidden="true"
+      className="fr:pointer-events-none fr:absolute fr:top-1 fr:right-1 fr:size-dot fr:rounded-full fr:bg-ok"
+    />
+  );
 }

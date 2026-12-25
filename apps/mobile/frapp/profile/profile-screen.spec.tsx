@@ -850,15 +850,15 @@ describe("Edit profile on the phone", () => {
     expect(field("Phone").props.value).toBe("555-0142");
   });
 
-  it("the X with a change asks first and names it", async () => {
+  it("Cancel with a change asks first and names it", async () => {
     await draw(<EditProfileScreen focus={null} />);
     await type("Major", "Computer Science and Economics");
-    await press("Close Edit profile");
+    await press("Cancel");
     expect(text()).toContain("Discard your changes?");
     expect(text()).toContain("You changed your major and have not saved it.");
     await press("Keep editing");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
-    await press("Close Edit profile");
+    await press("Cancel");
     await press("Discard");
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     act(() => tree!.unmount());

@@ -205,6 +205,18 @@ export function formatContinuingRowTime(
 }
 
 /**
+ * Where only the start fits (a ticket's stub): `"7:00 PM"`, `"19:00"`, or
+ * "All day" and "Time TBD".
+ */
+export function formatEventStart(event: EventWhenFields): string {
+  const start =
+    eventTiming(event) === "timed" ? parseInstant(event.start_time) : null;
+  return start
+    ? formatTimeOfDay(start)
+    : (eventDatedWord(event) ?? EVENT_ALL_DAY_LABEL);
+}
+
+/**
  * A list row with no day heading over it: {@link formatRelativeDayTime} for a
  * timed event; `"Friday · All day"`, `"Today · Time TBD"`, or a span's first
  * and last day.

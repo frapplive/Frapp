@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { StyleSheet, View } from "react-native";
 import { RESOURCES_WORDS } from "@repo/hooks";
 import { ownPage } from "@/lib/own-page";
 import { sendBytes } from "@/lib/pdf-viewer/inject";
@@ -16,12 +15,9 @@ import {
   viewerHtml,
 } from "@/lib/pdf-viewer/viewer-html";
 import { loadWebView, type WebViewHandle } from "@/lib/webview";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Glass } from "../ui/glass";
+import { color, size, space } from "@repo/theme/phone";
+import { useFloatingBarRoom } from "../ui/bar-foot";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
-
-/** Room under the last page, so the page pill never covers it. */
-const PILL_ROOM = size.control + space[8];
 
 /**
  * True when this build can draw a PDF: it has the WebView (Expo Go and every
@@ -34,8 +30,8 @@ export function canDrawPdf(): boolean {
 
 /**
  * A PDF opened from Resources on the phone (3C8, #7300; R4Phones2): every
- * page in a column that scrolls, pinch to zoom, and a floating "Page 1 of
- * N" pill. pdf.js draws it in our own page inside the WebView
+ * page in a column that scrolls, pinch to zoom, and the page being read,
+ * which the bar says (`onPage`). pdf.js draws it in our own page inside the WebView
  * (`scripts/pdf-viewer/page.js`), from the bytes this downloads and hands
  * over; the file is never loaded as a page (`chapter-docs.md` § Two links).
  *
@@ -46,17 +42,19 @@ export function canDrawPdf(): boolean {
 export function PdfFile({
   docId,
   url,
-  title,
+  onPage,
   onRetry,
 }: {
   docId: string;
   url: string;
-  title: string;
+  /** The page being read, and how many there are; null while none is shown. */
+  onPage: (at: { page: number; pages: number } | null) => void;
   onRetry: () => void;
 }) {
-  const insets = useSafeAreaInsets();
+  // Under the last page, so the bar never covers it.
+  const room = useFloatingBarRoom();
   const WebView = loadWebView()?.WebView ?? null;
-  const page = viewerHtml();
+  const viewer = viewerHtml();
   const [state, dispatch] = useReducer(viewerReducer, VIEWER_LOADING);
   const frame = useRef<WebViewHandle | null>(null);
   const bytes = useRef<ReturnType<typeof readPdfBase64> | null>(null);
@@ -73,15 +71,22 @@ export function PdfFile({
     };
   }, [docId, url]);
 
+  const page = state.status === "shown" ? state.page : null;
+  const pages = state.status === "shown" ? state.pages : null;
+  useEffect(() => {
+    onPage(page !== null && pages !== null ? { page: page, pages } : null);
+    return () => onPage(null);
+  }, [onPage, page, pages]);
+
   const html = useMemo(
     () =>
-      page
-        ? themedViewerHtml(page, {
+      viewer
+        ? themedViewerHtml(viewer, {
             background: color.ground,
-            padBottom: PILL_ROOM + insets.bottom,
+            padBottom: room,
           })
         : null,
-    [page, insets.bottom],
+    [viewer, room],
   );
 
   if (!WebView || !html) {
@@ -143,26 +148,6 @@ export function PdfFile({
           )}
         </View>
       ) : null}
-      {state.status === "shown" ? (
-        <View
-          pointerEvents="none"
-          style={[styles.pillPlace, { bottom: insets.bottom + space[4] }]}
-        >
-          <Glass style={styles.pill}>
-            <Text
-              style={styles.pillWords}
-              accessibilityLabel={RESOURCES_WORDS.pageAlt(
-                title,
-                state.page,
-                state.pages,
-              )}
-              accessibilityLiveRegion="polite"
-            >
-              {RESOURCES_WORDS.pageOf(state.page, state.pages)}
-            </Text>
-          </Glass>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -214,17 +199,4 @@ const styles = StyleSheet.create({
     padding: size.screenInset,
   },
   inset: { paddingHorizontal: size.screenInset, paddingTop: size.screenInset },
-  pillPlace: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    alignItems: "center",
-  },
-  pill: {
-    borderRadius: radius.full,
-    height: size.control,
-    paddingHorizontal: space[4],
-    justifyContent: "center",
-  },
-  pillWords: { ...text("meta"), color: color.text },
 });

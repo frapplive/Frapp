@@ -14,7 +14,6 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { CLEAR_SEARCH, EMPTY_PLACES } from "@repo/validation";
 import { EmptyPlace, NothingFound } from "@/frapp/ui/empty-place";
-import { Button, IconButton } from "@/frapp/ui/button";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Screen } from "@/frapp/ui/screen";
@@ -73,30 +72,48 @@ describe("EmptyPlace on the phone", () => {
 });
 
 describe("the screen's one white button", () => {
-  const screen = (action: ReactElement, body: ReactElement) =>
-    draw(
-      <Screen header={<Header title="Photos" action={action} />}>
-        {body}
-      </Screen>,
-    );
+  const add = vi.fn();
+  const album = (photosIn: boolean) => (
+    <FrappUi>
+      <Screen
+        header={<Header title="Photos" />}
+        bar={{ main: { label: photos.add, onPress: add } }}
+      >
+        <EmptyPlace place="photos" onAdd={photosIn ? undefined : vi.fn()} />
+      </Screen>
+    </FrappUi>
+  );
   const adding = () =>
     pressables().filter((node) => node.props.accessibilityLabel === photos.add);
-  const worded = (
-    <Button variant="main" label={photos.add} onPress={() => {}} />
-  );
 
-  it("moves from the header to the empty place, and back with the first item", async () => {
-    await screen(worded, <EmptyPlace place="photos" onAdd={vi.fn()} />);
+  it("moves from the bar to the empty place, and back with the first item", async () => {
+    await act(async () => {
+      tree = create(album(false));
+    });
     expect(adding()).toHaveLength(1);
-    act(() => tree!.unmount());
-    await screen(worded, <EmptyPlace place="photos" />);
+    await act(async () => adding()[0]!.props.onPress({}));
+    // The one left is the picture's, and the bar still has its way back.
+    expect(add).not.toHaveBeenCalled();
+    expect(button("Back")).toBeDefined();
+
+    await act(async () => tree!.update(album(true)));
     expect(adding()).toHaveLength(1);
+    await act(async () => adding()[0]!.props.onPress({}));
+    expect(add).toHaveBeenCalledOnce();
   });
 
-  it("leaves a header's round + where it is", async () => {
-    await screen(
-      <IconButton symbol="plus" label={photos.add} onPress={() => {}} />,
-      <EmptyPlace place="photos" onAdd={vi.fn()} />,
+  it("leaves a header's own button where it is", async () => {
+    await draw(
+      <Screen
+        header={
+          <Header
+            title="Photos"
+            more={[{ label: photos.add, icon: "plus", onSelect: vi.fn() }]}
+          />
+        }
+      >
+        <EmptyPlace place="photos" onAdd={vi.fn()} />
+      </Screen>,
     );
     expect(adding()).toHaveLength(2);
   });

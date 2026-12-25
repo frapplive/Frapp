@@ -17,7 +17,7 @@ export function GateFrame({ children }: { children: ReactNode }) {
       <View
         style={[
           styles.content,
-          { paddingTop: insets.top + size.paneHeaderCompact },
+          { paddingTop: insets.top + size.touch + space[3] },
         ]}
       >
         {children}

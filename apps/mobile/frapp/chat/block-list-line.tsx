@@ -17,7 +17,7 @@ import { useConversationRoom } from "./screen-channel";
  * timeline meanwhile, and this is the only place that says why, as today's
  * phone chat does (#2313). A gap with no reason would read as lost messages.
  *
- * It floats at the top of the messages under the glass header, as the jump's
+ * It floats at the top of the messages under the name, as the jump's
  * and the Important line do, and gives way to a jump's own line. Retry says
  * when it can't help: while the read waits for the network, the button gives
  * way to the line saying so. A screen reader hears it once when it appears.

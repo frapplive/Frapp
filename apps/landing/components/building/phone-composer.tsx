@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Camera, Plus } from "lucide-react";
+import { ArrowUp, Mic, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { prefersStill } from "../scenes/motion";
 import styles from "./phone-composer.module.css";
@@ -24,8 +24,8 @@ function useTyped(words: string, typing: boolean): string {
 
 /**
  * The app's message box on a phone, over the foot of the screen. It is one row
- * until you start typing, then your words sit over the tools and Send lights
- * up, as the app's does (`composerAnatomy` in `@repo/theme`).
+ * with a mic until you start typing, then your words sit over the tools and
+ * Send takes the mic's place, as the app's does.
  */
 export function PhoneComposer({
   to,
@@ -48,14 +48,15 @@ export function PhoneComposer({
         {typed || `Message ${to}`}
         {typed ? <i className={styles.cursor} /> : null}
       </span>
-      {typed ? null : (
-        <span className={styles.camera}>
-          <Camera />
+      {typed ? (
+        <span className={styles.send}>
+          <ArrowUp />
+        </span>
+      ) : (
+        <span className={styles.mic}>
+          <Mic />
         </span>
       )}
-      <span className={styles.send}>
-        <ArrowUp />
-      </span>
     </div>
   );
 }

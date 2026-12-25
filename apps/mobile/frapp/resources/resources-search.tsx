@@ -12,40 +12,12 @@ import {
 import type { LibraryDocument } from "@repo/hooks/document-library";
 import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { formatChangedDay } from "@repo/formatting";
-import { size, space } from "@repo/theme/phone";
+import { space } from "@repo/theme/phone";
 import { NothingFound } from "../ui/empty-place";
-import { SearchField } from "../ui/field";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import type { useResourceMenu } from "./resource-menu";
 import { ResourceFileRow } from "./resource-rows";
-
-/** The field over Documents and over a place: web's `ResourcesSearchField`. */
-export function ResourcesSearchField({
-  index,
-  place,
-  value,
-  onChange,
-}: {
-  index: ResourcesIndex;
-  place: ResourcesPlace | null;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <View style={styles.field}>
-      <SearchField
-        value={value}
-        onChange={onChange}
-        placeholder={
-          place
-            ? RESOURCES_WORDS.searchIn(place.label)
-            : RESOURCES_WORDS.searchAll(index.documents.length)
-        }
-      />
-    </View>
-  );
-}
 
 /**
  * A search (R4Search, 3C4 #7296): web's `resources/resources-search.tsx`.
@@ -119,6 +91,5 @@ export function ResourcesSearch({
 }
 
 const styles = StyleSheet.create({
-  field: { paddingHorizontal: size.screenInset },
   section: { gap: space[1] },
 });

@@ -28,9 +28,9 @@ import {
 import { SUGGESTION_ID_PARAM, suggestionScreenPath } from "../shell/places";
 import { color, radius, scrollbar, size, space, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
-import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { ProgressBar } from "../ui/progress";
+import { TopPlace } from "../ui/top-name";
 import { PullToRefresh } from "../ui/pull-to-refresh";
 import { LinkButton } from "../ui/section-header";
 import {
@@ -53,7 +53,8 @@ const TELL_UPVOTE = tellAs("suggestions: upvote");
  * asks for, who in your chapter wants it, and what every chapter says about
  * it, with the comment box at its foot. Frapp's team sees each chapter's
  * upvotes instead, and its box answers as Frapp. It stands in a
- * conversation's frame, as a thread does; holding a comment opens its menu.
+ * conversation's frame, as a thread does, with its title and menu in its
+ * content; holding a comment opens its menu.
  */
 export function SuggestionScreen({
   id,
@@ -170,13 +171,11 @@ export function SuggestionScreen({
   return (
     <>
       <ConversationFrame
+        backTo={WORDS.title}
         header={
-          <Header
-            floating
-            lead="back"
-            backTo={WORDS.title}
-            title={WORDS.one}
-            more={card ? menus.cardMenu(card) : undefined}
+          <TopPlace
+            place={WORDS.one}
+            entries={card ? menus.cardMenu(card) : []}
           />
         }
       >

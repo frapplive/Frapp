@@ -25,7 +25,6 @@ import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextField } from "../ui/field";
-import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { RecordBars } from "../ui/record-bars";
 import { Group, Row } from "../ui/row";
@@ -101,15 +100,10 @@ export function CouncilCheckInScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          // Opened from the camera, nothing is under it.
-          onLead={() =>
-            router.canGoBack() ? router.back() : router.replace(HOME_PATH)
-          }
-        />
-      }
+      bar={{
+        onBack: () =>
+          router.canGoBack() ? router.back() : router.replace(HOME_PATH),
+      }}
     >
       {body}
     </Screen>

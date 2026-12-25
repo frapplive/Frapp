@@ -22,7 +22,7 @@ import { Header } from "@/frapp/ui/header";
 import { PickerPill } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
-import { Choice, ViewSwitch } from "@/frapp/ui/segments";
+import { Choice } from "@/frapp/ui/segments";
 import { touchReach } from "@/frapp/ui/touch";
 import { flatStyle } from "@/test/flat-style";
 
@@ -283,7 +283,7 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it("a page title's door: its chevron, drawn 16", async () => {
-    await draw(<Header title="Bylaws" onTitle={vi.fn()} lead="none" />);
+    await draw(<Header title="Bylaws" onTitle={vi.fn()} />);
     const chevron = pressable("Bylaws", "button");
     expect(drawnHeight(chevron)).toBe(16);
     expect(answers(chevron)).toBeGreaterThanOrEqual(size.touch);
@@ -291,7 +291,7 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it.each([
-    ["a page's views", 40],
+    ["a large choice", 40],
     ["a small choice", 28],
   ])("%s: a segment, drawn %i inside its track", async (what, drawn) => {
     const options = [
@@ -299,22 +299,13 @@ describe("a control drawn under 44 answers a touch across 44", () => {
       { value: "b", label: "Month" },
     ];
     await draw(
-      what === "a page's views" ? (
-        <ViewSwitch
-          views={options}
-          value="a"
-          onChange={vi.fn()}
-          label="Views"
-        />
-      ) : (
-        <Choice
-          options={options}
-          value="a"
-          onChange={vi.fn()}
-          label="Views"
-          size="small"
-        />
-      ),
+      <Choice
+        options={options}
+        value="a"
+        onChange={vi.fn()}
+        label="Views"
+        size={what === "a large choice" ? "large" : "small"}
+      />,
     );
     const segment = pressable("Month");
     expect(drawnHeight(segment)).toBe(drawn);
@@ -417,16 +408,19 @@ describe("the gallery, every control on it", () => {
     "%s: nothing answers a touch across less than 44, up and down or side to side",
     async (view) => {
       await draw(<Gallery />);
-      act(() =>
-        tree!.root
-          .find(
-            (node) =>
-              isHost(node, "Pressable") &&
-              node.props.accessibilityRole === "tab" &&
-              node.props.accessibilityLabel === view,
-          )
-          .props.onPress(),
-      );
+      const press = (role: string, says: RegExp) =>
+        act(() =>
+          tree!.root
+            .find(
+              (node) =>
+                isHost(node, "Pressable") &&
+                node.props.accessibilityRole === role &&
+                says.test(node.props.accessibilityLabel),
+            )
+            .props.onPress(),
+        );
+      press("button", /^Gallery views/);
+      press("radio", new RegExp(`^${view}$`));
       const all = pressables();
       expect(all.length).toBeGreaterThan(0);
       const unread = all.filter((node) => answers(node) === null).map(name);

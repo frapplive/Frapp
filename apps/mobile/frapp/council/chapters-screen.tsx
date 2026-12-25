@@ -42,7 +42,7 @@ import { InviteSheet } from "../directory/invite-sheet";
 import { useShellAccess } from "../shell/use-shell-access";
 import { color, size, space, text } from "@repo/theme/phone";
 import { Button, IconButton } from "../ui/button";
-import { CopyEmailsButton } from "../ui/copy-emails-button";
+import { useCopyEmails } from "../ui/copy-emails";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace } from "../ui/empty-place";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -53,9 +53,9 @@ import { useOpenedAgain } from "../ui/opened-again";
 import { Screen } from "../ui/screen";
 import { Header } from "../ui/header";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ViewWord } from "../ui/view-word";
 import { tellAs } from "../ui/toast";
 
 const tell = tellAs("chapters-screen: line");
@@ -118,6 +118,7 @@ export function ChaptersScreen() {
   useOpenedAgain(() => setList("chapters"));
   const onOfficers = view.officers && list === "officers";
   const officers = useCouncilOfficerList({ enabled: onOfficers });
+  const copyEmails = useCopyEmails(officers.emails);
   const steps = useCouncilChapterSteps({ held, tell });
   const [inviting, setInviting] = useState(false);
   const [invitingDelegates, setInvitingDelegates] = useState(false);
@@ -315,32 +316,31 @@ export function ChaptersScreen() {
   const { asking } = steps;
   return (
     <Screen
+      bar={{
+        backTo: name || undefined,
+        main: onOfficers
+          ? copyEmails
+          : view.invite
+            ? {
+                label: COPY.invite,
+                symbol: "plus",
+                pending: steps.inviting,
+                onPress: () => setInviting(true),
+              }
+            : null,
+      }}
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={name || undefined}
           title={COPY.title}
-          views={
+          picture="columns"
+          view={
             view.officers ? (
-              <ViewSwitch
+              <ViewWord
                 label={COUNCIL_OFFICERS_WORDS.views}
                 views={COUNCIL_CHAPTERS_LISTS}
                 value={list}
                 onChange={setList}
-              />
-            ) : undefined
-          }
-          action={
-            onOfficers ? (
-              <CopyEmailsButton emails={officers.emails} />
-            ) : view.invite ? (
-              <IconButton
-                surface="glass"
-                symbol="plus"
-                label={COPY.invite}
-                busy={steps.inviting}
-                onPress={() => setInviting(true)}
               />
             ) : undefined
           }

@@ -1,5 +1,6 @@
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  type ReactNode,
   useCallback,
   useContext,
   useEffect,
@@ -61,13 +62,14 @@ import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import { useAlbumOffer } from "@repo/hooks/use-photo-burst-offer";
+import { useShellLook } from "@repo/hooks/shell-look";
 import {
-  CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
+  SHELL_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
   type MentionRolePick,
@@ -92,17 +94,18 @@ import {
   channelSearchPath,
   createPath,
   eventPath,
-  channelDetailsPath,
   resourceFilePath,
   taskPath,
   threadPath,
-  type TabKey,
+  TAB_KEYS,
+  tabLabel,
 } from "../shell/places";
 import { color, size, space, text } from "@repo/theme/phone";
 import { EmptyPlace } from "../ui/empty-place";
 import { Face } from "../ui/face";
 import { useFailureToast } from "../ui/failure-toast";
-import { Header, TitleMark } from "../ui/header";
+import { Symbol } from "../ui/symbol";
+import { TopName } from "../ui/top-name";
 import type { MenuEntry } from "../ui/menu";
 import { useAskAboutRow } from "../ask/ask-from";
 import { useChapterModules } from "./chapter-modules";
@@ -116,7 +119,7 @@ import { ComposerHeld, ComposerRefusal } from "./composer-box";
 import { EventInviteSheet } from "./event-invite-sheet";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
-import { ScheduledLine } from "./scheduled";
+import { Scheduled } from "./scheduled";
 import { useConversationChecks } from "./conversation-checks";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
@@ -163,27 +166,21 @@ import { JumpLine, Timeline } from "./timeline";
  *
  * The channel's background, or the chapter's, sits behind the messages
  * (`ChatBackground`; Paul's pick of 2026-12-03 on #6450 keeps today's
- * backgrounds in the new look). The messages scroll under the glass header
- * and composer (#7834), so it runs under both, behind the messages wherever
+ * backgrounds in the new look). The messages scroll under its name and the
+ * composer (#7834), so it runs under both, behind the messages wherever
  * they are.
  *
  * A direct conversation opens here too, pushed over Messages (#6981): its
  * name is the one Messages shows (`conversationTitle`), its way back is to
- * Messages, and its header has the conversation's own three dots
+ * Messages, and its name opens the conversation's own menu
  * (`useConversationMenu`). One New message has just started sends the words
  * written there as it opens (`takeFirstMessage`, #6989), as web's does.
  *
- * A channel's title is the door to its details, their own screen pushed
- * over it (#7899; `channelDetailsPath`), with its members a row there, as
- * iMessage, WhatsApp and Slack open a conversation's info from its name
- * (Paul's pick; web opens its Details pane from the same title). A direct
- * conversation's title opens nothing, as web offers it no Members. The
- * title's right chevron says it is a door (#6993, as Discord marks it).
- *
- * The header's search pushes a search inside the conversation (#6993), as
- * web's Search pane, and its More is the conversation's full menu
- * (#7899), the one shared model web's header ⋯ and the row's long press
- * read (`useChannelRowMenuModel`). A message the route names (`message=`), or one a pin or a search
+ * A channel's name opens its full menu (#7899, #9141), the one shared model
+ * web's header ⋯ and the row's long press read (`useChannelRowMenuModel`),
+ * led by Search, which pushes a search inside the conversation (#6993), as
+ * web's Search pane. Its details, their own screen pushed over it with its
+ * members a row there, are a row in that menu. A message the route names (`message=`), or one a pin or a search
  * hit asks for from a screen over this one (`jump-request.ts`), is gone to
  * by web's rules (`useMessageJump`).
  *
@@ -226,20 +223,19 @@ export function ChannelScreen({
   // recently opened, on focus (`lib/chat/last-channel.ts`).
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.
-  const backTo = useBackTo(direct);
+  const backTo = useBackTo();
   const name = channel
     ? direct
       ? conversationTitle(channel, viewerId, byId)
       : channel.name
     : "";
-  // The conversation's three dots: the shared menu (#7899).
+  // What a press on its name opens: the shared menu (#7899), which holds the
+  // channel's details and members.
   const menu = useConversationMenu(
     channel ? { ...channel, title: name, direct } : null,
     () => router.push(channelPinnedPath(channelId)),
   );
   const hasMembers = channel !== null && !direct;
-  // The menu leads with Search: the header has one button on each side
-  // (Paul's pick, 2026-12-14, "one round ··· on the right").
   // Ask with this channel attached (#7997); a direct conversation has no
   // name for the server to read, so it has none.
   const askRow = useAskAboutRow(
@@ -265,13 +261,13 @@ export function ChannelScreen({
       name={name}
       src={other ? names.avatarFor(other) : null}
       tint={other ? names.avatarTintFor(other) : null}
-      size="medium"
+      size="small"
     />
   ) : (
-    <TitleMark symbol="channel" />
+    <Symbol name="channel" size="small" tint={color.textMuted} />
   );
   // The channel's next meeting, as one line under its name (#7689, Paul's
-  // pick 2026-12-11: no strip under the header). A press opens the meeting.
+  // pick 2026-12-11: no strip of its own). A press opens the meeting.
   const modules = useChapterModules();
   const meeting = useChannelMeeting(channelId, {
     enabled: hasMembers && modules.isEnabled("events"),
@@ -280,29 +276,21 @@ export function ChannelScreen({
   const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   return (
     <ConversationFrame
+      backTo={backTo}
       header={
-        <Header
-          floating
-          lead="back"
-          backTo={backTo}
-          title={name}
-          thing={name || undefined}
-          titleIcon={titleIcon}
-          more={more}
-          onTitle={
-            hasMembers
-              ? () => router.push(channelDetailsPath(channelId))
-              : undefined
-          }
-          // Web's name for the same door, its three dots (#7038).
-          titleLabel={SIDE_PANE_WORDS.detailsOf(`# ${name}`)}
-          titleCue="open"
-          titleLine={meetingLine ?? undefined}
-          onTitleLine={
-            meeting ? () => router.push(eventPath(meeting.id)) : undefined
-          }
-          titleLineLabel={
-            meeting ? CHANNEL_MEETING_WORDS.opens(meeting.name) : undefined
+        <TopName
+          name={name}
+          lead={titleIcon}
+          entries={more}
+          line={
+            meeting && meetingLine
+              ? {
+                  words: meetingLine,
+                  label: CHANNEL_MEETING_WORDS.opens(meeting.name),
+                  track: "Channel: its meeting",
+                  onPress: () => router.push(eventPath(meeting.id)),
+                }
+              : null
           }
         />
       }
@@ -326,27 +314,24 @@ export function ChannelScreen({
 }
 
 /**
- * What the way back names: the tab under this screen, read off the stack,
- * since a link tapped in a message replaces the conversation in front and
- * can open a direct one over Chat or a channel over Messages. Chat's list is
- * "Channels" and Messages' is "Messages"; any other screen under it is
- * plain "Back". With no stack to read (a spec), the tab its kind opens
- * from.
+ * What the way back names: Messages, or the tab under this screen, read off
+ * the stack. Any other screen under it is plain "Back". With no stack to read
+ * (a spec), Chat.
  */
-function useBackTo(direct: boolean): string | undefined {
+function useBackTo(): string | undefined {
   const navigation = useContext(NavigationContext);
   const route = useContext(NavigationRouteContext);
-  const fromKind = direct ? MESSAGES_PAGE_WORDS.title : CHANNEL_LIST_WORDS.list;
+  const council = useShellLook().access.kind === "council";
+  const fromKind = SHELL_WORDS.chat;
   if (!navigation || !route) return fromKind;
   const state = navigation.getState() as
     { type?: string; routes: readonly StackRoute[] } | undefined;
   if (!state || state.type !== "stack") return fromKind;
   const below = screenBelowName(state.routes, route.key);
+  if (below === "messages") return MESSAGES_PAGE_WORDS.title;
   // The tabs' route names are their keys in `places.ts`.
-  const tab = below as TabKey | null;
-  if (tab === "messages") return MESSAGES_PAGE_WORDS.title;
-  if (tab === "chat") return CHANNEL_LIST_WORDS.list;
-  return undefined;
+  const tab = TAB_KEYS.find((key) => key === below);
+  return tab && tabLabel(tab, council);
 }
 
 function Conversation({
@@ -940,89 +925,98 @@ function Conversation({
       </MentionChipTargetsContext.Provider>
     );
 
+  const signedIn = direct ? null : <SignedInCard />;
   // The composer floats over the messages' foot (#7834): the list scrolls
-  // under its glass.
-  const foot = (
-    <>
-      {direct ? null : <SignedInCard />}
-      {/* What the member scheduled here, over the box, even where they
-          can't post now, so it can still be changed (R15Messages). */}
-      {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
-      {refusal ? (
-        // The composer keeps itself clear of the home bar (#7626); the
-        // line in its place does the same.
-        <ComposerRefusal line={refusal} />
-      ) : held ? (
-        <ComposerHeld hold={held} />
-      ) : (
-        <Composer
-          placeholder={
-            direct
-              ? COMPOSER_WORDS.personPlaceholder(title)
-              : COMPOSER_WORDS.channelPlaceholder(title)
-          }
-          draft={chat.draft}
-          onDraft={chat.setDraft}
-          onSend={sendDraft}
-          canSend={chat.canSend}
-          error={chat.sendError}
-          mentions={composerMentions}
-          draftPicks={chat.draftPicks}
-          onDraftPicksChange={chat.setDraftPicks}
-          attach={attach}
-          target={composerTarget}
-          onCancelTarget={waits.cancel}
-          card={{
-            // Pressing a made poll, task or event opens its form again,
-            // filled, as "Edit poll" with Update (#8187).
-            // A sent task, event, document or minutes opens its own screen.
-            warn: waiting.warn,
-            onEdit: () => {
-              if (!waitingCard) return;
-              const { kind, recordId } = waitingCard;
-              if (!waitingCard.made) {
-                if (!recordId) return;
-                if (kind === "task") router.push(asRoute(taskPath(recordId)));
-                else if (kind === "event") {
-                  router.push(asRoute(eventPath(recordId)));
-                } else if (kind === "document") {
-                  router.push(asRoute(resourceFilePath(recordId)));
-                } else if (kind === "minutes") {
-                  router.push(asRoute(minutesArrivalRoute(recordId)));
-                }
-                return;
+  // under its glass. `over` stands over the words whether or not the member
+  // can post now.
+  const footWith = (over: ReactNode) =>
+    refusal ? (
+      <ComposerRefusal line={refusal} over={over} />
+    ) : held ? (
+      <ComposerHeld hold={held} over={over} />
+    ) : (
+      <Composer
+        over={over}
+        placeholder={
+          direct
+            ? COMPOSER_WORDS.personPlaceholder(title)
+            : COMPOSER_WORDS.channelPlaceholder(title)
+        }
+        draft={chat.draft}
+        onDraft={chat.setDraft}
+        onSend={sendDraft}
+        canSend={chat.canSend}
+        error={chat.sendError}
+        mentions={composerMentions}
+        draftPicks={chat.draftPicks}
+        onDraftPicksChange={chat.setDraftPicks}
+        attach={attach}
+        target={composerTarget}
+        onCancelTarget={waits.cancel}
+        card={{
+          // Pressing a made poll, task or event opens its form again,
+          // filled, as "Edit poll" with Update (#8187).
+          // A sent task, event, document or minutes opens its own screen.
+          warn: waiting.warn,
+          onEdit: () => {
+            if (!waitingCard) return;
+            const { kind, recordId } = waitingCard;
+            if (!waitingCard.made) {
+              if (!recordId) return;
+              if (kind === "task") router.push(asRoute(taskPath(recordId)));
+              else if (kind === "event") {
+                router.push(asRoute(eventPath(recordId)));
+              } else if (kind === "document") {
+                router.push(asRoute(resourceFilePath(recordId)));
+              } else if (kind === "minutes") {
+                router.push(asRoute(minutesArrivalRoute(recordId)));
               }
-              if (kind === "poll" || kind === "event" || kind === "task") {
-                openCreate(kind);
-              }
-            },
-            onRemove: () => setWaitingCard(null),
-            onSend: waiting.send,
-          }}
-          onForward={sendForward}
-          onSaveEdit={saveEdit}
-          // A forward, like a task or a shared card, has no outbox to wait in.
-          hold={
-            isOffline && target?.kind === "forward"
-              ? COMPOSER_WORDS.forwardOffline
-              : waiting.hold
-          }
-          // Tidied only where Frapp Intelligence may read the words: never
-          // a direct conversation's (#5826).
-          dictation={{ key: channel.id, tidy: !direct }}
-          ask={composerAsk}
-          askPost={waits.askPost}
-          sendLater={sendLater}
-        />
-      )}
-    </>
-  );
+              return;
+            }
+            if (kind === "poll" || kind === "event" || kind === "task") {
+              openCreate(kind);
+            }
+          },
+          onRemove: () => setWaitingCard(null),
+          onSend: waiting.send,
+        }}
+        onForward={sendForward}
+        onSaveEdit={saveEdit}
+        // A forward, like a task or a shared card, has no outbox to wait in.
+        hold={
+          isOffline && target?.kind === "forward"
+            ? COMPOSER_WORDS.forwardOffline
+            : waiting.hold
+        }
+        // Tidied only where Frapp Intelligence may read the words: never
+        // a direct conversation's (#5826).
+        dictation={{ key: channel.id, tidy: !direct }}
+        ask={composerAsk}
+        askPost={waits.askPost}
+        sendLater={sendLater}
+      />
+    );
 
   return (
     <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
       <ConversationStage
         backdrop={<ChatBackground background={background} />}
-        foot={foot}
+        foot={
+          capability.isAuditLog ? (
+            footWith(signedIn)
+          ) : (
+            <Scheduled channelId={channel.id}>
+              {(line) =>
+                footWith(
+                  <>
+                    {signedIn}
+                    {line}
+                  </>,
+                )
+              }
+            </Scheduled>
+          )
+        }
       >
         <OverBackgroundContext.Provider value={background !== null}>
           <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>

@@ -1,5 +1,6 @@
 import { type ReactNode, useRef, useState } from "react";
 import { useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useEventRecordingNow } from "@repo/hooks";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -35,8 +36,7 @@ import {
 } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { ActionBar } from "../ui/action-bar";
-import { Button, IconButton } from "../ui/button";
+import type { BarAsks } from "../ui/bar-asks";
 import { EventDot } from "../ui/chip";
 import { FactSymbol } from "../ui/fact-symbol";
 import { RecordBars } from "../ui/record-bars";
@@ -65,7 +65,7 @@ import { EventTabs } from "./event-tabs";
 import { AttendanceMarking } from "./take-attendance";
 import { EventPeople } from "./event-people";
 import { useAskAboutRow } from "../ask/ask-from";
-import { loneEntry, useEventMenu } from "./event-menu";
+import { useEventMenu } from "./event-menu";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { useEventRecorder } from "./event-recorder";
 import { useMinutesStart } from "./minutes-bar";
@@ -74,6 +74,28 @@ import type { SuggestionChange } from "./suggested-task-card";
 import { handSuggestionChange } from "./suggestion-change";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
+
+/** Scrolls the page up to its sections, to just under the clock. */
+function useTabsScroll() {
+  const { top } = useSafeAreaInsets();
+  const scrollRef = useRef<ScrollView | null>(null);
+  const bodyY = useRef(0);
+  const tabsY = useRef(0);
+  return {
+    scrollRef,
+    onBodyAt: (y: number) => {
+      bodyY.current = y;
+    },
+    onTabsAt: (y: number) => {
+      tabsY.current = y;
+    },
+    toTabs: () =>
+      scrollRef.current?.scrollTo({
+        y: Math.max(0, bodyY.current + tabsY.current - top - space[3]),
+        animated: true,
+      }),
+  };
+}
 
 /** What the recorder puts in the body (`event-recorder.tsx`). */
 type RecorderParts = {
@@ -102,14 +124,14 @@ type RecorderParts = {
  * Pushed at `/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
- * Take attendance (3A7, #7006) is on the action bar while it is on and
+ * Take attendance (3A7, #7006) is in the bar while it is on and
  * someone invited has no mark yet, for whoever takes it: it opens People,
  * where they mark it in place (`take-attendance.tsx`; Paul, 2026-12-14).
  * Once everyone invited is marked it steps aside (#8045; Paul, 2026-12-15:
  * it stayed after 1 of 1), and People still marks. Once the meeting is over
- * there is no bar: people open it to read, and People still marks it
- * (#7976). While the meeting is on, a note-taker gets Start minutes
- * (`minutes-bar.tsx`, #7282) as the bar's white button, Take attendance
+ * the bar offers nothing to do: people open it to read, and People still
+ * marks it (#7976). While the meeting is on, a note-taker gets Start minutes
+ * (`minutes-bar.tsx`, #7282) as the bar's button, Take attendance
  * beside it, which asks Record, Own notes only or Upload a
  * transcript (#8045). Record makes the bar the
  * recorder until the recording stops (`event-recorder.tsx`,
@@ -123,7 +145,8 @@ type RecorderParts = {
  * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
  * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
  * start card and not yet stored make the way back ask first. Edit, for
- * whoever may change the event, pushes its form (`eventEditPath`, 3A9,
+ * whoever may change the event, is the bar's button until the event is on and
+ * the ⋯'s first row from then; it pushes the form (`eventEditPath`, 3A9,
  * #7008), greyed while the chapter's plan holds writes, as web's.
  *
  * The author's own draft is reviewed under the same tabs (3B7, #7289;
@@ -168,17 +191,12 @@ export function EventScreen({
   const [tab, setTab] = useState<EventPageTab | null>(
     openOnPeople ? "people" : null,
   );
-  // Take attendance: People, where it is marked, scrolled up to its tabs.
-  const scrollRef = useRef<ScrollView | null>(null);
-  const bodyY = useRef(0);
-  const tabsY = useRef(0);
+  const { scrollRef, onBodyAt, onTabsAt, toTabs } = useTabsScroll();
   const openTab = (next: EventPageTab) => {
     setTab(next);
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, bodyY.current + tabsY.current - space[3]),
-      animated: true,
-    });
+    toTabs();
   };
+  // Take attendance: People, where it is marked.
   const openPeople = () => openTab("people");
   useOpenedAgain(() => {
     setTab(null);
@@ -301,165 +319,115 @@ export function EventScreen({
   // Ask with this event attached (#7997), before the deletes.
   const askRow = useAskAboutRow("event", eventId);
 
-  // With the reader's draft open, the event's Edit is the ⋯'s first row, as
-  // on web (#5564, #7897).
-  const editEvent =
-    page.status === "ready" && page.canEdit && !draft
-      ? () => router.push(eventEditPath(eventId))
-      : null;
+  // Before an event, whoever may change it comes to do that, so Edit is the
+  // bar's. Once it is on, or over and there to be read (Paul, 2026-12-14,
+  // #7976), Edit is the ⋯'s first row.
+  const editing =
+    page.status === "ready" &&
+    page.canEdit &&
+    page.phase === "upcoming" &&
+    !draft &&
+    !startNow;
   const more =
     page.status === "ready"
       ? menu.entriesFor(page.event, {
-          withEdit: !!draft,
+          withEdit: page.canEdit && !editing,
           extra: askRow ? [...minutesMore, askRow] : minutesMore,
           last: minutesParts.last,
         })
       : undefined;
-  // A ⋯ of one row is that row's own icon button (#7897), as web's.
-  const lone = loneEntry(more);
-
+  const takeAttendance = attendLabel
+    ? {
+        label: attendLabel,
+        symbol: "checkIn" as const,
+        track: "event-page: attend label",
+        onPress: openPeople,
+      }
+    : null;
+  const beside = takeAttendance ? [takeAttendance] : [];
+  const asks = ((): BarAsks => {
+    // The recorder holds the bar from the press on Record until the
+    // recording stops.
+    if (recorder.bar) return recorder.bar;
+    if (barReading) return {};
+    // While the recording is saved and sent, and while the meeting is on and
+    // its minutes are under way, only Take attendance, if it is still owed
+    // (Post waits for the meeting to end).
+    if (recorder.holding || minutesUnderWay) return { main: takeAttendance };
+    // While the meeting is on: Start minutes (Minutes over the reader's own
+    // empty draft), with Take attendance beside it until everyone invited is
+    // marked.
+    if (minutesStart)
+      return {
+        // Only who else is writing them: the officer's own Minutes button
+        // already says they are (no narration, 2026-12-15).
+        fact:
+          minutesStart.line && !minutesStart.draftId
+            ? { title: MINUTES_BAR_WORDS.title, meta: minutesStart.line }
+            : null,
+        options: beside,
+        main: {
+          label: minutesStart.label,
+          track: "event-page: minutes start label",
+          symbol:
+            minutesStart.records && !minutesStart.draftId ? "mic" : "minutes",
+          pending: minutesStart.pending,
+          onPress: minutesStart.onPress,
+        },
+      };
+    // In the two hours before, for whoever may edit it.
+    if (startNow) return { main: { ...startNow, symbol: "start" } };
+    if (draft)
+      return {
+        fact: { title: MINUTES_DRAFT_COPY.barTitle },
+        // Still on (Start minutes is not this reader's): Take attendance has
+        // no other way in, so it stays beside Post.
+        options: beside,
+        main: {
+          label: draft.editor.posting
+            ? MINUTES_DRAFT_COPY.posting
+            : MINUTES_DRAFT_COPY.post,
+          pending: draft.editor.posting,
+          onPress: () =>
+            void draft.editor.post({ sendMessages: true }).then((posted) => {
+              if (!posted) return;
+              toast({ line: MINUTES_DRAFT_COPY.postedToast });
+              setTab("tasks");
+            }),
+        },
+      };
+    if (takeAttendance) return { fact: attend?.summary, main: takeAttendance };
+    if (editing)
+      return {
+        main: {
+          label: EVENT_PAGE_WORDS.edit,
+          symbol: "edit",
+          unmet: hold.hold,
+          onPress: () => router.push(eventEditPath(eventId)),
+        },
+      };
+    return {};
+  })();
   return (
     <Screen
       refreshable
       scrollRef={scrollRef}
-      bar={
-        // The recorder holds the bar from the press on Record until the
-        // recording stops (or its note box does, over the keyboard). While
-        // the recording is saved and sent, and while the meeting is on and
-        // its minutes are under way (`minutesUnderWay`), the bar is Take
-        // attendance alone, if it is still owed (Post waits for the meeting
-        // to end). Otherwise, while the meeting is on, Start minutes is the
-        // white button (Minutes over the reader's own empty draft), with
-        // Take attendance beside it until everyone invited is marked; while
-        // another phone records the meeting it offers no Record. After it,
-        // a draft's bar is
-        // Post minutes alone. A meeting that is over has no bar at all:
-        // people open it to read its minutes, so Edit attendance, rarely
-        // needed by then, is a row in its ⋯ (Paul, 2026-12-14, #7976). In
-        // the two hours before, whoever may edit it gets Start now.
-        recorder.bar ??
-        (barReading ? undefined : recorder.holding || minutesUnderWay ? (
-          attendLabel ? (
-            <ActionBar
-              main={{
-                label: attendLabel,
-                track: "event-page: attend label",
-                onPress: openPeople,
-              }}
-            />
-          ) : undefined
-        ) : minutesStart ? (
-          <>
-            <ActionBar
-              summary={
-                // Only who else is writing them: the officer's own Minutes
-                // button already says they are (no narration, 2026-12-15).
-                minutesStart.line && !minutesStart.draftId
-                  ? { title: MINUTES_BAR_WORDS.title, meta: minutesStart.line }
-                  : undefined
-              }
-              options={
-                attendLabel ? (
-                  <Button
-                    track="event-page: attend label"
-                    label={attendLabel}
-                    onPress={openPeople}
-                  />
-                ) : undefined
-              }
-              main={{
-                label: minutesStart.label,
-                track: "event-page: minutes start label",
-                symbol:
-                  minutesStart.records && !minutesStart.draftId
-                    ? "mic"
-                    : undefined,
-                pending: minutesStart.pending,
-                onPress: minutesStart.onPress,
-              }}
-            />
-            {minutesStart.menu}
-          </>
-        ) : startNow ? (
-          <ActionBar main={startNow} />
-        ) : (
-          ((draft ? (
-            <ActionBar
-              summary={{ title: MINUTES_DRAFT_COPY.barTitle }}
-              options={
-                // Still on (Start minutes is not this reader's): Take
-                // attendance has no other way in, so it stays beside Post.
-                attendLabel ? (
-                  <Button
-                    track="event-page: attend label"
-                    label={attendLabel}
-                    onPress={openPeople}
-                  />
-                ) : undefined
-              }
-              main={{
-                label: draft.editor.posting
-                  ? MINUTES_DRAFT_COPY.posting
-                  : MINUTES_DRAFT_COPY.post,
-                pending: draft.editor.posting,
-                onPress: () =>
-                  void draft.editor
-                    .post({ sendMessages: true })
-                    .then((posted) => {
-                      if (!posted) return;
-                      toast({ line: MINUTES_DRAFT_COPY.postedToast });
-                      setTab("tasks");
-                    }),
-              }}
-            />
-          ) : undefined) ??
-          (attend && attendLabel ? (
-            <ActionBar
-              summary={attend.summary}
-              main={{
-                label: attendLabel,
-                track: "event-page: attend label",
-                onPress: openPeople,
-              }}
-            />
-          ) : undefined))
-        ))
-      }
+      bar={{
+        backTo: EVENT_PAGE_WORDS.back,
+        guard: guard.attempt,
+        ...asks,
+      }}
       header={
         <Header
-          lead="back"
-          backTo={EVENT_PAGE_WORDS.back}
-          onLead={() => guard.attempt(() => router.back())}
-          thing={page.status === "ready" ? page.event.name : undefined}
-          action={
-            editEvent || lone ? (
-              <View style={styles.actions}>
-                {lone ? (
-                  <IconButton
-                    track="event-page: lone label"
-                    symbol={lone.icon}
-                    label={lone.label}
-                    onPress={lone.onSelect}
-                  />
-                ) : null}
-                {editEvent ? (
-                  <Button
-                    label={EVENT_PAGE_WORDS.edit}
-                    unmet={hold.hold}
-                    onPress={editEvent}
-                  />
-                ) : null}
-              </View>
-            ) : undefined
-          }
-          more={lone ? undefined : more}
+          title={page.status === "ready" ? page.event.name : undefined}
+          more={more}
         />
       }
     >
       <View
         style={styles.body}
         onLayout={(event) => {
-          bodyY.current = event.nativeEvent.layout.y;
+          onBodyAt(event.nativeEvent.layout.y);
         }}
       >
         <ReadOnlyRow />
@@ -482,9 +450,7 @@ export function EventScreen({
             recording: recorder.recording || (recordingNow && !recorder.here),
             record,
           }}
-          onTabsAt={(y) => {
-            tabsY.current = y;
-          }}
+          onTabsAt={onTabsAt}
           onChangeSuggestion={(change) => {
             handSuggestionChange(change);
             router.push(changeSuggestionPath());
@@ -501,6 +467,7 @@ export function EventScreen({
         />
       ) : null}
       {recorder.sheets}
+      {minutesStart?.menu}
       {menu.dialogs}
       {minutesMenu.dialogs}
       {guard.dialog}
@@ -750,9 +717,6 @@ function EventHead({
           ) : null}
         </View>
       ) : null}
-      <Text accessibilityRole="header" style={styles.name}>
-        {page.event.name}
-      </Text>
       {page.when ? (
         <Text style={styles.when}>
           {page.phase === "live" ? (
@@ -851,7 +815,6 @@ const styles = StyleSheet.create({
   },
   type: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   description: { ...text("body"), color: color.text, marginTop: space[2] },

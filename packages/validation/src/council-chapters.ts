@@ -292,8 +292,6 @@ export function councilNoticeWords(notice: {
  */
 export const COUNCIL_REQUEST_WORDS = {
   row: "Asks to join",
-  /** Web's one-line row, where another row says its day. */
-  tag: "Request",
   title: (chapter: string) => `Let ${chapter} join?`,
   asked: (day: string) => `Asked ${day}`,
   later: "Not now",
@@ -322,8 +320,6 @@ export const COUNCIL_ASK_WORDS = {
  */
 export const COUNCIL_INVITE_WORDS = {
   row: "Council invite",
-  /** Web's one-line row, where another row says its day. */
-  tag: "Invite",
   title: (council: string) => `Join ${council}?`,
   invited: (day: string, by: string | null) =>
     by ? `Invited ${day} by ${by}` : `Invited ${day}`,

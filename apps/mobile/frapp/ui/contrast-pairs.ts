@@ -1,7 +1,7 @@
 import { mixHex, type ContrastPair, type Paint } from "@repo/color";
 import { accent, color, glass, size, space, wash } from "@repo/theme/phone";
 import {
-  COMPOSER_QUIET_INK,
+  DROP_QUIET_INK,
   CONVERSATION_QUIET_INK,
   SEARCH_FLOOR_ON_WASH,
   SECTION_HEADER_INK,
@@ -31,17 +31,17 @@ export type PhoneContrastPair = ContrastPair<TextToken>;
 /**
  * How far down the wash a line of text sits, in points from the top of the
  * screen. The smallest status bar a phone has is 20 (an iPhone SE); a header
- * is at least `paneHeaderCompact` tall, and a list's first rows start a
+ * with its room is at least `HEADER` tall, and a list's first rows start a
  * section header's height under it. The top itself is measured too: content
- * scrolls up there under a floating header.
+ * scrolls up there under a page's name.
  */
 const SMALLEST_STATUS_BAR = 20;
+const HEADER = size.touch + space[3];
 const WASH_DEPTHS = {
   "the top of the wash": 0,
   "a header's depth": SMALLEST_STATUS_BAR,
-  "a section header's depth": SMALLEST_STATUS_BAR + size.paneHeaderCompact,
-  "a list's first rows":
-    SMALLEST_STATUS_BAR + size.paneHeaderCompact + space[7],
+  "a section header's depth": SMALLEST_STATUS_BAR + HEADER,
+  "a list's first rows": SMALLEST_STATUS_BAR + HEADER + space[7],
 } as const;
 
 /** The ground's opacity a fraction of the way down, between `Wash`'s stops. */
@@ -144,7 +144,7 @@ for (const [depth, points] of Object.entries(WASH_DEPTHS)) {
       backdrop,
     );
     // A conversation's times, marks and day line (#6909): its oldest rows
-    // scroll up under the floating header, where the wash is strongest.
+    // scroll up under a page's name, where the wash is strongest.
     add(
       "A conversation's time, mark or day line",
       tokenOf(CONVERSATION_QUIET_INK),
@@ -174,8 +174,8 @@ add(
 
 // The floating bars' glass over content: blurred (an iPhone before iOS 26,
 // and Android 12 and later where the chrome has a blur target, #7834) and
-// tinted (older Android, and Android glass with no target: the tab bar). The system's own glass (iOS 26) is not here:
-// it dims by itself, and only a screen can say how much.
+// tinted (older Android, and Android glass with no target: the bar). The system's own glass (iOS 26) is not here: it dims by itself, and
+// only a screen can say how much.
 const GLASS_FILLS = { blur: glass.fill, tinted: glass.fillSolid } as const;
 for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   const stack = [MID_CONTENT, fill, glass.sheen];
@@ -183,14 +183,31 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   add("A tab's label", "textMuted", color.textMuted, on, stack);
   add(
     "The selected tab's label",
-    "accentText",
-    accent.text,
+    "text",
+    color.text,
     `the held lens on ${on}`,
     [...stack, color.held],
   );
-  add("An action bar's title", "text", color.text, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
-  // In a thread's header, and in the plus sheet's line.
+  const well = [...stack, color.barWell];
+  const inWell = `the bar's line on ${on}`;
+  add(
+    "The line that opens the bar",
+    "textMuted",
+    color.textMuted,
+    inWell,
+    well,
+  );
+  add("Words left on the bar's line", "text", color.text, inWell, well);
+  add(
+    "The gold half of Frapp Intelligence's name on the bar's line",
+    "houseGold",
+    color.houseGold,
+    inWell,
+    well,
+  );
+  add("A fact in the bar", "text", color.text, on, stack);
+  add("The line under it", "textMuted", color.textMuted, on, stack);
+  // In a thread's header.
   add(
     "The gold half of Frapp Intelligence's name",
     "houseGold",
@@ -198,11 +215,14 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
     on,
     stack,
   );
+  // Rows over the words: what is scheduled, the @ and + lists.
+  add("A row over the words", "text", color.text, on, stack);
+  add("Its trailing words", "textMuted", color.textMuted, on, stack);
   // The composer's box is the same glass (#7834, #8087).
   add(
     "The composer's placeholder",
-    tokenOf(COMPOSER_QUIET_INK),
-    COMPOSER_QUIET_INK,
+    tokenOf(DROP_QUIET_INK),
+    DROP_QUIET_INK,
     on,
     stack,
   );
@@ -212,7 +232,13 @@ for (const [mode, fill] of Object.entries(GLASS_FILLS)) {
   const stack = [color.text, glass.fillSolid, glass.sheen];
   const on = "tinted glass, over light content";
   add("A tab's label", "textMuted", color.textMuted, on, stack);
-  add("An action bar's meta line", "textMuted", color.textMuted, on, stack);
+  add(
+    "The line under a fact in the bar",
+    "textMuted",
+    color.textMuted,
+    on,
+    stack,
+  );
 }
 
 export const PHONE_CONTRAST_PAIRS: readonly PhoneContrastPair[] = pairs;

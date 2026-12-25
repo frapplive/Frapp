@@ -72,6 +72,7 @@ vi.mock("../../shell/use-shell-access", () => ({
 }));
 vi.mock("../../shell/use-window-form", () => ({
   useWindowForm: () => (state.narrow ? "rail" : "wide"),
+  useWholeWindowForm: () => (state.narrow ? "rail" : "wide"),
 }));
 vi.mock("../../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),

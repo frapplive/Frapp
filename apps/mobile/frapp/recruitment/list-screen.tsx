@@ -1,3 +1,4 @@
+import { newThingLabel } from "@repo/validation";
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -31,25 +32,21 @@ import { useRunningRushBidVote } from "@repo/hooks/use-rush-bid-vote";
 import { asRoute } from "@/lib/href";
 import { createStoredPreference } from "@/lib/stored-preference";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { bidVotePath, prospectPath, SHELL_PATHS } from "../shell/places";
+import { bidVotePath, prospectPath, SHELL_PATHS, TABS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space } from "@repo/theme/phone";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
-import { NewButton } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
   Skeleton,
-  SkeletonControl,
   SkeletonHeading,
   SkeletonRow,
 } from "../ui/states";
@@ -60,6 +57,7 @@ import { MARK_SAYS } from "./failed";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
 import { StageBoard } from "./stage-board";
+import { ViewWord, ViewWordComing } from "../ui/view-word";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
 
 type ListView = "yours" | "everyone" | "board";
@@ -84,7 +82,7 @@ export function resetRecruitmentViewForTests(): void {
 
 /**
  * Recruitment on the phone (#7500, step 3G7 of #6457; R14Phones phone 1 and
- * R15Recruit's chair's phone board), pushed from the chapter's page. Web's
+ * R15Recruit's chair's phone board), pushed from the Chapter tab. Web's
  * `frapp/recruitment/recruitment-page.tsx` for the header's words and
  * order, and its `list.tsx` and `board.tsx` for what the list holds.
  *
@@ -129,7 +127,7 @@ export function RecruitmentListScreen() {
   useEffect(() => {
     if (!leave) return;
     if (router.canGoBack()) router.back();
-    else router.replace(asRoute(SHELL_PATHS.chapter));
+    else router.replace(asRoute(TABS.chapter.path));
   }, [leave, router]);
 
   // A stored view this viewer can't have falls back to one they can.
@@ -330,37 +328,40 @@ export function RecruitmentListScreen() {
     <Screen
       refreshable
       keep={`recruitment:${view}`}
+      bar={{
+        main:
+          access.add && entry.show && !hold.chatOnly
+            ? {
+                label: newThingLabel(RUSH_BOARD_WORDS.prospect),
+                track: "New prospect",
+                symbol: "invite",
+                unmet: hold.hold,
+                onPress: () => setAdding(true),
+              }
+            : null,
+      }}
       header={
         <Header
-          lead="back"
           title={term}
-          titleBelow
-          views={
-            // The switch comes with its counts, so its words never move.
+          picture="nameTag"
+          view={
+            // It comes with its counts, so its words never move.
             !entry.settled || (entry.show && onFirstTry(pipeline)) ? (
-              <SkeletonControl />
+              <ViewWordComing />
             ) : entry.show ? (
-              <ViewSwitch
+              <ViewWord
                 label={RUSH_BOARD_WORDS.views}
                 views={views}
                 value={view}
                 onChange={(next) => VIEW_PREFERENCE.set(next)}
-              />
-            ) : undefined
-          }
-          filter={
-            working ? (
-              <FilterButton count={filterCount}>
-                <FilterRowsBody filters={filters} />
-              </FilterButton>
-            ) : undefined
-          }
-          action={
-            access.add && entry.show && !hold.chatOnly ? (
-              <NewButton
-                thing={RUSH_BOARD_WORDS.prospect}
-                unmet={hold.hold}
-                onPress={() => setAdding(true)}
+                filter={
+                  working
+                    ? {
+                        count: filterCount,
+                        rows: <FilterRowsBody filters={filters} />,
+                      }
+                    : undefined
+                }
               />
             ) : undefined
           }
@@ -370,8 +371,7 @@ export function RecruitmentListScreen() {
     >
       <View style={styles.body}>
         <ReadOnlyRow />
-        {/* Its place stands while the list loads, so the rows land on their bars. */}
-        {banner || working || data === undefined ? (
+        {banner || filterCount > 0 ? (
           <View style={styles.top}>
             {banner ? (
               <Group>
@@ -414,18 +414,17 @@ export function RecruitmentListScreen() {
   );
 }
 
-/** The list's first section, or the board's stages over the picked one. */
+/** The list's first section, or the board's word over its stage. */
 function ListSkeleton({ board }: { board: boolean }) {
   return (
     <Skeleton label={RUSH_BOARD_WORDS.loading}>
       {board ? (
-        <View style={styles.stages}>
-          <SkeletonControl size="chip" />
-          <SkeletonControl size="chip" />
-          <SkeletonControl size="chip" />
+        <View style={styles.inset}>
+          <ViewWordComing />
         </View>
-      ) : null}
-      <SkeletonHeading over="section" />
+      ) : (
+        <SkeletonHeading over="section" />
+      )}
       <Group>
         <SkeletonRow />
         <SkeletonRow width="short" />
@@ -440,11 +439,4 @@ const styles = StyleSheet.create({
   body: { gap: space[4] },
   top: { gap: space[4] },
   inset: { paddingHorizontal: size.screenInset },
-  // As `StageBoard` spaces its chips.
-  stages: {
-    flexDirection: "row",
-    gap: space[2],
-    marginBottom: space[2],
-    paddingHorizontal: size.screenInset,
-  },
 });

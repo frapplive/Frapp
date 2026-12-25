@@ -9,7 +9,7 @@ import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
  * R15Recruit's chair's phone board): Yours and Everyone with the three
  * sections, the chair's board and its Move to, Add a prospect behind
  * `rush:add` and the paid-write hold, the vote on bids (#7674), the loading,
- * failed and empty states, and the "..."'s Sign-ups. What the sections and chips hold is
+ * failed and empty states, and the "..."'s Sign-ups. What the sections and stages hold is
  * `@repo/hooks`' (`rushWorkSections`, `rushStageTabs`), each with its own
  * spec; here the reads are stand-ins and the rules are real.
  */
@@ -132,6 +132,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { keptList } from "@/test/kept-list";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 /** Today on this phone, in whatever time zone the run is in. */
 const TODAY = "2026-12-10";
@@ -221,6 +222,7 @@ const draw = async () => {
 };
 const text = () => screenText(tree!);
 const { find, press, longPress } = pressByLabel(() => tree!);
+const { pick, views } = viewWord(() => tree!);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -247,22 +249,20 @@ describe("Recruitment's list on the phone", () => {
   it("keeps where each view was scrolled (#8669)", async () => {
     await draw();
     expect(keptList(tree!)).toBe("recruitment:yours");
-    await press(`${WORDS.everyone}, 4`);
+    await pick(WORDS.everyone);
     expect(keptList(tree!)).toBe("recruitment:everyone");
   });
 
   it("is titled in the chapter's word, with Yours and Everyone counting the open prospects", async () => {
     state.entry = entry(MEMBER, { term: "Rush" });
     await draw();
-    // The name has a line of its own, after the buttons (#8866).
-    expect(text().indexOf(RUSH_ADD_PROSPECT.title)).toBeGreaterThan(-1);
-    expect(text().indexOf("Rush")).toBeGreaterThan(
-      text().indexOf(RUSH_ADD_PROSPECT.title),
-    );
-    expect(find(`${WORDS.yours}, 2`)).toHaveLength(1);
-    expect(find(`${WORDS.everyone}, 4`)).toHaveLength(1);
+    expect(text()).toContain("Rush");
+    expect(text()).toContain(RUSH_ADD_PROSPECT.title);
     // Board is the chair's.
-    expect(text()).not.toContain(RUSH_BOARD_WORDS.board);
+    expect(await views()).toEqual([
+      `${WORDS.yours}. 2`,
+      `${WORDS.everyone}. 4`,
+    ]);
   });
 
   it("lists Yours in Due, Going quiet and On track, each saying when it is empty", async () => {
@@ -285,7 +285,7 @@ describe("Recruitment's list on the phone", () => {
 
   it("lists everyone's open prospects under Everyone, and never a closed one", async () => {
     await draw();
-    await press(/^Everyone/);
+    await pick(WORDS.everyone);
     const shown = text();
     expect(shown.indexOf(RUSH_WORK_SECTION_TITLES.quiet)).toBeLessThan(
       shown.indexOf("Jonah Reeves"),
@@ -314,7 +314,7 @@ describe("Recruitment's list on the phone", () => {
 
   it("keeps the view picked on this phone for the next visit", async () => {
     await draw();
-    await press(/^Everyone/);
+    await pick(WORDS.everyone);
     act(() => tree!.unmount());
     await draw();
     expect(text()).toContain("Jonah Reeves");
@@ -323,18 +323,18 @@ describe("Recruitment's list on the phone", () => {
   it("falls back to a view the role has when the kept one isn't theirs", async () => {
     state.entry = entry(CHAIR);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
+    await pick(RUSH_BOARD_WORDS.board);
     act(() => tree!.unmount());
     state.entry = entry(MEMBER);
     await draw();
-    expect(find(RUSH_BOARD_WORDS.board)).toHaveLength(0);
+    expect(await views()).not.toContain(RUSH_BOARD_WORDS.board);
     expect(text()).toContain(RUSH_WORK_SECTION_TITLES.due);
   });
 
   it("gives a role that can't own prospects Everyone alone", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
-    expect(find(/^Yours/)).toHaveLength(0);
+    expect(await views()).toEqual([]);
     expect(text()).toContain("Jonah Reeves");
     expect(text()).not.toContain(RUSH_BOARD_WORDS.signups);
   });
@@ -347,10 +347,9 @@ describe("Recruitment's list on the phone", () => {
     );
   });
 
-  it('opens Sign-ups from the "..." for anyone who can see the list', async () => {
+  it("opens Sign-ups from its button in the header for anyone who can see the list", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();
-    await press(/^More for/);
     await press(RUSH_BOARD_WORDS.signups);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
       "/recruitment-signups",
@@ -361,23 +360,23 @@ describe("Recruitment's list on the phone", () => {
 describe("the chair's board", () => {
   it("is a view only for a role with rush:manage", async () => {
     await draw();
-    expect(find(RUSH_BOARD_WORDS.board)).toHaveLength(0);
+    expect(await views()).not.toContain(RUSH_BOARD_WORDS.board);
     act(() => tree!.unmount());
     state.entry = entry(CHAIR);
     await draw();
-    expect(find(RUSH_BOARD_WORDS.board)).toHaveLength(1);
+    expect(await views()).toContain(RUSH_BOARD_WORDS.board);
   });
 
-  it("shows one stage at a time from its chips, with Closed folded and its reasons", async () => {
+  it("shows one stage at a time under its word, with Closed folded and its reasons", async () => {
     state.entry = entry(CHAIR);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
-    expect(find("New 3")).toHaveLength(1);
-    expect(find("Met 1")).toHaveLength(1);
-    expect(find("Closed 1")).toHaveLength(1);
+    await pick(RUSH_BOARD_WORDS.board);
+    expect(await views()).toEqual(
+      expect.arrayContaining(["New. 3", "Met. 1", "Closed. 1"]),
+    );
     expect(text()).toContain("Owen Bradley");
     expect(text()).not.toContain("Felix Arnold");
-    await press("Closed 1");
+    await pick("Closed");
     expect(text()).toContain("Miles Cortez");
     expect(text()).toContain(RUSH_CLOSED_REASON_LABELS.not_interested);
     expect(text()).not.toContain("Owen Bradley");
@@ -387,7 +386,7 @@ describe("the chair's board", () => {
     expect(text()).toContain("Miles Cortez");
   });
 
-  it("puts someone given a bid, and someone who joined, on their own chips", async () => {
+  it("puts someone given a bid, and someone who joined, under their own stages", async () => {
     const given = {
       bid_state: "extended" as const,
       bid_extended_at: new Date(2026, 11, 9, 20).toISOString(),
@@ -411,27 +410,28 @@ describe("the chair's board", () => {
     state.entry = entry(CHAIR);
     await draw();
     // Bid given is still open work; joined isn't, and isn't closed either.
-    expect(find(`${WORDS.everyone}, 3`)).toHaveLength(1);
-    await press(RUSH_BOARD_WORDS.board);
-    expect(find("New 2")).toHaveLength(1);
-    expect(find("Closed 1")).toHaveLength(1);
+    expect(await views()).toContain(`${WORDS.everyone}. 3`);
+    await pick(RUSH_BOARD_WORDS.board);
+    expect(await views()).toEqual(
+      expect.arrayContaining(["New. 2", "Closed. 1"]),
+    );
 
-    await press("Bid given 1");
+    await pick("Bid given");
     expect(text()).toContain("Bid given yesterday");
     await longPress(/^Isaac Byrne/);
     // Their stage is hidden while the bid stands, so only closing is offered.
     expect(find(`${RUSH_MOVE_WORDS.moveTo} Met`)).toHaveLength(0);
     expect(find(`${RUSH_MOVE_WORDS.moveTo} Passed`)).toHaveLength(1);
 
-    await press("Joined 1");
+    await pick("Joined");
     expect(text()).toContain("Joined today");
     expect(find(/^Felix Arnold/, "onLongPress")).toHaveLength(0);
 
-    await press("Closed 1");
+    await pick("Closed");
     expect(text()).toContain("Said no to a bid");
   });
 
-  it("marks someone given a bid joined from the row's ring, then shows the chip that took its place", async () => {
+  it("marks someone given a bid joined from the row's ring, then shows the stage that took its place", async () => {
     const given = (extra: Partial<RushPipelineCandidate> = {}) =>
       PROSPECTS.map((each) =>
         each.id === "p3"
@@ -446,9 +446,9 @@ describe("the chair's board", () => {
     state.pipeline = pipeline(given());
     state.entry = entry([...CHAIR, "rush:bid"]);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
+    await pick(RUSH_BOARD_WORDS.board);
     expect(find(/^Mark joined/)).toHaveLength(0);
-    await press("Bid given 1");
+    await pick("Bid given");
     await press("Mark joined: Isaac Byrne");
     expect(state.mark).toHaveBeenCalledWith("joined", {
       candidateId: "p3",
@@ -456,7 +456,7 @@ describe("the chair's board", () => {
     });
     act(() => tree!.unmount());
 
-    // Nobody is left under Bid given, so its chip goes.
+    // Nobody is left under Bid given, so it goes.
     state.pipeline = pipeline(
       given({
         bid_state: "accepted",
@@ -464,8 +464,8 @@ describe("the chair's board", () => {
       }),
     );
     await draw();
-    expect(find(/^Bid given/)).toHaveLength(0);
     expect(text()).toContain("Joined today");
+    expect((await views()).join()).not.toContain("Bid given");
   });
 
   it("draws no ring for a role that can't mark bids", async () => {
@@ -476,15 +476,15 @@ describe("the chair's board", () => {
     );
     state.entry = entry(CHAIR);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
-    await press("Bid given 1");
+    await pick(RUSH_BOARD_WORDS.board);
+    await pick("Bid given");
     expect(find(/^Mark joined/)).toHaveLength(0);
   });
 
   it("moves a prospect from a long press, asking why before closing", async () => {
     state.entry = entry(CHAIR);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
+    await pick(RUSH_BOARD_WORDS.board);
     await longPress(/^Isaac Byrne/);
     await press(`${RUSH_MOVE_WORDS.moveTo} Met`);
     expect(state.move).toHaveBeenCalledWith(
@@ -504,7 +504,7 @@ describe("the chair's board", () => {
   it("opens a prospect's moves from the row's visible \"...\" too (#7900)", async () => {
     state.entry = entry(CHAIR);
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
+    await pick(RUSH_BOARD_WORDS.board);
     await press("More for Isaac Byrne");
     await press(`${RUSH_MOVE_WORDS.moveTo} Met`);
     expect(state.move).toHaveBeenCalledWith(
@@ -517,7 +517,7 @@ describe("the chair's board", () => {
     state.entry = entry(CHAIR);
     state.hold = "Read only";
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
+    await pick(RUSH_BOARD_WORDS.board);
     expect(find(/^Isaac Byrne/, "onLongPress")).toHaveLength(0);
   });
 });
@@ -581,8 +581,9 @@ describe("the chapter's vote on bids (#7674)", () => {
       data: rushPipelineFixture(BID_READY),
     };
   };
-  const menu = async () => {
-    await press(/^More for/);
+  /** What the header offers about a vote, its "..." opened if it has one. */
+  const offered = async () => {
+    if (find(/^More for/).length > 0) await press(/^More for/);
     return find(/vote/i).map((node) => node.props.accessibilityLabel as string);
   };
 
@@ -591,7 +592,7 @@ describe("the chapter's vote on bids (#7674)", () => {
     await draw();
     const row = new RegExp(`^${RUSH_BID_VOTE_WORDS.title}, `);
     expect(find(row)).not.toHaveLength(0);
-    await press(/^Everyone/);
+    await pick(WORDS.everyone);
     await press(row);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
       "/bid-vote?vote=v9",
@@ -612,19 +613,19 @@ describe("the chapter's vote on bids (#7674)", () => {
     chair();
     state.entry = entry(CHAIR);
     await draw();
-    expect(await menu()).toHaveLength(0);
+    expect(await offered()).toHaveLength(0);
     act(() => tree!.unmount());
 
     chair();
     await draw();
-    expect(await menu()).toContain(START.title);
+    expect(await offered()).toContain(START.title);
     act(() => tree!.unmount());
 
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
-    await press("New 3");
+    await pick(RUSH_BOARD_WORDS.board);
+    await pick("New");
     expect(find(START.title)).toHaveLength(0);
-    await press("Bid ready 2");
+    await pick("Bid ready");
     await press(START.title);
     expect(text()).toContain(START.room);
     expect(text()).toContain(START.until);
@@ -634,8 +635,8 @@ describe("the chapter's vote on bids (#7674)", () => {
     chair();
     state.vote = rushBidVoteFixture({ id: "v9", viewer_runs: true });
     await draw();
-    await press(RUSH_BOARD_WORDS.board);
-    await press("Bid ready 2");
+    await pick(RUSH_BOARD_WORDS.board);
+    await pick("Bid ready");
     expect(find(START.title)).toHaveLength(0);
     await press(RUSH_BID_VOTE_WORDS.title);
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
@@ -797,7 +798,7 @@ describe("the list's states", () => {
   it("goes back when the viewer's role or chapter can't use it", async () => {
     state.entry = entry([], { show: false, settled: true });
     await draw();
-    // Opened by a link, with nothing behind it: the chapter's page.
+    // Opened by a link, with nothing behind it: the Chapter tab.
     expect(vi.mocked(useRouter)().replace).toHaveBeenCalledWith("/chapter");
     act(() => tree!.unmount());
     vi.mocked(vi.mocked(useRouter)().canGoBack).mockReturnValueOnce(true);

@@ -23,7 +23,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
+import type { BarSearch } from "../ui/bar-middle";
 import { FilterButton } from "../ui/filter-button";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -43,9 +43,9 @@ const SYMBOLS: Partial<Record<BackworkMenuAction, SymbolName>> = {
 
 /**
  * Backwork on the phone (3C12, #7304): web's
- * `resources/backwork/backwork-view.tsx`, in its words and order. The field
- * says how much it searches, the Filter button beside it opens the filters
- * in a sheet with what is on as chips under it, then the files as rows: a
+ * `resources/backwork/backwork-view.tsx`, in its words and order. The bar's
+ * search says how much it searches, the Filter button opens the filters in a
+ * sheet with what is on as chips under it, then the files as rows: a
  * tap hands the file to the share sheet, saved or sent on, never shown as a
  * page (`spec/behavior/backwork.md` § Storage), and a long press opens its
  * menu as a sheet (`backworkMenu`'s phone rows: Save or share, Details, and
@@ -53,16 +53,19 @@ const SYMBOLS: Partial<Record<BackworkMenuAction, SymbolName>> = {
  * web (plan 245's questions 2 and 3), so the drafts line says to finish
  * them there.
  */
-export function BackworkView({
+export function useBackworkView({
+  on,
   viewer,
   hold,
 }: {
+  /** Backwork is the view showing, so its library is read. */
+  on: boolean;
   viewer: BackworkViewer;
   /** Why a paid write can't be made right now, or null. */
   hold: string | null;
-}) {
-  const library = useBackworkLibrary(true);
-  const drafts = useBackworkDraftCount(viewer.uploads);
+}): { body: ReactNode; search: BarSearch | null } {
+  const library = useBackworkLibrary(on);
+  const drafts = useBackworkDraftCount(on && viewer.uploads);
   const [typed, setTyped] = useKeptView("backwork:search", "");
   const query = useDeferredValue(typed);
   const search = useBackworkSearch(library.rows, query);
@@ -93,20 +96,13 @@ export function BackworkView({
   } else {
     body = (
       <>
-        <View style={styles.field}>
-          <View style={styles.fill}>
-            <SearchField
-              value={typed}
-              onChange={setTyped}
-              placeholder={BACKWORK_WORDS.searchAll(library.rows.length)}
-            />
-          </View>
-          {search.filterRows.length > 0 ? (
-            <FilterButton form="worded" count={search.filterCount}>
+        {search.filterRows.length > 0 ? (
+          <View style={styles.tools}>
+            <FilterButton count={search.filterCount}>
               <FilterRowsBody filters={search.filterRows} />
             </FilterButton>
-          ) : null}
-        </View>
+          </View>
+        ) : null}
         <View style={styles.inset}>
           <ActiveFilterChips filters={search.filterRows} />
         </View>
@@ -126,18 +122,28 @@ export function BackworkView({
     );
   }
 
-  return (
-    <>
-      {drafts > 0 ? (
-        <View style={styles.inset}>
-          <Text style={styles.line}>
-            {`${BACKWORK_WORDS.drafts(drafts)}. ${BACKWORK_WORDS.finishOnWeb}.`}
-          </Text>
-        </View>
-      ) : null}
-      {body}
-    </>
-  );
+  return {
+    search:
+      library.rows && library.rows.length > 0
+        ? {
+            value: typed,
+            onChange: setTyped,
+            placeholder: BACKWORK_WORDS.searchAll(library.rows.length),
+          }
+        : null,
+    body: (
+      <>
+        {drafts > 0 ? (
+          <View style={styles.inset}>
+            <Text style={styles.line}>
+              {`${BACKWORK_WORDS.drafts(drafts)}. ${BACKWORK_WORDS.finishOnWeb}.`}
+            </Text>
+          </View>
+        ) : null}
+        {body}
+      </>
+    ),
+  };
 }
 
 function BackworkList({
@@ -334,13 +340,7 @@ function useBackworkMenu(
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
-  field: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-  },
-  fill: { flex: 1 },
+  tools: { flexDirection: "row", paddingHorizontal: size.screenInset },
   section: { gap: space[1] },
   line: { ...text("label"), color: color.textMuted },
   lines: { gap: space[3], paddingBottom: space[4] },

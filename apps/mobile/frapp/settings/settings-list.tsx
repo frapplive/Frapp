@@ -1,12 +1,6 @@
 import { matchWords } from "@repo/hooks/lit-words";
 import { useEffect, useMemo, useState } from "react";
-import {
-  AccessibilityInfo,
-  Keyboard,
-  Platform,
-  StyleSheet,
-  View,
-} from "react-native";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -31,11 +25,7 @@ import {
   type SettingsPage,
   type SettingsSearchOpened,
 } from "@repo/hooks";
-import {
-  CONTROL_WORDS,
-  SHELL_PLACE_NAMES,
-  SHELL_WORDS,
-} from "@repo/validation";
+import { SHELL_PLACE_NAMES, SHELL_WORDS } from "@repo/validation";
 import { LEGAL_LINKS } from "@/lib/more/legal";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useIsCouncil } from "@/lib/tenant-kind";
@@ -43,8 +33,6 @@ import { useLatestTrack } from "@/lib/use-latest-track";
 import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -55,7 +43,7 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { VersionLine } from "./version-line";
 
-/** Each list's title: Profile › Settings, the chapter's page › Chapter settings. */
+/** Each list's title: Profile › Settings, the Chapter tab › Chapter settings. */
 export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
   personal: SHELL_WORDS.settings,
   chapter: SHELL_PLACE_NAMES.chapterSettings,
@@ -67,7 +55,7 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
  * Opens a setting from the new tree: its page here once that page is built
  * (`isSettingsPageBuilt`, 3F2 #7444 onward), else where it lives today, lit
  * at it (`openSetting`). The lists' search and the
- * Search screen's Settings group all open a setting here.
+ * bar's Settings results all open a setting here.
  */
 export function openNewSetting(
   router: ReturnType<typeof useRouter>,
@@ -143,55 +131,15 @@ function SettingRow({
 }
 
 /**
- * Search settings over a list: the field, and on an iPhone Cancel beside it
- * while it is in use, which empties it and puts the keyboard away, as every
- * iPhone search field has (Paul, 2026-12-19, retiring the "no Cancel"
- * rule). Android's search has none: Back and the field's own clear do it.
- */
-function SettingsSearchBar({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const [focused, setFocused] = useState(false);
-  return (
-    <View style={styles.searchBar}>
-      <View style={styles.searchField}>
-        <SearchField
-          onWash
-          value={value}
-          onChange={onChange}
-          onFocusChange={setFocused}
-          placeholder={SETTINGS_WINDOW_WORDS.search}
-        />
-      </View>
-      {Platform.OS === "ios" && (focused || value !== "") ? (
-        <Button
-          variant="plain"
-          label={CONTROL_WORDS.cancel}
-          onPress={() => {
-            onChange("");
-            Keyboard.dismiss();
-          }}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-/**
  * Settings on the phone (cutover 3F, #6456; R12Phones): two lists, the same
  * pages in the same order and words as web's window (`settings-window.tsx`
  * in `apps/web/frapp/settings`). Profile › Settings holds User's pages, then
- * What's new and Terms and privacy; the chapter's page › Chapter settings
+ * What's new and Terms and privacy; the Chapter tab › Chapter settings
  * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *
- * The title stays; Search settings sits under it (2026-12-19: the field
- * had taken the title's place) and lists its finds under Your settings and
- * Chapter settings in place of the pages, each with where it lives, as
+ * Search settings is in the bar, and lists its finds under Your settings
+ * and Chapter settings in place of the pages, each with where it lives, as
  * web's does. Every row leads with its page's symbol.
  */
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
@@ -264,13 +212,14 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          title={SETTINGS_LIST_TITLES[area]}
-          searchBar={<SettingsSearchBar value={typed} onChange={setTyped} />}
-        />
-      }
+      bar={{
+        search: {
+          value: typed,
+          onChange: setTyped,
+          placeholder: SETTINGS_WINDOW_WORDS.search,
+        },
+      }}
+      header={<Header title={SETTINGS_LIST_TITLES[area]} picture="keys" />}
     >
       <View style={styles.groups}>
         {found ? (

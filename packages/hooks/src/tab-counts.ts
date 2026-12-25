@@ -5,7 +5,7 @@ import { useChannelUnreadCounts, useChannels } from "./use-chat";
 export { useDueTaskCount } from "./calendar-task-view";
 
 /**
- * The counts the phone's Chat and Messages tabs wear and web's Messages row
+ * The counts the phone's Chat tab wears and web's Messages row
  * wears (#8300), from the channel list and the server's unread counts, the
  * reads the channel rows draw from. Both 0 while either is unknown.
  */

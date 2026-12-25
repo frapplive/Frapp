@@ -69,7 +69,6 @@ vi.mock("./channel-list", () => ({
 vi.mock("./recording-row", () => ({
   RecordingRow: ({ form }: { form: string }) => <span>Recording, {form}</span>,
 }));
-vi.mock("./home-sections", () => ({ OnDot: () => <i data-on-dot /> }));
 
 import { CHANNEL_LIST_WORDS, CHANNELS_HOME_WORDS } from "@repo/validation";
 import { Sidebar } from "./sidebar";
@@ -337,7 +336,7 @@ describe("the connection mark", () => {
     data.eventOn = true;
     draw("rail");
     const button = screen.getByRole("button", { name: on });
-    expect(button.querySelector("[data-on-dot]")).not.toBeNull();
+    expect(button.lastElementChild).toHaveAttribute("aria-hidden", "true");
     data.eventOn = false;
   });
 });

@@ -50,7 +50,6 @@ import {
 } from "../events/event-form-screen";
 import { NewTaskScreen, type TaskFormChat } from "../tasks/task-form-screen";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { TextField } from "../ui/field";
@@ -75,11 +74,9 @@ import { usePlusCreateContext } from "./composer-attach";
  * restored" when it opens on a kept one, the borderless title, what went
  * wrong on the last press, then one group of property rows in web's order.
  *
- * The poll's commit ("Create poll") sits in the floating action bar, where
- * a phone form commits (`frapp-ui.md` § ActionBar), greyed with its reason
- * until the form is ready, as web's header button is (Paul, plan 125).
- * New event and New task put Cancel and theirs on top, as R15Calendar
- * draws them.
+ * The poll's commit ("Create poll") sits in the bar beside Cancel, where every
+ * phone form commits (`frapp-ui.md` § Bar), greyed with its reason until the
+ * form is ready, as web's header button is (Paul, plan 125).
  *
  * The draft is kept per conversation (`useCreateDraft`, which web's pane
  * shares): a swipe back or Android's back keeps it, and the plus's row then
@@ -152,9 +149,9 @@ function StagedForm({
 }
 
 /**
- * The poll's frame, as web's `FormPane`: the header's title
- * and its X (which asks before it throws work away), the commit in the
- * action bar, "Draft restored", the borderless title, what went wrong on
+ * The poll's frame, as web's `FormPane`: the header's title,
+ * Cancel (which asks before it throws work away) and the commit in the bar,
+ * "Draft restored", the borderless title, what went wrong on
  * the last press, then one group of property rows.
  */
 function CreateFrame({
@@ -193,24 +190,17 @@ function CreateFrame({
   });
   return (
     <Screen
-      header={
-        <Header
-          lead="close"
-          title={heading}
-          onLead={() => guard.attempt(onClose)}
-        />
-      }
-      bar={
-        <ActionBar
-          main={{
-            label: actionLabel,
-            track: "create-screen: action label",
-            onPress: onAction,
-            unmet,
-            pending,
-          }}
-        />
-      }
+      header={<Header title={heading} />}
+      bar={{
+        onCancel: () => guard.attempt(onClose),
+        main: {
+          label: actionLabel,
+          track: "create-screen: action label",
+          onPress: onAction,
+          unmet,
+          pending,
+        },
+      }}
     >
       <View style={styles.form}>
         <View style={styles.inset}>

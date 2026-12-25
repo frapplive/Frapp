@@ -42,7 +42,6 @@ import { Field, TextField } from "../ui/field";
 import { type MenuEntry } from "../ui/menu";
 import { Group, GroupNote, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { Sheet } from "../ui/sheet";
 import {
   EmptyLine,
@@ -53,6 +52,7 @@ import {
 } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
+import { ViewWord } from "../ui/view-word";
 import { Stats } from "./recruitment-rows";
 
 /**
@@ -333,7 +333,7 @@ function Preview({ page }: { page: SchoolPage }) {
     <View style={styles.form}>
       {stats.length > 0 ? <Stats stats={stats} /> : null}
       {view && views.length > 1 ? (
-        <ViewSwitch
+        <ViewWord
           label={SCHOOL_PAGE_WORDS.views}
           views={views}
           value={view}

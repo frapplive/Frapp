@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import type { NeedsYouList } from "@repo/hooks";
 
 /**
  * The data the phone's channel list reads, faked once for every spec that
@@ -16,6 +15,7 @@ export type FakeChannel = {
   type: string;
   category_id?: string | null;
   hidden?: boolean;
+  is_read_only?: boolean;
 };
 
 export const chatList = {
@@ -28,6 +28,8 @@ export const chatList = {
     unread_count: number;
     mention_count: number;
   }[],
+  /** `GET /v1/channels/latest`: the last thing said in each. */
+  latest: [] as unknown[],
   levels: [] as { channel_id: string; level: string }[],
   collapsed: new Set<string>(),
   pinned: new Set<string>(),
@@ -39,15 +41,13 @@ export const chatList = {
   permissions: [] as string[],
   /** `GET /v1/threads`, for the rows under each channel (#5277). */
   threads: [] as unknown[],
-  /** The section above the list, on Chat home drawn whole (#8301). */
-  needsYou: null as NeedsYouList | null,
 };
 
 export const fakeChannel = (
   id: string,
   name: string,
   category_id: string | null = null,
-): FakeChannel => ({ id, name, type: "TEXT", category_id });
+): FakeChannel => ({ id, name, type: "PUBLIC", category_id });
 
 export function resetChatList() {
   chatList.channels = [fakeChannel("a", "general"), fakeChannel("b", "rides")];
@@ -60,13 +60,13 @@ export function resetChatList() {
   ];
   chatList.unread = [];
   chatList.pinned = new Set();
+  chatList.latest = [];
   chatList.levels = [];
   chatList.collapsed = new Set();
   chatList.filters = { unreadOnly: false, hideMuted: false };
   chatList.writeErrors = [];
   chatList.permissions = [];
   chatList.threads = [];
-  chatList.needsYou = null;
 }
 resetChatList();
 
@@ -98,6 +98,9 @@ export async function channelListHooks() {
   const sections = await vi.importActual<
     typeof import("@repo/hooks/channel-sections")
   >("@repo/hooks/channel-sections");
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
   const badge = await vi.importActual<
     typeof import("@repo/hooks/channel-badge")
   >("@repo/hooks/channel-badge");
@@ -111,6 +114,12 @@ export async function channelListHooks() {
     useChapterAccent: () => null,
     // The chapter's chat background, warmed with the list (#8028).
     useChapterChatBackgroundWhile: () => ({ data: undefined }),
+    previewNames: names.previewNames,
+    useViewerUserId: () => "me",
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) => ({ u1: "Sam Abernathy" })[id],
+    }),
+    useChannelLatestMessages: () => ({ data: chatList.latest }),
     useChannels: () => ({
       data: chatList.channels,
       isError: chatList.channelsError,

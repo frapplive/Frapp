@@ -227,7 +227,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
   "/": () => TABS.chat.path,
   "/activity": activityArrival,
   "/tasks": activityArrival,
-  "/messages": () => TABS.messages.path,
+  "/messages": () => PLACE_PATHS.messages,
   "/you": () => TABS.profile.path,
   "/arrange-channels": (params) =>
     asItCame(SHELL_PATHS.arrangeChannels, params),
@@ -350,7 +350,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
       case RUSH_SETTINGS_NOTIFICATION_SCREEN:
         return CARD_CHANNEL_PATH;
       default:
-        return SHELL_PATHS.notifications;
+        return TABS.notifications.path;
     }
   },
   // Photos and one album (3H, #7694); today's album takes the same `id`.
@@ -378,7 +378,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     return id ? prospectPath(id) : PLACE_PATHS.recruitment;
   },
   "/rush": () => PLACE_PATHS.recruitment,
-  "/search": (params) => asItCame(SHELL_PATHS.search, params),
+  // Search is in the bar, over every tab (#9140).
+  "/search": () => HOME_PATH,
   "/service-hours": () => profilePath("service"),
   "/study": () => profilePath("study"),
   // The suggestions push names the minutes its tasks came from (#7811):

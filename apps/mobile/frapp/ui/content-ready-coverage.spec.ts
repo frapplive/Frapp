@@ -26,11 +26,13 @@ function files(dir: string): string[] {
 const NOT_A_SCREEN: Record<string, string> = {
   "ui/states.tsx": "the shared Skeleton itself",
   "ui/button.tsx": "a pressed button's pending state",
+  "ui/bar-main.tsx": "the bar's button in flight",
+  "ui/bar-middle.tsx": "the bar's quiet choice in flight",
   "ask/ask-card.tsx": "an answer streaming in after the screen is there",
   "ask/ask-sources.tsx": "a source's link resolving under an answer",
   "chat/away-card.tsx":
     "what a member missed being summarized, over a channel list that is there",
-  "chat/composer-field.tsx": "the composer's own send in flight",
+  "ui/drop-words.tsx": "a message's own send in flight",
   "chat/composer-uploads.tsx": "a photo uploading in the composer",
   "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
   "chat/album-offer.tsx":
@@ -58,7 +60,7 @@ describe("click to content covers the new phone (#7604)", () => {
   it("the shell and the screens before it are timed", () => {
     expect(
       readFileSync(join(FRAPP, "shell", "frapp-shell.tsx"), "utf8"),
-    ).toMatch(/<MoveTiming>\{children\}<\/MoveTiming>/);
+    ).toMatch(/<MoveTiming>\s*<BarHost[^{]*\{.*\}>\{children\}<\/BarHost>/);
     expect(
       readFileSync(join(FRAPP, "start", "start-layout.tsx"), "utf8"),
     ).toMatch(/<MoveTiming>\s*<Routes\b/);

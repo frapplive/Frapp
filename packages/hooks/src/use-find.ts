@@ -73,7 +73,7 @@ function hiddenKinds(access: ShellAccess, searches: boolean): Set<FindGroup> {
 
 /**
  * Search's state on web (`find-dialog.tsx`) and the phone
- * (`search-screen.tsx`): what is typed, what it finds, and whether it is
+ * (`find-results.tsx`): what is typed, what it finds, and whether it is
  * still looking, found nothing or failed (#6964). Before anything is typed
  * it is the channels opened last and the ones with something new; a letter
  * or two narrows the channels; from three the chapter is searched.
@@ -87,6 +87,7 @@ export function useFind({
   access,
   recentIds,
   debounceMs,
+  typed: held,
 }: {
   app: "web" | "phone";
   /** `shellLook`'s, from the open chapter and the member's permissions. */
@@ -95,8 +96,11 @@ export function useFind({
   recentIds: string[];
   /** `timing.searchDebounce`. */
   debounceMs: number;
+  /** What is typed and how it changes, when whoever opened this holds it. */
+  typed?: readonly [string, (typed: string) => void];
 }) {
-  const [typed, setTyped] = useState("");
+  const own = useState("");
+  const [typed, setTyped] = held ?? own;
   const [filter, setFilter] = useState<FindFilter>("All");
   const jump = useChannelJump(recentIds);
 
@@ -156,7 +160,16 @@ export function useFind({
             documents,
           })
         : [],
-    [mode, letters, filter, jump.channels, payload, settings, hidden, documents],
+    [
+      mode,
+      letters,
+      filter,
+      jump.channels,
+      payload,
+      settings,
+      hidden,
+      documents,
+    ],
   );
   const lettersMatches = useMemo(
     () =>
@@ -214,8 +227,7 @@ export function useFind({
     filter,
     showAll: () => setFilter("All"),
     /** Narrows to one kind; again on the same one shows them all. */
-    toggle: (group: FindGroup) =>
-      setFilter(filter === group ? "All" : group),
+    toggle: (group: FindGroup) => setFilter(filter === group ? "All" : group),
     /** Each kind this member can find, with what was found of it. */
     kinds: kinds.map((found) => ({
       ...found,

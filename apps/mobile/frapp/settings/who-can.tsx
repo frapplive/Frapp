@@ -95,21 +95,22 @@ export function PermissionScreen({
         (candidate) => candidate.permission === permission,
       )
     : undefined;
-  const header = (
-    <Header lead="back" backTo={backTo} title={entry?.label ?? backTo} />
-  );
-  if (!entry) return <Screen header={header}>{null}</Screen>;
+  const top = {
+    bar: { backTo },
+    header: <Header title={entry?.label ?? backTo} />,
+  };
+  if (!entry) return <Screen {...top}>{null}</Screen>;
   if (whoCan.failed) {
     return (
-      <Screen header={header}>
+      <Screen {...top}>
         <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />
       </Screen>
     );
   }
-  if (whoCan.loading) return <Screen header={header}>{null}</Screen>;
+  if (whoCan.loading) return <Screen {...top}>{null}</Screen>;
   const view = whoCan.viewOf(permission);
   return (
-    <Screen header={header}>
+    <Screen {...top}>
       <View style={styles.groups}>
         <Text style={styles.line}>{entry.description}</Text>
         <View>

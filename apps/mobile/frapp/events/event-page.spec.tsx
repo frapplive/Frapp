@@ -4,7 +4,8 @@ import {
   handedSuggestionChange,
   handedSuggestionEvent,
 } from "./suggestion-change";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance,
+  type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
@@ -13,8 +14,10 @@ import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { ReactNode } from "react";
 import { Text } from "react-native";
-import { color } from "@repo/theme/phone";
+import { color, space } from "@repo/theme/phone";
+import type { BarAsks } from "../ui/bar-asks";
 import { tellOpenedAgain } from "../ui/opened-again";
+import { EventTabs } from "./event-tabs";
 
 /**
  * An event's screen on the phone (#7005), web's `EventPage`
@@ -22,6 +25,11 @@ import { tellOpenedAgain } from "../ui/opened-again";
  * `useEventPage`'s, specified where it lives; these pin what the screen
  * draws from it and the writes its buttons make, in web's words.
  */
+const INSETS = vi.hoisted(() => ({ top: 0, right: 0, bottom: 0, left: 0 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => INSETS,
+}));
+
 const state = vi.hoisted(() => ({
   agenda: { visible: false } as unknown,
   removeMinutes: vi.fn(),
@@ -30,7 +38,7 @@ const state = vi.hoisted(() => ({
   minutesBar: null as unknown,
   // The recorder is `event-recorder.spec.tsx`'s; here, what it hands over.
   recorder: {
-    bar: undefined as ReactNode,
+    bar: undefined as BarAsks | undefined,
     holding: false,
     underWay: false,
     coming: false,
@@ -331,6 +339,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import { takeStagedCard } from "@repo/chat-core/staged-card";
+import { EVENT_MENU_WORDS } from "@repo/hooks/event-menu";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { WHO_FINDER_WORDS } from "@repo/hooks/event-who-choices";
 import {
@@ -355,9 +364,12 @@ import {
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
 import { EventScreen } from "@/frapp/events/event-page";
+import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { Screen } from "@/frapp/ui/screen";
+import { drawnText, screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
+import { viewWord } from "@/test/view-word";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -685,6 +697,8 @@ function person(id: string, came = false, excused = false) {
 
 describe("an event's screen on the phone", () => {
   let tree: ReactTestRenderer | undefined;
+  /** The page's sections, under the word that says which. */
+  const sections = viewWord(() => tree!);
 
   /**
    * The menus a page draws besides its header's ⋯ (Copy link and Send in
@@ -721,12 +735,18 @@ describe("an event's screen on the phone", () => {
     tree = undefined;
   });
 
+  /** What the page's own scroll view was told. */
+  const scrollTo = vi.fn();
   const draw = async (askOnOpen = false) => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <EventScreen eventId="e1" askOnOpen={askOnOpen} />
         </FrappUi>,
+        {
+          createNodeMock: (element) =>
+            (element.type as unknown) === "ScrollView" ? { scrollTo } : null,
+        },
       );
     });
     return tree!;
@@ -737,6 +757,8 @@ describe("an event's screen on the phone", () => {
         node.props.accessibilityLabel === label &&
         typeof node.props.onPress === "function",
     );
+  /** What the page asks of the phone's bar. */
+  const bar = (): BarAsks => tree!.root.findByType(Screen).props.bar;
   const press = async (label: string) => {
     const [target] = labelled(label);
     expect(target, label).toBeDefined();
@@ -749,17 +771,18 @@ describe("an event's screen on the phone", () => {
         node.props.accessibilityLabel === EVENT_PAGE_WORDS.askPlaceholder,
     );
 
-  it("draws the head in web's order: type and its facts, name, when, the quiet line", async () => {
+  it("draws the head in order: name, type and its facts, when, the quiet line", async () => {
     state.page = ready({ description: "Bring dues." });
     await draw();
     const lines = screenText(tree!).split("\n");
     const at = (line: string) => lines.indexOf(line);
-    expect(at("Chapter meeting")).toBeGreaterThanOrEqual(0);
+    // Its name is the page's (#9141).
+    expect(at("Chapter")).toBeGreaterThanOrEqual(0);
+    expect(at("Chapter")).toBeLessThan(at("Chapter meeting"));
     // The facts are symbols with their words on a tap (#7897); the points'
     // number is the one drawn beside its symbol.
     expect(at("Chapter meeting")).toBeLessThan(at("10"));
-    expect(at("10")).toBeLessThan(at("Chapter"));
-    expect(at("Chapter")).toBeLessThan(
+    expect(at("10")).toBeLessThan(
       at("Sunday, December 6 · 6:48 – 7:48 PM"),
     );
     expect(at("Sunday, December 6 · 6:48 – 7:48 PM")).toBeLessThan(
@@ -891,16 +914,14 @@ describe("an event's screen on the phone", () => {
     expect(screenText(tree!)).toContain("Northfield's plan ended October 31");
   });
 
-  it("draws no tabs when the meeting has no posted minutes", async () => {
+  it("draws no sections when the meeting has no posted minutes", async () => {
     state.page = ready({ phase: "past" });
     await draw();
     expect(screenText(tree!)).not.toContain("Summary");
-    expect(
-      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
-    ).toHaveLength(0);
+    expect(sections.shown()).toEqual([]);
   });
 
-  it("holds the tabs' places while an ended meeting's minutes load (#7607)", async () => {
+  it("holds the sections' place while an ended meeting's minutes load (#7607)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = { status: "loading", coming: true };
     await draw();
@@ -1006,6 +1027,65 @@ describe("an event's screen on the phone", () => {
     expect(state.push).toHaveBeenCalledWith("/event-edit?id=e1");
   });
 
+  /** The ⋯'s rows, by name. */
+  const menuRows = () =>
+    (
+      tree!.root.findByType(Header).props.more as (
+        { label: string } | "separator"
+      )[]
+    ).map((row) => (row === "separator" ? row : row.label));
+  /** Who may change every event, which the ⋯ asks for itself. */
+  const asOfficer = async (run: () => Promise<void>) => {
+    state.permissions = ["*"];
+    try {
+      await run();
+    } finally {
+      state.permissions = [];
+    }
+  };
+
+  it("keeps Edit in the bar before the event, and nowhere else", () =>
+    asOfficer(async () => {
+      state.page = ready({ canEdit: true });
+      await draw();
+      expect(bar().main?.label).toBe(EVENT_PAGE_WORDS.edit);
+      expect(menuRows()).not.toContain(EVENT_MENU_WORDS.edit);
+    }));
+
+  // Paul, 2026-12-14 (#7976): people open a meeting that is over to read it.
+  it.each(["live", "past"] as const)(
+    "makes Edit the first row of a %s event's menu, never the bar's button",
+    (phase) =>
+      asOfficer(async () => {
+        state.page = ready({ canEdit: true, phase });
+        await draw();
+        expect(menuRows()[0]).toBe(EVENT_MENU_WORDS.edit);
+        expect(bar().main ?? null).toBeNull();
+        await openMore();
+        await press(EVENT_MENU_WORDS.edit);
+        expect(state.push).toHaveBeenCalledWith("/event-edit?id=e1");
+      }),
+  );
+
+  it("draws no Edit where the chapter is chat only, whoever made the event", () =>
+    asOfficer(async () => {
+      state.page = ready({ canEdit: false, phase: "past" });
+      await draw();
+      expect(menuRows()).not.toContain(EVENT_MENU_WORDS.edit);
+      expect(bar().main ?? null).toBeNull();
+    }));
+
+  it("moves Edit to the menu while Start now has the bar", () =>
+    asOfficer(async () => {
+      state.page = ready({
+        canEdit: true,
+        startNow: { question: "Start Chapter at 6:29 PM?", detail: "" },
+      });
+      await draw();
+      expect(bar().main?.label).toBe(EVENT_PAGE_WORDS.startNow);
+      expect(menuRows()[0]).toBe(EVENT_MENU_WORDS.edit);
+    }));
+
   it("offers Start now in the bar before it starts, asks once, then starts it", async () => {
     state.startNow.mockReset().mockResolvedValue(true);
     state.ask.mockReset().mockResolvedValue(false);
@@ -1040,12 +1120,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
-    const notes = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        String(node.props.accessibilityLabel ?? "").startsWith("Notes"),
-    );
-    await act(async () => notes.props.onPress());
+    await sections.pick("Notes");
     let text = screenText(tree!);
     expect(text).toContain("Decisions");
     expect(text).toContain("Every member takes three or four nights.");
@@ -1296,9 +1371,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ ...event, studySession: true });
     await draw();
     expect(minutes()).toHaveLength(0);
-    expect(
-      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
-    ).toHaveLength(0);
+    expect(sections.shown()).toEqual([]);
     expect(screenText(tree!)).toContain("Marking attendance");
   });
 
@@ -1311,15 +1384,12 @@ describe("an event's screen on the phone", () => {
     });
     await draw();
     // People open a meeting that is over to read it (Paul, 2026-12-14): its
-    // foot has no bar, and Edit attendance is a row in its ⋯.
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    // bar offers nothing to do.
+    expect(bar().main ?? null).toBeNull();
     // Who came stays on the page as a plain line, and People marks it:
     // there is no Edit attendance row or screen.
     expect(screenText(tree!)).toContain("9 of 11 came");
     expect(labelled(EVENT_PAGE_WORDS.editAttendance)).toHaveLength(0);
-    await pickTabIfAny("People");
     expect(screenText(tree!)).toContain("Marking attendance");
   });
 
@@ -1330,11 +1400,36 @@ describe("an event's screen on the phone", () => {
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
     });
     await draw();
-    expect(
-      tree!.root.findAll(
-        (node) => node.props.main?.label === EVENT_PAGE_WORDS.takeAttendance,
-      ),
-    ).not.toHaveLength(0);
+    expect(bar().main?.label).toBe(EVENT_PAGE_WORDS.takeAttendance);
+  });
+
+  it("stops with the section under the clock, never behind it, when Take attendance opens it", async () => {
+    INSETS.top = 59;
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
+    });
+    await draw();
+    // The body starts under the clock and the name; the sections, down it.
+    const measured = (from: ReactTestInstance) => {
+      let node = from.parent!;
+      while (!node.props.onLayout) node = node.parent!;
+      return node;
+    };
+    const sections = measured(tree!.root.findByType(EventTabs));
+    const at = (y: number) => ({ nativeEvent: { layout: { y } } });
+    act(() => {
+      measured(sections).props.onLayout(at(120));
+      sections.props.onLayout(at(400));
+    });
+    scrollTo.mockClear();
+    await press(EVENT_PAGE_WORDS.takeAttendance);
+    expect(scrollTo).toHaveBeenLastCalledWith({
+      y: 120 + 400 - INSETS.top - space[3],
+      animated: true,
+    });
+    INSETS.top = 0;
   });
 
   it("brings the foot's bar once, when who is here and whose minutes are both read", async () => {
@@ -1343,18 +1438,16 @@ describe("an event's screen on the phone", () => {
       canTakeAttendance: true,
       attendanceAction: EVENT_PAGE_WORDS.takeAttendance,
     } as const;
-    const bars = () =>
-      tree!.root.findAll((node) => node.props.main !== undefined).length;
     state.page = ready({ ...live, liveReading: true });
     await draw();
-    expect(bars()).toBe(0);
+    expect(bar().main ?? null).toBeNull();
     state.page = ready(live);
     state.minutesBar = { line: null, draftId: null, reading: true };
     await draw();
-    expect(bars()).toBe(0);
+    expect(bar().main ?? null).toBeNull();
     state.minutesBar = { line: null, draftId: null, reading: false };
     await draw();
-    expect(bars()).toBeGreaterThan(0);
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
     state.minutesBar = null;
   });
 
@@ -1391,30 +1484,12 @@ describe("an event's screen on the phone", () => {
     await draw();
     expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
   });
-  /** Picks a tab when a row is drawn; with one tab its content is the page. */
-  const pickTabIfAny = async (name: string) => {
-    const tab = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        typeof node.props.onPress === "function" &&
-        String(node.props.accessibilityLabel ?? "").startsWith(name),
-    )[0];
-    if (tab) await act(async () => tab.props.onPress());
-  };
-  const pickTab = async (name: string) => {
-    const tab = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        String(node.props.accessibilityLabel ?? "").startsWith(name),
-    );
-    await act(async () => tab.props.onPress());
-  };
 
   it("opens Tasks: open with overdue, done, not tasks, three at a time (3B3)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     let text = screenText(tree!);
     expect(text).toContain("5 · 1 overdue");
     expect(text).toContain("Send the budget");
@@ -1433,7 +1508,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     expect(screenText(tree!)).toContain("Think about spring");
     expect(
       tree!.root.findAll(
@@ -1452,7 +1527,7 @@ describe("an event's screen on the phone", () => {
       task: { id: "t9", who: { assignee_ids: ["u3"] } },
     });
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     const label = MINUTES_PAGE_COPY.tasks.assignLabel("Think about spring");
     await press(`${label}, ${MINUTES_PAGE_COPY.tasks.assign}`);
     const sam = tree!.root.findAll(
@@ -1486,7 +1561,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = makeable();
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     // Rows already a task offer neither.
     expect(
       labelled(MINUTES_PAGE_COPY.tasks.makeTaskOf("Send the budget")),
@@ -1514,7 +1589,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = makeable();
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     await press(MINUTES_PAGE_COPY.tasks.makeTaskOf("Think about spring"));
     expect(state.push).toHaveBeenCalledWith("/task-new?item=1");
     expect(handedActionItemTask()).toMatchObject({
@@ -1527,7 +1602,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     await press("Filter");
     const mine = tree!.root.find(
       (node) =>
@@ -1569,7 +1644,7 @@ describe("an event's screen on the phone", () => {
     await draw();
     // The screen's own People ("1 required") moved into the tab.
     expect(screenText(tree!)).not.toContain("1 required");
-    await pickTab("People");
+    await sections.pick("People");
     const lines = screenText(tree!).split("\n");
     expect(lines.indexOf(MINUTES_PAGE_COPY.people.didntCome)).toBeLessThan(
       lines.indexOf(MINUTES_PAGE_COPY.people.came),
@@ -1581,7 +1656,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({});
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     expect(screenText(tree!)).toContain("Book the hall");
     act(() => tellOpenedAgain());
     const text = screenText(tree!);
@@ -1593,7 +1668,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "past" });
     state.minutes = posted({ tasks: { status: "loading" } });
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     expect(screenText(tree!)).not.toContain("· Suggested");
   });
 
@@ -1616,10 +1691,7 @@ describe("an event's screen on the phone", () => {
     };
     try {
       await draw();
-      const tabs = tree!.root
-        .findAll((node) => node.props.accessibilityRole === "tab")
-        .map((node) => String(node.props.accessibilityLabel));
-      expect([...new Set(tabs)]).toEqual(["Agenda", "People"]);
+      expect(await sections.views()).toEqual(["Agenda", "People"]);
       const text = screenText(tree!);
       expect(text).toContain("New business");
       // The tab names it, so the panel doesn't say Agenda again.
@@ -1639,19 +1711,14 @@ describe("an event's screen on the phone", () => {
     state.people = null;
     await draw();
     expect(screenText(tree!)).not.toContain("1 people");
-    await pickTab("People");
+    await sections.pick("People");
     expect(screenText(tree!)).toContain("1 people");
   });
-  it("lays the author's draft out under the four tabs, with Draft and when it saved (3B7)", async () => {
+  it("lays the author's draft out under its four sections, with Draft and when it saved (3B7)", async () => {
     state.page = ready({ phase: "past" });
     state.minutes = draftMinutes();
     await draw();
-    const tabs = tree!.root.findAll(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        typeof node.props.onPress === "function",
-    );
-    expect(tabs.map((tab) => String(tab.props.accessibilityLabel))).toEqual([
+    expect(await sections.views()).toEqual([
       expect.stringMatching(/^Summary/),
       expect.stringMatching(/^Notes/),
       expect.stringMatching(/^Tasks/),
@@ -1709,25 +1776,25 @@ describe("an event's screen on the phone", () => {
     const minutes = draftMinutes();
     state.minutes = minutes;
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     const text = screenText(tree!);
     expect(text).toContain(MINUTES_DRAFT_COPY.hasSomeone);
     expect(text).toContain(MINUTES_DRAFT_COPY.nobodyNamed);
-    // Suggested tasks' count, and the tab's, in the warning colour until
-    // each has someone (Paul, 2026-12-14).
-    const tab = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        node.props.accessibilityLabel === "Tasks, 1",
-    );
-    expect(tab).toBeTruthy();
+    // Suggested tasks' count, and its row's in the list, in the warning
+    // colour until each has someone (Paul, 2026-12-14).
+    expect(await sections.views()).toContain("Tasks. 1");
+    act(() => tree!.unmount());
+    await draw();
+    // From Summary, the word says Tasks has one waiting.
+    expect(sections.shown()).toEqual([expect.stringContaining("Tasks 1")]);
+    await sections.pick("Tasks");
     const warned = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&
         node.props.children === 1 &&
         JSON.stringify(node.props.style ?? "").includes(color.warn),
     );
-    expect(warned.length).toBeGreaterThanOrEqual(2);
+    expect(warned.length).toBeGreaterThanOrEqual(1);
     await press(
       `${MINUTES_DRAFT_COPY.who("Ask about a second washer")}, ${MINUTES_DRAFT_COPY.addSomeone}`,
     );
@@ -1781,7 +1848,7 @@ describe("an event's screen on the phone", () => {
     minutes.editor.draft.content.action_items = items;
     state.minutes = minutes;
     await draw();
-    await pickTab("Tasks");
+    await sections.pick("Tasks");
     const lines = screenText(tree!).split("\n");
     expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeGreaterThanOrEqual(0);
     expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeLessThan(
@@ -1857,16 +1924,8 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe("Take attendance");
-    expect(bar.props.options).toBeUndefined();
-    expect(
-      tree!.root.findAll(
-        (node) =>
-          Array.isArray(node.props.entries) &&
-          node.props.label === MINUTES_BAR_WORDS.title,
-      ),
-    ).toHaveLength(0);
+    expect(bar().main?.label).toBe("Take attendance");
+    expect(bar().options ?? []).toHaveLength(0);
     const text = screenText(tree!);
     expect(text).not.toContain(MINUTES_BAR_WORDS.open);
     expect(text).not.toContain(MINUTES_BAR_WORDS.start);
@@ -1882,8 +1941,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.open);
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.open);
     const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
@@ -1899,12 +1957,11 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.recorder = { ...state.recorder, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
+    expect(bar().main?.label).toBe(MINUTES_DRAFT_COPY.post);
     state.recorder = { ...state.recorder, underWay: false };
   });
 
-  it("leaves no bar over the officer's own draft once everyone is marked, while it is on (#7990)", async () => {
+  it("leaves nothing in the bar over the officer's own draft once everyone is marked, while it is on (#7990)", async () => {
     state.page = ready({
       phase: "live",
       attendanceAction: "Take attendance",
@@ -1913,9 +1970,7 @@ describe("an event's screen on the phone", () => {
     state.minutes = draftMinutes();
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     await draw();
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(bar().main ?? null).toBeNull();
     state.minutesBar = null;
   });
 
@@ -1925,8 +1980,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: null, draftId: null };
     state.recorder = { ...state.recorder, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe("Take attendance");
+    expect(bar().main?.label).toBe("Take attendance");
     const text = screenText(tree!);
     expect(text).not.toContain(MINUTES_BAR_WORDS.start);
     expect(text).not.toContain(MINUTES_BAR_WORDS.record);
@@ -1934,15 +1988,15 @@ describe("an event's screen on the phone", () => {
     state.recorder = { ...state.recorder, underWay: false };
   });
 
-  it("makes Start minutes the white button, a microphone on it, and Take attendance the plain one beside it (#8045)", async () => {
+  it("makes Start minutes the main button, a microphone on it, and Take attendance the quiet one beside it (#8045)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutesBar = { line: null, draftId: null };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
-    expect(bar.props.main.symbol).toBe("mic");
-    expect(bar.props.options.props.label).toBe("Take attendance");
-    expect(bar.props.options.props.variant).toBeUndefined();
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar().main?.symbol).toBe("mic");
+    expect(bar().options?.map((option) => option.label)).toEqual([
+      "Take attendance",
+    ]);
     // Behind it, Paul's three ways (2026-12-15): Record with "Add your own
     // notes" under it, Own notes only, Upload a transcript.
     const [menu] = barMenus();
@@ -2027,17 +2081,15 @@ describe("an event's screen on the phone", () => {
     });
     state.minutesBar = { line: null, draftId: null };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
-    expect(bar.props.options).toBeUndefined();
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar().options ?? []).toHaveLength(0);
     expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
-    // People still marks it.
-    await pickTabIfAny("People");
+    // People, its one section, still marks it.
     expect(screenText(tree!)).toContain("Marking attendance");
     state.minutesBar = null;
   });
 
-  it("leaves no bar at all once everyone is marked and the minutes aren't this reader's to start (#8045)", async () => {
+  it("leaves nothing in the bar once everyone is marked and the minutes aren't this reader's to start (#8045)", async () => {
     state.page = ready({
       phase: "live",
       canTakeAttendance: true,
@@ -2045,9 +2097,7 @@ describe("an event's screen on the phone", () => {
       attendanceComplete: true,
     });
     await draw();
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(bar().main ?? null).toBeNull();
   });
 
   it("gives the bar to the recorder while it holds it, the header keeping the event's name, its notes in a Notes tab (#8045)", async () => {
@@ -2055,7 +2105,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.recorder = {
       ...state.recorder,
-      bar: <Text>Recorder here</Text>,
+      bar: { holds: <Text>Recorder here</Text> },
       holding: true,
       underWay: true,
       recording: true,
@@ -2063,15 +2113,13 @@ describe("an event's screen on the phone", () => {
     };
     await draw();
     // The recorder is no longer in the header's title slot.
-    const header = tree!.root.find((node) => node.props.lead === "back");
-    expect(header.props.field).toBeUndefined();
-    expect(header.props.thing).toBe("Chapter");
+    const header = tree!.root.findByType(Header);
+    expect(header.props.title).toBe("Chapter");
+    expect(drawnText(header)).not.toContain("Recorder here");
     const text = screenText(tree!);
     expect(text).toContain("Recorder here");
     // Nothing else holds the foot meanwhile.
-    expect(
-      tree!.root.findAll((node) => node.props.main !== undefined),
-    ).toHaveLength(0);
+    expect(bar().main ?? null).toBeNull();
     expect(text).not.toContain(MINUTES_BAR_WORDS.open);
     // The head says so, to this officer as to everyone.
     expect(
@@ -2081,7 +2129,7 @@ describe("an event's screen on the phone", () => {
           node.props.accessible,
       ),
     ).not.toHaveLength(0);
-    await pickTabIfAny("Notes");
+    if (sections.shown().length > 0) await sections.pick("Notes");
     expect(screenText(tree!)).toContain("Notes taken now");
     state.minutesBar = null;
     state.recorder = {
@@ -2099,9 +2147,8 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.recorder = { ...state.recorder, holding: true, underWay: true };
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe("Take attendance");
-    expect(bar.props.options).toBeUndefined();
+    expect(bar().main?.label).toBe("Take attendance");
+    expect(bar().options ?? []).toHaveLength(0);
     expect(screenText(tree!)).not.toContain(MINUTES_BAR_WORDS.open);
     state.minutesBar = null;
     state.recorder = { ...state.recorder, holding: false, underWay: false };
@@ -2149,11 +2196,10 @@ describe("an event's screen on the phone", () => {
     ];
     await draw();
     expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
     // No microphone on it, and no Record behind it: Own notes only and
     // Upload a transcript stay (Paul, 2026-12-15).
-    expect(bar.props.main.symbol).toBeUndefined();
+    expect(bar().main?.symbol).toBe("minutes");
     const [menu] = barMenus();
     expect(
       (menu!.props.entries as { label: string }[]).map((entry) => entry.label),
@@ -2166,8 +2212,7 @@ describe("an event's screen on the phone", () => {
     state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
     state.liveRecordings = [{ event_id: "e1", user_id: "u2" }];
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe("Take attendance");
+    expect(bar().main?.label).toBe("Take attendance");
     expect(screenText(tree!)).not.toContain(MINUTES_DRAFT_COPY.post);
   });
 
@@ -2177,16 +2222,14 @@ describe("an event's screen on the phone", () => {
     state.liveRecordings = [{ event_id: "other", user_id: "u2" }];
     await draw();
     expect(screenText(tree!)).not.toContain(RECORDING_SCREEN_WORDS.recording);
-    let bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_BAR_WORDS.start);
-    expect(bar.props.main.symbol).toBe("mic");
+    expect(bar().main?.label).toBe(MINUTES_BAR_WORDS.start);
+    expect(bar().main?.symbol).toBe("mic");
 
     // The viewer's own account, on a phone that isn't this one.
     state.liveRecordings = [{ event_id: "e1", user_id: "u1" }];
     await draw();
     expect(screenText(tree!)).toContain(RECORDING_SCREEN_WORDS.recording);
-    bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.symbol).toBeUndefined();
+    expect(bar().main?.symbol).toBe("minutes");
   });
 
   it("asks who is recording only while the meeting is on", async () => {
@@ -2236,9 +2279,8 @@ describe("an event's screen on the phone", () => {
     });
     state.minutes = draftMinutes();
     await draw();
-    const bar = tree!.root.find((node) => node.props.main !== undefined);
-    expect(bar.props.main.label).toBe(MINUTES_DRAFT_COPY.post);
-    expect(bar.props.options).toBeUndefined();
+    expect(bar().main?.label).toBe(MINUTES_DRAFT_COPY.post);
+    expect(bar().options ?? []).toHaveLength(0);
   });
 
   it("saves the tabs' change before Edit minutes opens the editor (3B7)", async () => {
@@ -2267,12 +2309,7 @@ describe("an event's screen on the phone", () => {
     await press(MINUTES_DRAFT_COPY.post);
     // The tabs show To tell, so their Post sends those messages (#7531).
     expect(minutes.editor.post).toHaveBeenCalledWith({ sendMessages: true });
-    const selected = tree!.root.find(
-      (node) =>
-        node.props.accessibilityRole === "tab" &&
-        node.props.accessibilityState?.selected === true,
-    );
-    expect(String(selected.props.accessibilityLabel)).toMatch(/^Tasks/);
+    expect(sections.shown()).toEqual([expect.stringContaining(", Tasks")]);
   });
 
   it("leads posted minutes with the suggested task, naming everyone the minutes named (3B7)", async () => {

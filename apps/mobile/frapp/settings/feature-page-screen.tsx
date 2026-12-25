@@ -21,11 +21,11 @@ import { color, space, text } from "@repo/theme/phone";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Tabs } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { errorToast } from "../ui/toast";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+import { ViewWord } from "../ui/view-word";
 import { PermissionScreen, WhoCanGroup } from "./who-can";
 
 /**
@@ -73,34 +73,30 @@ export function FeaturePageScreen({
     );
   }
   const tabs = featureTabs(page);
-  const body = (shown: FeatureTab) => (
-    <FeatureTabBody page={id} tab={shown} parts={parts(shown)} />
-  );
   return (
     <Screen
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES[page.area] }}
+
       header={
         <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES[page.area]}
           title={page.title}
+          view={
+            <ViewWord<SettingsTabId>
+              track="feature-page-screen: tabs"
+              label={FEATURE_PAGE_WORDS.tabs(page.title)}
+              value={tab.id}
+              onChange={(next) => setTab(featureTabFrom(page, next))}
+              views={
+                tabs.length === 1
+                  ? undefined
+                  : tabs.map((each) => ({ value: each.id!, label: each.title }))
+              }
+            />
+          }
         />
       }
     >
-      {tabs.length === 1 ? (
-        body(tab)
-      ) : (
-        <Tabs<SettingsTabId>
-          track="feature-page-screen: tabs"
-          label={FEATURE_PAGE_WORDS.tabs(page.title)}
-          value={tab.id!}
-          onChange={(next) => setTab(featureTabFrom(page, next))}
-          tabs={tabs.map((each) => ({
-            value: each.id!,
-            label: each.title,
-            content: body(each),
-          }))}
-        />
-      )}
+      <FeatureTabBody key={tab.id} page={id} tab={tab} parts={parts(tab)} />
     </Screen>
   );
 }

@@ -1,4 +1,4 @@
-import { createRef, useState } from "react";
+import { createRef, useEffect, useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   phase: "idle" as "idle" | "listening" | "cleaning",
   notice: null as string | null,
   words: "",
+  empty: null as null | (() => void),
   options: null as null | { onText: (text: string) => void },
   start: vi.fn(),
   finish: vi.fn(),
@@ -43,7 +44,7 @@ vi.mock("@/lib/dictation/use-dictation", () => ({
   useDictationLive: (live: { get: () => unknown }) => live.get(),
 }));
 
-import { ASK_COPY } from "@repo/validation";
+import { ASK_ATTACH_COPY, ASK_COPY } from "@repo/validation";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
@@ -94,6 +95,9 @@ afterEach(() => {
 
 function Field({ start = "" }: { start?: string }) {
   const [value, setValue] = useState(start);
+  useEffect(() => {
+    state.empty = () => setValue("");
+  }, []);
   return (
     <FrappUi>
       <AskField
@@ -163,6 +167,27 @@ describe("dictation in Ask's field on the phone", () => {
     expect(send!.props.accessibilityState).toMatchObject({ disabled: false });
   });
 
+  it("doesn't start listening on the second tap of Send", async () => {
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        tree = create(<Field start="Who has the keys?" />);
+      });
+      // The page empties the field as it sends.
+      onSend.mockImplementationOnce(() => state.empty?.());
+      await press(ASK_COPY.send);
+      await press(DICTATION_COPY.dictate);
+      expect(state.start).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(500);
+      });
+      await press(DICTATION_COPY.dictate);
+      expect(state.start).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("sends what was heard once Send stops it", async () => {
     act(() => {
       tree = create(<Field />);
@@ -192,23 +217,60 @@ describe("dictation in Ask's field on the phone", () => {
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it("puts the words in where the cursor was, with nothing to put back", async () => {
+  it("puts the words in the field, with nothing to put back", async () => {
     act(() => {
-      tree = create(<Field start="Who drives? Bring cones." />);
+      tree = create(<Field />);
     });
-    const [input] = byLabel(ASK_COPY.placeholder);
-    await act(async () =>
-      input!.props.onSelectionChange({
-        nativeEvent: { selection: { start: 12, end: 12 } },
-      }),
-    );
     await press(DICTATION_COPY.dictate);
     await act(async () => state.options!.onText("Rides at six."));
     const [after] = byLabel(ASK_COPY.placeholder);
-    expect(after!.props.value).toBe("Who drives? Rides at six. Bring cones.");
+    expect(after!.props.value).toBe("Rides at six.");
     expect(
       tree!.root.findAll((node) => node.props.testID === "composer-dictated"),
     ).toHaveLength(0);
+  });
+
+  // The mic is gone with the first word, so this is the only way to go on.
+  it("dictates on to a question already started from its plus, where the cursor was", async () => {
+    act(() => {
+      tree = create(<Field start="Who drives? Bring cones." />);
+    });
+    expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(0);
+    act(() =>
+      byLabel(ASK_COPY.placeholder)[0]!.props.onSelectionChange({
+        nativeEvent: { selection: { start: 12, end: 12 } },
+      }),
+    );
+    await act(async () =>
+      byLabel(ASK_ATTACH_COPY.attach)[0]!.props.onPress({
+        nativeEvent: { pageX: 0, pageY: 0 },
+      }),
+    );
+    await press(DICTATION_COPY.dictate);
+    expect(state.start).toHaveBeenCalledOnce();
+    await act(async () => state.options!.onText("Rides at six."));
+    expect(byLabel(ASK_COPY.placeholder)[0]!.props.value).toBe(
+      "Who drives? Rides at six. Bring cones.",
+    );
+  });
+
+  it("stops the voice line and its clock while Frapp tidies what it heard", async () => {
+    act(() => {
+      tree = create(<Field />);
+    });
+    const level = () =>
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "composer-level",
+      ).length;
+    state.phase = "listening";
+    await redraw();
+    expect(level()).toBe(1);
+    state.phase = "cleaning";
+    await redraw();
+    expect(level()).toBe(0);
+    expect(byLabel(DICTATION_COPY.cancel)).toHaveLength(1);
   });
 
   it("says why a try ended, with Open Settings where the mic is off", async () => {

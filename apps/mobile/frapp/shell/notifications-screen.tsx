@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { useFocusEffect } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -14,7 +14,7 @@ import {
   type NotificationItem,
 } from "@repo/hooks/use-notification-list";
 import { getRecorder } from "@repo/observability/identified-posthog";
-import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
+import { NOTIFICATIONS_WORDS } from "@repo/validation";
 import { FrappFace } from "../suggestions/parts";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
@@ -24,12 +24,12 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 import { notificationPath, screensOf } from "./notification-path";
 import { useShellAccess } from "./use-shell-access";
+import { ViewWord } from "../ui/view-word";
 import { useShellNav } from "./use-shell-nav";
 
 /**
@@ -89,7 +89,7 @@ function kindBadge(kind: NotificationKind) {
 
 /**
  * Notifications (R10Phones, "Notifications"; R15Shell for nothing unread and
- * for someone new): one inbox, opened by the bell atop Chat. Today, then
+ * for someone new): one inbox, a tab of its own (#9142). Today, then
  * Earlier, newest first; what is unread is white and bold with a dot before
  * it. All and Unread are the page's two views, and Mark all read is greyed
  * when nothing is unread. A press marks the notification read and opens the
@@ -149,10 +149,23 @@ export function NotificationsScreen() {
     } else press?.stayed();
   };
 
-  const group = (label: string, items: NotificationItem[]) =>
+  // Over the newest of them, and never the bar's button: people open this to
+  // read, and what it does can't be undone.
+  const readAll = (
+    <LinkButton
+      label={NOTIFICATIONS_WORDS.markAllRead}
+      disabled={list.readAllOff}
+      onPress={list.readAll}
+    />
+  );
+  const group = (
+    label: string,
+    items: NotificationItem[],
+    action?: ReactNode,
+  ) =>
     items.length === 0 ? null : (
       <View>
-        <SectionHeader title={label} />
+        <SectionHeader title={label} action={action} />
         <Group>
           {items.map((item) => {
             const { unread, person, time } = item;
@@ -200,18 +213,10 @@ export function NotificationsScreen() {
       refreshable
       header={
         <Header
-          lead="back"
-          backTo={SHELL_WORDS.chat}
           title={NOTIFICATIONS_WORDS.title}
-          action={
-            <LinkButton
-              label={NOTIFICATIONS_WORDS.markAllRead}
-              disabled={list.readAllOff}
-              onPress={list.readAll}
-            />
-          }
-          views={
-            <ViewSwitch
+          picture="bell"
+          view={
+            <ViewWord
               label={NOTIFICATIONS_WORDS.title}
               value={filter}
               onChange={setFilter}
@@ -258,8 +263,12 @@ export function NotificationsScreen() {
         />
       ) : (
         <View style={styles.groups}>
-          {group(NOTIFICATIONS_WORDS.today, list.today)}
-          {group(NOTIFICATIONS_WORDS.earlier, list.earlier)}
+          {group(NOTIFICATIONS_WORDS.today, list.today, readAll)}
+          {group(
+            NOTIFICATIONS_WORDS.earlier,
+            list.earlier,
+            list.today.length === 0 ? readAll : undefined,
+          )}
         </View>
       )}
     </Screen>

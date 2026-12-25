@@ -29,9 +29,9 @@ import {
 import { PLACE_PATHS, eventPath } from "../shell/places";
 import { color, size, space, text, useEntryPad } from "@repo/theme/phone";
 import { type EventRecorder, useEventRecorder } from "../events/event-recorder";
-import { ActionBar } from "../ui/action-bar";
+import type { BarAsks } from "../ui/bar-asks";
 import { BulletBox } from "../ui/bullet-box";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea, TextField } from "../ui/field";
@@ -54,7 +54,6 @@ import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
-import { loneEntry } from "../events/event-menu";
 import { minutesMenuAlone } from "@repo/hooks/minutes-menu";
 import { LinkMeeting } from "./link-meeting";
 import { useMinutesMenu } from "./minutes-menu";
@@ -88,7 +87,7 @@ export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
   }, [router, readsAt]);
   if (read.status === "ready") return <Editor editor={read} />;
   return (
-    <Screen header={<Header lead="back" />}>
+    <Screen>
       {read.status === "loading" ? (
         <Skeleton label={MINUTES_NOT_YET_COPY.loading}>
           <View style={styles.inset}>
@@ -218,7 +217,6 @@ function EditorBody({
       router.replace(PLACE_PATHS.calendar);
     }
   };
-  const leave = () => guard.attempt(goBack);
 
   // The minutes' ⋯ (#7897 row 11), web's: Edit details, Mark who was there,
   // Copy link, Open event, then Delete minutes. Edit minutes is this screen.
@@ -231,9 +229,6 @@ function EditorBody({
   const more = minutesMenuAlone(
     minutesMenu.entriesFor(meeting, { posting: editor.posting }),
   );
-  // A ⋯ of one row is that row's own icon button (#7897), as web's.
-  const lone = loneEntry(more);
-
   const edit = (patch: Partial<MeetingContent>) => editor.edit(patch);
   const editAt = <K extends "decisions" | "action_items" | "tabled">(
     list: K,
@@ -292,63 +287,47 @@ function EditorBody({
       editor.addRow("tabled");
   };
 
-  const bar = isDraft ? (
-    <ActionBar
-      summary={{ title: MINUTES_PAGE_EDITOR_COPY.draftShort, meta: saveLine }}
-      main={{
-        label: editor.posting
-          ? MINUTES_PAGE_EDITOR_COPY.posting
-          : MINUTES_PAGE_EDITOR_COPY.post,
-        unmet: meeting.event_id ? null : MINUTES_PAGE_EDITOR_COPY.linkFirst,
-        pending: editor.posting,
-        onPress: () => void post(),
-      }}
-    />
-  ) : (
-    <ActionBar
-      options={
-        <Button
-          label={MINUTES_PAGE_EDITOR_COPY.cancel}
-          onPress={() =>
+  const asks: BarAsks =
+    recorder.bar ??
+    (isDraft
+      ? {
+          fact: {
+            title: MINUTES_PAGE_EDITOR_COPY.draftShort,
+            meta: saveLine,
+          },
+          main: {
+            label: editor.posting
+              ? MINUTES_PAGE_EDITOR_COPY.posting
+              : MINUTES_PAGE_EDITOR_COPY.post,
+            unmet: meeting.event_id ? null : MINUTES_PAGE_EDITOR_COPY.linkFirst,
+            pending: editor.posting,
+            onPress: () => void post(),
+          },
+        }
+      : {
+          onCancel: () =>
             guard.attempt(() => {
               editor.revert();
               goBack();
-            })
-          }
-        />
-      }
-      main={{
-        label: MINUTES_PAGE_EDITOR_COPY.save,
-        pending: editor.saving,
-        onPress: () => void save(),
-      }}
-    />
-  );
+            }),
+          main: {
+            label: MINUTES_PAGE_EDITOR_COPY.save,
+            pending: editor.saving,
+            onPress: () => void save(),
+          },
+        });
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          thing={meeting.event_name}
-          backTo={
-            meeting.event_id ? meeting.event_name : SHELL_PLACE_NAMES.calendar
-          }
-          onLead={leave}
-          action={
-            lone ? (
-              <IconButton
-                track="minutes-editor: lone label"
-                symbol={lone.icon}
-                label={lone.label}
-                onPress={lone.onSelect}
-              />
-            ) : undefined
-          }
-          more={lone ? undefined : more}
-        />
-      }
-      bar={recorder.bar ?? bar}
+      header={<Header title={meeting.event_name} more={more} />}
+      bar={{
+        backTo: meeting.event_id
+          ? meeting.event_name
+          : SHELL_PLACE_NAMES.calendar,
+        onBack: goBack,
+        guard: guard.attempt,
+        ...asks,
+      }}
     >
       <View style={styles.body}>
         <View style={[styles.inset, styles.head]}>
@@ -358,9 +337,6 @@ function EditorBody({
               <Chip label={MINUTES_PAGE_EDITOR_COPY.draftShort} />
             ) : null}
           </View>
-          <Text accessibilityRole="header" style={styles.name}>
-            {meeting.event_name}
-          </Text>
           {when ? <Text style={styles.when}>{when}</Text> : null}
           {meeting.event_id ? null : (
             <LinkMeeting meeting={meeting} editor={editor} />
@@ -770,7 +746,6 @@ const styles = StyleSheet.create({
   head: { gap: space[1] },
   typeLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   goneTitle: { ...text("title"), color: color.text },

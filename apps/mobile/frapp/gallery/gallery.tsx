@@ -3,12 +3,11 @@ import { useRouter } from "expo-router";
 import { SHELL_WORDS } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { settingsPageRoute } from "../shell/places";
-import { ActionBar } from "../ui/action-bar";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
-import { ViewSwitch } from "../ui/segments";
 import { toast } from "../ui/toast";
+import { ViewWord } from "../ui/view-word";
 import { Controls, Forms, Layers, Lists } from "./gallery-sections";
 
 type View = "controls" | "lists" | "forms" | "layers";
@@ -19,8 +18,8 @@ type View = "controls" | "lists" | "forms" | "layers";
  * builder opens to see what exists before drawing anything by hand.
  *
  * It is itself built from the components: a `Screen`, a `Header` with a
- * back arrow, a More menu and the page's views on a `ViewSwitch`, and an
- * `ActionBar` whose main action is greyed until its requirement is met.
+ * More menu and the page's views in a `ViewWord`, and a bar whose main
+ * button is greyed until its requirement is met.
  */
 export function Gallery() {
   const router = useRouter();
@@ -52,12 +51,9 @@ export function Gallery() {
       header={
         <Header
           title="Gallery"
-          lead="back"
-          backTo="Messages"
-          onLead={() => router.back()}
           more={more}
-          views={
-            <ViewSwitch
+          view={
+            <ViewWord
               label="Gallery views"
               value={view}
               onChange={setView}
@@ -71,19 +67,20 @@ export function Gallery() {
           }
         />
       }
-      bar={
-        <ActionBar
-          summary={{
-            title: linked ? "Link added" : "A link is needed",
-            meta: said,
-          }}
-          main={{
-            label: "Mark done",
-            unmet: linked ? null : "Add the link first",
-            onPress: () => setSaid("Mark done"),
-          }}
-        />
-      }
+      bar={{
+        backTo: "Messages",
+        onBack: () => router.back(),
+        fact: {
+          title: linked ? "Link added" : "A link is needed",
+          meta: said,
+        },
+        main: {
+          label: "Mark done",
+          symbol: "check",
+          unmet: linked ? null : "Add the link first",
+          onPress: () => setSaid("Mark done"),
+        },
+      }}
     >
       {view === "controls" ? (
         <Controls say={setSaid} linked={linked} onLinked={setLinked} />

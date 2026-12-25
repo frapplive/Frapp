@@ -25,7 +25,6 @@ import {
 import { useConnection } from "@/lib/connection/use-connection";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { color, opacity, radius, size, space, text } from "@repo/theme/phone";
-import { ActionBar } from "../ui/action-bar";
 import { copyImage, useCopyImageAction } from "../ui/copy-image";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -58,7 +57,7 @@ function photoName(index: number, total: number): string {
  * pushed from Photos as `/photo-album?id=<id>` (P3HPhoneAlbum): its
  * photos three to a line in the order they were added, each opening full
  * screen to swipe through (`ui/photo-pages.tsx`, the frame chat's photos
- * open in), and **Add photos** in the floating bar beside the count, for
+ * open in), and **Add photos** in the bar beside the count, for
  * every member.
  *
  * The header's "..." holds Save all photos for every member, then for the
@@ -112,15 +111,9 @@ export function AlbumScreen({
   }
   return (
     <Screen
+      bar={{ backTo: PHOTOS_COPY.title }}
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={PHOTOS_COPY.title}
-          title={cachedTitle}
-          thing={cachedTitle ? undefined : PHOTOS_COPY.title}
-        />
-      }
+      header={<Header title={cachedTitle} />}
     >
       {body}
     </Screen>
@@ -326,27 +319,21 @@ function AlbumPage({
     <Screen
       refreshable
       keep={`photos:${album.id}`}
-      header={
-        <Header
-          lead="back"
-          backTo={PHOTOS_COPY.title}
-          title={album.title}
-          more={more}
-        />
-      }
-      bar={
+      header={<Header title={album.title} more={more} />}
+      bar={{
+        backTo: PHOTOS_COPY.title,
         // An empty album's own button is the way in.
-        photos.length === 0 ? undefined : (
-          <ActionBar
-            summary={{ title: photoCountLabel(photos.length) }}
-            main={{
-              label: PHOTOS_COPY.addPhotos,
-              symbol: "plus",
-              onPress: () => setAdding(true),
-            }}
-          />
-        )
-      }
+        ...(photos.length === 0
+          ? {}
+          : {
+              fact: { title: photoCountLabel(photos.length) },
+              main: {
+                label: PHOTOS_COPY.addPhotos,
+                symbol: "addPhoto",
+                onPress: () => setAdding(true),
+              },
+            }),
+      }}
     >
       {pickingCover ? (
         <View style={styles.pickLine} accessibilityLiveRegion="polite">
