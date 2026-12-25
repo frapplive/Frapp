@@ -1,0 +1,73 @@
+/* GENERATED from chat-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-chat-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-card-frame {
+    margin-top: var(--fr-spacing-1_5);
+    width: 100%;
+    max-width: var(--fr-spacing-dialog);
+    border-radius: var(--fr-radius-group);
+    border-width: 1px;
+    border-color: var(--fr-color-line);
+    background-color: var(--fr-color-raised);
+  }
+  .ui-chat-card-frame:where(.ui-chat-card-frame--holds-words) {
+    padding-block: var(--fr-spacing-3);
+    padding-inline: var(--fr-spacing-3_5);
+  }
+  .ui-chat-card-frame:where(.ui-chat-card-frame--holds-striped) {
+    padding-block: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-6);
+    padding-right: var(--fr-spacing-3_5);
+  }
+  .ui-chat-card-frame:where(.ui-chat-card-frame--holds-rows) {
+    overflow: hidden;
+  }
+  .ui-chat-card-stripe {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-chat-card-stripe {
+    position: absolute;
+    top: var(--fr-spacing-3);
+    bottom: var(--fr-spacing-3);
+    left: var(--fr-spacing-2);
+    width: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-bar);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-plain) {
+    background-color: var(--fr-color-line-strong);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-amber) {
+    background-color: var(--fr-color-event-amber);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-coral) {
+    background-color: var(--fr-color-event-coral);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-sky) {
+    background-color: var(--fr-color-event-sky);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-pink) {
+    background-color: var(--fr-color-event-pink);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-sand) {
+    background-color: var(--fr-color-event-sand);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-lime) {
+    background-color: var(--fr-color-event-lime);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-teal) {
+    background-color: var(--fr-color-event-teal);
+  }
+  .ui-chat-card-stripe:where(.ui-chat-card-stripe--stripe-green) {
+    background-color: var(--fr-color-event-green);
+  }
+}

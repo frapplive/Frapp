@@ -1255,6 +1255,9 @@ const SHEET_IMPORTS = [
   "tailwindcss/preflight.css",
   "tailwindcss/utilities.css",
   "@repo/theme/frapp.css",
+  // The components both apps draw, generated from looks that hold token names
+  // only (`packages/ui`).
+  "@repo/ui/ui.css",
 ];
 
 /** A stylesheet's top-level statements, comments dropped: `{ prelude, block }`. */

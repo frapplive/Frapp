@@ -367,14 +367,14 @@ describe("the event card", () => {
     const { tree: coral } = draw(
       message({ kind: "event", payload: EVENT_PAYLOAD }),
     );
-    const stripe = coral.root.findByProps({ testID: "card-stripe-coral" });
+    const stripe = coral.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.coral);
 
     data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
     const { tree: plain } = draw(
       message({ kind: "event", payload: EVENT_PAYLOAD }),
     );
-    const flat = plain.root.findByProps({ testID: "card-stripe-plain" });
+    const flat = plain.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(flat.props.style)).toContain(color.lineStrong);
   });
 });
@@ -912,9 +912,9 @@ describe("every other card", () => {
       } as Partial<ChatMessage>),
     );
     expect(text()).toContain("Sign up for the car wash");
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
-      0,
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).toHaveLength(0);
   });
 
   it("keeps its one line when its payload doesn't read", () => {
@@ -972,7 +972,7 @@ describe("a card in the row", () => {
     );
     expect(dimmed).toHaveLength(1);
     expect(
-      dimmed[0]!.findAllByProps({ testID: "message-card" }).length,
+      dimmed[0]!.findAllByProps({ testID: "chat-card.frame" }).length,
     ).toBeGreaterThan(0);
     expect(
       tree!.root.findAll(
@@ -1100,9 +1100,9 @@ describe("a card in the row", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }), {
       density: "bubbles",
     });
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).not.toEqual(
-      [],
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).not.toEqual([]);
     expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
   });
 });
@@ -1205,7 +1205,7 @@ describe("the minutes card (#7285)", () => {
     expect(text()).toContain(MINUTES_LINE);
     // In the event type's colour, as web's: the board's yellow is a
     // Chapter meeting's type.
-    const stripe = tree!.root.findByProps({ testID: "card-stripe-amber" });
+    const stripe = tree!.root.findByProps({ testID: "chat-card.stripe" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
     const [open] = controls("button", MINUTES_CARD_WORDS.open);
     press(open!);
@@ -1252,9 +1252,9 @@ describe("the minutes card (#7285)", () => {
     expect(
       tree!.root.findAllByProps({ testID: "bubble-theirs" }).length,
     ).toBeGreaterThan(0);
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
-      1,
-    );
+    expect(
+      tree!.root.findAllByProps({ testID: "chat-card.frame" }),
+    ).toHaveLength(1);
   });
 
   it("offers no Open once the event was deleted", () => {

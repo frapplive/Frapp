@@ -253,6 +253,69 @@ const boundaryRules = [
 ];
 
 /**
+ * The shared components (`packages/ui`, `packages/ui/README.md`). Each folder
+ * holds what both apps decide once and the two drawings of it, so the rules
+ * keep a decision out of reach of either platform, and each drawing out of
+ * the other's app. No bundler treats `.phone.tsx` specially, so nothing else
+ * would catch the wrong one being imported.
+ */
+const SHARED_DECISION =
+  "^src/.+\\.(look|model|states)\\.ts$|^src/look/(look|class-name|web|web-css)\\.ts$";
+const PLATFORM =
+  "(^|/)node_modules/(react|react-dom|react-native|react-native-[^/]+|expo|expo-[^/]+|@expo/[^/]+|next)(/|$)";
+
+const sharedComponentRules = [
+  ...(WORKSPACE === "packages/ui"
+    ? [
+        {
+          name: "ui-decisions-are-plain",
+          severity: "error",
+          comment:
+            "A look, a model or a states list in packages/ui is read by both drawings, so it runs " +
+            "on neither platform: no React, React Native, Expo or Next. A type is fine.",
+          from: { path: SHARED_DECISION },
+          to: { path: PLATFORM, dependencyTypesNot: ["type-only"] },
+        },
+        {
+          name: "ui-drawings-stay-apart",
+          severity: "error",
+          comment:
+            "The web drawing of a component never imports the phone's side, nor the phone's the web's.",
+          from: { path: "\\.web\\.tsx$" },
+          to: {
+            path: "\\.phone\\.tsx$|^src/look/phone\\.ts$|(^|/)node_modules/react-native(/|$)",
+          },
+        },
+        {
+          name: "ui-drawings-stay-apart",
+          severity: "error",
+          comment:
+            "The web drawing of a component never imports the phone's side, nor the phone's the web's.",
+          from: { path: "\\.phone\\.tsx$" },
+          to: {
+            path: "\\.web\\.tsx$|^src/look/web\\.ts$|(^|/)node_modules/(next|react-dom)(/|$)",
+          },
+        },
+      ]
+    : []),
+  ...(WORKSPACE === "apps/web" || WORKSPACE === "apps/mobile"
+    ? [
+        {
+          name: "ui-own-side-only",
+          severity: "error",
+          comment:
+            "The web app imports @repo/ui/web/* and the phone imports @repo/ui/phone/*. The other " +
+            "side's file would load, and draw the wrong platform's component.",
+          from: {},
+          to: {
+            path: `(^|/)packages/ui/src/.+\\.${WORKSPACE === "apps/web" ? "phone" : "web"}\\.tsx$`,
+          },
+        },
+      ]
+    : []),
+];
+
+/**
  * The UI cutover's fence (epic #6440; `spec/ui/cutover.md` § The fence says
  * how to work with it and what it can't catch). What is checked, fenced and
  * open is in `ui-fence.cjs`, read here for the direct import and by
@@ -295,6 +358,7 @@ module.exports = {
     },
     ...(isApi ? apiLayerRules : []),
     ...boundaryRules,
+    ...sharedComponentRules,
     {
       name: "ai-provider-sdks-only-in-adapters",
       severity: "error",

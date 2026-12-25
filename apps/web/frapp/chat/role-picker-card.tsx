@@ -13,6 +13,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { failureLine } from "@repo/hooks/error-copy";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import {
@@ -21,7 +22,7 @@ import {
   type ActionFailure,
 } from "../ui/failure-toast";
 import { LinkButton } from "../ui/section-header";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 
 /**
  * A role picker in a conversation (#4958, #7590): an officer's list of
@@ -148,10 +149,10 @@ export function RolePickerCard({
   }
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.rolePicker}</CardType>
       <CardTitle text={payload.title} />
       {body}
-    </CardShell>
+    </ChatCard>
   );
 }

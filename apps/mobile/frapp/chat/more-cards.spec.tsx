@@ -1012,7 +1012,9 @@ describe("the audit log's line", () => {
     expect(line).toBeDefined();
     expect(text()).toContain("Person u1 updated the chapter profile");
     expect(text()).toContain("accent color");
-    expect(tree!.root.findAllByProps({ testID: "message-card" })).toEqual([]);
+    expect(tree!.root.findAllByProps({ testID: "chat-card.frame" })).toEqual(
+      [],
+    );
   });
 
   const AUDIT = {

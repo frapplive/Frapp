@@ -19,6 +19,10 @@
  *   new tree has its own root since #6447, so the current app's stylesheet,
  *   which used to reset the page for it, no longer loads here.
  *
+ * `@repo/ui/ui.css` is the shared components' own rules, generated from their
+ * looks (`packages/ui/README.md`) into the `components` layer, so a class
+ * here still wins over them.
+ *
  * A value a board needs and no token names is added to `tokens.ts`, never
  * written here.
  */
@@ -27,5 +31,6 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "@repo/theme/frapp.css";
+@import "@repo/ui/ui.css";
 @source "./";
 @source "../app/(frapp)";

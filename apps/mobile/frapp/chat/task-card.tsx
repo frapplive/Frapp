@@ -3,16 +3,11 @@ import type { TaskPayload } from "@repo/chat-core/cards";
 import { TASK_ACTION_LABELS } from "@repo/hooks";
 import { useChatTaskCard } from "@repo/hooks/use-chat-task-card";
 import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { errorToast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
@@ -47,7 +42,7 @@ export function TaskCard({
   });
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{card.type}</CardType>
       <CardTitle text={payload.title} />
       <View style={styles.foot}>
@@ -99,7 +94,7 @@ export function TaskCard({
           />
         ) : null}
       </View>
-    </CardShell>
+    </ChatCard>
   );
 }
 

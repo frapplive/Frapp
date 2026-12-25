@@ -8,7 +8,7 @@ The old text is in Git history at `d12b766`.
 ## Where the new tree lives
 
 - Web: `apps/web/frapp/` holds the components and the shell, and pages go in `apps/web/app/(frapp)/(shell)/`. Phone: `apps/mobile/frapp/`, with pages in `apps/mobile/app/(app)/` and signed-out screens in `app/(auth)/`.
-- The kit is `frapp/ui/` in each app. Every colour and size comes from `packages/theme/src/tokens.ts`, and neither app writes its own.
+- The kit is `frapp/ui/` in each app, and `packages/ui` for each component that has moved to one home for both ([`packages/ui/README.md`](../../packages/ui/README.md)). Every colour and size comes from `packages/theme/src/tokens.ts`, and neither app writes its own.
 - A new web page also gets a line in `SHELL_PAGES` (`frapp/shell/pages.ts`). A new phone screen gets one in `frapp/shell/places.ts`.
 - On web, a page that someone with no account or no chapter must open goes in `(standalone)`, `(open)`, `(public)` or `(handoff)`, never in `(shell)`, because the shell's gate sends that person away.
 - An old address that should still work gets a line in its app's flip map (`frapp/flip-map.js` on web, `frapp/flip-map.ts` on the phone), because sent links, old notifications and bookmarks still name it.
@@ -60,7 +60,7 @@ Two CI checks hold the imports and one holds the tokens and CSS. None of them ap
 
 ### CSS
 
-- The new tree has one stylesheet, `apps/web/frapp/frapp.css`, and it only sets up Tailwind. The class check reads its list of known classes from that file, so one stray line there could switch the check off.
+- The new tree has one stylesheet, `apps/web/frapp/frapp.css`, and it only sets up Tailwind and brings in the rules generated for `packages/ui`. The class check reads its list of known classes from that file, so one stray line there could switch the check off.
 
 ## How the flip moves routes
 

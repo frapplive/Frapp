@@ -1,9 +1,10 @@
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { StyleSheet, Text } from "react-native";
 import { pointsChange, type PointsPayload } from "@repo/chat-core/cards";
+import { ChatCard } from "@repo/ui/phone/chat-card";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
-import { CardShell, CardType } from "../ui/message-card";
+import { CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";
 
 /**
@@ -19,7 +20,7 @@ import { CardQuote } from "./card-quote";
 export function PointsCard({ payload }: { payload: PointsPayload }) {
   const change = pointsChange(payload);
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{MORE_CARD_WORDS.points}</CardType>
       <Text style={styles.sentence}>
         {emojiText(payload.actor_name, "body")}
@@ -31,7 +32,7 @@ export function PointsCard({ payload }: { payload: PointsPayload }) {
         {emojiText(payload.recipient_name, "body")}
       </Text>
       {payload.reason.trim() ? <CardQuote text={payload.reason} /> : null}
-    </CardShell>
+    </ChatCard>
   );
 }
 

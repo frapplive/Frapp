@@ -554,3 +554,131 @@ test("new-ui-no-legacy: every export of the real @repo/theme is fenced, but for 
     }
   }
 });
+
+// The shared components (`packages/ui/README.md`). The real tree keeps every
+// line of these, so the gate is green with or without the rules; this pins
+// each to the import it exists to catch.
+const UI_PACKAGE = {
+  "package.json": JSON.stringify({
+    name: "@repo/ui",
+    dependencies: { react: "*", "react-native": "*" },
+  }),
+  "node_modules/react/package.json": JSON.stringify({
+    name: "react",
+    main: "index.js",
+  }),
+  "node_modules/react/index.js": TS("module.exports = {};"),
+  "node_modules/react-native/package.json": JSON.stringify({
+    name: "react-native",
+    main: "index.js",
+  }),
+  "node_modules/react-native/index.js": TS("module.exports = {};"),
+  "src/look/look.ts": TS("export const look = 1;"),
+  "src/look/web.ts": TS("export const web = 1;"),
+  "src/look/phone.ts": TS(
+    "import { S } from 'react-native';\nexport const phone = S;",
+  ),
+  // As a real folder is: each drawing takes its own side.
+  "src/card/card.look.ts": TS(
+    "import { look } from '../look/look';\nexport const cardLook = look;",
+  ),
+  "src/card/card.model.ts": TS(
+    "import type { ReactNode } from 'react';\nexport type Card = ReactNode;",
+  ),
+  "src/card/card.web.tsx": TS(
+    "import { web } from '../look/web';\nimport type { Card } from './card.model';\nexport const C: Card = web;",
+  ),
+  "src/card/card.phone.tsx": TS(
+    "import { View } from 'react-native';\nimport { phone } from '../look/phone';\n" +
+      "import { cardLook } from './card.look';\nexport const C = [View, phone, cardLook];",
+  ),
+  // And each line crossed.
+  "src/odd/odd.model.ts": TS(
+    "import { useState } from 'react';\nexport const M = useState;",
+  ),
+  "src/odd/odd.look.ts": TS(
+    "import { S } from 'react-native';\nexport const L = S;",
+  ),
+  "src/odd/odd.web.tsx": TS(
+    "import { phone } from '../look/phone';\nimport { C } from '../card/card.phone';\nexport const O = [phone, C];",
+  ),
+  "src/odd/odd.phone.tsx": TS(
+    "import { web } from '../look/web';\nexport const O = web;",
+  ),
+};
+
+function cruiseUi(workspace, files) {
+  const root = mkdtempSync(path.join(tmpdir(), "depcruise-ui-"));
+  try {
+    writeTree(root, files);
+    const cwd = path.join(root, workspace);
+    let stdout;
+    try {
+      stdout = execFileSync(
+        process.execPath,
+        [
+          DEPCRUISE_BIN,
+          "src",
+          "--config",
+          CONFIG_PATH,
+          "--output-type",
+          "json",
+        ],
+        {
+          cwd,
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            DEPCRUISE_WORKSPACE: workspace,
+            DEPCRUISE_SIBLING_APPS: "",
+          },
+        },
+      );
+    } catch (error) {
+      stdout = error.stdout;
+    }
+    if (!stdout?.trim().startsWith("{")) {
+      throw new Error(`depcruise produced no report:\n${stdout ?? ""}`);
+    }
+    return JSON.parse(stdout)
+      .summary.violations.filter((v) => v.rule.name.startsWith("ui-"))
+      .map((v) => `${v.rule.name}: ${v.from} -> ${v.to}`)
+      .sort();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+const under = (dir, files) =>
+  Object.fromEntries(
+    Object.entries(files).map(([file, body]) => [`${dir}/${file}`, body]),
+  );
+
+test("packages/ui: a decision runs on neither platform, and the two drawings stay apart", () => {
+  assert.deepEqual(cruiseUi("packages/ui", under("packages/ui", UI_PACKAGE)), [
+    "ui-decisions-are-plain: src/odd/odd.look.ts -> node_modules/react-native/index.js",
+    "ui-decisions-are-plain: src/odd/odd.model.ts -> node_modules/react/index.js",
+    "ui-drawings-stay-apart: src/odd/odd.phone.tsx -> src/look/web.ts",
+    "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/card/card.phone.tsx",
+    "ui-drawings-stay-apart: src/odd/odd.web.tsx -> src/look/phone.ts",
+  ]);
+});
+
+test("each app takes its own side of packages/ui, and only that", () => {
+  const files = under("packages/ui", UI_PACKAGE);
+  const probe = TS(
+    "import { C } from '../../../packages/ui/src/card/card.web';\n" +
+      "import { C as P } from '../../../packages/ui/src/card/card.phone';\nexport const X = [C, P];",
+  );
+  for (const [app, other] of [
+    ["apps/web", "phone"],
+    ["apps/mobile", "web"],
+  ]) {
+    assert.deepEqual(
+      cruiseUi(app, { ...files, [`${app}/src/probe.ts`]: probe }),
+      [
+        `ui-own-side-only: src/probe.ts -> ../../packages/ui/src/card/card.${other}.tsx`,
+      ],
+    );
+  }
+});

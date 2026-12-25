@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -10,13 +11,7 @@ import { Chip, EventDot } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
-import {
-  CardLine,
-  CardLink,
-  CardShell,
-  CardTitle,
-  CardType,
-} from "../ui/message-card";
+import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
@@ -254,7 +249,7 @@ function MessageCards() {
   return (
     <Samples>
       <Sample label="an event: its type's stripe">
-        <CardShell stripe="sky">
+        <ChatCard stripe="sky">
           <CardType>Event · Brotherhood</CardType>
           <CardTitle text="Power Point Night" />
           <CardLine>
@@ -263,18 +258,18 @@ function MessageCards() {
           <div className="fr:mt-2.5 fr:flex fr:justify-end">
             <CardLink href="#">Open event</CardLink>
           </div>
-        </CardShell>
+        </ChatCard>
       </Sample>
       <Sample label="a type with no colour, and no stripe at all">
-        <CardShell stripe="plain">
+        <ChatCard stripe="plain">
           <CardType>Event</CardType>
           <CardTitle text="Chapter meeting" />
-        </CardShell>
-        <CardShell>
+        </ChatCard>
+        <ChatCard>
           <CardType>Task · To do</CardType>
           <CardTitle text={`Wash the kitchen rags ${PARTY}`} />
           <CardLine>For you · Due Saturday · 5 points</CardLine>
-        </CardShell>
+        </ChatCard>
       </Sample>
     </Samples>
   );

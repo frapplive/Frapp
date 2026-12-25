@@ -32,6 +32,7 @@ import {
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { ChatCard } from "@repo/ui/web/chat-card";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -39,7 +40,7 @@ import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
-import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
+import { CardLine, CardTitle, CardType } from "../ui/message-card";
 import { ProgressBar } from "../ui/progress";
 import { S } from "../ui/symbol";
 import { exportEntries } from "./export-entries";
@@ -128,7 +129,7 @@ export function SignupCard({
   };
 
   return (
-    <CardShell>
+    <ChatCard>
       <CardType>{signupCardEyebrow(payload, tally, now)}</CardType>
       <CardTitle id={titleId} text={payload.title} />
       {payload.note ? (
@@ -212,7 +213,7 @@ export function SignupCard({
         noteDraft === null ? (
           <LinkButton
             size="meta"
-            className="fr:mb-1"
+            className="fr:mb-1 fr:self-start"
             onClick={() => setNoteDraft(myNote)}
           >
             {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
@@ -274,6 +275,6 @@ export function SignupCard({
           />
         ) : null}
       </div>
-    </CardShell>
+    </ChatCard>
   );
 }
