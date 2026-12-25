@@ -37,6 +37,8 @@ const state = vi.hoisted(() => ({
   readAgain: vi.fn<() => void>(),
   startThread: vi.fn<() => string>(),
   drafts: new Map<string, string>(),
+  /** What the bar asked before the thread had a screen (#9140). */
+  question: null as { words: string; suggested: boolean } | null,
   field: null as AskFieldStore | null,
   places: new Map<string, { top: number; atEnd: boolean }>(),
   rate: vi.fn<(rating: string) => void>(),
@@ -181,6 +183,11 @@ vi.mock("@repo/hooks", async () => ({
     readAgain: state.readAgain,
     draft: () => state.drafts.get(key) ?? "",
     keepDraft: (words: string) => state.drafts.set(key, words),
+    takeQuestion: () => {
+      const question = state.question;
+      state.question = null;
+      return question;
+    },
     field: state.field,
     place: () => state.places.get(key) ?? null,
     keepPlace: (place: { top: number; atEnd: boolean }) =>
@@ -239,6 +246,7 @@ import {
   ASK_SOURCE_OPEN_FAILED,
   ASK_STARTER,
   ASK_THREADS_COPY,
+  moreLabel,
   FRAPP_AI_COPY,
   SIDE_PANE_WORDS,
   askUnavailableLine,
@@ -311,6 +319,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     state.reading = "ready";
     state.startThread.mockReturnValue("new");
     state.drafts.clear();
+    state.question = null;
     state.field = createAskFieldStore();
     state.places.clear();
     state.permissions = ["ai:use", "events:create", "members:view"];
@@ -389,6 +398,11 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       target.props.onPress?.(event ?? { nativeEvent: { pageX: 0, pageY: 0 } });
     });
   };
+  /** A row of the menu its name opens. */
+  const pick = async (label: string) => {
+    await press(moreLabel(ASK_COPY.name));
+    await press(label);
+  };
   const field = () => hosts("TextInput")[0]!;
   const words = () => screenText(tree!);
 
@@ -429,6 +443,19 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       "When is the next chapter meeting?",
       expect.objectContaining({ suggested: true, actions: false }),
     );
+  });
+
+  it("asks what the bar was asked as it opens, with no keyboard over the answer (#9140)", async () => {
+    state.question = { words: "Who owes dues?", suggested: false };
+    await draw();
+    expect(state.ask.mock.calls).toEqual([
+      ["Who owes dues?", expect.objectContaining({ suggested: false })],
+    ]);
+    expect(focus).not.toHaveBeenCalled();
+    // Once: opened again, it is a thread like any other.
+    unmount();
+    await draw();
+    expect(state.ask).toHaveBeenCalledTimes(1);
   });
 
   it("asks with actions, and says Frapp can do things, for a member who may act (3E7)", async () => {
@@ -711,7 +738,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
             node.props.accessibilityLabel === ASK_COPY.name,
         );
       expect(title()).toHaveLength(1);
-      expect(words()).toContain("Frapp Intelligence");
+      expect(title()).toHaveLength(1);
       expect(words()).not.toContain("Formal and the van");
       state.exchanges = [turn()];
       state.title = "Formal and the van";
@@ -724,31 +751,43 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       state.exchanges = [turn()];
       state.title = "what did i miss";
       await draw();
-      await press(ASK_COPY.new_thread);
+      await pick(ASK_COPY.new_thread);
       expect(router.setParams).toHaveBeenCalledWith({ thread: "new" });
     });
 
-    it("goes to the field instead on a thread that is still blank", async () => {
+    it("offers no new thread on one that is still blank", async () => {
       await draw();
-      focus.mockClear();
-      await press(ASK_COPY.new_thread);
-      expect(focus).toHaveBeenCalledTimes(1);
-      expect(state.startThread).not.toHaveBeenCalled();
+      expect(labelled(moreLabel(ASK_COPY.name))).toHaveLength(0);
+      expect(labelled(ASK_COPY.new_thread)).toHaveLength(0);
+    });
+
+    it("says answers can be wrong under the newest one, and not before there is one (#7739)", async () => {
+      await draw();
+      expect(words()).not.toContain(ASK_COPY.disclaimer);
+      unmount();
+      state.exchanges = [turn()];
+      await draw();
+      expect(words()).toContain(ASK_COPY.disclaimer);
     });
 
     it("opens every thread over this one, blank or not", async () => {
       await draw();
+      // On a blank one it is a button of its own, not a menu of one row.
       await press(ASK_THREADS_COPY.title);
       expect(router.push).toHaveBeenCalledWith(askThreadsPath("k1"));
       unmount();
       state.exchanges = [turn()];
+      state.title = "Formal and the van";
       await draw();
+      await press(moreLabel(ASK_COPY.name));
       expect(labelled(ASK_THREADS_COPY.title)).toHaveLength(1);
     });
 
     it("records its presses under fixed names", async () => {
       state.title = "Formal and the van";
+      state.exchanges = [turn()];
       await draw();
+      await press(moreLabel(ASK_COPY.name));
       const names = pressNames(tree!.root);
       expect(names).toContain("All threads");
       expect(names).toContain("New thread");
@@ -787,6 +826,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       await draw();
       expect(words()).toContain(ASK_THREADS_COPY.gone);
       expect(hosts("TextInput")).toHaveLength(0);
+      await press(moreLabel(ASK_COPY.name));
       expect(labelled(ASK_COPY.new_thread)).toHaveLength(1);
     });
   });

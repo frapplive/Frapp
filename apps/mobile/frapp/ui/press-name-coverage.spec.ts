@@ -16,7 +16,6 @@ import { describe, expect, it } from "vitest";
 const PHONE_PRESS_NAME_RULES: PressNameRules = {
   elements: {
     Button: ["label"],
-    NewButton: ["thing"],
     IconButton: ["label"],
     LinkButton: ["label"],
     SendButton: ["label"],
@@ -28,9 +27,9 @@ const PHONE_PRESS_NAME_RULES: PressNameRules = {
     Sheet: ["title", "label"],
     MenuSheet: ["title", "label"],
     Dialog: ["title"],
-    ViewSwitch: ["label"],
+    ViewWord: ["label"],
     Choice: ["label"],
-    Tabs: ["label"],
+    ViewSections: ["label"],
   },
   toast: "toast",
 };

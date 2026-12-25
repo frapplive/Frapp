@@ -92,6 +92,7 @@ export const OFFLINE_WORD = "Offline";
 /** The names of the controls a page header and a field carry. */
 export const CONTROL_WORDS = {
   search: "Search",
+  clear: "Clear",
   clearSearch: "Clear search",
   filter: "Filter",
   more: "More",
@@ -129,6 +130,11 @@ export function filterButtonLabel(count: number): string {
   return count > 0
     ? `${CONTROL_WORDS.filter}, ${count} on`
     : CONTROL_WORDS.filter;
+}
+
+/** How many filters are on, after the view they narrow: "Schedule · 2 filters". */
+export function filtersOn(count: number): string {
+  return count === 1 ? "1 filter" : `${count} filters`;
 }
 
 /**
@@ -254,6 +260,11 @@ export function moreLabel(title: string): string {
  */
 export function moreControlsLabel(title: string): string {
   return `${CONTROL_WORDS.more} controls for ${title}`;
+}
+
+/** Leaves a list a menu shows in its own place: "Back from More". */
+export function menuBackLabel(list: string): string {
+  return `${CONTROL_WORDS.back} from ${list}`;
 }
 
 /** The back of a page's header, named for where it goes: "Back to Calendar". */

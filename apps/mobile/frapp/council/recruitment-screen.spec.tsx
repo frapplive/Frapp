@@ -95,6 +95,7 @@ import {
 import { CouncilRecruitmentScreen } from "@/frapp/council/recruitment-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 const DAY = 24 * 60 * 60 * 1000;
 const from = (days: number) => new Date(Date.now() + days * DAY).toISOString();
@@ -219,7 +220,7 @@ describe("a council's Recruitment on the phone", () => {
       chapters: [{ ...chapter("ci-1", "Omega Chi"), invited: true }],
     };
     await draw(<CouncilRecruitmentScreen />);
-    await act(async () => labelled(/^Chapters/)[0]!.props.onPress());
+    await viewWord(() => tree!).pick("Chapters");
     const said = screenText(tree!);
     expect(said).toContain("Omega Chi");
     expect(said).toContain(WORDS.invited);
@@ -227,13 +228,10 @@ describe("a council's Recruitment on the phone", () => {
     expect(said).not.toContain("bid");
   });
 
-  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
+  it("offers New season to whoever runs recruitment when there is none", async () => {
     h.list = { ...LIST, season: null, seasons: [] };
-    const said = await draw(<CouncilRecruitmentScreen />);
-    expect(said).toContain("New season");
-    expect(said.indexOf(WORDS.title)).toBeGreaterThan(
-      said.indexOf("New season"),
-    );
+    await draw(<CouncilRecruitmentScreen />);
+    expect(labelled(/New season/)).not.toHaveLength(0);
   });
 
   it("is read only while the council isn't paying", async () => {

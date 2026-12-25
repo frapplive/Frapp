@@ -19,7 +19,6 @@ import { albumPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { IconButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
@@ -44,7 +43,7 @@ const ALBUM_COLUMNS = 2;
  * (P3HPhonePhotos). Web's page (`apps/web/frapp/photos/photos-page.tsx`)
  * has the same albums and words.
  *
- * New album is the header's glass plus, for every member: a title, then the
+ * New album is the bar's button, for every member: a title, then the
  * new album opens straight into Add photos (`albumPath(id, { add: true })`),
  * as today. An album its maker or an `albums:manage` holder may edit
  * (`can_edit`) has a long press: Rename, then Delete album, red, last and
@@ -152,23 +151,17 @@ export function PhotosScreen() {
 
   return (
     <Screen
+      bar={{
+        backTo: chapter?.name ?? undefined,
+        main: {
+          label: PHOTOS_COPY.newAlbum,
+          symbol: "plus",
+          onPress: () => setAsking({ kind: "create" }),
+        },
+      }}
       refreshable
       keep="photos"
-      header={
-        <Header
-          lead="back"
-          backTo={chapter?.name ?? undefined}
-          title={PHOTOS_COPY.title}
-          action={
-            <IconButton
-              surface="glass"
-              symbol="plus"
-              label={PHOTOS_COPY.newAlbum}
-              onPress={() => setAsking({ kind: "create" })}
-            />
-          }
-        />
-      }
+      header={<Header title={PHOTOS_COPY.title} picture="camera" />}
     >
       {body}
       <AlbumTitleDialog

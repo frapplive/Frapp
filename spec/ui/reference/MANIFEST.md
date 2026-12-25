@@ -39,6 +39,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - Dark only until after the beta (2026-11-30).
 - Turned down: a ladder of grey surfaces, and removing the pages beside chat.
 - Controls are two heights on the phone (44 standing alone, 32 inside a row or a line of chips) and three looks on both apps: white for the one main action, a grey fill with no outline for every other control, and glass only for a phone header's round buttons and the tab bar. This replaces the boards' outlined quiet buttons and pills (2026-12-19, #8315).
+  Changed in #9141: a phone header's buttons are bare, on no glass and no fill.
 - An empty page or list is a picture of its own, a short joke and the button that adds the first one ([`frapp-ui.md` § EmptyPlace](../design-system/frapp-ui.md#emptyplace)). This replaces the one-line empties and their words on R15Empty, R4Empty and every other board, and the desk calendar on an empty day (2026-12-24, #9088).
 
 ### Navigation
@@ -61,12 +62,13 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - Chat backgrounds stay behind messages, though no board draws them (2026-12-03).
 - Threads are listed under their channel. There is no Threads list (2026-12-17).
-- Officers edit a channel's details in place (2026-12-13). On the phone they are a screen of their own, opened from the channel's title or its More, which replaces the Members symbol on R6Phones (2026-12-14).
+- Officers edit a channel's details in place (2026-12-13). On the phone they are a screen of their own, opened from the channel's title or its More, which replaces the Members symbol on R6Phones (2026-12-14). Changed in #9145: on the phone the channel's name opens one menu, and its details are a row in it.
 
 ### Directory, Profile and Settings
 
 - Invited people are listed in Directory (2026-11-30).
 - On the phone the Directory picks its list from one Lists dropdown with each list's count, first in the row under the search, then Filter, which holds Sort. This replaces the switch under the header and the Sort pill (2026-12-19, #8315). Web keeps its switch in the header.
+  Changed in #9141: on the phone the lists and Filter are in the word under the page's name.
 - A member opens as a card floating beside what you pressed, in chat and in Directory. It replaces the side pane on R8Member and R8Exec and the page on R8Phones (2026-12-17).
 - Profile has no tabs. Your photo is a poster at the top, Points and Service hours are two numbers that each open a page, and one card holds the rest. A gear replaces "...". This replaces the layout on R9bBeside, R9bRecord, R9bHours, R9bPhones and R15Profile (2026-12-14).
 - Study hours were rebuilt, so the Study half of R15Profile, R15Empty and R9bRecord and the Study hours tab on R12Chapter and R12Phones no longer hold. A host marks who came to a session, the timer runs on the web and the phone, your study hours are a third number at the top of Profile, and study zones, points for studying and the weekly goal are gone (2026-12-22, #8758). What it does now: [`study-hours.md`](../../behavior/study-hours.md).
@@ -84,7 +86,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 
 - The working steps fold to one line above the answer, "Thought for 12 seconds" (2026-11-29).
 - History is a small button beside new conversation, not a switch (2026-11-30).
-  Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
+  Changed in #8548 by Paul, 2026-12-22: the two buttons are now All threads and New thread, and on the phone they share one glass pill. Changed again in #9145: on the phone both are rows in the menu that Frapp Intelligence's name opens. Every "conversation" with Frapp on the boards is a thread. These are the member's own threads with Frapp, so a channel's threads still have no list.
 - An answer's sources fold into a count under it, which replaces the chips on R11Answer (2026-12-15).
 - Ask opens beside the page, with Full page to widen it (2026-12-15).
   Changed in #8548 by Paul, 2026-12-22: Full page is gone ("full page is not right for this"). On the web New, a thread and All threads all open in the panel beside the page.

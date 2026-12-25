@@ -17,7 +17,7 @@ import { Skeleton, SkeletonLine } from "../ui/states";
 /**
  * What a file says about itself, web's `resources/file-facts.tsx`: its event
  * or folder, who added it and when, then who can see it, a chip for each
- * role and person. Under the open file's name and in Details.
+ * role and person. In Details.
  */
 export function FileFacts({
   doc,

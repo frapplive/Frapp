@@ -1176,16 +1176,16 @@ describe("web's composer against the shared composer states", () => {
       // Send, the plus and the box are the anatomy's sizes (#7629): another
       // size token is legal to lint, so the one each draws is read here.
       expect(drawnSize(button, "size")).toBe(
-        composerAnatomy[COMPOSER_SIZED_PARTS.send],
+        composerAnatomy[COMPOSER_SIZED_PARTS.web.send],
       );
       if (plus) {
         expect(drawnSize(plus, "size")).toBe(
-          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
+          composerAnatomy[COMPOSER_SIZED_PARTS.web.plus],
         );
       }
       const boxNode = view.container.querySelector('[data-part="box"]');
       expect(boxNode && drawnSize(boxNode, "min-h")).toBe(
-        composerAnatomy[COMPOSER_SIZED_PARTS.box],
+        composerAnatomy[COMPOSER_SIZED_PARTS.web.box],
       );
 
       await userEvent.setup().click(button);

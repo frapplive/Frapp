@@ -172,8 +172,8 @@ const RETIRED_LOCATION = {
  */
 export const IOS_PURPOSE_STRINGS = new Map([
   [
-    // The camera takes a photo for chat (the camera in the composer's
-    // field), an album's Add photos and the profile photo, through
+    // The camera takes a photo for chat (Take a photo in the composer's
+    // plus), an album's Add photos and the profile photo, through
     // expo-image-picker's `requestCameraPermissionsAsync` in
     // `apps/mobile/lib/chat/attachment-upload.ts` (#6464). The new look has
     // no Scan code (#7005), so since #8191 (2026-12-18) the text names only

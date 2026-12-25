@@ -248,7 +248,7 @@ function routesDirectlyIn(dir: string): string[] {
     .map((f) => path.basename(f, ".tsx"));
 }
 
-describe("tab bar", () => {
+describe("the tabs", () => {
   const tabsDir = path.join(appDir, "(app)", "(tabs)");
 
   it("holds a route file for each of the four tabs, and no other", () => {

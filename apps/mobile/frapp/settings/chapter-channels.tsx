@@ -128,13 +128,9 @@ export function ChannelsView({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={backTo}
-          title={CHAPTER_CHAT_WORDS.channels}
-        />
-      }
+      bar={{ backTo: backTo }}
+
+      header={<Header title={CHAPTER_CHAT_WORDS.channels} picture="keyRack" />}
     >
       {body}
       <NewChannelSheet

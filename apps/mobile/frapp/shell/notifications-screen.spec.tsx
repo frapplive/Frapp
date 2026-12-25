@@ -191,7 +191,7 @@ describe("the phone's notifications", () => {
     await draw([]);
     const said = screenText(tree!);
     expect(said).toContain(EMPTY_PLACES.notifications.line);
-    expect(named(NOTIFICATIONS_WORDS.markAllRead)!.props.disabled).toBe(true);
+    expect(named(NOTIFICATIONS_WORDS.markAllRead)).toBeUndefined();
   });
 
   it("lists today, then earlier, and says what is unread", async () => {
@@ -215,8 +215,15 @@ describe("the phone's notifications", () => {
       /^Unread, /,
     );
     // All and Unread are the page's views, and Unread says how many.
-    expect(named("Unread, 1")).toBeDefined();
-    expect(named(NOTIFICATIONS_WORDS.markAllRead)!.props.disabled).toBe(false);
+    await press("Notifications, All");
+    expect(named("Unread. 1")).toBeDefined();
+    expect(named(NOTIFICATIONS_WORDS.markAllRead)).toBeDefined();
+    // Once, whichever of the two is first, and never as the bar's button.
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.main?.label === NOTIFICATIONS_WORDS.markAllRead,
+      ),
+    ).toEqual([]);
   });
 
   it("draws Frapp's mark on what Frapp answered, and opens it there (#8869)", async () => {
@@ -594,6 +601,7 @@ describe("the phone's notifications", () => {
 
   it("leads back to everything when nothing is unread", async () => {
     await draw([row("a", { read_at: today(10) })]);
+    await press("Notifications, All");
     await press(NOTIFICATIONS_WORDS.unread);
     expect(screenText(tree!)).toContain(NOTIFICATIONS_WORDS.nothingUnread);
     await press(NOTIFICATIONS_WORDS.showAll);

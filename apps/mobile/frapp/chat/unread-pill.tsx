@@ -18,7 +18,7 @@ export function UnreadPill({
 }: {
   side: "above" | "below";
   onPress: () => void;
-  /** From the list's edge: room for what floats there (the tab bar). */
+  /** From the list's edge: room for what floats there (the bar). */
   offset: number;
 }) {
   return (

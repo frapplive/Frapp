@@ -37,7 +37,6 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@/lib/current-pathname", () => ({
   useTrackCurrentPathname: () => undefined,
 }));
-vi.mock("@/frapp/shell/tab-bar", () => ({ ShellTabBar: "ShellTabBar" }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-marks", () => ({
   StatusLayer: "StatusLayer",
@@ -100,7 +99,7 @@ describe("the phone's app layout", () => {
   it("draws the shell for a member in a chapter", () => {
     const drawn = draw();
     expect(drawn.root.findAllByType("FrappShell" as never)).toHaveLength(1);
-    // The provider is over the shell, so the tab bar reads the chapter's
+    // The provider is over the shell, so the bar reads the chapter's
     // colour and the layers draw over it.
     const provider = drawn.root.findByType("FrappUi" as never);
     expect(provider.findAllByType("FrappShell" as never)).toHaveLength(1);

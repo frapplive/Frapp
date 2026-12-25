@@ -210,12 +210,10 @@ export const MESSAGE_WORDS = {
  */
 export const REACTORS_WORDS = {
   title: "Reactions",
-  /** The first tab: everyone, with what each reacted with. */
+  /** The first view: everyone, with what each reacted with. */
   all: "All",
-  /** The viewer's own row, first in every tab. */
+  /** The viewer's own row, first in every view. */
   you: "You",
-  /** A tab: the emoji, or All, and how many. */
-  tab: (label: string, count: number) => `${label} ${count}`,
   /** A row on All, for a screen reader: "Alex Brandt, 👍 🎉". */
   row: (name: string, emojis: string) => `${name}, ${emojis}`,
 } as const;
@@ -708,8 +706,10 @@ export const NEW_MESSAGE_WORDS = {
   offline:
     "You're offline. You can start a conversation once you're back online.",
   startFailed: "Couldn't start the conversation.",
-  /** The pencil while a message started earlier is still kept. */
+  /** Web's pencil while a message started earlier is still kept. */
   draftKept: "New message, draft kept",
+  /** The same on the phone, whose button says it in words. */
+  keepWriting: "Keep writing",
   /** For a screen reader, as the list under the field changes. */
   resultCount: (count: number) =>
     count === 1 ? "1 result" : `${count} results`,
@@ -805,6 +805,10 @@ export const SIDE_PANE_WORDS = {
   membersFailed: "The members didn't load",
   /** The thread's title, with its conversation under it (R6Thread). */
   thread: "Thread",
+  /** Over a thread on the phone, where it is a page of its own. */
+  threadIn: (channel: string) => `Thread in #${channel}`,
+  /** In a direct conversation, which has people and no #. */
+  threadWith: (who: string) => `Thread with ${who}`,
   threadPlaceholder: "Reply in the thread",
   threadLoading: "Loading the thread",
   threadFailed: "The thread didn't load",

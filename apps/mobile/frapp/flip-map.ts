@@ -378,7 +378,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, Opener>> = {
     return id ? prospectPath(id) : PLACE_PATHS.recruitment;
   },
   "/rush": () => PLACE_PATHS.recruitment,
-  "/search": (params) => asItCame(SHELL_PATHS.search, params),
+  // Search is in the bar, over every tab (#9140).
+  "/search": () => HOME_PATH,
   "/service-hours": () => profilePath("service"),
   "/study": () => profilePath("study"),
   // The suggestions push names the minutes its tasks came from (#7811):

@@ -61,15 +61,11 @@ export function SignupsScreen() {
 
   return (
     <Screen
+      bar={{ backTo: entry.term }}
+
       refreshable
       keep="recruitment:signups"
-      header={
-        <Header
-          lead="back"
-          title={RUSH_BOARD_WORDS.signups}
-          backTo={entry.term}
-        />
-      }
+      header={<Header title={RUSH_BOARD_WORDS.signups} />}
     >
       {entry.show ? (
         <SignupsBody onOpenProspect={(id) => router.push(prospectPath(id))} />

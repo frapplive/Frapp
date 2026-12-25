@@ -58,29 +58,19 @@ export function SetupScreen() {
   }, [gone, router]);
   return (
     <Screen
+      bar={{ onBack: () => router.back() }}
+
       refreshable
-      header={
-        <Header
-          lead="back"
-          onLead={() => router.back()}
-          thing={setup.title}
-          more={[hide]}
-        />
-      }
+      header={<Header title={setup.title} more={[hide]} />}
     >
       <CouncilNotice />
       <View style={styles.page}>
-        <View style={styles.head}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {setup.title}
-          </Text>
-          {setup.list ? (
-            <>
-              <Text style={styles.progress}>{setup.list.progress}</Text>
-              <ProgressParts done={setup.list.done} total={setup.list.total} />
-            </>
-          ) : null}
-        </View>
+        {setup.list ? (
+          <View style={styles.head}>
+            <Text style={styles.progress}>{setup.list.progress}</Text>
+            <ProgressParts done={setup.list.done} total={setup.list.total} />
+          </View>
+        ) : null}
         {setup.list ? (
           <Group>
             {setup.list.rows.map((row) => (
@@ -138,7 +128,6 @@ function LineMark({ done }: { done: boolean }) {
 const styles = StyleSheet.create({
   page: { gap: space[4] },
   head: { paddingHorizontal: size.screenInset, gap: space[1] },
-  title: { ...text("display"), color: color.text },
   progress: {
     ...text("meta"),
     color: color.textMuted,

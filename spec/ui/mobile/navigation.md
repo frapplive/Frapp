@@ -4,15 +4,16 @@ What a person or an agent changing the phone app's routes, links, launch or nati
 
 A line belongs here only if it is an invariant across more than one path, a deliberate choice that looks like a mistake, an accepted risk, or the reason a behaviour must not change.
 
-This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land. The old text is in Git history at `89a0421`.
+This page replaced a 22,415-word spec of the old look in December 2026 (#8487). Section names are the old spec's, so links from other docs and code still land, except § The bar and its four tabs, which was "Tab bar — 4 tabs, locked". The old text is in Git history at `89a0421`.
 
-## Tab bar — 4 tabs, locked
+## The bar and its four tabs
 - Every route outside the tabs is pushed on the stack and reached by navigation, never registered as a hidden tab, because a tab switch has no back gesture.
+- The bar is drawn once, over the stack (`BarHost`), and the tab navigator draws none of its own, so the bar holds still while screens change under it. A tab press still goes through the tab navigator that is in front, never through the router, which would stack a second copy of the tabs.
 - There is no Home tab: chat is home. This is a locked decision; do not reintroduce one.
 
 ## Quick actions
 - An action is offered only when the server would let the member through: the module is on and the role holds the permission the endpoint behind it checks.
-- Editing the arrangement waits until the member's role and the chapter's modules have loaded, since an arrangement built from a short list would be wrong.
+- What someone can start is the bar's Start, every action they have in the app's one order. Nobody arranges it (#9140).
 
 ## You (s09 and s15)
 - A permission gate is `usePermissionList()` with `can` (or `canAny`) from `@repo/validation`, never a bare `permissions.includes(…)`, because an owner's grant is the wildcard `*` and a membership test would hide the gated thing from exactly the people it exists for.
@@ -21,14 +22,16 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 - The rank rules are web's, from one copy (`@repo/hooks/role-tiers`); the API stays the authority.
 - Reports stay web-only for good.
 
-## Global entries outside the tab bar
+## Global entries outside the tabs
 - Whether a member has Ask is the server's answer, not the build's (`useAiSurfaces`), so web and the phone can't disagree. Without it there is no Ask surface anywhere, and the `ask` route goes to Chat home.
-- Ask is a global entry, not a tab; it must not become a fifth tab.
+- Ask is a global entry, the bar's line on every tab (#9140), not a tab; it must not become a fifth tab.
+- A question asked in the bar is handed to its thread's screen once and asked as that screen opens, never put in its field or its address, because the words are the member's own.
 - The `ask` route's `thread` is a key made on the device for this run of the app, never the thread's name, because a name is the member's own question. A key it doesn't know opens a blank thread.
 
 ## Going back
 - Every pushed screen goes back by the platform's gesture. No route turns the gesture off (`lib/routes.spec.ts` fails if one does); a screen may only hold it for a moment with `useHoldSwipeBack`, where the swipe would lose something of its own.
 - The one exception is steps inside one route before the app (sign-in's email and code, finding, starting or joining a chapter): the iOS swipe can't step back through them, while the drawn back and Android's back can. Each path is one route because the house behind it is one drawing that never reloads between steps.
+- An opened page's way back is the bar's Back or Cancel, which every `Screen` has without asking (`lib/every-screen-has-a-way-back.spec.ts` fails a route without one).
 - Every drawn way back does what the gesture does, because a drawn control that went somewhere else would be two answers to one question.
 - A link always has the tabs under it (`unstable_settings.anchor`), so a screen opened cold by a push or a `frapp://` link has somewhere to go back to.
 - Going to a tab pops the stack down to it (`dismissTo`, through `openHref` and `goBackTo` in `lib/href.ts`), because pushing, navigating to or replacing with a tab stacks a second copy of the tab navigator: expo-router's stack reuses a route only when it is already on top.

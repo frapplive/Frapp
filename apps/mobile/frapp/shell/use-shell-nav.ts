@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useFocusEffect, useRouter } from "expo-router";
 import { isTabPath } from "./places";
 
@@ -14,24 +14,47 @@ import { isTabPath } from "./places";
  * released when the screen has focus again.
  */
 export function useShellNav(): (path: string) => void {
+  const { open, release } = useLatchedNav();
+  useFocusEffect(release);
+  return open;
+}
+
+/** A second press this soon after the first is the same one (ms). */
+const ONE_PRESS = 1000;
+
+/**
+ * The same for the bar, which is over every screen and in none of them: its
+ * latch is released when it is over another one, or back over this one
+ * (`screen`, `null` while the bar is away). It also lets go by itself, since
+ * a page opened from itself (Resources from Resources) brings no new screen.
+ */
+export function useBarNav(screen: string | null): (path: string) => void {
+  const { open, release } = useLatchedNav(ONE_PRESS);
+  useEffect(() => {
+    if (screen !== null) release();
+  }, [screen, release]);
+  return open;
+}
+
+/** `holds`: how long a press keeps the next from pushing, at most. */
+function useLatchedNav(holds = Infinity) {
   const router = useRouter();
-  const pushed = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      pushed.current = false;
-      return undefined;
-    }, []),
-  );
-  return useCallback(
+  const pushed = useRef(-Infinity);
+  const release = useCallback(() => {
+    pushed.current = -Infinity;
+  }, []);
+  const open = useCallback(
     (path: string) => {
       if (isTabPath(path)) {
         router.dismissTo(path);
         return;
       }
-      if (pushed.current) return;
-      pushed.current = true;
+      const now = Date.now();
+      if (now - pushed.current < holds) return;
+      pushed.current = now;
       router.push(path);
     },
-    [router],
+    [router, holds],
   );
+  return { open, release };
 }

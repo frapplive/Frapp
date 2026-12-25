@@ -164,6 +164,7 @@ import {
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
   EMPTY_PLACES,
+  NEW_ACTION_LABELS,
 } from "@repo/validation";
 import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
@@ -176,6 +177,7 @@ import {
   threadPath,
 } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 
@@ -473,9 +475,8 @@ describe("the phone's Messages", () => {
 });
 
 /**
- * The pencil (#6989, step 4e2): the header's way to New message, which says
- * when a message started earlier is still kept, and the empty list's one
- * action. Words from the shared constants, as web's `messages-page.spec`.
+ * New message (#6989): the bar's button here, which says when a message
+ * started earlier is still kept, and the empty list's one action.
  */
 describe("the phone's Messages starts a new message", () => {
   let tree: ReactTestRenderer | undefined;
@@ -509,40 +510,40 @@ describe("the phone's Messages starts a new message", () => {
         (node.type as unknown) === "Pressable" &&
         node.props.accessibilityLabel === label,
     );
-  /** The header's pencil. */
-  const pencil = (label: string) =>
-    labelled(label).filter((node) => node.props.accessibilityRole === "button");
 
-  it("opens New message from the pencil in its header", async () => {
+  it("opens New message from the bar", async () => {
     await draw();
-    const [button] = pencil(NEW_MESSAGE_TITLE);
+    const [button] = labelled(NEW_MESSAGE_TITLE);
     expect(button).toBeDefined();
-    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(0);
+    expect(labelled(NEW_MESSAGE_WORDS.keepWriting)).toHaveLength(0);
     await act(async () => button!.props.onPress());
     expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
   });
 
-  it("says on the pencil when a draft is kept, and stops once it is let go", async () => {
+  it("offers to keep writing when a draft is kept, and stops once it is let go", async () => {
     state.channels = [dm("old", "u1")];
     await draw();
     await act(async () =>
       keepNewMessageDraft("me", "chapter", { to: ["u1"], text: "" }),
     );
-    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(1);
-    expect(pencil(NEW_MESSAGE_TITLE)).toHaveLength(0);
+    expect(labelled(NEW_MESSAGE_WORDS.keepWriting)).toHaveLength(1);
+    expect(labelled(NEW_MESSAGE_TITLE)).toHaveLength(0);
+    // Still New message by name, which is how Start knows not to repeat it.
+    expect(pressNames(tree!.root)).toContain(NEW_ACTION_LABELS.message);
     await act(async () =>
       keepNewMessageDraft("me", "chapter", { to: [], text: "" }),
     );
-    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(0);
-    expect(pencil(NEW_MESSAGE_TITLE)).toHaveLength(1);
+    expect(labelled(NEW_MESSAGE_WORDS.keepWriting)).toHaveLength(0);
+    expect(labelled(NEW_MESSAGE_TITLE)).toHaveLength(1);
   });
 
   it("offers New message where the list is empty, and not on a search that matched nothing", async () => {
     await draw();
     expect(screenText(tree!)).toContain(EMPTY_PLACES.messages.line);
-    // The pencil in the header, then the empty place's own.
-    const [, action] = labelled(EMPTY_PLACES.messages.add);
+    // Under the picture, and the bar's steps aside for it (#9088).
+    const [action, ...others] = labelled(EMPTY_PLACES.messages.add);
     expect(action).toBeDefined();
+    expect(others).toEqual([]);
     await act(async () => action!.props.onPress());
     expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
     act(() => tree?.unmount());

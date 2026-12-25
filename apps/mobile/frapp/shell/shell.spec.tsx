@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AccessibilityInfo } from "react-native";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
@@ -18,7 +19,6 @@ const state = vi.hoisted(() => ({
   notifications: [] as { read_at?: string | null }[],
   selectChapter: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   startThread: vi.fn(() => "t-new"),
-  savedActions: null as string[] | null,
   /** The areas the viewer's roles leave them out of (#8816). */
   leftOutOf: [] as string[],
   /** The server has AI and the chapter has it on (`useMayAsk`'s other half). */
@@ -57,6 +57,8 @@ vi.mock("../chat/home-cards", () => ({ NowOrNext: () => null }));
 vi.mock("./ask-rows", () => ({ AskRows: () => null }));
 vi.mock("../chat/away-card", () => ({ AwayCard: () => null }));
 vi.mock("../chat/needs-you", () => ({ NeedsYou: () => null }));
+// What the bar opens into has its own spec (`shell-panel.spec.tsx`).
+vi.mock("./shell-panel", () => ({ ShellPanel: "ShellPanel" }));
 // So has the time away the shell holds (`away-host`).
 vi.mock("./away-host", () => ({
   AwayHostProvider: ({ children }: { children: unknown }) => children,
@@ -93,6 +95,7 @@ vi.mock("@repo/hooks", async () => {
     useOwnAvatarTint: () => null,
     useMyChatTimeout: () => ({ data: { until: null, mutes: [] } }),
     useAskThreads: () => ({ startThread: state.startThread }),
+    useWarmAskSuggestions: () => () => {},
     updateUserSettingsMutationKey: ["settings", "update-user-settings"],
     useUserSettings: () => ({ data: { shape: state.shape } }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
@@ -128,12 +131,6 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => state.selectChapter,
-}));
-vi.mock("@/lib/quick-actions", async () => ({
-  ...(await vi.importActual<typeof import("@/lib/quick-actions")>(
-    "@/lib/quick-actions",
-  )),
-  readSavedQuickActions: async () => state.savedActions,
 }));
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
@@ -180,7 +177,7 @@ vi.mock("@/frapp/chat/swipe-to-last", () => ({
 }));
 
 import {
-  ASK_COPY,
+  BAR_WORDS,
   COMPOSER_WORDS,
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
@@ -202,18 +199,15 @@ import {
   SHELL_PATHS,
   TAB_KEYS,
   TABS,
-  askThreadPath,
   isTabPath,
+  phoneNewActions,
 } from "@/frapp/shell/places";
 import { notificationPath } from "@/frapp/shell/notification-path";
 import { NOTIFICATION_PLACE } from "@repo/hooks/notification-rows";
-import { ShellTabBar } from "@/frapp/shell/tab-bar";
+import { ShellBar } from "@/frapp/shell/shell-bar";
+import { Bar } from "@/frapp/ui/bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
-import { pressNames } from "@/test/press-names";
-
-/** The plus's line that starts a thread, spoken: the name, then its words. */
-const ASK_LINE = `${ASK_COPY.name}. ${ASK_COPY.placeholder}`;
 
 const ALL_ON = {
   events: true,
@@ -314,9 +308,9 @@ describe("the phone shell's table of where things open", () => {
     );
   });
 
-  it("draws a symbol for every action the plus can hold", () => {
+  it("draws a symbol for every action the bar can start", () => {
     expect(Object.keys(NEW_ACTION_SYMBOLS).sort()).toEqual(
-      [...NEW_ACTION_ORDER].sort(),
+      phoneNewActions([...NEW_ACTION_ORDER]).sort(),
     );
   });
 });
@@ -401,7 +395,6 @@ describe("the phone's shell", () => {
     state.permissions = [...OFFICER];
     state.memberships = [membership("c1", "Northfield")];
     state.notifications = [];
-    state.savedActions = null;
     state.leftOutOf = [];
     state.aiOn = true;
     state.selectChapter = vi.fn(async () => true);
@@ -436,11 +429,39 @@ describe("the phone's shell", () => {
     );
   };
 
-  describe("the tab bar", () => {
-    const bar = (current = "chat", onTab = vi.fn()) =>
-      draw(<ShellTabBar current={current} onTab={onTab} />);
+  describe("the bar", () => {
+    const theBar = (
+      place = "chat",
+      toPlace = vi.fn(),
+      {
+        away = false,
+        folded = false,
+        screen = "s1",
+        guard = (leave: () => void) => leave(),
+      } = {},
+    ) => (
+      <ShellBar
+        place={place}
+        toPlace={toPlace}
+        screen={screen}
+        guard={guard}
+        leave={null}
+        main={null}
+        search={null}
+        fact={null}
+        options={[]}
+        holds={null}
+        away={away}
+        folded={folded}
+        onUnfold={vi.fn()}
+      />
+    );
+    const bar = (...args: Parameters<typeof theBar>) => draw(theBar(...args));
+    /** The one bar, as the screens under it change. */
+    const then = (...args: Parameters<typeof theBar>) =>
+      act(async () => tree!.update(<FrappUi>{theBar(...args)}</FrappUi>));
 
-    it("draws the four tabs in the boards' order, and the plus", async () => {
+    it("draws the four places in the boards' order", async () => {
       await bar();
       expect(labels("tab")).toEqual([
         "Chat",
@@ -448,7 +469,6 @@ describe("the phone's shell", () => {
         "Messages",
         "Profile",
       ]);
-      expect(labels("button")).toContain("New");
     });
 
     it("wears Chat's pings, Calendar's due tasks and Messages' new conversations, and says them", async () => {
@@ -484,9 +504,9 @@ describe("the phone's shell", () => {
       expect(labels("tab")).toEqual(["Chat", "Messages", "Profile"]);
     });
 
-    it("marks the tab in front, and hands a press to the navigator", async () => {
-      const onTab = vi.fn();
-      await bar("messages", onTab);
+    it("marks the place in front, and hands a press to the navigator", async () => {
+      const toPlace = vi.fn();
+      await bar("messages", toPlace);
       const selected = pressables()
         .filter((node) => node.props.accessibilityRole === "tab")
         .map((node) => [
@@ -500,148 +520,124 @@ describe("the phone's shell", () => {
         ["Profile", false],
       ]);
       await press("Profile");
-      expect(onTab.mock.calls).toEqual([["profile"]]);
+      expect(toPlace.mock.calls).toEqual([["profile"]]);
       // A tab is the navigator's to show: nothing is pushed over the tabs.
       expect(router.push).not.toHaveBeenCalled();
     });
 
-    it("opens the plus sheet on what this member starts most", async () => {
+    const panels = () => tree!.root.findAllByType("ShellPanel" as never);
+
+    it("keeps its panel as it was under a page that covers it (#9064)", async () => {
       await bar();
-      expect(labels("button")).not.toContain("New event");
-      await press("New");
-      const tiles = labels("button");
-      // The first six of the shared order this member may use.
-      expect(tiles).toEqual(
-        expect.arrayContaining([
-          ASK_LINE,
-          "New minutes",
-          "Search",
-          "New event",
-          "New task",
-          "Invite",
-          "New message",
-        ]),
-      );
-      expect(tiles).not.toContain("Log hours");
+      await press(BAR_WORDS.askOrSearch);
+      const was = panels()[0]!;
+      act(() => was.props.typed[1]("When is dues"));
+      // A notification opened its page over it, then Back.
+      await then("chat", vi.fn(), { away: true });
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      expect(panels()[0]!.props.typed[0]).toBe("When is dues");
     });
 
-    it("opens the plus sheet on another tab while it waits on the last (#9064)", async () => {
+    it("opens another over a page its panel opened, and keeps the first for the way back", async () => {
+      await bar();
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.onOpen("/tasks/t1"));
+      await then("chat", vi.fn(), { screen: "s2" });
+      await press(BAR_WORDS.askOrSearch);
+      expect(panels()).toHaveLength(2);
+      act(() => panels()[1]!.props.onClose());
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      act(() => panels()[0]!.props.onClose());
+      expect(panels()).toHaveLength(0);
+    });
+
+    it("asks a page with work on it before going down to a tab, and not before opening another over it", async () => {
+      const guard = vi.fn<(leave: () => void) => void>();
+      await bar("chat", vi.fn(), { guard });
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.onOpen("/tasks/t1"));
+      expect(guard).not.toHaveBeenCalled();
+      expect(router.push).toHaveBeenCalledTimes(1);
+      act(() => panels()[0]!.props.onOpen("/profile"));
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      guard.mock.calls[0]![0]();
+      expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/profile"]]);
+    });
+
+    it("closes its panel on the way to another tab, and opens it there", async () => {
       await bar("chat");
-      await press("New");
-      await act(async () =>
-        tree!.update(
-          <FrappUi>
-            <ShellTabBar current="calendar" onTab={vi.fn()} />
-          </FrappUi>,
-        ),
-      );
-      expect(labels("button")).not.toContain("New message");
-      await press("New");
-      expect(labels("button")).toContain("New message");
+      await press(BAR_WORDS.askOrSearch);
+      // A notification went to a tab, so nothing covered the bar.
+      await then("profile");
+      expect(panels()).toHaveLength(0);
+      await press(BAR_WORDS.askOrSearch);
+      expect(panels()).toHaveLength(1);
+      await then("chat");
+      expect(panels()).toHaveLength(0);
     });
 
-    it("starts a new thread from the Frapp Intelligence line, under a fixed press name (#8548)", async () => {
+    it("holds what was typed and left on its line, for that chapter only", async () => {
       await bar();
-      await press("New");
-      expect(pressNames(tree!.root)).toContain("Plus Frapp Intelligence");
-      await press(ASK_LINE);
-      expect(state.startThread).toHaveBeenCalledWith();
-      expect(vi.mocked(router.push).mock.calls).toEqual([
-        [askThreadPath("t-new")],
-      ]);
+      await press(BAR_WORDS.askOrSearch);
+      act(() => panels()[0]!.props.typed[1]("When is dues"));
+      act(() => panels()[0]!.props.onClose());
+      const line = () =>
+        pressables().find(
+          (node) => node.props.accessibilityLabel === BAR_WORDS.askOrSearch,
+        )!.props.accessibilityValue;
+      expect(line()).toEqual({ text: "When is dues" });
+      state.chapterId = "c2";
+      await then();
+      expect(line()).toBeUndefined();
     });
 
-    it("keeps the arrangement the member made in the current app", async () => {
-      state.savedActions = ["logHours", "upload", "not-an-action"];
-      await bar();
-      await press("New");
-      const tiles = labels("button");
-      expect(tiles).toEqual(expect.arrayContaining(["Log hours", "Upload"]));
-      expect(tiles).not.toContain("New event");
-    });
-
-    it("offers Study only to someone study hours include (#8816)", async () => {
-      state.savedActions = ["study", "message"];
-      await bar();
-      await press("New");
-      expect(labels("button")).toContain("Study");
+    it("never folds away its places from a screen reader", async () => {
+      const reads = vi.mocked(AccessibilityInfo.isScreenReaderEnabled);
+      const folds = () => tree!.root.findByType(Bar).props.folded as boolean;
+      await bar("chat", vi.fn(), { folded: true });
+      expect(folds()).toBe(true);
       act(() => tree?.unmount());
-      state.leftOutOf = ["study_hours"];
-      await bar();
-      await press("New");
-      expect(labels("button")).toContain("New message");
-      expect(labels("button")).not.toContain("Study");
+      reads.mockResolvedValue(true);
+      await bar("chat", vi.fn(), { folded: true });
+      expect(folds()).toBe(false);
+      reads.mockResolvedValue(false);
     });
 
-    it("draws no ask line for someone who may not ask", async () => {
-      state.permissions = OFFICER.filter((grant) => grant !== "ai:use");
+    it("opens its panel from the line, one push a visit", async () => {
       await bar();
-      await press("New");
-      expect(labels("button")).not.toContain(ASK_LINE);
+      expect(panels()).toHaveLength(0);
+      await press(BAR_WORDS.askOrSearch);
+      expect(panels()[0]!.props).toMatchObject({ mayAsk: true, main: null });
+      // One push a visit, until the bar is back.
+      act(() => panels()[0]!.props.onOpen("/directory"));
+      act(() => panels()[0]!.props.onOpen("/directory"));
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/directory"]]);
+      act(() => panels()[0]!.props.onClose());
+      expect(panels()).toHaveLength(0);
     });
 
-    it("draws no ask line where the chapter has no Frapp Intelligence", async () => {
-      // A president's role holds ai:use, but the server or the chapter has
-      // AI off: the line would open a page with no field (#8191).
-      state.aiOn = false;
+    it("offers to ask only someone who may, and to search to everyone else", async () => {
       await bar();
-      await press("New");
-      expect(labels("button")).not.toContain(ASK_LINE);
-    });
-
-    it("draws no ask line in a council's space, whatever its grants", async () => {
-      state.chapter = { ...state.chapter, kind: "council" };
-      await bar();
-      await press("New");
-      expect(labels("button")).not.toContain(ASK_LINE);
-    });
-
-    it("opens Search from its tile, and New event its form (#7008)", async () => {
-      await bar();
-      await press("New");
-      await press("Search");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/search"]]);
-      // The sheet closed with the press.
-      expect(labels("button")).not.toContain("New event");
-
-      vi.mocked(router.push).mockClear();
-      act(() => tree?.unmount());
-      await bar();
-      await press("New");
-      await press("New event");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/event-new"]]);
-    });
-
-    it("opens Invite, New minutes and Upload on their own screens (#8191)", async () => {
-      state.savedActions = ["invite", "newMinutes", "upload"];
-      const opened: string[] = [];
-      for (const label of ["Invite", "New minutes", "Upload"]) {
-        vi.mocked(router.push).mockClear();
+      expect(labels("button")).toContain(BAR_WORDS.askOrSearch);
+      const searches = async () => {
         act(() => tree?.unmount());
         await bar();
-        await press("New");
-        await press(label);
-        opened.push(
-          ...vi.mocked(router.push).mock.calls.map(([path]) => String(path)),
-        );
-      }
-      expect(opened).toEqual([
-        "/directory?new=1",
-        SHELL_PATHS.minutesNew,
-        SHELL_PATHS.resourceUpload,
-      ]);
-    });
-
-    it("opens New message from its Message tile (#6989)", async () => {
-      await bar();
-      await press("New");
-      if (!labels("button").includes(NEW_ACTION_LABELS.message)) {
-        throw new Error("The plus sheet draws no Message tile here");
-      }
-      await press(NEW_ACTION_LABELS.message);
-      expect(vi.mocked(router.push).mock.calls).toEqual([
-        [SHELL_PATHS.newMessage],
-      ]);
+        expect(labels("button")).toContain(BAR_WORDS.search);
+        expect(labels("button")).not.toContain(BAR_WORDS.askOrSearch);
+      };
+      state.permissions = OFFICER.filter((grant) => grant !== "ai:use");
+      await searches();
+      // A president's role holds ai:use, but the server or the chapter has
+      // AI off: the line would open a page with no field (#8191).
+      state.permissions = [...OFFICER];
+      state.aiOn = false;
+      await searches();
+      // Frapp Intelligence is a chapter's, whatever a council grants.
+      state.aiOn = true;
+      state.chapter = { ...state.chapter, kind: "council" };
+      await searches();
     });
   });
 
@@ -708,14 +704,22 @@ describe("the phone's shell", () => {
       expect(vi.mocked(router.push).mock.calls).toEqual([["/chapter"]]);
     });
 
-    it("opens search and notifications from its header, and says how many are unread", async () => {
+    it("opens notifications from its header, and says how many are unread", async () => {
       state.notifications = [{ read_at: null }, { read_at: "2026-12-01" }];
       await draw(<ChatTab />);
-      await press("Search");
       await press("Notifications, 1 unread");
+      await press("Northfield, the chapter's page");
       // One push a visit: a second press before the first screen covers
       // this one would stack a second copy.
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/search"]]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/notifications"]]);
+    });
+
+    it("starts a new message from the bar's button", async () => {
+      await draw(<ChatTab />);
+      await press(NEW_ACTION_LABELS.message);
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        [SHELL_PATHS.newMessage],
+      ]);
     });
 
     it("wears the bell's dot only while something is unread", async () => {
@@ -735,9 +739,9 @@ describe("the phone's shell", () => {
       state.chapter = { ...state.chapter, kind: "council" };
       await draw(<ChapterPage />);
       expect(labels("button").slice(0, 3)).toEqual([
-        "Back to Chat",
         "Calendar",
         "Chapters",
+        "Directory",
       ]);
       await press("Chapters");
       expect(vi.mocked(router.push).mock.calls).toEqual([
@@ -748,13 +752,14 @@ describe("the phone's shell", () => {
     it("lists the chapter's places this member has, in the boards' order", async () => {
       await draw(<ChapterPage />);
       expect(labels("button")).toEqual([
-        "Back to Chat",
         "Directory",
         "Resources",
         "Recruitment",
         "Photos",
         "Chapter settings",
         "Start a council",
+        // The bar's, at the foot.
+        "Back to Chat",
       ]);
       await press("Recruitment");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/recruitment"]]);
@@ -772,10 +777,11 @@ describe("the phone's shell", () => {
       await draw(<ChapterPage />);
       // Photos has no module: every member has the chapter's albums.
       expect(labels("button")).toEqual([
-        "Back to Chat",
         "Directory",
         "Photos",
         "Start a council",
+        // The bar's, at the foot.
+        "Back to Chat",
       ]);
       await press("Start a council");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/start-council"]]);

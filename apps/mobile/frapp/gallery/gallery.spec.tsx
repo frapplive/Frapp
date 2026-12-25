@@ -30,12 +30,15 @@ describe("the gallery", () => {
     tree!.root
       .findAllByType(Text)
       .map((node) => [node.props.children].flat().join(""));
-  const tab = (label: string) =>
-    tree!.root.find(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityRole === "tab" &&
-        node.props.accessibilityLabel === label,
+  const pressed = (says: RegExp) =>
+    act(() =>
+      tree!.root
+        .find(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            says.test(node.props.accessibilityLabel ?? ""),
+        )
+        .props.onPress(),
     );
 
   it.each([
@@ -48,7 +51,7 @@ describe("the gallery", () => {
       [
         "Section header",
         "Rows",
-        "Tabs",
+        "Sections",
         "Progress and stars",
         "Empty, loading, and a part that failed",
       ],
@@ -68,7 +71,7 @@ describe("the gallery", () => {
         "What the system draws",
       ],
     ],
-    ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "Tab bar"]],
+    ["Layers", ["Headers", "Menu", "Sheet, dialog and toast", "The bar"]],
   ])("draws its %s view, every section of it", async (view, sections) => {
     await act(async () => {
       tree = create(
@@ -77,10 +80,8 @@ describe("the gallery", () => {
         </FrappUi>,
       );
     });
-    act(() => tab(view).props.onPress());
-    expect(tab(view).props.accessibilityState).toMatchObject({
-      selected: true,
-    });
+    pressed(/^Gallery views/);
+    pressed(new RegExp(`^${view}$`));
     expect(texts()).toEqual(expect.arrayContaining(sections));
   });
 

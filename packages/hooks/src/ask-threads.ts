@@ -20,6 +20,7 @@ import {
   type AskThreadPlace,
   type AskThreadReading,
   type AskThreadRow,
+  type AskFirstQuestion,
   type AskThreadStart,
   type AskThreadStore,
 } from "./ask-thread-store";
@@ -371,6 +372,8 @@ export interface AskThreadView extends Omit<
   /** Its unsent words. Read as its field opens; keeping them redraws nothing. */
   draft: () => string;
   keepDraft: (words: string) => void;
+  /** The question it was started with, once: its screen asks it. */
+  takeQuestion: () => AskFirstQuestion | null;
   /** What its field holds beside the words, for `useAskAttachments`. */
   field: AskFieldStore;
   /** Where it was scrolled to, or null the first time it is shown. */
@@ -401,6 +404,7 @@ export function useAsk(key: string): AskThreadView {
       },
       draft: () => store.draft(key),
       keepDraft: (words: string) => store.keepDraft(key, words),
+      takeQuestion: () => store.takeQuestion(key),
       field: store.field(key),
       place: () => store.place(key),
       keepPlace: (place: AskThreadPlace) => store.keepPlace(key, place),

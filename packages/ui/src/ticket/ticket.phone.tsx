@@ -1,9 +1,6 @@
-import { drawArt } from "@repo/theme/drawing";
-import { PICTURE_SIZE, PICTURES } from "@repo/theme/pictures";
-import { useId, useMemo } from "react";
 import { Text, View } from "react-native";
 import Svg, { Line, Path, Rect } from "react-native-svg";
-import { Drawing } from "../drawing/drawing.phone";
+import { Picture } from "../drawing/drawing.phone";
 import { phoneLook } from "../look/phone";
 import { ticketLook } from "./ticket.look";
 import { TEAR, ticketPicks, type TicketProps } from "./ticket.model";
@@ -14,11 +11,6 @@ const ui = phoneLook(ticketLook);
 export function Ticket(props: TicketProps) {
   const { title, place, until, picture, next, stamp } = props;
   const { hour, under, stub, cut, size, state, name, ink } = ticketPicks(props);
-  const id = useId();
-  const art = useMemo(
-    () => drawArt(PICTURES[picture], id, false),
-    [picture, id],
-  );
   return (
     <View {...ui("frame", { size })}>
       <View {...ui("stub", { ...stub, size })}>
@@ -65,13 +57,7 @@ export function Ticket(props: TicketProps) {
       </View>
       <View {...ui("body", { cut, size, name })}>
         <View {...ui("picture", { size, state })}>
-          <Svg
-            viewBox={`0 0 ${PICTURE_SIZE} ${PICTURE_SIZE}`}
-            fill="none"
-            {...ui("art")}
-          >
-            <Drawing art={art} />
-          </Svg>
+          <Picture name={picture} {...ui("art")} />
         </View>
         <Text {...ui("title", { size })} numberOfLines={2}>
           {title}

@@ -460,15 +460,13 @@ describe("a vote in the room", () => {
     expect(tree!.root.findByType(SheetList).props.opensAt).toBe(19);
   });
 
-  it("ends from the menu, asking once", async () => {
+  it("ends from its button in the header, asking once", async () => {
     await draw(inTheRoom({ viewer_runs: true }));
-    await press(/^More for/);
     await press(WORDS.end);
     expect(text()).toContain(WORDS.endTitle);
     expect(state.run).not.toHaveBeenCalled();
     await press(CONTROL_WORDS.cancel);
     expect(text()).not.toContain(WORDS.endTitle);
-    await press(/^More for/);
     await press(WORDS.end);
     await act(async () => find(WORDS.end).at(-1)!.props.onPress());
     expect(state.run).toHaveBeenCalledTimes(1);
@@ -508,6 +506,7 @@ describe("a vote open for a day", () => {
 
   it("closes only after asking, and never for a voter", async () => {
     await draw(forADay());
+    expect(find(WORDS.close)).toHaveLength(0);
     expect(find(/^More for/)).toHaveLength(0);
     const running = forADay({ viewer_runs: true });
     const [first, ...rest] = running.names;
@@ -518,7 +517,6 @@ describe("a vote open for a day", () => {
         ...rest.map((each) => ({ ...each, voted: 31 })),
       ],
     });
-    await press(/^More for/);
     await press(WORDS.close);
     expect(text()).toContain(WORDS.closeMany(3, 1));
     expect(state.run).not.toHaveBeenCalled();
@@ -545,12 +543,12 @@ describe("a vote open for a day", () => {
     expect(text()).toContain(WORDS.voted(19, 47));
     expect(text()).toContain(WORDS.count(30, 2));
     expect(find(WORDS.extend)).toHaveLength(0);
+    expect(find(WORDS.endWithout)).toHaveLength(0);
     expect(find(/^More for/)).toHaveLength(0);
 
     await again({ ...short, viewer_runs: true });
     await press(WORDS.extend);
     expect(state.run).toHaveBeenCalledWith({ do: "extend", voteId: "v1" });
-    await press(/^More for/);
     await press(WORDS.endWithout);
     expect(text()).toContain(WORDS.endOne("Joel Bergstrom"));
   });
@@ -702,9 +700,10 @@ describe("who voted", () => {
     await press(WORDS.whoVoted);
     expect(text()).toContain("Cole Bennett");
     expect(text()).toContain("Theo Lang");
-    await press("No 0");
+    // Every answer is there at once, one under the other.
+    expect(text().indexOf("Theo Lang")).toBeLessThan(text().indexOf("No 0"));
+    // An answer nobody gave says so, as web's does.
     expect(text()).toContain(WORDS.nobody);
-    expect(text()).not.toContain("Cole Bennett");
   });
 
   it("names whose vote it is", async () => {

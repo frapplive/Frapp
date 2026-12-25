@@ -275,15 +275,9 @@ function EntryFrame({
 }) {
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={OWN_PROFILE_WORDS.hours}
-          thing={WORDS.entryTitle}
-          title={WORDS.entryTitle}
-          more={more}
-        />
-      }
+      bar={{ backTo: OWN_PROFILE_WORDS.hours }}
+
+      header={<Header title={WORDS.entryTitle} more={more} />}
     >
       {children}
     </Screen>

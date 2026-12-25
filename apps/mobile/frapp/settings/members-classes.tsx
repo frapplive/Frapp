@@ -50,7 +50,9 @@ export function PledgeClassesScreen({
   const { classTerm } = useClassWords();
   return (
     <Screen
-      header={<Header lead="back" backTo={WORDS.title} title={classTerm} />}
+      bar={{ backTo: WORDS.title }}
+
+      header={<Header title={classTerm} />}
     >
       {allowed ? (
         <ClassList classTerm={classTerm} mayMention={mayMention} />

@@ -94,6 +94,7 @@ import { StudyHoursScreen } from "@/frapp/settings/study-hours";
 import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { viewWord } from "@/test/view-word";
 
 /** Wednesday, January 20, 2027. This week began on Sunday the 17th. */
 const NOW = new Date(2027, 0, 20, 12);
@@ -280,7 +281,7 @@ describe("Study hours, for whoever manages them", () => {
       const shown = lines();
       for (const { display_name } of chapter)
         expect(shown, display_name).toContain(display_name);
-      expect(find("Assigned, 50").length).toBeGreaterThan(0);
+      expect(await viewWord(() => tree!).views()).toContain("Assigned. 50");
     });
 
     it("opens a person from their row", async () => {
@@ -368,12 +369,13 @@ describe("Study hours, for whoever manages them", () => {
       await draw();
       expect(said()).toContain(EMPTY_PLACES.owedHours.line);
       expect(lines()).not.toContain("Short");
-      // The plus above, and the words under the line.
-      expect(find("Add people").length).toBeGreaterThan(0);
-      expect(lines()).toContain("Add people");
+      const adds = () => lines().filter((line) => line === "Add people");
+      // The bar's, and the one under the line.
+      expect(adds()).toHaveLength(2);
       await press("Previous week");
       expect(said()).toContain("Nobody owed hours that week.");
-      expect(lines()).not.toContain("Add people");
+      // Only the bar's is left.
+      expect(adds()).toHaveLength(1);
     });
 
     it("greys both of an empty week's Add people while it can't be sent", async () => {
@@ -441,7 +443,7 @@ describe("Study hours, for whoever manages them", () => {
 
     it("says the totals, then each person's sessions and hours", async () => {
       await draw();
-      await press(/^Everyone/);
+      await viewWord(() => tree!).pick("Everyone");
       expect(said()).toContain("This semester");
       expect(said()).toContain("2 sessions · 1 person · 12.5 hours");
       await press("Caleb Rhodes, 9 sessions, 12.5 hours");
@@ -452,7 +454,7 @@ describe("Study hours, for whoever manages them", () => {
 
     it("opens someone from a past semester in it", async () => {
       await draw();
-      await press(/^Everyone/);
+      await viewWord(() => tree!).pick("Everyone");
       await press("Previous semester");
       await press("Marcus Hale, 1 session, 1 hour");
       expect(state.pushed).toEqual([
@@ -462,7 +464,7 @@ describe("Study hours, for whoever manages them", () => {
 
     it("steps back a semester and forward to the one running now", async () => {
       await draw();
-      await press(/^Everyone/);
+      await viewWord(() => tree!).pick("Everyone");
       expect(disabled("Next semester")).toBe(true);
       await press("Previous semester");
       expect(said()).toContain("Fall 2026");

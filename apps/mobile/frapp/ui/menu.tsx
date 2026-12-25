@@ -33,7 +33,6 @@ import {
   motion,
   radius,
   scrollbar,
-  sendCorner,
   size,
   space,
   text,
@@ -215,6 +214,8 @@ type MenuProps = {
   onClose: () => void;
   /** `above` opens it upward from `at` (`menuPosition`). */
   side?: MenuSide;
+  /** Its middle under the thing's: a page's name, in the middle of the top. */
+  centered?: boolean;
   /** What the menu is, for a screen reader: "Add to the message". */
   label?: string;
 };
@@ -328,6 +329,7 @@ export function Menu({
   entries,
   onClose,
   side = "below",
+  centered = false,
   label,
 }: MenuProps) {
   const frame = useWindowDimensions();
@@ -338,8 +340,11 @@ export function Menu({
     height: 0,
   });
   if (!at) return null;
+  const middle =
+    centered && at.thing ? at.thing.x + at.thing.width / 2 : undefined;
+  const from = middle ?? at.x;
   const place = menuPosition(
-    at,
+    middle === undefined ? at : { ...at, x: middle - box.width / 2 },
     box,
     frame,
     {
@@ -355,7 +360,7 @@ export function Menu({
   // It grows from the corner nearest the point it opened at.
   const origin = {
     transformOrigin: [
-      Math.min(Math.max(at.x - place.left, 0), box.width),
+      Math.min(Math.max(from - place.left, 0), box.width),
       // Where it landed, not where it was asked to: a menu pushed up off
       // the screen's foot grows from its bottom edge, at the finger.
       place.top < at.y ? box.height : 0,
@@ -486,11 +491,8 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /**
-   * `glass` in a header, over content; `inGlass` inside a floating header's round glass;
-   * `plain` on a row or a pane (`IconButton`'s surfaces).
-   */
-  surface?: "glass" | "plain" | "inGlass";
+  /** `glass` over a photo or the first screens; `plain` everywhere else. */
+  surface?: "glass" | "plain";
   /** `large` (44) on its own; `small` (32) at the end of a row. */
   size?: ControlSize;
   /**
@@ -691,7 +693,7 @@ const styles = StyleSheet.create({
   plus: {
     width: composerAnatomy.control,
     height: composerAnatomy.control,
-    borderRadius: sendCorner(composerAnatomy.control),
+    borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
   },

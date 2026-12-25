@@ -18,7 +18,6 @@ import {
   type LiveTaskPhoto,
 } from "@repo/hooks";
 import { failureLine } from "@repo/hooks/error-copy";
-import { loneMenuRow } from "@repo/hooks/event-menu";
 import { beforeTheLine } from "@repo/hooks/task-row-menu";
 import {
   TASK_PAGE_WORDS,
@@ -66,7 +65,7 @@ import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CALENDAR_TASKS_PATH, taskEditPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "@repo/theme/phone";
-import { ActionBar } from "../ui/action-bar";
+import type { BarAsks } from "../ui/bar-asks";
 import { TaskHeadView } from "./task-head";
 import { Beside, openBeside, type Box } from "../ui/beside";
 import { Button, IconButton } from "../ui/button";
@@ -109,8 +108,8 @@ const failed = (error: unknown) =>
  * phones, R15Calendar's "off a task"), web's `TaskPage`
  * (`apps/web/frapp/tasks/task-page.tsx`) with its words in its order: the
  * head, why it came back, what was handed in, the proof, the people and the
- * history. The one choice in front of the viewer is in the floating bar, as
- * R3Phones draws it: More time and Mark done (greyed until its proof is
+ * history. The one choice in front of the viewer is in the bar:
+ * More time and Mark done (greyed until its proof is
  * there), or Send back and Confirm, or Decline and Approve. Another
  * person's row opens their part, where their choice is. Take off this task
  * is last in a person's menu, in red. What it says, and for whom, is
@@ -165,51 +164,47 @@ export function TaskScreen({ taskId }: { taskId: string }) {
         askRow,
       )
     : [];
-  // A ⋯ of one row (a member's Copy link) is that row's own icon button.
-  const lone = loneMenuRow(more);
+  const choice = useTaskChoice(ready, {
+    draft,
+    onDone: () => setDraft(EMPTY_TASK_PROOF),
+    onOpen: setOpen,
+  });
+  // Edit is the bar's when nothing else is being asked, and else the ⋯'s
+  // first row.
+  const edit = ready?.controls.edit
+    ? () => router.push(taskEditPath(ready.task.id))
+    : null;
+  const rows: MenuEntry[] =
+    edit && choice
+      ? [
+          {
+            label: TASK_PAGE_WORDS.edit,
+            icon: "edit",
+            disabled: hold.hold !== null,
+            detail: hold.hold ?? undefined,
+            onSelect: edit,
+          },
+          ...more,
+        ]
+      : more;
 
   return (
     <Screen
       refreshable
-      header={
-        <Header
-          lead="back"
-          backTo={TASK_PAGE_WORDS.back}
-          thing={ready ? ready.task.title : undefined}
-          action={
-            lone || ready?.controls.edit ? (
-              <View style={styles.actions}>
-                {lone ? (
-                  <IconButton
-                    track="task-screen: lone label"
-                    symbol={lone.icon}
-                    label={lone.label}
-                    onPress={lone.onSelect}
-                  />
-                ) : null}
-                {ready?.controls.edit ? (
-                  <Button
-                    label={TASK_PAGE_WORDS.edit}
-                    unmet={hold.hold}
-                    onPress={() => router.push(taskEditPath(ready.task.id))}
-                  />
-                ) : null}
-              </View>
-            ) : undefined
-          }
-          more={lone ? undefined : more}
-        />
-      }
-      bar={
-        ready ? (
-          <TaskBar
-            page={ready}
-            draft={draft}
-            onDone={() => setDraft(EMPTY_TASK_PROOF)}
-            onOpen={setOpen}
-          />
-        ) : undefined
-      }
+      header={<Header title={ready?.task.title} more={rows} />}
+      bar={{
+        backTo: TASK_PAGE_WORDS.back,
+        ...(choice ?? {
+          main: edit
+            ? {
+                label: TASK_PAGE_WORDS.edit,
+                symbol: "edit",
+                unmet: hold.hold,
+                onPress: edit,
+              }
+            : null,
+        }),
+      }}
     >
       <View style={styles.body}>
         <TaskScreenBody
@@ -351,7 +346,6 @@ function TaskHead({ page }: { page: Ready }) {
     <TaskHeadView
       eyebrow={TASK_PAGE_WORDS.eyebrow}
       facts={page.facts}
-      title={page.task.title}
       due={page.due}
       dueUrgent={page.dueUrgent}
       meta={page.meta}
@@ -623,23 +617,23 @@ function ProofFields({
 }
 
 /**
- * The floating bar's one choice (R3Phones): More time and Mark done, Mark
+ * The bar's one choice (R3Phones): More time and Mark done, Mark
  * done greyed until its proof is there; Mark not done; Send back and
  * Confirm; Decline and Approve; or Nudge, for whoever gave someone's open
- * task or an officer (#8003). Nothing when there is nothing to choose.
+ * task or an officer (#8003). `null` when there is nothing to choose.
  */
-function TaskBar({
-  page,
-  draft,
-  onDone,
-  onOpen,
-}: {
-  page: Ready;
-  draft: ProofDraft;
-  onDone: () => void;
-  onOpen: (open: TaskPageOpen) => void;
-}) {
-  const { task, controls } = page;
+function useTaskChoice(
+  page: Ready | null,
+  {
+    draft,
+    onDone,
+    onOpen,
+  }: {
+    draft: ProofDraft;
+    onDone: () => void;
+    onOpen: (open: TaskPageOpen) => void;
+  },
+): Pick<BarAsks, "main" | "options"> | null {
   // A chapter on hold greys the bar with the reason, as web's does, rather
   // than sending and failing.
   const hold = usePaidWriteHold();
@@ -669,114 +663,98 @@ function TaskBar({
     failed,
   });
 
+  const moreTime = () => ({
+    label: TASK_PAGE_WORDS.moreTime,
+    symbol: "time" as const,
+    unmet: hold.hold,
+    onPress: () => onOpen({ kind: "askMore" }),
+  });
+  if (!page) return null;
+  const { task, controls } = page;
   const name = task.assigneeId
     ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
     : "";
   // Only on their own task: an officer looking in has Mark done for them
   // in the ⋯ instead (`markDoneForThem`).
   if (controls.markDoneHere) {
-    return (
-      <ActionBar
-        options={
-          controls.askForMoreTime ? (
-            <Button
-              variant="quiet"
-              label={TASK_PAGE_WORDS.moreTime}
-              unmet={hold.hold}
-              onPress={() => onOpen({ kind: "askMore" })}
-            />
-          ) : undefined
-        }
-        main={{
-          label: TASK_PAGE_WORDS.markDone,
-          unmet: hold.hold ?? proof.missing,
-          pending: proof.sending,
-          onPress: () => void proof.markDone(),
-        }}
-      />
-    );
+    return {
+      options: controls.askForMoreTime ? [moreTime()] : [],
+      main: {
+        label: TASK_PAGE_WORDS.markDone,
+        symbol: "check",
+        unmet: hold.hold ?? proof.missing,
+        pending: proof.sending,
+        onPress: () => void proof.markDone(),
+      },
+    };
   }
   if (page.mine && controls.reopen) {
-    return (
-      <ActionBar
-        main={{
-          label: TASK_PAGE_WORDS.reopen,
-          unmet: hold.hold,
-          pending: proof.moving,
-          onPress: () => void proof.reopen().catch(failed),
-        }}
-      />
-    );
+    return {
+      main: {
+        label: TASK_PAGE_WORDS.reopen,
+        symbol: "undo",
+        unmet: hold.hold,
+        pending: proof.moving,
+        onPress: () => void proof.reopen().catch(failed),
+      },
+    };
   }
   if (!page.mine && controls.confirm && controls.sendBack) {
-    return (
-      <ActionBar
-        options={
-          <Button
-            variant="quiet"
-            label={TASK_PAGE_WORDS.sendBack}
-            unmet={hold.hold}
-            onPress={() => onOpen({ kind: "sendBack", taskId: task.id, name })}
-          />
-        }
-        main={{
-          label: TASK_PAGE_WORDS.confirm,
+    return {
+      options: [
+        {
+          label: TASK_PAGE_WORDS.sendBack,
+          symbol: "undo",
           unmet: hold.hold,
-          pending: confirm.isPending,
-          onPress: () => confirm.mutate(task.id, { onError: failed }),
-        }}
-      />
-    );
+          onPress: () => onOpen({ kind: "sendBack", taskId: task.id, name }),
+        },
+      ],
+      main: {
+        label: TASK_PAGE_WORDS.confirm,
+        symbol: "check",
+        unmet: hold.hold,
+        pending: confirm.isPending,
+        onPress: () => confirm.mutate(task.id, { onError: failed }),
+      },
+    };
   }
   if (page.extensionToDecide) {
     const requestId = page.extensionToDecide.id;
-    return (
-      <ActionBar
-        options={
-          <Button
-            variant="quiet"
-            label={TASK_PAGE_WORDS.decline}
-            unmet={hold.hold}
-            onPress={() =>
-              onOpen({ kind: "decline", taskId: task.id, requestId, name })
-            }
-          />
-        }
-        main={{
-          label: TASK_PAGE_WORDS.approve,
+    return {
+      options: [
+        {
+          label: TASK_PAGE_WORDS.decline,
+          symbol: "close",
           unmet: hold.hold,
-          pending: approve.isPending,
           onPress: () =>
-            approve.mutate({ taskId: task.id, requestId }, { onError: failed }),
-        }}
-      />
-    );
+            onOpen({ kind: "decline", taskId: task.id, requestId, name }),
+        },
+      ],
+      main: {
+        label: TASK_PAGE_WORDS.approve,
+        symbol: "check",
+        unmet: hold.hold,
+        pending: approve.isPending,
+        onPress: () =>
+          approve.mutate({ taskId: task.id, requestId }, { onError: failed }),
+      },
+    };
   }
-  if (page.mine && controls.askForMoreTime) {
-    return (
-      <ActionBar
-        main={{
-          label: TASK_PAGE_WORDS.moreTime,
-          unmet: hold.hold,
-          onPress: () => onOpen({ kind: "askMore" }),
-        }}
-      />
-    );
-  }
+  if (page.mine && controls.askForMoreTime) return { main: moreTime() };
   // Someone else's open task (#8003): one push, once a day per task. A task
   // given to many is nudged person by person from People's menus.
   if (controls.nudge && task.groupId === null) {
     const waits = taskNudgeWaits(task, nowMs);
-    return (
-      <ActionBar
-        main={{
-          label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
-          unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
-          pending: nudging,
-          onPress: () => nudge(task),
-        }}
-      />
-    );
+    return {
+      main: {
+        label: waits ? TASK_NUDGE_WORDS.nudged : TASK_NUDGE_WORDS.nudge,
+        track: "task-screen: nudge",
+        symbol: "nudge",
+        unmet: hold.hold ?? (waits ? TASK_NUDGE_WORDS.already : null),
+        pending: nudging,
+        onPress: () => nudge(task),
+      },
+    };
   }
   return null;
 }

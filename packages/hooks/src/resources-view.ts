@@ -125,6 +125,9 @@ export const RESOURCES_WORDS = {
   fromDrive: "Google Drive",
   top: "Top of Documents",
   close: "Close",
+  /** Under an open file's name on the phone: "PDF in Bylaws". */
+  fileIn: (kind: string, place: string, fromDrive = false) =>
+    `${kind} in ${place}${fromDrive ? ", from Google Drive" : ""}`,
   /** The Drive mark after a synced file's title, for a screen reader. */
   fromDriveMark: "From Google Drive",
   /** The file viewer (3C7, #7299; boards R4File, R4FileWide). */
@@ -456,7 +459,7 @@ export function renamedFolderName(
 
 /**
  * Find's Documents group (3C4, #7296), for web's search dialog and the
- * phone's Search screen: the files that match `query`, newest change
+ * phone's bar: the files that match `query`, newest change
  * first, from the library Resources reads. Nothing is read until `enabled`
  * (Find has its three letters and the member has Resources). `loading`
  * holds while the first read is out and `failed` once it failed, so Find

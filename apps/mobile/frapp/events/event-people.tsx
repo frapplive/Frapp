@@ -10,7 +10,7 @@ import { size, space } from "@repo/theme/phone";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice } from "../ui/segments";
+import { ViewWord } from "../ui/view-word";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 
@@ -50,10 +50,10 @@ export function EventPeople({ page }: { page: Ready }) {
     <View>
       <SectionHeader title={list.title} count={list.count} />
       {list.roster ? (
-        <View style={styles.switch}>
-          <Choice
+        <View style={styles.word}>
+          <ViewWord
             label={EVENT_PAGE_WORDS.peopleViews}
-            options={list.options}
+            views={list.options}
             value={list.filter}
             onChange={list.choose}
           />
@@ -105,6 +105,6 @@ export function EventPeople({ page }: { page: Ready }) {
 }
 
 const styles = StyleSheet.create({
-  switch: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
+  word: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
   more: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
 });

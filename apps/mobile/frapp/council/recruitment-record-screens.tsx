@@ -65,9 +65,7 @@ function Waiting({
       </Skeleton>
     );
   }
-  return (
-    <Screen header={<Header lead="back" backTo={WORDS.title} />}>{body}</Screen>
-  );
+  return <Screen bar={{ backTo: WORDS.title }}>{body}</Screen>;
 }
 
 /**
@@ -93,13 +91,16 @@ export function CouncilCandidateScreen({
   const name = councilCandidateName(candidate);
   return (
     // Pushed from the list or from a chapter, so the arrow just says Back.
-    <Screen header={<Header lead="back" thing={name} />}>
-      <View style={styles.body}>
-        <Who
+    <Screen
+      header={
+        <Header
+          title={name}
           lead={<Face size="large" name={name} />}
-          name={name}
-          meta={councilSignedUpLine(candidate)}
+          line={councilSignedUpLine(candidate) ?? undefined}
         />
+      }
+    >
+      <View style={styles.body}>
         <Facts
           candidate={candidate}
           chapters={page.chapters}
@@ -247,12 +248,15 @@ export function CouncilRecruitmentChapterScreen({
   const picked = councilPicked(page.data.candidates, chapterId, page.ended);
   return (
     <Screen
+      bar={{ backTo: WORDS.title }}
+
       refreshable
       onScroll={(at) => rows.grow(at, picked.length)}
-      header={<Header lead="back" backTo={WORDS.title} thing={chapter.name} />}
+      header={
+        <Header title={chapter.name} lead={<MemberMark chapter={chapter} />} />
+      }
     >
       <View style={styles.body}>
-        <Who lead={<MemberMark chapter={chapter} />} name={chapter.name} />
         <Stats stats={councilChapterStats(chapter, page.ended)} />
         {picked.length === 0 ? (
           <EmptyLine line={WORDS.nobodyPicked} />
@@ -266,28 +270,6 @@ export function CouncilRecruitmentChapterScreen({
         )}
       </View>
     </Screen>
-  );
-}
-
-function Who({
-  lead,
-  name,
-  meta,
-}: {
-  lead: ReactNode;
-  name: string;
-  meta?: string;
-}) {
-  return (
-    <View style={styles.who}>
-      {lead}
-      <View style={styles.fill}>
-        <Text style={styles.name} numberOfLines={2} accessibilityRole="header">
-          {name}
-        </Text>
-        {meta ? <Text style={styles.quiet}>{meta}</Text> : null}
-      </View>
-    </View>
   );
 }
 

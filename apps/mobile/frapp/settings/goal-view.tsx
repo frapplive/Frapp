@@ -126,7 +126,9 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
   }
   return (
     <Screen
-      header={<Header lead="back" backTo={PAGE_TITLE} title={goal.label} />}
+      bar={{ backTo: PAGE_TITLE }}
+
+      header={<Header title={goal.label} />}
     >
       {body}
     </Screen>

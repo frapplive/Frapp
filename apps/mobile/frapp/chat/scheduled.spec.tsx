@@ -101,11 +101,14 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await import("@repo/hooks/test-toasts")).fakeToasts(toast),
 }));
 
+import { View } from "react-native";
+import { color } from "@repo/theme/phone";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { ScheduledLine } from "@/frapp/chat/scheduled";
+import { Scheduled } from "@/frapp/chat/scheduled";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Row } from "@/frapp/ui/row";
+import { flatStyle } from "@/test/flat-style";
 import { drawnText, screenText } from "@/test/screen-text";
 
 function row(over: Partial<ScheduledMessage>): ScheduledMessage {
@@ -131,11 +134,23 @@ const draw = async (threadRootId: string | null = null) => {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <ScheduledLine channelId="c1" threadRootId={threadRootId} />
+        <Scheduled channelId="c1" threadRootId={threadRootId}>
+          {(line) => line}
+        </Scheduled>
       </FrappUi>,
     );
   });
 };
+const flipFoot = () =>
+  act(async () =>
+    tree!.update(
+      <FrappUi>
+        <Scheduled channelId="c1" threadRootId={null}>
+          {(line) => <View>{line}</View>}
+        </Scheduled>
+      </FrappUi>,
+    ),
+  );
 const pressables = (label: string) =>
   tree!.root.findAll(
     (node) =>
@@ -202,6 +217,20 @@ describe("the scheduled line and its list on the phone", () => {
     expect(line()!.props.accessibilityLabel).toMatch(
       /^2 scheduled messages · next .*, 1 not sent$/,
     );
+    // What is red is a mark, not small words on the bar's glass.
+    expect(
+      line()!.findAll(
+        (node) =>
+          node.props.name === "problem" && node.props.tint === color.bad,
+      ),
+    ).not.toHaveLength(0);
+    expect(
+      line()!.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          flatStyle(node.props.style).color === color.bad,
+      ),
+    ).toHaveLength(0);
     await act(async () => line()!.props.onPress());
     const text = screenText(tree!);
     expect(text).toContain(SCHEDULE_COPY.list);
@@ -309,6 +338,22 @@ describe("the scheduled line and its list on the phone", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("keeps an edit being written when the box under it gives way to a timeout", async () => {
+    hooks.rows = [row({ id: "a", content: "dues close friday" })];
+    await draw();
+    await openRow(0);
+    await press(SCHEDULE_COPY.edit);
+    const field = () =>
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === SCHEDULE_COPY.message,
+      );
+    await act(async () => field().props.onChangeText("dues close sunday"));
+    await flipFoot();
+    expect(field().props.value).toBe("dues close sunday");
   });
 
   it("keeps a link picked before the chapter's names come in (#8791)", async () => {

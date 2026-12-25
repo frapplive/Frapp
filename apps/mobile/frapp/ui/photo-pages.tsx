@@ -18,17 +18,29 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { gesture } from "@repo/theme/tokens";
-import { MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
+import { closeLabel, MESSAGE_WORDS, PHOTO_LOAD_FAILED } from "@repo/validation";
 import type { Size } from "@/lib/chat/image-zoom";
 import { pressHaptic } from "@/lib/haptics";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
-import { color, motion, opacity, space, text } from "@repo/theme/phone";
-import { FloatingBar } from "./action-bar";
-import { IconButton } from "./button";
-import { Header } from "./header";
+import {
+  color,
+  motion,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "@repo/theme/phone";
+import { useFloatingBarBottom } from "./bar-foot";
+import { MainButton } from "./bar-main";
+import { Round } from "./bar-middle";
+import { BAR_EDGE } from "./bar-move";
+import { EdgeBlur, Glass } from "./glass";
 import { Layer } from "./layer";
 import { Menu, type MenuEntry, type MenuPoint } from "./menu";
+import { useOnePress } from "./one-press";
 import type { SymbolName } from "./symbol";
+import { TopName } from "./top-name";
 import { ZoomPhoto, type PhotoDismiss } from "./zoom-photo";
 
 const STEP_ACTIONS = [
@@ -54,8 +66,8 @@ export type PhotoPage = {
 
 /**
  * Something to do with the photo shown: Share, Save, Reply, Go to message.
- * Each is a button in the glass bar at the foot and a row of the menu the
- * "..." and a long press open.
+ * The main one and as many more as fit are buttons in the bar at the foot;
+ * all of them are rows of the menu its name and a long press open.
  */
 export type PhotoAction = {
   label: string;
@@ -65,14 +77,26 @@ export type PhotoAction = {
   busy?: boolean;
   /** Its recorded name (#8313), where its label is built. */
   track?: string;
+  /** What most people open a photo to do: the bar's own button. */
+  main?: boolean;
 };
+
+/**
+ * How far under the name its blur is gone, and how much of it thins
+ * (`EdgeBlur`): a photo can be white all the way up, so it thins under the
+ * line below the name rather than across both.
+ */
+const BLUR_BELOW = space[12];
+const BLUR_THINS = space[14];
+
+/** How many quiet actions stand in the bar beside the main one. */
+const ROUNDS = 2;
 
 /**
  * Photos full screen on the phone (#8280): the frame chat's (#7570), an
  * album's (#7694) and a task's photos all open in. The photo fills the
- * screen on the ground; over it float the floating header's glass (the
- * close at the top left, what it is from in the middle, the "..." at the
- * right) and a glass bar of `actions` at the foot.
+ * screen on the ground; over it stand what it is from, small at the top, and
+ * the bar at the foot: the close where Back is, then `actions`.
  *
  * - A swipe pages; a screen reader steps with the photo's previous and next
  *   actions.
@@ -145,6 +169,7 @@ function Pages({
   actions: readonly PhotoAction[];
 }) {
   const insets = useSafeAreaInsets();
+  const foot = useFloatingBarBottom();
   const { width, height } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
@@ -161,8 +186,11 @@ function Pages({
     setZoomedAt(index);
     setZoomedId(null);
   }
+  const [barWidth, setBarWidth] = useState(0);
   const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
   const drag = useSharedValue(0);
+  const once = useOnePress();
+  const top = insets.top + space[2];
   const total = pages.length;
   const page = pages[index]!;
   const zoomed = zoomedId === page.id;
@@ -201,6 +229,14 @@ function Pages({
     icon: action.symbol,
     onSelect: action.onPress,
   }));
+  const main = actions.find((action) => action.main) ?? null;
+  const rounds = actions.filter((action) => !action.main).slice(0, ROUNDS);
+  // Its name opens a menu only for what the bar has no room for.
+  const inBar = rounds.length + (main ? 1 : 0) === actions.length;
+  const besideMain =
+    barWidth -
+    2 * BAR_EDGE -
+    (rounds.length + 1) * (size.barControl + BAR_EDGE);
   // The place leads: a narrow phone cuts the line from its end, and the end
   // of a date is what a member can do without (#8638).
   const line = [
@@ -306,48 +342,78 @@ function Pages({
       <Animated.View
         testID="photo-viewer-top"
         pointerEvents={chrome ? "box-none" : "none"}
-        style={[styles.top, { paddingTop: insets.top + space[2] }, glass]}
+        style={[styles.top, { paddingTop: top }, glass]}
       >
-        <Header
-          floating
-          lead="close"
-          thing={MESSAGE_WORDS.thisPhoto}
-          onLead={onClose}
-          title={title}
-          titleLine={line || undefined}
-          more={entries}
-        />
+        {/* A photo as tall as the screen runs under the name. */}
+        <EdgeBlur height={top + size.touch + BLUR_BELOW} thins={BLUR_THINS} />
+        <View pointerEvents="box-none" style={styles.overBlur}>
+          <TopName
+            name={title}
+            of={MESSAGE_WORDS.thisPhoto}
+            line={line ? { words: line } : null}
+            entries={inBar ? [] : entries}
+          />
+        </View>
       </Animated.View>
-      {actions.length > 0 ? (
-        <Animated.View
-          testID="photo-viewer-actions"
-          pointerEvents={chrome ? "box-none" : "none"}
-          style={[StyleSheet.absoluteFill, glass]}
+      <Animated.View
+        testID="photo-viewer-actions"
+        pointerEvents={chrome ? "box-none" : "none"}
+        style={[StyleSheet.absoluteFill, glass]}
+      >
+        <View
+          style={[styles.bar, { bottom: foot }]}
+          accessibilityRole="toolbar"
+          onLayout={(event) => setBarWidth(event.nativeEvent.layout.width)}
         >
-          <FloatingBar>
-            {actions.map((action) => (
-              <IconButton
-                key={action.label}
-                surface="inGlass"
-                symbol={action.symbol}
-                label={action.label}
-                track={action.track ?? action.label}
-                busy={action.busy}
-                onPress={action.onPress}
-              />
-            ))}
-          </FloatingBar>
-        </Animated.View>
-      ) : null}
+          <Glass style={styles.glass} />
+          <Round
+            symbol="close"
+            label={closeLabel(MESSAGE_WORDS.thisPhoto)}
+            track="Close"
+            onPress={once(onClose)}
+          />
+          <View style={styles.apart} />
+          {rounds.map((action) => (
+            <Round
+              key={action.label}
+              symbol={action.symbol}
+              label={action.label}
+              track={action.track ?? action.label}
+              busy={action.busy}
+              onPress={action.onPress}
+            />
+          ))}
+          <MainButton
+            main={main ? { ...main, pending: main.busy } : null}
+            fold={false}
+            most={0}
+            room={barWidth > 0 ? besideMain : undefined}
+          />
+        </View>
+      </Animated.View>
       <Menu at={menuAt} entries={entries} onClose={() => setMenuAt(null)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  bar: {
+    position: "absolute",
+    left: size.screenInset,
+    right: size.screenInset,
+    height: size.barRow,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: BAR_EDGE,
+    padding: BAR_EDGE,
+  },
+  glass: { ...StyleSheet.absoluteFill, borderRadius: radius.drop },
+  apart: { flex: 1 },
   viewer: { flex: 1 },
   ground: { backgroundColor: color.ground },
   top: { position: "absolute", top: 0, left: 0, right: 0 },
+  // `EdgeBlur` draws at zIndex 1.
+  overBlur: { zIndex: 1 },
   picture: { flex: 1 },
   failed: {
     ...text("body"),

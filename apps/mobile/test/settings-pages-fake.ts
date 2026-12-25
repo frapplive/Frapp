@@ -2,8 +2,8 @@ import { vi } from "vitest";
 
 /**
  * `@repo/hooks`' Settings lists, with the real rule read from a spec's own
- * permissions (#6456): what decides whether Chat home's title opens the
- * chapter's page (`useHasChapterSettings`). Shared by the specs that draw
+ * permissions (#6456): what decides whether someone has a door to the
+ * chapter's page (`useChapterDoors`). Shared by the specs that draw
  * the shell (`frapp/shell/shell.spec.tsx`, `frapp/shell/chat-tab.spec.tsx`).
  */
 export async function settingsPagesHooks(permissions: () => string[]) {

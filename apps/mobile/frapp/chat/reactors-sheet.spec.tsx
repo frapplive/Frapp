@@ -25,6 +25,7 @@ vi.mock("@/frapp/directory/member-card", () => ({
 import * as router from "expo-router";
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { viewWord } from "@/test/view-word";
 import { REACTORS_WORDS } from "@repo/validation";
 import { useReactorsSheet } from "@/frapp/chat/reactors-sheet";
 import type { PersonFace } from "@/frapp/chat/row-people";
@@ -98,20 +99,9 @@ const draw = async (props: Parameters<typeof Host>[0]) => {
 const open = async (messageId: string, actionType: string) => {
   await act(async () => openSheet(messageId, actionType));
 };
-/** The tabs, as their chips say them, and which one is lit. */
-const tabs = () =>
-  tree!.root
-    .findAll(
-      (node) =>
-        (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityState?.selected !== undefined &&
-        node.props.accessibilityRole === "button",
-    )
-    .map((node) => ({
-      label: node.props.accessibilityLabel as string,
-      on: Boolean(node.props.accessibilityState.selected),
-      press: () => node.props.onPress(),
-    }));
+/** The word over the people: which emoji they are for. */
+const word = viewWord(() => tree!);
+const shows = (view: string) => [`${REACTORS_WORDS.title}, ${view}`];
 /** Each listed person, as a screen reader hears the row. */
 const people = () =>
   tree!.root
@@ -144,23 +134,24 @@ describe("who reacted", () => {
     "reaction:🎉": ["u2"],
   });
 
-  it("opens on the chip's own tab, All first, You first", async () => {
+  it("opens on the chip's own emoji, All first, You first", async () => {
     await draw({ messages: [reacted] });
     expect(isOpen()).toBe(false);
     await open("m1", "reaction:👍");
-    expect(tabs().map(({ label, on }) => [label, on])).toEqual([
-      [REACTORS_WORDS.tab(REACTORS_WORDS.all, 3), false],
-      [REACTORS_WORDS.tab("👍", 3), true],
-      [REACTORS_WORDS.tab("🎉", 1), false],
-    ]);
+    expect(word.shown()).toEqual(shows("👍"));
     expect(people()).toEqual([REACTORS_WORDS.you, "Alex Brandt", "Sam Ortiz"]);
+    expect(await word.views()).toEqual([
+      `${REACTORS_WORDS.all}. 3`,
+      "👍. 3",
+      "🎉. 1",
+    ]);
   });
 
   it("lists on All what each member reacted with", async () => {
     await draw({ messages: [reacted] });
     await open("m1", "reaction:🎉");
     expect(people()).toEqual(["Sam Ortiz"]);
-    await act(async () => tabs()[0]!.press());
+    await word.pick(REACTORS_WORDS.all);
     expect(people()).toEqual([
       REACTORS_WORDS.row(REACTORS_WORDS.you, "👍"),
       REACTORS_WORDS.row("Alex Brandt", "👍"),
@@ -171,23 +162,17 @@ describe("who reacted", () => {
   it("never names a blocked member, and counts as the chips do", async () => {
     await draw({ messages: [reacted], blockState: ready(["u2"]) });
     await open("m1", "reaction:👍");
-    expect(tabs().map(({ label }) => label)).toEqual([
-      REACTORS_WORDS.tab(REACTORS_WORDS.all, 2),
-      REACTORS_WORDS.tab("👍", 2),
-    ]);
     expect(people()).toEqual([REACTORS_WORDS.you, "Alex Brandt"]);
+    expect(await word.views()).toEqual([`${REACTORS_WORDS.all}. 2`, "👍. 2"]);
   });
 
-  it("shows All when the open tab's last reaction goes", async () => {
+  it("shows All when the open emoji's last reaction goes", async () => {
     await draw({ messages: [reacted] });
     await open("m1", "reaction:🎉");
     await draw({
       messages: [message("m1", { "reaction:👍": ["u1"], "reaction:🎉": [] })],
     });
-    expect(tabs().map(({ label, on }) => [label, on])).toEqual([
-      [REACTORS_WORDS.tab(REACTORS_WORDS.all, 1), true],
-      [REACTORS_WORDS.tab("👍", 1), false],
-    ]);
+    expect(word.shown()).toEqual(shows(REACTORS_WORDS.all));
   });
 
   it("closes when the message is deleted, and stays closed", async () => {
@@ -233,7 +218,7 @@ describe("who reacted", () => {
     expect(vi.mocked(router.useRouter().push)).not.toHaveBeenCalled();
   });
 
-  it("opens a person's card from their row, and comes back on the same tab once it is put away", async () => {
+  it("opens a person's card from their row, and comes back on the same emoji once it is put away", async () => {
     await draw({ messages: [reacted] });
     await open("m1", "reaction:🎉");
     const row = tree!.root.find(
@@ -246,9 +231,7 @@ describe("who reacted", () => {
     expect(isOpen()).toBe(false);
     act(() => card!.onClose());
     expect(isOpen()).toBe(true);
-    expect(tabs().find(({ on }) => on)?.label).toBe(
-      REACTORS_WORDS.tab("🎉", 1),
-    );
+    expect(word.shown()).toEqual(shows("🎉"));
   });
 
   it("stays closed when the card leaves for another screen", async () => {

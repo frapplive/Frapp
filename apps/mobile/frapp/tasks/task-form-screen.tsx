@@ -63,7 +63,7 @@ import { WhenRow } from "../calendar/when-row";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, entryText, size, space, text } from "@repo/theme/phone";
-import { Button, IconButton } from "../ui/button";
+import { IconButton } from "../ui/button";
 import { useFailureToast } from "../ui/failure-toast";
 import { Header } from "../ui/header";
 import { useAccent } from "../ui/provider";
@@ -184,13 +184,8 @@ export function TaskEditScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="close"
-          title={TASK_FORM_LABELS.editTitle}
-          onLead={onClose}
-        />
-      }
+      bar={{ onCancel: onClose }}
+      header={<Header title={TASK_FORM_LABELS.editTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" ? (
@@ -252,13 +247,8 @@ export function PostingEditScreen({
   }
   return (
     <Screen
-      header={
-        <Header
-          lead="close"
-          title={POSTING_PAGE_WORDS.editTitle}
-          onLead={onClose}
-        />
-      }
+      bar={{ onCancel: onClose }}
+      header={<Header title={POSTING_PAGE_WORDS.editTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" ? (
@@ -359,23 +349,17 @@ function TaskFormFrame({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="cancel"
-          title={form.heading}
-          onLead={() => guard.attempt(form.onClose)}
-          action={
-            <Button
-              track="task-form-screen: action label"
-              variant="main"
-              label={form.actionLabel}
-              unmet={unmet}
-              pending={pending}
-              onPress={act}
-            />
-          }
-        />
-      }
+      bar={{
+        onCancel: () => guard.attempt(form.onClose),
+        main: {
+          track: "task-form-screen: action label",
+          label: form.actionLabel,
+          unmet,
+          pending,
+          onPress: act,
+        },
+      }}
+      header={<Header title={form.heading} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>
@@ -717,13 +701,8 @@ export function DuplicateTaskScreen({
     return <NewTaskScreen duplicate={duplicate} onClose={onClose} />;
   return (
     <Screen
-      header={
-        <Header
-          lead="close"
-          title={TASK_FORM_LABELS.newTitle}
-          onLead={onClose}
-        />
-      }
+      bar={{ onCancel: onClose }}
+      header={<Header title={TASK_FORM_LABELS.newTitle} />}
     >
       <View style={styles.form}>
         {page.status === "loading" || page.status === "ready" ? (

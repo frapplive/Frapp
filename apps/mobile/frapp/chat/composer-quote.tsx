@@ -10,6 +10,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
+import { dropParts } from "../ui/drop-foot";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 
@@ -17,10 +18,9 @@ import { Face } from "../ui/face";
  * The message being replied to, changed or forwarded, or the answer being
  * posted, inside the composer's box over the words (Paul, 2026-12-22, #8755;
  * after Telegram's, X's and Luma's), web's `ComposerQuote` on the phone. It
- * stands on a solid surface, as a waiting card does: the box is glass, and
- * quiet words on a see-through fill there measure under 4.5:1 over a photo.
- * Its words start where the field's do, and its remove stands over Send.
- * What it reads is `composerQuote`'s.
+ * stands on a solid surface: the box is glass, and quiet words on a
+ * see-through fill there measure under 4.5:1 over a photo. What it reads is
+ * `composerQuote`'s.
  */
 export function ComposerQuote({
   quote,
@@ -37,7 +37,7 @@ export function ComposerQuote({
 }) {
   const { author } = quote;
   return (
-    <View style={styles.quote} testID="composer-quote">
+    <View style={[dropParts.card, styles.quote]} testID="composer-quote">
       <View style={styles.words}>
         <View style={styles.title}>
           <Text style={styles.lead}>{quote.lead}</Text>
@@ -102,7 +102,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2],
     paddingLeft: anatomy.quoteX,
-    borderRadius: radius[anatomy.quoteCorner],
+    marginBottom: space[1.5],
+    borderRadius: radius.pane,
     backgroundColor: color.raised,
   },
   words: { flex: 1, paddingVertical: anatomy.quoteY },

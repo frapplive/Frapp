@@ -20,8 +20,8 @@ import { pressTag } from "./press-name";
  *
  * Pass `onAdd` only for someone who can add it: without it there is no button
  * and no + in the picture. A tap on the picture does what the button does.
- * While a screen shows one with a button, its header's worded button steps
- * aside (`main-action.ts`); a round + stays.
+ * While a screen shows one with a button, the bar's main button steps
+ * aside (`main-action.ts`).
  *
  * What went wrong, is gone, or isn't this person's stays an `EmptyLine`.
  */

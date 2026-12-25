@@ -6,16 +6,19 @@ import { describe, expect, it } from "vitest";
 /**
  * Every pushed screen has a visible way back (Paul 2026-11-20:
  * "no way for me to x out or to go back"). Swipe back is a shortcut; the
- * header's back arrow or close is what people see. This walks every route
- * in `app/(app)` and fails a new one until the screen it draws (a component
- * under `frapp/` that its route file imports) hands its `Screen` a `Header`
- * whose `lead` is a back arrow or a close. A route that can't pass that way
- * is named here with what it owes this rule, or fails.
+ * bar's Back or Cancel is what people see. `Screen` tells the bar it needs
+ * one (`frapp/ui/bar-host.tsx`), so a screen drawn in one has it without
+ * asking. This walks every route in `app/(app)` and fails a new one until
+ * the screen it draws (a component under `frapp/` that its route file
+ * imports) is a `Screen`, or, for a page that is not one scroll (a
+ * conversation, an open file), stands in a `ConversationFrame`, whose
+ * message box leads with one, or tells the bar itself (`BarTeller`). A route that can't pass that way is named here with what
+ * it owes this rule, or fails.
  *
  * The tabs (`(tabs)/`, #6447) are the bottom of the stack: nothing is under
  * a tab to go back to, so a tab owes no way back and is passed by its
- * folder. A tab's screen that draws one anyway fails, since its arrow would
- * lead out of the tabs.
+ * folder. A tab's screen that asks for one anyway fails, since it would lead
+ * out of the tabs.
  */
 const APP = path.resolve(__dirname, "../app/(app)");
 const ROOT = path.resolve(__dirname, "..");
@@ -42,14 +45,19 @@ function routesUnder(dir: string = APP, prefix = ""): string[] {
 
 const ROUTES = routesUnder();
 
-/**
- * Whether a source file hands a `Screen` a `Header` with a way back: the
- * element written in a `header={...}` attribute is a `<Header>` whose `lead`
- * is `"back"`, `"close"` or `"cancel"`. Read from the syntax tree, so a `Header` drawn
- * anywhere else in the file (the gallery shows samples) proves nothing, and
- * the order of the header's props doesn't matter.
- */
-function handsScreenAWayBack(source: string): boolean {
+type Drawn = {
+  /** Drawn in a `Screen`, whose bar holds the way back. */
+  screen: boolean;
+  /** In a `ConversationFrame`, or telling the bar itself. */
+  tells: boolean;
+  /** Its `Screen` says where Back goes or what it does. */
+  asks: boolean;
+};
+
+const LEAVES = ["backTo", "onBack", "onCancel"];
+
+/** What a source file draws, read from the syntax tree. */
+function drawnBy(source: string): Drawn {
   const file = ts.createSourceFile(
     "screen.tsx",
     source,
@@ -57,46 +65,41 @@ function handsScreenAWayBack(source: string): boolean {
     true,
     ts.ScriptKind.TSX,
   );
-  let found = false;
+  const drawn: Drawn = { screen: false, tells: false, asks: false };
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isJsxAttribute(node) &&
-      node.name.getText() === "header" &&
-      node.initializer &&
-      ts.isJsxExpression(node.initializer) &&
-      node.initializer.expression
-    ) {
-      const drawn = node.initializer.expression;
-      const opening = ts.isJsxSelfClosingElement(drawn)
-        ? drawn
-        : ts.isJsxElement(drawn)
-          ? drawn.openingElement
-          : null;
-      if (opening && opening.tagName.getText() === "Header") {
-        found ||= opening.attributes.properties.some(
-          (attribute) =>
-            ts.isJsxAttribute(attribute) &&
-            attribute.name.getText() === "lead" &&
-            attribute.initializer !== undefined &&
-            ts.isStringLiteral(attribute.initializer) &&
-            ["back", "close", "cancel"].includes(attribute.initializer.text),
-        );
+    if (ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) {
+      const name = node.tagName.getText();
+      const given = (attribute: string) =>
+        node.attributes.properties.find(
+          (each): each is ts.JsxAttribute =>
+            ts.isJsxAttribute(each) && each.name.getText() === attribute,
+        )?.initializer;
+      if (name === "Screen") {
+        drawn.screen = true;
+        const bar = given("bar")?.getText() ?? "";
+        drawn.asks ||= LEAVES.some((leave) => bar.includes(`${leave}:`));
       }
+      drawn.tells ||= name === "ConversationFrame" || name === "BarTeller";
     }
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return found;
+  return drawn;
 }
 
-/** Whether a route's screen, a `frapp/` component it imports, draws one. */
-function drawsBackControl(route: string): boolean {
+/** What a route's screens, the `frapp/` components it imports, draw. */
+function drawnOn(route: string): Drawn[] {
   const source = readFileSync(path.join(APP, `${route}.tsx`), "utf8");
-  return [...source.matchAll(/from "@\/(frapp\/[^"]+)"/g)].some(([, spec]) => {
-    const file = path.join(ROOT, `${spec}.tsx`);
-    return existsSync(file) && handsScreenAWayBack(readFileSync(file, "utf8"));
-  });
+  return [...source.matchAll(/from "@\/(frapp\/[^"]+)"/g)].flatMap(
+    ([, spec]) => {
+      const file = path.join(ROOT, `${spec}.tsx`);
+      return existsSync(file) ? [drawnBy(readFileSync(file, "utf8"))] : [];
+    },
+  );
 }
+
+const hasWayBack = (route: string) =>
+  drawnOn(route).some(({ screen, tells }) => screen || tells);
 
 describe("every phone screen is walked, or named with what it owes", () => {
   it("finds the routes", () => {
@@ -112,54 +115,30 @@ describe("every phone screen is walked, or named with what it owes", () => {
   it.each(ROUTES.filter((route) => route.startsWith(TABS)))(
     "%s is a tab, with nothing under it to go back to",
     (route) => {
-      expect(drawsBackControl(route)).toBe(false);
+      expect(drawnOn(route).some(({ asks, tells }) => asks || tells)).toBe(
+        false,
+      );
     },
   );
 
   it.each(ROUTES.filter((route) => !route.startsWith(TABS)))(
-    "%s draws a header with a way back, or is named with what it owes",
+    "%s has a way back, or is named with what it owes",
     (route) => {
       expect(
-        drawsBackControl(route) || Boolean(OWES[route]),
-        `${route} is a route whose screen gives its Header no ` +
-          'lead="back", "close" or "cancel". Give it one, or name the route in ' +
-          "OWES with what it must add.",
+        hasWayBack(route) || Boolean(OWES[route]),
+        `${route} is a route whose screen is neither a Screen, whose bar ` +
+          "holds the way back, nor in a ConversationFrame, nor telling the " +
+          "bar itself. Draw it in one, or name the route in OWES with what it must add.",
       ).toBe(true);
     },
   );
 
-  it("passes the gallery by its header, not by a line here", () => {
-    expect(drawsBackControl("gallery")).toBe(true);
-    expect(OWES).not.toHaveProperty("gallery");
-  });
-
-  it("does not pass a screen whose header has no way back", () => {
-    expect(drawsBackControl("(tabs)/messages")).toBe(false);
-  });
-
-  it("reads the screen's own header, whatever order its props come in", () => {
+  it("reads what a screen asks of the bar, and whether it tells the bar itself", () => {
     expect(
-      handsScreenAWayBack(
-        '<Screen header={<Header onLead={() => leave()} lead="back" />} />',
-      ),
-    ).toBe(true);
-    expect(
-      handsScreenAWayBack(
-        '<Screen header={<Header title="Edit" lead="close"></Header>} />',
-      ),
-    ).toBe(true);
-  });
-
-  it("is not satisfied by a Header drawn somewhere else on the screen", () => {
-    expect(
-      handsScreenAWayBack(
-        '<Screen header={<Header title="Gallery" />}>' +
-          '<Header title="A sample" lead="back" /></Screen>',
-      ),
-    ).toBe(false);
-    expect(
-      handsScreenAWayBack('<Screen header={<Header lead="none" />} />'),
-    ).toBe(false);
+      drawnBy("<Screen bar={{ onCancel: () => leave(), main }} />"),
+    ).toEqual({ screen: true, tells: false, asks: true });
+    expect(drawnBy("<Screen bar={{ main }} />").asks).toBe(false);
+    expect(drawnBy("<BarTeller bar={{ onBack }} />").tells).toBe(true);
   });
 
   it.each(Object.keys(OWES))("%s is still a route", (route) => {

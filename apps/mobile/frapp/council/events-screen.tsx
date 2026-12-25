@@ -13,21 +13,24 @@ import {
   useCouncilEvents,
 } from "@repo/hooks/use-council-events";
 import { useNowDate } from "@repo/hooks/use-now";
-import { hasCouncilCalendar, SHELL_PLACE_NAMES } from "@repo/validation";
+import {
+  hasCouncilCalendar,
+  SHELL_PLACE_NAMES,
+  newThingLabel,
+} from "@repo/validation";
 import { councilEventPath, SHELL_PATHS } from "../shell/places";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { NewButton } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { ViewWord } from "../ui/view-word";
 import { CouncilNotice } from "./council-notice";
 
 /**
@@ -108,25 +111,26 @@ export function CouncilEventsScreen() {
     <Screen
       refreshable
       keep={`council-calendar:${view}`}
+      bar={{
+        main: manage
+          ? {
+              label: newThingLabel(WORDS.event),
+              track: "New event",
+              symbol: "event",
+              onPress: () => nav(SHELL_PATHS.councilEventNew),
+            }
+          : null,
+      }}
       header={
         <Header
-          lead="back"
           title={SHELL_PLACE_NAMES.calendar}
-          views={
+          view={
             allowed ? (
-              <ViewSwitch
+              <ViewWord
                 label={WORDS.views}
                 views={VIEWS}
                 value={view}
                 onChange={setView}
-              />
-            ) : undefined
-          }
-          action={
-            manage ? (
-              <NewButton
-                thing={WORDS.event}
-                onPress={() => nav(SHELL_PATHS.councilEventNew)}
               />
             ) : undefined
           }

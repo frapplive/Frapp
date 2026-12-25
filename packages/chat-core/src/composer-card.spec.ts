@@ -20,6 +20,7 @@ import {
 import { PLUS_MENU_RECONNECT } from "./plus-menu";
 import * as dispatch from "./dispatch";
 import { COMPOSER_AT_REST, composerModel } from "./composer-model";
+import { COMPOSER_SURFACES } from "./composer-states";
 import { buildPollMessage } from "./polls";
 import type { ChatActionContext } from "./chat-client";
 
@@ -313,8 +314,8 @@ describe("the composer while a card waits (#8187)", () => {
     expect(model.send.press).toBe("say");
   });
 
-  it("offers the mic for its note on the phone, but not the camera", () => {
-    const model = at({ stacks: true, offers: { mic: true, camera: true } });
-    expect(model.box).toEqual(["field", "plus", "mic", "send"]);
+  it("offers the mic for its note on the phone, and Send without one", () => {
+    const model = at(COMPOSER_SURFACES.phone);
+    expect(model.box).toEqual(["plus", "field", "mic", "send"]);
   });
 });

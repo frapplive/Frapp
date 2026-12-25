@@ -101,8 +101,6 @@ export type ComposerAttach = {
    * its own); `null` where the composer takes no photos.
    */
   takePhoto?: (() => void) | null;
-  /** Why the camera is greyed: `photoOff`'s reasons. */
-  cameraOff?: string | null;
   /**
    * Brings back a shot Android stranded behind the camera, unsent. The
    * composer calls it as it mounts, so only a conversation the member can
@@ -283,7 +281,6 @@ function usePhotoAttach({
     landed: pick.landed,
     photoOff,
     takePhoto,
-    cameraOff: photoOff,
     recoverShot,
     removePhoto,
     retryPhoto,

@@ -146,7 +146,7 @@ export function SkeletonWords({
   size: line,
   width,
 }: {
-  size: "display" | "title" | "body" | "label" | "meta";
+  size: "pageName" | "display" | "title" | "body" | "label" | "meta";
   width?: SkeletonWidth;
 }) {
   return (
@@ -156,12 +156,12 @@ export function SkeletonWords({
   );
 }
 
-/** The head of one record that is loading (an event's, a task's): what it is, its name large, when, and a quiet line. */
+/** The head of one record that is loading (an event's, a task's): its name large, what it is, when, and a quiet line. */
 export function SkeletonHead() {
   return (
     <View style={styles.head}>
+      <SkeletonWords size="pageName" width="long" />
       <SkeletonWords size="label" width="short" />
-      <SkeletonWords size="display" width="long" />
       <SkeletonWords size="body" />
       <SkeletonWords size="meta" width="short" />
     </View>
@@ -247,11 +247,9 @@ export function SkeletonControl({
   size: step = "large",
 }: {
   /**
-   * `picker` is a small control (32) as wide as a picker's usual words;
-   * `button` is a large one (44), for a picker or button standing alone
-   * (#8315).
+   * `picker` is a small control (32) as wide as a picker's usual words.
    */
-  size?: "large" | "chip" | "picker" | "button";
+  size?: "large" | "chip" | "picker";
 }) {
   return (
     <View
@@ -259,7 +257,6 @@ export function SkeletonControl({
         styles.control,
         step === "chip" && styles.controlChip,
         step === "picker" && styles.controlPicker,
-        step === "button" && styles.controlButton,
       ]}
     />
   );
@@ -381,7 +378,6 @@ const styles = StyleSheet.create({
   /** A small picker with its usual words in it. */
   controlPicker: { width: size.dayColumn, height: size.controlSmall },
   /** A picker or button standing alone, with its usual words in it. */
-  controlButton: { width: size.dayColumn, height: size.controlLarge },
   heading: { height: text("label").lineHeight, justifyContent: "center" },
   headingSection: { height: size.controlSmall },
 });

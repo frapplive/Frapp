@@ -241,7 +241,7 @@ export function Timeline({
         : null,
     [rows, movedIn, hasOlder],
   );
-  // The glass header and the composer float over the list's ends (#7834):
+  // The name and the composer float over the list's ends (#7834):
   // its content keeps their room, so the newest message rests over the
   // composer and the oldest under the header, and everything between
   // scrolls under both. A jump places its row in the part that shows

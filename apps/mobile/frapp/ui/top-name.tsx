@@ -1,0 +1,206 @@
+import { type ReactNode, useRef } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { CONTROL_WORDS, moreLabel } from "@repo/validation";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
+import { emojiText } from "./emoji";
+import { useHeaderMarks } from "./header-marks";
+import { HeaderMenu, loneEntry } from "./header-menu";
+import { Menu, type MenuEntry, useMenu } from "./menu";
+import { pressTag } from "./press-name";
+import { Symbol } from "./symbol";
+import { SMALL_SYMBOL_REACH } from "./touch";
+
+type TopLine = {
+  words: string;
+  /** What a press on it opens, and what a screen reader calls that. */
+  onPress?: () => void;
+  label?: string;
+  /** Its recorded name (`press-name.ts`). */
+  track?: string;
+};
+
+/**
+ * The top of a page whose content runs up under the clock (a conversation, a
+ * thread with Frapp Intelligence, a photo): its name, small and in the
+ * middle, on no glass. A press on it opens the page's menu, and the chevron
+ * says so, as Messages and WhatsApp open a conversation from its name. The
+ * way back is in the bar at the foot (#9141). A menu of one row is that row's
+ * own button beside the name (`HeaderMenu`).
+ *
+ * The page draws the blur under it (`EdgeBlur`). The row either side of the
+ * name takes no touch.
+ */
+export function TopName({
+  name,
+  of = name,
+  lead,
+  mark,
+  line,
+  entries,
+}: {
+  name: string;
+  /** What its menu is for, where the name would misname it (a photo's). */
+  of?: string;
+  /** Before the name: a person's face, a channel's #. */
+  lead?: ReactNode;
+  /** In the name's place: a name that is its own mark. */
+  mark?: ReactNode;
+  /** One quiet line under it: a channel's next meeting, a photo's day. */
+  line?: TopLine | null;
+  entries: readonly MenuEntry[];
+}) {
+  const marks = useHeaderMarks();
+  const menu = useMenu();
+  const door = useRef<View>(null);
+  const lone = loneEntry(entries);
+  const opens = entries.length > 0 && !lone;
+  const more = of ? moreLabel(of) : CONTROL_WORDS.more;
+  const open: typeof menu.openAt = (event) => menu.openAt(event, door.current);
+  return (
+    <View pointerEvents="box-none" style={styles.row}>
+      <View pointerEvents="none" style={styles.side} />
+      <View style={styles.middle}>
+        {/* The whole name is the door to a finger. To a screen reader it is
+            the page's heading, then its menu's button. */}
+        <Pressable
+          ref={door}
+          {...pressTag("Page name: menu")}
+          accessible={false}
+          disabled={!opens}
+          hitSlop={NAME_REACH}
+          onPress={open}
+          style={({ pressed }) => [
+            styles.door,
+            (pressed || menu.at !== null) && styles.pressed,
+          ]}
+        >
+          {lead}
+          <Text
+            accessibilityRole="header"
+            accessibilityLabel={name}
+            numberOfLines={1}
+            adjustsFontSizeToFit={mark !== undefined}
+            style={styles.name}
+          >
+            {mark ?? emojiText(name, "body")}
+          </Text>
+          {opens ? (
+            <Pressable
+              {...pressTag("Page name: menu")}
+              accessibilityRole="button"
+              accessibilityLabel={more}
+              accessibilityState={{ expanded: menu.at !== null }}
+              onPress={open}
+              hitSlop={SMALL_SYMBOL_REACH}
+            >
+              <Symbol name="expand" size="small" tint={color.textMuted} />
+            </Pressable>
+          ) : null}
+        </Pressable>
+        {line ? <Line line={line} /> : null}
+      </View>
+      <View pointerEvents="box-none" style={[styles.side, styles.end]}>
+        {marks}
+        {lone ? <HeaderMenu surface="glass" label={more} entries={entries} /> : null}
+      </View>
+      <Menu at={menu.at} entries={entries} onClose={menu.close} centered />
+    </View>
+  );
+}
+
+function Line({ line }: { line: TopLine }) {
+  const words = (
+    <Text numberOfLines={1} style={styles.line}>
+      {line.words}
+    </Text>
+  );
+  if (!line.onPress) return words;
+  return (
+    <Pressable
+      {...pressTag(line.track)}
+      accessibilityRole="button"
+      accessibilityLabel={line.label ?? line.words}
+      onPress={line.onPress}
+      // Not up: the name over it is a door of its own.
+      hitSlop={{ ...SMALL_SYMBOL_REACH, top: 0 }}
+      style={({ pressed }) => pressed && styles.pressed}
+    >
+      {words}
+    </Pressable>
+  );
+}
+
+/**
+ * The top of a page that is part of another (a thread of its channel): one
+ * quiet line at the start that says so, and the page's ··· at the end.
+ */
+export function TopPlace({
+  title,
+  place,
+  entries,
+}: {
+  /**
+   * What the page is, for a screen reader: a thread's first words. A page
+   * that draws its own title (a suggestion) has none.
+   */
+  title?: string;
+  /** "Thread in #general". */
+  place: string;
+  entries: readonly MenuEntry[];
+}) {
+  const marks = useHeaderMarks();
+  return (
+    <View pointerEvents="box-none" style={styles.row}>
+      <Text
+        accessibilityRole={title ? "header" : undefined}
+        accessibilityLabel={title ? `${title}. ${place}` : place}
+        numberOfLines={1}
+        style={[styles.line, styles.place]}
+      >
+        {place}
+      </Text>
+      {marks}
+      {entries.length > 0 ? (
+        <HeaderMenu
+          surface="glass"
+          label={moreLabel(title ?? place)}
+          entries={entries}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The name answers a touch across 44, up from the line under it. */
+const NAME_REACH = { top: size.touch - size.controlSmall };
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.touch,
+    paddingHorizontal: size.screenInset,
+  },
+  // Each side keeps a button's room, so the name stays in the middle whether
+  // or not the status mark is up.
+  side: { minWidth: size.touch },
+  end: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: space[2],
+  },
+  middle: { flex: 1, alignItems: "center" },
+  door: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    maxWidth: "100%",
+    minHeight: size.controlSmall,
+  },
+  pressed: { opacity: opacity.pressed },
+  name: { flexShrink: 1, ...text("body", "semibold"), color: color.text },
+  line: { ...text("meta"), color: color.textMuted },
+  place: { flex: 1 },
+});

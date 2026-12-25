@@ -29,6 +29,7 @@ import {
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import {
+  NEW_ACTION_LABELS,
   PREVIEW_WORDS,
   SHELL_WORDS,
   SUGGESTION_WORDS,
@@ -37,6 +38,7 @@ import {
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
 import { MemberRolesSheet } from "../directory/member-roles-sheet";
+import { newActionPath, useNewActionKeys } from "../shell/new-actions";
 import {
   SHELL_PATHS,
   editProfilePath,
@@ -216,21 +218,17 @@ export function ProfileScreen({
       onSelect: () => void signOut(),
     },
   ];
-  const gear = { label: SHELL_WORDS.settings };
+  const mayLog = useNewActionKeys().includes("logHours");
 
   if (!profile) {
     return (
       <Screen
         refreshable
-        // The loading shape stands where the page will: under its header.
-        headerFloats={!me.isError}
+        // The loading shape stands where your photo and name will.
         header={
-          <Header
-            title={me.isError ? WORDS.title : undefined}
-            thing={me.isError ? undefined : WORDS.title}
-            more={settingsMenu}
-            moreIsSettings={gear}
-          />
+          me.isError ? (
+            <Header title={WORDS.title} more={settingsMenu} />
+          ) : undefined
         }
       >
         {me.isError ? <EmptyLine line={WORDS.loadFailed} /> : <ProfileBars />}
@@ -353,12 +351,17 @@ export function ProfileScreen({
 
   return (
     <Screen
+      bar={{
+        main: mayLog
+          ? {
+              label: NEW_ACTION_LABELS.logHours,
+              symbol: "hours",
+              onPress: () => open(newActionPath("logHours")),
+            }
+          : null,
+      }}
       refreshable
-      headerFloats
       bleed={typeof photoSrc === "string"}
-      header={
-        <Header thing={WORDS.title} more={settingsMenu} moreIsSettings={gear} />
-      }
     >
       <ProfileTop
         name={name}
@@ -372,6 +375,7 @@ export function ProfileScreen({
         statusComing={own.coming}
         onStatus={() => setStatusOpen(true)}
         photoEntries={photoEntries}
+        settingsEntries={settingsMenu}
         points={figures.points}
         hours={figures.hours}
         study={figures.study}

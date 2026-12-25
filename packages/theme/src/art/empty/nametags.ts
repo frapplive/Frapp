@@ -3,6 +3,7 @@ import {
   fade,
   group,
   halo,
+  HELLO,
   line,
   missing,
   rect,
@@ -11,9 +12,6 @@ import {
   type EmptyArt,
 } from "../shapes";
 
-/** "HELLO" in strokes, so neither app needs a font for it. */
-const HELLO =
-  "M-27-29V-19.5M-20-29V-19.5M-27-24.3H-20M-9-29H-15V-19.5H-9M-15-24.3H-10M-4-29V-19.5H2M7-29V-19.5H13M18-24.25a4.5 4.75 0 1 0 9 0a4.5 4.75 0 1 0-9 0";
 const tag = (
   x: number,
   y: number,

@@ -45,6 +45,7 @@ vi.mock("../shell/place-address", () => ({
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => state.windowForm,
+  useWholeWindowForm: () => state.windowForm,
 }));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({

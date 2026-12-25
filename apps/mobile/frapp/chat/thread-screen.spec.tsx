@@ -96,9 +96,17 @@ vi.mock("./forward-picker", () => ({
   },
 }));
 // Send later's line and hook read the scheduled list (their own spec).
-vi.mock("./scheduled", () => ({
-  ScheduledLine: () => null,
-}));
+const scheduled = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("./scheduled", async () => {
+  const { Text } = await import("react-native");
+  return {
+    Scheduled: ({
+      children,
+    }: {
+      children: (line: React.ReactNode) => React.ReactNode;
+    }) => children(scheduled.line ? <Text>{scheduled.line}</Text> : null),
+  };
+});
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
@@ -359,7 +367,7 @@ import { startTapTiming } from "@/lib/notifications/tap-timing";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { JumpLine } from "@/frapp/chat/timeline";
 import { channelPath } from "@/frapp/shell/places";
-import { Header } from "@/frapp/ui/header";
+import { TopPlace } from "@/frapp/ui/top-name";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText, screenText } from "@/test/screen-text";
 
@@ -440,6 +448,7 @@ describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.hold = null;
+    scheduled.line = null;
     vi.clearAllMocks();
     state.pickerMembers = [];
     state.gifsAvailable = true;
@@ -606,7 +615,7 @@ describe("a thread on the phone", () => {
     tree!.root
       .findAll((node) => (node.type as unknown) === "Pressable")
       .find((node) => node.props.accessibilityLabel === COMPOSER_WORDS.send)!;
-  const more = () => tree!.root.findByType(Header).props.more;
+  const more = () => tree!.root.findByType(TopPlace).props.entries;
 
   describe("someone who joined after the roster loaded (#8288)", () => {
     beforeEach(() => {
@@ -666,7 +675,7 @@ describe("a thread on the phone", () => {
     await draw();
     const text = screenText(tree!);
     // Its title is the first message's first line (#7602).
-    expect(tree!.root.findByType(Header).props.title).toBe(
+    expect(tree!.root.findByType(TopPlace).props.title).toBe(
       "Who's driving Friday?",
     );
     expect(labelled("Back to # general").length).toBeGreaterThan(0);
@@ -983,6 +992,25 @@ describe("a thread on the phone", () => {
     expect(state.toasts).toContain(SIDE_PANE_WORDS.followFailed);
   });
 
+  it("names a direct conversation's people, never the key it is stored under", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "group-dm-1796000000000",
+        type: "GROUP_DM",
+        can_post: true,
+        member_ids: ["u1", "u2"],
+      },
+    ];
+    await draw();
+    const place = tree!.root.findByType(TopPlace).props.place as string;
+    expect(place).toMatch(/^Thread with /);
+    expect(place).not.toContain("group-dm");
+    expect(
+      labelled(`Back to ${place.replace("Thread with ", "")}`),
+    ).not.toHaveLength(0);
+  });
+
   // #8299: timed out here, the composer gives way to the box, which says
   // how long is left.
   it("draws the held box in place of the composer while timed out", async () => {
@@ -993,21 +1021,25 @@ describe("a thread on the phone", () => {
       label: "Timed out, 42 minutes left",
       endsAt: Date.now() + 42 * 60_000,
     };
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
-    const box = tree!.root.findByProps({ testID: "composer-held" });
+    const box = tree!.root.findByProps({ testID: "composer-why" });
     expect(box.props.accessibilityLabel).toBe("Timed out, 42 minutes left");
     expect(screenText(tree!)).toContain("42 minutes left");
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
   });
 
   it("says where the member can't reply, in place of the box", async () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: false },
     ];
+    scheduled.line = "Roses at 5, on Friday";
     await draw();
     expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("general"));
+    expect(screenText(tree!)).toContain("Roses at 5, on Friday");
     expect(
       tree!.root.findAll(
         (node) =>
@@ -1291,9 +1323,7 @@ describe("a thread on the phone", () => {
       chip(MESSAGE_WORDS.reactedWith(1, "👍"))!.props.onLongPress(),
     );
     expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
-    expect(chip(REACTORS_WORDS.tab("👍", 1))?.props.accessibilityState).toEqual(
-      { selected: true },
-    );
+    expect(chip(`${REACTORS_WORDS.title}, 👍`)).toBeDefined();
     // Named from the chapter's names, through the screen's own lookup.
     expect(
       drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
@@ -1311,9 +1341,7 @@ describe("a thread on the phone", () => {
     await act(async () =>
       chip(MESSAGE_WORDS.reactedWith(2, "🎉"))!.props.onLongPress(),
     );
-    expect(chip(REACTORS_WORDS.tab("🎉", 2))?.props.accessibilityState).toEqual(
-      { selected: true },
-    );
+    expect(chip(`${REACTORS_WORDS.title}, 🎉`)).toBeDefined();
   });
 
   it("says why a reply didn't send, and keeps it as a row to retry", async () => {

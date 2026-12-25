@@ -25,7 +25,7 @@ import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
-import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
+import { Choice } from "@/frapp/ui/segments";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
 
@@ -88,13 +88,12 @@ describe("one left edge", () => {
     expect(drawn(group).marginHorizontal).toBe(size.screenInset);
   });
 
-  it("a screen's title and its back button start there, and its last button ends there", async () => {
+  it("a screen's title starts there, and the last button ends there", async () => {
     await draw(<Header title="Calendar" />);
     expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
-    await draw(<Header title="Formal" lead="back" onLead={() => {}} />);
-    expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
-    // No second inset for a header that leads with a button.
+    // No second inset on either side of the title.
     expect(drawnValues("paddingLeft")).toEqual([]);
+    expect(drawnValues("paddingRight")).toEqual([]);
   });
 });
 
@@ -332,14 +331,14 @@ describe("one height per size", () => {
 
   it("a segment has no height of its own: it fills the track", async () => {
     await draw(
-      <ViewSwitch
-        label="Calendar views"
-        views={ANSWERS}
+      <Choice
+        label="Attendance"
+        options={ANSWERS}
         value="here"
         onChange={() => {}}
       />,
     );
-    expect(drawn(byRole("tablist")).height).toBe(size.controlLarge);
+    expect(drawn(byRole("radiogroup")).height).toBe(size.controlLarge);
     expect(drawn(pressable("Here")).height).toBeUndefined();
     expect(drawn(pressable("Late")).height).toBeUndefined();
   });
@@ -480,23 +479,6 @@ describe("one size vocabulary", () => {
       </>,
     );
     expect(heights()).toEqual(Array(9).fill(size.controlLarge));
-  });
-});
-
-describe("tabs across a page", () => {
-  it("are always `large`, a switch at the touch size", async () => {
-    await draw(
-      <Tabs
-        label="Maya Kim"
-        value="about"
-        onChange={() => {}}
-        tabs={[
-          { value: "about", label: "About", content: null },
-          { value: "points", label: "Points", content: null },
-        ]}
-      />,
-    );
-    expect(drawn(byRole("tablist")).height).toBe(size.controlLarge);
   });
 });
 

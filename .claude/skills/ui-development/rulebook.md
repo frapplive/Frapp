@@ -31,7 +31,7 @@ When two lines below pull against each other, that sentence decides.
 | **A tap changes the thing tapped, where it is.** | Tapping Who should not open a whole editor. | The change needs several fields together. |
 | **A short pick or a few actions open beside what was pressed.** A sheet on the phone is for a search, a long list or a form. | A sheet covers what the person was looking at. | The options don't fit beside it. |
 | **A record or a form docks in the page,** never as a card floating over the side. | Paul turned overlay side cards down. | It is a short question, which is a centred dialog. |
-| **Page actions sit in the page's header,** and a list starts with the viewer's own items. | Nothing stands between the title and the content. | A control needs the full width. |
+| **Page actions sit in the page's header on web and in the bar at the foot on the phone** (the main one, the page's search and the way back; the rest are in the "..."), and a list starts with the viewer's own items. | Nothing stands between the title and the content, and a thumb reaches the foot of a phone. | A control needs the full width. |
 | **Every page shows its way back** and has its own address. **check** | Back, reload and a shared link should all work. | |
 | **Going back returns you to the view you left:** the same month, filters and place in the list. | Paul: "if you drill into anything and go back out, you should be taken to the same presets you came from." | A link opened from elsewhere names its own view. |
 | **What someone can't use isn't drawn.** A fact they can't change is shown as a fact, with a small lock. | A dead control reads as broken. | It will work again soon, such as when offline. Then it is greyed with its reason. |
@@ -61,15 +61,16 @@ When two lines below pull against each other, that sentence decides.
 | **Nothing internal shows:** no ids, permission keys, raw links or error codes. | It is the chapter's app, not ours. | |
 | **A hover word names the thing in two to four words.** **check** | A hover that explains a rule is narration again. | |
 | **No emoji in anything Frapp writes.** **check** | Members' emoji are theirs. | |
-| **The chapter's colour marks what is selected, on or a link.** The main button is white. Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
+| **The chapter's colour marks what is selected, on or a link.** The main button is white, except in the phone's bar, where it takes the chapter's colour and the place you are in is white (#9140). Gold is Frapp speaking. | Colour that means one thing can be read at a glance. | |
 | **Glass for the frame, solid for what you read,** with space between floating panes. | It is the look Paul picked. | |
 | **Buttons are as wide as their words.** | Full-width buttons shout. | Sign-in and setup, which have one column. |
 | **Plain most of the time, special when it matters.** Joining and the first day get real art and motion. | Paul: "special, not boilerplate everywhere". | |
 | **Every size, colour and symbol comes from the shared set.** **check** | One change should reach every screen. | |
-| **Controls come in three looks.** White fill for the screen's one main action; one grey fill with no outline for every other control (quiet buttons, dropdowns, search, text fields, toggle chips); glass only for a phone header's round buttons and the tab bar. ([`frapp-ui.md` § Three looks](../../../spec/ui/design-system/frapp-ui.md#three-looks), #8315) | Paul counted four button and dropdown shapes on one screen. | The delete confirm, which is red. |
+| **Controls come in three looks.** White fill for the screen's one main action; one grey fill with no outline for every other control (quiet buttons, dropdowns, search, text fields, toggle chips); glass only for the phone's bar and a sheet's X; nothing at the top of a phone screen is on glass. The phone's bar holds its own: a dark well for its line or search, the grey fill for Back and the quiet choices, and the chapter's colour for its button. ([`frapp-ui.md` § Three looks](../../../spec/ui/design-system/frapp-ui.md#three-looks), #8315) | Paul counted four button and dropdown shapes on one screen. | The delete confirm, which is red. |
 | **Controls side by side are one height.** On the phone 44 for a control that stands on its own and 32 only inside a row or a line of chips; web keeps 32 and 36. **check** | Mixed heights read as mismatched parts. | A chip that only labels stays 26. |
 | **A dropdown is a button with a chevron,** the height and fill of the button beside it. Empty, it is a dashed edge. | It reads as one family with the buttons. | |
-| **More lists than a switch holds at a phone's width are one dropdown** with each list's count, first in the row under the search (the Directory's Lists). | Five presets crammed into a switch cut their names. | Two or three views, which stay a switch in the header. |
+| **On the phone the view you are in is a word under the page's name** that opens the rest, the page's filters last (`ViewWord`, #9141). No switches and no rows of tabs. Web keeps its switch in the header. | Paul: "Really not a fan of switchers." | An answer in a form, which is a `Choice`. |
+| **A phone page is its name, large, on the ground,** and the name scrolls away with the page. | Paul, of a title beside glass buttons: "It looks off to me." | The content runs up under the clock (a chat, a photo), which has a small name in the middle (`TopName`). |
 
 ## How a UI change gets made
 

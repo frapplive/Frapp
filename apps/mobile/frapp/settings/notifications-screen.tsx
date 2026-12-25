@@ -171,13 +171,9 @@ export function NotificationsScreen() {
     sync.quietHoursSync === "unread";
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={SETTINGS_LIST_TITLES.personal}
-          title={NOTIFICATION_PAGE_WORDS.back}
-        />
-      }
+      bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
+
+      header={<Header title={NOTIFICATION_PAGE_WORDS.back} picture="bell" />}
     >
       <View style={styles.groups}>
         <Group setting="push">
@@ -495,13 +491,9 @@ export function ConversationsYouChangedScreen() {
   const { known, failed, retry, changed } = useChangedConversations();
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={NOTIFICATION_PAGE_WORDS.back}
-          title={NOTIFICATION_PAGE_WORDS.conversations}
-        />
-      }
+      bar={{ backTo: NOTIFICATION_PAGE_WORDS.back }}
+
+      header={<Header title={NOTIFICATION_PAGE_WORDS.conversations} />}
     >
       {failed ? (
         <ErrorCard

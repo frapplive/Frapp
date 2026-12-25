@@ -162,11 +162,15 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
+import type { BarSearch } from "@/frapp/ui/bar-middle";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Screen } from "@/frapp/ui/screen";
 import { keptList } from "@/test/kept-list";
 import { screenText } from "@/test/screen-text";
 import { drawnSymbols } from "@/test/symbols";
+import { viewWord } from "@/test/view-word";
 
 function library() {
   const folders = [
@@ -270,11 +274,13 @@ describe("the phone's Resources", () => {
     );
   };
 
+  const { pick, views, openFilter } = viewWord(() => tree!);
+
   it("keeps where each place was scrolled, and Backwork apart (#8669)", async () => {
     await draw();
     const top = keptList(tree!);
     expect(top).toMatch(/^resources:/);
-    await press("Backwork");
+    await pick("Backwork");
     expect(keptList(tree!)).toBe("backwork");
     await draw("House");
     expect(keptList(tree!)).toMatch(/^resources:House/);
@@ -285,13 +291,13 @@ describe("the phone's Resources", () => {
     await draw();
     const text = screenText(tree!);
     expect(text).toContain("Documents");
-    expect(text).toContain("Backwork");
     expect(text).toContain("Pinned");
     expect(text).toContain("Chapter bylaws");
     expect(text).toContain("Changed lately");
     expect(text).toContain("Minutes · November 20");
     expect(text).toContain("Committees");
     expect(text).toContain("Empty · Officers");
+    expect(await views()).toEqual(["Documents", "Backwork"]);
     // A limited folder wears the lock; one open to everyone the open mark
     // (#7891), each beside its words.
     const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
@@ -316,12 +322,35 @@ describe("the phone's Resources", () => {
     expect(field("Search").props.value).toBe("");
     await reopen();
     expect(field("Search").props.value).toBe("bylaws");
-    await press("Backwork");
+    await pick("Backwork");
     await reopen();
     expect(field("Search 1 file")).toBeTruthy();
     // A folder's own address is Documents, whatever was open.
     await reopen("folder-3");
     expect(screenText(tree!)).toContain("2 files · Everyone");
+  });
+
+  it("searches Documents and Backwork from the bar, each keeping its own words", async () => {
+    const search = () =>
+      tree!.root.findByType(Screen).props.bar.search as BarSearch;
+    const type = (words: string) => act(async () => search().onChange(words));
+    await draw();
+    expect(search().placeholder).toBe(
+      RESOURCES_WORDS.searchAll(library().documents.length),
+    );
+    await type("bylaws");
+    await pick(RESOURCES_WORDS.backwork);
+    expect(search().placeholder).toBe(BACKWORK_WORDS.searchAll(1));
+    expect(search().value).toBe("");
+    await type("midterm");
+    await pick("Documents");
+    expect(search().value).toBe("bylaws");
+    await pick(RESOURCES_WORDS.backwork);
+    expect(search().value).toBe("midterm");
+    expect(screenText(tree!)).toContain("Midterm 2");
+    // A folder says it searches only itself.
+    await draw("folder-3");
+    expect(search().placeholder).toBe(RESOURCES_WORDS.searchIn("House"));
   });
 
   // Web's `/documents?view=backwork`, tapped on the phone (#6050).
@@ -391,15 +420,6 @@ describe("the phone's Resources", () => {
     },
   );
 
-  it("sets its name on a line of its own, after the buttons (#8866)", async () => {
-    await draw();
-    const text = screenText(tree!);
-    expect(text).toContain(RESOURCES_WORDS.upload);
-    expect(text.indexOf("Resources")).toBeGreaterThan(
-      text.indexOf(RESOURCES_WORDS.upload),
-    );
-  });
-
   it("offers an officer the ways in on day one", async () => {
     state.data = resources({ folders: [], documents: [] });
     await draw();
@@ -410,9 +430,9 @@ describe("the phone's Resources", () => {
   it("offers no Backwork on a folder's page before its library is read", async () => {
     state.data = resources(library(), true, { index: null, failed: true });
     await draw("d-c");
-    expect(named(RESOURCES_WORDS.backwork)).toBeUndefined();
+    expect(await views()).toEqual([]);
     await draw();
-    expect(named(RESOURCES_WORDS.backwork)).toBeDefined();
+    expect(await views()).toContain(RESOURCES_WORDS.backwork);
   });
 
   it("says it didn't load, with Try again", async () => {
@@ -532,7 +552,7 @@ describe("the phone's Resources", () => {
     expect(named("New folder")).toBeUndefined();
   });
 
-  it("offers Upload in the header, over the place it stands in (3C6)", async () => {
+  it("offers Upload in the bar, over the place it stands in (3C6)", async () => {
     await draw("folder-3");
     await press("Upload");
     expect(router.push).toHaveBeenCalledWith("/resource-upload?folder=House");
@@ -640,7 +660,7 @@ describe("the phone's Resources", () => {
 
     it("lists the files, and a tap hands one to the share sheet", async () => {
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       const text = screenText(tree!);
       expect(text).toContain("1 file");
       expect(
@@ -662,7 +682,7 @@ describe("the phone's Resources", () => {
 
     it("keeps its long press to saving, Details and an admin's Delete", async () => {
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       await longPress("Midterm 2");
       let text = screenText(tree!);
       expect(text).toContain("Save or share");
@@ -671,7 +691,7 @@ describe("the phone's Resources", () => {
       act(() => tree?.unmount());
       state.permissions = ["backwork:upload", "backwork:admin"];
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       await longPress("Midterm 2");
       text = screenText(tree!);
       expect(text).toContain("Delete");
@@ -680,7 +700,7 @@ describe("the phone's Resources", () => {
 
     it("opens a file's sheet from the row's visible \"...\" too (#7900)", async () => {
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       await press("More for Midterm 2");
       const text = screenText(tree!);
       expect(text).toContain("Save or share");
@@ -711,7 +731,7 @@ describe("the phone's Resources", () => {
         () => new Promise<Read>((resolve) => (release = resolve)),
       );
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       await press("Midterm 2");
       await press("Final 1");
       await act(async () =>
@@ -727,7 +747,7 @@ describe("the phone's Resources", () => {
       state.permissions = ["backwork:upload", "backwork:admin"];
       state.hold = "Read only";
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       await longPress("Midterm 2");
       const del = named("Delete");
       expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
@@ -736,7 +756,7 @@ describe("the phone's Resources", () => {
     it("says drafts wait on the web", async () => {
       state.drafts = [{ id: "d1" }];
       await draw();
-      await press("Backwork");
+      await pick("Backwork");
       expect(screenText(tree!)).toContain(
         "1 of your uploads is a draft only you can see. Finish them on the web.",
       );
@@ -831,7 +851,7 @@ describe("the phone's Resources", () => {
 
     it("filters by meeting type from the header's Filter", async () => {
       await draw("folder-1");
-      await press("Filter");
+      await openFilter();
       // The sheet's Meetings picker, offering each type with its count.
       const picker = tree!.root.find(
         (node) => node.props.label === "Meetings" && !!node.props.options,

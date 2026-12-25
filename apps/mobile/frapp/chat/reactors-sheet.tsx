@@ -9,27 +9,26 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, scrollbar, size, space, text } from "@repo/theme/phone";
-import { Chip } from "../ui/chip";
+import { color, scrollbar, size, text } from "@repo/theme/phone";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
+import { ViewWord } from "../ui/view-word";
 import { useOpenMember } from "../directory/member-sheet";
 import type { PersonFace } from "./row-people";
 
 /**
  * Who reacted to a message, on the new phone chat (#6627; legacy's
  * `components/chat/reactors-sheet.tsx`, #6635, whose rules it keeps): a
- * long-press on a reaction chip opens it on that emoji's tab, the only way
- * in (Winston dropped a message-menu row for it, 2026-12-02). Slack's,
- * Discord's and WhatsApp's reaction lists are laid out this way: a row of
- * tabs, All first and then one per emoji with its count, over the people
- * who reacted, "You" first.
+ * long-press on a reaction chip opens it on that emoji's people, the only way
+ * in (Winston dropped a message-menu row for it, 2026-12-02), "You" first.
+ * The word over them says which emoji they are for and opens the rest, All
+ * first, each with its count (`ViewWord`, #9141).
  *
- * **The list is the chips' set.** Its tabs are made from the message's
+ * **The list is the chips' set.** Its views are made from the message's
  * reactions after the viewer's block list, so a blocked member is never
- * named and every tab's count is its chip's (`reactorTabs`). A tab that isn't there
+ * named and every view's count is its chip's (`reactorTabs`). One that isn't there
  * any more shows All.
  *
  * A row names a person and, on All, what they reacted with, and opens
@@ -67,28 +66,18 @@ function ReactorsSheet({
       height="tall"
       edge="flush"
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityLabel={REACTORS_WORDS.title}
-        style={styles.tabsScroll}
-        contentContainerStyle={styles.tabs}
-      >
-        {tabs.map((each) => (
-          <Chip
-            key={each.key}
-            label={REACTORS_WORDS.tab(
-              each.emoji ?? REACTORS_WORDS.all,
-              each.rows.length,
-            )}
-            pressed={each.key === tab?.key}
-            onPress={() => {
-              selectionHaptic();
-              onSelectTab(each.key);
-            }}
-          />
-        ))}
-      </ScrollView>
+      <View style={styles.word}>
+        <ViewWord
+          label={REACTORS_WORDS.title}
+          views={tabs.map((each) => ({
+            value: each.key,
+            label: each.emoji ?? REACTORS_WORDS.all,
+            count: each.rows.length,
+          }))}
+          value={tab?.key}
+          onChange={onSelectTab}
+        />
+      </View>
       <ScrollView indicatorStyle={scrollbar.indicatorOnPhone}>
         {tab ? (
           <Reactors
@@ -245,11 +234,6 @@ export function useReactorsSheet({
 }
 
 const styles = StyleSheet.create({
-  tabsScroll: { flexGrow: 0 },
-  tabs: {
-    gap: space[2],
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[3],
-  },
+  word: { paddingHorizontal: size.screenInset },
   emojis: { ...text("bodyLarge"), color: color.text },
 });

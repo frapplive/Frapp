@@ -65,9 +65,8 @@ export function ResourceUploadScreen({
   if (!data.folderRows) {
     return (
       <Screen
-        header={
-          <Header lead="close" title={UPLOAD_WORDS.title} onLead={onClose} />
-        }
+        bar={{ onCancel: onClose }}
+        header={<Header title={UPLOAD_WORDS.title} />}
       >
         <Skeleton label={RESOURCES_WORDS.loading}>
           <SkeletonRow lead="thing" size="large" />
@@ -165,27 +164,29 @@ function UploadForm({
     queue.add([{ name: picked.image.filename, file: { image: picked.image } }]);
   };
 
+  // Leaving stops nothing that has gone, so there is nothing to cancel then.
+  const begun =
+    queue.sending || queue.summary.filed > 0 || queue.summary.finished;
   return (
     <Screen
+      bar={{
+        onBack: onClose,
+        onCancel: begun ? undefined : onClose,
+        main: {
+          track: "resource-upload-screen: done",
+          label: queue.summary.button,
+          unmet: queue.summary.unmet,
+          pending: queue.sending,
+          onPress: () => {
+            if (queue.summary.finished) onClose();
+            else void send();
+          },
+        },
+      }}
       header={
         <Header
-          lead="close"
           title={
             folder ? UPLOAD_WORDS.uploadHere(where.label) : UPLOAD_WORDS.title
-          }
-          onLead={onClose}
-          action={
-            <Button
-              track="resource-upload-screen: done"
-              variant="main"
-              label={queue.summary.button}
-              unmet={queue.summary.unmet}
-              pending={queue.sending}
-              onPress={() => {
-                if (queue.summary.finished) onClose();
-                else void send();
-              }}
-            />
           }
         />
       }

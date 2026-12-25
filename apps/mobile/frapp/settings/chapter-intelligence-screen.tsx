@@ -99,13 +99,9 @@ export function ChapterIntelligenceScreen({
 
   return (
     <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
-          title={WORDS.title}
-        />
-      }
+      bar={{ backTo: straight ? undefined : SETTINGS_LIST_TITLES.chapter }}
+
+      header={<Header title={WORDS.title} />}
     >
       {body}
     </Screen>

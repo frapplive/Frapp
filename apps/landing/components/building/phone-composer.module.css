@@ -7,7 +7,7 @@
   left: calc(14 * var(--pt));
   z-index: 2;
   display: grid;
-  grid-template: "plus field camera send" auto / auto 1fr auto auto;
+  grid-template: "plus field mic" auto / auto 1fr auto;
   gap: calc(4 * var(--pt)) calc(10 * var(--pt));
   padding: calc(6 * var(--pt));
   border: max(1px, calc(1 * var(--pt))) solid var(--color-field-edge);
@@ -29,8 +29,8 @@
   grid-area: plus;
   width: calc(36 * var(--pt));
 }
-.camera {
-  grid-area: camera;
+.mic {
+  grid-area: mic;
   width: calc(36 * var(--pt));
 }
 .box .field {
@@ -45,8 +45,8 @@
   grid-area: send;
   width: calc(36 * var(--pt));
   border-radius: 50%;
-  background: var(--color-fill-active);
-  color: var(--color-text-off);
+  background: var(--color-main-button);
+  color: var(--color-on-main-button);
 }
 
 .box[data-typing] {
@@ -57,10 +57,6 @@
 .box[data-typing] .field {
   padding: 0 calc(14 * var(--pt));
   color: var(--color-text);
-}
-.box[data-typing] .send {
-  background: var(--color-main-button);
-  color: var(--color-on-main-button);
 }
 .cursor {
   display: inline-block;
