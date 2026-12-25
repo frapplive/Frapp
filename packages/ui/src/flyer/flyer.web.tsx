@@ -43,7 +43,7 @@ export function Flyer({ title, line, tab, held, size, lean }: FlyerProps) {
             {Array.from({ length: tabsOf(size) }, (_, at) => (
               <span
                 key={at}
-                className={uiClass("tab", { at: at ? undefined : "first" })}
+                className={uiClass("tab", { at: at ? "next" : undefined })}
               >
                 <span className={uiClass("word", { size })}>{tab}</span>
               </span>

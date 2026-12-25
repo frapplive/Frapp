@@ -10,7 +10,7 @@ export const flyerLook = look({
     size: ["square"],
     lean: ["left", "right"],
     state: ["held"],
-    at: ["first"],
+    at: ["next"],
   },
   parts: {
     frame: {
@@ -69,10 +69,11 @@ export const flyerLook = look({
         flex: 1,
         alignItems: "center",
         justifyContent: "center",
-        borderLeftWidth: "hair",
-        borderColor: "paper.under",
       },
-      when: { at: { first: { borderColor: "paper.sheet" } } },
+      when: {
+        // The first one's side is the flyer's own.
+        at: { next: { borderLeftWidth: "hair", borderColor: "paper.under" } },
+      },
     },
     word: {
       base: {

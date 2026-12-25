@@ -76,7 +76,11 @@ export function ShownWord({
 }) {
   const accent = useAccent();
   return (
-    <View ref={ref} collapsable={false} style={styles.anchor}>
+    <View
+      ref={ref}
+      collapsable={false}
+      style={[styles.anchor, ink !== undefined && styles.onBand]}
+    >
       <Pressable
         testID="view-word"
         {...pressTag(track)}
@@ -257,6 +261,8 @@ export function ViewSections<T extends string>({
 const styles = StyleSheet.create({
   // As wide as its words, so its list opens under them.
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
+  // On a band it is level with the month.
+  onBand: { alignSelf: "center" },
   word: {
     flexDirection: "row",
     alignItems: "center",

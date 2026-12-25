@@ -534,7 +534,9 @@ function PersonRow({
             tint={avatarTintFor(lead.userId)}
           />
         ) : (
-          <TaskCircle done={lead.done} overdue={lead.overdue} />
+          <View style={styles.circle}>
+            <TaskCircle done={lead.done} overdue={lead.overdue} />
+          </View>
         )
       }
       title={row.title}
@@ -576,13 +578,17 @@ function Tick({ box, overdue }: { box: PaperBox; overdue: boolean }) {
   // chapter's plan holds it), so a row never moves for a write that fails.
   const hold = usePaidWriteHold();
   return (
-    <CircleButton {...box} overdue={overdue} disabled={hold.hold !== null} />
+    <View style={styles.circle}>
+      <CircleButton {...box} overdue={overdue} disabled={hold.hold !== null} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   blocks: { gap: space[5] },
   one: { flex: 1 },
+  // As wide as a face, so the titles under each other start together.
+  circle: { width: size.face, alignItems: "center" },
   inset: { paddingHorizontal: size.screenInset },
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   claim: {

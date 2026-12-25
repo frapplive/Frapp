@@ -39,7 +39,7 @@ export function Flyer({ title, line, tab, held, size, lean }: FlyerProps) {
           </View>
           <View {...ui("tabs", { size, state: held ? "held" : undefined })}>
             {Array.from({ length: tabsOf(size) }, (_, at) => (
-              <View key={at} {...ui("tab", { at: at ? undefined : "first" })}>
+              <View key={at} {...ui("tab", { at: at ? "next" : undefined })}>
                 {/* A tab is one size, so its word is fitted to it. */}
                 <Text
                   {...ui("word", { size })}

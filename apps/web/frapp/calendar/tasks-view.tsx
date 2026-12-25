@@ -643,7 +643,9 @@ function PersonRow({
             tint={avatarTintFor(lead.userId)}
           />
         ) : (
-          <TaskCircle done={lead.done} overdue={lead.overdue} />
+          <span className={CIRCLE_CLASS}>
+            <TaskCircle done={lead.done} overdue={lead.overdue} />
+          </span>
         )
       }
       title={row.title}
@@ -685,14 +687,19 @@ function SuggestedRow({
  * circle): Mark done on an open one, Mark not done on a done one that can
  * still be taken back. Its hover word says which.
  */
+/** As wide as a face, so the titles under each other start together. */
+const CIRCLE_CLASS = "fr:grid fr:w-face fr:place-items-center";
+
 function Tick({ box, overdue }: { box: PaperBox; overdue: boolean }) {
   const hold = usePaidWriteHold();
   return (
-    <CircleButton
-      word={box.done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
-      {...box}
-      overdue={overdue}
-      disabled={hold.hold !== null}
-    />
+    <span className={CIRCLE_CLASS}>
+      <CircleButton
+        word={box.done ? TASK_VIEW_WORDS.untickWord : TASK_VIEW_WORDS.tickWord}
+        {...box}
+        overdue={overdue}
+        disabled={hold.hold !== null}
+      />
+    </span>
   );
 }

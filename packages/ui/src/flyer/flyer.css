@@ -130,11 +130,10 @@
     flex: 1 1 0%;
     align-items: center;
     justify-content: center;
+  }
+  .ui-flyer-tab:where(.ui-flyer-tab--at-next) {
     border-left-width: 1px;
     border-color: var(--fr-color-paper-under);
-  }
-  .ui-flyer-tab:where(.ui-flyer-tab--at-first) {
-    border-color: var(--fr-color-paper-sheet);
   }
   .ui-flyer-word {
     position: relative;

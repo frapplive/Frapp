@@ -163,7 +163,7 @@ function Kind({ kind }: { kind: CalendarKind }) {
       <span
         aria-hidden="true"
         className={cn(
-          "fr:size-dot fr:rounded-full fr:border",
+          "fr:mt-auto fr:size-dot fr:rounded-full fr:border",
           RING_CLASSES[kind.dot],
           kind.on && FILL_CLASSES[kind.dot],
         )}

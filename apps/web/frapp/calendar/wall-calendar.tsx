@@ -132,7 +132,7 @@ export function WallCalendar({
         )
       }
     >
-      <div ref={box} onKeyDown={onKeyDown} className="fr:px-1">
+      <div ref={box} onKeyDown={onKeyDown}>
         {drawn.map(({ days }) => (
           <WallWeek key={days[0]!.day}>
             {days.map((cell) => (
