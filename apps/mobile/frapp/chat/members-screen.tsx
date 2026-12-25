@@ -137,7 +137,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
             : null,
       }}
       refreshable
-      header={<Header title={SIDE_PANE_WORDS.members} />}
+      header={<Header title={SIDE_PANE_WORDS.members} picture="lanyard" />}
     >
       {body}
     </Screen>

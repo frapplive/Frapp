@@ -27,9 +27,9 @@ const PHONE_PRESS_NAME_RULES: PressNameRules = {
     Sheet: ["title", "label"],
     MenuSheet: ["title", "label"],
     Dialog: ["title"],
-    ViewSwitch: ["label"],
+    ViewWord: ["label"],
     Choice: ["label"],
-    Tabs: ["label"],
+    ViewSections: ["label"],
   },
   toast: "toast",
 };

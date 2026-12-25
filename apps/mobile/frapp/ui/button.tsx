@@ -249,8 +249,7 @@ type IconButtonProps = {
   /** Takes the press, so a More button can open its menu where it was pressed. */
   onPress: (event: GestureResponderEvent) => void;
   /**
-   * `glass` floats over content: a header's More and filter, the tab
-   * bar's plus. `filled` stands on its own on a pane or a sheet, in the one
+   * `glass` floats over content: a sheet's X. `filled` stands on its own on a pane or a sheet, in the one
    * control fill (a link's Copy and Share, #8315). `plain` sits inside a row
    * or a bar, with no fill until pressed. The one thing a row does in
    * place (a due reminder's tick, #8301) is `filled`: a control never wears

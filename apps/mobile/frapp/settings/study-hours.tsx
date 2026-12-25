@@ -40,10 +40,10 @@ import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { tellAs } from "../ui/toast";
+import { ViewWord } from "../ui/view-word";
 import { StudyHoursSheet } from "./study-hours-form";
 
 /**
@@ -74,7 +74,7 @@ export function StudyHoursScreen({
     return (
       <Screen
         bar={{ backTo: PAGE.title }}
-        header={<Header title={WORDS.title} />}
+        header={<Header title={WORDS.title} picture="punchClock" />}
       >
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       </Screen>
@@ -112,28 +112,33 @@ function StudyListScreen() {
           : { label: WORDS.add, symbol: "plus", unmet: hold, onPress: add },
       }}
       refreshable
-      header={<Header title={WORDS.title} />}
+      header={
+        <Header
+          title={WORDS.title}
+          picture="punchClock"
+          view={
+            <ViewWord<StudyHoursPageView>
+              label={WORDS.views}
+              value={page.view}
+              onChange={page.setView}
+              views={[
+                {
+                  value: "owe",
+                  label: WORDS.owe,
+                  count: page.week.rows?.total,
+                },
+                {
+                  value: "everyone",
+                  label: WORDS.everyone,
+                  count: page.semester.totals?.rows.length,
+                },
+              ]}
+            />
+          }
+        />
+      }
     >
       <View style={styles.page}>
-        <View style={styles.inset}>
-          <ViewSwitch<StudyHoursPageView>
-            label={WORDS.views}
-            value={page.view}
-            onChange={page.setView}
-            views={[
-              {
-                value: "owe",
-                label: WORDS.owe,
-                count: page.week.rows?.total,
-              },
-              {
-                value: "everyone",
-                label: WORDS.everyone,
-                count: page.semester.totals?.rows.length,
-              },
-            ]}
-          />
-        </View>
         {page.view === "owe" ? (
           <OwedWeek
             week={page.week}

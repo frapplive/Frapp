@@ -465,7 +465,7 @@ function MinutesTasksTab({
   }
   const { sections, options } = minutesTasksView(tasks, filter);
   const filterButton = (
-    <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
+    <FilterButton count={filter === "mine" ? 1 : 0}>
       <Choice<MinutesTasksFilter>
         track="minutes-tabs: whose"
         label={copy.whose}

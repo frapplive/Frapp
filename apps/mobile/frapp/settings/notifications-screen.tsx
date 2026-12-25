@@ -173,7 +173,7 @@ export function NotificationsScreen() {
     <Screen
       bar={{ backTo: SETTINGS_LIST_TITLES.personal }}
 
-      header={<Header title={NOTIFICATION_PAGE_WORDS.back} />}
+      header={<Header title={NOTIFICATION_PAGE_WORDS.back} picture="bell" />}
     >
       <View style={styles.groups}>
         <Group setting="push">

@@ -185,7 +185,7 @@ describe("Glass", () => {
 
 /**
  * The blur under a page's name (#7834, Paul's device test 2026-12-14):
- * messages never read sharp under the clock or through the header's glass.
+ * messages never read sharp under the clock or behind the name.
  */
 describe("EdgeBlur", () => {
   let tree: ReactTestRenderer | undefined;

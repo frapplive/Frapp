@@ -356,7 +356,8 @@ describe("Hours", () => {
   it("Study shows the study list, with no Log hours", async () => {
     await draw(<ProfileScreen />);
     await press(HOURS);
-    await press("Study, 0");
+    await press("Service or study, Service");
+    await press("Study. 0");
     expect(text()).toContain("The study list");
     expect(text()).not.toContain("Log hours");
   });

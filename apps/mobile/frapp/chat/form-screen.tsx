@@ -44,11 +44,12 @@ import { ProgressBar } from "../ui/progress";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, ViewSwitch } from "../ui/segments";
+import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { ViewWord } from "../ui/view-word";
 import { rememberedFormRow } from "./form-rows";
 
 /**
@@ -576,9 +577,9 @@ function FormResponsesScreen({
       header={
         <Header
           title={payload.title}
-          views={
+          view={
             answeredAny ? (
-              <ViewSwitch
+              <ViewWord
                 label={FORM_RESPONSES_VIEWS_LABEL}
                 views={FORM_RESPONSES_VIEWS}
                 value={view}

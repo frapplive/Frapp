@@ -1,3 +1,4 @@
+import type { PictureName } from "@repo/theme/pictures";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { LOADING_WORDS } from "@repo/validation";
@@ -15,25 +16,23 @@ import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
  */
 export function LoadingScreen({
   title,
-  views,
-  headerFloats = false,
+  picture,
+  view,
   children,
 }: {
   title?: string;
-  /** The header's own row of lists or tabs, on its way. */
-  views?: ReactNode;
-  /** The screen it becomes floats its header, so its content starts under it. */
-  headerFloats?: boolean;
+  picture?: PictureName;
+  /** The view its page opens on, on its way. */
+  view?: ReactNode;
   /** The screen's own loading shape, when it has one. */
   children?: ReactNode;
 }) {
   return (
     <Screen
       refreshable
-      headerFloats={headerFloats}
       // With no name yet its place is kept, so the rows start where the
       // screen's own will, and not behind the clock.
-      header={<Header title={title} views={views} />}
+      header={<Header title={title} picture={picture} view={view} />}
     >
       {children ?? <RowsBars title={title} />}
     </Screen>

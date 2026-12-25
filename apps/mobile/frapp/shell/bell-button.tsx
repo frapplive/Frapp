@@ -5,8 +5,7 @@ import { color, radius, size, space } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 
 /**
- * The bell atop Chat (R10Phones): a round glass button that opens
- * Notifications. It wears a dot while anything is unread and says how many
+ * The bell atop Chat (R10Phones): the symbol that opens Notifications. It wears a dot while anything is unread and says how many
  * to a screen reader (R15Shell: no dot once everything is read).
  *
  * The count is read on load and on refetch, as web's is; live counts come
@@ -20,7 +19,6 @@ export function BellButton({ onPress }: { onPress: () => void }) {
     <View>
       <IconButton
         track="bell-button: notifications label"
-        surface="glass"
         symbol="notifications"
         label={notificationsLabel(unread)}
         onPress={onPress}

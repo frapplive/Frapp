@@ -113,12 +113,7 @@ export function AlbumScreen({
     <Screen
       bar={{ backTo: PHOTOS_COPY.title }}
       refreshable
-      header={
-        <Header
-          title={cachedTitle}
-          thing={cachedTitle ? undefined : PHOTOS_COPY.title}
-        />
-      }
+      header={<Header title={cachedTitle} />}
     >
       {body}
     </Screen>

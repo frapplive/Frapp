@@ -91,6 +91,10 @@ export const TASK_VIEW_WORDS = {
   mine: "Mine",
   given: "Given by you",
   chapter: "Whole chapter",
+  /** The same scopes as the phone's list of views names them (#9141). */
+  yourTasks: "Your tasks",
+  givenTasks: "Tasks given by you",
+  everyonesTasks: "Everyone's tasks",
   suggested: AI_SUGGESTION_COPY.listHeading,
   suggestedTasks: AI_SUGGESTION_COPY.waiting,
   minutes: AI_SUGGESTION_COPY.meetingFallback,
@@ -858,6 +862,25 @@ export function taskViewScopeOf(
   return value === "given" || value === "chapter" ? value : "mine";
 }
 
+/**
+ * The scopes as views of their own, for the phone's one list of Calendar's
+ * views. Someone who can't manage tasks sees only what is up for grabs of
+ * the rest of the chapter's, so that is what theirs is called.
+ */
+export function taskViewLists(
+  scopes: readonly { value: TaskViewScope }[],
+): { value: TaskViewScope; label: string }[] {
+  const manages = scopes.some(({ value }) => value === "given");
+  const label = {
+    mine: TASK_VIEW_WORDS.yourTasks,
+    given: TASK_VIEW_WORDS.givenTasks,
+    chapter: manages
+      ? TASK_VIEW_WORDS.everyonesTasks
+      : TASK_VIEW_WORDS.upForGrabs,
+  } satisfies Record<TaskViewScope, string>;
+  return scopes.map(({ value }) => ({ value, label: label[value] }));
+}
+
 /** The scopes the chip row offers this viewer. */
 export function taskViewScopes(
   canManage: boolean,
@@ -878,7 +901,7 @@ export function taskViewScopes(
  * nothing. `GET /v1/tasks` is Schedule's read as well, so it is shared.
  */
 export function useCalendarTaskView(
-  scope: TaskViewScope,
+  asked: TaskViewScope,
   { enabled = true }: { enabled?: boolean } = {},
 ) {
   const nowMs = useNow();
@@ -886,6 +909,11 @@ export function useCalendarTaskView(
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const shownPermissions = useShellLook().access.permissions;
+  // Named from what this device kept until the live ones land, so an
+  // officer's third view doesn't arrive late and push the last one.
+  const scopes = taskViewScopes(can("tasks:manage", shownPermissions));
+  // One left on by someone who has since lost it falls back to their own.
+  const scope = scopes.some(({ value }) => value === asked) ? asked : "mine";
   const canManage = can("tasks:manage", permissions);
   // Suggestions from minutes are a task manager's (#7460); last year's
   // events are also for whoever may edit events (#7811, `ai.md` § Who
@@ -956,9 +984,9 @@ export function useCalendarTaskView(
   return {
     sections,
     canManage,
-    // Named from what this device kept until the live ones land, so an
-    // officer's third view doesn't arrive late and push the last one.
-    scopes: taskViewScopes(can("tasks:manage", shownPermissions)),
+    scopes,
+    /** The one shown: the one asked for, or yours when it isn't offered. */
+    scope,
     // An officer's view also waits for Suggested, which leads it, so the
     // rows under it don't move as it arrives.
     loading:

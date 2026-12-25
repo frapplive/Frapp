@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "@repo/theme/phone";
@@ -6,20 +5,8 @@ import type { ControlSize } from "./control-size";
 import { pressTag } from "./press-name";
 import { touchReach } from "./touch";
 
-/**
- * The boards' segment (`.seg`), in its three jobs, named as web names them.
- * One drawing: a rounded track, the current segment a step lighter (`fillThumb`). Never
- * the chapter's colour: a view is not a selection of a thing (Paul,
- * 2026-12-01, #6445).
- *
- * - `ViewSwitch`: a page's views (Schedule, Month, Tasks). It lives in the page's `Header` and nowhere else: a switcher
- *   sitting over a list stays banned.
- * - `Tabs`: sections inside one page, across the body.
- * - `Choice`: two to four short answers that stay visible in a form or on a
- *   row (Proof: None, Photo, Link; attendance: Here, Late, Excused).
- */
 type SegmentTone = "plain" | "ok" | "warn";
-/** A switch's track is a button's height: `large` (44), or `small` (32) in a row. */
+/** The track is a button's height: `large` (44), or `small` (32) in a row. */
 export type SegmentSize = ControlSize;
 
 export type SegmentOption<T extends string> = {
@@ -27,9 +14,7 @@ export type SegmentOption<T extends string> = {
   label: string;
   /** How many are in it: "Actives 47". */
   count?: number;
-  /** A count that asks for action, drawn in the warning colour: "Tasks 5". */
-  countTone?: "warn";
-  /** A `Choice` only: what holding this answer means. */
+  /** What holding this answer means. */
   tone?: SegmentTone;
   disabled?: boolean;
 };
@@ -52,150 +37,13 @@ const HELD_INK: Record<SegmentTone, string> = {
   warn: color.warn,
 };
 
-function Segments<T extends string>({
-  role,
-  options,
-  value,
-  onChange,
-  label,
-  track,
-  size: step,
-  stretch,
-  clearable = false,
-}: {
-  role: "tablist" | "radiogroup";
-  options: readonly SegmentOption<T>[];
-  value: T | null;
-  onChange: (value: T) => void;
-  label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
-  track?: string;
-  size: SegmentSize;
-  /** Share the width of what holds it, instead of sizing to its words. */
-  stretch: boolean;
-  /** A press on the held answer reaches `onChange` too, which clears it. */
-  clearable?: boolean;
-}) {
-  return (
-    <View
-      accessibilityRole={role}
-      accessibilityLabel={label}
-      style={[
-        styles.track,
-        step === "small" && styles.trackSmall,
-        !stretch && styles.trackHug,
-      ]}
-    >
-      {options.map((option) => {
-        const held = option.value === value;
-        const tone = option.tone ?? "plain";
-        const ink = option.disabled
-          ? color.textOff
-          : held
-            ? HELD_INK[tone]
-            : color.textMuted;
-        return (
-          <Pressable
-            key={option.value}
-            // The group's name and the option's value, both written in code.
-            {...pressTag(`${track ?? label}: ${option.value}`)}
-            accessibilityRole={role === "tablist" ? "tab" : "radio"}
-            accessibilityLabel={
-              option.count === undefined
-                ? option.label
-                : `${option.label}, ${option.count}`
-            }
-            accessibilityState={
-              role === "tablist"
-                ? { selected: held, disabled: option.disabled }
-                : { checked: held, disabled: option.disabled }
-            }
-            disabled={option.disabled}
-            hitSlop={SEGMENT_REACH[step]}
-            onPress={() => {
-              if (held && !clearable) return;
-              selectionHaptic();
-              onChange(option.value);
-            }}
-            style={({ pressed }) => [
-              styles.segment,
-              step === "small" && styles.segmentSmall,
-              stretch && styles.segmentStretch,
-              held && styles.held,
-              held && tone === "ok" && styles.heldOk,
-              held && tone === "warn" && styles.heldWarn,
-              pressed && !held && styles.pressed,
-            ]}
-          >
-            <Text
-              numberOfLines={1}
-              style={[
-                step === "small" ? styles.labelSmall : styles.label,
-                { color: ink },
-              ]}
-            >
-              {option.label}
-            </Text>
-            {option.count === undefined ? null : (
-              <Text
-                style={[
-                  step === "small" ? styles.labelSmall : styles.label,
-                  styles.count,
-                  {
-                    color:
-                      option.countTone === "warn" && !option.disabled
-                        ? color.warn
-                        : ink,
-                  },
-                ]}
-              >
-                {option.count}
-              </Text>
-            )}
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 /**
- * A page's views, for the `Header`'s `views` slot. On the phone the switch
- * runs the width of the screen under the title, each view an equal share,
- * as the boards draw it (R9bPhones; R2Phones). A page with one view draws no
- * switch: pass one option, or none, and nothing is drawn.
+ * Two to four short answers that stay visible in a form or on a row (Proof:
+ * None, Photo, Link; attendance: Here, Late, Excused): the boards' segment
+ * (`.seg`), a rounded track with the answer held a step lighter
+ * (`fillThumb`). Never a page's views, which are the word under its name
+ * (`ViewWord`), and never the chapter's color (Paul, 2026-12-01, #6445).
  */
-export function ViewSwitch<T extends string>({
-  views,
-  value,
-  onChange,
-  label,
-  track,
-}: {
-  views: readonly SegmentOption<T>[];
-  value: T;
-  onChange: (value: T) => void;
-  /** What the views are of, for a screen reader: "Calendar views". */
-  label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
-  track?: string;
-}) {
-  if (views.length < 2) return null;
-  return (
-    <Segments
-      role="tablist"
-      options={views}
-      value={value}
-      onChange={onChange}
-      label={label}
-      track={track}
-      size="large"
-      stretch
-    />
-  );
-}
-
-/** Two to four short answers that stay visible in a form or on a row. */
 export function Choice<T extends string>({
   options,
   value,
@@ -222,62 +70,70 @@ export function Choice<T extends string>({
   clearable?: boolean;
 }) {
   return (
-    <Segments
-      role="radiogroup"
-      options={options}
-      value={value}
-      onChange={onChange}
-      label={label}
-      track={track}
-      size={step}
-      stretch={false}
-      clearable={clearable}
-    />
-  );
-}
-
-/**
- * Sections inside one page: a full-width segment across the body, and the
- * section it shows under it. Only the shown section is mounted.
- *
- * `fills`: the section takes the height that is left and scrolls by itself,
- * so the segment stays put over a long list (a sheet's).
- */
-export function Tabs<T extends string>({
-  tabs,
-  value,
-  onChange,
-  label,
-  track,
-  fills = false,
-}: {
-  tabs: readonly (SegmentOption<T> & { content: ReactNode })[];
-  value: T;
-  onChange: (value: T) => void;
-  /** What the sections are of, for a screen reader: "Maya Kim". */
-  label: string;
-  /** Its recorded name when the label is built at runtime (`press-name.ts`). */
-  track?: string;
-  fills?: boolean;
-}) {
-  const shown = tabs.find((tab) => tab.value === value);
-  return (
-    <View style={[styles.tabs, fills && styles.fills]}>
-      <View style={styles.tabsTrack}>
-        <Segments
-          role="tablist"
-          options={tabs}
-          value={value}
-          onChange={onChange}
-          label={label}
-          track={track}
-          size="large"
-          stretch
-        />
-      </View>
-      {shown ? (
-        <View style={fills && styles.fills}>{shown.content}</View>
-      ) : null}
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={label}
+      style={[styles.track, step === "small" && styles.trackSmall]}
+    >
+      {options.map((option) => {
+        const held = option.value === value;
+        const tone = option.tone ?? "plain";
+        const ink = option.disabled
+          ? color.textOff
+          : held
+            ? HELD_INK[tone]
+            : color.textMuted;
+        return (
+          <Pressable
+            key={option.value}
+            // The group's name and the option's value, both written in code.
+            {...pressTag(`${track ?? label}: ${option.value}`)}
+            accessibilityRole="radio"
+            accessibilityLabel={
+              option.count === undefined
+                ? option.label
+                : `${option.label}, ${option.count}`
+            }
+            accessibilityState={{ checked: held, disabled: option.disabled }}
+            disabled={option.disabled}
+            hitSlop={SEGMENT_REACH[step]}
+            onPress={() => {
+              if (held && !clearable) return;
+              selectionHaptic();
+              onChange(option.value);
+            }}
+            style={({ pressed }) => [
+              styles.segment,
+              step === "small" && styles.segmentSmall,
+              held && styles.held,
+              held && tone === "ok" && styles.heldOk,
+              held && tone === "warn" && styles.heldWarn,
+              pressed && !held && styles.pressed,
+            ]}
+          >
+            <Text
+              numberOfLines={1}
+              style={[
+                step === "small" ? styles.labelSmall : styles.label,
+                { color: ink },
+              ]}
+            >
+              {option.label}
+            </Text>
+            {option.count === undefined ? null : (
+              <Text
+                style={[
+                  step === "small" ? styles.labelSmall : styles.label,
+                  styles.count,
+                  { color: ink },
+                ]}
+              >
+                {option.count}
+              </Text>
+            )}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -290,13 +146,13 @@ const styles = StyleSheet.create({
   track: {
     flexDirection: "row",
     alignItems: "stretch",
+    alignSelf: "flex-start",
     height: size.controlLarge,
     padding: TRACK_PAD,
     borderRadius: radius.button,
     backgroundColor: color.fillControl,
   },
   trackSmall: { height: size.controlSmall },
-  trackHug: { alignSelf: "flex-start" },
   segment: {
     flexDirection: "row",
     alignItems: "center",
@@ -306,7 +162,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.button,
   },
   segmentSmall: { paddingHorizontal: space[3] },
-  segmentStretch: { flex: 1, paddingHorizontal: space[1] },
   held: { backgroundColor: color.fillThumb },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
@@ -314,7 +169,4 @@ const styles = StyleSheet.create({
   label: { ...text("label", "semibold") },
   labelSmall: { ...text("meta", "semibold") },
   count: { fontVariant: ["tabular-nums"] },
-  tabs: { gap: space[4] },
-  fills: { flex: 1 },
-  tabsTrack: { paddingHorizontal: size.screenInset },
 });

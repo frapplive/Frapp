@@ -541,6 +541,8 @@ export const size = {
   barRow: 56,
   barPlaces: 62,
   barControl: 46,
+  /** The picture beside a phone page's name. */
+  pagePicture: 104,
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
@@ -1037,7 +1039,9 @@ export const type = {
   timer: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
   /** The one name a page is showing a whole room: the bid vote's stage on web. */
   displayStage: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
-  /** A phone screen's title, and the title of an event's or a task's page. */
+  /** The name at the top of a phone page, on the ground (#9141). */
+  pageName: { size: 32, lineHeight: 36, weight: "bold", tracking: -0.04 },
+  /** The largest figure or name inside a page. */
   displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
   /** A pane's title on web. */
   display: { size: 28, lineHeight: 36, weight: "light", tracking: -0.02 },

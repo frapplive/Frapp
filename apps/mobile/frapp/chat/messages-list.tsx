@@ -118,7 +118,7 @@ export function MessagesTab() {
         },
       }}
       refreshable
-      header={<Header title={MESSAGES_PAGE_WORDS.title} />}
+      header={<Header title={MESSAGES_PAGE_WORDS.title} picture="mailbox" />}
     >
       <MessagesList
         onOpen={(channelId) => open(channelPath(channelId))}

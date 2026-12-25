@@ -34,6 +34,7 @@ import { Menu, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { ViewWord, ViewWordComing } from "../ui/view-word";
 import {
   EmptyLine,
   ErrorCard,
@@ -84,8 +85,7 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
             </View>
             <View>
               <View style={[styles.inset, styles.filters]}>
-                <SkeletonControl size="chip" />
-                <SkeletonControl size="chip" />
+                <ViewWordComing />
               </View>
               <Group>
                 <SkeletonRow size="compact" />
@@ -171,14 +171,14 @@ function RollCall({ page }: { page: Ready }) {
           ) : (
             <View>
               <View style={[styles.inset, styles.filters]}>
-                <Choice<TakeAttendanceFilter>
+                <ViewWord<TakeAttendanceFilter>
                   label={TAKE_ATTENDANCE_WORDS.filter}
-                  options={filters}
+                  views={filters}
                   value={page.filter}
                   onChange={page.setFilter}
-                  // A tap on the held filter picks it again, which lets
-                  // rows marked under Not marked leave it.
-                  clearable
+                  // Picked again, it lets rows marked under Not marked
+                  // leave it.
+                  onAgain={() => page.setFilter(page.filter)}
                 />
                 {markAll ? (
                   <LinkButton

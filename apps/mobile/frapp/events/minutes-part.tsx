@@ -105,7 +105,7 @@ function PartScreen({ page }: { page: MinutesPartData }) {
             : null,
       }}
 
-      header={<Header thing={ready?.title} />}
+      header={<Header title={ready?.title} />}
     >
       <View style={styles.body}>
         <MinutesPartBody page={page} find={find} />
@@ -149,9 +149,6 @@ function MinutesPartBody({
       return (
         <>
           <View style={[styles.inset, styles.head]}>
-            <Text accessibilityRole="header" style={styles.title}>
-              {page.title}
-            </Text>
             <Text style={styles.subtitle}>{page.subtitle}</Text>
           </View>
           {page.body.kind === "transcript" ? (
@@ -303,7 +300,6 @@ const styles = StyleSheet.create({
   body: { gap: space[5] },
   inset: { paddingHorizontal: size.screenInset },
   head: { gap: space[1] },
-  title: { ...text("display"), color: color.text },
   subtitle: { ...text("label"), color: color.textMuted },
   lines: { gap: space[2] },
   topicLine: { ...text("body", "semibold"), color: color.text },

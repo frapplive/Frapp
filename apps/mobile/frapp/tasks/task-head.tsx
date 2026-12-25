@@ -15,14 +15,13 @@ const FACT_SYMBOLS: Record<TaskPageFact["kind"], SymbolName> = {
 };
 
 /**
- * A task's head, and a posting's (#7840), web's `TaskHeadView`: the
- * eyebrow with the facts' symbols, the name large, the due, a quiet line
- * and the details.
+ * What is under a task's name, and a posting's (#7840), web's
+ * `TaskHeadView`: what it is with the facts' symbols, the due, a quiet line
+ * and the details. The name is the page's (`Header`).
  */
 export function TaskHeadView({
   eyebrow,
   facts,
-  title,
   due,
   dueUrgent,
   meta,
@@ -31,7 +30,6 @@ export function TaskHeadView({
 }: {
   eyebrow: string;
   facts: readonly TaskPageFact[];
-  title: string;
   due: string;
   dueUrgent: boolean;
   meta: string | null;
@@ -51,9 +49,6 @@ export function TaskHeadView({
           />
         ))}
       </View>
-      <Text accessibilityRole="header" style={styles.name}>
-        {title}
-      </Text>
       <Text style={[styles.due, dueUrgent && styles.urgent]}>{due}</Text>
       {meta ? <Text style={styles.meta}>{meta}</Text> : null}
       {description ? (
@@ -69,7 +64,6 @@ const styles = StyleSheet.create({
   head: { gap: space[1] },
   eyebrow: { ...text("label"), color: color.textMuted },
   eyebrowLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  name: { ...text("display"), color: color.text },
   due: { ...text("body", "semibold"), color: color.text },
   urgent: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },

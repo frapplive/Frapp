@@ -319,7 +319,7 @@ function EditorBody({
 
   return (
     <Screen
-      header={<Header thing={meeting.event_name} more={more} />}
+      header={<Header title={meeting.event_name} more={more} />}
       bar={{
         backTo: meeting.event_id
           ? meeting.event_name
@@ -337,9 +337,6 @@ function EditorBody({
               <Chip label={MINUTES_PAGE_EDITOR_COPY.draftShort} />
             ) : null}
           </View>
-          <Text accessibilityRole="header" style={styles.name}>
-            {meeting.event_name}
-          </Text>
           {when ? <Text style={styles.when}>{when}</Text> : null}
           {meeting.event_id ? null : (
             <LinkMeeting meeting={meeting} editor={editor} />
@@ -749,7 +746,6 @@ const styles = StyleSheet.create({
   head: { gap: space[1] },
   typeLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
   typeName: { ...text("label"), color: color.textMuted },
-  name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
   goneTitle: { ...text("title"), color: color.text },

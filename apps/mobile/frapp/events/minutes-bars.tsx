@@ -2,24 +2,20 @@ import { StyleSheet, View } from "react-native";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
 import { size, space } from "@repo/theme/phone";
 import { Group } from "../ui/row";
-import {
-  Skeleton,
-  SkeletonControl,
-  SkeletonHeading,
-  SkeletonRow,
-} from "../ui/states";
+import { Skeleton, SkeletonHeading, SkeletonRow } from "../ui/states";
+import { ViewWordComing } from "../ui/view-word";
 
 /**
- * An event's tabs while its minutes are read, once it is over: posted
- * minutes change which tabs there are and which one opens, so they land with
- * the tabs instead of moving them.
+ * An event's sections while its minutes are read, once it is over: posted
+ * minutes change which there are and which one opens, so they land together
+ * instead of moving.
  */
 export function MinutesBars() {
   return (
     <Skeleton label={MINUTES_PAGE_COPY.loading}>
       <View style={styles.body}>
         <View style={styles.inset}>
-          <SkeletonControl />
+          <ViewWordComing />
         </View>
         <View>
           <SkeletonHeading over="section" />

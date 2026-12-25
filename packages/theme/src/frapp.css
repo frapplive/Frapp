@@ -218,6 +218,7 @@
   --spacing-bar-row: 56px;
   --spacing-bar-places: 62px;
   --spacing-bar-control: 46px;
+  --spacing-page-picture: 104px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
   --spacing-step-dash-height: 4px;
@@ -373,6 +374,10 @@
   --text-display-stage--line-height: 4rem;
   --text-display-stage--font-weight: 300;
   --text-display-stage--letter-spacing: -0.03em;
+  --text-page-name: 2rem;
+  --text-page-name--line-height: 2.25rem;
+  --text-page-name--font-weight: 700;
+  --text-page-name--letter-spacing: -0.04em;
   --text-display-large: 2rem;
   --text-display-large--line-height: 2.5rem;
   --text-display-large--font-weight: 300;

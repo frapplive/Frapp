@@ -28,9 +28,9 @@ import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
+import { ViewWord } from "../ui/view-word";
 import { CouncilNotice } from "./council-notice";
 
 /**
@@ -124,9 +124,9 @@ export function CouncilEventsScreen() {
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}
-          views={
+          view={
             allowed ? (
-              <ViewSwitch
+              <ViewWord
                 label={WORDS.views}
                 views={VIEWS}
                 value={view}
