@@ -347,6 +347,9 @@ function SteppedRows({
   const go = (next: readonly string[], row: string) => {
     // Drawn at once, so the row to focus is there by the next line.
     flushSync(() => setPath(next));
+    // From its top, where the row that leads back is: the menu may have been
+    // scrolled to reach the row that was pressed.
+    list.current?.closest('[role="menu"]')?.scrollTo?.(0, 0);
     list.current?.querySelector<HTMLElement>(row)?.focus();
   };
   const back = () => {
@@ -354,14 +357,19 @@ function SteppedRows({
     go(open.slice(0, -1), `[data-steps="${CSS.escape(from)}"]`);
     return true;
   };
-  // Escape is heard by the menu around these rows.
+  // The keys that lead back are heard by the menu around these rows, which
+  // has the focus itself once the pointer has left them.
   useImperativeHandle(stepBackRef, () => back);
 
   return (
     <div
       ref={list}
-      onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") back();
+      // A double click on a row that opens a list: its second click lands on
+      // whatever the list put there, Delete among them, and picks nothing.
+      onClickCapture={(event) => {
+        if (event.detail < 2) return;
+        event.preventDefault();
+        event.stopPropagation();
       }}
     >
       {from === undefined ? (
@@ -420,13 +428,21 @@ function Rows({
   );
 }
 
-/** Escape leaves a list opened in the menu's place before it closes the menu. */
+/**
+ * The keys that leave a list opened in the menu's place: the left arrow, and
+ * Escape, which closes the menu only from its own rows.
+ */
 function useStepBack() {
   const stepBackRef = useRef<StepBack>(null);
   return {
     stepBackRef,
-    onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
-      if (stepBackRef.current?.()) event.preventDefault();
+    keys: {
+      onEscapeKeyDown: (event: globalThis.KeyboardEvent) => {
+        if (stepBackRef.current?.()) event.preventDefault();
+      },
+      onKeyDown: (event: KeyboardEvent) => {
+        if (event.key === "ArrowLeft") stepBackRef.current?.();
+      },
     },
   };
 }
@@ -468,7 +484,7 @@ export function Menu({
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   const moved = useFocusMoved();
-  const { stepBackRef, onEscapeKeyDown } = useStepBack();
+  const { stepBackRef, keys } = useStepBack();
   return (
     <RadixDropdown.Root open={open} onOpenChange={onOpenChange}>
       <RadixDropdown.Trigger asChild disabled={disabled}>
@@ -483,7 +499,7 @@ export function Menu({
           aria-label={label}
           className={menuClass}
           onCloseAutoFocus={moved.onCloseAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          {...keys}
         >
           <Rows
             entries={entries}
@@ -541,7 +557,7 @@ export function ContextMenu({
   const host = useLayerHost();
   const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   const moved = useFocusMoved();
-  const { stepBackRef, onEscapeKeyDown } = useStepBack();
+  const { stepBackRef, keys } = useStepBack();
   return (
     <RadixContext.Root>
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
@@ -550,7 +566,7 @@ export function ContextMenu({
           aria-label={label}
           className={menuClass}
           onCloseAutoFocus={moved.onCloseAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          {...keys}
         >
           <Rows
             entries={entries}

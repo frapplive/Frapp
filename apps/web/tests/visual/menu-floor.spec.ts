@@ -88,7 +88,9 @@ test.describe("a menu stays in the window", () => {
       await expect(
         page.getByRole("menuitem", { name: /^Back from/ }),
       ).toHaveCount(1);
-      await expect(page.locator('[role^="menuitem"]:focus')).toHaveCount(1);
+      await expect(
+        page.locator('[role^="menuitem"]:focus:not([data-back])'),
+      ).toHaveCount(1);
     };
     await rightClickMessage(page, 0.5);
     await step(/^More$/);
@@ -100,6 +102,53 @@ test.describe("a menu stays in the window", () => {
     await page.getByRole("button", { name: /, your menu/ }).click();
     await step(/^(Online|Idle|Do Not Disturb|Invisible)/);
     await step(/^Do Not Disturb/);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+
+    await page.getByRole("button", { name: /^Channels/ }).click();
+    await page
+      .getByRole("link", { name: /^general/ })
+      .or(page.getByText("general", { exact: true }))
+      .last()
+      .click({ button: "right" });
+    await step(/^Notifications/);
+  });
+
+  test("a list opened from a scrolled menu shows the way back", async ({
+    page,
+  }) => {
+    // A phone on its side: the menu is taller than its room, and More is last.
+    await page.setViewportSize({ width: 667, height: 375 });
+    await openScreen(page, GENERAL);
+    await rightClickMessage(page, 0.5);
+    const menu = page.getByRole("menu");
+    await menu.evaluate((node) => node.scrollTo(0, node.scrollHeight));
+    await page.getByRole("menuitem", { name: /^More$/ }).click();
+    await expect(
+      page.getByRole("menuitem", { name: /^Back from/ }),
+    ).toBeInViewport({ ratio: 1 });
+  });
+
+  test("a double click on More picks nothing from its list", async ({
+    page,
+  }) => {
+    await page.setViewportSize(PHONE);
+    await openScreen(page, GENERAL);
+    await rightClickMessage(page, 0.5);
+    const more = await page
+      .getByRole("menuitem", { name: /^More$/ })
+      .boundingBox();
+    if (!more) throw new Error("More isn't drawn");
+    const at = [more.x + 40, more.y + more.height / 2] as const;
+    await page.mouse.click(...at, { clickCount: 1 });
+    await page.waitForTimeout(150);
+    await page.mouse.click(...at, { clickCount: 2 });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("menuitem", { name: /^Back from/ }),
+    ).toHaveCount(1);
   });
 
   test("the list a row opens stands beside the menu at 1440", async ({

@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
@@ -294,6 +301,7 @@ describe("a row that puts the focus somewhere", () => {
 describe("a list a row opens, in a window too narrow for it beside the menu (#9039)", () => {
   beforeEach(() => {
     vi.stubGlobal("innerWidth", size.windowRail - 1);
+    picked.mockClear();
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -370,6 +378,11 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
     expect(row("Online")).toHaveFocus();
     await user.keyboard("{Enter}");
     expect(row("Idle")).toHaveFocus();
+    // The menu itself has the focus once a pointer has left its rows.
+    act(() => screen.getByRole("menu").focus());
+    await user.keyboard("{ArrowLeft}");
+    expect(row("Online")).toHaveFocus();
+    await user.keyboard("{Enter}");
     await user.keyboard("{Escape}");
     expect(row("Online")).toHaveFocus();
     await user.keyboard("{Escape}");
@@ -385,6 +398,15 @@ describe("a list a row opens, in a window too narrow for it beside the menu (#90
     expect(screen.queryByRole("menu")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Your menu" }));
     expect(names()).toEqual(["Copy", "Online"]);
+  });
+
+  it("picks nothing with the second click of a double click", async () => {
+    const user = userEvent.setup();
+    await open(user);
+    await user.click(row("Online"));
+    fireEvent.click(row("Idle"), { detail: 2 });
+    expect(row("Idle")).toBeInTheDocument();
+    expect(picked).not.toHaveBeenCalled();
   });
 
   it("does the same on right click", async () => {
