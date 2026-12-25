@@ -3,8 +3,8 @@ import { execFile } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { APP } from "../shared/identity";
 import { appImageRuntime, desktopEntry, desktopEntryFileName } from "../shared/linux-entry";
-import type { Variant } from "../shared/variant";
 
 /**
  * Puts the Linux AppImage in the member's app menu and has it answer its
@@ -15,17 +15,17 @@ import type { Variant } from "../shared/variant";
  * Everything here is best effort: a desktop without these folders or tools
  * still runs the app, and only the browser sign-in's way back is lost.
  */
-export function installLinuxEntry(variant: Variant): boolean {
+export function installLinuxEntry(): boolean {
   const runtime = process.platform === "linux" && app.isPackaged ? appImageRuntime(process.env) : null;
   if (runtime === null) return false;
   try {
     const data = runtime.dataHome ?? path.join(os.homedir(), ".local", "share");
     const folder = path.join(data, "applications");
-    const name = desktopEntryFileName(variant.appId);
+    const name = desktopEntryFileName(APP.id);
     const text = desktopEntry({
-      appName: variant.appName,
+      appName: APP.name,
       appImage: runtime.file,
-      scheme: variant.authScheme,
+      scheme: APP.authScheme,
       icon: keptIcon(runtime.mount),
     });
     if (text === null) return true;
@@ -36,7 +36,7 @@ export function installLinuxEntry(variant: Variant): boolean {
     }
     // Neither tool is everywhere, and a desktop without one reads the entry
     // on its own; a failure reaches the callback and is dropped there.
-    execFile("xdg-mime", ["default", name, `x-scheme-handler/${variant.authScheme}`], () => {});
+    execFile("xdg-mime", ["default", name, `x-scheme-handler/${APP.authScheme}`], () => {});
     execFile("update-desktop-database", [folder], () => {});
   } catch {
     // A read-only home folder: the app still runs.

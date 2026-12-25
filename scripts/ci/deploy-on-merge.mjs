@@ -42,7 +42,7 @@ import { requireEnv } from "./lib/env.mjs";
 import { ghCaller } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { isAncestor } from "./lib/release-rings.mjs";
-import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths } from "./plan-staging-deploy.mjs";
+import { API_IMAGE_PATHS, FRONTEND_BUILD_PATHS, gitChangedPaths } from "./lib/shipped-paths.mjs";
 import { BRANCH_PREFIX as RECORD_BRANCH_PREFIX } from "./record-shipped-builds.mjs";
 import { neverShipped } from "./release-notes-freshness.mjs";
 import { resolveDeploySha } from "./resolve-deploy-sha.mjs";

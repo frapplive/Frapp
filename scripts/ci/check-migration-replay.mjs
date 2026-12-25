@@ -2,10 +2,6 @@
 
 // Production migration REPLAY gate.
 //
-// Since #7639 (2026-12-11) a staging deploy that carries a migration runs it
-// too, against staging's applied state (`--label staging`); "production"
-// below reads as "the database the deploy applies to".
-//
 // The question this answers is the one no other check in this repo asks:
 // "will these migrations apply to the database they are actually about to be
 // applied to?"
@@ -151,17 +147,16 @@ const PARKED_DIR = join(process.cwd(), "supabase", ".migrations-replay-parked");
  * it. And it reads ONE database, so it cannot know whether the offending file
  * has been applied elsewhere, which is exactly what decides between "rename it"
  * and "renaming it stalls another environment". `check-migration-order.mjs` has
- * neither limit: it reads head-minus-base against both environments and has a
+ * neither limit: it reads head-minus-base and has a
  * `stranded` clause for the applied-elsewhere case. That is why this gate's
  * message leads with "check whether this is yours" rather than with a remedy.
  *
  * What it does NOT do is close #1373. That incident was invisible here for a
  * structural reason: this gate reconstructs PRODUCTION's applied state, and
- * production had not yet applied the newer migration — staging had, and staging
- * is where the apply refused. Relative to production, `backDated` was empty and
+ * production had not yet applied the newer migration. Staging, deleted since
+ * (#7643), had, and that is where the apply refused. Relative to production, `backDated` was empty and
  * the gate passed correctly. The check that covers that class is
- * `scripts/ci/check-migration-order.mjs`, which reads staging and production
- * both. Keep both; neither subsumes the other.
+ * `scripts/ci/check-migration-order.mjs`. Keep both; neither subsumes the other.
  */
 export function partitionMigrations({ local, applied }) {
   const appliedVersions = new Set(applied.map((m) => m.version));

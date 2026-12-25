@@ -71,7 +71,7 @@
 import { appendFileSync } from "node:fs";
 
 import { defineAlert, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
-import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -210,7 +210,7 @@ export async function readStorageBytes({ projectRef, token, fetchImpl, sleep }) 
 /** Every figure for every project. Never throws: a failed read is a result. */
 export async function readUsage({ env = process.env, fetchImpl, environments = loadEnvironments() } = {}) {
   const projects = [];
-  for (const name of MIGRATED_ENVIRONMENTS) {
+  for (const name of ENVIRONMENTS) {
     const { supabaseProjectRef: projectRef, supabaseProjectName: projectName } = environments[name];
     const token = supabaseAccessTokenFor(name, env);
     projects.push({

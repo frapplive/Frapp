@@ -1,16 +1,15 @@
 # Environment & Configuration
 
-This guide explains how Frapp is configured across local, staging, and production environments.
+This guide explains how Frapp is configured, locally and in production.
 
 ## 1. Environment matrix
 
-We maintain three main environments:
+There are two environments:
 
 - **Local** — developer machine, Supabase CLI + Docker, secrets from Infisical `dev` (`.env.local` as fallback; see §3)
-- **Staging** — Supabase Cloud (staging project), the API on Google Cloud Run, web and landing on Vercel. Nothing deploys to it any more; it is being deleted ([#7643](https://github.com/frapplive/Frapp/issues/7643)).
 - **Production** — Supabase Cloud (prod project), the API on Google Cloud Run (#5228; Render until its cutover), web and landing on Vercel. Deployed only by the **Deploy production** workflow, one green commit of `main` at a time.
 
-How each deploy runs, in order: `frapp-internal/releases/staging-deploy.mdx` § How Deployments Are Gated. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
+How a deploy runs, in order: `frapp-internal/releases/production-deploy.mdx`. Why it is shaped that way: [`spec/environments/README.md` § 6](../../spec/environments/README.md#6-continuous-deployment-cd).
 
 ## 2. Secrets management
 
@@ -49,7 +48,7 @@ When adding new env vars:
 > **Warning:** Never commit real secrets. Never use placeholder secrets in CI/CD workflows.
 
 - Use `.env.local` for **local only** values (never committed).
-- All staging/production secrets live in Infisical. The API on Cloud Run receives them through Infisical's syncs to Google Secret Manager; the web and landing builds (staging and production) and the deploy workflows read Infisical at job time. Nothing is set in Vercel's env settings.
+- All production secrets live in Infisical. The API on Cloud Run receives them through Infisical's sync to Google Secret Manager; the web and landing builds and the deploy workflows read Infisical at job time. Nothing is set in Vercel's env settings.
 - Rotate keys immediately if they are ever exposed.
 - See `docs/internal/environment/SECRETS_MANAGEMENT.md` for the rotation policy.
 
@@ -58,11 +57,9 @@ When adding new env vars:
 We use separate Supabase projects for:
 
 - **Local** — CLI-managed project via `supabase start`
-- **Staging** — Cloud project in test mode
 - **Production** — Cloud project with real data
 
 Rules:
 
-- Schema is **identical** across environments (migrations from `supabase/migrations/`).
+- Schema is **identical** in both (migrations from `supabase/migrations/`).
 - Never manually edit the prod schema via the UI without a migration.
-- Keep staging as close to production as possible (schema + configuration).

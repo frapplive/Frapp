@@ -13,8 +13,8 @@ import { MONITORS } from "../sentry-cron-checkin.mjs";
  * Nightly Backup at 06:30 UTC (FRAPP-API-6, 2026-11-30). It only runs by hand
  * in Cloud Shell, so these run it against a stub `gcloud` and `curl` and pin
  * what a mistake would cost: the job's schedule drifting from the workflow's
- * and the Sentry monitor's, the token reaching a command line, a staging
- * project, a token that can't read the workflow, and a rerun duplicating.
+ * and the Sentry monitor's, the token reaching a command line, a project that
+ * isn't production's, a token that can't read the workflow, and a rerun duplicating.
  */
 
 const repoRoot = join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "..");

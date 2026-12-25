@@ -5,8 +5,8 @@ import { Chip } from "../ui/chip";
 
 /**
  * The foot of the Settings list: the version this browser runs, and Beta for
- * a member on that ring (#7339). A build with no version of its own (staging,
- * a local one) leaves the line out, unless there is the tag to show.
+ * a member on that ring (#7339). A build with no version of its own (a
+ * local one) leaves the line out, unless there is the tag to show.
  */
 export function VersionLine() {
   const version = process.env.NEXT_PUBLIC_FRAPP_VERSION;

@@ -649,7 +649,6 @@ describe('DiscordOAuthService — a member linking their Discord account (#2878)
 
 describe('DiscordOAuthService — a member linking from the phone (#5414)', () => {
   const APP_RETURN = 'frapp://preferences';
-  const PROD_SUPABASE = 'https://unttyvyfezddlyafcydh.supabase.co';
 
   function phoneLinkState(returnPath: string = APP_RETURN) {
     return stateRow({ purpose: 'author_link', return_path: returnPath });
@@ -702,21 +701,6 @@ describe('DiscordOAuthService — a member linking from the phone (#5414)', () =
     expect(repo.createState).not.toHaveBeenCalled();
   });
 
-  it('takes the staging app outside production only', async () => {
-    const dev = await build();
-    await expect(
-      dev.beginAuthorLink(CHAPTER, USER, 'frapp-staging://preferences'),
-    ).resolves.toBeDefined();
-
-    const prod = await build({ SUPABASE_URL: PROD_SUPABASE });
-    await expect(
-      prod.beginAuthorLink(CHAPTER, USER, 'frapp-staging://preferences'),
-    ).rejects.toMatchObject({ status: 400 });
-    await expect(
-      prod.beginAuthorLink(CHAPTER, USER, APP_RETURN),
-    ).resolves.toBeDefined();
-  });
-
   it('never takes Expo Go, even on a local network', async () => {
     // A member can send the authorize link to someone else to approve; on a
     // shared network their own Expo Go server would catch the token.
@@ -758,11 +742,10 @@ describe('DiscordOAuthService — a member linking from the phone (#5414)', () =
     expect(expired.returnUrl).toBe('frapp://preferences?discord=expired');
   });
 
-  it('never follows a stored app address production would not take', async () => {
-    // Stored on a dev server, read back by production: the web page wins.
-    const prod = await build({ SUPABASE_URL: PROD_SUPABASE });
+  it('never follows a stored app address it would not take', async () => {
+    const prod = await build();
     repo.consumeState.mockResolvedValue(
-      phoneLinkState('frapp-staging://preferences'),
+      phoneLinkState('exp://192.168.1.5:8081/--/preferences'),
     );
     const outcome = await prod.handleCallback({
       state: STATE,

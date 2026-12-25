@@ -40,7 +40,7 @@ function startRuntime(
   transport: RecordingPosthogTransport,
   extras: {
     flushAt?: number;
-    environment?: 'production' | 'staging' | 'development';
+    environment?: 'production' | 'development';
   } = {},
 ): PosthogRuntime {
   return startPosthogRuntime({
@@ -251,7 +251,7 @@ describe('PosthogRuntime', () => {
   // event's own properties can't claim another one.
   it('stamps the environment on every event', async () => {
     const transport = new RecordingPosthogTransport(FIXTURES);
-    const runtime = startRuntime(transport, { environment: 'staging' });
+    const runtime = startRuntime(transport, { environment: 'production' });
 
     runtime.captureEvent({
       name: 'search-completed',
@@ -271,7 +271,7 @@ describe('PosthogRuntime', () => {
     ).batch;
     expect(events).toHaveLength(2);
     for (const event of events) {
-      expect(event.properties.environment).toBe('staging');
+      expect(event.properties.environment).toBe('production');
     }
   });
 });

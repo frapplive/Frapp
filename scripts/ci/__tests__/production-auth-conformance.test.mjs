@@ -31,7 +31,7 @@ const SCRIPT = join(REPO_ROOT, "scripts", "ci", "production-auth-conformance.mjs
 const REQUIRED_CHECKS = join(REPO_ROOT, "scripts", "ci", "lib", "required-checks.mjs");
 
 const PRODUCTION_REF = getEnvironment("production").supabaseProjectRef;
-const STAGING_REF = getEnvironment("staging").supabaseProjectRef;
+const OTHER_REF = "abcdefghijklmnopqrst";
 
 // Production's shape since #6136: both Auth emails carry the 6-digit code and no link.
 const FRAPP_AUTH_EMAILS = {
@@ -129,8 +129,7 @@ describe("identity", () => {
     assert.equal(PRODUCTION_AUTH_SMTP_ADMIN_EMAIL, "no-reply@mail.frapp.live");
   });
 
-  it("the committed production ref is a project ref, and not staging's", () => {
-    assert.notEqual(PRODUCTION_REF, STAGING_REF);
+  it("the committed production ref is a project ref", () => {
     assert.match(PRODUCTION_REF, /^[a-z0-9]{15,20}$/);
   });
 
@@ -149,7 +148,7 @@ describe("identity", () => {
 });
 
 describe("default assertions", () => {
-  it("hits the committed production ref even when SUPABASE_PROJECT_REF is staging", async () => {
+  it("hits the committed production ref even when SUPABASE_PROJECT_REF names another project", async () => {
     const seen = [];
     const { fetchImpl } = combinedFetch({
       githubRoutes: [{ method: "GET", path: "/issues?state=all", body: [] }],
@@ -162,7 +161,7 @@ describe("default assertions", () => {
       token: "t",
       repo: "o/r",
       fetchImpl: wrapped,
-      env: { ...ENV, SUPABASE_PROJECT_REF: STAGING_REF },
+      env: { ...ENV, SUPABASE_PROJECT_REF: OTHER_REF },
       writeSummary: () => {},
       logger: quiet,
     });
@@ -171,9 +170,9 @@ describe("default assertions", () => {
     assert.equal(results.every((r) => r.status === PASS), true);
     assert.ok(seen.some((u) => u.includes(PRODUCTION_REF)));
     assert.equal(
-      seen.filter((u) => u.includes("api.supabase.com") && u.includes(STAGING_REF)).length,
+      seen.filter((u) => u.includes("api.supabase.com") && u.includes(OTHER_REF)).length,
       0,
-      "injected staging ref must not retarget the Management API calls",
+      "an injected ref must not retarget the Management API calls",
     );
   });
 

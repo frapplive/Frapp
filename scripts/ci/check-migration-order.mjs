@@ -56,7 +56,7 @@
 //     fixing the drift was blocked by the drift it was fixing.
 //
 // ── Which databases it checks ───────────────────────────────────────────────
-// Every one a deploy migrates (`MIGRATED_ENVIRONMENTS`), which is production.
+// Every one a deploy migrates (`ENVIRONMENTS`), which is production.
 // Until 2026-12-23 it was staging too, the one furthest ahead in #1373; nothing
 // deploys there any more (#7643).
 //
@@ -103,7 +103,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { fetchAppliedMigrations, readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
-import { MIGRATED_ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
+import { ENVIRONMENTS, loadEnvironments, supabaseAccessTokenFor } from "./lib/environments.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { openSnapshot, SNAPSHOT_WORKFLOW } from "./lib/migration-snapshot.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
@@ -583,7 +583,7 @@ export async function runOrderGate({
     return 2;
   }
 
-  const untokened = MIGRATED_ENVIRONMENTS.filter((label) => resolved[label] && !tokenFor(label));
+  const untokened = ENVIRONMENTS.filter((label) => resolved[label] && !tokenFor(label));
   if (!snapshotPath && untokened.length > 0) {
     error(
       "::error::This change adds or removes migrations, so the deployed databases must be " +
@@ -602,7 +602,7 @@ export async function runOrderGate({
     try {
       const opened = openSnapshot(
         snapshotPath,
-        MIGRATED_ENVIRONMENTS.filter((label) => resolved[label]),
+        ENVIRONMENTS.filter((label) => resolved[label]),
         { nowMs, environments: resolved },
       );
       log(`  Applied state: ${opened.description}.`);
@@ -631,7 +631,7 @@ export async function runOrderGate({
   }
 
   const results = [];
-  for (const label of MIGRATED_ENVIRONMENTS) {
+  for (const label of ENVIRONMENTS) {
     const target = resolved[label];
     if (!target) continue;
     const applied = await fetchAppliedMigrations({

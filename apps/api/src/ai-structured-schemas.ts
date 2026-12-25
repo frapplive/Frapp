@@ -33,7 +33,7 @@ import { toProviderSchema } from './infrastructure/ai/anthropic-language-model';
  * or to the models structured tasks run on, is checked against the real
  * provider before it ships:
  *
- *   npm run infisical -- run --env=staging --path=/ -- npm run check:ai-schemas -w apps/api
+ *   npm run infisical -- run --env=dev --path=/ -- npm run check:ai-schemas -w apps/api
  *
  * and `ai-structured-schemas.spec.ts` fails until the checked fingerprints
  * are committed. The spec also fails when a `generateObject` call passes a

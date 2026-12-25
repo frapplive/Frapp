@@ -3,24 +3,36 @@ import { DesktopUpdateService } from '../../application/services/desktop-update/
 import { DesktopDownloadController } from '../../interface/controllers/desktop-download.controller';
 import { DesktopUpdateController } from '../../interface/controllers/desktop-update.controller';
 import { GcsSignedUrlClient } from '../../infrastructure/google/gcs-signed-url.client';
-import { desktopReleasesBucket } from '#domain/constants/desktop-updates';
+import { DESKTOP_RELEASES_BUCKET } from '#domain/constants/desktop-updates';
 import { deploymentEnvironment } from '#domain/utils/deployment-environment';
-import { DESKTOP_RELEASE_STORE } from '#domain/adapters/desktop-release-store.interface';
+import {
+  DESKTOP_RELEASE_STORE,
+  DesktopReleaseStoreError,
+  type IDesktopReleaseStore,
+} from '#domain/adapters/desktop-release-store.interface';
 
-/** The store for the bucket this deployment serves, and no other. */
+const unavailable = () =>
+  Promise.reject(new DesktopReleaseStoreError('not_production'));
+
+/** A laptop, CI and the e2e suite hold no releases, and never ask Google for production's. */
+const NO_RELEASES: IDesktopReleaseStore = {
+  signedReadUrl: unavailable,
+  publishedObjects: unavailable,
+  readText: unavailable,
+};
+
+/** Production's bucket on production, and nothing anywhere else. */
 export function desktopReleaseStore(
   env: { NODE_ENV?: string; SUPABASE_URL?: string } = process.env,
-): GcsSignedUrlClient {
-  return new GcsSignedUrlClient(
-    desktopReleasesBucket(deploymentEnvironment(env)),
-  );
+): IDesktopReleaseStore {
+  return deploymentEnvironment(env) === 'production'
+    ? new GcsSignedUrlClient(DESKTOP_RELEASES_BUCKET)
+    : NO_RELEASES;
 }
 
 /**
  * `GET /v1/desktop/updates/:file`: the desktop app's update address (#4843),
  * and `GET /v1/desktop/downloads`: where a person gets the app (#6423).
- * Each deployment serves its own environment's bucket: production Frapp's,
- * staging Frapp Staging's.
  */
 @Module({
   controllers: [DesktopUpdateController, DesktopDownloadController],

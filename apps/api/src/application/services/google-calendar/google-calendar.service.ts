@@ -14,7 +14,7 @@ import {
 import type { GoogleCalendarConnection } from '#domain/entities/google-calendar-connection.entity';
 import type { AiTextKeyRing } from '#domain/utils/ai-text-cipher';
 import {
-  devAppsAllowed,
+  expoGoAllowed,
   isAppReturnUrl,
   withQueryParams,
 } from '#domain/utils/app-return-url';
@@ -101,7 +101,7 @@ export class GoogleCalendarService {
   private readonly apiBase: string | null;
   private readonly appOrigin: string;
   private readonly keyRing: AiTextKeyRing | null;
-  private readonly allowDevApps: boolean;
+  private readonly allowExpoGo: boolean;
 
   constructor(
     @Inject(GOOGLE_CALENDAR_REPOSITORY)
@@ -118,9 +118,8 @@ export class GoogleCalendarService {
         'GOOGLE_CALENDAR_TOKEN_KEY',
       ),
     });
-    // The staging app and Expo Go exist only off production. Production
-    // accepts the app's own scheme alone.
-    this.allowDevApps = devAppsAllowed(config.get<string>('SUPABASE_URL'));
+    // Production accepts the app's own scheme alone.
+    this.allowExpoGo = expoGoAllowed(config.get<string>('SUPABASE_URL'));
   }
 
   isAvailable(): boolean {
@@ -338,11 +337,11 @@ export class GoogleCalendarService {
 
   /**
    * The phone app's return address, as `isAppReturnUrl` allows it: the app's
-   * own scheme, and the staging app and Expo Go outside production.
+   * own scheme, and Expo Go outside production.
    */
   private appReturnUrl(value: string | null): string {
     const url = value ?? '';
-    if (!isAppReturnUrl(url, { allowDevApps: this.allowDevApps })) {
+    if (!isAppReturnUrl(url, { allowExpoGo: this.allowExpoGo })) {
       throw new InvalidInputError('return_url must be the app’s own address.');
     }
     return url;

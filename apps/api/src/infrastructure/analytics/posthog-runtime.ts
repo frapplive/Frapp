@@ -34,8 +34,8 @@ const SDK_SET_PROPERTIES = [
 export interface PosthogRuntimeOptions {
   config: PosthogConfig;
   /**
-   * Which deployment sends: `production`, `staging` or `development`. Staging
-   * and production share one PostHog project (Paul, 2026-12-02), so every
+   * Which deployment sends: `production`, or `development` for a laptop or
+   * CI. They can share one PostHog project (Paul, 2026-12-02), so every
    * event carries it as `environment`.
    */
   environment?: PosthogEnvironment;
@@ -47,7 +47,7 @@ export interface PosthogRuntimeOptions {
   disableCompression?: boolean;
 }
 
-export type PosthogEnvironment = 'production' | 'staging' | 'development';
+export type PosthogEnvironment = 'production' | 'development';
 
 /**
  * One PostHog Node client for the process, for product events. Init once.

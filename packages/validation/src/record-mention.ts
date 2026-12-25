@@ -31,8 +31,8 @@
  * pasted link of that exact shape is a mention too, as pasting an issue link
  * is in Linear and GitHub, and so is one on the reader's own dashboard origin
  * (#7609): every reader takes `origins`, the caller's own, and reads tokens on
- * production's and those. A staging address on a production build stays a
- * plain link, since production has no such record.
+ * production's and those. Another host's address on a production build stays
+ * a plain link, since production has no such record.
  *
  * Where a token counts: at the start of a run of prose or after whitespace,
  * emphasis (`**…**`) or an autolink's `<`, and ending at whitespace, the end,
@@ -78,8 +78,8 @@ const UUID =
 
 /**
  * The origins a reader accepts: production's, where every token is minted,
- * then the caller's own (#7609): the dashboard a staging build serves copies
- * `https://app.staging.frapp.live/documents?document=…`, and on that build
+ * then the caller's own (#7609): a dashboard on another host copies its own
+ * `…/documents?document=…`, and there
  * the address names a record as surely as production's token does. An origin
  * that doesn't parse is dropped.
  */

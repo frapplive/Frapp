@@ -66,14 +66,6 @@ describe('RecordingRulesService', () => {
     expect(await says('chapter-off')).toBe('nothing');
   });
 
-  it('keeps reading on a staging whose chapter moved to production', async () => {
-    process.env.NODE_ENV = 'staging';
-    process.env.SUPABASE_URL = 'https://hnoyzpidbmizhbqaiity.supabase.co';
-    process.env.MOVED_TO_PRODUCTION = 'true';
-    await service.handleRecordingRulesLoad();
-    expect(repository.findOff).toHaveBeenCalledTimes(1);
-  });
-
   describe('after a chapter saves its choice', () => {
     it('holds it, whatever a load begun before the save answers later', async () => {
       let answer: (off: Set<string>) => void = () => {};

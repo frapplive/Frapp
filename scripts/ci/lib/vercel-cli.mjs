@@ -64,7 +64,7 @@
 //
 // ── Where a build's app config comes from ───────────────────────────────────
 // Every build is handed its app config: `deploy-vercel.mjs` passes a `buildEnv`
-// built from the job's Infisical injection (`staging` or `prod`), and
+// built from the job's Infisical injection, and
 // `buildVercelProject` removes every row but Vercel's system variables from the
 // pulled file, so no project row outside that namespace reaches the build
 // (#2810). The pull still runs
@@ -75,10 +75,8 @@
 // `lib/vercel-build-env.mjs`.
 //
 // A build also starts from an empty `.vercel`. `vercel pull` MERGES into an
-// env file it finds there, keeping keys the new project does not have, so in
-// the single-phase staging path landing used to build with web's pulled rows
-// (run 36053129347: "Kept NEXT_PUBLIC_API_URL, … (defined locally, not found
-// in the preview Environment)").
+// env file it finds there, keeping keys the new project does not have, so
+// landing would otherwise build with web's pulled rows (run 36053129347).
 //
 // Semantics: the pure functions below. Unit tests:
 // `scripts/ci/__tests__/vercel-cli.test.mjs`.
@@ -89,32 +87,16 @@ import path from "node:path";
 import { onlyVercelSystemRows, refuseSensitivePlaceholders } from "./vercel-build-env.mjs";
 
 /**
- * The Vercel deployment target this repo understands.
+ * `vercel pull`: fetch project settings and the production environment's
+ * variables.
  *
- * `production` is the released channel; anything else is a preview build, which
- * is what staging is. Kept as a two-value vocabulary rather than passing
- * Vercel's own strings around, so a typo cannot quietly select the wrong one.
- */
-export const VERCEL_TARGET_PRODUCTION = "production";
-export const VERCEL_TARGET_PREVIEW = "preview";
-
-/**
- * Which Vercel *environment* a target pulls its env vars from.
- *
- * This is the load-bearing line for correctness of the built artifact. The
- * pull sets `VERCEL_ENV`, which the production config fences and the Sentry
+ * It sets `VERCEL_ENV`, which the production config fences and the Sentry
  * environment tag read, and writes the project settings `vercel build` reads.
- * App config no longer comes from it: every build takes that from Infisical,
- * and the pulled file keeps only Vercel's system variables (header above,
- * #2810). See also the header of `deploy-vercel.mjs`.
+ * App config doesn't come from it: every build takes that from Infisical, and
+ * the pulled file keeps only Vercel's system variables (header above, #2810).
  */
-export function vercelEnvironmentFor(target) {
-  return target === VERCEL_TARGET_PRODUCTION ? "production" : "preview";
-}
-
-/** `vercel pull` — fetch project settings and the environment's variables. */
-export function vercelPullArgs({ target }) {
-  return ["pull", "--yes", `--environment=${vercelEnvironmentFor(target)}`];
+export function vercelPullArgs() {
+  return ["pull", "--yes", "--environment=production"];
 }
 
 /**
@@ -123,12 +105,10 @@ export function vercelPullArgs({ target }) {
  * `--prod` is what makes the build a production build, against the project
  * settings and `VERCEL_ENV=production` that `vercel pull --environment=production`
  * just wrote (the app keys come from Infisical, not that file). Omitting it
- * on the production path would build a preview bundle and then ship it to the
- * production hostname — the exact "promoted preview" failure the production
- * deploy path was written to prevent.
+ * would build a preview bundle and then ship it to the production hostname.
  */
-export function vercelBuildArgs({ target }) {
-  return target === VERCEL_TARGET_PRODUCTION ? ["build", "--prod"] : ["build"];
+export function vercelBuildArgs() {
+  return ["build", "--prod"];
 }
 
 /**
@@ -152,9 +132,8 @@ export function vercelBuildArgs({ target }) {
  * serve: a deploy reaches beta, and `move-web-ring.mjs` gives this upload to
  * everyone at Promote (#7341).
  */
-export function vercelDeployArgs({ target, sha, ref = "main" }) {
-  const args = ["deploy", "--prebuilt", "--archive=tgz", "--yes"];
-  if (target === VERCEL_TARGET_PRODUCTION) args.push("--prod", "--skip-domain");
+export function vercelDeployArgs({ sha, ref = "main" }) {
+  const args = ["deploy", "--prebuilt", "--archive=tgz", "--yes", "--prod", "--skip-domain"];
   if (sha) args.push("--meta", `githubCommitSha=${sha}`);
   if (ref) args.push("--meta", `githubCommitRef=${ref}`);
   return args;
@@ -265,7 +244,7 @@ export function normalizeGitSha(raw) {
  * `vercel build` runs on the GitHub runner, not on Vercel's Git-linked
  * builders, so that system variable is otherwise unset. Web and landing
  * `next.config.js` inline Sentry `release` from it (and pass it to
- * `withSentryConfig`); without the injection, staging/production events would
+ * `withSentryConfig`); without the injection, events would
  * have an empty release while source maps, if uploaded, would sit on a
  * git-detected name the envelope does not carry.
  *
@@ -298,9 +277,9 @@ export function vercelDirFor(cwd) {
   return path.join(cwd ?? process.cwd(), ".vercel");
 }
 
-/** The env file `vercel pull` writes and `vercel build` loads, for a target. */
-export function pulledEnvFileFor(cwd, target) {
-  return path.join(vercelDirFor(cwd), `.env.${vercelEnvironmentFor(target)}.local`);
+/** The env file `vercel pull` writes and `vercel build` loads. */
+export function pulledEnvFileFor(cwd) {
+  return path.join(vercelDirFor(cwd), ".env.production.local");
 }
 
 /** Reading and rewriting the pulled env file, injectable for tests. */
@@ -382,9 +361,8 @@ async function runVercelStep({ label, args, env, cwd, cliCommand, runCommand, lo
  * with the log still saying the config came from Infisical. That is the filter
  * that silently matches nothing, and it fails here instead.
  */
-async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld, envFileFs, logger }) {
-  const file = pulledEnvFileFor(cwd, target);
-  const environment = vercelEnvironmentFor(target);
+async function keepOnlySystemRows({ label, cwd, keys, supplied, withheld, envFileFs, logger }) {
+  const file = pulledEnvFileFor(cwd);
   const text = await envFileFs.read(file);
   if (text === null) {
     throw new Error(
@@ -397,18 +375,18 @@ async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld
   // A kept row Vercel could not reveal: nothing the build could use, and the
   // build would load it. Refused before the file is even rewritten, by the same
   // check the environments get.
-  refuseSensitivePlaceholders({ label, source: `The pulled ${environment} env`, env: keptEnv });
+  refuseSensitivePlaceholders({ label, source: `The pulled production env`, env: keptEnv });
   // Names only, so a run's log records which system variables Vercel sent.
   logger.log?.(
-    `[${label}] Kept Vercel's system variables from the pulled ${environment} env: ${kept.join(", ") || "none"}.`,
+    `[${label}] Kept Vercel's system variables from the pulled production env: ${kept.join(", ") || "none"}.`,
   );
   if (removed.length === 0) {
-    logger.log?.(`[${label}] The pulled ${environment} env holds no project rows.`);
+    logger.log?.(`[${label}] The pulled production env holds no project rows.`);
     return;
   }
   await envFileFs.write(file, filtered);
   logger.log?.(
-    `[${label}] Removed ${removed.join(", ")} from the pulled ${environment} env. A build loads only ` +
+    `[${label}] Removed ${removed.join(", ")} from the pulled production env. A build loads only ` +
       `Vercel's system variables from it and takes app config from Infisical; those Vercel rows are unused.`,
   );
   // A key Vercel held but the injection did not supply is one this build now
@@ -419,7 +397,7 @@ async function keepOnlySystemRows({ label, cwd, target, keys, supplied, withheld
   const lost = removed.filter((key) => keys.includes(key) && !(key in supplied) && !withheld.includes(key));
   if (lost.length > 0) {
     logger.warn?.(
-      `::warning::[${label}] Vercel's ${vercelEnvironmentFor(target)} env holds ${lost.join(", ")}, ` +
+      `::warning::[${label}] Vercel's production env holds ${lost.join(", ")}, ` +
         `but the Infisical injection supplied no value, so this build goes without. Add ` +
         `${lost.length === 1 ? "it" : "them"} to Infisical if the app should have ${lost.length === 1 ? "it" : "them"}.`,
     );
@@ -461,7 +439,7 @@ function requireBuildEnv(buildEnv, label) {
  * afterwards, so a later `deployPrebuiltVercelProject` can upload exactly this
  * output, after other projects have built and other steps have run in
  * between. `stashDir` is required: every caller builds in one phase and
- * uploads in another (staging too since #2803), and a build left in place is
+ * uploads in another, and a build left in place is
  * one the next project's build overwrites.
  *
  * `buildEnv` (from `infisicalBuildEnv`) is required: `.vercel` is emptied
@@ -473,7 +451,6 @@ function requireBuildEnv(buildEnv, label) {
  * the wrong environment variables, and a failed build has nothing to upload.
  */
 export async function buildVercelProject({
-  target,
   token,
   orgId,
   projectId,
@@ -501,10 +478,10 @@ export async function buildVercelProject({
   await runVercelStep({
     ...common,
     env: vercelCliEnv({ ...identity, baseEnv }),
-    args: vercelPullArgs({ target }),
+    args: vercelPullArgs(),
   });
 
-  await keepOnlySystemRows({ label, cwd, target, keys: appKeys, supplied: appEnv, withheld, envFileFs, logger });
+  await keepOnlySystemRows({ label, cwd, keys: appKeys, supplied: appEnv, withheld, envFileFs, logger });
 
   // The pulled file is clean by now; this is the environment itself, CLI
   // identity included, the last place a placeholder could come from.
@@ -514,7 +491,7 @@ export async function buildVercelProject({
   await runVercelStep({
     ...common,
     env: buildProcessEnv,
-    args: vercelBuildArgs({ target }),
+    args: vercelBuildArgs(),
   });
 
   const vercelDir = vercelDirFor(cwd);
@@ -543,7 +520,6 @@ export async function buildVercelProject({
  * `.vercel` happens to hold, for the same reason.
  */
 export async function deployPrebuiltVercelProject({
-  target,
   sha,
   ref = "main",
   token,
@@ -586,7 +562,7 @@ export async function deployPrebuiltVercelProject({
     cliCommand,
     runCommand,
     logger,
-    args: vercelDeployArgs({ target, sha, ref }),
+    args: vercelDeployArgs({ sha, ref }),
   });
 
   const host = parseDeploymentHost(result.stdout);

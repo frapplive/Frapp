@@ -44,21 +44,12 @@ describe("web-only person profiles", () => {
     expect(options.before_send).toBe(sanitizeIdentifiedPostHogCapture);
     expect(options.before_send).not.toBe(sanitizeAnonymousPostHogCapture);
   });
-  it("keeps staging's browser identity apart from production's", async () => {
-    const { buildWebPostHogInitOptions } = await load();
-    expect(
-      buildWebPostHogInitOptions({ environment: "staging" }).persistence_name,
-    ).toBe("frapp_staging");
-    expect(
-      buildWebPostHogInitOptions({ environment: "production" }),
-    ).not.toHaveProperty("persistence_name");
-  });
 });
 
 describe("the analytics cookie stays on the app's own host (#8559)", () => {
   // It holds the first address the browser opened, token and all, and
   // `www.frapp.live/help` is answered by another company.
-  it.each(["production", "staging"])("in %s", async (environment) => {
+  it.each(["production", "development"])("in %s", async (environment) => {
     const { buildWebPostHogInitOptions } = await load();
     expect(
       buildWebPostHogInitOptions({ environment }).cross_subdomain_cookie,
@@ -69,20 +60,17 @@ describe("the analytics cookie stays on the app's own host (#8559)", () => {
     const { dropSharedPostHogCookie } = await load();
     const { default: posthog } = await import("posthog-js");
     const set = vi.spyOn(document, "cookie", "set");
-    for (const persistence_name of [undefined, "frapp_staging"]) {
-      set.mockClear();
-      posthog.init(
-        "phc_test",
-        { persistence_name, capture_pageview: false, autocapture: false, advanced_disable_flags: true },
-        persistence_name ?? "default-name",
-      );
-      const written = set.mock.calls.map(([cookie]) => cookie.split("=")[0]);
-      set.mockClear();
-      dropSharedPostHogCookie("phc_test", persistence_name);
-      const [dropped] = set.mock.calls[0]!;
-      expect(written).toContain(dropped.split("=")[0]);
-      expect(dropped).toMatch(/domain=\.frapp\.live; path=\/; max-age=0/);
-    }
+    posthog.init(
+      "phc_test",
+      { capture_pageview: false, autocapture: false, advanced_disable_flags: true },
+      "cookie-name",
+    );
+    const written = set.mock.calls.map(([cookie]) => cookie.split("=")[0]);
+    set.mockClear();
+    dropSharedPostHogCookie("phc_test");
+    const [dropped] = set.mock.calls[0]!;
+    expect(written).toContain(dropped.split("=")[0]);
+    expect(dropped).toMatch(/domain=\.frapp\.live; path=\/; max-age=0/);
   });
 });
 

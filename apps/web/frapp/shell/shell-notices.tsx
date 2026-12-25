@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   useDesktopDownloads,
@@ -14,8 +14,8 @@ import {
   ROLE_PREVIEW_WORDS,
   openAppUrl,
 } from "@repo/validation";
-import { useAppInstall } from "@/lib/app-install";
-import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
+import { appInstallUrl } from "@/lib/app-install";
+import { desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
 import {
   DESKTOP_COMPUTERS,
@@ -87,8 +87,6 @@ const SHELL_NOTICE_WORDS = {
 const BAR_CLASS =
   "fr:flex fr:min-h-control-large fr:shrink-0 fr:items-center fr:gap-3 fr:rounded-group fr:px-control-inset fr:py-1.5";
 
-const noSubscribe = () => () => {};
-
 /**
  * Get the desktop app, in a computer's browser until this browser closes
  * it (#6423), only once this environment has released a version for that
@@ -108,16 +106,6 @@ function GetTheDesktopAppBar() {
 function DesktopBar({ platform }: { platform: DesktopPlatform }) {
   const { data } = useDesktopDownloads();
   const settings = useUserSettings();
-  const appName = useSyncExternalStore(
-    noSubscribe,
-    () => desktopAppName(window.location.hostname),
-    () => "Frapp",
-  );
-  const openLink = useSyncExternalStore(
-    noSubscribe,
-    () => desktopOpenLink(window.location.hostname),
-    () => desktopOpenLink(""),
-  );
   // The rule is today's bar's, shared (`desktopBarOffer`).
   const offer = desktopBarOffer({
     platform,
@@ -139,7 +127,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
         className="fr:size-icon fr:shrink-0 fr:text-text-muted"
       />
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-        {desktopAppLine(platform, hasApp, appName)}
+        {desktopAppLine(platform, hasApp)}
       </p>
       {hasApp ? (
         <>
@@ -152,13 +140,11 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
           ) : null}
           <Button asChild size="small" variant="main">
             <a
-              href={openLink}
+              href={desktopOpenLink()}
               onClick={(event) => {
                 // Read at the press, so the app lands on the channel in view.
-                event.currentTarget.href = desktopOpenLink(
-                  window.location.hostname,
-                  desktopOpenChannel(),
-                );
+                event.currentTarget.href =
+                  desktopOpenLink(desktopOpenChannel());
                 dismissGetTheDesktopApp();
               }}
             >
@@ -294,11 +280,10 @@ function PresidencyClaimBar() {
  * Get the app, in a phone's browser until this browser closes it (#4002),
  * and never in the app's own in-app browser (`?from=app`). Get the app is
  * the main button, since most who see it don't have the app yet; Open the
- * app is for those who do. A link-less environment draws no Get the app.
+ * app is for those who do.
  */
 function GetTheAppBar() {
   const phone = usePhonePlatform();
-  const { app, installUrl } = useAppInstall(phone);
   const dismissed = useGetTheAppDismissed();
   if (phone === null || dismissed) return null;
   return (
@@ -331,13 +316,11 @@ function GetTheAppBar() {
       </p>
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button asChild size="small">
-          <a href={openAppUrl(phone, app)}>{SHELL_NOTICE_WORDS.openApp}</a>
+          <a href={openAppUrl(phone)}>{SHELL_NOTICE_WORDS.openApp}</a>
         </Button>
-        {installUrl ? (
-          <Button asChild size="small" variant="main">
-            <a href={installUrl}>{SHELL_NOTICE_WORDS.getApp}</a>
-          </Button>
-        ) : null}
+        <Button asChild size="small" variant="main">
+          <a href={appInstallUrl(phone)}>{SHELL_NOTICE_WORDS.getApp}</a>
+        </Button>
       </div>
     </section>
   );

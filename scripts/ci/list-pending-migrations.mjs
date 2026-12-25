@@ -18,7 +18,7 @@
 //
 // Env inputs:
 //   SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF: required; from Infisical
-//   TARGET_ENVIRONMENT: required; staging or production, for the log
+//   TARGET_ENVIRONMENT: required; `production`, for the log
 //   MIGRATIONS_REF: required; the full commit SHA to read migrations from, out
 //     of git's object store, because the deploy job runs this from its trusted
 //     window, before it checks the deployed commit out

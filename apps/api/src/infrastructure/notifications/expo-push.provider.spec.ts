@@ -739,31 +739,6 @@ describe('ExpoPushProvider', () => {
         .map((line) => JSON.parse(line) as Record<string, unknown>);
     }
 
-    it('sends nothing on a staging whose chapter moved to production', async () => {
-      const saved = { ...process.env };
-      process.env = {
-        ...saved,
-        NODE_ENV: 'staging',
-        SUPABASE_URL: 'https://hnoyzpidbmizhbqaiity.supabase.co',
-        MOVED_TO_PRODUCTION: 'true',
-      };
-      try {
-        await expect(
-          provider.sendBatch([
-            {
-              targets: [
-                { token: 'ExponentPushToken[moved-test]', deviceId: 'd1' },
-              ] as never,
-              payload: { title: 'Hi', body: 'There' },
-            },
-          ]),
-        ).resolves.toEqual({ invalidTokens: [], accepted: [] });
-        expect(mockSendPushNotificationsAsync).not.toHaveBeenCalled();
-      } finally {
-        process.env = saved;
-      }
-    });
-
     it('returns empty invalidTokens and emits nothing for an empty batch', async () => {
       await expect(provider.sendBatch([])).resolves.toEqual({
         invalidTokens: [],

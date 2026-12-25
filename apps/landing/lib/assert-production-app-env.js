@@ -1,11 +1,10 @@
 /**
  * Vercel production (`VERCEL_ENV=production`) inlines `NEXT_PUBLIC_APP_URL`
- * into every link to the web app and the `/join` redirect. A staging app
- * origin would 500 every request (`assertProductionAppOrigin` at render), so
+ * into every link to the web app and the `/join` redirect. Any other
+ * app origin would 500 every request (`assertProductionAppOrigin` at render), so
  * the build refuses a set value that is not the production origin.
  *
- * Preview (`DEPLOY_TARGET: preview`) and CI `web-production-build` leave
- * `VERCEL_ENV` unset and skip this. Do not import `@repo/validation` from
+ * CI `web-production-build` leaves `VERCEL_ENV` unset and skips this. Do not import `@repo/validation` from
  * `next.config.js` — that package's `"import"` is TypeScript source.
  * The string below is the same value the package exports; the spec pins them.
  */

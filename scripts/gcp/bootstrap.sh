@@ -2,14 +2,12 @@
 #
 # One-time setup of a Google Cloud project for the API on Cloud Run (#5228).
 #
-# Run it in Cloud Shell, signed in as an owner of the frapp.live organization,
-# once per environment, staging first:
+# Run it in Cloud Shell, signed in as an owner of the frapp.live organization:
 #
-#   bash scripts/gcp/bootstrap.sh staging <nonprod-project-id>
-#   bash scripts/gcp/bootstrap.sh production <prod-project-id> --staging-project <nonprod-project-id>
+#   bash scripts/gcp/bootstrap.sh production <prod-project-id>
 #
-# Add --infisical-org-id <uuid> (Infisical > Organization Settings) to either
-# run to set up the identity Infisical's Secret Manager sync acts as.
+# Add --infisical-org-id <uuid> (Infisical > Organization Settings) to set up
+# the identity Infisical's Secret Manager sync acts as.
 #
 # It is safe to run again: every step looks for what it would create first. A
 # first run on a fresh project can stop with "does not exist" while Google
@@ -17,10 +15,8 @@
 # it again finishes the job if it still happens. Nothing here holds a secret,
 # and it creates no service account keys.
 #
-# Each environment runs next to its Supabase database, because the API makes
-# several database calls per request: staging in us-east4 (Ashburn, beside
-# frapp-staging's AWS us-east-1) and production in us-east5 (Columbus, beside
-# frapp-prod's us-east-2).
+# The API runs next to its Supabase database, because it makes several database
+# calls per request: us-east5 (Columbus) is beside frapp-prod's AWS us-east-2.
 #
 # What it sets up in the project:
 #   - the Google services the API and its deploys use;
@@ -33,19 +29,13 @@
 #   - `frapp-deployer`, the identity a GitHub Actions deploy acts as;
 #   - a workload identity pool that lets GitHub sign in as `frapp-deployer`
 #     with no stored key, only from frapplive/Frapp (matched by its numeric
-#     ids, which survive a rename) and only from a job in this environment's
-#     GitHub environment (`staging` or `production`);
+#     ids, which survive a rename) and only from a job in the
+#     `production` GitHub environment;
 #   - with --infisical-org-id, `infisical-<org id prefix>`, the identity
 #     Infisical Cloud's sync acts as (Infisical requires that name suffix);
 #   - an exclusion on the project's _Default log sink that keeps request URLs
 #     carrying a credential (calendar feed tokens, OAuth callback codes) out
 #     of Google's request logs (#5268).
-#
-# --staging-project gives production's deployer read access to staging's
-# registry. It was granted for production deploys to copy the image staging
-# ran; since #5228 each environment builds its own image (_deploy.yml), so no
-# deploy uses it now (#5335, which tracks removing it). It is the only
-# cross-project grant, and it only goes from production to staging.
 #
 # Why each piece exists, and the deploy flow it serves:
 # frapp-internal/services/cloud-run-setup.mdx.
@@ -61,7 +51,7 @@ DRIVE_SA_NAME="frapp-docs"
 DEPLOYER_SA_NAME="frapp-deployer"
 
 usage() {
-  echo "usage: bash scripts/gcp/bootstrap.sh <staging|production> <project-id> [--staging-project <id>] [--infisical-org-id <uuid>]" >&2
+  echo "usage: bash scripts/gcp/bootstrap.sh production <project-id> [--infisical-org-id <uuid>]" >&2
   exit 2
 }
 
@@ -69,12 +59,10 @@ usage() {
 ENVIRONMENT="$1"
 PROJECT_ID="$2"
 shift 2
-STAGING_PROJECT_ID=""
 INFISICAL_ORG_ID=""
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 && -n "$2" ]] || usage
   case "$1" in
-    --staging-project) STAGING_PROJECT_ID="$2" ;;
     --infisical-org-id) INFISICAL_ORG_ID="$2" ;;
     *) usage ;;
   esac
@@ -82,24 +70,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$ENVIRONMENT" in
-  staging)
-    REGION="$GCP_STAGING_REGION"
-    if [[ -n "$STAGING_PROJECT_ID" ]]; then
-      echo "--staging-project is only for production." >&2
-      exit 2
-    fi
-    ;;
-  production)
-    REGION="$GCP_PRODUCTION_REGION"
-    if [[ -z "$STAGING_PROJECT_ID" ]]; then
-      echo "production needs --staging-project <nonprod-project-id>: it grants read on staging's registry (unused since #5228; #5335 removes it)." >&2
-      exit 2
-    fi
-    if [[ "$STAGING_PROJECT_ID" == "$PROJECT_ID" ]]; then
-      echo "Staging and production must be different projects." >&2
-      exit 2
-    fi
-    ;;
+  production) REGION="$GCP_PRODUCTION_REGION" ;;
   *) usage ;;
 esac
 
@@ -141,9 +112,8 @@ if ! gc artifacts repositories describe "$REPOSITORY" --location="$REGION" >/dev
     --repository-format=docker --description="Frapp API images, one per commit"
 fi
 # Keep the 50 newest images; delete older ones after 90 days. A Cloud Run
-# revision needs its image to start new copies, rollback moves traffic to an
-# older revision, and Deploy production copies a commit's image from staging's
-# registry, so the keep rule is generous on purpose. A commit whose image was
+# revision needs its image to start new copies and a rollback moves traffic to
+# an older revision, so the keep rule is generous on purpose. A commit whose image was
 # cleaned up is deployed by building it again.
 CLEANUP_POLICY="$(mktemp)"
 cat >"$CLEANUP_POLICY" <<'JSON'
@@ -197,12 +167,6 @@ step "GitHub keyless sign-in (workload identity pool $GITHUB_POOL_ID)"
 ensure_github_sign_in "$ENVIRONMENT"
 retry gc iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
   --member="$GITHUB_POOL_PRINCIPAL" --role=roles/iam.workloadIdentityUser >/dev/null
-
-if [[ "$ENVIRONMENT" == "production" ]]; then
-  step "Production's deployer may read staging's images ($STAGING_PROJECT_ID)"
-  retry gcloud --project="$STAGING_PROJECT_ID" --quiet artifacts repositories add-iam-policy-binding "$REPOSITORY" \
-    --location="$GCP_STAGING_REGION" --member="serviceAccount:$DEPLOYER_SA" --role=roles/artifactregistry.reader >/dev/null
-fi
 
 INFISICAL_SA=""
 if [[ -n "$INFISICAL_SA_NAME" ]]; then

@@ -28450,15 +28450,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "x-client-app",
-            "required": false,
-            "in": "header",
-            "description": "The calling app, by application id (`live.frapp.mobile` or `live.frapp.mobile.staging`). Mobile sends it on every request.",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -28486,62 +28477,6 @@
         "summary": "Whether the calling mobile build is still supported",
         "tags": [
           "Client policy"
-        ]
-      }
-    },
-    "/v1/integrations/dev-log": {
-      "post": {
-        "operationId": "DevLogController_post_v1",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DevLogPostDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DevLogPostResultDto"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or wrong token."
-          },
-          "404": {
-            "description": "The Dev log is not configured on this deployment."
-          },
-          "409": {
-            "description": "The configured channel is gone or archived."
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Post to the team's Dev log channel (GitHub Actions only)",
-        "tags": [
-          "Integrations"
         ]
       }
     },
@@ -61105,171 +61040,13 @@
           "update_url": {
             "type": "string",
             "nullable": true,
-            "description": "Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.",
+            "description": "Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform; update_required is then false.",
             "example": "https://apps.apple.com/app/id6812025642"
-          },
-          "moved": {
-            "type": "boolean",
-            "description": "True on a staging whose chapter moved to production (#7334). Frapp Staging is then always told to update (update_required, with update_url the store app's link) and shows a notice that the chapter moved instead of its update screen; the staging web and desktop, which send no version header, read this alone and show the same notice. Always false on production."
           }
         },
         "required": [
           "update_required",
-          "update_url",
-          "moved"
-        ]
-      },
-      "DevLogItemDto": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "number",
-            "description": "The issue or pull request number."
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 300
-          },
-          "actor": {
-            "type": "string",
-            "maxLength": 80
-          },
-          "areas": {
-            "maxItems": 10,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "number",
-          "title"
-        ]
-      },
-      "DevLogMergeCountDto": {
-        "type": "object",
-        "properties": {
-          "actor": {
-            "type": "string",
-            "maxLength": 80
-          },
-          "count": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "actor",
-          "count"
-        ]
-      },
-      "DevLogPostDto": {
-        "type": "object",
-        "properties": {
-          "event": {
-            "type": "string",
-            "enum": [
-              "work_started",
-              "pr_merged",
-              "daily_summary",
-              "update_pushed"
-            ]
-          },
-          "number": {
-            "type": "number",
-            "description": "work_started: the issue number. pr_merged: the pull request number."
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 300,
-            "description": "work_started, pr_merged: the issue or pull request title."
-          },
-          "actor": {
-            "type": "string",
-            "maxLength": 80,
-            "description": "work_started, pr_merged: who did it, as a name or a login."
-          },
-          "areas": {
-            "maxItems": 10,
-            "description": "work_started: the issue's area labels, without the prefix.",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "also_in_area": {
-            "maxItems": 5,
-            "description": "work_started: other issues in progress that share one of the areas.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DevLogItemDto"
-            }
-          },
-          "date": {
-            "type": "string",
-            "example": "2026-11-11",
-            "description": "daily_summary: the day it is posted. One post per day."
-          },
-          "merged_total": {
-            "type": "number",
-            "description": "daily_summary: how many pull requests merged in the last day."
-          },
-          "merged_by": {
-            "maxItems": 30,
-            "description": "daily_summary: that total, per person.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DevLogMergeCountDto"
-            }
-          },
-          "in_progress": {
-            "maxItems": 60,
-            "description": "daily_summary: issues in progress now.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DevLogItemDto"
-            }
-          },
-          "run_id": {
-            "type": "string",
-            "description": "work_started: the id of the workflow run that saw the label. update_pushed: the id of the Deploy production run that shipped."
-          },
-          "store_build": {
-            "type": "boolean",
-            "description": "update_pushed: that run also uploaded a store build for testers."
-          },
-          "ota_update": {
-            "type": "boolean",
-            "description": "update_pushed: that run also published an over-the-air update."
-          },
-          "whats_new_date": {
-            "type": "string",
-            "example": "2026-11-24",
-            "description": "update_pushed: the date of the newest What's new entry at the commit that run shipped. The post quotes this deployment's entry of that date; omitted, or a date it doesn't hold, the post has no What's new lines."
-          },
-          "whats_new_lines": {
-            "type": "number",
-            "description": "update_pushed: how many lines that entry had at the shipped commit. A same-day entry grows, so when this deployment's copy has another count, the post names the entry without quoting its lines."
-          }
-        },
-        "required": [
-          "event"
-        ]
-      },
-      "DevLogPostResultDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "posted",
-              "duplicate"
-            ],
-            "description": "duplicate: this event was already posted (the same label event, pull request, day or deploy run), so nothing was written."
-          }
-        },
-        "required": [
-          "status"
+          "update_url"
         ]
       },
       "NewFrappPreviewDto": {

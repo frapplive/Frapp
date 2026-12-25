@@ -2,8 +2,8 @@
 
 // Refuse a deploy, before anything is written, when its config would fail a
 // later step of the same job (#3112). `_deploy.yml` runs it right after the
-// plan, ahead of the production rehearsal and **Run migrations (dry-run)**, in
-// both environments and on production dry runs too.
+// list of pending migrations, ahead of the rehearsal and **Run migrations
+// (dry-run)**, on dry runs too.
 //
 // ── Why here ────────────────────────────────────────────────────────────────
 // The job's first write is **Run migrations (apply)**. Two things the run
@@ -12,7 +12,7 @@
 //     (`apps/api/src/config/env.validation.ts`), which first ran when the new
 //     API instance booted: after the migrations;
 //   * `API_HEALTHCHECK_URL`, read by the served-commit check after the API
-//     deploy. (Staging's plan already requires it; production has no plan.)
+//     deploy.
 // A bad value then failed with the schema already moved. The client checks
 // after the served-commit check (`smoke-deployed-api.mjs`, #3113) read the same
 // URL, which they need in its `/health` form.
@@ -70,16 +70,14 @@
 // API, each platform's minimum is put to the same probe that check sends
 // (`clientProbes`, from the TRUSTED ref, as there) and judged by a copy of the
 // API's own rule (`lib/client-version.mjs`). A
-// minimum that would answer that probe `update_required: true` fails a
-// production run and warns on staging, where a minimum above the current
-// version is how the update gate is tested. The client check stays, as the
-// live confirmation of whatever value the service really holds.
+// minimum that would answer that probe `update_required: true` fails the run.
+// The client check stays, as the live confirmation of whatever value the
+// service really holds.
 //
 // What it checked, and anything it skipped, goes to the step summary too, so a
 // dry run's summary can point at it rather than restate it.
 //
 // Env inputs:
-//   TARGET_ENVIRONMENT — staging or production
 //   CHECK_API_BOOT     — `true` when this run deploys the API, else `false`
 //   VERIFIES_API       — `true` when this run checks the commit the API serves
 //   BACKS_UP           — `true` when a migration is pending, so this run backs up before the apply
@@ -129,14 +127,14 @@ const FLAGS = ["CHECK_API_BOOT", "VERIFIES_API", "BACKS_UP"];
 const BACKUP_DESTINATION = ["BACKUP_S3_ENDPOINT", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY_ID", "BACKUP_S3_SECRET_ACCESS_KEY"];
 
 /** This step's own inputs. Not part of the store, so neither checked nor redacted. */
-export const OWN_INPUTS = Object.freeze([...FLAGS, "TARGET_ENVIRONMENT", "ENV_BASELINE", "TRUSTED_CI", "TRUSTED_SHA"]);
+export const OWN_INPUTS = Object.freeze([...FLAGS, "ENV_BASELINE", "TRUSTED_CI", "TRUSTED_SHA"]);
 
 /** Shorter values are left alone: masking `1` would garble every version number. */
 const MIN_REDACTED_LENGTH = 4;
 
 /**
  * Injected names whose values are not secret and are short, common words or
- * version numbers, which masking would garble every line with: `staging`, or
+ * version numbers, which masking would garble every line with: `production`, or
  * a minimum of `0.9.0` hiding the probe `ios/0.9.0+14`. Their values are
  * documented in ENV_REFERENCE.md, and no line here quotes one.
  */
@@ -282,16 +280,14 @@ export function runBootCheck({ root, config, childEnv, platform = CLOUD_RUN_PLAT
 
 /**
  * Each platform's `MOBILE_MIN_VERSION_*` against the build the client check
- * will probe. Returns `{ problems, warnings, passed }`. An unset minimum is no
- * minimum; a malformed one is the boot check's to refuse, and the API treats
- * it as none. Probes that can't be read fail the check in both environments,
- * as they fail the client check: one that silently doesn't run reads as a pass.
+ * will probe. Returns `{ problems, passed }`. An unset minimum is no minimum; a
+ * malformed one is the boot check's to refuse, and the API treats it as none.
+ * Probes that can't be read fail the check, as they fail the client check: one
+ * that silently doesn't run reads as a pass.
  */
 export function checkMinimumVersions({ env, readTrustedFile }) {
   const problems = [];
-  const warnings = [];
   const passed = [];
-  const production = env.TARGET_ENVIRONMENT === "production";
   let probes;
   try {
     probes = clientProbes(readTrustedFile);
@@ -300,7 +296,7 @@ export function checkMinimumVersions({ env, readTrustedFile }) {
       `Could not read which mobile builds to check the minimum app versions against: ${error.message.trim()} ` +
         `The client check after the deploy reads the same files.`,
     );
-    return { problems, warnings, passed };
+    return { problems, passed };
   }
   for (const probe of probes) {
     const variable = MINIMUM_VERSION_VARIABLES[probe.platform];
@@ -312,19 +308,13 @@ export function checkMinimumVersions({ env, readTrustedFile }) {
       passed.push(`${variable} still serves ${probe.header}, ${probe.source}.`);
       continue;
     }
-    const message =
+    problems.push(
       `${variable} is above ${probe.header}, ${probe.source}, so once this API deploys every ${probe.platform} ` +
-      `install opens on the blocking "Update Frapp" screen. If a newer build has shipped, record it in ` +
-      `${SHIPPED_BUILDS} (apps/mobile/store/README.md); otherwise lower the minimum in Infisical.`;
-    if (production) problems.push(message);
-    else {
-      warnings.push(
-        `${message} A warning on staging only: a staging minimum above the current version is how the update gate ` +
-          `is tested with a preview build (ENV_REFERENCE.md § API-Only Settings).`,
-      );
-    }
+        `install opens on the blocking "Update Frapp" screen. If a newer build has shipped, record it in ` +
+        `${SHIPPED_BUILDS} (apps/mobile/store/README.md); otherwise lower the minimum in Infisical.`,
+    );
   }
-  return { problems, warnings, passed };
+  return { problems, passed };
 }
 
 /**
@@ -358,7 +348,6 @@ export function checkDeployConfig({
 
     const minimums = checkMinimumVersions({ env, readTrustedFile });
     problems.push(...minimums.problems);
-    warnings.push(...minimums.warnings);
     passed.push(...minimums.passed);
   }
 

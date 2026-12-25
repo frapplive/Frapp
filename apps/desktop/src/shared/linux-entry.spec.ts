@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appImageRuntime, desktopEntry, desktopEntryFileName } from "./linux-entry";
-import { VARIANTS } from "./variant";
-
-const staging = VARIANTS.staging;
+import { APP } from "./identity";
 
 describe("appImageRuntime", () => {
   it("is the file the runtime names, and nothing for any other launch", () => {
@@ -22,22 +20,22 @@ describe("appImageRuntime", () => {
 describe("desktopEntry", () => {
   it("names the AppImage, the app and the sign-in link it answers", () => {
     const text = desktopEntry({
-      appName: staging.appName,
-      appImage: "/home/sam/Apps/Frapp-Staging-0.1.3100.AppImage",
-      scheme: staging.authScheme,
-      icon: "/home/sam/.config/frapp-staging/icon.png",
+      appName: APP.name,
+      appImage: "/home/sam/Apps/Frapp-0.1.3100.AppImage",
+      scheme: APP.authScheme,
+      icon: "/home/sam/.config/frapp/icon.png",
     });
     expect(text).toBe(
       [
         "[Desktop Entry]",
         "Type=Application",
-        "Name=Frapp Staging",
-        'Exec="/home/sam/Apps/Frapp-Staging-0.1.3100.AppImage" %U',
-        "Icon=/home/sam/.config/frapp-staging/icon.png",
+        "Name=Frapp",
+        'Exec="/home/sam/Apps/Frapp-0.1.3100.AppImage" %U',
+        "Icon=/home/sam/.config/frapp/icon.png",
         "Terminal=false",
         "Categories=Network;",
-        "MimeType=x-scheme-handler/frapp-desktop-staging;",
-        "StartupWMClass=Frapp Staging",
+        "MimeType=x-scheme-handler/frapp-desktop;",
+        "StartupWMClass=Frapp",
         "",
       ].join("\n"),
     );
@@ -67,12 +65,7 @@ describe("desktopEntry", () => {
     ).toBeNull();
   });
 
-  it("is filed under the app's own id, so the two apps keep separate entries", () => {
-    expect(desktopEntryFileName(VARIANTS.production.appId)).toBe(
-      "live.frapp.desktop.desktop",
-    );
-    expect(desktopEntryFileName(staging.appId)).toBe(
-      "live.frapp.desktop.staging.desktop",
-    );
+  it("is filed under the app's own id", () => {
+    expect(desktopEntryFileName(APP.id)).toBe("live.frapp.desktop.desktop");
   });
 });

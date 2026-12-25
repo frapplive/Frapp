@@ -10,20 +10,17 @@
 // shared alert lib, the path every other watchdog uses (`defineAlert`,
 // #1731).
 //
-// The words carry no environment, SHA or detail, because the runner drops a
+// The words carry no SHA or detail, because the runner drops a
 // job output that contains a value the Infisical injection masked, and
-// `staging` and `production` are among them (see the verifier's header). So
-// the environment and the SHA come from this job's own context, and each
-// alert says what its verdict means and points at the deploy job's step
+// `production` is among them (see the verifier's header). So the SHA comes
+// from this job's own context, and each alert says what its verdict means and points at the deploy job's step
 // summary for the specifics.
 //
-// ── One alert per project and environment ───────────────────────────────────
-// A run checks only what it built: a staging run that deployed the API alone
-// says nothing about web's maps. So each alert tracks one project on one
-// environment, and a run raises or closes only the ones it checked. One alert
-// per environment would need a marker of which projects failed (as
-// production-auth-conformance keeps), or it would close web's alert on a run that
-// only proved the API. Six small identities keep that out.
+// ── One alert per project ───────────────────────────────────────────────────
+// Each alert tracks one project, and a run raises or closes only the ones it
+// checked. One alert for all three would need a marker of which projects failed
+// (as production-auth-conformance keeps), or it would close web's alert on a run
+// that only proved the API. Three small identities keep that out.
 //
 // ── What each verdict does ──────────────────────────────────────────────────
 //   present                                 → close the alert (maps are back)
@@ -54,7 +51,6 @@
 //   GITHUB_TOKEN        — required (issues: write)
 //   GITHUB_REPOSITORY   — required, owner/repo
 //   RUN_URL             — required, html_url of this run
-//   TARGET_ENVIRONMENT  — required: staging or production
 //   DEPLOY_SHA          — required: the commit the run deployed
 //   SOURCEMAPS          — `needs.deploy.outputs.sourcemaps`; empty when the
 //                         run built nothing that uploads maps
@@ -65,32 +61,23 @@
 
 import { defineAlert, raiseAlert, resolveAlert } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { ENVIRONMENTS, getEnvironment } from "./lib/environments.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { SOURCEMAP_PROJECTS, VERDICTS } from "./verify-sentry-sourcemaps.mjs";
 
 const RAISING = new Set(["missing", "no-token", "rejected", "no-project"]);
 
-/** Every identity, keyed `<environment>/<project>`. The title is the lookup key: never rename one. */
+/** Every identity, keyed by project. The title is the lookup key: never rename one. */
 export const ALERTS = Object.freeze(
   Object.fromEntries(
-    ENVIRONMENTS.flatMap((environment) =>
-      Object.keys(SOURCEMAP_PROJECTS).map((project) => [
-        `${environment}/${project}`,
-        defineAlert({
-          title: `Sentry has no source maps for ${project} on ${environment} — its stack traces are minified`,
-          labels: ["area:ci", "P2"],
-        }),
-      ]),
-    ),
+    Object.keys(SOURCEMAP_PROJECTS).map((project) => [
+      project,
+      defineAlert({
+        title: `Sentry has no source maps for ${project} on production — its stack traces are minified`,
+        labels: ["area:ci", "P2"],
+      }),
+    ]),
   ),
 );
-
-export function alertFor(environment, project) {
-  const alert = ALERTS[`${environment}/${project}`];
-  if (!alert) throw new Error(`No source-map alert for ${environment}/${project}`);
-  return alert;
-}
 
 /**
  * `{ <project>: <verdict> }` from the output's words, or `null` for an empty
@@ -131,7 +118,7 @@ const MEANS = {
   "no-project": "Sentry answered 404 for this project.",
 };
 
-function fixFor(verdict, infisicalSlug) {
+function fixFor(verdict) {
   switch (verdict) {
     case "missing":
       return (
@@ -141,7 +128,7 @@ function fixFor(verdict, infisicalSlug) {
       );
     case "no-token":
       return (
-        `Add \`SENTRY_AUTH_TOKEN\` (a Sentry org auth token) to Infisical \`${infisicalSlug}\`. The deploy job's builds read it from there; ` +
+        `Add \`SENTRY_AUTH_TOKEN\` (a Sentry org auth token) to Infisical \`prod\`. The deploy job's builds read it from there; ` +
         "never set it on the platform ([SECRETS_MANAGEMENT.md § 5](https://github.com/pdcarlson/Frapp/blob/main/docs/internal/environment/SECRETS_MANAGEMENT.md#5-configure-secret-syncs))."
       );
     case "rejected":
@@ -153,19 +140,11 @@ function fixFor(verdict, infisicalSlug) {
   }
 }
 
-function infisicalSlugFor(environment) {
-  try {
-    return getEnvironment(environment).infisicalEnvSlug ?? environment;
-  } catch {
-    return environment;
-  }
-}
-
-function describe({ project, environment, sha, verdict, runUrl }) {
+function describe({ project, sha, verdict, runUrl }) {
   return [
-    `**${project} on ${environment}:** \`${verdict}\` for \`${sha}\`: ${MEANS[verdict]}`,
+    `**${project} on production:** \`${verdict}\` for \`${sha}\`: ${MEANS[verdict]}`,
     "",
-    `**Fix:** ${fixFor(verdict, infisicalSlugFor(environment))}`,
+    `**Fix:** ${fixFor(verdict)}`,
     "",
     `Run: ${runUrl} (the deploy job's step summary, *Sentry source maps for \`${sha}\`*, has what Sentry answered).`,
   ].join("\n");
@@ -173,7 +152,7 @@ function describe({ project, environment, sha, verdict, runUrl }) {
 
 export function buildIssueBody(context) {
   return [
-    `## Sentry has no source maps for ${context.project} on ${context.environment}`,
+    `## Sentry has no source maps for ${context.project} on production`,
     "",
     "Opened and closed automatically by `scripts/ci/sentry-sourcemaps-alert.mjs` in the deploy workflow's `deploy-outcome` job, " +
       "from what `scripts/ci/verify-sentry-sourcemaps.mjs` found at the end of the deploy (#2489).",
@@ -196,9 +175,9 @@ export function buildCommentBody(context, { reopened }) {
   ].join("\n");
 }
 
-export function buildRecoveryBody({ project, environment, sha, runUrl }) {
+export function buildRecoveryBody({ project, sha, runUrl }) {
   return [
-    `**Recovered.** Sentry holds ${project}'s source maps for \`${sha}\` on ${environment}. Closing.`,
+    `**Recovered.** Sentry holds ${project}'s source maps for \`${sha}\` on production. Closing.`,
     "",
     `Run: ${runUrl}`,
     "",
@@ -207,7 +186,6 @@ export function buildRecoveryBody({ project, environment, sha, runUrl }) {
 }
 
 export async function reportSourcemaps({
-  environment,
   sha,
   verdicts,
   checked,
@@ -230,14 +208,14 @@ export async function reportSourcemaps({
   for (const [project, verdict] of Object.entries(verdicts)) {
     const action = actionFor(project, verdict);
     if (action === "none") continue;
-    const context = { project, environment, sha, verdict, runUrl };
-    const alert = alertFor(environment, project);
+    const context = { project, sha, verdict, runUrl };
+    const alert = ALERTS[project];
     if (action === "notice") {
       const awaiting = SOURCEMAP_PROJECTS[project].awaitingProject;
       logger.log(
         verdict === "unverifiable"
-          ? `::warning::${project} on ${environment}: source maps unverifiable (the deploy job's step summary says why). Its alert is left as it is.`
-          : `::notice::${project} on ${environment}: ${verdict}. It has no Sentry project until #${awaiting}, so this changes no alert.`,
+          ? `::warning::${project} on production: source maps unverifiable (the deploy job's step summary says why). Its alert is left as it is.`
+          : `::notice::${project} on production: ${verdict}. It has no Sentry project until #${awaiting}, so this changes no alert.`,
       );
       outcomes.push({ project, verdict, action: "none" });
       continue;
@@ -251,9 +229,9 @@ export async function reportSourcemaps({
         buildRecoveryBody: () => buildRecoveryBody(context),
       });
       if (result.action === "failed" || result.action === "unread") {
-        logger.log(`::warning::${project} on ${environment}: maps are present, but its alert could not be closed (${result.action}).`);
+        logger.log(`::warning::${project} on production: maps are present, but its alert could not be closed (${result.action}).`);
       } else if (result.action === "closed") {
-        logger.log(`${project} on ${environment}: maps present; closed #${result.closed.join(", #")}.`);
+        logger.log(`${project} on production: maps present; closed #${result.closed.join(", #")}.`);
       }
       outcomes.push({ project, verdict, action: result.action });
       continue;
@@ -268,8 +246,8 @@ export async function reportSourcemaps({
     });
     logger.log(
       result.action === "failed"
-        ? `::warning::${project} on ${environment}: ${verdict}, and its alert issue could not be written.`
-        : `${project} on ${environment}: ${verdict}; alert #${result.issueNumber} ${result.action}.`,
+        ? `::warning::${project} on production: ${verdict}, and its alert issue could not be written.`
+        : `${project} on production: ${verdict}; alert #${result.issueNumber} ${result.action}.`,
     );
     outcomes.push({ project, verdict, action: result.action });
   }
@@ -280,11 +258,7 @@ async function main() {
   const token = requireEnv("GITHUB_TOKEN");
   const repo = requireEnv("GITHUB_REPOSITORY");
   const runUrl = requireEnv("RUN_URL");
-  const environment = requireEnv("TARGET_ENVIRONMENT");
   const sha = requireEnv("DEPLOY_SHA");
-  if (!ENVIRONMENTS.includes(environment)) {
-    throw new Error(`TARGET_ENVIRONMENT is ${JSON.stringify(environment)}, not one of ${ENVIRONMENTS.join(", ")}`);
-  }
   let verdicts;
   try {
     verdicts = parseVerdicts(process.env.SOURCEMAPS);
@@ -292,7 +266,7 @@ async function main() {
     console.log(`::warning::The deploy job's source-map verdicts could not be read, so no alert changes: ${error.message}`);
     return;
   }
-  await reportSourcemaps({ environment, sha, verdicts, checked: process.env.SOURCEMAPS_CHECKED, token, repo, runUrl });
+  await reportSourcemaps({ sha, verdicts, checked: process.env.SOURCEMAPS_CHECKED, token, repo, runUrl });
 }
 
 if (isInvokedDirectly(import.meta.url)) {

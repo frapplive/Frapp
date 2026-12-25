@@ -221,7 +221,6 @@ describe("bootOnRehearsal's other verdicts", () => {
     };
     await boot(fakeWorld(), { label: "previous", image: `img:${OLD_SHA}`, commit: OLD_SHA, pending: ["a.sql"], smoke });
     assert.deepEqual(asked.env, {
-      TARGET_ENVIRONMENT: "staging",
       API_HEALTHCHECK_URL: `http://127.0.0.1:${BOOT_PORTS.previous}/health`,
       TRUSTED_SHA: NEW_SHA,
     });

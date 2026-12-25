@@ -18,8 +18,8 @@ import { ReportedCron } from './reported-cron.decorator';
  *   show any more, so none waits for its own time to pass. After the first
  *   tick this finds nothing.
  *
- * Runs on every replica and on a staging that moved to production: an update
- * another replica already made changes nothing, and it only deletes words.
+ * Runs on every replica: an update another replica already made changes
+ * nothing.
  */
 @Injectable()
 export class MemberNudgeRetentionService implements OnModuleInit {
@@ -37,7 +37,7 @@ export class MemberNudgeRetentionService implements OnModuleInit {
     });
   }
 
-  @ReportedCron(CronExpression.EVERY_HOUR, { keepWhenMoved: true })
+  @ReportedCron(CronExpression.EVERY_HOUR)
   async handleMemberNudgeRetentionSweep(): Promise<void> {
     await this.sweep(new Date());
   }

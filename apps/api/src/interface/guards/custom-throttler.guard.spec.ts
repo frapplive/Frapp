@@ -28,7 +28,6 @@ import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider
 import { WebhookController } from '../controllers/webhook.controller';
 import { ReportController } from '../controllers/report.controller';
 import { SearchController } from '../controllers/search.controller';
-import { DevLogController } from '../controllers/dev-log.controller';
 import { InviteController } from '../controllers/invite.controller';
 import { MemberController } from '../controllers/member.controller';
 import { InviteDetailsController } from '../controllers/invite-details.controller';
@@ -1391,12 +1390,6 @@ describe('CustomThrottlerGuard', () => {
         240,
       ),
       route('GET /search', SearchController, SR.search, 20),
-      route(
-        'POST /integrations/dev-log',
-        DevLogController,
-        DevLogController.prototype.post,
-        10,
-      ),
     ];
 
     let overrideGuard: TestableGuard;
