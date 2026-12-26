@@ -30,6 +30,7 @@ import {
   reconcileNewestPage,
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
+import { FIRST_CHUNK_MESSAGE_LIMIT } from "./first-chunk";
 import { noteNewestRead } from "./kept-channel";
 import {
   chatMessagesKey,
@@ -377,6 +378,17 @@ export async function readOlderPage(
     // A full page that added nothing: retry on the strict cursor.
   }
   return { outcome: "stale" };
+}
+
+/**
+ * Whether a conversation that doesn't fill the screen is a long one still
+ * reading its older messages in above, so it waits on the message box for
+ * them (#9180): a whole kept tail is loaded, most of it perhaps deleted, and
+ * there may be more. `hasOlder` alone can't say so: it is true for a moment
+ * on a new conversation's first message, and on a short one's kept copy.
+ */
+export function olderFillsIn(hasOlder: boolean, loaded: number): boolean {
+  return hasOlder && loaded >= FIRST_CHUNK_MESSAGE_LIMIT;
 }
 
 /**

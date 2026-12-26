@@ -16,10 +16,7 @@
     padding-block: var(--fr-spacing-3);
     padding-left: var(--fr-spacing-3_5);
     padding-right: var(--fr-spacing-4);
-    border-top-left-radius: var(--fr-radius-bar);
-    border-bottom-left-radius: var(--fr-radius-bar);
-    border-top-right-radius: var(--fr-radius-bar);
-    border-bottom-right-radius: var(--fr-radius-pane);
+    border-radius: var(--fr-radius-group);
     box-shadow: var(--fr-shadow-paper);
   }
   .ui-note-frame:where(.ui-note-frame--size-square) {
@@ -37,7 +34,7 @@
     padding-block: var(--fr-spacing-2);
     padding-left: var(--fr-spacing-2_5);
     padding-right: var(--fr-spacing-3);
-    border-bottom-right-radius: var(--fr-radius-group);
+    border-radius: var(--fr-radius-control);
   }
   .ui-note-frame:where(.ui-note-frame--paper-sheet) {
     background-image: var(--fr-background-image-paper-sheet);
@@ -48,11 +45,17 @@
   .ui-note-frame:where(.ui-note-frame--paper-peach) {
     background-image: var(--fr-background-image-paper-peach);
   }
-  .ui-note-frame:where(.ui-note-frame--lean-left) {
-    transform: rotate(-1.2deg);
+  .ui-note-frame:where(.ui-note-frame--foot-open) {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
   }
-  .ui-note-frame:where(.ui-note-frame--lean-right) {
-    transform: rotate(1deg);
+  .ui-note-frame:where(.ui-note-frame--foot-held) {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-block: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
   }
   .ui-note-lead {
     position: relative;
@@ -64,7 +67,7 @@
   .ui-note-lead {
     align-items: center;
     justify-content: center;
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
   }
   .ui-note-lead:where(.ui-note-lead--size-small) {
     width: var(--fr-spacing-5);
@@ -84,6 +87,12 @@
   }
   .ui-note-words:where(.ui-note-words--size-small) {
     flex: 1 1 0%;
+  }
+  .ui-note-words:where(.ui-note-words--foot-open) {
+    flex-grow: 1;
+  }
+  .ui-note-words:where(.ui-note-words--foot-held) {
+    flex-grow: 1;
   }
   .ui-note-words:where(.ui-note-words--state-done) {
     opacity: var(--fr-opacity-over);
@@ -131,56 +140,39 @@
     margin-top: var(--fr-spacing-0);
   }
   .ui-note-line:where(.ui-note-line--line-late) {
-    color: var(--fr-color-paper-stamp-rust);
+    color: var(--fr-color-paper-ink-rust);
     font-weight: var(--fr-font-weight-bold);
   }
-  .ui-note-fold {
+  .ui-note-take {
     position: relative;
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
     min-width: 0;
   }
-  .ui-note-fold {
-    position: absolute;
-    right: var(--fr-spacing-0);
-    bottom: var(--fr-spacing-0);
-    width: var(--fr-spacing-5);
-    height: var(--fr-spacing-5);
+  .ui-note-take {
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    height: var(--fr-spacing-10);
+    border-radius: var(--fr-radius-control);
+    background-color: var(--fr-color-paper-ink);
   }
-  .ui-note-fold:where(.ui-note-fold--size-small) {
-    width: var(--fr-spacing-3);
-    height: var(--fr-spacing-3);
+  .ui-note-take:where(.ui-note-take--foot-held) {
+    opacity: var(--fr-opacity-disabled);
   }
-  .ui-note-fold-face {
-    fill: var(--fr-color-paper-sheet-fold);
-  }
-  .ui-note-fold-face:where(.ui-note-fold-face--paper-sheet) {
-    fill: var(--fr-color-paper-sheet-fold);
-  }
-  .ui-note-fold-face:where(.ui-note-fold-face--paper-yellow) {
-    fill: var(--fr-color-paper-yellow-fold);
-  }
-  .ui-note-fold-face:where(.ui-note-fold-face--paper-peach) {
-    fill: var(--fr-color-paper-peach-fold);
-  }
-  .ui-note-clip {
+  .ui-note-take-word {
     position: relative;
-    display: flex;
-    flex-direction: column;
+    margin: 0;
     flex-shrink: 0;
     min-width: 0;
   }
-  .ui-note-clip {
-    position: absolute;
-    top: var(--fr-spacing-0);
-    right: var(--fr-spacing-5);
-    margin-top: calc(-1 * var(--fr-spacing-2));
-    width: var(--fr-spacing-4);
-    height: var(--fr-spacing-8);
-    transform: rotate(6deg);
-  }
-  .ui-note-clip-wire {
-    stroke: var(--fr-color-paper-wire);
+  .ui-note-take-word {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink-light);
   }
 }

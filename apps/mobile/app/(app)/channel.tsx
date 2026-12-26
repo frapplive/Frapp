@@ -7,7 +7,7 @@ import {
 } from "@repo/validation";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { GoneScreen } from "@/frapp/shell/gone-screen";
-import { LANDING_PARAM, RESUME_PARAM } from "@/frapp/shell/places";
+import { RESUME_PARAM, STILL_PARAM } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -27,25 +27,25 @@ export default function NewFrappChannel() {
   const params = useLocalSearchParams<{
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
     [CHAT_LINK_MESSAGE_PARAM]?: string | string[];
-    [LANDING_PARAM]?: string | string[];
     [RESUME_PARAM]?: string | string[];
+    [STILL_PARAM]?: string | string[];
   }>();
-  // `landing` opens the launch jump with no slide (`frapp/shell/stack.ts`).
-  // Dropped once it is up, so going back slides as from any other channel
-  // (#7153). Not as it mounts: an iPhone reads how a screen comes only as it
-  // brings it on, and by then this would have told it to slide.
-  const landing = params[LANDING_PARAM] !== undefined;
+  // `still` opens it with no slide (`frapp/shell/stack.ts`). Dropped once it
+  // is up, so going back is as from any other channel. Not as it mounts: an
+  // iPhone reads how a screen comes only as it brings it on, and by then this
+  // would have told it to slide.
+  const still = params[STILL_PARAM] !== undefined;
   useEffect(() => {
-    if (!landing) return;
+    if (!still) return;
     return navigation.addListener("transitionEnd", () =>
-      navigation.setParams({ [LANDING_PARAM]: undefined }),
+      navigation.setParams({ [STILL_PARAM]: undefined }),
     );
-  }, [landing, navigation]);
+  }, [still, navigation]);
   // `resume` brings the conversation back where the member left it: the
   // swipe left on the Chat list (#7155, `frapp/chat/swipe-to-last.tsx`;
   // the place is `useThreadPlace` in `lib/chat/swipe-to-last.ts`). Kept
   // from the first render, since the timeline that reads it may mount only
-  // once the messages are in, and then dropped like `landing`.
+  // once the messages are in, and then dropped like `still`.
   const [resume] = useState(() => params[RESUME_PARAM] !== undefined);
   const resumeOnRoute = params[RESUME_PARAM] !== undefined;
   useEffect(() => {

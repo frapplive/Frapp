@@ -25,8 +25,7 @@ import {
 } from "@repo/hooks/use-tasks-view";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { size, space } from "@repo/theme/tokens";
-import { Flyer } from "@repo/ui/web/flyer";
-import { layOf, type NoteLay } from "@repo/ui/web/note";
+import { Note, noteSize, type NoteSize } from "@repo/ui/web/note";
 import { Pad, PadHeading, PadLine, PadMore } from "@repo/ui/web/pad";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { TasksBars } from "./calendar-bars";
@@ -73,8 +72,8 @@ const BESIDE_WIDTH = size.listPane * 2 + space[8];
 
 /**
  * What the Tasks page lists (#7004, #9143): for an officer, Waiting on you as
- * clipped notes, then one's own on a pad with a box to tick, or other people's
- * as rows, and beside them what anyone may take, as flyers. What each scope
+ * notes, then one's own on a pad with a box to tick, or other people's
+ * as rows, and beside them what anyone may take, as offers. What each scope
  * lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`) and what a
  * section is drawn as is `taskBlocks`, both the phone's too. Everything opens
  * its own page and keeps at most one other press: the tick on one's own task,
@@ -86,7 +85,7 @@ const BESIDE_WIDTH = size.listPane * 2 + space[8];
  * before it leaves (`useTaskTicks`, Paul 2026-12-15); a done one's box takes
  * it back.
  *
- * `posting` (`?posting=<id>`, #7713) is one up for grabs to hold: its flyer
+ * `posting` (`?posting=<id>`, #7713) is one up for grabs to hold: its note
  * has a ring round it and is named current, its section opens whole, and the
  * page scrolls to it once. `openPosting` is the one open beside the list now
  * (#7840), ringed too.
@@ -192,7 +191,7 @@ function Block({
   ...shared
 }: Shared & {
   block: TaskBlock;
-  /** In a column of its own: a flyer has the whole width. */
+  /** In a column of its own: a note has the whole width. */
   stacked: boolean;
 }) {
   if (block.look === "pad") {
@@ -206,8 +205,8 @@ function Block({
   }
   const on = block.sections[0]!;
   if (block.look === "notes") return <Waiting {...shared} {...on} />;
-  if (block.look === "flyers")
-    return <Flyers {...shared} {...on} stacked={stacked} />;
+  if (block.look === "offers")
+    return <Offers {...shared} {...on} stacked={stacked} />;
   return <Rows {...shared} {...on} />;
 }
 
@@ -255,7 +254,7 @@ function Waiting({ section, scope }: InBlock) {
   return (
     <Section section={section} more={more}>
       <PaperGrid>
-        {rows.flatMap((row, at) =>
+        {rows.flatMap((row) =>
           row.kind === "task" ? (
             <WaitingNote
               key={row.key}
@@ -265,7 +264,7 @@ function Waiting({ section, scope }: InBlock) {
                 line: row.meta,
                 from: row.face,
               }}
-              lay={layOf(at, rows.length)}
+              size={noteSize(rows.length)}
             />
           ) : (
             []
@@ -366,8 +365,8 @@ function TaskLine({
   );
 }
 
-/** What anyone may take, as flyers: side by side, or one over another. */
-function Flyers({
+/** What anyone may take, as offers: side by side, or one over another. */
+function Offers({
   section,
   scope,
   claims,
@@ -380,28 +379,26 @@ function Flyers({
   const scrolled = useRef(false);
   useEffect(() => {
     if (!holds || scrolled.current) return;
-    const flyer = box.current?.querySelector('[aria-current="true"]');
+    const offer = box.current?.querySelector('[aria-current="true"]');
     // Not drawn yet: try again on the next render that holds it.
-    if (!flyer) return;
+    if (!offer) return;
     scrolled.current = true;
-    scrollWithin(flyer, { block: "center" });
+    scrollWithin(offer, { block: "center" });
   });
-  const single = stacked || rows.length === 1;
   return (
     <div ref={box}>
       <Section section={section} more={more}>
         <PaperGrid stacked={stacked}>
-          {rows.flatMap((row, at) =>
+          {rows.flatMap((row) =>
             row.kind === "open" ? (
-              <PostingFlyer
+              <Offer
                 key={row.key}
                 row={row}
                 claims={claims}
                 current={
                   isHeldPosting(row, posting) || isHeldPosting(row, openPosting)
                 }
-                square={!single}
-                lean={layOf(at, rows.length).lean}
+                size={noteSize(stacked ? 1 : rows.length)}
               />
             ) : (
               []
@@ -418,21 +415,19 @@ type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
 /**
  * One up for grabs. It opens beside the list (#7840), where a manager hands
  * it to someone, changes who may claim it, edits it or takes it down; its
- * tabs claim it, for whoever may.
+ * button claims it, for whoever may.
  */
-function PostingFlyer({
+function Offer({
   row,
   claims,
   current,
-  square,
-  lean,
+  size,
 }: {
   row: OpenTaskRow;
   claims: Shared["claims"];
   /** Open beside the list, or the one a link named (#7713). */
   current: boolean;
-  square: boolean;
-  lean?: NoteLay["lean"];
+  size: NoteSize;
 }) {
   const { hold } = usePaidWriteHold();
   const pending = claims.claimingId === row.openTaskId;
@@ -448,37 +443,33 @@ function PostingFlyer({
             title={row.title}
             unmet={hold}
             pending={pending}
-            square={square}
             onClaim={() => claims.claim(row.openTaskId)}
           />
         ) : null
       }
     >
-      <Flyer
+      <Note
         title={<EmojiText text={row.title} />}
         line={row.meta}
-        tab={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
+        take={row.canClaim ? TASK_VIEW_WORDS.claim : undefined}
         held={hold !== null || pending}
-        size={square ? "square" : undefined}
-        lean={current ? undefined : lean}
+        size={size}
       />
     </PressedPaper>
   );
 }
 
-/** Claim, over a flyer's tabs. */
+/** Claim, over an offer's button. */
 function ClaimPress({
   title,
   unmet,
   pending,
-  square,
   onClaim,
 }: {
   title: string;
   /** Why it can't be claimed now: greyed, and a press says it. */
   unmet: string | null;
   pending: boolean;
-  square: boolean;
   onClaim: () => void;
 }) {
   const reasonId = useId();
@@ -505,8 +496,7 @@ function ClaimPress({
           }}
           className={cn(
             OVER_PAPER_CLASS,
-            "fr:inset-x-0 fr:bottom-0 fr:aria-disabled:cursor-default",
-            square ? "fr:h-14" : "fr:h-16",
+            "fr:inset-x-3.5 fr:bottom-3.5 fr:h-10 fr:rounded-control fr:aria-disabled:cursor-default",
             FOCUS_CLASS,
           )}
         />

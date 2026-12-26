@@ -24,7 +24,7 @@ import {
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { moreLabel } from "@repo/validation";
 import { Picture } from "@repo/ui/web/drawing";
-import { layOf, type NoteLay } from "@repo/ui/web/note";
+import { noteSize, type NoteSize } from "@repo/ui/web/note";
 import { Ticket } from "@repo/ui/web/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { useEventMenu } from "../events/event-menu";
@@ -99,11 +99,11 @@ function EventTicket({
 function TaskNote({
   row,
   box,
-  lay,
+  size,
 }: {
   row: TaskRow;
   box: PaperBox | null;
-  lay: NoteLay;
+  size: NoteSize;
 }) {
   const id = calendarTaskOpenId(row.task);
   const hrefOf = useTaskPanelHref();
@@ -125,7 +125,7 @@ function TaskNote({
       late={row.late}
       icon={S.task}
       box={box}
-      lay={lay}
+      size={size}
       menu={menu}
       menuLabel={menuLabel}
       href={id && hrefOf(id)}
@@ -158,11 +158,11 @@ export function WaitingOnYou({
         }
       />
       <PaperGrid>
-        {first.map((row, at) => (
+        {first.map((row) => (
           <WaitingNote
             key={row.taskId}
             waiting={row}
-            lay={layOf(at, first.length)}
+            size={noteSize(first.length)}
           />
         ))}
       </PaperGrid>
@@ -196,7 +196,7 @@ function Day({
           line={overdue.line}
           late
           icon={S.task}
-          lay={layOf(0, 1)}
+          size={noteSize(1)}
           onOpen={() => go.open(calendarTasksPath(overdue.whose))}
         />
       ) : null}
@@ -205,12 +205,12 @@ function Day({
         if (tasks.length > 0) {
           return (
             <PaperGrid key={tasks[0]!.key}>
-              {tasks.map((row, at) => (
+              {tasks.map((row) => (
                 <TaskNote
                   key={row.key}
                   row={row}
                   box={held ? null : boxOf(entry, row)}
-                  lay={layOf(at, tasks.length)}
+                  size={noteSize(tasks.length)}
                 />
               ))}
             </PaperGrid>

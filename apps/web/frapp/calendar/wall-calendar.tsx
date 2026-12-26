@@ -147,7 +147,7 @@ export function WallCalendar({
                 aria-current={cell.today ? "date" : undefined}
                 onClick={() => wall.pick(cell.day)}
                 className={cn(
-                  "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-paper-sheet-fold",
+                  "fr:min-w-0 fr:flex-1 fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-paper-label",
                   FOCUS_INSIDE_CLASS,
                 )}
               >

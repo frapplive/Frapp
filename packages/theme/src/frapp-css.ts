@@ -163,7 +163,7 @@ export function frappThemeVars(): readonly (readonly [
           (key) =>
             [
               `--background-image-paper-${key}`,
-              `linear-gradient(90deg, ${paper[key]}, ${paper[`${key}End`]})`,
+              `linear-gradient(180deg, ${paper[key]}, ${paper[`${key}End`]})`,
             ] as const,
         ),
         ...Object.entries(dot).map(

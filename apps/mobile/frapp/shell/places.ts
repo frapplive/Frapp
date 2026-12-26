@@ -232,7 +232,7 @@ export const SHELL_PATHS = {
 export function channelPath(
   channelId: string,
   messageId?: string,
-  options?: { landing?: boolean; resume?: boolean },
+  options?: { still?: boolean; resume?: boolean },
 ): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
@@ -240,18 +240,19 @@ export function channelPath(
   const withMessage = messageId
     ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
     : path;
-  // The launch jump to the last channel lands with no slide (#7153), as
-  // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
-  const landed = options?.landing
-    ? `${withMessage}&${LANDING_PARAM}=1`
+  const withStill = options?.still
+    ? `${withMessage}&${STILL_PARAM}=1`
     : withMessage;
   // The swipe left on Chat brings it back at the member's place (#7155,
   // `frapp/chat/swipe-to-last.tsx`).
-  return options?.resume ? `${landed}&${RESUME_PARAM}=1` : landed;
+  return options?.resume ? `${withStill}&${RESUME_PARAM}=1` : withStill;
 }
 
-/** The route param that opens a channel with no slide (`channelPath`). */
-export const LANDING_PARAM = "landing";
+/**
+ * The route param that opens a channel with no slide (`channelPath`): the
+ * swipe left on the Chat list with reduced motion on.
+ */
+export const STILL_PARAM = "still";
 
 /**
  * The route param that opens a channel at the place the member left it
@@ -959,7 +960,7 @@ export const ONE_SHOT_PARAMS: readonly string[] = [
   CHAT_LINK_MESSAGE_PARAM,
   ONE_SHOT_ADDRESS_PARAMS.new,
   ALBUM_ADD_PARAM,
-  LANDING_PARAM,
+  STILL_PARAM,
   RESUME_PARAM,
   LANDING_THEN_PARAM,
 ];

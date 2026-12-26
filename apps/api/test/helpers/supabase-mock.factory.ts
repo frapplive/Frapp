@@ -72,10 +72,18 @@ type Row = Record<string, unknown>;
  * than narrowing it — safe for a test whose assertions are all "this must be
  * rejected".
  *
- * `range` is the one exception to that widening rule: it narrows, because a
+ * `range` is an exception to that widening rule: it narrows, because a
  * `range` that ignored its window would make a paged read loop rather than
  * fail (#1628). `order` does **not** sort, so `range` slices seed order — this
  * mock cannot prove a paging query carries a stable sort tiebreaker.
+ *
+ * `gt('id', …)` narrows too, for the same reason: it is the cursor of
+ * `fetchAllById`. Seed those rows in id order. `gt` on any other column
+ * passes rows through.
+ *
+ * `.eq(col, undefined)` answers the error the database does: supabase-js sends
+ * it as the text `undefined`, which no uuid column takes (#8968). Matching no
+ * rows instead would read as "not found", which some services take as a yes.
  */
 export function createTableAwareSupabaseMock(options: {
   authUser?: SupabaseAuthUser | null;
@@ -121,6 +129,7 @@ export function createTableAwareSupabaseMock(options: {
     let rows: Row[] = [...(tables[table] ?? [])];
     let mode: 'select' | 'insert' | 'update' | 'delete' = 'select';
     let payload: Row | Row[] | null = null;
+    let refused: { code: string; message: string } | null = null;
 
     const result = () => {
       if (mode === 'insert') {
@@ -161,6 +170,12 @@ export function createTableAwareSupabaseMock(options: {
         return builder;
       }),
       eq: jest.fn((col: string, val: unknown) => {
+        if (val === undefined) {
+          refused = {
+            code: '22P02',
+            message: 'invalid input syntax for type uuid: "undefined"',
+          };
+        }
         rows = rows.filter((r) => r[col] === val);
         return builder;
       }),
@@ -186,7 +201,10 @@ export function createTableAwareSupabaseMock(options: {
       // meaningful for tenancy, so they pass rows through untouched.
       lt: jest.fn(() => builder),
       lte: jest.fn(() => builder),
-      gt: jest.fn(() => builder),
+      gt: jest.fn((col: string, val: unknown) => {
+        if (col === 'id') rows = rows.filter((r) => String(r.id) > String(val));
+        return builder;
+      }),
       gte: jest.fn(() => builder),
       or: jest.fn(() => builder),
       ilike: jest.fn(() => builder),
@@ -208,6 +226,7 @@ export function createTableAwareSupabaseMock(options: {
         return builder;
       }),
       single: jest.fn(() => {
+        if (refused) return Promise.resolve({ data: null, error: refused });
         const found = result();
         return Promise.resolve(
           found.length === 1
@@ -219,14 +238,19 @@ export function createTableAwareSupabaseMock(options: {
         );
       }),
       maybeSingle: jest.fn(() => {
+        if (refused) return Promise.resolve({ data: null, error: refused });
         const found = result();
         return Promise.resolve({ data: found[0] ?? null, error: null });
       }),
       then: (
-        resolve: (v: { data: Row[]; error: null }) => unknown,
+        resolve: (v: { data: Row[] | null; error: unknown }) => unknown,
         reject?: (e: unknown) => unknown,
       ) =>
-        Promise.resolve({ data: result(), error: null }).then(resolve, reject),
+        Promise.resolve(
+          refused
+            ? { data: null, error: refused }
+            : { data: result(), error: null },
+        ).then(resolve, reject),
     };
 
     return builder;

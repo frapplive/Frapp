@@ -2,7 +2,7 @@
 
 import { useMemberDisplayNames } from "@repo/hooks";
 import type { WaitingOnYou } from "@repo/hooks/calendar-task-view";
-import type { NoteLay } from "@repo/ui/web/note";
+import type { NoteSize } from "@repo/ui/web/note";
 import { useTaskRowMenu } from "../tasks/task-menu";
 import { Face } from "../ui/face";
 import { PressedNote } from "../ui/notes";
@@ -16,10 +16,10 @@ import { useTaskPanel, useTaskPanelHref } from "./calendar-panel";
  */
 export function WaitingNote({
   waiting,
-  lay,
+  size,
 }: {
   waiting: WaitingOnYou;
-  lay: NoteLay;
+  size: NoteSize;
 }) {
   const { taskId, title, line, from } = waiting;
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
@@ -41,7 +41,7 @@ export function WaitingNote({
           />
         ) : undefined
       }
-      lay={lay}
+      size={size}
       menu={menu}
       menuLabel={menuLabel}
       href={href}

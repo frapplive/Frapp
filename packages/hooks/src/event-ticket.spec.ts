@@ -218,7 +218,7 @@ describe("what a ticket says", () => {
     });
   });
 
-  it("is plain with no type, and stamped when it is required", () => {
+  it("is plain with no type, and labeled when it is required", () => {
     const [ticket] = tickets(
       [event("Formal", 1, 20, { event_type_id: null })],
       NOW,
@@ -226,11 +226,11 @@ describe("what a ticket says", () => {
     );
     expect(ticket).toMatchObject({
       color: "plain",
-      stamp: { word: "Required", ink: "bad" },
+      label: { word: "Required", ink: "bad" },
     });
   });
 
-  it("stamps how a required event went, in the ink that means it", () => {
+  it("says how a required event went, in the ink that means it", () => {
     const required = [
       ["PRESENT", "Attended", "good"],
       ["LATE", "Late", "plain"],
@@ -245,7 +245,7 @@ describe("what a ticket says", () => {
           { event: event("Meeting", -1, 19), status, excuse_pending: false },
         ] as never,
       });
-      expect(eventsOf(earlier).map((row) => eventTicket(row).stamp)).toEqual([
+      expect(eventsOf(earlier).map((row) => eventTicket(row).label)).toEqual([
         { word, ink },
       ]);
     }
@@ -256,7 +256,7 @@ describe("what a ticket says", () => {
     expect(eventTicketLabel(row!)).toMatch(/^Dinner, on now, /);
   });
 
-  it("is read out whole: its name, its hours and its stamp", () => {
+  it("is read out whole: its name, its hours and its label", () => {
     const [row] = rows([event("Study hall", 1, 20)], NOW, true);
     const label = eventTicketLabel(row!);
     expect(label).toMatch(/^Study hall, .*8:00.*9:00.*Library.*, Required$/);
