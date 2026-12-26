@@ -2,6 +2,7 @@ import { isInside, leafy } from "./camera";
 import { PAPER, fade } from "./draw/colours";
 import { clamp, ease, lerp, span } from "./draw/maths";
 import { grainTile } from "./draw/paper";
+import type { Stage } from "./draw/stage";
 import { room } from "./room/room";
 import type { Parts } from "./scene-parts";
 import { DUSK } from "./stands";
@@ -34,22 +35,7 @@ export function picture(parts: Parts): void {
     if (state.flood > 0) flood(parts);
   }
   shade(parts, inside);
-
-  // No darker at its edges than in its middle once the light of the house fills it.
-  const { flood: lights } = state;
-  const filled = lights && lights * span(stage.scaleAt(0) / stage.unit, 4, 14);
-  const edges = ctx.createRadialGradient(
-    stage.centre,
-    height * 0.4,
-    height * 0.25,
-    stage.centre,
-    height * 0.42,
-    height * 0.72,
-  );
-  edges.addColorStop(0, "rgba(8,4,16,0)");
-  edges.addColorStop(1, fade("#080410", 0.5 * (1 - filled)));
-  ctx.fillStyle = edges;
-  ctx.fillRect(0, 0, width, height);
+  if (!state.setting.pair) edges(parts);
 
   stage.grain ??= grainTile();
   const tooth = ctx.createPattern(stage.grain, "repeat");
@@ -68,6 +54,25 @@ export function picture(parts: Parts): void {
   } else stage.before = null;
 }
 
+/** Darker at its edges than in its middle, but no longer once the light of the house fills it. */
+function edges({ stage, state }: Parts): void {
+  const { ctx, width, height } = stage;
+  const { flood: lights } = state;
+  const filled = lights && lights * span(stage.scaleAt(0) / stage.unit, 4, 14);
+  const dark = ctx.createRadialGradient(
+    stage.centre,
+    height * 0.4,
+    height * 0.25,
+    stage.centre,
+    height * 0.42,
+    height * 0.72,
+  );
+  dark.addColorStop(0, "rgba(8,4,16,0)");
+  dark.addColorStop(1, fade("#080410", 0.5 * (1 - filled)));
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, 0, width, height);
+}
+
 /** How much of the picture the dark takes at the words' own line, after the shortest fade and the longest, and under their first letters. */
 const DIMS = { line: [0.62, 0.8], words: 0.86 } as const;
 /** From the line they start at to their first letters, in points. */
@@ -84,7 +89,7 @@ const LONGEST = 74;
  */
 function shade({ stage, state }: Parts, inside: boolean): void {
   const { ctx, width, height } = stage;
-  const { walk, foot } = state;
+  const { walk, foot, setting } = state;
   const frame = inside ? state.frame : (state.left.words ?? state.frame);
   const alpha = inside
     ? ease.soft(span(walk, 0.64, 0.96))
@@ -93,11 +98,13 @@ function shade({ stage, state }: Parts, inside: boolean): void {
   ctx.save();
   ctx.globalAlpha = alpha;
   const { ground } = PAPER;
-  if (frame.left > 0) {
+  if (inside && setting.far) pool(stage, height - frame.bottom);
+  else if (frame.left > 0) {
     // Words down the left, on a computer. It lifts all the way across them, so
     // the picture goes on behind them and has no edge at their side.
     const words = frame.left;
     const across = words + REACH;
+    ctx.globalAlpha *= setting.shade ?? 1;
     ctx.fillStyle = stage.linear(
       0,
       0,
@@ -131,6 +138,37 @@ function shade({ stage, state }: Parts, inside: boolean): void {
     ctx.fillRect(0, from, width, height);
   }
   ctx.restore();
+}
+
+/** On a floor seen from far back: how far over the words' line the dark starts, how far under it the pool's middle is, how far that goes to each side, and how flat it lies. */
+const POOL = { over: 60, under: 90, half: 430, flat: 0.42 } as const;
+
+/** The dark on a floor seen from far back, darkest in a pool round the middle, where the words are. */
+function pool(stage: Stage, words: number): void {
+  const { ctx, width, height, centre } = stage;
+  const { ground } = PAPER;
+  const from = words - POOL.over;
+  ctx.fillStyle = stage.linear(
+    0,
+    from,
+    0,
+    height,
+    fade(ground, 0),
+    fade(ground, 0.62),
+    fade(ground, 0.97),
+  );
+  ctx.fillRect(0, from, width, height);
+  const half = Math.min(width * 0.5, POOL.half);
+  ctx.translate(centre, words + POOL.under);
+  ctx.scale(1, POOL.flat);
+  ctx.fillStyle = stage.radial(
+    0,
+    0,
+    half,
+    [0.4, fade(ground, 0.94)],
+    [1, fade(ground, 0)],
+  );
+  ctx.fillRect(-half, -half, half * 2, half * 2);
 }
 
 /**

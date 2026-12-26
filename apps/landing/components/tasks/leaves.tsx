@@ -1,18 +1,6 @@
-const LEAVES = ["#c8622f", "#e09a3e", "#a8452a", "#d9803a", "#b9713f"];
+import { dice } from "../building/dice";
 
-/** The same throws for the same `seed`, so what is scattered lands in one place every time the page is built. */
-export function dice(seed: number) {
-  let state = seed;
-  const between = (from: number, to: number) => {
-    state = (state * 48271) % 2147483647;
-    return from + (to - from) * (state / 2147483647);
-  };
-  return {
-    between,
-    oneOf: <T,>(things: readonly T[]) =>
-      things[Math.floor(between(0, things.length))]!,
-  };
-}
+const LEAVES = ["#c8622f", "#e09a3e", "#a8452a", "#d9803a", "#b9713f"];
 
 const place = (x: number, y: number, turn: number) =>
   `translate(${x.toFixed()} ${y.toFixed()}) rotate(${turn.toFixed()})`;

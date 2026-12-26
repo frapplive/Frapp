@@ -1,5 +1,6 @@
 import { useId } from "react";
-import { dice, LeafPile, Rake } from "./leaves";
+import { dice } from "../building/dice";
+import { LeafPile, Rake } from "./leaves";
 
 const WIDTH = 1600;
 const HEIGHT = 760;

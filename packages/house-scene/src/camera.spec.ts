@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { aim, isInside } from "./camera";
 import { Stage } from "./draw/stage";
-import { LETTERED, MIDDLE, SEAT } from "./room/place";
+import { LETTERED, MIDDLE, ROOM, SEAT } from "./room/place";
 import { DUSK } from "./stands";
 import { SceneState } from "./state";
 import type { HouseRoom } from "./view";
@@ -173,6 +173,28 @@ describe("in the room", () => {
       expect(right).toBeLessThan(width - corners - 2);
       expect(over).toBeGreaterThan(frame.top + 4);
       expect(under).toBeLessThan(frame.top + free - 4);
+    },
+  );
+
+  it.each(
+    HARDEST.flatMap((screen) =>
+      [330, 470, 620].map((bottom) => ({ ...screen, bottom })),
+    ),
+  )(
+    "never comes close on a page that has you far back, on $name, in the $room's room, with $bottom of words",
+    ({ bottom, room, ...screen }) => {
+      const words = { room, chairs: 1, look: "name" } as const;
+      const { stage, state } = wall(
+        screen,
+        { ...words, setting: { far: true } },
+        bottom,
+      );
+      expect(state.close?.at).toBe(0);
+      // All of the wall is over the words, from its top down to its floor.
+      const [, top] = stage.project([MIDDLE, ROOM.top, ROOM.back]);
+      const [, floor] = stage.project([MIDDLE, ROOM.floor, ROOM.back]);
+      expect(top).toBeGreaterThanOrEqual(state.frame.top);
+      expect(floor).toBeLessThan(screen.height - state.frame.bottom);
     },
   );
 

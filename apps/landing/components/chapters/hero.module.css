@@ -1,0 +1,53 @@
+.street {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  height: clamp(640px, 60vw, 900px);
+  background: #140f22;
+}
+.words {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 1440px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 40px var(--site-gutter) 0;
+}
+.words h1 {
+  max-width: min(560px, 39vw);
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.words p {
+  max-width: min(440px, 31vw);
+}
+.buttons {
+  margin-top: 30px;
+}
+
+@media (max-width: 899px) {
+  .street {
+    height: auto;
+    min-height: 812px;
+  }
+  .words {
+    height: auto;
+    padding-top: 98px;
+  }
+  .buttons,
+  .words h1,
+  .words p {
+    max-width: 560px;
+  }
+  .buttons {
+    margin-top: 24px;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 33px;
+  }
+}

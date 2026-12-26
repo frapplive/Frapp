@@ -1,16 +1,14 @@
 import { ArrowUp, MessageCircle, Plus } from "lucide-react";
 import { RecordedLink } from "../site/recorded-link";
+import { SUGGESTIONS } from "../building/suggestions";
 import words from "../building/words.module.css";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import styles from "./suggestions-room.module.css";
 
-/** Made up, and none of them something Frapp already does or has promised. */
+/** The board's own, and one more to fill the wall, made up like them. */
 const NOTES = [
-  "Keep score for intramurals",
-  "Print the month so we can hang it up",
-  "One playlist everybody can add to for the bus",
-  "A packing list on an event",
+  ...SUGGESTIONS.map(({ title }) => title),
   "Tell me how long the drive is",
 ];
 
@@ -41,7 +39,7 @@ export function SuggestionsRoom({
           <div
             className={styles.notes}
             role="img"
-            aria-label="Notes pinned to a board, such as keep score for intramurals, print the month so we can hang it up, and a packing list on an event. Each one can be upvoted and commented on."
+            aria-label={`Notes pinned to a board: ${NOTES.join(", ")}. Each one can be upvoted and commented on.`}
           >
             {NOTES.map((note, i) => (
               <div key={note} className={styles.note}>

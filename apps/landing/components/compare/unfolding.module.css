@@ -1,0 +1,18 @@
+@media (prefers-reduced-motion: no-preference) {
+  .unfolding {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: unfold 0.55s cubic-bezier(0.2, 0.8, 0.3, 1.1) both;
+  }
+}
+@keyframes unfold {
+  from {
+    transform: scaleY(0.1) skewX(-9deg);
+  }
+  60% {
+    transform: scaleY(1.04) skewX(2deg);
+  }
+  to {
+    transform: none;
+  }
+}

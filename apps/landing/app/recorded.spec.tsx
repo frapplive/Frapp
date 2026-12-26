@@ -137,6 +137,7 @@ it.each([
   ["/minutes", MinutesPage, ["Share with your exec board"]],
   ["/documents", DocumentsPage, ["Share with your exec board"]],
   ["/ask", AskPage, ["Share with your exec board"]],
+  ["/chapters", ChaptersPage, ["Share with your exec board"]],
 ] as const)("%s sends itself, not Home", async (route, Page, labels) => {
   const copied: string[] = [];
   vi.stubGlobal("navigator", {
