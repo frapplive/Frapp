@@ -143,6 +143,8 @@ export function useMinutesWriting(
       now,
     }),
     isOpen,
+    /** Any of them holds something or was opened. */
+    anyOpen: EXTRAS.some(isOpen),
     /** The parts still waiting for their Add. */
     closed: EXTRAS.filter((key) => !isOpen(key)).map((key) => ({
       key,

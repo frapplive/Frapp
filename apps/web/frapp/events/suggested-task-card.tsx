@@ -12,6 +12,9 @@ import {
   type SuggestedTaskOutcome,
   type SuggestionKind,
 } from "@repo/hooks/suggested-task-card";
+import { TickBox } from "@repo/ui/web/box";
+import { WrittenTask } from "@repo/ui/web/task-card";
+import { Offer } from "@repo/ui/web/turn";
 import {
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
@@ -39,6 +42,7 @@ import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Choice } from "../ui/segments";
 import { S } from "../ui/symbol";
+import { PressedTask, TaskFace } from "../ui/task-card";
 import { ActionItemWhoChip } from "./action-item-who";
 import { NewEventPane } from "./event-form";
 import { SectionHeader } from "../ui/section-header";
@@ -47,10 +51,12 @@ import { errorToast, toast } from "../ui/toast";
 const COPY = AI_SUGGESTION_COPY;
 const KIND = SUGGESTION_KIND_COPY;
 
+type OpenTarget = { kind: "task" | "event"; id: string };
+
 /** A press's outcome, said as one line, with Open when it made or named something. */
 function say(
   outcome: SuggestedTaskOutcome | null,
-  open?: (target: { kind: "task" | "event"; id: string }) => void,
+  open?: (target: OpenTarget) => void,
 ) {
   if (!outcome) return;
   if (!outcome.ok) {
@@ -121,22 +127,22 @@ export function SuggestionFormPane({
 }
 
 /**
- * The suggested-task card at the top of posted minutes (cutover 3B7, #7289;
- * `spec/behavior/meetings.md` § Suggested tasks, Paul 2026-11-19's layout):
- * one suggestion at a time with "1 of 3". Each card's header has its title
- * and the minutes' context on the left and a Task / Event switch on the
- * right (#8159; Paul, 2026-12-17, a calendar create sheet's kind switch),
- * which starts on Event for a line the minutes wrote as an event.
+ * What Frapp would make of posted minutes, over them (#7289;
+ * `spec/behavior/meetings.md` § Suggested tasks): one at a time, as the task
+ * card it would be, in Frapp's gold, as Frapp Intelligence offers one
+ * (`../ask/ask-card.tsx`). Its buttons are under it, with a Task / Event
+ * switch (#8159), which starts on Event for a line the minutes wrote as an
+ * event.
  *
- * - **Task:** a who chip and a due chip, Create task, and ⋯ with Change
- *   before creating, Add to next meeting's agenda, Dismiss and Report this.
- *   It names everyone the minutes named, and "Everyone invited" for an item
- *   for the whole meeting (#6631). A chip Frapp filled in is dashed.
- * - **Event:** a calendar glyph before the event's name, Day (dashed when
- *   read from the minutes), Time and Who's coming, and Create event, which
- *   opens New event filled in; once it is made the suggestion is that event.
- * - **A look-alike** (#5562) is one quiet row under the title: the open
- *   task, or that day's event, with Same task or Same event.
+ * - **Task:** who and when, each a pill that opens its own picker, Create
+ *   task, and ⋯ with Change before creating, Add to next meeting's agenda,
+ *   Dismiss and Report this. It names everyone the minutes named, and
+ *   "Everyone invited" for an item for the whole meeting (#6631). A pill
+ *   Frapp filled in is dashed.
+ * - **Event:** Day, Time and Who's coming, and Create event, which opens New
+ *   event filled in; once it is made the suggestion is that event.
+ * - **A look-alike** (#5562) is a card under it: the open task, or that
+ *   day's event, with Same task or Same event.
  *
  * What it holds and sends is `useSuggestedTaskCard`
  * (`@repo/hooks/suggested-task-card`), which the phone's card reads too.
@@ -153,8 +159,12 @@ export function SuggestedTaskCard({
   const card = useSuggestedTaskCard(meeting);
   if (!card) return null;
   return (
-    <section aria-label={COPY.heading} className="fr:flex fr:flex-col fr:gap-2">
+    <section
+      aria-label={COPY.heading}
+      className="fr:flex fr:max-w-ticket-column fr:flex-col fr:gap-2"
+    >
       <SectionHeader
+        size="title"
         title={COPY.heading}
         count={
           card.count > 1 ? COPY.position(card.at + 1, card.count) : undefined
@@ -182,12 +192,7 @@ export function SuggestedTaskCard({
           ) : undefined
         }
       />
-      <div
-        key={card.item.id}
-        className="fr:flex fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
-      >
-        <CardBody card={card} onOpen={onOpen} />
-      </div>
+      <CardBody key={card.item.id} card={card} onOpen={onOpen} />
     </section>
   );
 }
@@ -200,7 +205,7 @@ function CardBody({
   onOpen: (opening: SuggestionOpening) => void;
 }) {
   const router = useRouter();
-  const open = (target: { kind: "task" | "event"; id: string }) =>
+  const open = (target: OpenTarget) =>
     router.push(
       target.kind === "task"
         ? taskPagePath(target.id)
@@ -215,50 +220,60 @@ function CardBody({
           .madeEvent(eventId, name)
           .then((outcome) => say(outcome, open)),
     });
+  const event = card.kind === "event";
   return (
-    <>
-      <div className="fr:flex fr:items-start fr:gap-3">
-        <Words card={card} />
-        <KindSwitch card={card} />
-      </div>
-      {card.match ? <MatchRow card={card} open={open} /> : null}
-      {card.kind === "task" ? (
-        <TaskRow card={card} onOpen={onOpen} />
-      ) : (
-        <EventRow card={card} onCreate={createEvent} onOpen={onOpen} />
-      )}
-      {card.kind === "task" && card.flagged ? (
-        <p role="alert" className="fr:m-0 fr:text-meta fr:text-warn">
+    <div className="fr:flex fr:flex-col fr:gap-2.5">
+      <Offer>
+        <WrittenTask
+          lead={
+            event ? (
+              <S.calendar
+                aria-hidden="true"
+                className="fr:size-icon-large fr:text-paper-ink"
+              />
+            ) : (
+              <SuggestedWho card={card} />
+            )
+          }
+          title={event ? card.eventName : card.title}
+          line={card.context}
+        >
+          {event ? <EventPills card={card} /> : <TaskPills card={card} />}
+        </WrittenTask>
+      </Offer>
+      {card.flagged && !event ? (
+        <p role="alert" className="fr:m-0 fr:text-label fr:text-warn">
           {COPY.missingWho}
         </p>
       ) : null}
-    </>
+      {card.match ? <Match card={card} open={open} /> : null}
+      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        {event ? (
+          <Button variant="accent" disabled={card.busy} onClick={createEvent}>
+            {KIND.createEvent}
+          </Button>
+        ) : (
+          <Button
+            variant="accent"
+            pending={card.creating}
+            disabled={card.busy && !card.creating}
+            onClick={async () => say(await card.create())}
+          >
+            {card.creating ? COPY.accepting : COPY.accept}
+          </Button>
+        )}
+        <span className="fr:flex-1" />
+        <KindSwitch card={card} />
+        <CardMenu card={card} onOpen={onOpen} />
+      </div>
+    </div>
   );
 }
 
-/** The title (or, on Event, the event's name after a calendar glyph) and the context. */
-function Words({ card }: { card: Card }) {
-  const event = card.kind === "event";
-  return (
-    <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1">
-      <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-body fr:font-semibold fr:text-text">
-        {event ? (
-          <S.calendar
-            aria-hidden="true"
-            className="fr:shrink-0 fr:text-text-muted"
-          />
-        ) : null}
-        <span className="fr:min-w-0">
-          {event ? card.eventName : card.title}
-        </span>
-      </p>
-      {card.context ? (
-        <p className="fr:m-0 fr:line-clamp-3 fr:text-meta fr:text-text-muted">
-          {card.context}
-        </p>
-      ) : null}
-    </div>
-  );
+/** Whose it would be: a face for one named member, else a box of nobody's. */
+function SuggestedWho({ card: { who } }: { card: Card }) {
+  const first = who?.kind === "people" ? who.userIds[0] : undefined;
+  return first ? <TaskFace userId={first} /> : <TickBox state="free" />;
 }
 
 /**
@@ -291,51 +306,37 @@ function KindSwitch({ card }: { card: Card }) {
 }
 
 /**
- * The look-alike (#5562, #8159), as one recessed row: a duplicate glyph,
- * the task's or event's title, which opens it, where it stands, and Same
- * task or Same event.
+ * The look-alike (#5562, #8159) as a card of its own: the task or the event,
+ * which opens it, where it stands, and Same task or Same event.
  */
-function MatchRow({
+function Match({
   card,
   open,
 }: {
   card: Card;
-  open: (target: { kind: "task" | "event"; id: string }) => void;
+  open: (target: OpenTarget) => void;
 }) {
   const match = card.match!;
-  const target =
-    match.kind === "task"
-      ? { kind: "task" as const, id: match.task.id }
-      : { kind: "event" as const, id: match.event.id };
-  const title = match.kind === "task" ? match.task.title : match.event.name;
-  const meta =
-    match.kind === "task"
-      ? existingTaskLine(match.task)
-      : meetingDayLabel(match.event.start_time);
+  const task = match.kind === "task";
   return (
-    <div className="fr:flex fr:items-center fr:gap-2 fr:rounded-control fr:border fr:border-line fr:bg-pane fr:px-2.5 fr:py-2">
-      <HoverWord word={SIMILAR_TASK_COPY.possibleMatch}>
-        <span
-          tabIndex={0}
-          aria-label={SIMILAR_TASK_COPY.possibleMatch}
-          className="fr:grid fr:shrink-0 fr:place-items-center fr:text-text-muted"
-        >
-          <S.duplicate aria-hidden="true" />
-        </span>
-      </HoverWord>
-      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col">
-        <button
-          type="button"
-          onClick={() => open(target)}
-          className="fr:cursor-pointer fr:truncate fr:text-left fr:text-label fr:text-text fr:hover:underline"
-        >
-          {title}
-        </button>
-        {meta ? (
-          <span className="fr:truncate fr:text-meta fr:text-text-muted">
-            {meta}
-          </span>
-        ) : null}
+    <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {SIMILAR_TASK_COPY.possibleMatch}
+      </p>
+      <div className="fr:w-full">
+        <PressedTask
+          track="suggested-task-card: look-alike"
+          title={task ? match.task.title : match.event.name}
+          line={
+            (task
+              ? existingTaskLine(match.task)
+              : meetingDayLabel(match.event.start_time)) ?? undefined
+          }
+          icon={task ? S.task : S.calendar}
+          href={
+            task ? taskPagePath(match.task.id) : eventWebHref(match.event.id)
+          }
+        />
       </div>
       <Button
         size="small"
@@ -343,25 +344,41 @@ function MatchRow({
         disabled={card.busy}
         onClick={async () => say(await card.sameAsMatch(), open)}
       >
-        {match.kind === "task"
-          ? SIMILAR_TASK_COPY.sameTask
-          : SIMILAR_TASK_COPY.sameEvent}
+        {task ? SIMILAR_TASK_COPY.sameTask : SIMILAR_TASK_COPY.sameEvent}
       </Button>
     </div>
   );
 }
 
-function TaskRow({
-  card,
-  onOpen,
-}: {
-  card: Card;
-  onOpen: (opening: SuggestionOpening) => void;
-}) {
+/**
+ * Who and when, each picked in place (#7976). Who offers Everyone invited
+ * first when the minutes said so (ticking it puts back what they said), then
+ * the chapter's tiers, roles and classes, then its people (2026-12-17).
+ * Dashed when Frapp guessed it; outlined in the warning tone once Create
+ * task was pressed with nobody on it.
+ */
+function TaskPills({ card }: { card: Card }) {
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
-      <WhoChip card={card} />
+    <>
+      <ActionItemWhoChip
+        size="small"
+        label={
+          card.whoGuessed
+            ? COPY.suggestedWho
+            : MINUTES_DRAFT_COPY.who(card.title)
+        }
+        placeholder={COPY.who}
+        who={card.who ?? { kind: "nobody" }}
+        offerInvited={!!card.item.task.meeting_invited}
+        offerSets
+        onChange={card.pickWho}
+        className={cn(
+          card.whoGuessed && "fr:border-dashed",
+          card.flagged && "fr:border-warn-edge",
+        )}
+      />
       <DateField
+        size="small"
         label={
           card.dueGuessed
             ? COPY.suggestedDue
@@ -372,38 +389,15 @@ function TaskRow({
         onChange={card.pickDue}
         className={card.dueGuessed ? "fr:border-dashed" : undefined}
       />
-      <span className="fr:flex-1" />
-      <Button
-        variant="main"
-        size="small"
-        pending={card.creating}
-        disabled={card.busy && !card.creating}
-        onClick={async () => say(await card.create())}
-      >
-        {card.creating ? COPY.accepting : COPY.accept}
-      </Button>
-      <CardMenu card={card} onOpen={onOpen} />
-    </div>
+    </>
   );
 }
 
-/**
- * The Event side: Day and Time, each picked in place as the Task side's
- * chips are (#7976), Who's coming as the form will start it, and Create
- * event, which opens New event on them.
- */
-function EventRow({
-  card,
-  onCreate,
-  onOpen,
-}: {
-  card: Card;
-  onCreate: () => void;
-  onOpen: (opening: SuggestionOpening) => void;
-}) {
+function EventPills({ card }: { card: Card }) {
   return (
-    <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+    <>
       <DateField
+        size="small"
         label={card.eventDayGuessed ? KIND.suggestedDay : KIND.day}
         placeholder={KIND.day}
         value={card.eventDay}
@@ -411,6 +405,7 @@ function EventRow({
         className={card.eventDayGuessed ? "fr:border-dashed" : undefined}
       />
       <TimeField
+        size="small"
         label={KIND.time}
         placeholder={KIND.time}
         value={card.eventTime}
@@ -424,43 +419,7 @@ function EventRow({
           </Chip>
         </span>
       </HoverWord>
-      <span className="fr:flex-1" />
-      <Button
-        variant="main"
-        size="small"
-        disabled={card.busy}
-        onClick={onCreate}
-      >
-        {KIND.createEvent}
-      </Button>
-      <CardMenu card={card} onOpen={onOpen} />
-    </div>
-  );
-}
-
-/**
- * Who: the action item's own chip (`ActionItemWhoChip`), with Everyone
- * invited first when the minutes said so (ticking it puts back what they
- * said), then the chapter's tiers, roles and classes, then its people
- * (2026-12-17). Dashed when Frapp guessed it; outlined in the warning
- * tone once Create task was pressed with nobody on it.
- */
-function WhoChip({ card }: { card: Card }) {
-  return (
-    <ActionItemWhoChip
-      label={
-        card.whoGuessed ? COPY.suggestedWho : MINUTES_DRAFT_COPY.who(card.title)
-      }
-      placeholder={COPY.who}
-      who={card.who ?? { kind: "nobody" }}
-      offerInvited={!!card.item.task.meeting_invited}
-      offerSets
-      onChange={card.pickWho}
-      className={cn(
-        card.whoGuessed && "fr:border-dashed",
-        card.flagged && "fr:border-warn-edge",
-      )}
-    />
+    </>
   );
 }
 

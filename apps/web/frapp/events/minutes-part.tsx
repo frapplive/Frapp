@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   minutesOpening,
@@ -8,11 +8,23 @@ import {
   useMemberDisplayNames,
 } from "@repo/hooks";
 import {
+  isMinutesOwnPart,
+  useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
+  useMinutesPeople,
+  type MinutesOwnPart,
   type MinutesPartPage as MinutesPartData,
+  type MinutesTaskRow,
   type TranscriptSpeaker,
 } from "@repo/hooks/event-minutes";
+import {
+  EVENT_PAGE_WORDS,
+  useEventPage,
+  type EventPage,
+} from "@repo/hooks/event-page";
+import { EVENT_PAGE_TAB_WORDS } from "@repo/hooks/event-page-tabs";
+import { Point, Points } from "@repo/ui/web/points";
 import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
@@ -23,7 +35,9 @@ import {
   type TranscriptTurn,
 } from "@repo/validation";
 import { closeAddress } from "@/lib/address/address";
+import { MinutesTasks } from "../minutes/minutes-tasks";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { ActionItemTaskPane } from "../tasks/task-form";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -31,19 +45,22 @@ import { SearchField } from "../ui/field";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard } from "../ui/states";
-import { RecordBars } from "../ui/record-bars";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
+import { AgendaTabPanel, useEventAgendaHere } from "./event-agenda";
+import { EventPeople } from "./event-people";
+import { MinutesPeople } from "./minutes-people";
+import { AttendanceMarking } from "./take-attendance";
 
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 
 /**
- * A part of a meeting's posted minutes on its own page (cutover 3B4, #7287;
- * R15Meetings, "The transcript"): Announcements, Discussion by topic, a
- * chapter's officer reports or business, or the transcript with its find.
- * At `/events?event=<id>&part=<part>` (or `?meeting=<id>&part=` for
- * minutes with no event, #7809), pushed from its Notes row, so the
- * back arrow (to the meeting) and Back go to the tab it was opened from.
- * The phone's `apps/mobile/frapp/events/minutes-part.tsx` mirrors it.
+ * One part of a meeting on its own page (#7287): its Tasks, Announcements,
+ * Discussion by topic, a chapter's officer reports or business, the
+ * transcript with its find, and its event's agenda and People. At
+ * `/events?event=<id>&part=<part>` (or `?meeting=<id>&part=` for minutes
+ * with no event, #7809), pushed from its row, so the back arrow and Back go
+ * to the meeting. The phone's `apps/mobile/frapp/events/minutes-part.tsx`
+ * mirrors it.
  */
 export function MinutesPartPage(
   props: { part: MinutesPart } & (
@@ -59,7 +76,76 @@ export function MinutesPartPage(
 }
 
 function EventPart({ eventId, part }: { eventId: string; part: MinutesPart }) {
-  return <PartPane page={useMinutesPart(eventId, part)} />;
+  return isMinutesOwnPart(part) ? (
+    <OwnPart eventId={eventId} part={part} />
+  ) : (
+    <MeetingSide eventId={eventId} part={part} />
+  );
+}
+
+function OwnPart({ eventId, part }: { eventId: string; part: MinutesOwnPart }) {
+  return <MinutesPartPane page={useMinutesPart(eventId, part)} />;
+}
+
+/** The agenda, or who came: the event's own, not its minutes'. */
+function MeetingSide({
+  eventId,
+  part,
+}: {
+  eventId: string;
+  part: Exclude<MinutesPart, MinutesOwnPart>;
+}) {
+  const page = useEventPage(eventId, { fromList: true });
+  return (
+    <PartPane
+      title={EVENT_PAGE_TAB_WORDS[part]}
+      from={page.status === "ready" ? page.event.name : null}
+      line={page.status === "ready" ? page.event.name : null}
+    >
+      {page.status === "ready" ? (
+        part === "agenda" ? (
+          <AgendaPart page={page} />
+        ) : page.attendanceAction ? (
+          <AttendanceMarking eventId={eventId} />
+        ) : (
+          <PeoplePart page={page} />
+        )
+      ) : page.status === "loading" ? (
+        <PartBars />
+      ) : page.status === "gone" ? (
+        <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>
+      ) : (
+        <ErrorCard
+          title={EVENT_PAGE_WORDS.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
+      )}
+    </PartPane>
+  );
+}
+
+type ReadyEvent = Extract<EventPage, { status: "ready" }>;
+
+function AgendaPart({ page }: { page: ReadyEvent }) {
+  return <AgendaTabPanel agenda={useEventAgendaHere(page)} />;
+}
+
+/** Who came as the minutes have it, else the event's own people. */
+function PeoplePart({ page }: { page: ReadyEvent }) {
+  const minutes = useEventMinutes(page.event.id, { fromList: true });
+  const people = useMinutesPeople(
+    page,
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutes.meeting
+      : null,
+  );
+  return people ? (
+    <MinutesPeople people={people} />
+  ) : (
+    <EventPeople page={page} />
+  );
 }
 
 /**
@@ -74,6 +160,21 @@ function MeetingPart({
   meetingId: string;
   part: MinutesPart;
 }) {
+  // With no event there is no agenda and nobody marked.
+  return isMinutesOwnPart(part) ? (
+    <LoosePart meetingId={meetingId} part={part} />
+  ) : (
+    <MinutesPartPane page={{ status: "gone" }} />
+  );
+}
+
+function LoosePart({
+  meetingId,
+  part,
+}: {
+  meetingId: string;
+  part: MinutesOwnPart;
+}) {
   const router = useRouter();
   const { page, elsewhere } = useMeetingMinutesPart(meetingId, part);
   useEffect(() => {
@@ -86,109 +187,170 @@ function MeetingPart({
         : href,
     );
   }, [router, elsewhere, part]);
-  return <PartPane page={page} />;
+  return <MinutesPartPane page={page} />;
 }
 
-function PartPane({ page }: { page: MinutesPartData }) {
-  const router = useRouter();
-  const calendar = shellPage(PLACE_PATHS.calendar);
-  const back = () => closeAddress([PART_PARAM]);
-  return (
-    <Pane>
-      <PaneHeader
-        title={page.status === "ready" ? page.title : calendar.title}
-        back={{
-          to: page.status === "ready" ? page.eventName : calendar.title,
-          onBack: back,
-        }}
-        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+const back = () => closeAddress([PART_PARAM]);
+
+function MinutesPartPane({ page }: { page: MinutesPartData }) {
+  // Make a task (#6062): New task's form on the item, in the list's place.
+  const [making, setMaking] = useState<MinutesTaskRow | null>(null);
+  const ready = page.status === "ready" ? page : null;
+  if (making && ready) {
+    const done = () => setMaking(null);
+    return (
+      <ActionItemTaskPane
+        meetingId={ready.meetingId}
+        row={making}
+        back={{ to: ready.title, onBack: done }}
+        onClose={done}
+        onCreated={done}
       />
-      <PaneBody>
-        <MinutesPartBody page={page} />
-      </PaneBody>
-    </Pane>
-  );
-}
-
-function MinutesPartBody({ page }: { page: MinutesPartData }) {
-  switch (page.status) {
-    case "loading":
-      return <RecordBars label={MINUTES_PAGE_COPY.loading} />;
-    case "gone":
-      return <EmptyLine>{MINUTES_PAGE_COPY.partGone}</EmptyLine>;
-    case "error":
-      return (
+    );
+  }
+  return (
+    <PartPane
+      title={ready?.title ?? null}
+      from={ready?.eventName ?? null}
+      line={ready?.subtitle ?? null}
+    >
+      {ready ? (
+        <PartRead page={ready} onMakeTask={setMaking} />
+      ) : page.status === "loading" ? (
+        <PartBars />
+      ) : page.status === "error" ? (
         <ErrorCard
           title={MINUTES_PAGE_COPY.cantLoad}
           error={page.error}
           retrying={page.retrying}
           onRetry={page.retry}
         />
-      );
-    default:
-      return (
-        <>
+      ) : (
+        <EmptyLine>{MINUTES_PAGE_COPY.partGone}</EmptyLine>
+      )}
+    </PartPane>
+  );
+}
+
+/** A part's page: its name over its meeting's, and the way back there. */
+function PartPane({
+  title,
+  from,
+  line,
+  children,
+}: {
+  title: string | null;
+  /** The meeting it is of. */
+  from: string | null;
+  line: string | null;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const calendar = shellPage(PLACE_PATHS.calendar);
+  return (
+    <Pane>
+      <PaneHeader
+        title={title ?? calendar.title}
+        back={{ to: from ?? calendar.title, onBack: back }}
+        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody>
+        {title && line ? (
           <div className="fr:flex fr:flex-col fr:gap-1">
             <p
               aria-hidden="true"
               className="fr:m-0 fr:text-display fr:text-text"
             >
-              {page.title}
+              {title}
             </p>
-            <p className="fr:m-0 fr:text-label fr:text-text-muted">
-              {page.subtitle}
-            </p>
+            <p className="fr:m-0 fr:text-label fr:text-text-muted">{line}</p>
           </div>
-          {page.body.kind === "transcript" ? (
-            <Transcript turns={page.body.turns} speakers={page.body.speakers} />
-          ) : page.body.kind === "topics" ? (
-            <Topics topics={page.body.topics} />
-          ) : (
-            <Lines lines={page.body.lines} />
-          )}
-        </>
+        ) : null}
+        {children}
+      </PaneBody>
+    </Pane>
+  );
+}
+
+function PartBars() {
+  return (
+    <Skeleton label={MINUTES_PAGE_COPY.loading}>
+      <SkeletonTasks />
+    </Skeleton>
+  );
+}
+
+function PartRead({
+  page: { body, meetingId },
+  onMakeTask,
+}: {
+  page: Extract<MinutesPartData, { status: "ready" }>;
+  onMakeTask: (row: MinutesTaskRow) => void;
+}) {
+  switch (body.kind) {
+    case "tasks":
+      return (
+        <MinutesTasks
+          meetingId={meetingId}
+          tasks={body.tasks}
+          onMakeTask={onMakeTask}
+        />
       );
+    case "transcript":
+      return <Transcript turns={body.turns} speakers={body.speakers} />;
+    case "topics":
+      return <Topics topics={body.topics} />;
+    default:
+      return <Lines lines={body.lines} />;
   }
+}
+
+type PointLine = Extract<MinutesNoteLine, { kind: "point" }>;
+
+/** The lines in order, the points that follow each other as one list. */
+function runsOf(lines: readonly MinutesNoteLine[]) {
+  const runs: (PointLine[] | Exclude<MinutesNoteLine, PointLine>)[] = [];
+  for (const line of lines) {
+    const last = runs.at(-1);
+    if (line.kind !== "point") runs.push(line);
+    else if (Array.isArray(last)) last.push(line);
+    else runs.push([line]);
+  }
+  return runs;
 }
 
 /** A text part's lines: points as a list, a line with its head leading. */
 function Lines({ lines }: { lines: readonly MinutesNoteLine[] }) {
   return (
-    <div className="fr:flex fr:flex-col fr:gap-2 fr:text-body fr:text-text">
-      {lines.map((line, index) => (
-        <NoteLine key={index} line={line} />
-      ))}
+    <div className="fr:flex fr:flex-col fr:gap-2 fr:text-answer fr:text-text">
+      {runsOf(lines).map((run, index) =>
+        Array.isArray(run) ? (
+          <Points key={index}>
+            {run.map(({ text, depth }, at) =>
+              depth === 1 ? (
+                <li key={at} className="fr:pl-6">
+                  <Points>
+                    <Point words={text} />
+                  </Points>
+                </li>
+              ) : (
+                <Point key={at} words={text} />
+              ),
+            )}
+          </Points>
+        ) : (
+          <p
+            key={index}
+            className={cn("fr:m-0", run.kind === "topic" && "fr:font-semibold")}
+          >
+            {run.kind !== "topic" && run.head ? (
+              <span className="fr:font-semibold">{`${run.head}: `}</span>
+            ) : null}
+            {run.text}
+          </p>
+        ),
+      )}
     </div>
-  );
-}
-
-function NoteLine({ line }: { line: MinutesNoteLine }) {
-  if (line.kind === "topic") {
-    return (
-      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-        {line.text}
-      </p>
-    );
-  }
-  if (line.kind === "point") {
-    return (
-      <p
-        className={cn("fr:m-0 fr:flex fr:gap-2", line.depth === 1 && "fr:pl-6")}
-      >
-        <span aria-hidden="true" className="fr:text-text-faint">
-          •
-        </span>
-        <span className="fr:min-w-0">{line.text}</span>
-      </p>
-    );
-  }
-  return (
-    <p className="fr:m-0">
-      {line.head ? (
-        <span className="fr:font-semibold">{`${line.head}: `}</span>
-      ) : null}
-      {line.text}
-    </p>
   );
 }
 
@@ -198,7 +360,9 @@ function Topics({ topics }: { topics: readonly MinutesTopic[] }) {
     <>
       {topics.map((topic, index) => (
         <section key={index} className="fr:flex fr:flex-col fr:gap-2">
-          {topic.title ? <SectionHeader title={topic.title} /> : null}
+          {topic.title ? (
+            <SectionHeader size="title" title={topic.title} />
+          ) : null}
           <Lines lines={topic.lines} />
         </section>
       ))}
@@ -240,7 +404,7 @@ function Transcript({
                   member={speakers.get(turn.speaker) ?? null}
                 />
               ) : null}
-              <p className="fr:m-0 fr:text-body fr:text-text">
+              <p className="fr:m-0 fr:text-answer fr:text-text">
                 {turn.pieces.map((piece, index) =>
                   piece.found ? (
                     <mark

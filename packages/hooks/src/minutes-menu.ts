@@ -179,16 +179,10 @@ export function minutesMenuEntryParts<E>(
     view: MinutesMenuView;
     canEditEvents: boolean;
     posting?: boolean;
-    /** Rows the page draws elsewhere (a draft's Edit as its header's button). */
-    without?: readonly MinutesMenuKey[];
   },
   entryFor: (key: MinutesMenuKey) => E,
 ): { rows: E[]; last: E[] } {
-  const { rows, last } = minutesMenuParts(
-    minutesMenuKeys(meeting, options).filter(
-      (key) => !options.without?.includes(key),
-    ),
-  );
+  const { rows, last } = minutesMenuParts(minutesMenuKeys(meeting, options));
   return { rows: rows.map(entryFor), last: last.map(entryFor) };
 }
 

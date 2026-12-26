@@ -190,13 +190,15 @@ export function EventScreen({
     setTab("people");
     toTabs();
   };
-  // A link to People goes on to its page once there are minutes here.
+  // A link to People goes on to its page where there are minutes here
+  // already, never for some that land under someone reading.
+  const minutesRead = minutes.status !== "loading";
   const peopleAsked = useRef(openOnPeople);
   useEffect(() => {
-    if (!minuted || !peopleAsked.current) return;
+    if (!minutesRead || !peopleAsked.current) return;
     peopleAsked.current = false;
-    router.push(minutesPartPath(eventId, "people"));
-  }, [minuted, router, eventId]);
+    if (minuted) router.push(minutesPartPath(eventId, "people"));
+  }, [minutesRead, minuted, router, eventId]);
   useOpenedAgain(() => {
     setTab(null);
     scrollRef.current?.scrollTo({ y: 0, animated: true });
