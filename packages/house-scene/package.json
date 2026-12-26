@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./link": "./src/link.ts",
+    "./connect": "./src/connect.ts",
     "./view": "./src/view.ts",
     "./stands": "./src/stands.ts",
     "./colours": "./src/draw/colours.ts",

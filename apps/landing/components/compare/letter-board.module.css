@@ -1,0 +1,164 @@
+.room {
+  --paint: #9a5140;
+  --lamp: radial-gradient(
+    60% 60% at 50% 34%,
+    rgba(255, 220, 180, 0.24),
+    transparent
+  );
+  --floor: none;
+  --floor-height: 0px;
+  --room-head: clamp(84px, 8vw, 118px);
+  --room-foot: clamp(84px, 8vw, 118px);
+}
+.inside {
+  max-width: 980px;
+  margin: 0 auto;
+}
+.inside h2 {
+  text-align: center;
+}
+.board {
+  --app-column: 148px;
+  margin-top: clamp(30px, 3.6vw, 52px);
+  padding: 14px clamp(14px, 3vw, 40px) 26px;
+  border: 16px solid #c08a4c;
+  border-radius: 6px;
+  background: repeating-linear-gradient(#1f1d25 0 7px, #17151c 7px 9px);
+  box-shadow:
+    0 0 0 2px #8f6231,
+    0 30px 50px rgba(40, 10, 4, 0.45),
+    inset 0 10px 20px rgba(0, 0, 0, 0.5);
+  color: #fbf6ea;
+}
+.board table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.board th,
+.board td {
+  padding: 0;
+  font-weight: 500;
+  text-align: center;
+}
+.board thead th {
+  height: 74px;
+  font-weight: 700;
+  font-size: clamp(17px, 1.7vw, 24px);
+  letter-spacing: -0.02em;
+}
+.board thead th + th {
+  width: var(--app-column);
+}
+.board tbody th {
+  font-size: clamp(16px, 1.3vw, 19px);
+  line-height: 1.25;
+  text-align: left;
+}
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 62px;
+  padding-right: 12px;
+}
+.feature svg {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  overflow: visible;
+}
+
+.tick,
+.dash {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0 auto;
+}
+.tick svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.frapp .tick {
+  color: #ffcf5c;
+}
+.dash::before {
+  content: "";
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  background: #8d8794;
+}
+
+@media (max-width: 899px) {
+  .room {
+    --room-head: 64px;
+    --room-foot: 64px;
+  }
+  .inside {
+    /* In the middle and wider than the words, up to 12px from the sides of a phone. */
+    margin-inline: max(
+      12px - var(--site-gutter),
+      50% - 248px - var(--site-gutter)
+    );
+  }
+  .inside h2 {
+    padding: 0 calc(var(--site-gutter) - 12px);
+    text-align: left;
+  }
+  .board {
+    --app-column: 70px;
+    padding: 6px 10px 14px;
+    border-width: 10px;
+  }
+  .board thead th {
+    height: 56px;
+    font-size: 15.5px;
+  }
+  .board tbody th {
+    font-size: 15.5px;
+  }
+  .feature {
+    gap: 11px;
+    min-height: 58px;
+    padding: 6px 6px 6px 0;
+  }
+  .feature svg {
+    width: 34px;
+    height: 34px;
+  }
+  .tick svg {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 379px) {
+  .board {
+    --app-column: 62px;
+  }
+  .board thead th {
+    font-size: 14.5px;
+  }
+  .feature {
+    gap: 9px;
+  }
+  .feature svg {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 359px) {
+  .board {
+    --app-column: 64px;
+  }
+  .feature svg {
+    display: none;
+  }
+}

@@ -58,13 +58,15 @@ function overTheHouse(
 
 /**
  * Where the moon hangs over the house: up at the porch it is between the flag
- * and the chimney, and clear of the button in the corner beside it.
+ * and the chimney, and clear of the button in the corner beside it. A page may
+ * have it hang `lower`, as far as the house lets it.
  */
 export function moonOver(
   stage: Stage,
   porch: number,
   flag: boolean,
   { right, corners = 0, menu }: HouseFrame,
+  lower = 0,
 ) {
   const { centre, half, unit, eye } = stage;
   const radius = MOON * unit;
@@ -74,7 +76,7 @@ export function moonOver(
     beside - radius,
   );
   const high = eye.level - Math.min(292 * unit, eye.level - 86);
-  const y = Math.min(high, overTheHouse(stage, x, radius, flag));
+  const y = Math.min(high + lower, overTheHouse(stage, x, radius, flag));
   return { x, y, whole: y >= radius + CLEAR };
 }
 
@@ -165,8 +167,10 @@ export function sky({ stage, state }: Parts): void {
   const { far, mid, wood: woods, trees } = land();
   stage.plane(900, () => sheet(stage, far, "#6d4562", 3, 0.1));
   stage.plane(520, () => sheet(stage, mid, "#46305c", 3, 0.1));
-  stage.plane(240, () => sheet(stage, woods, "#33305a", 2.4, 0.08));
-  stage.plane(110, () => sheet(stage, trees, "#26495a", 2, 0.08));
+  // Next to another house, the light along these would show where the pictures meet.
+  const edge = state.setting.pair ? 0 : 0.08;
+  stage.plane(240, () => sheet(stage, woods, "#33305a", 2.4, edge));
+  stage.plane(110, () => sheet(stage, trees, "#26495a", 2, edge));
 
   function moon() {
     const up = state.moon?.at ?? 1;
@@ -178,6 +182,7 @@ export function sky({ stage, state }: Parts): void {
       state.porch,
       !!state.letters,
       state.frame,
+      state.setting.moon ?? 0,
     );
     const y = lerp(-radius * 1.2, lowest, up);
     for (const [round, colour, alpha] of HALO)

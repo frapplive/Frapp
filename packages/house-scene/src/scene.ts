@@ -10,6 +10,7 @@ import { Photos } from "./room/photos";
 import type { Parts } from "./scene-parts";
 import { phoneUnit, WIDE } from "./stands";
 import { type Outside, SceneState } from "./state";
+import { sharedPole } from "./street/garden";
 import type {
   HouseCommand,
   HouseEvent,
@@ -106,6 +107,9 @@ export class HouseScene {
         this.target = command.frame;
         this.measure();
         break;
+      case "setting":
+        this.parts.state.setting = command.setting;
+        break;
       case "finish":
         this.director.finish();
         break;
@@ -125,6 +129,20 @@ export class HouseScene {
   /** Where the mouse is across the picture, -1 to 1. */
   glance(across: number): void {
     this.glanceAt = this.parts.stage.reduced ? 0 : clamp(across, -1, 1);
+  }
+
+  /**
+   * How far across the canvas the pole a pair of houses share is, in points,
+   * and how big the house's unit is, for a page to stand both on it. You sway a
+   * little as you look, so it is where the last picture has it: ask again after
+   * each one. Null before the first, and for a house that isn't one of a pair.
+   */
+  pole(): { x: number; unit: number } | null {
+    const { stage, state } = this.parts;
+    const { pair } = state.setting;
+    if (!pair || !this.drawn) return null;
+    const [x] = stage.project(sharedPole(pair));
+    return { x, unit: stage.unit };
   }
 
   stop(): void {
@@ -287,9 +305,10 @@ export class HouseScene {
     return true;
   }
 
-  /** Canvas dots to a point: the screen's own, as far as this phone keeps up. */
+  /** Canvas dots to a point: the screen's own, as far as this phone keeps up, and fewer on a page that shows it smaller. */
   private get density(): number {
-    return Math.min(devicePixelRatio || 1, this.pace.sharpness);
+    const { shown = 1 } = this.parts.state.setting;
+    return Math.min(devicePixelRatio || 1, this.pace.sharpness) * shown;
   }
 
   /** Makes the canvas the size of its box, which leaves it blank. */

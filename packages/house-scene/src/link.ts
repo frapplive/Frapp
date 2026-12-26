@@ -1,4 +1,4 @@
-import type { HouseCommand, HouseFrame, HouseView } from "./view";
+import type { HouseCommand, HouseFrame, HouseSetting, HouseView } from "./view";
 
 type HouseSend = (commands: HouseCommand[]) => void;
 
@@ -11,6 +11,7 @@ export class HouseLink {
   private send: HouseSend | null = null;
   private view: HouseView | null = null;
   private frame: HouseFrame | null = null;
+  private setting: HouseSetting | null = null;
   private reduced = false;
   private paused = false;
 
@@ -22,6 +23,12 @@ export class HouseLink {
   leaveFree(frame: HouseFrame): void {
     this.frame = frame;
     this.say({ type: "frame", frame });
+  }
+
+  /** What is round the house, on a page that isn't a screen of the app. */
+  surround(setting: HouseSetting): void {
+    this.setting = setting;
+    this.say({ type: "setting", setting });
   }
 
   move(reduced: boolean): void {
@@ -40,16 +47,17 @@ export class HouseLink {
   }
 
   /**
-   * The drawing is there, and `send` reaches it. The frame goes before the
-   * view, so nothing is drawn in the wrong place first.
+   * The drawing is there, and `send` reaches it. The setting and the frame go
+   * before the view, so nothing is drawn in the wrong place first.
    */
   opened(send: HouseSend): void {
     this.send = send;
-    const { reduced, paused, frame, view } = this;
+    const { reduced, paused, setting, frame, view } = this;
     const all: HouseCommand[] = [
       { type: "motion", reduced },
       { type: "pause", paused },
     ];
+    if (setting) all.push({ type: "setting", setting });
     if (frame) all.push({ type: "frame", frame });
     if (view) all.push({ type: "view", view });
     send(all);

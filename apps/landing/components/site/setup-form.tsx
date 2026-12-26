@@ -1,7 +1,13 @@
 "use client";
 
 import { CHAPTER_NAME_MAX_LENGTH } from "@repo/validation";
-import { useId, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { captureLandingCta } from "../../lib/posthog/client";
 import { ChatMessage } from "./chat-message";
 import { Crest } from "./crest";
@@ -23,6 +29,17 @@ function Now() {
   return <time>{useSyncExternalStore(never, timeNow, () => "")}</time>;
 }
 
+/** What is in the field before the page is ready to hear it, which React would empty. */
+function useTypedEarly(id: string, tell: (typed: string) => void) {
+  const [typed] = useState(() =>
+    typeof document === "undefined"
+      ? ""
+      : (document.getElementById(id) as HTMLInputElement | null)?.value,
+  );
+  const pass = useEffectEvent(() => typed && tell(typed));
+  useEffect(() => void pass(), []);
+}
+
 /**
  * Where a chapter starts from the site: Frapp asks what the chapter is
  * called, and "Set it up" opens the web app with the name. A visitor who
@@ -34,15 +51,19 @@ export function SetupForm({
   name,
   onName,
   className,
+  endsPage = true,
 }: {
   startUrl: string;
   name: string;
   onName: (name: string) => void;
   className?: string;
+  /** Whether the page is over from here on, which is where the nav steps aside. */
+  endsPage?: boolean;
 }) {
   const id = useId();
+  useTypedEarly(id, onName);
   return (
-    <div className={className} data-nav-end>
+    <div className={className} data-nav-end={endsPage || undefined}>
       <ChatMessage
         face={<Crest width={18} height={21} />}
         from="Frapp"

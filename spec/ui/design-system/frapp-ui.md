@@ -645,6 +645,7 @@ Signing in, joining, finding and starting a chapter, agreeing to new Terms and p
 ### The house
 
 - `packages/house-scene` draws it, once for both apps: cut paper at night, a street with a house on it, its door, and the room behind. Web paints it on a canvas in the page; the phone runs the same page in a web view, so a change to it goes out over the air.
+- The marketing site's Chapters page draws it too. What only that page asks for, such as two houses next to each other, is its `HouseSetting`; what one leaves out is the app's own ([`landing/README.md`](../landing/README.md)).
 - A screen says what it wants seen (`HouseView`) and where its own words leave room. The drawing works out how to get there and says when it has. `@repo/hooks/start-house` has the view behind each screen.
 - It is decoration: it takes no presses, a screen reader never meets it, and no word or control is ever drawn in it.
 - Anything in the room is whole. Nothing is cut by an edge, and nothing covers what it isn't meant to (Paul, 2026-12-21, of the old house: "stuff overlaps in the wrong ways").

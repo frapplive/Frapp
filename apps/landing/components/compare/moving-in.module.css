@@ -1,0 +1,89 @@
+.stairwell {
+  --paint:
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.035) 0 38px,
+      transparent 38px 76px
+    ),
+    #294a73;
+  --lamp: radial-gradient(
+    50% 60% at 62% 40%,
+    rgba(255, 214, 150, 0.2),
+    transparent
+  );
+  --floor: none;
+  --floor-height: 0px;
+  --room-head: clamp(80px, 8vw, 118px);
+  --width: clamp(1100px, 100vw, 1440px);
+  /* As tall as the drawing. */
+  height: calc(var(--width) * 0.5694);
+}
+.words {
+  max-width: calc(1440px - 2 * var(--site-gutter));
+  margin: 0 auto;
+}
+.button {
+  margin-top: 28px;
+}
+.stairs {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: -1;
+  width: var(--width);
+  max-width: none;
+  height: auto;
+  overflow: visible;
+  translate: -50%;
+}
+
+/* They get it up a stair, a little at a time. */
+@media (prefers-reduced-motion: no-preference) {
+  .stairwell[data-lit] .couch {
+    animation: tip 1.9s 0.5s ease-in-out both;
+  }
+}
+@keyframes tip {
+  from,
+  to {
+    transform: none;
+  }
+  18% {
+    transform: rotate(-1.7deg);
+  }
+  38% {
+    transform: rotate(1.5deg);
+  }
+  58% {
+    transform: rotate(-1.2deg);
+  }
+  78% {
+    transform: rotate(0.7deg);
+  }
+}
+
+/* The other size is only unseen, so the couch doesn't move again when a phone is turned. */
+@media (min-width: 900px) {
+  .narrow {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1079px) {
+  .ahead {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .stairwell {
+    --room-head: 64px;
+    --width: min(520px, max(100vw, 360px) * 1.103);
+    --room-foot: calc(var(--width) * 1.209 - 60px);
+    height: auto;
+  }
+  .words {
+    max-width: 520px;
+  }
+  .wide {
+    visibility: hidden;
+  }
+}

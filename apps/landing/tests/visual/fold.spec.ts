@@ -30,7 +30,8 @@ import { expect, test, type Page } from "@playwright/test";
  *  9. On Chat's phone the message box is one row until the reply is typed.
  * 10. What a scene on a feature page plays by itself (the poll, the movie
  *     screen, the draft, posting an answer and the rest) can be stepped through
- *     from the keyboard, back to its start, and so can what is there to pick.
+ *     from the keyboard, back to its start, and so can what is there to pick,
+ *     the upvotes on Chapters and the switch between the Compare pages.
  */
 
 const ROUTES = [
@@ -107,6 +108,10 @@ test.describe("the fold", () => {
     ["/documents", "Set up your chapter", 390, 844],
     ["/ask", "Set up your chapter", 1440, 900],
     ["/ask", "Set up your chapter", 390, 844],
+    ["/chapters", "Set up your chapter", 1440, 900],
+    ["/chapters", "Set up your chapter", 390, 844],
+    ["/about", "Set up your chapter", 1440, 900],
+    ["/about", "Set up your chapter", 390, 844],
   ] as const) {
     test(`${route}'s headline and main button are inside the first screen at ${width}`, async ({
       page,
@@ -142,16 +147,20 @@ test("one composition at a time on each side of 1024", async ({ page }) => {
 
 test("reduced motion lights every room without a scroll", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await open(page, "/pricing", 1440, 900);
-  await expect(page.locator("main [data-lit]")).toHaveCount(3);
-  await open(page, "/councils", 1440, 900);
-  await expect(page.locator("main [data-lit]")).toHaveCount(3);
-  await open(page, "/chat", 1440, 900);
-  await expect(page.locator("main [data-lit]")).toHaveCount(4);
-  await open(page, "/events", 1440, 900);
-  await expect(page.locator("main [data-lit]")).toHaveCount(5);
-  await open(page, "/minutes", 1440, 900);
-  await expect(page.locator("main [data-lit]")).toHaveCount(5);
+  for (const [route, rooms] of [
+    ["/pricing", 3],
+    ["/councils", 3],
+    ["/chapters", 3],
+    ["/chat", 4],
+    ["/events", 5],
+    ["/minutes", 5],
+    ["/about", 4],
+    ["/compare/groupme", 4],
+    ["/compare/discord", 4],
+  ] as const) {
+    await open(page, route, 1440, 900);
+    await expect(page.locator("main [data-lit]")).toHaveCount(rooms);
+  }
   // What plays by itself is at its end, so nothing is left out.
   for (const [route, ends] of [
     ["/tasks", { "Send it back": 1, "Start over": 1 }],
@@ -184,7 +193,10 @@ for (const [route, width, height] of [
   ["/pricing", 390, 664],
   ["/councils", 1440, 700],
   ["/councils", 390, 664],
+  ["/chapters", 1440, 700],
+  ["/chapters", 390, 664],
   ["/about", 1440, 700],
+  ["/compare/groupme", 390, 664],
   // A page that ends on the footer alone.
   ["/support", 390, 664],
 ] as const) {
@@ -201,6 +213,20 @@ for (const [route, width, height] of [
     await expect(nav).toBeVisible();
   });
 }
+
+test("the nav comes back after a form with more of the page under it", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, "/chapters", 1440, 700);
+  const nav = page.getByRole("navigation", { name: "Site" });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(nav).toBeHidden();
+  await page
+    .getByRole("heading", { name: "Bring in another chapter" })
+    .evaluate((el) => el.scrollIntoView());
+  await expect(nav).toBeVisible();
+});
 
 test("the sign is clear of the nav while its name is typed", async ({
   page,
@@ -467,6 +493,41 @@ test.describe("from the keyboard", () => {
     });
   }
 
+  test("an upvote counts, and can be taken back", async ({ page }) => {
+    await open(page, "/chapters", 1440, 900);
+    const upvote = page.getByRole("button", {
+      name: /^Upvote One playlist everybody can add to for the bus/,
+    });
+    // The keyboard on it keeps the others from upvoting by themselves.
+    await upvote.focus();
+    for (const [upvotes, yours] of [
+      ["8", "true"],
+      ["7", "false"],
+    ] as const) {
+      await page.keyboard.press("Enter");
+      await expect(upvote).toHaveText(upvotes);
+      await expect(upvote).toHaveAttribute("aria-pressed", yours);
+    }
+  });
+
+  test("the other app is one press away on Compare, and the keyboard stays on it", async ({
+    page,
+  }) => {
+    await open(page, "/compare/groupme", 1440, 900);
+    const other = page
+      .getByRole("navigation", { name: "Compare with" })
+      .getByRole("link", { name: "Discord" });
+    await expect(other).not.toHaveAttribute("aria-current", "page");
+    await other.focus();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/compare\/discord$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Frapp and Discord",
+    );
+    await expect(other).toHaveAttribute("aria-current", "page");
+    await expect(other).toBeFocused();
+  });
+
   test("a question changes the answer", async ({ page }) => {
     await open(page, "/", 1440, 900);
     const question = page.getByRole("button", {
@@ -483,7 +544,11 @@ test.describe("from the keyboard", () => {
   test("a typed name goes to the web app, and starting without one works too", async ({
     page,
   }) => {
-    for (const typed of ["Example chapter", ""]) {
+    for (const [route, typed] of [
+      ["/", "Example chapter"],
+      ["/", ""],
+      ["/chapters", "Example chapter"],
+    ] as const) {
       let asked: URL | null = null;
       await page.route("**/found**", async (route) => {
         asked = new URL(route.request().url());
@@ -493,7 +558,7 @@ test.describe("from the keyboard", () => {
           body: "<h1>Start</h1>",
         });
       });
-      await open(page, "/", 390, 844);
+      await open(page, route, 390, 844);
       const name = page.getByRole("textbox", { name: "Your chapter's name" });
       await name.fill(typed);
       await name.press("Enter");

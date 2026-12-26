@@ -1,0 +1,80 @@
+.lawn {
+  /* The sun is already out: nothing here comes on as they arrive. */
+  --paint:
+    radial-gradient(60% 60% at 60% 60%, rgba(255, 240, 170, 0.16), transparent),
+    #3d8455;
+  --lamp: none;
+  --floor: none;
+  --floor-height: 0px;
+  --room-edge: 0px;
+  --room-head: clamp(108px, 8.6vw, 130px);
+}
+.words {
+  position: relative;
+  z-index: 2;
+  max-width: 1280px;
+  margin: 0 auto;
+  text-align: center;
+}
+.words nav {
+  margin-inline: auto;
+}
+.words h1 {
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.words p {
+  max-width: none;
+  margin-top: 16px;
+}
+.blankets {
+  --width: clamp(940px, 100vw, 1560px);
+  position: relative;
+  left: 50%;
+  z-index: -1;
+  width: var(--width);
+  max-width: none;
+  height: auto;
+  margin-top: 22px;
+  overflow: visible;
+  translate: -50%;
+}
+
+/* The other size is only unseen, so a blanket that has unfolded doesn't again when a phone is turned. */
+@media (min-width: 900px) {
+  .narrow {
+    position: absolute;
+    visibility: hidden;
+  }
+}
+@media (max-width: 979px) {
+  .extra {
+    display: none;
+  }
+}
+@media (max-width: 899px) {
+  .lawn {
+    --room-head: 100px;
+  }
+  .words {
+    max-width: 520px;
+    text-align: left;
+  }
+  .words nav {
+    margin-inline: 0;
+  }
+  .blankets {
+    --width: min(520px, 110.3vw);
+    margin-top: 30px;
+  }
+  .wide {
+    position: absolute;
+    visibility: hidden;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 34px;
+  }
+}

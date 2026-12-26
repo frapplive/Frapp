@@ -16,7 +16,8 @@ Getting a chapter's president or an officer to start their chapter on Frapp by t
 | A page for each feature | In Home's look, built as drawn: Chat, Events and Meetings (2026-12-24), Tasks, Documents and Ask (2026-12-25) | On Chat's phone the message box is one row until somebody types, then holds their message: "the chat page should show a collapsed composer until the user starts typing and then their message and maybe an image" (Paul) |
 | Councils | A page of their own, built as drawn, with the price at the end (2026-12-24) | "Put the pricing model somewhere besides the top. The idea is to make them feel this is something they can’t live without", and "Please don’t overdo it. It’s a subtle art" (Paul). The real screens make the case, and no line claims it |
 | Founding chapters' say | A suggestions board, never a list of what we fixed (2026-12-23) | "Suggest something" on Home and Suggestions in the footer open the web app's `/suggestions` ([#8869](https://github.com/frapplive/Frapp/issues/8869)), where a Frapp account is needed to read |
-| Referral | On the Chapters page only, two months each (2026-12-09) | "Refer a chapter" sits on `/chapters` and nowhere else. Nothing tracks a referral yet; it is credited by hand |
+| Referral | On the Chapters page only, two free months for both chapters (2026-12-09) | "Bring in another chapter" sits on `/chapters` and nowhere else, and opens the chapter's own link in the app's settings. How the months are earned stays off the site: "Keep the exact usage rules hidden please" (Paul, 2026-12-23) |
+| About, Compare and Chapters | In Home's look, built as drawn (2026-12-25) | [Chapters](#chapters), [Compare](#compare) and [About](#about) |
 | Apps page | A platforms page, no buttons | iPhone, Mac, Windows and web, with Android as on the way. No store or download link until the stores open |
 
 Two findings bind the copy. GroupMe has Mac and Windows apps, so no page may say otherwise and the compare tables carry no desktop row. And the site's analytics are anonymous by design: a press on a control carries what it was, where it sat and `SITE_VERSION`, and starting a chapter says only whether a name was typed, never the name.
@@ -41,12 +42,12 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 | `/` | Home | Below |
 | `/chat`, `/events`, `/minutes` | Chat, Events and Meetings | [Below](#chat-events-and-meetings) |
 | `/tasks`, `/documents`, `/ask` | Tasks, Documents and Ask | [Below](#tasks-documents-and-ask) |
-| `/chapters` | Chapters | Where Frapp started (the one real chapter, drawn without names), and the founding and referral offers |
+| `/chapters` | Chapters | [Below](#chapters) |
 | `/pricing` | Pricing | [Below](#pricing) |
 | `/councils` | Councils | [Below](#councils) |
 | `/apps` | Apps | The devices drawn and the platforms listed. No links out |
-| `/compare/groupme`, `/compare/discord` | Compare | "Frapp and X": the features X does not have, drawn as cards, then a tick table with the rows X wins kept. Every competitor cell is checked on the competitor's own help pages on the day it changes |
-| `/about` | About | What Frapp is, how it is built, and how to send feedback or get support |
+| `/compare/groupme`, `/compare/discord` | Compare | [Below](#compare) |
+| `/about` | About | [Below](#about) |
 | `/changelog` | What's new | `RELEASE_NOTES` from `@repo/validation`, the list the apps' What's new reads, so it never holds entries of its own |
 | `/terms`, `/privacy`, `/ferpa`, `/support` | Legal and support | One prose layout. `/support` is the public support URL both app stores require |
 | `/join` | Not a page | Redirects to the web app's `/join` with the invite query intact ([`../../product/surfaces.md`](../../product/surfaces.md) Landing) |
@@ -159,11 +160,51 @@ What these pages leave off, on purpose, because the app doesn't do it:
 
 The phone screens on the six feature pages are pictures, one folder of them beside each page's components, so a new look in the app is a new set of pictures.
 
+### Chapters
+
+Where Frapp started, and the chapter a visitor would start (Paul, 2026-12-25). The houses and the room are the app's own drawing, the one people sign in at ([`packages/house-scene`](../../../packages/house-scene)), run live on the page, so a change to how the app draws them shows here too.
+
+| Part | What it says |
+| --- | --- |
+| The house at night | Frapp started in our chapter, at a named school. The chapter itself isn't named |
+| Night game | The suggestions board is the scoreboard. Upvote one, and the people in the stands who'd say the same hold up a sign |
+| Your room | What the first 25 chapters pay, and a room that fills with things and people. The name typed into the form goes up on its wall, letter by letter |
+| Two houses | Bring in another chapter: a string of lights runs from one house to the next and comes on. The button opens the chapter's plan in the app, where its link is |
+
+What the page leaves off, on purpose: that a chapter gets new features first (only ours does), how many members a chapter has, how the free months are earned, and any promise that a suggestion gets built.
+
+### Compare
+
+One page each for GroupMe and Discord, in the same drawing, with a switch between them.
+
+| Part | What it says |
+| --- | --- |
+| Lawn | Two picnic blankets, with what each app has laid out on them. Come from the other Compare page and the blanket unfolds |
+| Moving boxes | What Frapp has that the other app doesn't, one box each, and each opens that feature's page |
+| Letter board | The same things as a table of ticks, with the rows the other app wins kept |
+| Stairs | A couch on its way up, and the main button |
+
+Every cell about another app is checked in that app's own help pages and posts on the day it changes. A cell holds a tick or a dash, never words: a difference that needs explaining is left out. What the page leaves off: a row about computers (GroupMe has Mac and Windows apps), Android until Frapp's is out, another app's price, and bringing old chats along, which Frapp doesn't do.
+
+### About
+
+Who makes Frapp, for somebody deciding whether to trust it with a chapter.
+
+| Part | What it says |
+| --- | --- |
+| River town | We run a chapter too, and where |
+| Three lists | Running a chapter takes less work every year |
+| Dock | Our chapter uses every update before anybody else's does |
+| Diner | What's new, as a newspaper. Its lines are real ones out of `RELEASE_NOTES`, and a test checks them |
+| Front porch | Feedback is always welcome, by email, or get support |
+
+It never says "we read every message" (Paul, 2026-11-27).
+
 ### Two compositions
 
-Home, the six feature pages, Pricing, Councils, the nav and the endings are one markup that reflows, with their styles beside each component. Chapters and Apps are still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)). They move to Home's look one at a time.
+Every page in Home's look, the nav and the endings are one markup that reflows, with their styles beside each component. Only Apps is still drawn twice: a wide composition at 1024 and up on a 1440 frame that scales in steps, and a phone one below 1024 (`.only-wide`, `.only-narrow` in [`app/site.css`](../../../apps/landing/app/site.css)).
 
-[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources and the start form from the keyboard.
+[`tests/visual/fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts) checks the built site: no sideways scroll on any page from 320 to 1920 wide, the headline and button of every page in Home's look in the first screen on a laptop and a phone, every room lit under reduced motion, the nav out of the way at the end of a page, the logo arriving at once every time it's pressed, the number of people by touch, and the menu, the questions, the number of people, what a council shares, the poll, the steps a scene goes through, who can open a folder, an answer's sources, an upvote on the scoreboard, the other Compare page and the start form from the keyboard.
 
 ### What the frames may draw
 

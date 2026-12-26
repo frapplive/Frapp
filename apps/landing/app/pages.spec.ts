@@ -12,7 +12,7 @@ import {
 import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
 import { describe, expect, it } from "vitest";
 import { ReleaseNoteChangeCard } from "../components/changelog/release-note-change-card";
-import { COMPARE_PAGES } from "../components/compare/compare-page";
+import { COMPARE_PAGES } from "../components/compare/pages";
 import { landingAuthUrls } from "../lib/auth-urls";
 import {
   COUNCIL_PRICE_LINE,
@@ -113,8 +113,11 @@ const NOT_SCENES = new Set([
 ]);
 const SCENE_PAGES = PAGES.filter(([route]) => !NOT_SCENES.has(route));
 
-/** The pages that end on the footer alone, with no price and no form. */
-const FOOTER_ONLY = new Set([
+/** The pages with no price and no form for the chapter's name. */
+const NO_PRICE = new Set<string>([
+  ROUTES.about,
+  ROUTES.compareGroupMe,
+  ROUTES.compareDiscord,
   "/terms",
   "/privacy",
   "/ferpa",
@@ -181,7 +184,7 @@ describe("every page", () => {
       expect(new Set(starts)).toEqual(new Set([startUrl]));
       const forms = [...html.matchAll(/<form[^>]*action="([^"]*)"/g)];
       expect(forms.map(([, action]) => action)).toEqual(
-        FOOTER_ONLY.has(route) || SIGN_ONLY.has(route) ? [] : [startUrl],
+        NO_PRICE.has(route) || SIGN_ONLY.has(route) ? [] : [startUrl],
       );
     },
   );
@@ -207,7 +210,7 @@ describe("every page", () => {
 
   it("states the price as one sentence, with what comes after free in it", () => {
     for (const [route, html] of PAGES) {
-      if (!FOOTER_ONLY.has(route))
+      if (!NO_PRICE.has(route))
         expect(text(html), route).toContain(
           route === "/councils" ? COUNCIL_PRICE_LINE : PRICE_LINE,
         );
@@ -236,10 +239,13 @@ describe("every page", () => {
   );
 
   it("names the referral offer on the Chapters page only (Paul, 2026-12-02)", () => {
+    const offer = /another chapter in|two free months|bring in another/i;
     for (const [route, html] of PAGES) {
-      if (route === "/chapters")
-        expect(text(html)).toContain("Refer a chapter");
-      else expect(text(main(html)), route).not.toContain("Refer a chapter");
+      if (route === "/chapters") {
+        expect(text(html)).toContain("Bring in another chapter");
+        expect(html).toContain(`href="${landingAuthUrls().chapterPlanUrl}"`);
+      } else if (route !== "/changelog")
+        expect(text(main(html)), route).not.toMatch(offer);
     }
   });
 });
@@ -402,10 +408,10 @@ describe("compare pages", () => {
         body.match(/<span class="sr-only">No<\/span>/g) ?? [],
       ).toHaveLength(expectedNo);
       expect(
-        body.match(/<span aria-hidden="true">–<\/span>/g) ?? [],
+        body.match(/<span class="[^"]*dash[^"]*" aria-hidden="true">/g) ?? [],
       ).toHaveLength(expectedNo);
       expect(
-        body.match(/<span class="ok" aria-hidden="true">/g) ?? [],
+        body.match(/<span class="[^"]*tick[^"]*" aria-hidden="true">/g) ?? [],
       ).toHaveLength(expectedYes);
     },
   );

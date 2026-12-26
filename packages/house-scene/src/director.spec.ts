@@ -217,6 +217,45 @@ describe("at the door", () => {
   );
 });
 
+describe("a house nobody is home in yet", () => {
+  const dark: HouseView = { ...FRAPP_HOUSE, letters: "DR", lit: false };
+  const lit: HouseView = { ...dark, lit: true };
+
+  it("wakes at an even pace, and takes 2.6 seconds over it", () => {
+    director.show(dark);
+    expect(state.awake).toBe(0);
+    director.show(lit);
+    for (const part of [0.25, 0.5, 0.75]) {
+      run(650);
+      expect(state.awake).toBeCloseTo(part, 1);
+    }
+    run(550);
+    expect(state.awake).toBeLessThan(1);
+    run(200);
+    expect(state.awake).toBe(1);
+    expect(director.tweens.busy).toBe(false);
+  });
+
+  it("is awake at once on a tap, and when motion is reduced", () => {
+    director.show(dark);
+    director.show(lit);
+    run(300);
+    director.finish();
+    expect(state.awake).toBe(1);
+    stage.reduced = true;
+    director.show(dark);
+    expect(state.awake).toBe(0);
+    director.show(lit);
+    expect(state.awake).toBe(1);
+  });
+
+  it("isn't what the next house is", () => {
+    director.show(dark);
+    director.show({ ...FRAPP_HOUSE, letters: "LM" });
+    expect(state).toMatchObject({ letters: "LM", awake: 1 });
+  });
+});
+
 describe("the room", () => {
   it("hangs only what is new, and leaves what is up where it is", () => {
     const one = { id: "a", initials: "AB", photo: null };

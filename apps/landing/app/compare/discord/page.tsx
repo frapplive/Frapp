@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
-import { COMPARE_PAGES, ComparePage } from "../../../components/compare/compare-page";
+import { ComparePage } from "../../../components/compare/compare-page";
 import { routeMetadata } from "../../../lib/route-metadata";
-
-const page = COMPARE_PAGES.discord;
+import { ROUTES } from "../../../lib/site";
 
 export const metadata: Metadata = routeMetadata({
   title: "Frapp vs Discord for your fraternity or sorority",
-  description: `How Frapp and Discord compare for a fraternity or sorority chapter. ${page.lead}`,
-  path: "/compare/discord",
+  description:
+    "How Frapp and Discord compare for a fraternity or sorority chapter. Frapp is a group chat with your meetings, tasks and files in it.",
+  path: ROUTES.compareDiscord,
 });
 
-/** Frapp and Discord, side by side (#6538). */
+/** Frapp and Discord, side by side. */
 export default function CompareDiscordPage() {
   return <ComparePage other="discord" />;
 }

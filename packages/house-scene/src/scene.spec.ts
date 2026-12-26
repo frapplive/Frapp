@@ -8,6 +8,7 @@ import {
   type HouseCommand,
   type HouseEvent,
   type HouseFrame,
+  type HouseSetting,
   type HouseView,
 } from "./view";
 
@@ -210,6 +211,76 @@ describe("the screen changing under it", () => {
     listening.get("contextrestored")?.();
     run(2);
     expect(pictures).toBeGreaterThan(0);
+  });
+});
+
+describe("on a page that has it its own way", () => {
+  const theirs: HouseView = { ...FRAPP_HOUSE, letters: "LM" };
+  const LAPTOP = { top: 0, right: 0, bottom: 0, left: 0 };
+
+  beforeEach(() => {
+    [canvas.clientWidth, canvas.clientHeight] = [1037, 760];
+    resized();
+  });
+
+  it.each([
+    { pair: "left", x: 284 },
+    { pair: "right", x: 76 },
+  ] as const)(
+    "says where the pole is that the $pair one of two houses shares",
+    ({ pair, x }) => {
+      scene.send({ type: "setting", setting: { pair } });
+      scene.send({ type: "frame", frame: LAPTOP });
+      scene.send({ type: "view", view: theirs });
+      // There is no saying before there is a picture of it.
+      expect(scene.pole()).toBeNull();
+      const seen = new Set<number>();
+      for (let i = 0; i < 8; i++) {
+        run(30);
+        const { stage } = parts();
+        const [across] = stage.project([x, 147, -236]);
+        expect(scene.pole()).toEqual({ x: across, unit: stage.unit });
+        seen.add(across);
+      }
+      // It sways with you, so a page has to go on asking.
+      expect(seen.size).toBeGreaterThan(1);
+    },
+  );
+
+  it("has no pole to share for a house by itself", () => {
+    scene.send({ type: "frame", frame: LAPTOP });
+    scene.send({ type: "view", view: theirs });
+    run(5);
+    expect(scene.pole()).toBeNull();
+  });
+
+  it("is drawn no sharper than it is seen", () => {
+    vi.stubGlobal("devicePixelRatio", 2);
+    scene.send({ type: "frame", frame: LAPTOP });
+    scene.send({ type: "view", view: theirs });
+    run(5);
+    expect(canvas.width).toBe(2074);
+    scene.send({ type: "setting", setting: { shown: 0.5 } });
+    run(5);
+    expect(canvas.width).toBe(1037);
+    scene.send({ type: "setting", setting: {} });
+    run(5);
+    expect(canvas.width).toBe(2074);
+  });
+
+  it("is so from its first picture when it is told that before anything else", () => {
+    const setting: HouseSetting = { pair: "right", moon: null };
+    scene.send({ type: "setting", setting });
+    scene.send({ type: "frame", frame: LAPTOP });
+    scene.send({ type: "view", view: { ...theirs, lit: false } });
+    run(1);
+    expect(parts().state).toMatchObject({
+      setting,
+      awake: 0,
+      moon: { at: 0 },
+    });
+    expect(scene.pole()).not.toBeNull();
+    expect(failures()).toEqual([]);
   });
 });
 
