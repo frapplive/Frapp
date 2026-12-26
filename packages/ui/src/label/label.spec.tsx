@@ -27,30 +27,30 @@ describe.each(Object.entries(labelStates))("%s", (_, { props, draws }) => {
 });
 
 it("is printed by the paper it is on: dark ink on a sheet, light on a color", () => {
-  const seen = (night: boolean, part: string) =>
+  const seen = (part: string, on?: "ticket" | "card") =>
     styleOnPhone(
       labelLook,
-      draw(Label, { word: "Required", ink: "bad" as const, night }),
+      draw(Label, { word: "Required", ink: "bad" as const, on }),
       part,
     );
-  expect(seen(false, "word").color).toBe(paper.inkRust);
-  expect(seen(false, "frame").backgroundColor).toBe(paper.label);
-  expect(seen(true, "word").color).toBe(paper.inkRustLight);
-  expect(seen(true, "frame").backgroundColor).toBe(paper.labelNight);
+  expect(seen("word").color).toBe(paper.inkRust);
+  expect(seen("frame").backgroundColor).toBe(paper.label);
+  expect(seen("word", "ticket").color).toBe(paper.inkRustLight);
+  expect(seen("frame", "ticket").backgroundColor).toBe(paper.labelNight);
+  expect(seen("word", "card").color).toBe(paper.inkLate);
+  expect(seen("frame", "card").backgroundColor).toBe(paper.labelTask);
 });
 
 it("reads on every paper it is printed on", () => {
-  const sheets = [
-    ...[paper.sheet, paper.sheetEnd],
-    ...[paper.peach, paper.peachEnd],
-  ];
-  const cuts = Object.values(ticket).flatMap(({ near, far }) => [near, far]);
-  for (const [night, papers] of [
-    [false, sheets],
-    [true, cuts],
+  const { task, ...events } = ticket;
+  const cuts = Object.values(events).flatMap(({ near, far }) => [near, far]);
+  for (const [on, papers] of [
+    [undefined, [paper.sheet, paper.sheetEnd]],
+    ["ticket", cuts],
+    ["card", [task.near, task.far]],
   ] as const)
     for (const ink of ["good", "bad", "plain"] as const) {
-      const worn = draw(Label, { word: "Required", ink, night });
+      const worn = draw(Label, { word: "Required", ink, on });
       const color = styleOnPhone(labelLook, worn, "word").color as string;
       const tint = styleOnPhone(labelLook, worn, "frame").backgroundColor;
       for (const under of papers)

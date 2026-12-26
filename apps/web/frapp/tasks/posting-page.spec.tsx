@@ -217,14 +217,12 @@ describe("reading it", () => {
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
-  it("draws its note: the name, the due, who and how many", () => {
+  it("draws its card: the name, the due and who it is open to", () => {
     draw();
     expect(screen.getAllByText("Stock the pantry").length).toBeGreaterThan(0);
-    expect(
-      screen.getByText(
-        `Anyone in the chapter · ${POSTING_PAGE_WORDS.canClaim(12)}`,
-      ),
-    ).toBeTruthy();
+    expect(screen.getAllByText("Anyone in the chapter").length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText("Top shelf first")).toBeTruthy();
     expect(screen.getByText("Buy the cans")).toBeTruthy();
   });

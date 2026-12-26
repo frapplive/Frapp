@@ -103,7 +103,6 @@ export * from "./needs-you";
 export * from "./needs-you-writes";
 export * from "./new-messages";
 export * from "./new-minutes";
-export * from "./note-steps";
 export * from "./now-or-next";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
@@ -169,6 +168,7 @@ export * from "./task-card";
 // Mentioning a task in chat with `+` (#6485).
 export * from "./task-mentions";
 export * from "./task-review";
+export * from "./task-steps";
 export * from "./task-views";
 export * from "./types-list-words";
 export * from "./unloaded-reads";

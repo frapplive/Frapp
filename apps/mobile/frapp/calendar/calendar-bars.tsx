@@ -2,11 +2,10 @@ import { StyleSheet, View } from "react-native";
 import { CALENDAR_WORDS } from "@repo/hooks";
 import { TASK_VIEW_WORDS } from "@repo/hooks/calendar-task-view";
 import { space } from "@repo/theme/phone";
-import { Group } from "../ui/row";
 import {
   Skeleton,
   SkeletonHeading,
-  SkeletonRow,
+  SkeletonTasks,
   SkeletonTicket,
 } from "../ui/states";
 
@@ -31,17 +30,13 @@ export function DayBars() {
   );
 }
 
-/** Tasks while they load: a section's name over its rows. */
+/** Tasks while they load: a section's name over its cards. */
 export function TasksBars() {
   return (
     <Skeleton label={TASK_VIEW_WORDS.loading}>
       <View style={styles.day}>
         <SkeletonHeading over="section" />
-        <Group>
-          <SkeletonRow lead="circle" width="long" />
-          <SkeletonRow lead="circle" />
-          <SkeletonRow lead="circle" width="long" />
-        </Group>
+        <SkeletonTasks count={3} />
       </View>
     </Skeleton>
   );

@@ -40,7 +40,7 @@ When two lines below pull against each other, that sentence decides.
 
 | Default | Why | Break it when |
 | --- | --- | --- |
-| **Compact rows, not cards.** A face or symbol, a title, and one quiet line of facts. | A chapter has long lists, and people scan them. | It is a moment worth slowing down for. |
+| **Compact rows, not cards.** A face or symbol, a title, and one quiet line of facts. | A chapter has long lists, and people scan them. | It is an event or a task, which each have one shape everywhere, or a moment worth slowing down for. |
 | **Long names shorten, long lists get a search, counts stop at 99+.** | A real chapter has over 100 roles and about 40 channels. | |
 | **The main button is grey until it can be pressed.** | It shows that something is still needed. | |
 | **Never lose work.** Leaving a form keeps a draft or asks "Discard your changes?" | People get interrupted. | Nothing was changed. |

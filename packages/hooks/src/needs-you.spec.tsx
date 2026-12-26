@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   hideUntil,
+  needsYouBox,
   needsYouKeys,
   needsYouList,
   shownNeedsYou,
@@ -398,6 +399,24 @@ describe("a council event's empty role (#8909)", () => {
     const hidden = list({ tasks: false, events: false });
     await waitFor(() => expect(GET).toHaveBeenCalled());
     expect(hidden.current).toBeNull();
+  });
+});
+
+describe("needsYouBox", () => {
+  const row = list({}, [task("a", { due_date: "2026-12-20" })]).rows[0]!;
+  const box = (drawn: typeof row, done: boolean, held: boolean) =>
+    needsYouBox(
+      { row: drawn, done },
+      { due: true, held, tick: vi.fn(), clear: vi.fn() },
+    );
+
+  it("ticks a task, or is only drawn, ticked or not, where it can't", () => {
+    expect(box(row, false, false)).toMatchObject({ done: false });
+    expect(box(row, false, true)).toBe("open");
+    expect(box(row, true, true)).toBe("done");
+    expect(box({ ...row, tick: null } as typeof row, false, false)).toBe(
+      "open",
+    );
   });
 });
 

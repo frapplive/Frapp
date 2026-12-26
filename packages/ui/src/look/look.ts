@@ -40,8 +40,8 @@ export type Colour =
   | `event.${keyof typeof eventTypeColor}`
   | `paper.${keyof typeof paper}`
   | `dot.${TicketColour}`
-  | `ticket.${TicketColour}`
-  | `ticketStub.${TicketColour}`;
+  | `ticket.${keyof typeof ticket}`
+  | `ticketStub.${keyof typeof ticket}`;
 /** What a part is cut from: a color that falls away from its lit side. */
 export type Paper =
   (typeof PAPERS | typeof CARDS)[number] | `ticket.${keyof typeof ticket}`;

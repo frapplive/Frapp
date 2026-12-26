@@ -109,11 +109,11 @@ export type PostingPage =
       /** "Due Fri, Dec 18". */
       due: string;
       dueUrgent: boolean;
-      /** "Someone in Philanthropy · 12 members can claim it · From Chapter". */
+      /** "Someone in Philanthropy · From Chapter". */
       meta: string;
       /** Who may claim it, in full, for the Who can claim row. */
       who: string;
-      /** Proof needed and points, as a task's note prints them. */
+      /** Proof needed and points, as a task's card prints them. */
       labels: PaperLabel[];
       /** Hands it over, changes who, edits and takes it down. */
       canManage: boolean;
@@ -156,11 +156,7 @@ export function postingPageOf(
     posting,
     due: formatDueOn(dueAt, parts.now) ?? dueAt,
     dueUrgent: taskDueLine(dueAt, "TODO", parts.now)?.overdue ?? false,
-    meta: [
-      who,
-      POSTING_PAGE_WORDS.canClaim(posting.eligible_count),
-      parts.meeting ? POSTING_PAGE_WORDS.from(parts.meeting) : null,
-    ]
+    meta: [who, parts.meeting ? POSTING_PAGE_WORDS.from(parts.meeting) : null]
       .filter(Boolean)
       .join(" · "),
     who,

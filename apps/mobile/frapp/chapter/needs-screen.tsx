@@ -2,32 +2,31 @@ import { StyleSheet, View } from "react-native";
 import { useShellLook } from "@repo/hooks/shell-look";
 import { CHANNELS_HOME_WORDS, LOADING_WORDS } from "@repo/validation";
 import { space } from "@repo/theme/phone";
-import { type NoteSize } from "@repo/ui/phone/note";
 import { tabLabel } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
-import { PaperGrid } from "../ui/paper";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
-import { useFirstStepsNote } from "./first-steps";
-import { useNotes } from "./notes";
+import { ErrorCard, Skeleton, SkeletonTasks } from "../ui/states";
+import { TaskStack } from "../ui/task-card";
+import { useFirstStepsCard } from "./first-steps";
+import { useNeedsCards } from "./needs-cards";
 
 /**
- * Everything that needs the member (#9142), opened from the two notes on top
- * of the Chapter tab: all of them, one under another, soonest first, then the reminders still to
+ * Everything that needs the member (#9142), opened from the two cards
+ * on the Chapter tab: all of them, one under another, soonest first, then the reminders still to
  * come. Where a read failed it says so over what did load.
  */
 export function NeedsScreen() {
   const open = useShellNav();
   const { access } = useShellLook();
-  const notes = useNotes(open);
-  const steps = useFirstStepsNote(open);
-  const { ahead, state } = notes;
+  const needs = useNeedsCards(open);
+  const steps = useFirstStepsCard(open);
+  const { ahead, state } = needs;
   const waiting = [
-    ...(steps.draw ? [steps.draw] : []),
-    ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
+    ...(steps.card ? [steps.card] : []),
+    ...needs.due.map(needs.drawDue),
   ];
   return (
     <Screen
@@ -39,7 +38,7 @@ export function NeedsScreen() {
     >
       {state === "coming" ? (
         <Skeleton label={LOADING_WORDS.page(CHANNELS_HOME_WORDS.needsYou)}>
-          <SkeletonNotes size="strip" />
+          <SkeletonTasks />
         </Skeleton>
       ) : state === "in" && waiting.length + ahead.length === 0 ? (
         <EmptyPlace place="needsYou" />
@@ -48,27 +47,23 @@ export function NeedsScreen() {
           {state === "missing" ? (
             <ErrorCard
               title={CHANNELS_HOME_WORDS.needsYouFailed}
-              error={notes.missing.error}
-              retrying={notes.missing.retrying}
-              onRetry={notes.missing.retry}
+              error={needs.missing.error}
+              retrying={needs.missing.retrying}
+              onRetry={needs.missing.retry}
             />
           ) : null}
-          {waiting.length > 0 ? (
-            <PaperGrid strips>{waiting.map((draw) => draw("strip"))}</PaperGrid>
-          ) : null}
+          {waiting.length > 0 ? <TaskStack>{waiting}</TaskStack> : null}
           {ahead.length > 0 ? (
             <View>
               <SectionHeader
                 title={CHANNELS_HOME_WORDS.remindersSet(ahead.length)}
               />
-              <PaperGrid strips>
-                {ahead.map((row) => notes.drawAhead(row, "strip"))}
-              </PaperGrid>
+              <TaskStack>{ahead.map(needs.drawAhead)}</TaskStack>
             </View>
           ) : null}
         </View>
       )}
-      {notes.sheets}
+      {needs.sheets}
     </Screen>
   );
 }

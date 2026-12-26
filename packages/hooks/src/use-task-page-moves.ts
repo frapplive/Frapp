@@ -119,7 +119,7 @@ export function useMarkDoneWithProof<Photo>(
     failed: Failed;
     /** Why the chapter can't change anything now, else `null`. */
     hold: string | null;
-    /** Says why the note's box can't be ticked yet. */
+    /** Says why the card's box can't be ticked yet. */
     say: (line: string) => void;
   },
 ) {
@@ -164,7 +164,7 @@ export function useMarkDoneWithProof<Photo>(
       setSending(false);
     }
   };
-  /** The same two moves as the box on the note, for whoever's task it is. */
+  /** The same two moves as the box on the card, for whoever's task it is. */
   const tick = ((): PaperBox | null => {
     if (!page) return null;
     const { task: own, mine, controls } = page;
@@ -193,14 +193,14 @@ export function useMarkDoneWithProof<Photo>(
 }
 
 /**
- * How the box on a task's note stands: open while it is yours to do, ticked
- * once it is done, and none on one somebody else still has to do.
+ * How the box on an opened task stands: open while it is yours to do, ticked
+ * once you have, and none on somebody else's, which has their face.
  */
-export const taskNoteBox = ({
+export const openedTaskBox = ({
   task,
-  controls,
+  mine,
 }: Extract<TaskPage, { status: "ready" }>): "open" | "done" | null =>
-  task.isDone ? "done" : controls.markDoneHere ? "open" : null;
+  mine ? (task.isDone ? "done" : "open") : null;
 
 /**
  * The main answer on a People row: Confirm on what was marked done, Approve

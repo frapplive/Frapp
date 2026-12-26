@@ -617,7 +617,7 @@ describe("a row", () => {
     );
     const list = tree!.root.findByProps({ accessibilityRole: "list" });
     // Three rows and the two rules between them.
-    expect(list.props.children).toHaveLength(3);
+    expect(list.findAllByType(Row)).toHaveLength(3);
     expect(
       list.findAll(
         (node) =>

@@ -13,16 +13,16 @@ import {
   useSetSubtaskDone,
 } from "./use-tasks";
 
-export type NoteStepRow = { key: string; title: string; done: boolean };
+type TaskStepRow = { key: string; title: string; done: boolean };
 
-/** The steps on a task's note, as either app's `NoteSteps` takes them. */
-export interface NoteStepsView {
-  steps: readonly NoteStepRow[];
+/** The steps on a task's card, as either app's `TaskSteps` takes them. */
+export interface TaskStepsView {
+  steps: readonly TaskStepRow[];
   /** Nothing is ticked on a task still being written. */
-  onTick?: (step: NoteStepRow) => void;
+  onTick?: (step: TaskStepRow) => void;
   /** Theirs to see, not to tick. */
   held?: boolean;
-  onRemove?: (step: NoteStepRow) => void;
+  onRemove?: (step: TaskStepRow) => void;
   /** The last line, which adds one: not once the steps are full. */
   add?: {
     typed: string;
@@ -37,7 +37,7 @@ const placeholderAfter = (count: number) =>
   count > 0 ? TASK_FORM_LABELS.stepPlaceholder : TASK_FORM_LABELS.addStep;
 
 /**
- * A new task's steps (#4003), written on its note: Enter adds one, and so
+ * A new task's steps (#4003), written on its card: Enter adds one, and so
  * does leaving the line. `act` is the form's action with the step still being
  * typed, so none is lost (#7976).
  */
@@ -49,7 +49,7 @@ export function useStepsToWrite(
   }: Pick<TaskFormModel, "draft" | "update" | "onAction">,
   /** Whether the form has steps (`taskFormRows`). */
   shown: boolean,
-): { steps: NoteStepsView | null; act: () => void } {
+): { steps: TaskStepsView | null; act: () => void } {
   const [typed, setTyped] = useState("");
   const rows = draft.steps.map((title, index) => ({
     key: `${index}-${title}`,
@@ -97,11 +97,11 @@ export function useStepsToWrite(
  * can't change anything (`hold`) a press on a box says why, as the box by the
  * task's name does, and no step is added or taken off.
  */
-export function useNoteSteps(
+export function useTaskSteps(
   taskId: string,
   { rows, canTick, canEdit, full }: TaskPageSteps,
   { hold, notify }: { hold: string | null; notify: (notice: Notice) => void },
-): NoteStepsView {
+): TaskStepsView {
   const [typed, setTyped] = useState("");
   const tick = useSetSubtaskDone();
   const add = useAddSubtask();

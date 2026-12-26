@@ -9,6 +9,7 @@ import {
   calendarShown,
   calendarMonth,
   calendarSchedule,
+  calendarTaskStub,
   clearCalendarFilters,
   nothingOnSchedule,
   readCalendarEvent,
@@ -637,7 +638,7 @@ describe("calendarKinds", () => {
     ).toEqual([
       ["Chapter meeting", "gavel", "amber", true],
       ["Social", "mugs", "plain", false],
-      ["Tasks", "checkedNote", "plain", false],
+      ["Tasks", "taskCards", "plain", false],
       ["Birthdays", "cake", "plain", true],
     ]);
     kinds[0]!.show(false);
@@ -648,5 +649,29 @@ describe("calendarKinds", () => {
     expect(setPicks).toHaveBeenLastCalledWith({ hiddenTypes: new Set() });
     kinds[2]!.show(true);
     expect(setPicks).toHaveBeenLastCalledWith({ showTasks: true });
+  });
+});
+
+describe("calendarTaskStub", () => {
+  const own = (state: string) =>
+    ({ kind: "mine", state }) as unknown as CalendarTask;
+  const given = (state: string, ...people: string[]) =>
+    ({
+      kind: "assigned",
+      state,
+      assignees: people.map((userId) => ({ userId })),
+    }) as unknown as CalendarTask;
+
+  it("is a box on one's own, ticked once done", () => {
+    expect(calendarTaskStub(own("todo"))).toEqual({ box: "open" });
+    expect(calendarTaskStub(own("waiting"))).toEqual({ box: "done" });
+    expect(calendarTaskStub(own("confirmed"))).toEqual({ box: "done" });
+  });
+
+  it("is who has it on somebody else's, done or not", () => {
+    expect(calendarTaskStub(given("todo", "a", "b", "a"))).toEqual({
+      people: ["a", "b"],
+    });
+    expect(calendarTaskStub(given("waiting", "a"))).toEqual({ people: ["a"] });
   });
 });

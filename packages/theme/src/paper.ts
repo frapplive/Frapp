@@ -3,53 +3,45 @@ import { INK, INK_LIGHT } from "./ink";
 import { eventTypeColor } from "./tokens";
 
 /**
- * Paper: what a thing people made or hold is cut from (a ticket, a note), over
- * the room's own darks.
+ * Paper: what a thing people made or hold is cut from (a ticket, a task's card),
+ * over the room's own darks.
  */
 export const paper = {
   /** A white sheet under the lamp, from its lit side to its far one. */
   sheet: "#fdf8ee",
   sheetEnd: "#e9dfcf",
-  /** A note to yourself, and one that is late. */
-  yellow: "#fae6ad",
-  yellowEnd: "#f3d684",
-  peach: "#fbd8c5",
-  peachEnd: "#f9cdb6",
   /** The band a wall calendar's month hangs from, with light words on it. */
   coral: "#a85a43",
   coralEnd: "#8f4936",
-  /** The sheets under the top one: a wall calendar's months, a pad's pages. */
+  /** The sheets under the top one: a wall calendar's months. */
   under: "#b8ae9f",
   underFar: "#8f8679",
-  yellowUnder: "#cfae62",
-  yellowUnderFar: "#a78a4a",
-  /** What a pad is printed with: its lines, and the margin down its side. */
-  ruled: "#c5cbb4",
-  margin: "#dba176",
   /** The ring drawn by hand round the day picked. */
   ring: "#c4553a",
-  /** The thread a pad's band is sewn with, and the line of a pad picked. */
-  thread: "#cdc3b1",
-  yellowPicked: "#d3b562",
-  /** What a small label on a sheet is filled with, and one on dark paper. */
+  /** What a small label is filled with: on a sheet, on a colored ticket's dark end, on a task's. */
   label: "rgba(28, 27, 33, 0.08)",
   labelNight: "rgba(0, 0, 0, 0.28)",
-  /** The line between two parts of a sheet. */
+  labelTask: "rgba(255, 245, 226, 0.11)",
+  /** The line between two parts of a sheet, and of a task's card. */
   rule: "rgba(28, 27, 33, 0.16)",
+  ruleNight: "rgba(255, 245, 226, 0.16)",
   /** Words on a sheet or on a bright color, and the quieter ones on a sheet. */
   ink: INK,
   inkMuted: "#454350",
-  /** Words on dark paper. */
+  /** Words on dark paper, and the quieter ones on a task's card. */
   inkLight: INK_LIGHT,
+  inkLightMuted: "#cfc7ba",
   /** Words that say it went well or badly: on a sheet, and on dark paper. */
   inkRust: "#8f2f1a",
   inkGreen: "#1f5f38",
   inkRustLight: "#ffe2d5",
   inkGreenLight: "#bdf3d0",
+  /** A task's day once it has gone by. */
+  inkLate: "#ffb9a3",
 } as const;
 
 /** What a sheet can be cut from: each is lit from one side (`<name>End`). */
-export const PAPERS = ["sheet", "yellow", "peach"] as const;
+export const PAPERS = ["sheet"] as const;
 /** What is colored card, lit the same way, whose words are light. */
 export const CARDS = ["coral"] as const;
 
@@ -83,7 +75,9 @@ export const ticket = {
   lime: cut(eventTypeColor.lime),
   teal: cut(eventTypeColor.teal),
   green: cut(eventTypeColor.green),
-} as const satisfies Record<TicketColour, Ticket>;
+  /** A task's card, the ticket's sibling: cream, then charcoal. */
+  task: { stub: "#e9e1d3", near: "#38343b", far: "#28252c" },
+} as const satisfies Record<TicketColour | "task", Ticket>;
 
 /**
  * A dot on a sheet in a color made for the dark room (an event type's, a

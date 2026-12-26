@@ -53,14 +53,14 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
   {
-    file: "paper.tsx",
-    marker: "{...press}",
-    why: "something cut from paper: the whole of it is the target, 52 tall or more",
+    file: "task-card.tsx",
+    marker: "{...pressed}",
+    why: "a task's card: the whole of it is the target, 48 tall or more",
   },
   {
-    file: "paper.tsx",
-    marker: "OVER_PAPER_CLASS",
-    why: "a box drawn on paper, 44 square on a big note and the whole height at the edge of a strip or a line: a reach past it would take the paper's own press",
+    file: "task-card.tsx",
+    marker: "OVER_CLASS",
+    why: "a card's cream end or its gold button, as tall as the card: a reach past it would take the card's own press",
   },
 ];
 
