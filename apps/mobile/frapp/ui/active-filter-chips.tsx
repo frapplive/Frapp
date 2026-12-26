@@ -6,15 +6,17 @@ import {
   type FilterRow,
 } from "@repo/hooks/filter-rows";
 import { FILTER_CHIP_WORDS } from "@repo/validation";
-import { space } from "@repo/theme/phone";
+import { size, space } from "@repo/theme/phone";
 import { Chip } from "./chip";
+import { useOwnInset } from "./edge";
 import { LinkButton } from "./section-header";
 
 /**
  * The line under a list's head while a filter is on, as web's
  * `ui/active-filter-chips.tsx` draws it: one picked chip per filter, saying
  * its row and its value, whose X puts it back to any; and Clear all once two
- * or more are on. With nothing on it draws nothing. What picks them is
+ * or more are on. With nothing on it draws nothing. It stands at the screen's
+ * inset by itself, as a group does. What picks them is
  * `FilterSheet`.
  */
 export function ActiveFilterChips({
@@ -22,13 +24,14 @@ export function ActiveFilterChips({
 }: {
   filters: readonly FilterRow[];
 }) {
+  const inset = useOwnInset(size.screenInset);
   const on = filtersOn(filters);
   if (on.length === 0) return null;
   return (
     <View
       accessibilityRole="none"
       accessibilityLabel={FILTER_CHIP_WORDS.group}
-      style={styles.chips}
+      style={[styles.chips, { paddingHorizontal: inset }]}
     >
       {on.map((filter) => {
         const value = filterValueLabel(filter);

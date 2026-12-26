@@ -54,6 +54,7 @@ So the phone has two heights, controls side by side share one, and every control
 
 - **One left edge.**
   On the phone it is `screenInset`: the gutter, the `Header`'s name, a `SectionHeader`, a `Field`'s label and error, a hint line, and the border of every group, field, button, switch and bar.
+  A `Screen` adds no inset itself, so a button, a field or a plain line drawn straight in one stands in `AtInset` (`ui/edge.tsx`), and a group, a heading or an empty line in there adds none of its own.
   A sheet's edge is 20 from the sheet's side, where its title and what is in it start; its search is in the bar's row at its foot.
   On web a pane's edge is `panePad`, and a `SectionHeader` starts on it with no inset of its own.
   A side pane's edge is its own `sidePanePad` (16), because at 364 wide its rows need the room; it fills and takes `panePad` again when a narrow window gives it the whole width. A `PaneHeader`, compact or not, starts its title on its pane's edge, and `PaneBody` and every body a pane draws itself start there too (`paneEdgeClass` and `usePaneEdge` in `ui/pane.tsx`). A `PaneBody` too narrow for its pane's own edge takes `tight`, the side pane's 16 (a bid vote's names in a narrow window). The one exception is a header folded tight (#7670), whose title starts 16 in to keep its letters ([#6769](https://github.com/frapplive/Frapp/issues/6769), 2026-12-16).

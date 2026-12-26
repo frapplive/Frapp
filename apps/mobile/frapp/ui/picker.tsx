@@ -501,11 +501,7 @@ export function PickerList<T extends string>({
           placeholder={search ?? CONTROL_WORDS.search}
         />
       ) : null}
-      {note ? (
-        <View style={styles.none}>
-          <EmptyLine line={note} />
-        </View>
-      ) : null}
+      {note ? <EmptyLine line={note} /> : null}
       {/* With a search line the list keeps one height, so the sheet holds
           still while what is typed narrows it. */}
       <View
@@ -515,9 +511,7 @@ export function PickerList<T extends string>({
       >
         {shown.length === 0 ? (
           emptyLine ? (
-            <View style={styles.none}>
-              <EmptyLine line={emptyLine} />
-            </View>
+            <EmptyLine line={emptyLine} />
           ) : null
         ) : (
           <FlatList
@@ -533,7 +527,10 @@ export function PickerList<T extends string>({
             initialNumToRender={12}
             renderItem={({ item }) =>
               "heading" in item ? (
-                <Text accessibilityRole="header" style={styles.heading}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.heading, { paddingHorizontal: inset }]}
+                >
                   {item.heading}
                 </Text>
               ) : (
@@ -590,9 +587,6 @@ const styles = StyleSheet.create({
   },
   placeholder: { color: color.textMuted },
   chevron: { flexShrink: 0 },
-  // The empty line carries a group's inset; in a sheet it starts at the
-  // sheet's edge, as the options do.
-  none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
   fills: { flex: 1 },
   // The pill keeps its own width; the view only gives the bubble a place.
@@ -631,7 +625,6 @@ const styles = StyleSheet.create({
   heading: {
     ...text("meta", "semibold"),
     color: color.textMuted,
-    paddingHorizontal: size.screenInset,
     paddingTop: space[3],
     paddingBottom: space[1],
   },

@@ -101,9 +101,7 @@ export function useBackworkView({
             <FilterButton filter={{ rows: search.filterRows }} />
           </View>
         ) : null}
-        <View style={styles.inset}>
-          <ActiveFilterChips filters={search.filterRows} />
-        </View>
+        <ActiveFilterChips filters={search.filterRows} />
         <BackworkList
           search={search}
           total={library.rows.length}

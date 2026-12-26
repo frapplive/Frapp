@@ -380,11 +380,7 @@ export function RecruitmentListScreen() {
                 />
               </Group>
             ) : null}
-            {filterCount > 0 ? (
-              <View style={styles.inset}>
-                <ActiveFilterChips filters={filters} />
-              </View>
-            ) : null}
+            <ActiveFilterChips filters={filters} />
           </View>
         ) : null}
         {body}

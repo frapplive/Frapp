@@ -7,6 +7,7 @@ import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { space } from "@repo/theme/phone";
 import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
+import { AtInset } from "../ui/edge";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -71,13 +72,13 @@ export function LogsScreen({
           </View>
         ))}
         {logs.hasMore ? (
-          <View style={styles.more}>
+          <AtInset style={styles.more}>
             <Button
               label={WORDS.more}
               pending={logs.loadingMore}
               onPress={logs.more}
             />
-          </View>
+          </AtInset>
         ) : null}
       </>
     );

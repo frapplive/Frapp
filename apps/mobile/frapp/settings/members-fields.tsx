@@ -31,6 +31,7 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Button, IconButton } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { Field, TextField } from "../ui/field";
 import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
@@ -454,7 +455,7 @@ function NewFieldScreen() {
       }}
       header={<Header title={MEMBER_FIELDS_COPY.addField} />}
     >
-      <View style={styles.groups}>
+      <AtInset style={styles.groups}>
         <Field label={MEMBER_FIELDS_COPY.name}>
           <TextField
             autoFocus
@@ -522,7 +523,7 @@ function NewFieldScreen() {
             onChange={(choices) => set({ choices })}
           />
         ) : null}
-      </View>
+      </AtInset>
       {guard.dialog}
     </Screen>
   );

@@ -7,6 +7,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -129,7 +130,7 @@ export function TypesListScreen<T extends ListedType>({
     body = null;
   } else {
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         {line ? <GroupNote>{line}</GroupNote> : null}
         {canManage ? (
           types.length === 0 ? null : (
@@ -167,7 +168,7 @@ export function TypesListScreen<T extends ListedType>({
             ))}
           </Group>
         )}
-      </View>
+      </AtInset>
     );
   }
 

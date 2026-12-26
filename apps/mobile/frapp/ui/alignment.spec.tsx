@@ -15,9 +15,11 @@ vi.mock("react-native", async () => {
 import { Text } from "react-native";
 import { size, space } from "@repo/theme/phone";
 import { flatStyle } from "@/test/flat-style";
+import { ActiveFilterChips } from "@/frapp/ui/active-filter-chips";
 import { Button, IconButton } from "@/frapp/ui/button";
 import type { ControlSize } from "@/frapp/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
+import { AtInset } from "@/frapp/ui/edge";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
 import { MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
@@ -77,6 +79,63 @@ const ANSWERS = [
 ] as const;
 
 describe("one left edge", () => {
+  it("a button put straight in a screen starts where its group does", async () => {
+    await draw(
+      <AtInset>
+        <Button label="New type" onPress={() => {}} />
+        <Group>
+          <Row title="Chapter" />
+        </Group>
+      </AtInset>,
+    );
+    const stood = hosts("View").filter(
+      (node) => drawn(node).paddingHorizontal === size.screenInset,
+    );
+    expect(stood).toHaveLength(1);
+    expect(drawn(byRole("list")).marginHorizontal).toBe(0);
+  });
+
+  it("an empty line keeps to the edge alone, and to the rows' inset in a group", async () => {
+    const insets = () =>
+      hosts("View")
+        .map((node) => drawn(node).paddingHorizontal)
+        .filter((inset) => inset !== undefined);
+    await draw(<EmptyLine line="No one yet" />);
+    expect(insets()).toEqual([size.controlInset]);
+    await draw(
+      <AtInset>
+        <EmptyLine line="No one yet" />
+      </AtInset>,
+    );
+    expect(insets()).toEqual([size.screenInset, 0]);
+    await draw(
+      <AtInset>
+        <Group>
+          <EmptyLine line="No one yet" />
+        </Group>
+      </AtInset>,
+    );
+    expect(insets()).toEqual([size.screenInset, size.controlInset]);
+  });
+
+  it("the filters that are on start at it, with nothing drawn while none is", async () => {
+    const filter = {
+      key: "kind",
+      label: "Kind",
+      value: "roles",
+      anyValue: "any",
+      options: [
+        { value: "any", label: "Any" },
+        { value: "roles", label: "Roles" },
+      ],
+      onChange: () => {},
+    };
+    await draw(<ActiveFilterChips filters={[filter]} />);
+    expect(drawnValues("paddingHorizontal")[0]).toBe(size.screenInset);
+    await draw(<ActiveFilterChips filters={[{ ...filter, value: "any" }]} />);
+    expect(hosts("Text")).toHaveLength(0);
+  });
+
   it("a section's heading starts where its group's border does", async () => {
     await draw(
       <>
