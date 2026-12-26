@@ -72,6 +72,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Setting a nickname on your profile now works.",
       "A new chat starts at the top of the screen and fills down as people write.",
       "Find a time is in chat's + menu, and can make the event once everyone answers.",
+      "Directory leads with your officers, and every profile opens with a name card.",
     ],
     web: [
       "A chat message's More list now stays on the screen.",
@@ -87,6 +88,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Everything in your chapter is on the new Chapter tab, and your messages are in Chat.",
       "Pull your calendar down to see the whole month, and tick your tasks off a pad.",
       "Chat opens on your list of channels, not in the last chat you had open.",
+      "Your profile now lists your settings, with no menu to open first.",
     ],
   },
   {
