@@ -6,17 +6,9 @@ import {
   resourcesHeaderActions,
   resourcesHeaderEntries,
   resourcesHeaderShape,
-  resourcesViewOptions,
 } from "./resources-page-model";
 
 describe("Resources' page model", () => {
-  it("names the views a member has, in their order", () => {
-    expect(resourcesViewOptions(["documents", "backwork"])).toEqual([
-      { value: "documents", label: "Documents" },
-      { value: "backwork", label: "Backwork" },
-    ]);
-  });
-
   it("offers Upload to whoever uploads or manages documents", () => {
     const viewer = { userId: "u", manages: false, uploads: false };
     expect(mayUploadDocuments(viewer)).toBe(false);
@@ -46,12 +38,10 @@ describe("Resources' page model", () => {
 
   describe("the header's actions beside Upload (#7900): never a menu of one", () => {
     const base = {
-      view: "documents" as const,
       manages: false,
       atTop: true,
       inMinutes: false,
       mayStartMinutes: false,
-      backworkAdmin: false,
     };
 
     it("gives a member nothing, at the top or in a folder", () => {
@@ -92,34 +82,13 @@ describe("Resources' page model", () => {
       expect(resourcesHeaderActions(inFolder)).toEqual([]);
     });
 
-    it("gives Backwork's admin the clean-up, and nobody else anything there", () => {
-      const backwork = {
-        ...base,
-        view: "backwork" as const,
-        manages: true,
-        mayStartMinutes: true,
-      };
-      expect(
-        resourcesHeaderActions({ ...backwork, backworkAdmin: true }),
-      ).toEqual(["clean-up"]);
-      expect(resourcesHeaderActions(backwork)).toEqual([]);
-    });
-
-    it("draws the clean-up last, under a line, with each action's words", () => {
+    it("draws each action with its words", () => {
       expect(
         resourcesHeaderEntries(
-          ["new-folder", "new-minutes", "clean-up"],
+          ["new-folder", "new-minutes"],
           (_action, label) => label,
         ),
-      ).toEqual([
-        "New folder",
-        "New minutes",
-        "separator",
-        "Clean up courses, professors and departments",
-      ]);
-      expect(
-        resourcesHeaderEntries(["clean-up"], (_a, label) => label),
-      ).toEqual(["Clean up courses, professors and departments"]);
+      ).toEqual(["New folder", "New minutes"]);
     });
   });
 });

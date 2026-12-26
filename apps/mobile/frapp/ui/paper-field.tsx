@@ -15,7 +15,7 @@ import type { TypeRoleName } from "@repo/theme/tokens";
  */
 export function PaperField({
   at,
-  on = "sheet",
+  on = "end",
   role,
   breaks = false,
   value,
@@ -24,7 +24,7 @@ export function PaperField({
   ...rest
 }: {
   at: { testID: string; style?: unknown };
-  /** A white sheet, or a task's dark card. */
+  /** An event's bright end, or a task's dark card. */
   on?: keyof typeof PEN;
   role: TypeRoleName;
   /** Return starts a new line; else it closes the keyboard. */
@@ -68,7 +68,7 @@ export function PaperField({
 
 /** The ink on each, and the quieter one of what isn't typed yet. */
 const PEN = {
-  sheet: { ink: paper.ink, quiet: paper.inkMuted },
+  end: { ink: paper.ink, quiet: paper.inkMuted },
   task: { ink: paper.inkLight, quiet: paper.inkLightMuted },
 } as const;
 

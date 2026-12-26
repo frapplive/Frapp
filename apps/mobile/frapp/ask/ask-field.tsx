@@ -61,15 +61,16 @@ function sayRefused(line: string | null) {
  * its searchable sheet; they sit as chips over the words with the record the
  * thread was started from (`useAskAttachments`), as web's do.
  *
- * Send is greyed with its reason while it can't send (`unmet`): a question
- * still being answered (R15Ask: "Send is greyed"). A press on it then says
- * why, as a greyed button does.
+ * Send is always there, grey until there is something to send. While a
+ * question is being answered it is Stop. It says why it can't send (`unmet`)
+ * when it is pressed, as a greyed button does.
  */
 export function AskField({
   field,
   value,
   onChange,
   onSend,
+  onStop,
   unmet,
   attach,
   attachKinds,
@@ -78,6 +79,8 @@ export function AskField({
   value: string;
   onChange: (value: string) => void;
   onSend: () => void;
+  /** Stops the question being answered; null while there is none. */
+  onStop: (() => void) | null;
   /** Why Send can't send now, or null. Empty words grey it with no reason. */
   unmet: string | null;
   /** What goes with the question, and the plus that adds to it. */
@@ -137,6 +140,7 @@ export function AskField({
     <>
       <DropFoot
         testID="ask-field"
+        asFrapp
         over={
           <>
             {/* Why a try ended short, once it is over. */}
@@ -203,7 +207,19 @@ export function AskField({
           ) : null
         }
         after={
-          !written && !dictating ? null : (
+          // Speaking the next question comes first: its own stop, then this.
+          onStop && phase === "listening" ? (
+            <DictationStop onPress={voice.dictation.finish} />
+          ) : onStop ? (
+            <SendButton
+              testID="ask-stop"
+              label={ASK_COPY.stop}
+              ready
+              why={null}
+              glyph="stop"
+              onPress={onStop}
+            />
+          ) : (
             <>
               {phase === "listening" ? (
                 <DictationStop onPress={voice.dictation.finish} />

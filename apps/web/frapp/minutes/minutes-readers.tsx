@@ -20,7 +20,7 @@ import { accessPath } from "../resources/resource-paths";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS, FOCUS_ON_PAPER_CLASS } from "../ui/focus";
+import { FOCUS_CLASS } from "../ui/focus";
 import { PropertyRow } from "../ui/form-pane";
 import { HoverWord } from "../ui/hover-word";
 import { PickerPill } from "../ui/picker";
@@ -301,16 +301,16 @@ export function MinutesReadersChip({
 }
 
 /** The same on the event's ticket, which holds its place until it is read. */
-export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
-  return <ReadersChip view={view} onPaper />;
+export function MinutesReadersOnTicket({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onTicket />;
 }
 
 function ReadersChip({
   view,
-  onPaper = false,
+  onTicket = false,
 }: {
   view: MinutesReadersView;
-  onPaper?: boolean;
+  onTicket?: boolean;
 }) {
   return (
     <HoverWord word={MINUTES_READERS_COPY.canRead(view.total, "")}>
@@ -319,19 +319,17 @@ function ReadersChip({
         aria-label={`${view.name}. ${view.line}`}
         className={cn(
           "fr:cursor-default fr:border-0 fr:bg-transparent fr:p-0",
-          onPaper
-            ? cn(
-                "fr:max-w-full fr:self-start fr:rounded-full",
-                FOCUS_ON_PAPER_CLASS,
-              )
+          onTicket
+            ? cn("fr:max-w-full fr:self-start fr:rounded-full", FOCUS_CLASS)
             : cn("fr:rounded-chip", FOCUS_CLASS),
         )}
       >
-        {onPaper ? (
+        {onTicket ? (
           <PaperChip
             size="small"
+            on="ticket"
             word={view.name}
-            lead={<AudienceMark open={view.open} onPaper />}
+            lead={<AudienceMark open={view.open} onTicket />}
           />
         ) : (
           <Chip lead={<AudienceMark open={view.open} />}>{view.name}</Chip>

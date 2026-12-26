@@ -19,10 +19,11 @@ import {
   type ResourcesData,
 } from "@repo/hooks";
 import {
-  changedLatelyLibrary,
+  BACKWORK_MIDTERM,
   documentRow,
   folderRow,
   houseLibraryDocuments,
+  longFolderLibrary,
   meetingDay,
   minutesDocument,
   r7FindLibrary,
@@ -31,13 +32,14 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesPage } from "./resources-page";
 
 /**
- * Resources in the new look (3C2 to 3C5, #7294 to #7297): the top of
- * Documents, stepping into a folder and back, a member's view, day one for
- * an officer and a member, loading and error, a search at the top and in a
- * place, and the one menu with Delete asking first.
+ * Resources on web: its own page of the last meeting, the classes and the
+ * files, stepping into a folder and back, a member's view, day one for an
+ * officer and a member, loading and error, a search at the top and in a
+ * place, the meetings as tickets, and the one menu with Delete asking first.
  */
 
 // Tuesday, December 8, at noon, built from local parts so the days hold in
@@ -78,6 +80,9 @@ const state = vi.hoisted(() => ({
   /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
+  /** Backwork's files, for a member with it. */
+  backwork: [] as unknown[],
+  backworkReads: undefined as "waiting" | "failed" | undefined,
   minutesReads: "read" as "waiting" | "failed" | "read",
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
@@ -92,6 +97,7 @@ const said = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useChatOnly: () => state.chatOnly,
+  useMeetingsOn: () => true,
   useReadOnlyNotice: () =>
     state.chatOnly
       ? { title: "Read only", meta: "Northfield's plan ended October 31" }
@@ -152,10 +158,34 @@ vi.mock("./backwork/backwork-cleanup", () => ({
     </button>
   ),
 }));
-vi.mock("./backwork/backwork-view", () => ({
-  BackworkView: ({ hold }: { hold: string | null }) => (
-    <p>{`Backwork's list${hold ? `, held: ${hold}` : ""}`}</p>
+vi.mock("./backwork/backwork-page", () => ({
+  BackworkPage: ({
+    classKey,
+    inResources,
+  }: {
+    classKey: string | null;
+    inResources: boolean;
+  }) => (
+    <p>{`Backwork's page, ${classKey ?? "every class"}${inResources ? "" : ", alone"}`}</p>
   ),
+}));
+// What a search of the meetings reads (`useMinutesFound`).
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMeetings: () => ({
+    data: state.meetings,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
+}));
+vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
+  ...(await import("@repo/hooks/resources-fixtures")).backworkMocks(state),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -344,57 +374,141 @@ afterEach(cleanup);
 beforeEach(() => {
   state.meetings = [];
   state.toWrite = [];
+  state.backwork = [BACKWORK_MIDTERM];
   state.minutesReads = "read";
+  state.backworkReads = undefined;
   state.startMinutes.mockReset();
 });
 
+/** What is under a heading. */
 const section = (title: string) =>
   screen.getByRole("heading", { name: title }).closest("section")!;
 
-describe("the top of Documents (R4Docs)", () => {
-  it("lists Pinned, Changed lately and the first level's folders", () => {
+const names = (list: HTMLElement[]) =>
+  list.map((one) => one.getAttribute("aria-label"));
+
+describe("Resources' own page", () => {
+  it("opens on the last meeting, the classes and the files, pinned first then each folder", () => {
+    state.permissions = ["backwork:upload"];
     render(<ResourcesPage />);
     expect(
-      within(section("Pinned")).getByRole("button", { name: "Chapter bylaws" }),
-    ).toBeInTheDocument();
-    const changed = within(section("Changed lately"));
+      screen.getAllByRole("heading").map((heading) => heading.textContent),
+    ).toEqual([
+      "Resources",
+      "Last meeting",
+      "Backwork",
+      "Files",
+      "Committees1Officers",
+      "House2",
+    ]);
+    const files = within(section("Files"));
+    // The pinned file says so, and isn't listed again under its folder.
+    expect(names(files.getAllByRole("button", { name: /^Chapter/ }))).toEqual([
+      "Chapter bylaws, PDF, House, November 1, Pinned",
+    ]);
+    expect(screen.getAllByText("Chapter bylaws")).toHaveLength(1);
+    // A folder not everyone sees says who does, beside the lock.
+    const committees = screen.getByRole("link", { name: /^Committees/ });
+    expect(committees).toHaveTextContent("Officers");
     expect(
-      changed.getByRole("button", { name: "F26 Stewardship Transactions" }),
-    ).toBeInTheDocument();
-    expect(
-      changed.getByText("Sheet · Committees / Stewardship"),
-    ).toBeInTheDocument();
-    expect(changed.getByText("Yesterday")).toBeInTheDocument();
-    const folders = within(section("Folders"));
-    // The Drive's wrapper is skipped; its folders are the first level.
-    expect(
-      folders
-        .getAllByRole("listitem")
-        .map((row) => row.querySelector("button")?.textContent),
-    ).toEqual(["Committees", "House", "Minutes"]);
-    expect(
-      folders.getByText("1 folder · 1 file · Officers"),
-    ).toBeInTheDocument();
-    expect(
-      folders.getByText("2 files · Everyone in the chapter"),
-    ).toBeInTheDocument();
-    // A folder with a list leads its words with the lock; one open to the
-    // whole chapter with the globe (#7891).
-    const rowMark = (name: string) =>
-      folders
-        .getByRole("button", { name })
-        .closest("[role='listitem']")!
-        .querySelector("[data-audience]")
-        ?.getAttribute("data-audience");
-    expect(rowMark("Committees")).toBe("limited");
-    expect(rowMark("House")).toBe("open");
+      committees.querySelector("[data-audience='limited']"),
+    ).not.toBeNull();
+    // One everyone can see has the open mark alone, and says so aloud.
+    const house = screen.getByRole("link", {
+      name: "House, 2 files · Everyone in the chapter",
+    });
+    expect(house.querySelector("[data-audience='open']")).not.toBeNull();
+    expect(house).not.toHaveTextContent("Everyone");
   });
 
-  it("says how many documents the field searches", () => {
+  it("goes to all the meetings, all the classes, one class and a folder, each its own page", () => {
+    state.permissions = ["backwork:upload"];
+    render(<ResourcesPage />);
+    for (const [name, href] of [
+      ["All meetings", "/documents?folder=Minutes"],
+      ["All classes", "/documents?view=backwork"],
+      [
+        "MATH 1010, Mathematics, 1 file",
+        "/documents?view=backwork&class=MATH%201010",
+      ],
+      // By name, so an older link lands here too.
+      [/^House/, "/documents?folder=House"],
+    ] as const) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+  });
+
+  it("opens a folder's menu from the ⋯ beside its name (#7900)", async () => {
+    render(<ResourcesPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Pin for the chapter" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists the Minutes folder with the others while no meeting leads to it", () => {
+    const { folders, documents } = officerLibrary();
+    state.data = resources({
+      folders,
+      documents: [
+        ...documents.filter((row) => row.folder !== "Minutes"),
+        documentRow("Fall minutes.pdf", { folder: "Minutes" }),
+      ],
+    });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("heading", { name: "Last meeting" })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Minutes/ })).toHaveAttribute(
+      "href",
+      "/documents?folder=Minutes",
+    );
+  });
+
+  it("shows starred minutes when they are all the library holds", () => {
+    const { folders, documents } = officerLibrary();
+    const minutes = documents.filter((row) => row.folder === "Minutes");
+    state.data = resources({
+      folders: folders.filter((row) => row.name === "Minutes"),
+      documents: minutes,
+    });
+    state.stars = { folder_ids: [], document_ids: [minutes[0]!.id] };
+    render(<ResourcesPage />);
+    expect(section("Starred")).toHaveTextContent(minutes[0]!.title);
+  });
+
+  it("holds the classes' shape while Backwork reads, and says when it didn't load", () => {
+    state.permissions = ["backwork:upload"];
+    state.backworkReads = "waiting";
+    render(<ResourcesPage />);
+    const reading = section("Backwork");
+    expect(reading).not.toHaveTextContent("MATH 1010");
+    expect(reading.querySelector("[aria-busy], [aria-hidden]")).not.toBeNull();
+    cleanup();
+    state.backworkReads = "failed";
+    render(<ResourcesPage />);
+    expect(section("Backwork")).toHaveTextContent(BACKWORK_WORDS.cantLoad);
+    expect(section("Files")).toBeInTheDocument();
+  });
+
+  it("reads Backwork wherever the page is drawn, `type=minutes` with no Minutes folder too", () => {
+    state.permissions = ["backwork:upload"];
+    const { folders, documents } = officerLibrary();
+    state.data = resources({
+      folders: folders.filter((row) => row.name !== "Minutes"),
+      documents: documents.filter((row) => row.folder !== "Minutes"),
+    });
+    state.params = new URLSearchParams("type=minutes");
     render(<ResourcesPage />);
     expect(
-      screen.getByPlaceholderText("Search 4 documents"),
+      screen.getByRole("link", { name: /^MATH 1010/ }),
     ).toBeInTheDocument();
+  });
+
+  it("draws no Backwork, nor reads it, for a member without it", () => {
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("heading", { name: "Backwork" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "All classes" })).toBeNull();
   });
 
   it("opens on Read only, with no New folder, while the chapter is chat only (#8877)", () => {
@@ -421,42 +535,36 @@ describe("the top of Documents (R4Docs)", () => {
     render(<ResourcesPage />);
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
   });
-
-  it("steps into a folder by its full name, pushed so Back steps out", async () => {
-    render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "House" }));
-    // By name, as today's page reads it, so leaving the preview lands here.
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
-  });
 });
 
 describe("inside a folder (R4Folder, R4Inside)", () => {
   it("draws the path as links, who sees it once, and its folders then files", async () => {
     state.params = new URLSearchParams("folder=folder-2");
     render(<ResourcesPage />);
-    const path = screen.getByRole("navigation", { name: "Documents" });
-    expect(path).toHaveTextContent("Documents/Committees");
+    const path = screen.getByRole("navigation", { name: "Resources" });
+    expect(path).toHaveTextContent("Resources/Committees");
     const who = screen.getByText("Officers");
-    expect(who.querySelector("[data-audience='limited']")).not.toBeNull();
+    expect(
+      who.parentElement!.querySelector("[data-audience='limited']"),
+    ).not.toBeNull();
     expect(
       screen.getByPlaceholderText("Search in Committees"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Stewardship" }),
-    ).toBeInTheDocument();
-    await userEvent.click(
-      within(path).getByRole("button", { name: "Documents" }),
+    expect(screen.getByRole("link", { name: /^Stewardship/ })).toHaveAttribute(
+      "href",
+      "/documents?folder=Chapter%20files%20%2F%20Committees%20%2F%20Stewardship",
     );
-    expect(state.push).toHaveBeenCalledWith("/documents");
+    expect(
+      within(path).getByRole("link", { name: "Resources" }),
+    ).toHaveAttribute("href", "/documents");
   });
 
   it("opens an old link that names the folder in full", () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     expect(
-      screen.getByRole("button", { name: "Rush budget" }),
+      screen.getByRole("button", { name: "Rush budget, PDF, October 2025" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("October 2025")).toBeInTheDocument();
   });
 
   it("says so when the folder isn't there, with the way back", async () => {
@@ -466,7 +574,7 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
       screen.getByText("This folder isn't here, or you can't see it"),
     ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Back to Documents" }),
+      screen.getByRole("button", { name: "Back to Resources" }),
     );
     expect(state.push).toHaveBeenCalledWith("/documents");
   });
@@ -482,84 +590,43 @@ describe("a member's view", () => {
       uploads: false,
     });
     render(<ResourcesPage />);
-    expect(screen.queryByRole("heading", { name: "Pinned" })).toBeNull();
-    expect(
-      within(section("Folders")).getByRole("button", { name: "Minutes" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Minutes")).toBeInTheDocument();
+    expect(section("Last meeting")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Files/ })).toBeNull();
+    expect(screen.queryByText(EMPTY_PLACES.documents.line)).toBeNull();
   });
 });
 
-describe("Documents and Backwork (3C12)", () => {
-  it("offers Backwork only to a member who may browse it", () => {
+describe("Backwork, inside Resources", () => {
+  it("opens from its address, and one class from its own", () => {
+    state.permissions = ["backwork:upload"];
+    state.params = new URLSearchParams("view=backwork");
     render(<ResourcesPage />);
-    expect(screen.queryByRole("tab", { name: "Backwork" })).toBeNull();
+    expect(
+      screen.getByText("Backwork's page, every class"),
+    ).toBeInTheDocument();
     cleanup();
-    state.permissions = ["backwork:upload"];
+    state.params = new URLSearchParams("view=backwork&class=MATH 1010");
     render(<ResourcesPage />);
-    expect(screen.getByRole("tab", { name: "Backwork" })).toBeInTheDocument();
+    expect(screen.getByText("Backwork's page, MATH 1010")).toBeInTheDocument();
   });
 
-  it("puts the view in the address, so Back and a link land on it", async () => {
-    state.permissions = ["backwork:upload"];
-    render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("tab", { name: "Backwork" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
-    cleanup();
-    // Pressed again while it is open, it goes nowhere: Documents is never
-    // remembered as Backwork's address (#8644).
-    state.push.mockClear();
+  it("keeps Resources for a member the address names Backwork to who can't browse it", () => {
     state.params = new URLSearchParams("view=backwork");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("tab", { name: "Backwork" }));
-    expect(state.push).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("tab", { name: "Documents" }));
-    expect(state.push).toHaveBeenCalledWith("/documents");
-  });
-
-  it("opens Backwork from its address, with bulk upload as its Upload", async () => {
-    state.permissions = ["backwork:upload"];
-    state.params = new URLSearchParams("view=backwork");
-    render(<ResourcesPage />);
-    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
-    expect(state.push).toHaveBeenCalledWith("/backwork/upload");
-  });
-
-  it("keeps Documents for a member the address names Backwork to who can't browse it", () => {
-    state.params = new URLSearchParams("view=backwork");
-    render(<ResourcesPage />);
-    expect(screen.queryByText("Backwork's list")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument();
+    expect(screen.queryByText(/Backwork's page/)).toBeNull();
+    expect(section("Files")).toBeInTheDocument();
   });
 
   it("opens on Backwork alone when documents and minutes are off", () => {
     state.permissions = ["backwork:admin"];
     state.enabledModules = { documents: false, meetings: false };
     render(<ResourcesPage />);
-    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Documents" })).toBeNull();
-    // An admin without upload has no Upload here.
-    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+    expect(
+      screen.getByText("Backwork's page, every class, alone"),
+    ).toBeInTheDocument();
   });
 
-  it("opens an admin's clean-up list over the view, at its own address", async () => {
-    state.permissions = ["backwork:admin"];
-    state.params = new URLSearchParams("view=backwork");
-    render(<ResourcesPage />);
-    // Its one header action is its own button, not a menu of one (#7900).
-    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", {
-        name: /Clean up courses, professors and departments/,
-      }),
-    );
-    expect(state.push).toHaveBeenCalledWith(
-      "/documents?view=backwork&panel=cleanup",
-    );
-  });
-
-  it("draws the clean-up list from `view=backwork&panel=cleanup`, and Back to the view", async () => {
+  it("draws the clean-up list from `view=backwork&panel=cleanup`, and Back to Backwork", async () => {
     state.permissions = ["backwork:admin"];
     state.hold = "Read only";
     state.params = new URLSearchParams("view=backwork&panel=cleanup");
@@ -577,7 +644,7 @@ describe("Documents and Backwork (3C12)", () => {
     state.params = new URLSearchParams("view=backwork&panel=cleanup");
     render(<ResourcesPage />);
     expect(screen.queryByText(/Clean-up pane/)).toBeNull();
-    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
+    expect(screen.getByText(/Backwork's page/)).toBeInTheDocument();
   });
 
   it("never reads `panel=cleanup` as Upload, nor `panel=upload` as the clean-up list", () => {
@@ -585,12 +652,12 @@ describe("Documents and Backwork (3C12)", () => {
     state.params = new URLSearchParams("panel=cleanup");
     const view = render(<ResourcesPage />);
     expect(screen.queryByText(/Clean-up pane/)).toBeNull();
-    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument();
+    expect(section("Files")).toBeInTheDocument();
     view.unmount();
     state.params = new URLSearchParams("view=backwork&panel=upload");
     render(<ResourcesPage />);
     expect(screen.queryByText(/Clean-up pane/)).toBeNull();
-    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
+    expect(screen.getByText(/Backwork's page/)).toBeInTheDocument();
   });
 });
 
@@ -645,19 +712,50 @@ describe("loading and error", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalled();
   });
+
+  it("still leads to Backwork while the documents didn't load", () => {
+    state.permissions = ["backwork:upload"];
+    state.data = resourcesDataFixture({
+      ...officerLibrary(),
+      viewer: { manages: true, uploads: true },
+      over: { index: null, failed: true },
+    });
+    render(<ResourcesPage />);
+    expect(
+      screen.getByRole("link", { name: "All classes" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("search (R4Search)", () => {
-  it("lists every match, newest first, each saying where it lives", async () => {
+  it("finds files, meetings and backwork at once, each under its own word", async () => {
+    state.permissions = ["backwork:upload"];
     render(<ResourcesPage />);
-    await userEvent.type(
-      screen.getByPlaceholderText("Search 4 documents"),
-      "budget",
-    );
+    const field = screen.getByPlaceholderText("Search");
+    await userEvent.type(field, "budget");
     expect(
-      await screen.findByRole("heading", { name: "1 document" }),
+      await screen.findByRole("button", {
+        name: "Rush budget, PDF, House, October 2025",
+      }),
     ).toBeInTheDocument();
-    expect(screen.getByText("PDF · House")).toBeInTheDocument();
+    expect(section("Files")).toHaveTextContent(/^Files1/);
+    expect(screen.queryByRole("heading", { name: /^Backwork/ })).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.type(field, "midterm");
+    expect(await screen.findByText("Midterm 2")).toBeInTheDocument();
+    expect(section("Backwork")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Files/ })).toBeNull();
+  });
+
+  it("says when Backwork didn't load, never that nothing matches", async () => {
+    state.permissions = ["backwork:upload"];
+    state.backworkReads = "failed";
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search"), "midterm");
+    expect(
+      await screen.findByText(BACKWORK_WORDS.cantLoad),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing for/)).toBeNull();
   });
 
   it("looks only inside the place it was typed in", async () => {
@@ -700,7 +798,7 @@ describe("the one menu (R4Menus)", () => {
   it("stars a file for the member, and offers Unstar once starred (#7900)", async () => {
     state.params = new URLSearchParams("folder=folder-4");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Star" }));
     expect(state.star).toHaveBeenCalledWith(
       { target: { kind: "document", id: "doc-8" }, starred: true },
@@ -711,8 +809,8 @@ describe("the one menu (R4Menus)", () => {
   it("offers Unstar on a starred folder", () => {
     state.stars = { folder_ids: ["folder-4"], document_ids: [] };
     render(<ResourcesPage />);
-    // Under Starred, and again where it lives among the folders.
-    const rows = screen.getAllByRole("button", { name: /^House/ });
+    // Under Starred, and again over its own files.
+    const rows = screen.getAllByRole("link", { name: /^House/ });
     expect(rows).toHaveLength(2);
     fireEvent.contextMenu(rows[0]!);
     const items = screen
@@ -725,7 +823,7 @@ describe("the one menu (R4Menus)", () => {
   it("asks before deleting a file", async () => {
     state.params = new URLSearchParams("folder=folder-4");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Delete Rush budget?" });
     expect(state.deleteFile).not.toHaveBeenCalled();
@@ -738,7 +836,7 @@ describe("the one menu (R4Menus)", () => {
   it("pins a file for the chapter", async () => {
     state.params = new URLSearchParams("folder=folder-4");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Pin for the chapter" }),
     );
@@ -750,7 +848,7 @@ describe("the one menu (R4Menus)", () => {
 
   it("renames a Frapp folder by its own name, keeping the path", async () => {
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    fireEvent.contextMenu(screen.getByRole("link", { name: /^House/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     const field = screen.getByRole("textbox", { name: "Name" });
     await userEvent.clear(field);
@@ -767,7 +865,7 @@ describe("the one menu (R4Menus)", () => {
     state.data = resources({ folders, documents });
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Kitchen" }));
+    fireEvent.contextMenu(screen.getByRole("link", { name: /^Kitchen/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
     const field = screen.getByRole("textbox", { name: "Name" });
     await userEvent.clear(field);
@@ -783,7 +881,7 @@ describe("the one menu (R4Menus)", () => {
       (options as { onSuccess: () => void }).onSuccess(),
     );
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    fireEvent.contextMenu(screen.getByRole("link", { name: /^House/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -818,27 +916,27 @@ describe("the one menu (R4Menus)", () => {
   it("opens a file in the new viewer at its own address (3C7)", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Rush budget/ }));
     expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8");
   });
 
   it("opens Who can see over the place, and Move as a folder list", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Who can see" }),
     );
     expect(state.push).toHaveBeenCalledWith(
       "/documents?folder=House&access=doc-8",
     );
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
     const dialog = screen.getByRole("dialog", { name: "Move to folder" });
     // Where it is already isn't offered; the top is, with what it does.
     expect(within(dialog).queryByRole("button", { name: "House" })).toBeNull();
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Top of Documents" }),
+      within(dialog).getByRole("button", { name: "Top of Resources" }),
     );
     expect(state.move).toHaveBeenCalledWith(
       { document_ids: ["doc-8"], folder: null },
@@ -855,10 +953,10 @@ describe("the one menu (R4Menus)", () => {
     );
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
     await userEvent.click(
-      screen.getByRole("button", { name: "Top of Documents" }),
+      screen.getByRole("button", { name: "Top of Resources" }),
     );
     expect(said.toast).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -990,7 +1088,7 @@ describe("the one menu (R4Menus)", () => {
       within(screen.getByRole("dialog", { name: "Move 2 files" })).getByRole(
         "button",
         {
-          name: "Top of Documents",
+          name: "Top of Resources",
         },
       ),
     );
@@ -1016,7 +1114,7 @@ describe("Upload (3C6)", () => {
     state.replaceFile.mockResolvedValue({});
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
-    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^Rush budget/ }));
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Upload a new version" }),
     );
@@ -1541,7 +1639,7 @@ describe("Google Drive (3C11)", () => {
       connection,
     };
     render(<ResourcesPage />);
-    expect(screen.queryByRole("button", { name: /Google Drive/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Drive/ })).toBeNull();
   });
 
   it("connects by the folder's link on day one, and offers no Connect without Drive", async () => {
@@ -1578,37 +1676,31 @@ describe("Google Drive (3C11)", () => {
 });
 
 describe("Show all", () => {
-  it("shows three changed lately, then all of them", async () => {
-    state.data = resources(changedLatelyLibrary());
+  it("shows a folder's last few on Resources' own page, and the way to all of them", () => {
+    state.data = resources(longFolderLibrary());
     render(<ResourcesPage />);
-    const changed = () =>
-      within(section("Changed lately")).getAllByRole("listitem");
-    expect(changed()).toHaveLength(3);
-    await userEvent.click(screen.getByRole("button", { name: /^Show all/ }));
-    expect(changed().length).toBeGreaterThan(3);
-    await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(changed()).toHaveLength(3);
+    expect(
+      screen.getAllByRole("button", { name: /^Budget/ }).length,
+    ).toBeLessThan(9);
+    expect(screen.getByRole("link", { name: "Show all 9" })).toHaveAttribute(
+      "href",
+      "/documents?folder=House",
+    );
   });
 
   it("shows seven results, then all of them", async () => {
-    state.data = resources(changedLatelyLibrary());
+    state.data = resources(longFolderLibrary());
     render(<ResourcesPage />);
-    await userEvent.type(
-      screen.getByPlaceholderText("Search 9 documents"),
-      "budget",
-    );
-    const list = () =>
-      screen
-        .getByRole("heading", { name: "9 documents" })
-        .closest("section")!
-        .querySelectorAll("[role=listitem]");
+    await userEvent.type(screen.getByPlaceholderText("Search"), "budget");
+    await screen.findByRole("button", { name: "Show all 9" });
+    const list = () => within(section("Files")).getAllByRole("listitem");
     expect(list()).toHaveLength(7);
     await userEvent.click(screen.getByRole("button", { name: "Show all 9" }));
     expect(list()).toHaveLength(9);
   });
 });
 
-describe("Minutes as one dated list (R7Find)", () => {
+describe("the meetings", () => {
   beforeEach(() => {
     state.data = resources(r7FindLibrary());
     state.params = new URLSearchParams("folder=Minutes");
@@ -1616,98 +1708,68 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.toWrite = r7FindToWrite();
   });
 
-  it("lists every minutes newest first, the day in each title, series folders flattened", () => {
+  const postedNames = () =>
+    names(within(section("November")).getAllByRole("link"));
+
+  it("lists each month's posted minutes as tickets, newest first, series folders flattened", () => {
     render(<ResourcesPage />);
-    expect(
-      within(section("Posted"))
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual([
-      "Chapter, Sunday, November 29",
-      "Cabinet Meeting, Monday, November 23",
+    expect(postedNames()).toEqual([
+      expect.stringMatching(/^Chapter, Sunday, November 29/),
+      expect.stringMatching(/^Cabinet Meeting, Monday, November 23/),
     ]);
+    // What the minutes said in short is on the ticket.
     expect(
-      screen.getByText("6 decisions · 18 action items"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("3 decisions · 9 action items"),
+      within(section("November")).getByText("Formal moved to the Saturday"),
     ).toBeInTheDocument();
     // Its minutes are in the one list; the series folder keeps its row, and
     // its menu, under Series.
     expect(
-      within(section("Series")).getByRole("button", { name: "Chapter" }),
+      within(section("Series")).getByRole("link", { name: /^Chapter/ }),
     ).toBeInTheDocument();
     // Whatever else is in the folder stays under the list.
     expect(
       within(section("Files")).getByRole("button", {
-        name: "Spring minutes.pdf",
+        name: /^Spring minutes\.pdf/,
       }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByPlaceholderText("Search in Minutes"),
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search meetings")).toBeInTheDocument();
   });
 
-  it("shows what the minutes said under a posted or draft row, never under one with none (#5680)", () => {
-    render(<ResourcesPage />);
-    expect(
-      within(section("Posted")).getByText("Formal moved to the Saturday"),
-    ).toBeInTheDocument();
-    const waiting = section("Drafts");
-    expect(
-      within(waiting).getByText("Dues vote waits for the budget"),
-    ).toBeInTheDocument();
-    // The row's facts come first, then the gist.
-    const posted = within(section("Posted")).getByText(
-      "6 decisions · 18 action items",
-    );
-    expect(
-      posted.compareDocumentPosition(
-        screen.getByText("Formal moved to the Saturday"),
-      ) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    // Cabinet's minutes on the 23rd say nothing in short: no line is drawn.
-    expect(
-      within(section("Posted")).getAllByText(/Formal moved|Dues vote/),
-    ).toHaveLength(1);
-  });
-
-  it("finds November 29's in two presses: Minutes, then the row, at its meeting", async () => {
+  it("finds November 29's in two presses: All meetings, then its ticket", () => {
     state.params = new URLSearchParams();
     const { unmount } = render(<ResourcesPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Minutes" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=Minutes");
+    expect(screen.getByRole("link", { name: "All meetings" })).toHaveAttribute(
+      "href",
+      "/documents?folder=Minutes",
+    );
     unmount();
     state.params = new URLSearchParams("folder=Minutes");
     render(<ResourcesPage />);
     expect(
-      screen.getByRole("link", { name: "Chapter, Sunday, November 29" }),
+      screen.getByRole("link", { name: /^Chapter, Sunday, November 29/ }),
     ).toHaveAttribute("href", "/events?event=event-m-29");
   });
 
-  it("puts drafts and meetings with none under Drafts", async () => {
+  it("puts drafts and meetings with none under Being written", async () => {
     state.startMinutes.mockResolvedValue({
       id: "m-new",
       eventName: "Recruitment Committee",
       existing: false,
     });
     render(<ResourcesPage />);
-    const waiting = section("Drafts");
+    const waiting = section("Being written");
     expect(
       within(waiting).getByRole("link", {
-        name: "Cabinet Meeting, Monday, November 30",
+        name: /^Cabinet Meeting, Monday, November 30.*Tess Vaughn is drafting/,
       }),
     ).toHaveAttribute("href", "/events?minutes=m-30");
     expect(
-      within(waiting).getByText("Tess Vaughn is drafting"),
-    ).toBeInTheDocument();
-    expect(
       within(waiting).getByRole("link", {
-        name: "Recruitment Committee, Tuesday, December 1",
+        name: /^Recruitment Committee, Tuesday, December 1/,
       }),
     ).toHaveAttribute("href", "/events?event=event-dec-1");
     await userEvent.click(
-      within(waiting).getByRole("button", { name: "Write minutes" }),
+      within(waiting).getByRole("button", { name: /^Write/ }),
     );
     expect(state.startMinutes).toHaveBeenCalledWith({
       kind: "event",
@@ -1722,23 +1784,21 @@ describe("Minutes as one dated list (R7Find)", () => {
       () => new Promise((resolve) => (finish = resolve)),
     );
     render(<ResourcesPage />);
-    const write = screen.getByRole("button", { name: "Write minutes" });
+    const write = screen.getByRole("button", { name: /^Write/ });
     fireEvent.click(write);
     fireEvent.click(write);
     expect(state.startMinutes).toHaveBeenCalledTimes(1);
     finish({ id: "m-new", eventName: "x", existing: false });
-    await screen.findByRole("button", { name: "Write minutes" });
+    await screen.findByRole("button", { name: /^Write/ });
     const { MinutesStartError } = await import("@repo/hooks/start-minutes");
     state.startMinutes.mockRejectedValueOnce(
       new MinutesStartError("Already started", true),
     );
-    await userEvent.click(
-      screen.getByRole("button", { name: "Write minutes" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: /^Write/ }));
     expect(state.rereadMinutes).toHaveBeenCalled();
   });
 
-  it("opens minutes from anywhere in Resources at their meeting, and copies their own link", async () => {
+  it("opens minutes from anywhere in Resources at their meeting, from the last meeting's ticket", () => {
     state.params = new URLSearchParams();
     state.data = resources({
       folders: [folderRow("Minutes", { minutes_series_key: "root" })],
@@ -1749,33 +1809,32 @@ describe("Minutes as one dated list (R7Find)", () => {
             event_start_time: meetingDay(11, 5),
             decision_count: 1,
           }),
-          // Filed yesterday, so Changed lately lists it.
           created_at: new Date(2026, 11, 7, 12).toISOString(),
         },
       ],
     });
     render(<ResourcesPage />);
-    // Changed lately lists the minutes row; its press goes through the menu.
-    await userEvent.click(
-      screen.getAllByRole("button", { name: "Chapter" })[0]!,
-    );
-    expect(state.push).toHaveBeenCalledWith("/events?event=event-m-29");
+    expect(
+      within(section("Last meeting")).getByRole("link", { name: /^Chapter/ }),
+    ).toHaveAttribute("href", "/events?event=event-m-29");
   });
 
   it("filters by meeting type from the header's Filter, never a switch over the list", async () => {
     render(<ResourcesPage />);
     expect(screen.queryByRole("radiogroup")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
-    await userEvent.click(screen.getByRole("button", { name: /Meetings/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Meetings, All" }),
+    );
     await userEvent.click(
       await screen.findByRole("option", { name: "Exec 2" }),
     );
     expect(
-      screen.queryByRole("link", { name: "Chapter, Sunday, November 29" }),
+      screen.queryByRole("link", { name: /^Chapter, Sunday, November 29/ }),
     ).toBeNull();
     expect(
       screen.getByRole("link", {
-        name: "Cabinet Meeting, Monday, November 23",
+        name: /^Cabinet Meeting, Monday, November 23/,
       }),
     ).toBeInTheDocument();
     // The chip says what is on, and its X puts it back.
@@ -1783,33 +1842,35 @@ describe("Minutes as one dated list (R7Find)", () => {
       screen.getByRole("button", { name: "Remove filter Meetings: Exec" }),
     );
     expect(
-      screen.getByRole("link", { name: "Chapter, Sunday, November 29" }),
+      screen.getByRole("link", { name: /^Chapter, Sunday, November 29/ }),
     ).toBeInTheDocument();
   });
 
   it("searches the titles and the In short line only", async () => {
     render(<ResourcesPage />);
-    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+    fireEvent.change(screen.getByPlaceholderText("Search meetings"), {
       target: { value: "formal" },
     });
     expect(
-      await screen.findByRole("link", { name: "Chapter, Sunday, November 29" }),
+      await screen.findByRole("link", {
+        name: /^Chapter, Sunday, November 29/,
+      }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("link", {
-        name: "Cabinet Meeting, Monday, November 23",
+        name: /^Cabinet Meeting, Monday, November 23/,
       }),
     ).toBeNull();
     // The meta line's words are not searched; the folder's files' names are.
-    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+    fireEvent.change(screen.getByPlaceholderText("Search meetings"), {
       target: { value: "decisions" },
     });
     expect(await screen.findByText("Nothing here matches")).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+    fireEvent.change(screen.getByPlaceholderText("Search meetings"), {
       target: { value: "spring" },
     });
     expect(
-      await screen.findByRole("button", { name: "Spring minutes.pdf" }),
+      await screen.findByRole("button", { name: /^Spring minutes\.pdf/ }),
     ).toBeInTheDocument();
   });
 
@@ -1818,24 +1879,15 @@ describe("Minutes as one dated list (R7Find)", () => {
   it("lands today's Minutes view, `type=minutes`, on the one list of every series", () => {
     state.params = new URLSearchParams("type=minutes");
     render(<ResourcesPage />);
-    expect(
-      within(section("Posted"))
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual([
-      "Chapter, Sunday, November 29",
-      "Cabinet Meeting, Monday, November 23",
-    ]);
-    expect(
-      screen.getByPlaceholderText("Search in Minutes"),
-    ).toBeInTheDocument();
+    expect(postedNames()).toHaveLength(2);
+    expect(screen.getByPlaceholderText("Search meetings")).toBeInTheDocument();
     expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("starts the top clean after a search in `type=minutes`'s Minutes", () => {
     state.params = new URLSearchParams("type=minutes");
     const view = render(<ResourcesPage />);
-    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+    fireEvent.change(screen.getByPlaceholderText("Search meetings"), {
       target: { value: "spring" },
     });
     state.params = new URLSearchParams();
@@ -1892,9 +1944,7 @@ describe("Minutes as one dated list (R7Find)", () => {
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);
     expect(screen.queryByText("New minutes pane")).toBeNull();
-    expect(
-      screen.getByPlaceholderText("Search in Minutes"),
-    ).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search meetings")).toBeInTheDocument();
     // Never Upload either: the mark names minutes.
     expect(state.replace).not.toHaveBeenCalled();
   });
@@ -1917,11 +1967,9 @@ describe("Minutes as one dated list (R7Find)", () => {
   it("draws a series folder's address as the list for that series", () => {
     state.params = new URLSearchParams("folder=Minutes / Chapter");
     render(<ResourcesPage />);
-    expect(
-      within(section("Posted"))
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Chapter, Sunday, November 29"]);
+    expect(postedNames()).toEqual([
+      expect.stringMatching(/^Chapter, Sunday, November 29/),
+    ]);
   });
 
   it("says so when the folder holds no minutes yet", () => {

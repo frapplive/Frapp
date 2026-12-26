@@ -1,0 +1,444 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useDeferredValue, useEffect, useState, type ReactNode } from "react";
+import {
+  MINUTES_LIST_WORDS,
+  RESOURCES_WORDS,
+  isMinutesPlace,
+  mayUploadDocuments,
+  placeFromAddress,
+  useBackworkLibrary,
+  useDocumentFolders,
+  useMinutesList,
+  useNowDate,
+  useResourceSearchLibrary,
+  useResourcesData,
+  type BackworkViewer,
+  type MinutesListFilter,
+} from "@repo/hooks";
+import { useKeptView } from "@repo/hooks/kept-view";
+import {
+  RESOURCES_HEADER_LABELS,
+  minutesFilterRows,
+  resourcesHeaderActions,
+  resourcesHeaderEntries,
+  resourcesHeaderShape,
+  type ResourcesHeaderAction,
+} from "@repo/hooks/resources-page-model";
+import {
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+  availableNewActions,
+} from "@repo/validation";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { ReadOnlyRow } from "../shell/read-only-row";
+import { useShellAccess } from "../shell/use-shell-access";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { Button } from "../ui/button";
+import { SearchField } from "../ui/field";
+import { IconButton } from "../ui/icon-button";
+import type { MenuEntry } from "../ui/menu";
+import { Pane, PaneBody } from "../ui/pane";
+import { FilterButton, PaneHeader } from "../ui/pane-header";
+import { LinkButton } from "../ui/section-header";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { S } from "../ui/symbol";
+import { useBackworkMenu } from "./backwork/backwork-menu";
+import { DrivePane } from "./drive-settings";
+import { DriveStatusButton } from "./drive-status";
+import { FolderImportPane } from "./folder-import";
+import { NewMinutesPane } from "./new-minutes";
+import {
+  AccessWaitingPane,
+  FileAccessPane,
+  FolderAccessPane,
+} from "./resource-access";
+import { ResourceFile } from "./resource-file";
+import { useResourceMenu } from "./resource-menu";
+import {
+  MINUTES_PATH,
+  NEW_MINUTES_INTENT,
+  NEW_MINUTES_PATH,
+  folderPath,
+  importPath,
+  uploadPath,
+} from "./resource-paths";
+import { ResourceUploadPane } from "./resource-upload";
+import { ResourcesBars } from "./resources-bars";
+import { ResourcesMinutes } from "./resources-minutes";
+import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
+import { ResourcesSearch } from "./resources-search";
+import { ResourcesTopView, TopBackwork } from "./resources-top";
+
+/** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
+const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
+  "new-folder": <S.newFolder />,
+  "new-minutes": <S.minutes />,
+};
+
+/**
+ * Documents' half of Resources (`/documents`): Resources' own page, or a
+ * place you stepped into, with the path across the top as links; a search,
+ * from the field over either, replaces it with what matches. Stepping in
+ * goes to `?folder=<key>`, so Back steps out. What each part lists is worked
+ * out once for web and the phone (`@repo/hooks/resources-view`).
+ *
+ * The Minutes folder and a series folder in it (`minutes_series_key`) are
+ * the chapter's meetings (`resources-minutes.tsx`), with All | Chapter |
+ * Exec | Committees as the header's Filter. Both the filter and the search
+ * are the page's own state, never the address.
+ *
+ * The pane turns into the job an address names: `?document=<id>` a file
+ * (`resource-file.tsx`), `?panel=upload` Upload over the place,
+ * `?panel=import` Import a folder, `?panel=drive` Drive's settings,
+ * `?access=<id>` who can see a folder or a file, and
+ * `?type=minutes&new=minutes` New minutes, for whoever may do each.
+ * `?type=minutes` alone stands in the Minutes folder, and New's `?new=1` is
+ * replaced by Upload over the place.
+ *
+ * Beside Upload, the header's actions (New folder, New minutes) draw as one
+ * symbol button when there is one and the "..." when there are more, so no
+ * one meets a menu of one (`resourcesHeaderActions`, #7900).
+ */
+export function LibraryPage({
+  hold,
+  chatOnly,
+  backworkViewer: viewer,
+}: {
+  /** Why a paid write can't be made right now, or null. */
+  hold: string | null;
+  chatOnly: boolean;
+  /** What the member may do in Backwork, null for one without it. */
+  backworkViewer: BackworkViewer | null;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const page = shellPage(PLACE_PATHS.resources);
+  const { access } = useShellAccess();
+  const mayStartMinutes = availableNewActions({
+    permissions: access.permissions,
+    enabledModules: access.enabledModules,
+    council: access.kind === "council",
+    chatOnly: access.chatOnly,
+  }).includes("newMinutes");
+  const data = useResourcesData();
+  // The folders' own read, only to see it re-reading (it shares the cache):
+  // New folder pushes its access address before the list holds the folder.
+  const folderRead = useDocumentFolders({ enabled: false });
+  const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
+  const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
+  const place = data.index
+    ? placeFromAddress(data.index, folderParam, typeParam)
+    : undefined;
+  const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
+  const menu = useResourceMenu(data, place?.key ?? null, fileParam);
+  const library = useResourceSearchLibrary(data.index);
+  const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
+  const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
+  // Resources' own page: where the address leads once the library says, since
+  // it may name a folder that isn't there yet (`?type=minutes`).
+  const atTop = data.index
+    ? place === undefined
+    : folderParam === null && typeParam === null;
+  const backwork = useBackworkLibrary(viewer !== null && atTop);
+  const backworkMenu = useBackworkMenu(
+    backwork,
+    viewer ?? { uploads: false, admin: false },
+    hold,
+  );
+  // Select mode, for a Move of several files: the place it was turned on in.
+  const [selectingAt, setSelectingAt] = useState<string | null>(null);
+
+  // What is typed is the place's own: stepping somewhere else starts clean,
+  // and stepping back finds it as it was. The place is the folder, or with
+  // none `?type=minutes`'s Minutes folder, so both name it.
+  const placeAddress = `${folderParam ?? ""}\u0000${typeParam ?? ""}`;
+  const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
+  const [minutesFilter, setMinutesFilter] = useKeptView<MinutesListFilter>(
+    `resources:${placeAddress}:minutes`,
+    "all",
+  );
+  // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
+  // up with the keys, and the list follows a moment behind.
+  const query = useDeferredValue(typed);
+  const now = useNowDate();
+  // The Minutes folder's meetings, null anywhere else.
+  const {
+    list: minutesList,
+    reads: minutesReads,
+    reread: rereadMinutes,
+  } = useMinutesList({
+    place: place ?? null,
+    filter: minutesFilter,
+    query,
+    now,
+  });
+  const minutesFilters = minutesFilterRows(
+    minutesList,
+    minutesFilter,
+    setMinutesFilter,
+  );
+
+  const mayUpload = mayUploadDocuments(data.viewer);
+  // New's Upload (`?new=1`): once the library has read, so the place it
+  // stands in is the one Upload opens over.
+  const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
+  const opensUpload = newIntent !== null && newIntent !== NEW_MINUTES_INTENT;
+  const uploadOver = place?.folder?.name ?? folderParam;
+  const upload = () => router.push(uploadPath(uploadOver));
+  const settled = !!data.index || data.failed;
+  useEffect(() => {
+    if (opensUpload && settled) router.replace(uploadPath(uploadOver));
+  }, [opensUpload, settled, uploadOver, router]);
+  if (fileParam) {
+    return <ResourceFile id={fileParam} data={data} menu={menu} />;
+  }
+
+  // New minutes (#7713): `new` is a one-shot mark, so leaving replaces the
+  // address, and Back never opens the form again.
+  if (newIntent === NEW_MINUTES_INTENT && mayStartMinutes) {
+    return <NewMinutesPane onBack={() => router.replace(MINUTES_PATH)} />;
+  }
+
+  // Back from Upload or Who can see: the place it was opened over.
+  const backToPlace = () => router.push(folderPath(folderParam));
+  // Upload opens for whoever may add a file anywhere: Upload documents, or
+  // Can edit in a folder (Upload here). It waits for the library, so the
+  // folder it stood in is the one it opens on.
+  const mayAddSomewhere =
+    mayUpload ||
+    (!chatOnly && (data.folderRows ?? []).some((row) => row.my_can_add));
+  if (panelParam === "upload" && mayAddSomewhere && data.index) {
+    return (
+      <ResourceUploadPane
+        data={data}
+        folder={place?.folder?.name ?? null}
+        onBack={backToPlace}
+        onImportFolder={
+          mayUpload
+            ? () => router.push(importPath(place?.folder?.name ?? folderParam))
+            : undefined
+        }
+      />
+    );
+  }
+  // Import a folder (#7900 row 6), for whoever may upload documents: from
+  // Upload's Import a folder, or today's `?panel=import`.
+  if (panelParam === "import" && mayUpload && data.index) {
+    return <FolderImportPane data={data} onBack={backToPlace} />;
+  }
+  // Drive's settings, for whoever manages the documents (3C13, #7505): the
+  // Drive symbol's Drive settings for one without Settings' Resources page.
+  if (panelParam === "drive" && data.viewer.manages) {
+    return <DrivePane onBack={backToPlace} />;
+  }
+  if (accessParam && data.index) {
+    const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
+    if (accessFolder && accessFolder.my_level === "manage") {
+      return (
+        <FolderAccessPane
+          folder={accessFolder}
+          data={data}
+          onBack={backToPlace}
+        />
+      );
+    }
+    const accessDoc = data.index.documents.find(
+      (doc) => doc.id === accessParam,
+    );
+    if (accessDoc) {
+      return <FileAccessPane doc={accessDoc} onBack={backToPlace} />;
+    }
+    // A folder just made (New folder opens its access straight away) isn't
+    // in the list until the folders' re-read lands: wait for it, as the
+    // phone's access screen does, rather than say there is no such folder.
+    if (folderRead.isFetching) {
+      return <AccessWaitingPane onBack={backToPlace} />;
+    }
+  }
+
+  let body;
+  if (data.failed) {
+    body = (
+      <>
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
+        {viewer && atTop ? <TopBackwork backwork={backwork} /> : null}
+      </>
+    );
+  } else if (!data.index) {
+    body = <ResourcesBars folder={!atTop} />;
+  } else if (place === null) {
+    body = (
+      <EmptyLine
+        action={
+          <LinkButton onClick={() => router.push(PLACE_PATHS.resources)}>
+            {RESOURCES_WORDS.backToResources}
+          </LinkButton>
+        }
+      >
+        {RESOURCES_WORDS.noSuchFolder}
+      </EmptyLine>
+    );
+  } else {
+    const list =
+      minutesList &&
+      place &&
+      isMinutesPlace(place) &&
+      selectingAt !== place.key ? (
+        <>
+          <ActiveFilterChips filters={minutesFilters} />
+          <ResourcesMinutes
+            place={place}
+            list={minutesList}
+            index={data.index}
+            data={data}
+            menu={menu}
+            narrowed={
+              minutesFilter === "all" && !query.trim()
+                ? ""
+                : `${minutesFilter} ${query.trim()}`
+            }
+            reads={minutesReads}
+            reread={rereadMinutes}
+            onClearFilter={() => {
+              setMinutesFilter("all");
+              setTyped("");
+            }}
+            onNew={
+              mayStartMinutes ? () => router.push(NEW_MINUTES_PATH) : undefined
+            }
+            onUpload={mayUpload ? upload : undefined}
+          />
+        </>
+      ) : query.trim() ? (
+        <ResourcesSearch
+          index={data.index}
+          library={library}
+          place={place ?? null}
+          query={query}
+          menu={menu}
+          backwork={
+            viewer && !place ? { library: backwork, menu: backworkMenu } : null
+          }
+          onClear={() => setTyped("")}
+        />
+      ) : place ? (
+        <ResourcesPlaceList
+          place={place}
+          data={data}
+          menu={menu}
+          selecting={selectingAt === place.key}
+          onDoneSelecting={() => setSelectingAt(null)}
+        />
+      ) : (
+        <ResourcesTopView
+          index={data.index}
+          data={data}
+          menu={menu}
+          backwork={viewer ? backwork : null}
+        />
+      );
+    // The field keeps its place in the tree whatever shows under it, so
+    // typing the first letter never takes the focus away from it.
+    body = (
+      <>
+        {place ? (
+          <ResourcesPlaceHead
+            place={place}
+            data={data}
+            menu={menu}
+            onSelect={() => setSelectingAt(place.key)}
+          />
+        ) : null}
+        <SearchField
+          // The pane's body is a column that scrolls: it keeps its height.
+          className="fr:shrink-0"
+          value={typed}
+          onChange={setTyped}
+          placeholder={
+            !place
+              ? RESOURCES_WORDS.search
+              : isMinutesPlace(place)
+                ? MINUTES_LIST_WORDS.search
+                : RESOURCES_WORDS.searchIn(place.label)
+          }
+        />
+        {list}
+      </>
+    );
+  }
+
+  // One is its own symbol button, more the "..."; never a menu of one.
+  const headerActions = resourcesHeaderActions({
+    manages: data.viewer.manages && !chatOnly,
+    atTop: !place,
+    inMinutes: !!place && isMinutesPlace(place),
+    mayStartMinutes,
+  });
+  const headerShape = resourcesHeaderShape(headerActions);
+  const runHeader = (action: ResourcesHeaderAction) => {
+    if (action === "new-folder") menu.newFolder(null);
+    else router.push(NEW_MINUTES_PATH);
+  };
+  const headerMenu: MenuEntry[] = resourcesHeaderEntries(
+    headerActions,
+    (action, label) => ({
+      label,
+      track: "resources-page: label",
+      icon: HEADER_ICONS[action],
+      onSelect: () => runHeader(action),
+    }),
+  );
+  const only = headerActions[0];
+  const headerButton =
+    only !== undefined ? (
+      <IconButton
+        label={RESOURCES_HEADER_LABELS[only]}
+        onClick={() => runHeader(only)}
+      >
+        {HEADER_ICONS[only]}
+      </IconButton>
+    ) : null;
+
+  return (
+    <Pane>
+      <PaneHeader
+        title={page.title}
+        filter={
+          minutesList && minutesList.total > 0 ? (
+            <FilterButton count={minutesFilter === "all" ? 0 : 1}>
+              <FilterRowsBody filters={minutesFilters} />
+            </FilterButton>
+          ) : undefined
+        }
+        panes={
+          <>
+            {headerShape === "button" ? headerButton : null}
+            <DriveStatusButton enabled={data.viewer.manages} />
+          </>
+        }
+        more={headerShape === "menu" ? headerMenu : undefined}
+        action={
+          mayUpload ? (
+            <Button variant="main" onClick={upload}>
+              {RESOURCES_WORDS.upload}
+            </Button>
+          ) : undefined
+        }
+        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody keep={`resources:${placeAddress}`}>
+        <ReadOnlyRow />
+        {body}
+      </PaneBody>
+      {menu.dialogs}
+      {backworkMenu.dialogs}
+    </Pane>
+  );
+}

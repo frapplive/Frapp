@@ -571,6 +571,9 @@ describe('MeetingService', () => {
         action_item_count: 2,
         recorded: true,
         gist: 'Dues are due Friday.',
+        in_short: ['Dues are due Friday.', 'Formal is set.'],
+        decided: ['Dues due Friday'],
+        event_type_id: null,
         started: true,
         recording_by: null,
       });
@@ -581,6 +584,9 @@ describe('MeetingService', () => {
         action_item_count: 0,
         recorded: true,
         gist: null,
+        in_short: [],
+        decided: [],
+        event_type_id: null,
         started: true,
         recording_by: null,
       });
@@ -1749,6 +1755,8 @@ describe('MeetingService', () => {
         action_item_count: 2,
         recorded: true,
         gist: 'Dues are due Friday',
+        in_short: ['Dues are due Friday', 'Formal is December 4'],
+        decided: ['Raise dues'],
       });
     });
   });

@@ -5,12 +5,12 @@ type Part = keyof typeof eventTicketLook.parts;
 
 const TOP = [
   ...(["frame", "top", "end", "nameBox", "name"] as const),
-  ...(["tear", "bite", "tearEnd", "tearSheet"] as const),
-  ...(["seam", "line", "tearEnd", "tearSheet", "holes"] as const),
-  ...(["bite", "tearEnd", "tearSheet"] as const),
+  ...(["tear", "bite", "tearEnd", "tearRest"] as const),
+  ...(["seam", "line", "tearEnd", "tearRest", "holes"] as const),
+  ...(["bite", "tearEnd", "tearRest"] as const),
 ];
 const PICTURE = ["picture", "art"] as const;
-const WHEN = ["sheet", "at", "day", "time"] as const;
+const WHEN = ["rest", "at", "day", "time"] as const;
 
 /**
  * Every state an opened ticket can be in, and the parts either drawing must
@@ -50,7 +50,7 @@ export const eventTicketStates: Record<
     draws: [
       ...TOP,
       ...PICTURE,
-      ...(["sheet", "at", "day", "place"] as const),
+      ...(["rest", "at", "day", "place"] as const),
       ...(["count", "countLine", "countWords"] as const),
       ...(["mark", "markDot", "markWord", "track", "fill"] as const),
     ],
@@ -66,7 +66,7 @@ export const eventTicketStates: Record<
     draws: [
       ...TOP,
       ...PICTURE,
-      ...(["sheet", "at", "day", "count", "countLine", "holdBar"] as const),
+      ...(["rest", "at", "day", "count", "countLine", "holdBar"] as const),
     ],
   },
   "one that is on, before how many are here is known": {
@@ -80,7 +80,7 @@ export const eventTicketStates: Record<
     draws: [
       ...TOP,
       ...PICTURE,
-      ...(["sheet", "at", "day", "count", "countLine", "holdBar"] as const),
+      ...(["rest", "at", "day", "count", "countLine", "holdBar"] as const),
       ...(["track", "fill"] as const),
     ],
   },
@@ -114,7 +114,7 @@ export const eventTicketStates: Record<
     draws: [
       ...TOP,
       ...PICTURE,
-      ...(["sheet", "at", "day", "foot", "hold", "holdBar"] as const),
+      ...(["rest", "at", "day", "foot", "hold", "holdBar"] as const),
       "holdPill",
     ],
   },
@@ -125,6 +125,6 @@ export const eventTicketStates: Record<
       writing: true,
       children: "What kind",
     },
-    draws: [...TOP, "sheet"],
+    draws: [...TOP, "rest"],
   },
 };

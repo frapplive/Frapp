@@ -13,7 +13,6 @@ export const taskCardLook = look({
     corner: ["menu"],
     field: ["name"],
     line: ["late"],
-    button: ["held"],
     step: ["open", "done", "bullet", "add"],
     state: ["done"],
     tick: ["held"],
@@ -99,22 +98,6 @@ export const taskCardLook = look({
       },
     },
     end: { base: { alignItems: "center", justifyContent: "center" } },
-    take: {
-      base: {
-        width: "taskTake",
-        height: "control",
-        alignItems: "center",
-        justifyContent: "center",
-        paddingLeft: 2,
-        paddingRight: 2,
-        borderRadius: "full",
-        backgroundColor: "event.amber",
-      },
-      when: { button: { held: { opacity: "disabled" } } },
-    },
-    takeWord: {
-      base: { text: "label", textWeight: "bold", color: "paper.ink" },
-    },
     // Opened.
     sheet: {
       base: {

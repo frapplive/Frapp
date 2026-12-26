@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  askChipsShown,
   useAskSignal,
   useSmoothText,
   type AskExchange,
@@ -38,6 +39,7 @@ import {
   type AskSource,
   MESSAGE_MENU_WORDS,
 } from "@repo/validation";
+import { Question } from "@repo/ui/web/turn";
 import { ownOrigins } from "../chat/own-link";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -47,8 +49,8 @@ import { useFailureToast } from "../ui/failure-toast";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { S, type SymbolIcon } from "../ui/symbol";
-import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
+import { S } from "../ui/symbol";
+import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
@@ -65,76 +67,59 @@ import { AskAttachedChips, AskQuestionPhotos } from "./ask-attach";
 const NO_SOURCES: readonly AskSource[] = [];
 
 /**
- * What the member asked, in a bubble on the right in the chapter's colour
- * (R11Answer). A long paste folds behind Show more (`askQuestionShown`).
+ * What the member asked, in its bubble on the right. A long paste folds behind
+ * Show more (`askQuestionShown`).
  */
 export function AskQuestionBubble({ children }: { children: string }) {
   const { text, long } = askQuestionShown(children);
   const [open, setOpen] = useState(false);
-  // Whether the six-line clamp hides anything at this width.
-  const words = useRef<HTMLSpanElement>(null);
+  // Whether folding hides anything at this width.
+  const words = useRef<HTMLHeadingElement>(null);
   const [cut, setCut] = useState(true);
   useLayoutEffect(() => {
     const element = words.current;
     if (!long || open || !element) return;
     setCut(element.scrollHeight > element.clientHeight + 1);
   }, [long, open, text]);
+  const more =
+    long && (open || cut) ? (
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((was) => !was)}
+        className={cn(
+          "fr:cursor-pointer fr:rounded-mark fr:border-0 fr:bg-transparent fr:px-1 fr:text-meta fr:text-text-muted fr:hover:text-text",
+          FOCUS_CLASS,
+        )}
+      >
+        {open ? ASK_COPY.question_less : ASK_COPY.question_more}
+      </button>
+    ) : null;
   return (
-    <div className="fr:ml-auto fr:flex fr:w-fit fr:max-w-4/5 fr:flex-col fr:items-end fr:gap-1">
-      <h3 className="fr:m-0 fr:rounded-bubble fr:rounded-br-bubble-tucked fr:border fr:border-accent-border fr:bg-accent-subtle-bg fr:px-3.5 fr:py-2 fr:text-label fr:font-regular fr:break-words fr:whitespace-pre-wrap fr:text-text">
-        <span
-          ref={words}
-          className={cn("fr:block", long && !open && "fr:line-clamp-6")}
-        >
-          {text}
-        </span>
-      </h3>
-      {long && (open || cut) ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen((was) => !was)}
-          className={cn(
-            "fr:cursor-pointer fr:rounded-mark fr:border-0 fr:bg-transparent fr:px-1 fr:text-meta fr:text-text-muted fr:hover:text-text",
-            FOCUS_CLASS,
-          )}
-        >
-          {open ? ASK_COPY.question_less : ASK_COPY.question_more}
-        </button>
-      ) : null}
-    </div>
+    <Question at={words} folded={long && !open} more={more}>
+      {text}
+    </Question>
   );
 }
+
+const WORDS_CLASS = "fr:m-0 fr:text-answer fr:text-text";
 
 /**
- * A line where the answer would be, when Frapp couldn't answer (R15Ask):
- * a symbol, the app's own sentence, and the one thing to do, if any. Quiet,
- * never red, as Obvious draws a failed answer.
+ * Where the answer would be, when there is none: the app's own sentence, and
+ * the one thing to do about it, if any.
  */
-function AskNotice({
-  icon: Icon,
-  line,
-  action,
-}: {
-  icon: SymbolIcon;
-  line: string;
-  action?: ReactNode;
-}) {
+function NoAnswer({ line, children }: { line: string; children?: ReactNode }) {
   return (
-    <div className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2.5">
-      <Icon
-        aria-hidden="true"
-        className="fr:size-icon fr:shrink-0 fr:text-text-muted"
-      />
-      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-        {line}
-      </p>
-      {action}
+    <div className={NO_ANSWER_CLASS}>
+      <p className={WORDS_CLASS}>{line}</p>
+      {children}
     </div>
   );
 }
 
-/** Why Frapp didn't try, and the one way on (R15Ask). */
+const NO_ANSWER_CLASS = "fr:flex fr:flex-col fr:items-start fr:gap-3.5";
+
+/** Why Frapp didn't try, and the one way on. */
 function UnavailableNotice({
   answer,
   busy,
@@ -146,53 +131,33 @@ function UnavailableNotice({
   onRetry: () => void;
   onAnswerConsent: () => void;
 }) {
-  const line = askUnavailableLine(answer.reason);
-  if (answer.reason === "consent_required") {
-    return (
-      <AskNotice
-        icon={S.excused}
-        line={line}
-        action={
-          <Button
-            size="small"
-            variant="main"
-            pending={busy}
-            onClick={onAnswerConsent}
-          >
-            {ASK_COPY.consent_action}
-          </Button>
-        }
-      />
-    );
-  }
-  if (askUnavailableOffersRetry(answer.reason)) {
-    return (
-      <AskNotice
-        icon={S.excused}
-        line={line}
-        action={
-          <Button size="small" pending={busy} onClick={onRetry}>
-            {ASK_COPY.try_again}
-          </Button>
-        }
-      />
-    );
-  }
   // The two limits say when it is back; the chapter's switch says who.
-  return <AskNotice icon={S.time} line={line} />;
+  return (
+    <NoAnswer line={askUnavailableLine(answer.reason)}>
+      {answer.reason === "consent_required" ? (
+        <Button variant="main" pending={busy} onClick={onAnswerConsent}>
+          {ASK_COPY.consent_action}
+        </Button>
+      ) : askUnavailableOffersRetry(answer.reason) ? (
+        <Button pending={busy} onClick={onRetry}>
+          {ASK_COPY.try_again}
+        </Button>
+      ) : null}
+    </NoAnswer>
+  );
 }
 
 /**
- * One turn of the conversation (R11Answer): what the member asked, then what
- * Frapp came back with. Who said what is told by shape: the question is a
- * bubble on the right, the answer plain text on the left with no frame, as
- * ChatGPT, Claude and Perplexity draw it.
+ * One turn of the conversation: what the member asked, then what Frapp came
+ * back with. Who said what is told by shape: the question is a bubble on the
+ * right, the answer a page to read with no frame, as ChatGPT, Claude and
+ * Perplexity draw it.
  *
- * Above the answer one quiet line says how long Frapp thought; under it the
- * numbered sources, then a quiet row: Copy, the thumbs, and "..." holding
- * Think harder and Report this (Paul, 2026-11-13: "report shouldn't be so
- * obvious"). A request comes back as its card (`./ask-card`, 3E6), in
- * place of an answer or under one.
+ * Over the answer one line says what Frapp is reading, then how long it
+ * thought; under it a quiet row: Copy, the thumbs, "..." holding Think harder
+ * and Report this (Paul, 2026-11-13: "report shouldn't be so obvious"), and
+ * its sources folded into a count. A request comes back as its card
+ * (`./ask-card`), in place of an answer or under one.
  */
 export function AskTurn({
   exchange,
@@ -201,14 +166,9 @@ export function AskTurn({
   onThinkHarder,
   onAnswerConsent,
   cards,
-  quoted = false,
+  here,
 }: {
   exchange: AskExchange;
-  /**
-   * The question is quoted by whatever draws the turn (a channel's private
-   * row, #7370), so no bubble is drawn for it here.
-   */
-  quoted?: boolean;
   /** What a turn's cards record as they are decided (`useAsk`). */
   cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
@@ -217,22 +177,22 @@ export function AskTurn({
   onThinkHarder: () => void;
   /** Opens Meet Frapp Intelligence again, for a turn it wasn't on for. */
   onAnswerConsent: () => void;
+  /** The channel it is drawn in, which its question's chips leave out. */
+  here?: string;
 }) {
   const answer =
     exchange.phase === "done" && !exchange.removed ? exchange.answer : null;
   return (
     <article className="fr:flex fr:flex-col fr:gap-3">
-      {quoted ? null : (
-        <div className="fr:flex fr:flex-col fr:gap-1.5">
-          {/* What went with the question, over it (the canvas's screen 17). */}
-          <AskQuestionPhotos photos={exchange.photos} />
-          <AskAttachedChips
-            chips={exchange.attached ?? []}
-            className="fr:ml-auto fr:max-w-4/5 fr:justify-end"
-          />
-          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
-        </div>
-      )}
+      <div className="fr:flex fr:flex-col fr:gap-1.5">
+        {/* What went with the question, over it (the canvas's screen 17). */}
+        <AskQuestionPhotos photos={exchange.photos} />
+        <AskAttachedChips
+          chips={askChipsShown(exchange, here)}
+          className="fr:ml-auto fr:max-w-4/5 fr:justify-end"
+        />
+        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+      </div>
       <div aria-live="polite" className="fr:flex fr:flex-col fr:gap-3">
         {exchange.removed ? (
           // A kept answer taken out (#7425): one line, naming nothing it read.
@@ -252,25 +212,19 @@ export function AskTurn({
               }
             />
           ) : (
-            <AskCardFold headline={null} resolution={{ kind: "gone" }} />
+            <AskEndedCard headline={null} resolution={{ kind: "gone" }} />
           )
         ) : null}
         <AskSteps turn={exchange} />
-        {exchange.phase === "working" && exchange.preview ? (
-          <StreamingText text={exchange.preview} />
-        ) : null}
+        {exchange.preview ? <StreamingText text={exchange.preview} /> : null}
         {exchange.phase === "failed" && exchange.failure ? (
-          <AskNotice
-            icon={S.excused}
-            line={exchange.failure.message}
-            action={
-              exchange.failure.retryable ? (
-                <Button size="small" pending={busy} onClick={onRetry}>
-                  {ASK_COPY.try_again}
-                </Button>
-              ) : undefined
-            }
-          />
+          <NoAnswer line={exchange.failure.message}>
+            {exchange.failure.retryable ? (
+              <Button pending={busy} onClick={onRetry}>
+                {ASK_COPY.try_again}
+              </Button>
+            ) : null}
+          </NoAnswer>
         ) : null}
         {exchange.phase === "done" && exchange.proposal ? (
           <AskProposalCard
@@ -329,11 +283,7 @@ function StreamingText({ text }: { text: string }) {
       typeof window === "undefined" ||
       !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
   );
-  return (
-    <div className="fr:text-body fr:break-words fr:text-text">
-      <AskPreviewMarkdown text={useSmoothText(text, paced)} />
-    </div>
-  );
+  return <AskPreviewMarkdown text={useSmoothText(text, paced)} />;
 }
 
 function AnswerBody({
@@ -385,20 +335,20 @@ function AnswerBody({
   if (answer.status === "refused") {
     return (
       <>
-        <p className="fr:m-0 fr:text-body fr:text-text">{ASK_COPY.refused}</p>
+        <p className={WORDS_CLASS}>{ASK_COPY.refused}</p>
         {actions}
       </>
     );
   }
   if (answer.status === "not_found") {
-    // R15Ask: the app's own sentence, with Think harder under it, then the
-    // quiet row: a "couldn't find that" can be rated and reported too.
+    // The app's own sentence, with Think harder under it, then the quiet row:
+    // a "couldn't find that" can be rated and reported too.
     return (
-      <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">
-        <p className="fr:m-0 fr:text-body fr:text-text">{ASK_COPY.not_found}</p>
+      <div className={NO_ANSWER_CLASS}>
+        <p className={WORDS_CLASS}>{ASK_COPY.not_found}</p>
         <Notes answer={answer} />
         {onThinkHarder ? (
-          <Button size="small" pending={busy} onClick={onThinkHarder}>
+          <Button pending={busy} onClick={onThinkHarder}>
             {ASK_EFFORT_COPY.action}
           </Button>
         ) : null}
@@ -489,16 +439,14 @@ function AnswerText({
     [answer.sources, answer.citations],
   );
   return (
-    <div className="fr:text-body fr:break-words fr:text-text">
-      <AskMarkdown
-        text={answer.text}
-        citations={answer.citations}
-        entities={entities}
-        links={links}
-        marker={marker}
-        canOpenChannel={canOpenChannel}
-      />
-    </div>
+    <AskMarkdown
+      text={answer.text}
+      citations={answer.citations}
+      entities={entities}
+      links={links}
+      marker={marker}
+      canOpenChannel={canOpenChannel}
+    />
   );
 }
 
@@ -580,7 +528,7 @@ function ContactLine({
 const ANSWER_NAME = "this answer";
 
 /**
- * The quiet row under an answer (R11Answer): Copy, the thumbs, and "..."
+ * The quiet row under an answer: Copy, the thumbs, and "..."
  * with Think harder and Report this. Under it, what a thumbs down opens:
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
@@ -682,7 +630,11 @@ function AnswerActions({
         ) : null}
       </div>
       {sourcesOpen && sources.length > 0 ? (
-        <AskSourceList sources={sources} id={sourceListId} />
+        <AskSourceList
+          sources={sources}
+          citations={answer.citations}
+          id={sourceListId}
+        />
       ) : null}
       {row.under === "thanks" ? (
         // "Not now", or a report sent from the offer, folds the reasons away.

@@ -6,7 +6,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   askTurnPostState,
   placeAskTurns,
@@ -21,9 +21,10 @@ import {
 } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { color, radius, size, space, text } from "@repo/theme/phone";
-import { Button } from "../ui/button";
-import { touchReach } from "../ui/touch";
+import { color, elevation, radius, size, space, text } from "@repo/theme/phone";
+import { Crest } from "@repo/ui/phone/crest";
+import { Button, IconButton } from "../ui/button";
+import { Symbol } from "../ui/symbol";
 import { useMayAsk } from "./ask-access";
 import { AskTurn } from "./ask-answer";
 import {
@@ -193,11 +194,11 @@ export function AskTurnsUnder({ rowKey }: { rowKey: string }) {
 }
 
 /**
- * One turn, drawn among a channel's messages for the member who asked it
- * (R11Phones frame 5): a dashed frame of the house gold across the
- * messages' width, Frapp Intelligence's mark and "Only you can see this",
- * the question quoted, then the answer, with Post for everyone here
- * and Dismiss under it.
+ * One turn, drawn among a channel's messages for the member who asked it: a
+ * dark card across the messages' width in Frapp's gold light, its name and
+ * "Only you can see this", then the turn as the Ask page draws it, with Post
+ * for everyone here under it. Its X takes it out of the channel once it is
+ * answered; it stays in the member's threads.
  */
 const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
   const core = useContext(CoreContext);
@@ -206,21 +207,35 @@ const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
   if (!core || !exchange) return null;
   return (
     <View testID={`ask-channel-turn-${exchange.id}`} style={styles.frame}>
-      <View
-        style={styles.head}
-        accessible
-        accessibilityRole="header"
-        accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
-      >
-        <FrappIntelligenceMark size="body" />
-        <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
-      </View>
-      {/* The member's own words: no message of theirs was posted. */}
-      <View style={styles.quote}>
-        <Text style={styles.question}>{exchange.question}</Text>
+      <View style={styles.head}>
+        <View
+          style={styles.names}
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
+        >
+          <View style={styles.name}>
+            <Crest />
+            <FrappIntelligenceMark size="body" />
+          </View>
+          <View style={styles.private}>
+            <Symbol name="lock" size="small" tint={color.textMuted} />
+            <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
+          </View>
+        </View>
+        {exchange.phase === "working" ? null : (
+          <View style={styles.dismiss}>
+            <IconButton
+              symbol="close"
+              label={ASK_COPY.dismiss}
+              hint="Takes this answer out of the channel. It stays in Frapp Intelligence."
+              onPress={() => core.conversation.dismissFromChannel(exchange.id)}
+            />
+          </View>
+        )}
       </View>
       <AskTurn
-        quoted
+        here={exchange.origin?.channelId}
         exchange={exchange}
         cards={core.conversation}
         busy={
@@ -231,94 +246,65 @@ const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
         onThinkHarder={() => core.retry(exchange.id, true)}
         onAnswerConsent={() => core.retry(exchange.id)}
       />
-      {exchange.phase !== "working" ? (
-        <TurnActions
-          exchange={exchange}
-          stage={stage}
-          onDismiss={() => core.conversation.dismissFromChannel(exchange.id)}
-        />
-      ) : null}
+      {exchange.phase === "working" ? null : (
+        <PostTurn exchange={exchange} stage={stage} />
+      )}
     </View>
   );
 });
 
-/**
- * What the asker can do with a finished turn: post it for everyone here,
- * for an answer that can be, and take it out of the channel.
- */
-function TurnActions({
+/** Posts a finished turn for everyone here, for an answer that can be. */
+function PostTurn({
   exchange,
   stage,
-  onDismiss,
 }: {
   exchange: AskExchange;
   stage: AskPostStage | null;
-  onDismiss: () => void;
 }) {
   const state = askTurnPostState(exchange, stage);
-  return (
-    <View style={styles.actionsWrap}>
-      <View style={styles.actions}>
-        {state.kind === "checking" ? (
-          <Text accessibilityLiveRegion="polite" style={styles.caption}>
-            {ASK_POST_COPY.checking}
-          </Text>
-        ) : state.kind === "post" && stage ? (
-          <Button
-            label={ASK_POST_COPY.action}
-            onPress={() => stage.stage(exchange.id)}
-          />
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={ASK_COPY.dismiss}
-          accessibilityHint="Takes this answer out of the channel. It stays in Frapp Intelligence."
-          hitSlop={touchReach(20)}
-          onPress={onDismiss}
-        >
-          <Text style={styles.caption}>{ASK_COPY.dismiss}</Text>
-        </Pressable>
+  if (state.kind === "post" && stage) {
+    return (
+      <View style={styles.post}>
+        <Button
+          label={ASK_POST_COPY.action}
+          onPress={() => stage.stage(exchange.id)}
+        />
       </View>
-      {state.kind === "stays" ? (
-        <Text style={styles.caption}>{state.reason}</Text>
-      ) : null}
-    </View>
-  );
+    );
+  }
+  const why =
+    state.kind === "checking"
+      ? ASK_POST_COPY.checking
+      : state.kind === "stays"
+        ? state.reason
+        : null;
+  return why ? (
+    <Text accessibilityLiveRegion="polite" style={styles.caption}>
+      {why}
+    </Text>
+  ) : null;
 }
 
 const styles = StyleSheet.create({
   frame: {
-    // The messages' own inset, so it spans their width (R11Phones frame 5).
+    // The messages' own inset, so it spans their width.
     marginHorizontal: size.screenInset,
-    marginTop: space[1.5],
-    marginBottom: space[0.5],
-    gap: space[2],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderStyle: "dashed",
+    marginVertical: space[2],
+    gap: space[3],
+    borderRadius: radius.pane,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.houseGoldLine,
-    backgroundColor: color.houseGoldPrivate,
-    paddingHorizontal: space[3.5],
-    paddingVertical: space[3],
+    backgroundColor: color.pane,
+    ...elevation("askGlow"),
+    paddingHorizontal: space[4],
+    paddingVertical: space[3.5],
   },
-  head: {
-    flexDirection: "row",
-    alignItems: "baseline",
-    flexWrap: "wrap",
-    gap: space[2],
-  },
+  head: { flexDirection: "row", alignItems: "flex-start" },
+  // Its picture stands on the name's line and the card's edge.
+  dismiss: { marginTop: -space[2.5], marginRight: -space[2.5] },
+  names: { flex: 1, gap: space[1] },
+  name: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  private: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   caption: { ...text("meta"), color: color.textMuted },
-  quote: {
-    borderLeftWidth: 2,
-    borderLeftColor: color.lineStrong,
-    paddingLeft: space[2.5],
-  },
-  question: { ...text("meta"), color: color.textMuted },
-  actionsWrap: { gap: space[1] },
-  actions: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: space[4],
-  },
+  post: { flexDirection: "row" },
 });

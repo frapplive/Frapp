@@ -51,7 +51,7 @@ export const taskCardStates: Record<
     },
     draws: [
       ...(["frame", "stub", "body", "words"] as const),
-      ...(["title", "line", "take", "takeWord"] as const),
+      ...(["title", "line"] as const),
     ],
   },
   "one that can't be taken right now": {
@@ -64,11 +64,20 @@ export const taskCardStates: Record<
     },
     draws: [
       ...(["frame", "stub", "body", "words"] as const),
-      ...(["title", "line", "take", "takeWord"] as const),
+      ...(["title", "line"] as const),
     ],
   },
   "something else that waits, with a menu": {
     props: { title: "Bid vote", line: "3 left", lead: "?", corner: "menu" },
+    draws: ["frame", "stub", "body", "words", "title", "line"],
+  },
+  "one Frapp offers to make": {
+    props: {
+      title: "Order the banner for the 5K",
+      line: "Due Tuesday, December 29 at 5:00 PM",
+      lead: "SA",
+      details: [{ icon: "*", words: "5 points" }],
+    },
     draws: ["frame", "stub", "body", "words", "title", "line"],
   },
   "one in a sidebar, with nothing more to say": {

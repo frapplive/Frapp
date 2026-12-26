@@ -338,6 +338,8 @@ export function suggestionEditsFromForm(
     assigneeIds: readonly string[];
     /** `"invited"` while the form keeps Everyone invited, or a set picked. */
     audience: "invited" | TaskWhoSet | null;
+    /** One task, for whichever of them claims it. */
+    upForGrabs?: boolean;
   },
 ): TaskSuggestionEdits {
   return {
@@ -346,7 +348,7 @@ export function suggestionEditsFromForm(
     ...(who.audience === "invited"
       ? {}
       : taskWhoSuggestionFields({
-          kind: "each",
+          kind: who.upForGrabs ? "someone" : "each",
           target: who.audience ?? {
             kind: "people",
             userIds: [...who.assigneeIds],

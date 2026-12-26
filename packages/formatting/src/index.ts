@@ -24,6 +24,8 @@ export {
   formatDaySpan,
   formatChangedDay,
   formatDayHeading,
+  formatDayStub,
+  formatMonthHeading,
   formatDayWords,
   formatPastDayHeading,
   formatDayTime,
@@ -51,11 +53,13 @@ export {
   formatEventDayTime,
   formatEventRelativeWhen,
   formatEventRowTime,
+  formatEventDay,
   formatEventWhen,
   formatEventWhenOr,
   formatEventDayOwner,
   formatEventStart,
   formatEventStartsAt,
+  type EventWhenFields,
 } from "./event-when";
 export {
   dueEntryFields,
@@ -83,7 +87,6 @@ export {
   toCsvCell,
 } from "./spreadsheet-cell";
 export {
-  dueEntryPassed,
   dueTimePassed,
   formatDueTimeLabel,
   splitDueEntry,

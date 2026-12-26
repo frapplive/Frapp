@@ -152,8 +152,7 @@ export const FROM_JUST_YOU = "none";
 
 /**
  * From's options in the new look (#7897): the task form on web and the
- * phone, and an Ask card's suggested task (`ask-card-parts.tsx`). "Just
- * you", then each tier, role and pledge class the viewer is in, in
+ * phone. "Just you", then each tier, role and pledge class the viewer is in, in
  * `listedFollowers`' order, with its kind and how many it reaches as the
  * quiet line. The task's own follower stays listed by its read's name.
  */

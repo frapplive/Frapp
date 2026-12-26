@@ -5,7 +5,6 @@ import {
   backworkCourseTarget,
   backworkDetails,
   backworkMenu,
-  backworkRowLines,
   backworkViewer,
   mayBrowseBackwork,
   resourcesViews,
@@ -117,48 +116,6 @@ describe("who has which view", () => {
         permissions: ["*"],
       }),
     ).toBe(false);
-  });
-});
-
-describe("a row's lines", () => {
-  it("says the course with its name, the type with its number, and the copy", () => {
-    const lines = backworkRowLines({
-      item: rows[0]!,
-      score: 0,
-      hits: [],
-      nickname: null,
-      courseHits: [],
-    });
-    expect(lines).toEqual({
-      title: "Midterm review",
-      meta: "MATH 1010 · Calculus I · Midterm 2 · Student Copy",
-      term: "Fall 2025",
-      redacted: true,
-    });
-  });
-
-  it("puts the nickname a search matched in brackets", () => {
-    const lines = backworkRowLines({
-      item: rows[0]!,
-      score: 0,
-      hits: [],
-      nickname: "Calc",
-      courseHits: [],
-    });
-    expect(lines.meta).toBe(
-      "MATH 1010 · Calculus I (Calc) · Midterm 2 · Student Copy",
-    );
-  });
-
-  it("names an untitled file by its type and course, and a bare one plainly", () => {
-    const chem = rows.find((row) => row.resource.id === "b")!;
-    expect(
-      backworkRowLines({ item: chem, score: 0, hits: [], nickname: null, courseHits: [] }),
-    ).toMatchObject({ title: "Quiz · CHEM 2250", meta: "CHEM 2250 · Quiz" });
-    const bare = rows.find((row) => row.resource.id === "c")!;
-    expect(
-      backworkRowLines({ item: bare, score: 0, hits: [], nickname: null, courseHits: [] }),
-    ).toEqual({ title: "Loose notes", meta: "", term: null, redacted: false });
   });
 });
 

@@ -69,7 +69,7 @@ export function ResourceFileScreen({
   }, [minutesRoute]);
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
-  const backTo = place?.label ?? RESOURCES_WORDS.documents;
+  const backTo = place?.label ?? RESOURCES_WORDS.resources;
 
   const back = useWayBack({ backTo, onBack });
   const [reading, setReading] = useState<Reading>(null);
@@ -101,7 +101,7 @@ export function ResourceFileScreen({
       back={back}
       header={
         <Header
-          title={doc?.title ?? RESOURCES_WORDS.documents}
+          title={doc?.title ?? RESOURCES_WORDS.resources}
           line={
             file
               ? RESOURCES_WORDS.fileIn(

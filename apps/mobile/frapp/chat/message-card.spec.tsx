@@ -145,8 +145,8 @@ import {
   minutesCardLine,
   recordMentionToken,
 } from "@repo/validation";
-import { color, eventTypeColor, opacity } from "@repo/theme/phone";
-import { Face } from "@/frapp/ui/face";
+import { eventTypeColor, opacity } from "@repo/theme/phone";
+import { Ticket } from "@repo/ui/phone/ticket";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 import { flatStyle } from "@/test/flat-style";
@@ -282,6 +282,8 @@ const EVENT_PAYLOAD = {
 };
 
 describe("the event card", () => {
+  const ticket = () => tree!.root.findByType(Ticket).props;
+
   it("says an event is tentative, and that it requires you", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", is_tentative: true },
@@ -289,10 +291,11 @@ describe("the event card", () => {
     };
     data.required = true;
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(text()).toContain("Event · Tentative · Required");
+    expect(text()).toContain("Tentative");
+    expect(text()).toContain("Required");
   });
 
-  it("draws its type, name, when, where and points, and opens the event", () => {
+  it("is the event's ticket, in its type's color, and opens the event", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
       error: null,
@@ -301,19 +304,28 @@ describe("the event card", () => {
       { id: "type-1", name: "Brotherhood", color_key: "coral" },
     ];
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(text()).toContain("Event · Brotherhood");
-    expect(text()).toContain("Power Point Night");
-    expect(text()).toMatch(/· Chapter house · 5 points\n/);
+    expect(ticket()).toMatchObject({
+      title: "Power Point Night",
+      place: expect.stringMatching(/^Until .+ · Chapter house · 5 points$/),
+      color: "coral",
+    });
     expect(text()).not.toContain("the card's line");
-    const [open] = controls("link", CHAT_CARD_WORDS.openEvent);
-    press(open!);
+    const open = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "button" &&
+        String(node.props.accessibilityLabel).startsWith("Power Point Night, "),
+    );
+    press(open[0]!);
     expect(data.opened).toEqual([recordMentionToken("event", "e1")]);
   });
 
   it("draws from its snapshot until the event is read", () => {
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(text().split("\n")).toContain("Event");
-    expect(text()).toContain("Power Point Night");
+    expect(ticket()).toMatchObject({
+      title: "Power Point Night",
+      color: "plain",
+    });
   });
 
   it("counts who checked in for an officer, and reads no roster for a member", () => {
@@ -329,18 +341,9 @@ describe("the event card", () => {
     data.permissions = ["events:view_attendance"];
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
     expect(text()).toContain(CHAT_CARD_WORDS.checkedIn(2));
-    // The sender's face, then one for each of the two who checked in.
-    expect(tree!.root.findAllByType(Face)).toHaveLength(3);
   });
 
-  it("says an event it can't read isn't available, with nothing to open", () => {
-    data.event = { data: undefined, error: { status: 404 } };
-    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(text()).toContain(CHAT_CARD_WORDS.eventUnavailable);
-    expect(controls("link", CHAT_CARD_WORDS.openEvent)).toHaveLength(0);
-  });
-
-  it("never calls a role-hidden event deleted", () => {
+  it("says an event it can't read isn't available, with nothing to open, and never calls it deleted", () => {
     data.event = { data: undefined, error: { status: 404 } };
     draw(
       message({
@@ -348,31 +351,16 @@ describe("the event card", () => {
         payload: { ...EVENT_PAYLOAD, required_role_ids: ["officers"] },
       }),
     );
-    expect(text()).not.toMatch(/deleted/i);
-    expect(text()).toContain(CHAT_CARD_WORDS.eventUnavailable);
     expect(text()).toContain("Power Point Night");
-  });
-
-  it("draws its stripe in the type's colour, or plain without one", () => {
-    data.event = {
-      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
-      error: null,
-    };
-    data.eventTypes = [
-      { id: "type-1", name: "Brotherhood", color_key: "coral" },
-    ];
-    const { tree: coral } = draw(
-      message({ kind: "event", payload: EVENT_PAYLOAD }),
-    );
-    const stripe = coral.root.findByProps({ testID: "chat-card.stripe" });
-    expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.coral);
-
-    data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
-    const { tree: plain } = draw(
-      message({ kind: "event", payload: EVENT_PAYLOAD }),
-    );
-    const flat = plain.root.findByProps({ testID: "chat-card.stripe" });
-    expect(JSON.stringify(flat.props.style)).toContain(color.lineStrong);
+    expect(text()).toContain(CHAT_CARD_WORDS.eventUnavailable);
+    expect(text()).not.toMatch(/deleted/i);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "button" &&
+          String(node.props.accessibilityLabel).startsWith("Power Point"),
+      ),
+    ).toHaveLength(0);
   });
 });
 

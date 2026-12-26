@@ -1,6 +1,6 @@
 import type { FileKind } from "@repo/hooks/document-library";
 import type { FrappLinkKind } from "@repo/validation";
-import { FILE_KIND_SYMBOLS } from "../resources/resource-rows";
+import { FileLead } from "../resources/resource-rows";
 import { Face } from "../ui/face";
 import type { SymbolName } from "../ui/symbol";
 
@@ -21,12 +21,9 @@ export function AttachmentLead({
   kind: FrappLinkKind;
   file: FileKind | null;
 }) {
-  return (
-    <Face
-      name={null}
-      shape="thing"
-      size="medium"
-      symbol={file ? FILE_KIND_SYMBOLS[file] : KIND_SYMBOLS[kind]}
-    />
+  return file ? (
+    <FileLead kind={file} />
+  ) : (
+    <Face name={null} shape="thing" size="medium" symbol={KIND_SYMBOLS[kind]} />
   );
 }

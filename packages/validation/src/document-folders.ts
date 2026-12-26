@@ -31,3 +31,11 @@ export const DOCUMENT_FOLDER_NAME_MAX = 100;
  * for the API and both apps, so a link can't silently miss the folder.
  */
 export const MINUTES_ROOT_SERIES_KEY = "root";
+
+/** The names the minutes flow gives or takes over for the Minutes folder. */
+const MINUTES_FOLDER_NAMES: readonly string[] = ["minutes", "meeting minutes"];
+
+/** Whether a folder has one of them, and not a name an officer chose. */
+export function isMinutesFolderName(name: string): boolean {
+  return MINUTES_FOLDER_NAMES.includes(name.trim().toLowerCase());
+}

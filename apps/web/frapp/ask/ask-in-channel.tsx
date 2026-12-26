@@ -20,9 +20,10 @@ import {
   type ChannelAskCore,
 } from "@repo/hooks";
 import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
+import { Crest } from "@repo/ui/web/crest";
 import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
+import { IconButton } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
 import { FrappIntelligenceMark } from "./wordmark";
@@ -45,12 +46,11 @@ import { FrappIntelligenceMark } from "./wordmark";
  * Nothing about it is a row in the channel's messages: it leaves the channel
  * on reload, and the thread is in the chat list.
  *
- * **It reads as Frapp speaking privately** (R11Channel): a dashed frame of
- * the house gold, inset to the words' column, with Frapp Intelligence's mark
- * and "Only you can see this" on its first line, the member's own question
- * quoted under that, then the answer. Post for everyone here stages it in
- * the composer's strip (`useAskPostStage`); Dismiss takes it out of the
- * channel, and it stays in its thread.
+ * **It reads as Frapp speaking privately**: a dark card in Frapp's gold light,
+ * inset to the words' column, with Frapp's crest and name and "Only you can see
+ * this" at its top, then the turn as the Ask pane draws it. Post for everyone
+ * here stages it in the composer's strip (`useAskPostStage`); its X takes it
+ * out of the channel once it is answered, and it stays in its thread.
  *
  * **An answer being written redraws its own row and nothing else**
  * (`@repo/hooks` `ask-channel-turns`).
@@ -138,9 +138,9 @@ export function useChannelAskTurns(
 }
 
 /**
- * One turn, drawn among a channel's messages for the member who asked it
- * (R11Channel's `.prv`): inset to the words' column, so it reads as said
- * under the conversation that prompted it, not as one of its messages.
+ * One turn, drawn among a channel's messages for the member who asked it:
+ * inset to the words' column, so it reads as said under the conversation that
+ * prompted it, not as one of its messages.
  */
 export const ChannelAskTurn = memo(function ChannelAskTurn({
   id,
@@ -159,21 +159,34 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
     <article
       data-ask-channel-turn={exchange.id}
       aria-label={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
-      className="fr:mt-1.5 fr:mb-0.5 fr:ml-10 fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-dashed fr:border-house-gold-line fr:bg-house-gold-private fr:px-3.5 fr:py-3"
+      className="fr:mt-1.5 fr:mb-2 fr:ml-10 fr:flex fr:max-w-ask-column fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-house-gold-line fr:bg-pane fr:px-4 fr:py-3.5 fr:shadow-ask-glow"
     >
-      <p className="fr:m-0 fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-2">
-        <FrappIntelligenceMark size="body" />
-        <span className="fr:text-meta fr:text-text-muted">
-          {ASK_COPY.only_you}
-        </span>
-      </p>
-      {/* The member's own words: no message of theirs was posted, so the
-          turn says what was asked. */}
-      <p className="fr:m-0 fr:border-l-2 fr:border-line-strong fr:pl-2.5 fr:text-meta fr:break-words fr:whitespace-pre-wrap fr:text-text-muted">
-        {exchange.question}
-      </p>
+      <header className="fr:flex fr:items-start fr:gap-2">
+        <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-1">
+          <p className="fr:m-0 fr:flex fr:items-center fr:gap-2">
+            <Crest />
+            <FrappIntelligenceMark size="body" />
+          </p>
+          <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:text-meta fr:text-text-muted">
+            <S.lock
+              aria-hidden="true"
+              className="fr:size-icon-small fr:shrink-0"
+            />
+            {ASK_COPY.only_you}
+          </p>
+        </div>
+        {exchange.phase === "working" ? null : (
+          <IconButton
+            size="small"
+            label={ASK_COPY.dismiss}
+            onClick={() => channel.conversation.dismissFromChannel(exchange.id)}
+          >
+            <S.close aria-hidden="true" />
+          </IconButton>
+        )}
+      </header>
       <AskTurn
-        quoted
+        here={exchange.origin?.channelId}
         exchange={exchange}
         cards={channel.conversation}
         busy={working && exchange.phase !== "working"}
@@ -181,58 +194,44 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
         onThinkHarder={() => channel.retry(exchange.id, true)}
         onAnswerConsent={() => channel.retry(exchange.id)}
       />
-      {exchange.phase !== "working" ? (
-        <TurnActions
-          exchange={exchange}
-          stage={post}
-          onDismiss={() => channel.conversation.dismissFromChannel(exchange.id)}
-        />
-      ) : null}
+      {exchange.phase === "working" ? null : (
+        <PostTurn exchange={exchange} stage={post} />
+      )}
     </article>
   );
 });
 
-/** A quiet text action under a turn; 44px to a finger. */
-const TURN_LINK_CLASS = cn(
-  "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:hover:text-text fr:pointer-coarse:min-h-touch",
-  FOCUS_CLASS,
-);
-
 /**
- * What the asker can do with a finished turn: take it out of the channel,
- * and, for an answer, post it for everyone here. A card, a refusal and a
- * turn with nothing found have nothing to post; nor does an answer with no
- * receipt, since the receipt is what is posted.
+ * Posts a finished turn for everyone here, or says why it stays. A card, a
+ * refusal and a turn with nothing found have nothing to post; nor does an
+ * answer with no receipt, since the receipt is what is posted.
  */
-function TurnActions({
+function PostTurn({
   exchange,
   stage,
-  onDismiss,
 }: {
   exchange: AskExchange;
   stage: AskPostStage | null;
-  onDismiss: () => void;
 }) {
   const state = askTurnPostState(exchange, stage);
-  return (
-    <div className="fr:flex fr:min-h-control-small fr:flex-wrap fr:items-center fr:justify-end fr:gap-x-3 fr:gap-y-1">
-      {state.kind === "stays" ? (
-        <span className="fr:mr-auto fr:text-meta fr:text-text-muted">
-          {state.reason}
-        </span>
-      ) : state.kind === "checking" ? (
-        // In the action's place, so nothing moves.
-        <span role="status" className="fr:text-meta fr:text-text-muted">
-          {ASK_POST_COPY.checking}
-        </span>
-      ) : state.kind === "post" && stage ? (
-        <Button size="small" onClick={() => stage.stage(exchange.id)}>
+  if (state.kind === "post" && stage) {
+    return (
+      <div>
+        <Button onClick={() => stage.stage(exchange.id)}>
           {ASK_POST_COPY.action}
         </Button>
-      ) : null}
-      <button type="button" onClick={onDismiss} className={TURN_LINK_CLASS}>
-        {ASK_COPY.dismiss}
-      </button>
-    </div>
-  );
+      </div>
+    );
+  }
+  const why =
+    state.kind === "checking"
+      ? ASK_POST_COPY.checking
+      : state.kind === "stays"
+        ? state.reason
+        : null;
+  return why ? (
+    <p role="status" className="fr:m-0 fr:text-meta fr:text-text-muted">
+      {why}
+    </p>
+  ) : null;
 }

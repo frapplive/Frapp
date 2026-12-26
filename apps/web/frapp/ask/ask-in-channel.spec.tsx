@@ -33,7 +33,10 @@ vi.mock("./meet-dialog", () => ({
 // The answer's own drawing has the thread pane's specs.
 vi.mock("./ask-answer", () => ({
   AskTurn: ({ exchange }: { exchange: AskExchange }) => (
-    <p>{exchange.answer?.text ?? exchange.preview}</p>
+    <>
+      <p>{exchange.question}</p>
+      <p>{exchange.answer?.text ?? exchange.preview}</p>
+    </>
   ),
 }));
 
@@ -180,18 +183,16 @@ describe("an answer asked from a channel", () => {
     state.post.mockReset();
   });
 
-  it("is drawn for its asker alone, quoting the question, in the gold frame", () => {
+  it("is drawn for its asker alone, with its question, in Frapp's gold light", () => {
     draw();
     const row = screen.getByRole("article", {
       name: `${ASK_COPY.name}. ${ASK_COPY.only_you}.`,
     });
-    // One line reads the whole name, then who sees it.
-    expect(row.querySelector("p")).toHaveTextContent(
-      `${ASK_COPY.name}${ASK_COPY.only_you}`,
-    );
+    expect(row).toHaveTextContent(ASK_COPY.name);
+    expect(row).toHaveTextContent(ASK_COPY.only_you);
     expect(row).toHaveTextContent("when is formal");
     expect(row).toHaveTextContent("Formal is Saturday, April 11.");
-    expect(row.className).toContain("fr:border-dashed");
+    expect(row.className).toContain("fr:shadow-ask-glow");
     expect(row.className).toContain("fr:border-house-gold-line");
   });
 

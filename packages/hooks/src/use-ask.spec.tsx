@@ -852,6 +852,52 @@ describe("the Ask hooks", () => {
       expect(result.current.exchanges[0]!.effort).toBe("more");
     });
 
+    it("puts the answer back when it is stopped, and never keeps the question twice", async () => {
+      const kept = streamed([
+        { v, type: "conversation", id: "chat-1", title: "Q" },
+        { v, type: "done", answer: TRACED },
+      ]);
+      const over = { data: undefined, response: { ok: true } };
+      const next: unknown[] = [kept];
+      const POST = vi.fn<(path: string, options: { body: object }) => unknown>(
+        (path) =>
+          path === "/v1/ai/ask"
+            ? (next.shift() ?? new Promise(() => undefined))
+            : Promise.resolve(over),
+      );
+      const { result } = renderHook(() => useAsk("t1"), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("What is quorum?", { save: true }));
+      const first = result.current.exchanges[0]!;
+      const harder = { effort: "more", save: true } as const;
+      const clock = vi.spyOn(Date, "now");
+      const stopped = async () => {
+        clock.mockReturnValue(new Date().getTime() + 60_000);
+        act(() => result.current.stop());
+        clock.mockReset();
+      };
+      act(() => void result.current.retry(first.id, harder));
+      expect(result.current.exchanges[0]!.phase).toBe("working");
+      await stopped();
+      expect(result.current.exchanges).toEqual([first]);
+
+      // One that failed stands in the kept answer's place all the same.
+      next.push(refusedWith({ statusCode: 500 }));
+      await act(() => result.current.retry(first.id, harder));
+      const failed = result.current.exchanges[0]!;
+      expect(failed.phase).toBe("failed");
+      act(() => void result.current.retry(failed.id, { save: true }));
+      await stopped();
+      expect(result.current.exchanges).toEqual([first]);
+      const again = POST.mock.calls.filter(([path]) => path === "/v1/ai/ask");
+      expect(again).toHaveLength(4);
+      for (const [, { body }] of again.slice(1)) {
+        expect(body).not.toHaveProperty("save_history");
+        expect(body).not.toHaveProperty("conversation_id");
+      }
+    });
+
     it("answers an older turn where it stands, with only the turns before it as history", async () => {
       const POST = answering();
       const { result } = renderHook(() => useAsk("t1"), {

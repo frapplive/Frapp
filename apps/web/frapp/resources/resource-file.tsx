@@ -56,7 +56,7 @@ function placeLabelAt(
   if (params.get(view) === BACKWORK_VIEW) return undefined;
   const place = placeFromAddress(index, params.get(folder), params.get(type));
   if (place === null) return undefined;
-  return place?.label ?? RESOURCES_WORDS.documents;
+  return place?.label ?? RESOURCES_WORDS.resources;
 }
 
 /**
@@ -99,7 +99,7 @@ export function ResourceFile({
   }, [minutesHref, router, leadOn]);
 
   // Back to where it was opened from (#8644): the place in Resources, a
-  // search over the top of Documents included, or a chat; its own folder
+  // search over the top of Resources included, or a chat; its own folder
   // when a link opened it.
   const from = useOpenedFrom();
   const openedOver =
@@ -111,7 +111,7 @@ export function ResourceFile({
     from && openedOver
       ? { to: openedOver, onBack: from.goBack }
       : {
-          to: place?.label ?? RESOURCES_WORDS.documents,
+          to: place?.label ?? RESOURCES_WORDS.resources,
           onBack: () =>
             router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
         };
@@ -137,7 +137,7 @@ export function ResourceFile({
         className="fr:px-pane-pad"
         action={
           <LinkButton onClick={() => router.push(folderPath(null))}>
-            {RESOURCES_WORDS.backToDocuments}
+            {RESOURCES_WORDS.backToResources}
           </LinkButton>
         }
       >

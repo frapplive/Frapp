@@ -8,21 +8,12 @@ import {
   POINTS_REASON_MAX_LENGTH,
 } from "./field-limits";
 import {
-  EVENT_ALL_DAY_LABEL,
-  EVENT_TENTATIVE_LABEL,
-  EVENT_TIME_TBD_LABEL,
-  eventDayNumber,
-  type EventTiming,
-} from "./event-timing";
-import {
   DEFAULT_POINT_WORDS,
   pointWord,
   raised,
   type PointWords,
 } from "./point-words";
 import { proposedTaskRepeatLine } from "./repeat-draft";
-import { peopleCountLabel } from "./role-summary";
-import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
 import { TASK_FOLLOWER_COPY } from "./task-follower";
 
 /**
@@ -119,9 +110,9 @@ export function actTaskFactLines(
     });
   }
   if (task.proof_kind === "photo") {
-    lines.push({ kind: "proof", text: "Needs a photo to mark done" });
+    lines.push({ kind: "proof", text: "Needs a photo" });
   } else if (task.proof_kind === "link") {
-    lines.push({ kind: "proof", text: "Needs a link to mark done" });
+    lines.push({ kind: "proof", text: "Needs a link" });
   }
   const steps = task.subtasks?.length ?? 0;
   if (steps > 0) {
@@ -148,10 +139,9 @@ export function actPointsCopy(words: PointWords) {
     amount_hint: `A minus sign takes ${words.points} away.`,
     bad_amount: `Enter a whole number of ${words.points} other than 0, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
     no_reason: `Say what the ${words.points} are for.`,
-    field_task_points: title,
-    card_points_title_give: `Give ${words.points}`,
-    card_points_title_take: `Take away ${words.points}`,
     points_label: `${title} for coming`,
+    ask_points: `How many ${words.points} is coming worth?`,
+    points_first: `${title} needed`,
     bad_event_points: `Enter a whole number of ${words.points} from 0 to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
     self_left_out: `You can't change your own ${words.points}, so you are left out.`,
     give_points: `Give or take away ${words.points}`,
@@ -183,42 +173,34 @@ export const ACT_COPY = {
   more: "More",
   dismiss: "Dismiss",
   /**
-   * Turns the card into its fields, filled in from the card, for everything
-   * the card does not show (#5117); an event's card grows into the ordinary
-   * event form in place on web (2026-11-22).
+   * Opens New event's or New task's own form, filled in from the card
+   * (2026-11-22); a points card's two fields open on it (#5117).
    */
   edit: "Edit",
-  /** Over an event card's form while it is grown in the card (R15Ask). */
+  /** Over New event's form while it stands for a card. */
   editing: "Editing",
   /**
-   * An event card's rows in the new app (R11Card): what each detail is, and
-   * what is missing as an Add in the row (R15Ask, "a card with something
-   * missing"). Create event waits, greyed, until a time is set.
+   * What a card still needs, asked over it, with the answer to press beside
+   * it: the action waits, greyed, until a time and points are given.
    */
-  field_where: "Where",
-  field_invited: "Invited",
+  ask_time: "What time does it start?",
   add_time: "Add a time",
-  add_place: "Add a place",
   time_first: "Time needed",
-  /** The X that folds an event card's form back into the card (web). */
-  close_event_form: "Close the form",
-  mine_only: "Only you see this.",
+  ask_points: ACT_DEFAULT_POINTS.ask_points,
+  points_first: ACT_DEFAULT_POINTS.points_first,
+  no_points: "None",
+  other_points: "Other",
+  /** How long an event goes on whose end nobody gave: its card guesses. */
+  about_an_hour: "About an hour",
+  ask_who: "Who is it for?",
+  pick_someone: "Pick someone",
+  who_first: "Name needed",
   no_members: "Add at least one member to confirm.",
   /** The points field under a points card's Edit (#5117). */
   field_amount: ACT_DEFAULT_POINTS.field_amount,
   amount_hint: ACT_DEFAULT_POINTS.amount_hint,
   bad_amount: ACT_DEFAULT_POINTS.bad_amount,
   no_reason: ACT_DEFAULT_POINTS.no_reason,
-  /** A task card's fields under its Edit on web (#5117). */
-  field_task_name: "Task",
-  field_details: "Details",
-  /** A task card's points and proof fields under Edit (2026-11-22). */
-  field_task_points: ACT_DEFAULT_POINTS.field_task_points,
-  field_task_proof: "Proof to mark it done",
-  /** A repeating task card's Edit (#6666): how it repeats, or not. */
-  field_task_repeat: "Repeat",
-  no_task_name: "Give the task a name.",
-  need_assignee: "Pick who this is for.",
   /** Not held for the member any more: it says so, and no more (#7740). */
   gone: "No longer waiting. Ask again to redo it.",
   /** A card decided or run out before this screen saw it (#7740). */
@@ -269,17 +251,9 @@ export const ACT_COPY = {
     request:
       "I couldn't work out what to do from that. Try saying it another way.",
   } satisfies Record<ActMissing, string>,
-  /** The card's top line, beside its kind's icon. */
-  card_points_title_give: ACT_DEFAULT_POINTS.card_points_title_give,
-  card_points_title_take: ACT_DEFAULT_POINTS.card_points_title_take,
-  card_task_title: "New task",
-  card_event_title: "New event",
-  /** Ask's edits to an event on the calendar (#7997). */
+  /** An agenda card whose event isn't picked yet (#7997). */
   card_agenda_title: "Agenda",
-  card_event_change_title: "Event change",
-  field_item: "Item",
-  field_items: "Items",
-  field_event: "Event",
+  /** What changes on an event, beside each old and new (#7997). */
   field_change: {
     name: "Name",
     description: "Details",
@@ -293,15 +267,8 @@ export const ACT_COPY = {
   field_repeats: "Repeats",
   field_reason: "Reason",
   field_members: "Members",
-  field_for: "For",
-  field_due: "Due",
-  show_members: "Show members",
-  hide_members: "Hide members",
   remove_member: "Remove",
   add_member: "Add a member",
-  pick_member: "Pick who",
-  /** A task card with no due date (#5761): it may be confirmed as it is. */
-  pick_due: TASK_NO_DUE_DATE_LABEL,
   pick_event: "Which event?",
   no_recent_events: "There are no recent events to pick from.",
   former_member: "A former member",
@@ -310,24 +277,18 @@ export const ACT_COPY = {
    * invite list of its own (one saved before #5853).
    */
   everyone_required: "Required for everyone",
-  everyone_optional: "Optional, everyone invited",
-  /**
-   * Points nobody said and nothing could be copied from (Paul, 2026-11-16,
-   * #5148): the field is left empty and marked, and the card waits for it.
-   */
+  everyone_optional: "Everyone is invited",
   points_label: ACT_DEFAULT_POINTS.points_label,
-  points_missing: "You didn't say, and nothing matches. Enter 0 for none.",
   bad_event_points: ACT_DEFAULT_POINTS.bad_event_points,
-  event_push: "Everyone invited is notified once it's created.",
-  points_push: "Each member is notified.",
-  task_push: "They are notified once it's created.",
   self_left_out: ACT_DEFAULT_POINTS.self_left_out,
-  done_task: "Task created.",
-  done_event: "Event created.",
-  done_agenda: "Added to",
-  done_event_change: "Changed",
-  /** A created task's link: Activity, where tasks live since #5948. */
-  open_activity: "Open Activity",
+  /** Under a card once it is made, with who heard: "Created. Sam has been notified." */
+  created: "Created.",
+  told: (name: string) => `${name} has been notified.`,
+  told_invited: "Everyone invited has been notified.",
+  told_them: "They have been notified.",
+  done_agenda: "Added to the agenda.",
+  done_event_change: "Changed.",
+  open_task: "Open task",
   open_events: "Open Calendar",
   /**
    * After points are given: the chapter ledger for a role that reads it,
@@ -337,7 +298,6 @@ export const ACT_COPY = {
   open_standings: "See standings",
   /** A created event's link goes to the event itself. */
   open_event: "Open event",
-  waiting: "Waiting for you",
 } as const;
 
 function members(count: number): string {
@@ -348,18 +308,6 @@ function members(count: number): string {
 function pointsOf(amount: number, words: PointWords): string {
   const size = Math.abs(amount);
   return `${size} ${pointWord(size, words)}`;
-}
-
-/**
- * The count beside an event card's Invited faces (R11Card): "6 people, all
- * required", or "6 people" when some may skip it.
- */
-export function actInvitedCountLine(
-  count: number,
-  allRequired: boolean,
-): string {
-  const people = peopleCountLabel(count);
-  return allRequired ? `${people}, all required` : people;
 }
 
 /** "Give 5 points to 42 members" / "Take 10 points away from 1 member". */
@@ -452,174 +400,17 @@ export function actPointsDoneLine(
     : done;
 }
 
-/**
- * The shape of a proposed event beyond its instants (#6099): all day or
- * time TBD on its days, tentative, or a timed one whose end nobody gave.
- * Every field is optional, so a card made before them reads as timed.
- */
-export interface ActEventShape {
-  timing?: EventTiming | null;
-  /** A dated event's first day, `YYYY-MM-DD`. */
-  start_date?: string | null;
-  /** An all-day event's last day, `YYYY-MM-DD`; its first for one day. */
-  end_date?: string | null;
-  is_tentative?: boolean | null;
-  /**
-   * A timed event the source gave no end for: the card shows the hour after
-   * the start as Frapp's guess, labelled, never as if it had been said.
-   */
-  end_guessed?: boolean | null;
-}
-
-/** Said after a guessed end, so it never reads as one the source gave. */
-export const ACT_END_GUESSED_LABEL = "end not given, an hour shown";
-
-/** A day as a calendar day, whatever the reader's zone: noon UTC. */
-function calendarDay(day: string | null | undefined): Date | null {
-  if (eventDayNumber(day) === null) return null;
-  const at = new Date(`${day}T12:00:00.000Z`);
-  return Number.isNaN(at.getTime()) ? null : at;
-}
-
-/**
- * A dated proposal's days and words, or null for a timed one: "Monday,
- * December 1" or "Monday, December 1 to Wednesday, December 3", over "All
- * day" or "Time TBD".
- */
-function datedWhen(shape: ActEventShape | undefined): {
-  first: Date;
-  date: string;
-  times: string;
-} | null {
-  if (!shape?.timing || shape.timing === "timed") return null;
-  const first = calendarDay(shape.start_date);
-  if (!first) return null;
-  const format = (at: Date) =>
+/** When a proposed event starts: "Tuesday, November 17, 7:00 PM". */
+export function actWhenLine(start: string, timeZone?: string): string {
+  const at = new Date(start);
+  if (Number.isNaN(at.getTime())) return "";
+  const words = (options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat("en-US", {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
+      ...options,
+      ...(timeZone ? { timeZone } : {}),
     }).format(at);
-  const last =
-    shape.timing === "all_day" && shape.end_date !== shape.start_date
-      ? calendarDay(shape.end_date)
-      : null;
-  return {
-    first,
-    date: last ? `${format(first)} to ${format(last)}` : format(first),
-    times:
-      shape.timing === "all_day" ? EVENT_ALL_DAY_LABEL : EVENT_TIME_TBD_LABEL,
-  };
-}
-
-/** "9 to 10 PM" with what the card must also say after it. */
-function withShape(times: string, shape: ActEventShape | undefined): string {
-  const after = [
-    shape?.end_guessed && (!shape.timing || shape.timing === "timed")
-      ? ACT_END_GUESSED_LABEL
-      : null,
-    shape?.is_tentative ? EVENT_TENTATIVE_LABEL : null,
-  ].filter(Boolean);
-  return after.length === 0 ? times : `${times} · ${after.join(" · ")}`;
-}
-
-/**
- * When a proposed event is, written out in full ("Tuesday, November 17,
- * 7:00 PM to 8:00 PM"): the card is what the officer confirms, so nothing in
- * it is abbreviated. An end on another day names that day too. Empty when
- * the start cannot be read. A dated one (#6099) reads its days ("Monday,
- * December 1, All day"), and a tentative one or a guessed end says so.
- */
-export function actWhenLine(
-  start: string,
-  end: string,
-  timeZone?: string,
-  shape?: ActEventShape,
-): string {
-  const dated = datedWhen(shape);
-  if (dated) return withShape(`${dated.date}, ${dated.times}`, shape);
-  const from = new Date(start);
-  const to = new Date(end);
-  if (Number.isNaN(from.getTime())) return "";
-  const zone = timeZone ? { timeZone } : {};
-  const day = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    ...zone,
-  });
-  const time = new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    ...zone,
-  });
-  const opens = `${day.format(from)}, ${time.format(from)}`;
-  if (Number.isNaN(to.getTime())) return withShape(opens, shape);
-  return withShape(
-    day.format(from) === day.format(to)
-      ? `${opens} to ${time.format(to)}`
-      : `${opens} to ${day.format(to)}, ${time.format(to)}`,
-    shape,
-  );
-}
-
-/**
- * A proposed event's date as the card draws it (#5148): a small tile with
- * the weekday and the day of the month, then the whole date, then the
- * times. An end on another day names that day ("9:00 PM to 1:00 AM
- * Saturday"). Null when the start cannot be read. A dated one (#6099)
- * shows its days and "All day" or "Time TBD" in place of times, and a
- * tentative one or a guessed end says so after them.
- */
-export function actWhenParts(
-  start: string,
-  end: string,
-  timeZone?: string,
-  shape?: ActEventShape,
-): { weekday: string; day: string; date: string; times: string } | null {
-  const dated = datedWhen(shape);
-  if (dated) {
-    const utc = (options: Intl.DateTimeFormatOptions) =>
-      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
-        dated.first,
-      );
-    return {
-      weekday: utc({ weekday: "short" }).toUpperCase(),
-      day: utc({ day: "numeric" }),
-      date: dated.date,
-      times: withShape(dated.times, shape),
-    };
-  }
-  const from = new Date(start);
-  if (Number.isNaN(from.getTime())) return null;
-  const to = new Date(end);
-  const zone = timeZone ? { timeZone } : {};
-  const format = (options: Intl.DateTimeFormatOptions, at: Date) =>
-    new Intl.DateTimeFormat("en-US", { ...options, ...zone }).format(at);
-  const date = format({ weekday: "long", month: "long", day: "numeric" }, from);
-  const time = (at: Date) => format({ hour: "numeric", minute: "2-digit" }, at);
-  let times = time(from);
-  if (!Number.isNaN(to.getTime())) {
-    const sameDay =
-      format({ year: "numeric", month: "numeric", day: "numeric" }, from) ===
-      format({ year: "numeric", month: "numeric", day: "numeric" }, to);
-    // "6:48 to 7:48 PM" when both are in the same half of the day.
-    const opens = time(from);
-    const closes = time(to);
-    const half = (text: string) => text.slice(-2);
-    const opensShort =
-      sameDay && half(opens) === half(closes) ? opens.slice(0, -3) : opens;
-    times = sameDay
-      ? `${opensShort} to ${closes}`
-      : `${opens} to ${closes} ${format({ weekday: "long" }, to)}`;
-  }
-  return {
-    weekday: format({ weekday: "short" }, from).toUpperCase(),
-    day: format({ day: "numeric" }, from),
-    date,
-    times: withShape(times, shape),
-  };
+  const day = words({ weekday: "long", month: "long", day: "numeric" });
+  return `${day}, ${words({ hour: "numeric", minute: "2-digit" })}`;
 }
 
 /**

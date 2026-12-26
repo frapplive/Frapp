@@ -1,13 +1,13 @@
 import { joinNames } from "./ai-copy";
 import { ASK_COPY, type AskStreamEvent } from "./ask";
-import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
+import { DEFAULT_POINT_WORDS, type PointWords } from "./point-words";
 
 /**
  * Ask's working state (`spec/behavior/ai.md` § Frapp Intelligence). The hook
  * keeps every read Frapp makes as a step (#5427); since #6287 (Paul,
  * 2026-11-29: "just make it a carrot above and say, thought for X seconds")
- * they are drawn as one small line above the answer, "Thinking" and then
- * "Thought for 12 seconds", whose caret opens one short row per kind of
+ * they are drawn as one small line above the answer: what it is reading, and
+ * then "Thought for 12 seconds", whose caret opens one short row per kind of
  * thing read. Web and the phone both draw from these functions, so the words
  * and the rules cannot drift.
  */
@@ -257,37 +257,52 @@ const LOOKUPS: ReadonlySet<string> = new Set([
   "list_channels",
 ]);
 
-/** A kind's name in its row, and what it counts, one and many. */
-const KIND_ROWS: Readonly<
-  Record<AskStepKind, { title: string; one: string; many: string }>
+/** What a kind of read reads: all of it, and what it counts, one and many. */
+const KIND_READS: Readonly<
+  Record<AskStepKind, { all: string; one: string; many: string }>
 > = {
-  chat: { title: "Conversations", one: "message", many: "messages" },
-  channels: { title: "Channels", one: "channel", many: "channels" },
-  records: { title: "Search", one: "result", many: "results" },
-  document: { title: "Documents", one: "document", many: "documents" },
-  minutes: { title: "Minutes", one: "meeting", many: "meetings" },
-  events: { title: "Events", one: "event", many: "events" },
-  attendance: { title: "Attendance", one: "event", many: "events" },
-  people: { title: "Members", one: "member", many: "members" },
-  tasks: { title: "Tasks", one: "task", many: "tasks" },
-  points: { title: "Points", one: "entry", many: "entries" },
-  dues: { title: "Dues", one: "entry", many: "entries" },
-  hours: { title: "Service hours", one: "entry", many: "entries" },
-  backwork: { title: "Backwork", one: "file", many: "files" },
-  help: { title: "Frapp help", one: "page", many: "pages" },
-  other: { title: "Other", one: "result", many: "results" },
+  chat: { all: "messages", one: "message", many: "messages" },
+  channels: { all: "channels", one: "channel", many: "channels" },
+  records: { all: "the chapter's records", one: "record", many: "records" },
+  document: { all: "documents", one: "document", many: "documents" },
+  minutes: {
+    all: "the minutes",
+    one: "meeting's minutes",
+    many: "meetings' minutes",
+  },
+  events: { all: "the calendar", one: "event", many: "events" },
+  attendance: {
+    all: "attendance",
+    one: "event's attendance",
+    many: "events' attendance",
+  },
+  people: { all: "members", one: "member", many: "members" },
+  tasks: { all: "tasks", one: "task", many: "tasks" },
+  points: {
+    all: "points",
+    one: "entry for points",
+    many: "entries for points",
+  },
+  dues: { all: "dues", one: "dues entry", many: "dues entries" },
+  hours: {
+    all: "service hours",
+    one: "service hours entry",
+    many: "service hours entries",
+  },
+  backwork: { all: "backwork", one: "backwork file", many: "backwork files" },
+  help: { all: "Frapp's help", one: "help page", many: "help pages" },
+  other: { all: "that", one: "result", many: "results" },
 };
 
 /** One row under the caret: a kind of thing Frapp read, and how much of it. */
 export interface AskReadRow {
   kind: AskStepKind;
-  /** "Minutes". */
-  title: string;
   /**
-   * "4 meetings", "#exec-board", or "Couldn't read this" when no read of the
-   * kind found anything and at least one failed. Null while it is still reading.
+   * "Read 3 tasks", "Read #exec-board", "Reading the minutes" while it still
+   * is, or "Couldn't read the calendar" when no read of the kind found
+   * anything and at least one failed.
    */
-  detail: string | null;
+  words: string;
   /** Nothing of this kind was read and a read failed: the row is drawn quieter. */
   failed: boolean;
 }
@@ -295,7 +310,7 @@ export interface AskReadRow {
 /**
  * What the caret opens: one row per kind of thing read, first read first.
  * No row for a lookup, for a card being worked out, or for a kind where
- * every read found nothing; a kind still being read shows with no count.
+ * every read found nothing.
  */
 export function askReadRows(
   steps: readonly AskWorkStep[],
@@ -313,47 +328,46 @@ export function askReadRows(
   }
   const rows: AskReadRow[] = [];
   for (const [kind, reads] of byKind) {
-    const { one, many } = KIND_ROWS[kind];
-    // Points are titled in the chapter's own word ("Merits", #7551).
-    const title =
-      kind === "points" ? raised(words.points) : KIND_ROWS[kind].title;
+    const { all, one, many } = KIND_READS[kind];
+    const add = (said: string, failed = false) =>
+      rows.push({ kind, words: inPointWords(kind, said, words), failed });
     const found = reads.filter((step) => step.state === "done");
-    const working = reads.some((step) => step.state === "working");
-    if (found.length === 0 && !working) {
-      if (reads.some((step) => step.state === "failed")) {
-        rows.push({ kind, title, detail: ASK_COPY.step_failed, failed: true });
+    const working = reads.find((step) => step.state === "working");
+    if (found.length === 0) {
+      if (working) add(working.label);
+      else if (reads.some((step) => step.state === "failed")) {
+        add(`Couldn't read ${all}`, true);
       }
       continue;
     }
     const counted = found.filter((step) => step.found !== null);
-    // Two reads of the same thing (events, then that one event) are one
-    // thing: when every read named all it found, count the names once each.
-    const named = counted.every((step) => step.found === step.names.length);
-    const total = named
-      ? new Set(counted.flatMap((step) => step.names)).size
-      : counted.reduce((sum, step) => sum + (step.found ?? 0), 0);
-    let detail: string | null = null;
+    const sum = counted.reduce((so, step) => so + (step.found ?? 0), 0);
     if (kind === "chat") {
       // Names are channels, at most three a read: past two, the count of
       // messages says it without undercounting the channels.
       const channels = [...new Set(found.flatMap((step) => step.names))];
-      const messages = counted.reduce(
-        (sum, step) => sum + (step.found ?? 0),
-        0,
-      );
-      detail =
-        channels.length > 0 && channels.length <= 2
-          ? joinNames(channels)
-          : messages > 0
-            ? plural(messages, one, many)
-            : null;
-    } else if (total > 0) {
-      detail = plural(total, one, many);
+      if (channels.length > 0 && channels.length <= 2) {
+        add(`Read ${joinNames(channels)}`);
+        continue;
+      }
     }
-    rows.push({ kind, title, detail, failed: false });
+    // Two reads of the same thing (events, then that one event) are one
+    // thing: when every read named all it found, count the names once each.
+    const named = counted.every((step) => step.found === step.names.length);
+    const total =
+      named && kind !== "chat"
+        ? new Set(counted.flatMap((step) => step.names)).size
+        : sum;
+    add(`Read ${total > 0 ? plural(total, one, many) : all}`);
   }
   return rows;
 }
+
+/** What the server says of "points", in the chapter's own word (#7551). */
+const inPointWords = (kind: AskStepKind, said: string, words: PointWords) =>
+  kind === "points"
+    ? said.replace(DEFAULT_POINT_WORDS.points, words.points)
+    : said;
 
 /**
  * How long Frapp thought, written out: "Thought for 12 seconds", "Thought
@@ -373,6 +387,7 @@ export function askThoughtFor(ms: number): string {
 
 /** What the thinking line reads from a turn: the hook's `AskExchange` fits. */
 export interface AskThinkingTurn {
+  steps?: readonly AskWorkStep[] | undefined;
   phase: "working" | "done" | "failed";
   /** Null while the question is not sent yet (the AI question is open). */
   step?: string | null;
@@ -381,14 +396,17 @@ export interface AskThinkingTurn {
 }
 
 /**
- * The line above the answer, or null for none: "Thinking" while Frapp works
- * and has not begun its answer, then how long it thought. A turn that
+ * The line above the answer, or null for none: what Frapp is doing until its
+ * answer begins ("Reading your tasks", or "Thinking" before its first read),
+ * then how long it thought. Between two reads it keeps the last one's words,
+ * so the line never flickers. A turn that
  * failed, or that no answer was attempted for (AI off, consent not given),
  * has no line: there was no thinking to tell. Nor has one whose question
  * is not sent yet.
  */
 export function askThinkingLine(
   turn: AskThinkingTurn,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): { words: string; thinking: boolean } | null {
   if (turn.phase === "failed" || turn.answer?.status === "unavailable") {
     return null;
@@ -396,12 +414,15 @@ export function askThinkingLine(
   if (turn.thoughtMs !== undefined) {
     return { words: askThoughtFor(turn.thoughtMs), thinking: false };
   }
-  return turn.phase === "working" && turn.step !== null
-    ? { words: ASK_COPY.thinking, thinking: true }
-    : null;
+  if (turn.phase !== "working" || turn.step === null) return null;
+  const doing = turn.steps?.filter(({ key }) => key !== SEARCH_KEY).at(-1);
+  const said = doing?.label ?? ASK_COPY.thinking;
+  return {
+    words: inPointWords(doing?.kind ?? "other", said, words),
+    thinking: true,
+  };
 }
 
-/** What a screen reader hears for one row: "Minutes, 4 meetings". */
-export function askReadRowSpoken(row: AskReadRow): string {
-  return row.detail ? `${row.title}, ${row.detail}` : row.title;
-}
+/** Whether a turn has nothing to read yet, so a thread ends at its line. */
+export const askStillThinking = (turn: AskThinkingTurn | undefined): boolean =>
+  turn?.phase === "working" && turn.thoughtMs === undefined;

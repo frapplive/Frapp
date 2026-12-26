@@ -52,7 +52,12 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
-const option = (entry: string, kind: string, name: string, users: string[]) => ({
+const option = (
+  entry: string,
+  kind: string,
+  name: string,
+  users: string[],
+) => ({
   entry,
   kind,
   id: entry.split(":")[1],
@@ -133,7 +138,9 @@ describe("a folder's Who can see and edit on the phone", () => {
     // else to name.
     for (const role of ["New members", "Alumni"]) {
       await press(`${role}, ${ACCESS_WORDS.levels.none}`);
-      await press(`${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`);
+      await press(
+        `${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`,
+      );
     }
     const text = screenText(tree!);
     expect(text).toContain(ACCESS_WORDS.everyoneElseNobody);

@@ -2478,6 +2478,8 @@ describe('ChapterDocumentService', () => {
       action_item_count: 3,
       recorded: false,
       gist: 'Budget approved',
+      in_short: ['Budget approved'],
+      decided: [],
     };
     const minutesRow: ChapterDocument = {
       ...baseDocument,

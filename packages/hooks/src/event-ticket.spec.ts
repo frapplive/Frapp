@@ -6,7 +6,12 @@ import {
   type CalendarScheduleInput,
   type ScheduleDay,
 } from "./calendar-view";
-import { eventTicket, eventTicketLabel, type EventRow } from "./event-ticket";
+import {
+  eventOwnTicket,
+  eventTicket,
+  eventTicketLabel,
+  type EventRow,
+} from "./event-ticket";
 
 const NOW = new Date(2026, 11, 3, 12, 0); // Thursday, December 3, noon
 const at = (offset: number, hour: number, minute = 0) =>
@@ -260,5 +265,35 @@ describe("what a ticket says", () => {
     const [row] = rows([event("Study hall", 1, 20)], NOW, true);
     const label = eventTicketLabel(row!);
     expect(label).toMatch(/^Study hall, .*8:00.*9:00.*Library.*, Required$/);
+  });
+});
+
+describe("one event's own ticket", () => {
+  const own = (over: object = {}, said: object = {}) =>
+    eventOwnTicket(
+      { name: "Formal", location: "Hall", start_time: at(1, 19), ...over },
+      { color: "teal", ...said },
+      NOW,
+    );
+
+  it("says its whole day, and its place with what else is said of it", () => {
+    expect(own({}, { before: "Until 9:00 PM", after: "5 points" })).toEqual({
+      time: "7:00 PM",
+      title: "Formal",
+      day: "Friday, December 4",
+      place: "Until 9:00 PM · Hall · 5 points",
+      color: "teal",
+      label: undefined,
+    });
+    expect(own({ location: null }).place).toBeUndefined();
+  });
+
+  it("is marked required or tentative, and says both of one that is both", () => {
+    const hedged = { is_tentative: true };
+    expect(own(hedged).label).toEqual({ word: "Tentative", ink: "plain" });
+    expect(own(hedged, { required: true })).toMatchObject({
+      label: { word: "Required", ink: "bad" },
+      place: "Tentative · Hall",
+    });
   });
 });
