@@ -13,21 +13,22 @@ import { WhoFinder } from "../calendar/who-finder";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { Beside, type Box, openBeside } from "../ui/beside";
 import { Button } from "../ui/button";
+import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { DateField, TimeField } from "../ui/date-field";
 import { TextField } from "../ui/field";
 import { PickerPill } from "../ui/picker";
 import { Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 
 const C = MINUTES_LINK_COPY;
 
 /**
- * Link a meeting (#8302), where the date goes on minutes with no meeting: a
- * pill, its sheet of meetings without minutes, and the sheet's Add it to
+ * Link a meeting (#8302), on the ticket of minutes with no meeting: its
+ * button, its sheet of meetings without minutes, and the sheet's Add it to
  * the calendar step. What each does is `useLinkMinutes`
  * (`@repo/hooks/link-minutes`), which web's
  * `apps/web/frapp/minutes/link-meeting.tsx` draws too.
@@ -64,10 +65,9 @@ export function LinkMeeting({
   const adding = link.step === "add";
   return (
     <>
-      <View style={styles.pill}>
+      <View style={styles.link}>
         <Button
-          variant="quietOn"
-          symbol="calendar"
+          variant="accent"
           label={C.link}
           onPress={() => link.setOpen(true)}
         />
@@ -96,33 +96,38 @@ function PickStep({ link }: { link: LinkMinutes }) {
       pointerEvents={link.linking ? "none" : "auto"}
     >
       {link.failed ? (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={NEW_MINUTES_WORDS.cantLoad}
-            error={link.failed.error}
-            retrying={link.failed.retrying}
-            onRetry={link.failed.retry}
-          />
-        </View>
+        <ErrorCard
+          title={NEW_MINUTES_WORDS.cantLoad}
+          error={link.failed.error}
+          retrying={link.failed.retrying}
+          onRetry={link.failed.retry}
+        />
       ) : link.rows === null ? (
         <Skeleton label={NEW_MINUTES_WORDS.loading}>
-          <SkeletonRow lead="none" />
-          <SkeletonRow lead="none" />
-          <SkeletonRow lead="none" />
+          <View style={styles.meetings}>
+            <SkeletonTicket small />
+            <SkeletonTicket small />
+            <SkeletonTicket small />
+          </View>
         </Skeleton>
       ) : link.rows.length === 0 ? (
         <EmptyLine line={C.none} />
       ) : (
-        link.rows.map((row) => (
-          <Row
-            key={row.eventId}
-            track="link-minutes: meeting"
-            lead={<Symbol name="calendar" tint={color.textMuted} />}
-            title={row.name}
-            meta={row.when}
-            onOpen={() => link.pick(row)}
-          />
-        ))
+        <MeetingStack>
+          {link.rows.map((row) => (
+            <PressedMeeting
+              key={row.eventId}
+              track="link-minutes: meeting"
+              title={row.name}
+              named={row.name}
+              label={`${row.name}, ${row.when}`}
+              day={row.day}
+              line={row.when}
+              color={row.color}
+              onOpen={() => link.pick(row)}
+            />
+          ))}
+        </MeetingStack>
       )}
       {link.showOlder ? (
         <View style={styles.older}>
@@ -240,13 +245,12 @@ function AddRow({ label, children }: { label: string; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  pill: { alignSelf: "flex-start", paddingVertical: space[1] },
-  inset: { paddingHorizontal: size.screenInset },
-  // Under the names, past the symbols' column.
+  link: { alignSelf: "flex-start" },
+  meetings: { gap: space[2.5] },
   older: {
     alignSelf: "flex-start",
     paddingVertical: space[2],
-    paddingLeft: size.controlInset + size.icon + space[3],
+    paddingHorizontal: size.screenInset,
   },
   rule: {
     borderTopWidth: 1,

@@ -354,7 +354,7 @@ describe("takeAttendanceLine", () => {
         VIEWER,
         NOW,
       )?.text,
-    ).toBe("Marked here by you just now");
+    ).toBe("Marked by you just now");
     expect(
       takeAttendanceLine(
         row("a", "A", {
@@ -366,7 +366,7 @@ describe("takeAttendanceLine", () => {
         VIEWER,
         NOW,
       )?.text,
-    ).toMatch(/^Marked late by Tess Vaughn at 7:02\sPM$/);
+    ).toMatch(/^Marked by Tess Vaughn at 7:02\sPM$/);
   });
 
   it("says an approved excuse's decider", () => {
@@ -598,7 +598,7 @@ describe("useTakeAttendancePage", () => {
     if (result.current.status !== "ready") throw new Error("not ready");
     expect(markedIds(result.current)).toEqual(["a"]);
     expect(result.current.list.people[0]!.line?.text).toBe(
-      "Marked here by you just now",
+      "Marked by you just now",
     );
 
     await act(async () => {

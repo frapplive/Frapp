@@ -11,9 +11,8 @@ import {
   styleOnPhone,
   words,
 } from "../../testing/parts";
-import { paperChipLook } from "../paper-chip/paper-chip.look";
+import { wide } from "../look/share";
 import { eventTicketLook } from "./event-ticket.look";
-import { wide } from "./event-ticket.model";
 import { EventTicket as PhoneTicket } from "./event-ticket.phone";
 import { eventTicketStates } from "./event-ticket.states";
 import { EventTicket as WebTicket } from "./event-ticket.web";
@@ -72,13 +71,8 @@ describe("what an opened ticket looks like", () => {
     const full = {
       ...COMING,
       count: { words: "14 of 23 here" },
-      mark: "Recording",
-      foot: "Minutes posted",
     };
-    for (const part of [
-      ...(["day", "time", "place", "countWords"] as const),
-      ...(["markWord", "about", "footWords"] as const),
-    ])
+    for (const part of ["day", "time", "place", "countWords", "about"] as const)
       for (const { near } of Object.values(ticket))
         expect(
           contrastRatio(
@@ -128,14 +122,7 @@ describe("what an opened ticket looks like", () => {
       ).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 
-  it("holds the room its foot and its count take, so nothing under them moves", () => {
-    const coming = { ...COMING, foot: "coming" };
-    expect(seen(coming, "hold").height).toBe(
-      2 * (seen({ foot: "Minutes posted" }, "footWords").lineHeight as number),
-    );
-    expect(eventTicketLook.parts.holdPill.base.height).toBe(
-      paperChipLook.parts.frame.when?.size?.small?.minHeight,
-    );
+  it("holds the room its count takes, so nothing under it moves", () => {
     expect(
       seen({ count: "coming" }, "countLine").minHeight,
     ).toBeGreaterThanOrEqual(

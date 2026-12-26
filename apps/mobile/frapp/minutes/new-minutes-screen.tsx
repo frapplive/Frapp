@@ -8,113 +8,157 @@ import {
   shownNewMinutesRows,
   useNewMinutes,
   useNewMinutesActions,
+  type NewMinutesRow,
 } from "@repo/hooks";
+import { color, space } from "@repo/theme/phone";
 import { asRoute } from "@/lib/href";
 import { minutesOpeningRoute } from "../resources/open-file";
 import { minutesPath } from "../shell/places";
-import { space } from "@repo/theme/phone";
+import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Header } from "../ui/header";
-import { RadioGroup, RadioRow } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 
 /**
- * New minutes on the phone (#8191), where New's New minutes opens it: web's
- * pane over Resources' Minutes folder (`frapp/resources/new-minutes.tsx`,
- * #7713) as a pushed screen, in its words and order. One list of the
- * calendar's recent meetings and No meeting (Link one later), the likely
- * meeting already picked (`@repo/hooks` `useNewMinutes`, which web reads
- * too), as Granola and Otter attach a note to the event it was taken in.
- * Write minutes starts them and opens the one-page editor in this screen's
- * place; a meeting whose minutes this member can already read opens them
- * instead. What a press does is web's too (`useNewMinutesActions`).
+ * New minutes on the phone (#8191), web's pane over Resources
+ * (`frapp/resources/new-minutes.tsx`, #7713) as a pushed screen: the
+ * calendar's recent meetings as tickets, the likely one already picked
+ * (`useNewMinutes`, which web reads too), as Granola and Otter attach a note
+ * to the event it was taken in. Write minutes starts them and opens the
+ * editor in this screen's place; one whose minutes this member can already
+ * read has Open instead, and No meeting yet starts some with none. What a
+ * press does is web's too (`useNewMinutesActions`).
  */
 export function NewMinutesScreen() {
   const choices = useNewMinutes();
   const [older, setOlder] = useState(false);
-  const actions = useNewMinutesActions(choices, {
+  const { write, pick, starting, unmet } = useNewMinutesActions(choices, {
     onStarted: (id) => router.replace(asRoute(minutesPath(id))),
     onOpen: (opening) => router.replace(asRoute(minutesOpeningRoute(opening))),
     onFailed: (line) => errorToast({ line, track: "new-minutes-screen: line" }),
   });
-
-  let body;
-  if (choices.failed) {
-    body = (
-      <ErrorCard
-        title={WORDS.cantLoad}
-        error={choices.error}
-        retrying={choices.retrying}
-        onRetry={choices.retry}
-      />
-    );
-  } else if (!choices.rows) {
-    body = (
-      <Skeleton label={WORDS.loading}>
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-        <SkeletonRow lead="none" />
-      </Skeleton>
-    );
-  } else {
-    const shown = shownNewMinutesRows(choices.rows, choices.picked, older);
-    const hidden = choices.rows.length - shown.length;
-    body = (
-      <View style={styles.section}>
-        <SectionHeader
-          title={WORDS.pick}
-          action={
-            hidden > 0 ? (
-              <LinkButton
-                label={WORDS.showOlder}
-                onPress={() => setOlder(true)}
-              />
-            ) : undefined
-          }
-        />
-        <RadioGroup
-          label={WORDS.pick}
-          value={choices.picked}
-          onChange={actions.pick}
-        >
-          {shown.map((row) => (
-            <RadioRow
-              key={row.eventId}
-              value={row.eventId}
-              title={row.name}
-              meta={newMinutesRowMeta(row)}
-            />
-          ))}
-          <RadioRow
-            value={NO_MEETING}
-            title={WORDS.noMeeting}
-            meta={WORDS.noMeetingDetail}
-          />
-        </RadioGroup>
-      </View>
-    );
-  }
-
+  const { rows, picked, failed } = choices;
+  const shown = rows ? shownNewMinutesRows(rows, picked, older) : [];
   return (
     <Screen
       bar={{
         main: {
           label: WORDS.write,
           symbol: "edit",
-          pending: actions.starting,
-          unmet: actions.unmet,
-          onPress: () => void actions.write(),
+          pending: starting,
+          unmet,
+          onPress: () => void write(),
         },
       }}
       header={<Header title={WORDS.heading} />}
     >
-      {body}
+      <View style={styles.body}>
+        {failed ? (
+          <ErrorCard
+            title={WORDS.cantLoad}
+            error={choices.error}
+            retrying={choices.retrying}
+            onRetry={choices.retry}
+          />
+        ) : !rows ? (
+          <Skeleton label={WORDS.loading}>
+            <View style={styles.meetings}>
+              <SkeletonTicket small />
+              <SkeletonTicket small />
+              <SkeletonTicket small />
+            </View>
+          </Skeleton>
+        ) : shown.length > 0 ? (
+          <View style={styles.meetings}>
+            <SectionHeader
+              title={WORDS.pick}
+              action={
+                shown.length < rows.length ? (
+                  <LinkButton
+                    label={WORDS.showOlder}
+                    onPress={() => setOlder(true)}
+                  />
+                ) : undefined
+              }
+            />
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel={WORDS.pick}
+            >
+              <MeetingStack>
+                {shown.map((row) => (
+                  <Meeting
+                    key={row.eventId}
+                    row={row}
+                    picked={row.eventId === picked}
+                    onPick={() => pick(row.eventId)}
+                  />
+                ))}
+              </MeetingStack>
+            </View>
+          </View>
+        ) : null}
+        {rows || failed ? (
+          <Group>
+            <Row
+              track="new-minutes: no meeting"
+              size="base"
+              title={WORDS.noMeeting}
+              onOpen={() => void write(NO_MEETING)}
+              trailing={<Symbol name="open" tint={color.textFaint} />}
+            />
+          </Group>
+        ) : null}
+      </View>
     </Screen>
   );
 }
 
+/** A meeting to pick, or one whose minutes can be opened instead. */
+function Meeting({
+  row,
+  picked,
+  onPick,
+}: {
+  row: NewMinutesRow;
+  picked: boolean;
+  onPick: () => void;
+}) {
+  const line = newMinutesRowMeta(row);
+  const { name, day, color: tint, opening, taken } = row;
+  return (
+    <PressedMeeting
+      track="new-minutes: meeting"
+      title={name}
+      named={name}
+      label={`${name}, ${line}`}
+      day={day}
+      line={line}
+      color={tint}
+      picked={opening || taken ? undefined : picked}
+      take={
+        opening
+          ? {
+              word: WORDS.open,
+              label: WORDS.openLabel(name),
+              track: "new-minutes: open",
+              unmet: null,
+              pending: false,
+              onPress: onPick,
+            }
+          : null
+      }
+      quiet
+      onOpen={taken ? undefined : onPick}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
-  section: { gap: space[1] },
+  body: { gap: space[5] },
+  meetings: { gap: space[2.5] },
 });

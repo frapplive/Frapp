@@ -105,8 +105,6 @@ export const EVENT_PAGE_WORDS = {
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
-  /** The author's own draft, flagged in the warning colour until it posts. */
-  notPosted: "Not posted",
   /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
   takeAttendance: "Take attendance",
   editAttendance: "Edit attendance",
@@ -194,7 +192,10 @@ export const EVENT_PAGE_WORDS = {
   },
 } as const;
 
-/** What the event is, in a word each on its ticket, in the order printed. */
+/**
+ * What the event is, in a word each on its ticket, in the order printed. Once
+ * it is over only what it was worth is left to say: its type is its color.
+ */
 export function eventPageLabels(
   parts: {
     type?: string | null;
@@ -203,16 +204,20 @@ export function eventPageLabels(
     points?: number | null;
     tentative?: boolean | null;
     calendarOnly?: boolean | null;
+    over?: boolean;
   },
   words: PointWords = DEFAULT_POINT_WORDS,
 ): PaperLabel[] {
   const said = EVENT_PAGE_WORDS.labels;
+  const worth =
+    parts.points && parts.points > 0 && formatPoints(parts.points, words);
+  if (parts.over) return plainLabels([worth]);
   return [
     ...plainLabels([parts.type]),
     ...(parts.required ? [{ word: said.required, ink: "bad" } as const] : []),
     ...plainLabels([
       parts.cadence && said.repeats(parts.cadence),
-      parts.points && parts.points > 0 && formatPoints(parts.points, words),
+      worth,
       parts.tentative && said.tentative,
       parts.calendarOnly && said.calendarOnly,
     ]),
@@ -373,7 +378,10 @@ export type EventPage =
       /** The event requires the viewer: its ticket's Required. */
       required: boolean;
       when: EventPageWhen | null;
-      /** Its type, Required, repeats, points, tentative, in a word each. */
+      /**
+       * Its type, Required, repeats, points, tentative, in a word each; only
+       * its points once it is over.
+       */
       labels: PaperLabel[];
       /** What the event's details say, or `null` for none (#7897). */
       description: string | null;
@@ -740,7 +748,10 @@ export function useEventPage(
   let count: EventPageCount | null = null;
   if (phase === "past") {
     const people = rosterPeople ?? viewedPeople;
-    const came = people ? eventPeopleCount(people, "past") : null;
+    // With nobody marked yet, "0 of 23 came" would say more than is known.
+    const came = people?.some((person) => person.came)
+      ? eventPeopleCount(people, "past")
+      : null;
     const words = spelled(
       came?.words ?? null,
       ownMark?.studyMinutes ? ownWords : null,
@@ -891,6 +902,7 @@ export function useEventPage(
         points: event.point_value,
         tentative: event.is_tentative,
         calendarOnly: event.calendar_only,
+        over: phase === "past",
       },
       words,
     ),

@@ -75,7 +75,7 @@ function everyone(): Person[] {
     person("Ben Carver", null, { place: 1 }),
     person("Marcus Hale", "PRESENT", {
       place: 2,
-      line: { text: "Marked here by you just now", tone: "muted" },
+      line: { text: "Marked by you just now", tone: "muted" },
     }),
     person("Caleb Rhodes", null, { place: 3 }),
     person("Devin Okafor", null, {
@@ -301,7 +301,7 @@ describe("Attendance marking at a study event", () => {
     person("Marcus Hale", "PRESENT", {
       minutes: 120,
       length: "2 hours",
-      line: { text: "Marked here by you just now", tone: "muted" },
+      line: { text: "Marked by you just now", tone: "muted" },
     }),
     person("Owen Park"),
   ];

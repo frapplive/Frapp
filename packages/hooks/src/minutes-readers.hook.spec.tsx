@@ -59,6 +59,7 @@ const dto: MinutesReadersDto = {
     { entry: "role:new", label: "New members", count: 9, state: "invited_off" },
   ],
   total: 38,
+  leaves_out: false,
 };
 
 beforeEach(() => {

@@ -70,7 +70,7 @@ import { useMyPermissions } from "./use-user";
 /**
  * Who the card shows for a suggestion: an action item's who
  * (`ActionItemWho`), or a set the officer picked on the card (2026-12-17),
- * with null for nobody yet, so the card and the draft's Tasks tab read and
+ * with null for nobody yet, so the card and the draft's own page read and
  * word it one way.
  */
 export type SuggestedTaskWho = Exclude<

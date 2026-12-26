@@ -53,6 +53,11 @@ const WITHOUT_REACH: { file: string; marker: string; why: string }[] = [
     why: "an empty place's picture, 82 tall or more and hidden from a screen reader; the button beside it does the same",
   },
   {
+    file: "day-ticket.tsx",
+    marker: "{...pressed}",
+    why: "a meeting's ticket: the whole of it is the target, 72 tall or more",
+  },
+  {
     file: "task-card.tsx",
     marker: "{...pressed}",
     why: "a task's card: the whole of it is the target, 48 tall or more",

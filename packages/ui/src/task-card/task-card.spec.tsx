@@ -18,6 +18,7 @@ import {
   openedTaskStates,
   taskCardStates,
   taskStepStates,
+  writtenTaskStates,
 } from "./task-card.states";
 import * as web from "./task-card.web";
 
@@ -26,6 +27,7 @@ const DRAWN = [
   ["TaskCard", taskCardStates],
   ["OpenedTask", openedTaskStates],
   ["TaskStep", taskStepStates],
+  ["WrittenTask", writtenTaskStates],
 ] as const;
 describe.each(DRAWN)("%s", (name, states) => {
   it.each(Object.entries<State>(states))(

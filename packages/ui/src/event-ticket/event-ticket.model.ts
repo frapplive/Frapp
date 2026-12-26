@@ -21,7 +21,7 @@ export type EventTicketProps<At> = {
   time?: string | null;
   place?: Slot<At> | null;
   /**
-   * Who is here, or came: "14 of 23 here", and how far along that is, from 0
+   * Who is here: "14 of 23 here", and how far along that is, from 0
    * to 1. `"coming"` while it is still being read, or `"comingShare"` when it
    * will have a share: either has the room of what lands.
    */
@@ -33,10 +33,6 @@ export type EventTicketProps<At> = {
   labels?: readonly LabelWord[];
   /** What it is about. */
   about?: Slot<At> | null;
-  /** Under a line across it: who posted its minutes. */
-  foot?: string | "coming" | null;
-  /** Under that: who can read them, or `"coming"` with the room of a pill. */
-  readers?: ReactNode;
   /** What a new event has in place of the rest. */
   children?: ReactNode;
   /** What a press on when it is does, which is the caller's. */
@@ -77,10 +73,6 @@ export function countRead(count: EventTicketProps<unknown>["count"]) {
     share: count?.share ?? null,
   };
 }
-
-/** A share as a width, never past either end. */
-export const wide = (share: number) =>
-  `${Math.round(Math.min(1, Math.max(0, share)) * 100)}%` as const;
 
 /**
  * The strip a ticket tears along, across it: half a circle bitten out of each

@@ -63,13 +63,12 @@ export type MinutesReaderRow = {
 };
 
 export type MinutesReadersView = {
-  /** "Actives · 38", "Everyone in the chapter · 61". */
-  pill: string;
-  /** The pill's words without the count, for the posted lock chip. */
+  /** The Readers pill's words: "Actives", "Everyone in the chapter". */
   name: string;
+  /** "Everyone in the chapter can read it.", for the end of posted minutes. */
+  sentence: string;
   /** The folder is open to the whole chapter: the open marker, not the lock. */
   open: boolean;
-  total: number;
   /** "38 can read: Actives, President, + New members". */
   line: string;
   rows: MinutesReaderRow[];
@@ -101,6 +100,25 @@ const KIND_OF: Record<MinutesReaderGroup["state"], MinutesReaderRowKind> = {
 function namesInShort(names: readonly string[]): string {
   if (names.length <= 2) return names.join(" and ");
   return `${names[0]} +${names.length - 1}`;
+}
+
+/** Who can read them, as a sentence. */
+function readersSentence(
+  { total, leaves_out }: Pick<MinutesReadersDto, "total" | "leaves_out">,
+  open: boolean,
+  names: readonly string[],
+): string {
+  const C = MINUTES_READERS_COPY;
+  // The invite is a ceiling: no list of names is true past it.
+  if (leaves_out) return C.someRead(total);
+  if (open) return C.everyoneReads;
+  const [first] = names;
+  if (!first) return C.onlyOfficersRead;
+  return C.theyRead(
+    names.length > 2
+      ? C.moreRoles(first, names.length - 1)
+      : names.join(" and "),
+  );
 }
 
 /**
@@ -148,7 +166,8 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
 
   // The folder's own names lead; a list of kept tiers alone names those.
   const lead = open ? [C.everyone] : onFolder.length ? onFolder : always;
-  const name = namesInShort([...lead, ...added]) || C.onlyOfficers;
+  const names = [...lead, ...added];
+  const name = namesInShort(names) || C.onlyOfficers;
   const listed = open ? [C.everyone] : [...onFolder, ...always];
   const line = C.canRead(
     dto.total,
@@ -156,10 +175,9 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   );
   const folderNames = open ? C.everyone : [...onFolder, ...always].join(", ");
   return {
-    pill: `${name} · ${dto.total.toLocaleString("en-US")}`,
     name,
+    sentence: readersSentence(dto, open, names),
     open,
-    total: dto.total,
     line,
     rows,
     folder: dto.folder ?? null,
@@ -225,8 +243,9 @@ function useMinutesReaders(
  */
 export function useMinutesReadersView(
   meetingId: string | null | undefined,
+  options?: { enabled?: boolean },
 ): MinutesReadersView | "coming" | null {
-  const read = useMinutesReaders(meetingId);
+  const read = useMinutesReaders(meetingId, options);
   const view = useMemo(
     () => (read.data ? minutesReadersView(read.data) : null),
     [read.data],
