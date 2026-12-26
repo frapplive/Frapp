@@ -22,7 +22,6 @@ vi.mock("@/lib/onboarding/use-auth-gate", () => ({
 const frame = vi.hoisted(() => ({
   mounts: 0,
   props: {} as { screen?: string; to?: string | null; opens?: boolean },
-  onGoes: undefined as (() => void) | undefined,
 }));
 vi.mock("@/frapp/start/start-layout", async () => {
   const { useEffect } = await import("react");
@@ -31,10 +30,8 @@ vi.mock("@/frapp/start/start-layout", async () => {
       screen = "shown",
       to = null,
       opens = false,
-      onGoes,
-    }: typeof frame.props & { onGoes?: () => void }) => {
+    }: typeof frame.props) => {
       frame.props = { screen, to, opens };
-      frame.onGoes = onGoes;
       useEffect(() => {
         frame.mounts += 1;
       }, []);
@@ -42,8 +39,6 @@ vi.mock("@/frapp/start/start-layout", async () => {
     },
   };
 });
-const launch = vi.hoisted(() => ({ launchFromSignIn: vi.fn() }));
-vi.mock("@/lib/chat/last-channel", () => launch);
 
 import {
   forgetScans,
@@ -163,7 +158,6 @@ describe("(auth) layout", () => {
           to: null,
         });
         expect(router.dismissTo).toHaveBeenCalledExactlyOnceWith(SCAN);
-        expect(frame.onGoes).toBeUndefined();
         expect(peekScanReturn()).toBe(SCAN);
 
         visit("/council-check-in", answer);
@@ -182,7 +176,6 @@ describe("(auth) layout", () => {
         to: "/chat",
         opens: false,
       });
-      expect(frame.onGoes).toBeUndefined();
     });
 
     it("keeps the house, with its words away, for someone who signs in at it", () => {
@@ -211,15 +204,12 @@ describe("(auth) layout", () => {
   });
 
   describe("signing back in", () => {
-    it("opens the door onto the app, and lands in the chapter's channel", () => {
+    it("opens the door onto the app, on Chat home", () => {
       expect(visit("/sign-in", "sign-in", "hold", "tabs")).toEqual({
         screen: "away",
         to: "/chat",
         opens: true,
       });
-      expect(frame.onGoes).toBe(launch.launchFromSignIn);
-      // The frame says when: the house may stand for seconds yet.
-      expect(launch.launchFromSignIn).not.toHaveBeenCalled();
     });
 
     it("opens no door for an account that still has to say which chapter", () => {
@@ -229,16 +219,14 @@ describe("(auth) layout", () => {
         to: "/chapters",
         opens: false,
       });
-      expect(frame.onGoes).toBeUndefined();
     });
 
-    it("lands in the channel after the Terms too, with no second door", () => {
+    it("lands on Chat home after the Terms too, with no second door", () => {
       visit("/sign-in", "sign-in", "terms");
       expect(visit("/terms", "terms", "tabs")).toMatchObject({
         to: "/chat",
         opens: false,
       });
-      expect(frame.onGoes).toBe(launch.launchFromSignIn);
     });
 
     it("opens onto the link they signed in for (#4767, #6050)", () => {
@@ -247,7 +235,6 @@ describe("(auth) layout", () => {
         to: landingThenPath("/event?id=event-1"),
         opens: true,
       });
-      expect(frame.onGoes).toBeUndefined();
     });
   });
 });

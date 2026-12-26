@@ -261,9 +261,9 @@ describe('ChatCardService', () => {
       },
     };
 
-    it('closes it through the write that won’t erase a Schedule', async () => {
+    it('closes it through the write that won’t erase a Schedule or its ending', async () => {
       mockMessageRepo.findById.mockResolvedValue(card);
-      mockMessageRepo.updateIfLiveAndUnscheduled.mockImplementation(
+      mockMessageRepo.updateIfLiveAndUnended.mockImplementation(
         async (_id: string, data: Partial<ChatMessage>) => ({
           ...card,
           ...data,
@@ -272,7 +272,7 @@ describe('ChatCardService', () => {
 
       const closed = await chatCards.closeCard('msg-1', 'ch-1', 'user-1');
 
-      expect(mockMessageRepo.updateIfLiveAndUnscheduled).toHaveBeenCalledWith(
+      expect(mockMessageRepo.updateIfLiveAndUnended).toHaveBeenCalledWith(
         card.id,
         {
           payload: {
@@ -286,9 +286,26 @@ describe('ChatCardService', () => {
       expect(closed.payload).toMatchObject({ closed_by: 'user-1' });
     });
 
+    it('tells its ending of the close, and the close stands when that fails (#9181)', async () => {
+      mockMessageRepo.findById.mockResolvedValue(card);
+      mockMessageRepo.updateIfLiveAndUnended.mockImplementation(
+        async (_id: string, data: Partial<ChatMessage>) => ({
+          ...card,
+          ...data,
+        }),
+      );
+      const listener = jest.fn().mockRejectedValue(new Error('down'));
+      chatCards.onFindTimeClosed(listener);
+
+      const closed = await chatCards.closeCard('msg-1', 'ch-1', 'user-1');
+
+      expect(listener).toHaveBeenCalledWith('ch-1', closed);
+      expect(closed.payload).toMatchObject({ closed_by: 'user-1' });
+    });
+
     it('refuses a close that lost the race to a Schedule', async () => {
       mockMessageRepo.findById.mockResolvedValue(card);
-      mockMessageRepo.updateIfLiveAndUnscheduled.mockResolvedValue(null);
+      mockMessageRepo.updateIfLiveAndUnended.mockResolvedValue(null);
 
       await expect(
         chatCards.closeCard('msg-1', 'ch-1', 'user-1'),
@@ -307,7 +324,7 @@ describe('ChatCardService', () => {
           { events: false },
         ),
       ).rejects.toThrow(NotAllowedError);
-      expect(mockMessageRepo.updateIfLiveAndUnscheduled).not.toHaveBeenCalled();
+      expect(mockMessageRepo.updateIfLiveAndUnended).not.toHaveBeenCalled();
     });
   });
 

@@ -1,10 +1,10 @@
 # The emulator proof's flow (#8066): the path the 2026-12-15 channel hang
 # took (#8051, fixed by #8052). Signs in as the local demo chapter's
 # president, lands on Chat home in the new look, then opens a channel, goes
-# back, and opens the next: six opens across three channels. Then, in a
-# fourth, it sends one message, and two photos picked at once.
+# back, and opens the next: one to warm up, then six across three channels.
+# Then, in a fourth, it sends one message, and two photos picked at once.
 #
-# Each open logs its time from tap to the channel's newest message as
+# Each of the six logs its time from tap to the channel's newest message as
 # `FRAPP_OPEN_MS <channel> <ms>`. The flow waits up to 30 s rather than
 # asserting a line itself; scripts/ci/emulator-open-times.mjs judges the
 # times against a line set from the healthy tree's spread (Paul's review
@@ -64,16 +64,7 @@ tags:
     visible: "general(,.*)?"
     timeout: 60000
 - runFlow: ../subflows/dismiss-interstitials.yaml
-# Signing in lands in the chapter's channel with the tabs under it, and the
-# subflow above took its "Back to Channels". If that label wasn't there, take
-# Android's Back as a member would: with the tabs under the channel it reaches
-# Chat home, known by its New message; without them it leaves Frapp and the
-# wait below fails, which is the bug it would be.
-- runFlow:
-    when:
-      notVisible: "New message"
-    commands:
-      - back
+# Signing in lands on Chat home, known by its New message, never in a channel.
 - extendedWaitUntil:
     visible: "New message"
     timeout: 60000
@@ -81,34 +72,49 @@ tags:
     visible: "general(,.*)?"
     timeout: 60000
 - takeScreenshot: proof-02-chat-home
+# The first channel opened after a launch draws its messages far slower than
+# the next (#9195), and the line is set from the next ones, so this one is
+# printed and not judged. It still has to show its messages in 30 s.
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_FIRST_OPEN_MS
       CHANNEL: general
       NEWEST: ".*i have it in my trunk already.*"
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_OPEN_MS
+      CHANNEL: general
+      NEWEST: ".*i have it in my trunk already.*"
+- runFlow:
+    file: open-channel.yaml
+    env:
+      LOGS: FRAPP_OPEN_MS
       CHANNEL: philanthropy
       NEWEST: ".*Registration is at 412 runners.*"
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_OPEN_MS
       CHANNEL: intramurals
       NEWEST: ".*Undefeated season on the line.*"
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_OPEN_MS
       CHANNEL: general
       NEWEST: ".*i have it in my trunk already.*"
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_OPEN_MS
       CHANNEL: philanthropy
       NEWEST: ".*Registration is at 412 runners.*"
 - runFlow:
     file: open-channel.yaml
     env:
+      LOGS: FRAPP_OPEN_MS
       CHANNEL: intramurals
       NEWEST: ".*Undefeated season on the line.*"
 # One message and two photos, in a channel the opens above don't time: four

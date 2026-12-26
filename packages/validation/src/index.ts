@@ -98,6 +98,8 @@ export * from "./component-words";
 // the effects that feed it; this package owns the rule.
 export * from "./connection-state";
 export * from "./contact-email";
+// Who an event made from a conversation is for (#9181).
+export * from "./conversation-attendance";
 // Councils (#5933): profiles, role packs and recruitment models.
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
@@ -183,6 +185,8 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
+// How a Find a time card ends (#9181), for the card and the server alike.
+export * from "./find-time-result";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.

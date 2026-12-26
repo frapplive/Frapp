@@ -308,6 +308,7 @@ const ICON: Record<IconName, LucideIcon> = {
   event: CalendarDays,
   addToCalendar: CalendarPlus,
   removeDate: CalendarX,
+  findTime: CalendarClock,
   task: ListChecks,
   addToAgenda: ListPlus,
   place: MapPin,

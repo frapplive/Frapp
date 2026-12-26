@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import {
   PLUS_MENU_RECONNECT,
-  plusCreateContext,
   plusMenuModel,
   type PlusCreateContext,
 } from "@repo/chat-core/plus-menu";
@@ -9,9 +8,7 @@ import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import type { OutgoingGif } from "@repo/chat-core/types";
 import {
   gifToSend,
-  useChatOnly,
   useGifAvailability,
-  useMyPermissions,
   useRequestChatUploadUrls,
   type GifResult,
 } from "@repo/hooks";
@@ -37,10 +34,10 @@ import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
 import { useConnection } from "@/lib/connection/use-connection";
 import { timing } from "@repo/theme/phone";
 import { errorToast } from "../ui/toast";
-import { useChapterModules } from "./chapter-modules";
+import { usePlusCreateContext } from "./plus-create-context";
 
 /**
- * The plus's Poll, Event and Task (#7037, step 4g2; web's `ComposerCreate`):
+ * The plus's form rows (#7037, step 4g2; web's `ComposerCreate`):
  * what the shared `plusMenuModel` reads to offer, grey and leave out each
  * row, which forms hold a kept draft, and what opening one does. The
  * composer adds `replying` and the photos staged, as web's does.
@@ -358,30 +355,7 @@ export function useComposerAttach(
 }
 
 /**
- * What the plus's form rows read for one channel, by the context web's
- * conversation passes: the board's rows (`PLUS_MENU_CREATE_ROWS`), the
- * member's role (`plusCreateForms`), the chapter's modules and the
- * connection: Poll, Event and Task, as web's (#7090, step 4g3). The form
- * screen reads the same, so a form reached any other way than its row is
- * held by the same rules (#7037).
- */
-export function usePlusCreateContext(): PlusCreateContext {
-  return plusCreateContext({
-    role: useMyPermissions(),
-    modules: useChapterModules(),
-    offline: useConnection().isOffline,
-    chatOnly: useChatOnly(),
-    // Read only by a form reached without its row; the plus draws no
-    // footer, as web's doesn't.
-    roleRetryHint: PHONE_ROLE_RETRY,
-  });
-}
-
-/** What the member does when their role couldn't be read, on the phone. */
-const PHONE_ROLE_RETRY = "Close this and try again.";
-
-/**
- * The plus's Poll, Event and Task for one channel. Without `onOpen` there
+ * The plus's form rows for one channel. Without `onOpen` there
  * is no form to open, so no rows.
  */
 function useComposerCreate(

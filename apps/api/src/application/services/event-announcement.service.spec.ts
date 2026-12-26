@@ -29,6 +29,7 @@ const OFFICER = 'user-maker';
 
 describe('EventAnnouncementService', () => {
   let service: EventServiceFixture['service'];
+  let announcements: EventServiceFixture['announcements'];
   let mockEventRepo: EventServiceFixture['mockEventRepo'];
   let mockNotificationService: EventServiceFixture['mockNotificationService'];
   let mockUserRepo: EventServiceFixture['mockUserRepo'];
@@ -40,6 +41,7 @@ describe('EventAnnouncementService', () => {
     captureException.mockClear();
     ({
       service,
+      announcements,
       mockEventRepo,
       mockNotificationService,
       mockUserRepo,
@@ -106,6 +108,16 @@ describe('EventAnnouncementService', () => {
       expect(copyFor('user-a', 'America/Los_Angeles').body).toBe(
         'Optional · Thursday, November 26, 3–4 PM · The Lodge',
       );
+    });
+
+    it('tells its creator too when it was made for them (#9181)', async () => {
+      await announcements.notifyEventCreated(
+        'ch-1',
+        thanksgiving,
+        'user-creator',
+        { tellActor: true },
+      );
+      expect(recipients()).toEqual(['user-creator', 'user-a', 'user-alum']);
     });
 
     it('says Required to members a mandatory event holds, and Optional to whoever it doesn’t hold', async () => {

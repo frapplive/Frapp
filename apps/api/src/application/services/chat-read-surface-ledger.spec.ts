@@ -889,6 +889,13 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
     calls: 4,
     entries: [MEMBER_TEXT],
   },
+  // A Find a time that ended (#9181): the hand-off of the event it made to
+  // `notifyEventCreated`, and the push asking whoever posted the card, which
+  // quotes their own title back to them alone.
+  'application/services/find-time-ending.service.ts': {
+    calls: 2,
+    entries: [MEMBER_TEXT],
+  },
   // `notifyChapter` is `notifyMembers` over the whole roster: the one call is
   // that hand-off, and it carries whatever its callers listed here pass it.
   'application/services/notification.service.ts': {

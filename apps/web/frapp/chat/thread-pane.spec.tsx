@@ -265,7 +265,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     remindPick: vi.fn(),
     report: vi.fn(),
     act: vi.fn(async () => undefined),
-    memberCount: null,
+    readerIds: null,
     closePoll: vi.fn(() => Promise.resolve()),
     closeCard: vi.fn(() => Promise.resolve()),
     forward: vi.fn(),

@@ -5,10 +5,6 @@ import {
   useNavigation,
   type useRouter,
 } from "expo-router";
-import {
-  launchFromSignIn,
-  standAsideForLanding,
-} from "@/lib/chat/last-channel";
 import { HOME_PATH, LANDING_THEN_PARAM, isOwnPath, isTabPath } from "./places";
 
 /** The slice of expo-router's router `landInApp` calls. */
@@ -36,10 +32,9 @@ export function landingPath(path?: string | null): string {
  * stack exists: on the emulator the stack came up as the page alone, with no
  * tabs under it, both for a replace then a push and for one replace with
  * `withAnchor` (#8168). A tab's own path is gone to straight. With no path the
- * app opens as it does on signing in, on the channel the chapter lands in.
+ * app opens on Chat home, as it always does.
  */
 export function landInApp(router: LandingRouter, path?: string | null): void {
-  if (!path) launchFromSignIn();
   router.replace(landingPath(path));
 }
 
@@ -49,8 +44,7 @@ export function landInApp(router: LandingRouter, path?: string | null): void {
  * own route so a return to Chat doesn't open it again. The param is dropped
  * through the tab's own navigation, never the global router's, which in the
  * commit the app's stack mounts in reaches the stack's parent, not the tab.
- * A page already opened is not opened again while it is still carried. The
- * launch jump to the last channel stands aside for it.
+ * A page already opened is not opened again while it is still carried.
  */
 export function useLandingThen(push: (path: string) => void): void {
   const params = useLocalSearchParams<{ [LANDING_THEN_PARAM]?: string }>();
@@ -69,7 +63,6 @@ export function useLandingThen(push: (path: string) => void): void {
     opened.current = then;
     navigation.setParams({ [LANDING_THEN_PARAM]: undefined });
     if (!isOwnPath(then)) return;
-    standAsideForLanding();
     push(then);
   }, [then, focused, navigation, push]);
 }

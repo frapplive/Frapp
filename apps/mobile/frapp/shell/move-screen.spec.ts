@@ -72,7 +72,7 @@ describe("moveScreenFor on the phone (#7604)", () => {
 
   it.each([
     ["channel", { channel: "a" }, { message: "9" }],
-    ["channel", { channel: "a" }, { landing: "1" }],
+    ["channel", { channel: "a" }, { still: "1" }],
     ["channel", { channel: "a" }, { resume: "1" }],
     ["thread", { channel: "a", thread: "b" }, { message: "9" }],
     ["photo-album", { album: "a" }, { add: "1" }],

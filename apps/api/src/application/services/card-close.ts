@@ -70,8 +70,8 @@ export async function loadOrganizedCard(
  * (`ChatCardService`, #3926, #6335). Each caller has already decided who may
  * close it and that it is still open; this is the write they share. `write`
  * is the repository update to use: `updateIfLive`, or for a Find a time card
- * `updateIfLiveAndUnscheduled`, so a close read before a Schedule landed
- * can't erase the event it linked.
+ * `updateIfLiveAndUnended`, so a close read before a Schedule or its ending
+ * landed can't erase the event that linked.
  *
  * Only while the card is live: `payload` was read before this write, and a
  * delete landing in between cleared it (#1575). An unconditional update would

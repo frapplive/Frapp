@@ -23,8 +23,11 @@ const state = vi.hoisted(() => ({
   viewerId: "u2" as string | null,
   /** The chapter as read, for a card's module gate (#7036). */
   chapter: undefined as unknown,
-  /** Who can read the channel, for a poll's "of 47". */
-  channelMembers: [] as unknown[],
+  /** Who can read the conversation (`useConversationReaders`). */
+  readers: null as string[] | null,
+  makeEvent: vi.fn(),
+  /** Whom a card's Make the event is for (`find-time-schedule-screen.spec`). */
+  makesEventFor: null as null | { channel: object; readers: string[] | null },
   blocked: new Set<string>(),
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
@@ -162,6 +165,12 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
   useMentionRoles: () => ({ data: [] }),
 }));
+vi.mock("./find-time-schedule", () => ({
+  useOpenFindTimeSchedule: (channel: object, readers: string[] | null) => {
+    state.makesEventFor = { channel, readers };
+    return state.makeEvent;
+  },
+}));
 vi.mock("@repo/hooks", async () => {
   const members = await import("@repo/hooks/use-members");
   const { FrappClientProvider } =
@@ -257,7 +266,8 @@ vi.mock("@repo/hooks", async () => {
       roles: [],
       spacedNames: [],
     }),
-    useChannelMembers: () => ({ data: state.channelMembers }),
+    useChannelMembers: () => ({ data: undefined }),
+    useConversationReaders: () => state.readers,
     useRecordMentionsOn: () => ({
       tasks: false,
       events: false,
@@ -459,7 +469,7 @@ describe("a thread on the phone", () => {
     state.held = null;
     state.viewerId = "u2";
     state.chapter = undefined;
-    state.channelMembers = [];
+    state.readers = null;
     state.blocked = new Set();
     state.offline = false;
     state.reported = [];
@@ -1560,9 +1570,7 @@ describe("a thread on the phone", () => {
     const actOnCard = vi.fn(async () => undefined);
     state.writes = { ...state.writes, act: actOnCard };
     state.chapter = { enabled_modules: {}, subscription_status: "active" };
-    state.channelMembers = Array.from({ length: 47 }, (_, index) => ({
-      user_id: `p${index}`,
-    }));
+    state.readers = Array.from({ length: 47 }, (_, index) => `p${index}`);
     state.thread = {
       ...state.thread,
       root: message("u1", "formal date", {
@@ -1590,6 +1598,8 @@ describe("a thread on the phone", () => {
     };
     await draw((state.thread.root as ChatMessage).id);
     expect(screenText(tree!)).toContain("1 of 47 voted");
+    // Make the event from here invites the same people (#9181).
+    expect(state.makesEventFor?.readers).toBe(state.readers);
     await press(CHAT_CARD_WORDS.option("april 18", 0, 0));
     const rootId = (state.thread.root as ChatMessage).id;
     expect(actOnCard).toHaveBeenCalledWith(rootId, "vote", {

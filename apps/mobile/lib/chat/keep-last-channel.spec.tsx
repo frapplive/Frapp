@@ -39,8 +39,8 @@ function writes(): [string, string][] {
 }
 
 /**
- * An open conversation is kept as the member's last channel, in either
- * Frapp (#7153; `spec/ui/mobile/navigation.md` § Launch).
+ * An open conversation is kept as the member's last channel, which the swipe
+ * left on Chat home brings back (`swipe-to-last.ts`).
  */
 describe("keeping the last channel", () => {
   let tree: ReactTestRenderer | undefined;

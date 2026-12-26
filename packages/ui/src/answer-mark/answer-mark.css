@@ -1,0 +1,53 @@
+/* GENERATED from answer-mark.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-answer-mark-round {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-answer-mark-round {
+    width: var(--fr-spacing-control-small);
+    height: var(--fr-spacing-control-small);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-answer-mark-round:where(.ui-answer-mark-round--held-yes) {
+    background-color: var(--fr-color-ok-held);
+  }
+  .ui-answer-mark-round:where(.ui-answer-mark-round--held-maybe) {
+    background-color: var(--fr-color-warn-held);
+  }
+  .ui-answer-mark-round:where(.ui-answer-mark-round--held-no) {
+    background-color: var(--fr-color-plain-held);
+  }
+  .ui-answer-mark-round:where(.ui-answer-mark-round--state-off) {
+    opacity: var(--fr-opacity-disabled);
+  }
+  .ui-answer-mark-glyph {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-answer-mark-glyph {
+    width: var(--fr-spacing-icon-small);
+    height: var(--fr-spacing-icon-small);
+  }
+  .ui-answer-mark-line {
+    stroke: var(--fr-color-text-muted);
+  }
+  .ui-answer-mark-line:where(.ui-answer-mark-line--held-yes) {
+    stroke: var(--fr-color-ok);
+  }
+  .ui-answer-mark-line:where(.ui-answer-mark-line--held-maybe) {
+    stroke: var(--fr-color-warn);
+  }
+  .ui-answer-mark-line:where(.ui-answer-mark-line--held-no) {
+    stroke: var(--fr-color-text);
+  }
+}

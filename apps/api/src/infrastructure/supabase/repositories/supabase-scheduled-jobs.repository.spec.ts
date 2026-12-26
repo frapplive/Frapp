@@ -56,6 +56,7 @@ function makeSupabase(pages: Page[]) {
     'order',
     'is',
     'neq',
+    'not',
     'gt',
   ]) {
     builder[method] = jest.fn(() => builder);
@@ -525,6 +526,36 @@ describe('SupabaseScheduledJobsRepository', () => {
       );
 
       expect(result.map((r) => r.id)).toEqual(['poll-ok']);
+    });
+  });
+
+  describe('findUnendedFindTimes (#9181)', () => {
+    it('hands back each card with its channel and chapter apart, and drops one with no channel', async () => {
+      const channel = {
+        id: 'chan-1',
+        type: 'GROUP_DM',
+        member_ids: ['u'],
+        who_can_see: null,
+        who_can_post: null,
+        archived_at: null,
+        is_audit_log: false,
+      };
+      const embed = { ...channel, chapter_id: 'chap-1' };
+      const { repo } = await buildRepo([
+        {
+          data: [
+            { id: 'a', payload: { on_end: 'ask' }, chat_channels: embed },
+            { id: 'b', payload: {}, chat_channels: [embed] },
+            { id: 'c', payload: {}, chat_channels: null },
+          ],
+          error: null,
+        },
+      ]);
+
+      expect(await repo.findUnendedFindTimes()).toEqual([
+        { id: 'a', chapter_id: 'chap-1', channel, payload: { on_end: 'ask' } },
+        { id: 'b', chapter_id: 'chap-1', channel, payload: {} },
+      ]);
     });
   });
 

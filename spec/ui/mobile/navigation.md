@@ -42,8 +42,9 @@ This page replaced a 22,415-word spec of the old look in December 2026 (#8487). 
 
 ## Launch
 - The screens before the app and the app take each other's place in a fade; neither slides in over the other.
-- The jump to the last channel happens once per app process and only at launch, and signing in or joining counts as one: a list that answers late, or a member who has already left chat home, gets no jump, and a notification tap that launched the app wins.
-- The jump lands rather than slides, and chat home holds its list behind the skeleton while the jump may still happen, so the list never flashes first.
+- Every fresh open lands on chat home, and so do signing in, joining and starting a chapter. Frapp never opens a channel by itself, because one the member hasn't looked at in a while is in the way of what they came for, and opening it marks it read. The phone app did open the last channel until December 2026 (#9184).
+- Only a notification or a link opens something else. A swipe left on chat home brings the last conversation back.
+- Coming back to an app that is still running is not a fresh open, unless it reloads into an update: it stays on the screen it was left on.
 - A push for a channel while a channel is open replaces it instead of stacking a second, so back still reaches chat home. Over a thread it is pushed, so back returns to the thread, then its channel.
 - A push for the screen already in front opens no second copy of it. It goes back to its first tab or list and is read again, and what was typed on it stays.
 - With a sheet, a menu or a photo open, a push opens its screen over the one in front and replaces nothing, even where it is that same screen. The member sees it, and back returns to the sheet as it was left. A tab is never opened twice, so a push for the tab in front reads it again under the sheet.

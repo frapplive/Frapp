@@ -41,6 +41,10 @@ const ALREADY_SCHEDULED = 'This Find a time is already scheduled';
  * it here. Linking stamps the card with `scheduled_option_id` and `event_id`,
  * and closes it if it was still open, so nobody changes their answers under a
  * decision already made. Every open card redraws from the Realtime UPDATE.
+ *
+ * A card can make its event by itself once answers are in, or ask for it
+ * (#9181): that is `FindTimeEndingService`, and this is the organizer making
+ * it by hand, before then or after being asked.
  */
 @Injectable()
 export class ChatFindTimeService {

@@ -645,7 +645,7 @@ export const GIF_PICKER_WORDS = {
 } as const;
 
 /**
- * The plus's Poll, Event and Task (R6Composer, #6450 step 3c): each opens a
+ * The plus's form rows (R6Composer, #6450 step 3c): each opens a
  * form beside the conversation, a borderless title over property rows, with
  * its one main button in the header naming the thing.
  * The menu's rows themselves are `plusMenuModel`'s labels.
@@ -937,12 +937,6 @@ export const MORE_CARD_WORDS = {
    * form (#7590 part 3b).
    */
   formAnswered: "You answered",
-  /** A Find a time's time that was scheduled. */
-  scheduled: "Scheduled",
-  /** "Yes: You, Ryan Castellano". */
-  answerNames: (answer: string, names: string) => `${answer}: ${names}`,
-  /** A Find a time option's answers, for a screen reader. */
-  yourAnswerFor: (label: string) => `Your answer for ${label}`,
   /** A slot button's name: "Sign up: Friday 6 PM". */
   slotSpoken: (action: string, slot: string) => `${action}: ${slot}`,
   /** A headcount's note on the viewer's own answer. */

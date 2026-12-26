@@ -41,7 +41,7 @@ What someone changing founding, invites, joining or signed-in devices has to kno
 - The logo is sent after the chapter is made, because there is nowhere to keep it before. One that didn't upload is said there, and is added from Settings.
 - A chapter that couldn't be made goes back to the name step with everything kept, and one press tries again.
 - A chapter whose council had already invited it is asked one question before that, whether to join. Nobody else is asked about councils (Paul, 2026-12-23: "Council invites, an officer says yes").
-- Then the founder can send the invite link, or leave it for later, and lands in #general.
+- Then the founder can send the invite link, or leave it for later, and lands in #general, or on Chat home on the phone.
 
 ## Starting a council
 - It is the less common way in, so it splits off as a quiet line and shares nothing with founding but the house (Paul, 2026-12-23: "we should fold council sign up into the new onboarding design"). It has a room of its own.

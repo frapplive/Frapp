@@ -119,6 +119,32 @@ describe("useNewEventForm", () => {
     forgetCreateDrafts();
   });
 
+  it("waits while the card it came from says so (#9181)", () => {
+    const opened = (hold: string | null) =>
+      renderHook(() =>
+        useNewEventForm({
+          template: {
+            key: "find-time:m1:o1",
+            channelId: "ch-chat",
+            draft: validDraft(),
+            track: vi.fn(),
+            hold,
+          },
+          fromCard: false,
+          viewerId: "u-1",
+          grants: ALLOW_ALL,
+          onClose: vi.fn(),
+          toast: vi.fn(),
+          report: vi.fn(),
+          lineTrack: "event-form: line",
+        }),
+      ).result.current.hold;
+    expect(opened(null)).toBeNull();
+    expect(opened("This event is already made")).toBe(
+      "This event is already made",
+    );
+  });
+
   it("keeps drafts under seed > template > chat > calendar keys", () => {
     const template: EventFormTemplateOpening = {
       key: "template-key",

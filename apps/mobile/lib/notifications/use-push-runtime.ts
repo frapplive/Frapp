@@ -107,7 +107,6 @@ import {
   switchToPushChapter,
   type PushChapterSwitch,
 } from "./push-chapter-switch";
-import { standAsideForTap } from "@/lib/chat/last-channel";
 import { readTappedChat } from "@/lib/chat/tapped-chat";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
 import {
@@ -392,9 +391,6 @@ export function usePushRuntime(): void {
 
   const handleResponse = useCallback(
     (response: PushNotificationResponse, launchedApp = false) => {
-      // A tap decides where the member goes, so the launch jump to the last
-      // channel stands aside (`lib/chat/last-channel.ts`).
-      standAsideForTap();
       const { identifier, content } = response.notification.request;
       const { data } = content;
       const decision = excuseDecisionFrom(response);

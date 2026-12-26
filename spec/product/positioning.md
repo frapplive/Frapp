@@ -38,9 +38,9 @@ Signet targets **normal chapters across the full Greek spectrum** — IFC, NPC, 
 
 ## Pick one thing to be perfect at — chat
 
-Chat is the one thing Frapp has to be best at, and "does this make chat better?" is asked of every change that touches it. Mobile lands on chat, and web lands on the member's last channel. Events, tasks and dues arrive in conversation as cards.
+Chat is the one thing Frapp has to be best at, and "does this make chat better?" is asked of every change that touches it. Both apps open on chat: the phone on chat home, web on Messages. Events, tasks and dues arrive in conversation as cards.
 
-_Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): until then this section said every UX decision routes through that one question, and that ops "exist primarily as inline chat artifacts, not as separate destinations". The test for a screen or a feature is now [§ Three questions](#three-questions), under which a task also lives on the member's Activity and an event on the Calendar. It also said web's home is a chat catch-up; web lands on the last channel ([`surfaces.md`](surfaces.md))._
+_Changed 2026-11-24 (Paul, [#5943](https://github.com/pdcarlson/Frapp/issues/5943)): until then this section said every UX decision routes through that one question, and that ops "exist primarily as inline chat artifacts, not as separate destinations". The test for a screen or a feature is now [§ Three questions](#three-questions), under which a task also lives on the member's Activity and an event on the Calendar. It also said web's home is a chat catch-up, which it isn't ([`surfaces.md`](surfaces.md))._
 
 ## Starting is free
 

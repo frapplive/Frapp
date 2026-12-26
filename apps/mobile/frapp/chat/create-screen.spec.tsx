@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   paidHold: null as string | null,
   postEvent: vi.fn(),
   postTask: vi.fn(),
+  postFindTime: vi.fn(),
   refreshed: [] as string[],
   createEvent: vi.fn(),
   createTask: vi.fn(),
@@ -198,6 +199,7 @@ vi.mock("@repo/chat-core/dispatch", async () => ({
   postPoll: state.post,
   postEvent: state.postEvent,
   postTask: state.postTask,
+  postFindTime: state.postFindTime,
 }));
 vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: state.ctx, viewerId: "u1" }),
@@ -224,6 +226,7 @@ import {
   EVENT_FORM_LABELS,
   EVENT_FORM_WORDS,
 } from "@repo/chat-core/event-form";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import {
   COMPOSER_CARD_WORDS,
@@ -523,12 +526,13 @@ describe("New poll on the phone", () => {
 });
 
 /**
- * What the plus's Event and Task share: Calendar's own New event and New
- * task (3A9, #7008), opened over the conversation, posting their card there
- * when the thing can carry one, as web's pane decides. The forms' own rows
- * are `event-form-screen.spec.tsx`'s and `task-form-screen.spec.tsx`'s.
+ * What the plus's other forms share. Event and Task are Calendar's own New
+ * event and New task (3A9, #7008), opened over the conversation, posting
+ * their card there when the thing can carry one, as web's pane decides. The
+ * forms' own rows are `event-form-screen.spec.tsx`'s and
+ * `task-form-screen.spec.tsx`'s.
  */
-function harness(kind: "event" | "task") {
+function harness(kind: "event" | "find_time" | "task") {
   const box: { tree?: ReactTestRenderer } = {};
   const root = () => box.tree!.root;
   const draw = async () => {
@@ -581,6 +585,7 @@ function reset() {
   state.ctx = { userId: "u1" };
   state.postEvent.mockImplementation(async () => ({ ok: true }));
   state.postTask.mockImplementation(async () => ({ ok: true }));
+  state.postFindTime.mockImplementation(async () => ({ ok: true }));
   state.createEvent.mockImplementation(async () => ({ id: "e1" }));
   state.createTask.mockImplementation(async () => ({ id: "t1" }));
   state.toasts = [];
@@ -590,6 +595,78 @@ function reset() {
   state.paidHold = null;
   state.refreshed = [];
 }
+
+describe("the plus's Find a time on the phone (#9181)", () => {
+  const ui = harness("find_time");
+  const text = () => screenText(ui.box.tree!);
+  beforeEach(() => {
+    reset();
+    state.permissions = ["events:create", "members:view"];
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
+  });
+  afterEach(() => {
+    act(() => ui.box.tree?.unmount());
+    ui.box.tree = undefined;
+  });
+
+  it("opens on its own, with no way back to New event, and says how it ends", async () => {
+    await ui.draw();
+    expect(text()).toContain(FIND_TIME_FORM_WORDS.title);
+    expect(() => ui.button(FIND_TIME_FORM_WORDS.backToEvent)).toThrow();
+    const order = [
+      FIND_TIME_FORM_WORDS.length,
+      FIND_TIME_FORM_WORDS.closes,
+      FIND_TIME_FORM_WORDS.onEnd,
+      FIND_TIME_FORM_WORDS.endings.make,
+    ].map((words) => text().indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("posts the card to its conversation and goes back there", async () => {
+    await ui.draw();
+    await ui.type(FIND_TIME_FORM_WORDS.name, "Exec dinner");
+    await ui.press(FIND_TIME_FORM_WORDS.send);
+    expect(state.postFindTime).toHaveBeenCalledOnce();
+    expect(state.postFindTime.mock.calls[0]).toContainEqual(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          title: "Exec dinner",
+          on_end: "make",
+        }),
+      }),
+    );
+    expect(useRouter().back).toHaveBeenCalled();
+  });
+
+  it("stays open, and is recorded, when it couldn't post", async () => {
+    const cause = new Error("no");
+    state.postFindTime.mockImplementation(async () => ({
+      ok: false,
+      error: FIND_TIME_FORM_WORDS.failed,
+      cause,
+    }));
+    await ui.draw();
+    await ui.type(FIND_TIME_FORM_WORDS.name, "Exec dinner");
+    await ui.press(FIND_TIME_FORM_WORDS.send);
+    expect(state.toasts).toContainEqual(
+      expect.objectContaining({ line: FIND_TIME_FORM_WORDS.failed }),
+    );
+    expect(state.captured).toEqual([cause]);
+    expect(useRouter().back).not.toHaveBeenCalled();
+  });
+
+  it("is held by the plus's rules for a role that can't make events", async () => {
+    state.permissions = [];
+    await ui.draw();
+    await ui.type(FIND_TIME_FORM_WORDS.name, "Exec dinner");
+    expect(ui.button(FIND_TIME_FORM_WORDS.send).props.accessibilityHint).toBe(
+      "Locked for your role",
+    );
+    await ui.press(FIND_TIME_FORM_WORDS.send);
+    expect(state.postFindTime).not.toHaveBeenCalled();
+  });
+});
 
 describe("the plus's Event on the phone", () => {
   const ui = harness("event");

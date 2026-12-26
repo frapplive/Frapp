@@ -1128,6 +1128,24 @@ describe("a bar", () => {
     }
   });
 
+  it("draws a second share after the first, and none for nothing (#9181)", async () => {
+    const widths = async (share: number, then: number) => {
+      await draw(
+        <ProgressBar
+          testID="bar"
+          share={share}
+          then={{ share: then, fill: color.warn }}
+        />,
+      );
+      return tree!.root
+        .findAll((node) => typeof node.type === "string")
+        .map((node) => flatStyle(node.props.style ?? {}).width)
+        .filter((width) => typeof width === "string" && width.endsWith("%"));
+    };
+    expect(await widths(0.5, 0.25)).toEqual(["50%", "25%"]);
+    expect(await widths(0.5, 0)).toEqual(["50%"]);
+  });
+
   it("marks the point it has to reach, in words over the tick (#7674)", async () => {
     await draw(
       <ProgressBar

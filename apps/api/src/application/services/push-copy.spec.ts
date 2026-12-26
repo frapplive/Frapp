@@ -1,5 +1,6 @@
 import {
   eventLine,
+  findTimeEndedLine,
   formatClosesAt,
   formatDueDate,
   formatEventDays,
@@ -193,6 +194,57 @@ describe('formatClosesAt', () => {
   it('names the zone for a reader whose own is unknown', () => {
     expect(at('2026-11-15T01:00:00Z', NEW_YORK, true)).toBe(
       'tomorrow at 8:00 PM EST',
+    );
+  });
+});
+
+describe('findTimeEndedLine (#9181)', () => {
+  // 6 PM on Sunday, January 3, 2027 in New York.
+  const won = { starts_at: '2027-01-03T23:00:00.000Z' };
+  const line = (
+    ended: Partial<Parameters<typeof findTimeEndedLine>[0]>,
+    options: Partial<Parameters<typeof findTimeEndedLine>[1]> = {},
+  ) =>
+    findTimeEndedLine(
+      { everyone: true, verdict: 'won', best: [won], ...ended },
+      { ...NY, now: new Date('2027-01-01T12:00:00Z'), ...options },
+    );
+
+  it('names the time that won and asks for the event', () => {
+    expect(line({})).toBe(
+      'Everyone answered. Sunday, January 3 at 6 PM has the most yeses. Make it an event?',
+    );
+  });
+
+  it('says answers closed when someone never answered', () => {
+    expect(line({ everyone: false })).toBe(
+      'Answers closed. Sunday, January 3 at 6 PM has the most yeses. Make it an event?',
+    );
+  });
+
+  it('adds the year in another year, and the zone when it is a guess', () => {
+    expect(line({}, { now: new Date('2026-12-28T12:00:00Z') })).toContain(
+      'Sunday, January 3, 2027 at 6 PM has',
+    );
+    expect(line({}, { labelZone: true })).toContain('at 6 PM EST has');
+  });
+
+  it('says why no time won', () => {
+    expect(line({ verdict: 'tied', best: [won, won] })).toBe(
+      'Everyone answered, and two times tied. Pick one to make the event.',
+    );
+    expect(line({ verdict: 'tied', best: Array(8).fill(won) })).toBe(
+      'Everyone answered, and eight times tied. Pick one to make the event.',
+    );
+    expect(line({ verdict: 'no_yes', best: [], everyone: false })).toBe(
+      'Answers closed, and nobody said yes to any time.',
+    );
+    expect(line({ verdict: 'passed' })).toBe(
+      'Everyone answered, but the time with the most yeses has passed. Pick another to make the event.',
+    );
+    // None left to pick.
+    expect(line({ verdict: 'passed', best: [] })).toBe(
+      'Everyone answered, but the time with the most yeses has passed.',
     );
   });
 });

@@ -28,7 +28,8 @@ export const CHANNEL_SETTINGS_COPY = {
   defaults: "Defaults",
   defaultNotifications: "Default notifications",
   defaultChannel: "Chapter default channel",
-  defaultChannelLine: "Chat opens here when a member has no last channel.",
+  defaultChannelLine:
+    "On the web, Chat opens here when a member has no last channel.",
   leaveOutOfActivity: "Leave out of Activity",
   leaveOutOfActivityLine: "Its sign-up links never show as new.",
   defaultsFootnote: "A member's own notification level always wins.",

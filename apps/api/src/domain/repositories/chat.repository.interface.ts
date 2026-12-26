@@ -393,12 +393,22 @@ export interface IChatMessageRepository {
 
   /**
    * `updateIfLive`, and only while the card's payload links no event
-   * (`payload.event_id` absent): `null` otherwise. A Find a time card
-   * (#6335) has two payload writers, Schedule and Close, each building its
-   * write from a payload it read earlier, so each guards on the other not
-   * having scheduled it in between.
+   * (`payload.event_id` absent): `null` otherwise. Schedule on a Find a time
+   * card (#6335) builds its write from a payload it read earlier, so it
+   * guards on nobody having scheduled it in between.
    */
   updateIfLiveAndUnscheduled(
+    id: string,
+    data: Partial<ChatMessage>,
+  ): Promise<ChatMessage | null>;
+
+  /**
+   * `updateIfLiveAndUnscheduled`, and only while the card hasn't ended either
+   * (`payload.ended_at` absent, #9181). Close and the ending itself write a
+   * Find a time card through it: of two at once, one wins and the other gets
+   * `null`, so a card ends once and neither erases what the other wrote.
+   */
+  updateIfLiveAndUnended(
     id: string,
     data: Partial<ChatMessage>,
   ): Promise<ChatMessage | null>;
@@ -426,8 +436,8 @@ export interface IChatMessageActionRepository {
    * Vote-change UPSERT: overwrite `payload` + bump `created_at`
    * on the row keyed by (message_id, user_id, action_type). The row id
    * stays stable so a subscribed client matches the Realtime UPDATE.
-   * `keepCreatedAt` leaves `created_at` alone, for Find a time's answers
-   * (#6335), whose cards list members in the order they first answered.
+   * `keepCreatedAt` leaves `created_at` alone, for a changed Find a time
+   * answer (#6335), whose cards list members in the order they first answered.
    */
   updateForVote(
     messageId: string,
