@@ -87,6 +87,11 @@ const answer = (kind: string) => () =>
     data: { id: "space-1", kind },
     response: { ok: true, status: 200 },
   });
+const failed = () =>
+  Promise.resolve({
+    error: { statusCode: 500 },
+    response: { ok: false, status: 500 },
+  });
 const never = () => new Promise<unknown>(() => {});
 
 describe("the reads only a chapter has (#9215)", () => {
@@ -117,13 +122,15 @@ describe("the reads only a chapter has (#9215)", () => {
     expect(council.result.current).toBe(true);
   });
 
+  it("stay in for a council this device knows, when its read fails", async () => {
+    const { asked, result } = open(failed, "council");
+    await act(async () => {});
+    expect(result.current).toBe(true);
+    expect(asked()).toEqual([]);
+  });
+
   it("go out when the space's own read fails", async () => {
-    const { asked } = open(() =>
-      Promise.resolve({
-        error: { statusCode: 500 },
-        response: { ok: false, status: 500 },
-      }),
-    );
+    const { asked } = open(failed);
     await waitFor(() => expect(asked()).toEqual(CHAPTER_ONLY));
   });
 });

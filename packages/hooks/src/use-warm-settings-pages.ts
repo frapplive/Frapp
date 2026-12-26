@@ -3,6 +3,7 @@ import { useCallback, useEffect } from "react";
 import { warmSettingsPage } from "./settings-page-reads";
 import type { SettingsPagesContext } from "./settings-pages";
 import type { SettingsPageId } from "./settings-search";
+import { useTenantKind } from "./tenant-kind";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { deviceConnection } from "./warm-reads";
 
@@ -11,8 +12,9 @@ import { deviceConnection } from "./warm-reads";
  * `SETTINGS_PAGE_READS`), for this viewer (`context`, from
  * `useSettingsPages`) in the active chapter. Web's window calls it when it
  * opens and when a row is pointed at or focused; the phone's lists when they
- * open and when a row is pressed. Does nothing until the grants are known,
- * or, in a browser, on a connection that asks to save data.
+ * open and when a row is pressed. Does nothing until the grants are known and
+ * the space is known to be a chapter or a council (a council has none of the
+ * chapter pages), or, in a browser, on a connection that asks to save data.
  */
 export function useWarmSettingsPages(
   context: SettingsPagesContext,
@@ -21,15 +23,24 @@ export function useWarmSettingsPages(
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   const { permissions, isModuleEnabled, council } = context;
+  const known = useTenantKind() !== null;
   return useCallback(
     (ids) => {
-      if (!chapterId || !permissions) return;
+      if (!chapterId || !permissions || !known) return;
       const ctx = { client, chapterId, permissions, isModuleEnabled, council };
       for (const id of ids) {
         warmSettingsPage(queryClient, ctx, id, deviceConnection());
       }
     },
-    [queryClient, client, chapterId, permissions, isModuleEnabled, council],
+    [
+      queryClient,
+      client,
+      chapterId,
+      permissions,
+      isModuleEnabled,
+      council,
+      known,
+    ],
   );
 }
 

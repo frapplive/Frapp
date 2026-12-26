@@ -22,7 +22,9 @@ vi.mock("./push", () => ({
 }));
 
 const post = vi.hoisted(() => vi.fn());
-vi.mock("@repo/hooks", () => ({ useFrappClient: () => ({ POST: post }) }));
+// One client for every render, as the app's is.
+const client = vi.hoisted(() => ({ POST: post }));
+vi.mock("@repo/hooks", () => ({ useFrappClient: () => client }));
 
 const session = vi.hoisted(() => ({
   value: {
@@ -145,18 +147,18 @@ describe("sweepDeletedPushes (#5154)", () => {
     expect(dismissDeletedMessagePushes).toHaveBeenCalledWith(new Set([last]));
   });
 
-  test("a chapter this account isn't in is asked once, and the others still are (#9215)", async () => {
+  test("a chapter that refuses this account is asked once about a push, and again for a newer one (#9215)", async () => {
     presentedChatPushes.mockResolvedValue([
       { messageId: M1, chapterId: "chapter-left" },
       { messageId: M2, chapterId: "chapter-b" },
     ]);
     const ask = vi.fn(async (ids: string[], chapterId: string | null) => {
       if (chapterId === "chapter-left") {
-        throw { code: "chapter.context.invalid", status: 403 };
+        throw { code: "chapter.context.invalid", statusCode: 403 };
       }
       return ids;
     });
-    const refused = new Set<string | null>();
+    const refused = new Set<string>();
 
     await sweepDeletedPushes(ask, undefined, refused);
     await sweepDeletedPushes(ask, undefined, refused);
@@ -167,6 +169,14 @@ describe("sweepDeletedPushes (#5154)", () => {
       [[M2], "chapter-b"],
     ]);
     expect(dismissDeletedMessagePushes).toHaveBeenLastCalledWith(new Set([M2]));
+
+    ask.mockClear();
+    presentedChatPushes.mockResolvedValue([
+      { messageId: M1, chapterId: "chapter-left" },
+      { messageId: M3, chapterId: "chapter-left" },
+    ]);
+    await sweepDeletedPushes(ask, undefined, refused);
+    expect(ask.mock.calls).toEqual([[[M3], "chapter-left"]]);
   });
 
   test("a sweep cancelled while it waits dismisses nothing", async () => {
@@ -239,7 +249,9 @@ describe("useDeletedPushSweepRuntime (#5154)", () => {
     post.mockResolvedValue({ error: { message: "no" } });
     const { rerender } = renderHook(() => useDeletedPushSweepRuntime());
     await settled();
-    post.mockResolvedValue({ error: { code: "chapter.context.invalid" } });
+    post.mockResolvedValue({
+      error: { code: "chapter.context.invalid", statusCode: 403 },
+    });
     await comeBack();
     expect(post).toHaveBeenCalledTimes(2);
 

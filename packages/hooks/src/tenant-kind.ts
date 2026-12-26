@@ -1,7 +1,7 @@
 "use client";
 
 import type { TenantKind } from "@repo/validation";
-import { useKeptShell, useWhileOut } from "./kept-shell";
+import { useKeptShell } from "./kept-shell";
 import { useCurrentChapter } from "./use-chapters";
 
 interface KindSource {
@@ -30,13 +30,13 @@ export function resolveTenantKind({
 }
 
 /**
- * The open space's kind, or `null` while it isn't known. While the live read
- * is out this device's kept copy answers, since a space never changes kind,
- * so a launch doesn't hold a chapter's reads back for it.
+ * The open space's kind, or `null` while it isn't known. Until the live read
+ * answers, and when it fails, this device's kept copy does: a space never
+ * changes kind, so an old answer is as good as a new one.
  */
-function useTenantKind(): TenantKind | null {
+export function useTenantKind(): TenantKind | null {
   const current = useCurrentChapter();
-  const kept = useWhileOut(current, useKeptShell()?.chapter);
+  const kept = useKeptShell()?.chapter;
   return resolveTenantKind({
     current: current.data ?? kept,
     currentFailed: current.isError && current.data === undefined,

@@ -50,7 +50,8 @@ export function useBlockedPeople() {
       when: formatChangedDay(block.created_at) ?? undefined,
     })),
   ];
-  const failed = members.status === "unavailable" || others.isError;
+  const failed =
+    members.status === "unavailable" || (hasBoard && others.isError);
   const waiting =
     members.status === "loading" || (hasBoard && others.isPending);
   return {

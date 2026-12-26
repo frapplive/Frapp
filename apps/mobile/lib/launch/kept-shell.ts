@@ -34,7 +34,8 @@ import { firstPaintGeneration, firstPaintKey } from "./first-paint-cache";
  * colour, the tabs, the channel list's sections and the Calendar
  * (`useKeptShell`). Nothing goes into the query cache, so nothing that decides (a module gate, a
  * permission check, an editor that saves what it was handed) can act on a
- * kept answer.
+ * kept answer, except whether the space is a chapter or a council, which never
+ * changes (`useTenantKind`).
  *
  * **What is kept:** the roster (names, photos, role colours; no contact
  * details), the events list cut to what a calendar list draws

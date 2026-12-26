@@ -2,11 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { formatDay, formatWeekdayDay } from "@repo/formatting";
-import {
-  memberViewVocabulary,
-  titleCase,
-  vocab,
-} from "@repo/org-archetypes";
+import { memberViewVocabulary, titleCase, vocab } from "@repo/org-archetypes";
 import {
   SEMESTER_SETTINGS_COPY,
   UNSAVED_CHANGES_WORDS,
@@ -161,6 +157,9 @@ export function useSemesterArchives(): {
   retrying: boolean;
 } {
   const query = useSemesters();
+  // The archives wait for the space's own read, so that one held by the
+  // connection holds them too.
+  const chapterPaused = useCurrentChapter().fetchStatus === "paused";
   const { data, isError, fetchStatus, refetch } = query;
   const archives = useMemo(
     () =>
@@ -173,7 +172,7 @@ export function useSemesterArchives(): {
     status:
       data !== undefined
         ? "ready"
-        : isError || fetchStatus === "paused"
+        : isError || fetchStatus === "paused" || chapterPaused
           ? "error"
           : "loading",
     archives,

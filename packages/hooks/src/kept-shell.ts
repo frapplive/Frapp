@@ -11,7 +11,9 @@ import { useGateOpen } from "./kept-gate";
  * isn't: `spec/ui/resilience/caching.md` § Shell cache.
  *
  * Read, never seeded: nothing here goes into the query cache, so nothing that
- * decides (the gate, a redirect, an editor) can act on a kept answer.
+ * decides (the gate, a redirect, an editor) can act on a kept answer. The one
+ * exception is whether the space is a chapter or a council, which never
+ * changes (`useTenantKind`).
  */
 
 export type KeptShellPartName =
