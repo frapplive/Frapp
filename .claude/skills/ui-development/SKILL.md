@@ -93,9 +93,9 @@ flip, so never import, copy or cite them (the few root pieces still live are lis
 
 | Job                          | Web (`apps/web/frapp/ui/`)                                        | Phone (`apps/mobile/frapp/ui/`)                                  |
 | ---------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action, search and way back: `screen.tsx` `Screen`'s `bar` |
+| A page's header and actions  | `pane-header.tsx` `PaneHeader`, `NewButton`, `FilterButton`      | `header.tsx` `Header`, `view-word.tsx` `ViewWord` for its views and filters; the main action and search: `screen.tsx` `Screen`'s `bar`; Back: `Screen` draws it (`way-back.tsx`) |
 | A record or a create form    | `form-pane.tsx` `FormPane` (a side pane), `pane.tsx` `Pane`       | a pushed screen (`screen.tsx` `Screen`); a short form in `sheet.tsx` `Sheet` |
-| Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `MenuSheet`, `LongPress`          |
+| Row and action menu          | `menu.tsx` `Menu`, `MoreMenu`, `ContextMenu`                      | `menu.tsx` `Menu`, `MoreMenu`, `LongPress`                       |
 | A pick from options          | `picker.tsx` `Picker`                                             | `picker.tsx` `Picker`, `PickerList`                              |
 | Date and time                | `date-field.tsx` `DateField`, `time-field.tsx` `TimeField`        | `date-field.tsx` `DateField`, `TimeField`                        |
 | Grouped list                 | `row.tsx` `Group`, `Row`; `section-header.tsx`                    | `row.tsx` `Group`, `Row`; `section-header.tsx`                   |

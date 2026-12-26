@@ -1,5 +1,6 @@
 import type { TicketColour } from "@repo/theme/paper";
 import type { PictureName } from "@repo/theme/pictures";
+import type { LabelWord } from "../label/label.model";
 
 export type TicketProps = {
   /** What the stub says: "7:00 PM", "19:00", "All day". */
@@ -19,7 +20,7 @@ export type TicketProps = {
   /** Its time has passed. */
   over?: boolean;
   /** What else it is, in a word: "Required", "Attended". Its color never says it alone. */
-  label?: { word: string; ink: "good" | "bad" | "plain" };
+  label?: LabelWord;
 };
 
 /** "7:00 PM" is an hour and what goes under it; "All day" is only words. */
@@ -39,7 +40,6 @@ export function ticketPicks({
   next = false,
   small = false,
   over = false,
-  label,
 }: TicketProps) {
   return {
     ...stubWords(time),
@@ -49,7 +49,6 @@ export function ticketPicks({
     cut: next ? "sheet" : color,
     state: over ? "over" : undefined,
     name: next && title.length > ONE_LINE ? "long" : undefined,
-    ink: label ? (`${label.ink}${next ? "Sheet" : ""}` as const) : undefined,
   } as const;
 }
 

@@ -129,12 +129,13 @@ function answers(node: Node): number | null {
 }
 /**
  * How wide a control is drawn, where that can be read: the `width` its
- * style sets, or, for a control that is one symbol and nothing else, the
+ * style sets, the least it lets it be, or, for a control that is one symbol and nothing else, the
  * symbol. `null` for a control as wide as its words or its row.
  */
 function drawnWidth(node: Node): number | null {
   const own = style(node);
   if (typeof own.width === "number") return own.width;
+  if (typeof own.minWidth === "number") return own.minWidth;
   const inside = hostChildren(node);
   if (inside.length === 1 && isHost(inside[0], "Svg")) {
     return num(inside[0].props.width) || null;

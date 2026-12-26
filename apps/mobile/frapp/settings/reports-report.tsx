@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   REPORT_PREVIEW_ROWS,
@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Header } from "../ui/header";
-import { MenuSheet, type MenuEntry } from "../ui/menu";
+import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -101,7 +101,8 @@ function Filters({ report }: { report: ReportRun }) {
 
 function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
   const { kind, preview, truncation } = report;
-  const [exporting, setExporting] = useState(false);
+  const exporting = useMenu();
+  const exportButton = useRef<View>(null);
   const sharing = useRef<string | null>(null);
   const hasRows = preview !== null && preview.length > 0;
 
@@ -205,12 +206,14 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       <SectionHeader
         title={reportPreviewHeading(report.total)}
         action={
-          <Button
-            size="small"
-            label={WORDS.export}
-            symbol="share"
-            onPress={() => setExporting(true)}
-          />
+          <View ref={exportButton} collapsable={false}>
+            <Button
+              size="small"
+              label={WORDS.export}
+              symbol="share"
+              onPress={(event) => exporting.openAt(event, exportButton.current)}
+            />
+          </View>
         }
       />
       {truncation?.truncated ? (
@@ -222,11 +225,10 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         </View>
       ) : null}
       {body}
-      <MenuSheet
-        open={exporting}
+      <Menu
+        at={exporting.at}
         entries={entries}
-        onClose={() => setExporting(false)}
-        title={WORDS.export}
+        onClose={exporting.close}
         label={WORDS.export}
       />
     </View>

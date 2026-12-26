@@ -95,8 +95,8 @@ function openPage(url: string) {
 
 /**
  * Resources' one menu on the phone (3C5, #7297; R4Phones2): web's
- * `resources/resource-menu.tsx`, opened by a long press as a sheet headed
- * by the thing. A tap opens a file, so its sheet has no Open, and Download
+ * `resources/resource-menu.tsx`, opened by a long press, beside the
+ * thing. A tap opens a file, so its menu has no Open, and Download
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *

@@ -26,12 +26,11 @@ import { useHomeReads } from "./use-home-reads";
 import { useBarNav } from "./use-shell-nav";
 
 /**
- * The shell's bar (#9140, #9142): Chapter, Chat, Calendar, Notifications and
- * Profile, with the
- * line to ask or find anything and the button of the screen in front over
+ * The shell's bar (#9140, #9142): Chapter, Chat, Calendar and Profile, with
+ * the line to ask or find anything and the button of the screen in front over
  * them. It is drawn once, over the whole stack (`BarHost`), so it stays where
  * it is from tab to tab. A page opened from there turns it into one row, with
- * Back first and what that page asks for in it (`BarAsks`).
+ * what that page asks for in it (`BarAsks`).
  *
  * The line reads "Ask Frapp Intelligence" for someone who has it, by the
  * screen's own answer (`useMayAsk`), and Search for everyone else. A press
@@ -44,8 +43,8 @@ import { useBarNav } from "./use-shell-nav";
  *
  * Counts (#8300, #9142): Chapter wears what needs the member, their own late
  * tasks among it, Chat the pings in channels and the conversations with
- * something new, and Notifications what is unread. A channel that is only
- * unread adds nothing, and Calendar and Profile wear none.
+ * something new, and Profile the notifications not read yet. A channel that
+ * is only unread adds nothing, and Calendar wears none.
  */
 export function ShellBar({
   place: current,
@@ -56,7 +55,7 @@ export function ShellBar({
   guard,
   ...asked
 }: DrawnBar) {
-  const { main, leave, screen } = asked;
+  const { main, opened, screen } = asked;
   const go = useBarNav(away ? null : screen);
   const warmPlace = useWarmPlace();
   const { screenReader } = useUi();
@@ -95,7 +94,7 @@ export function ShellBar({
   const counts: Partial<Record<TabKey, BarPlace<TabKey>["count"]>> = {
     chapter: { value: waiting, spoken: TAB_COUNT_WORDS.waiting(waiting) },
     chat: { value: forThem, spoken: TAB_COUNT_WORDS.new(forThem) },
-    notifications: { value: unread, spoken: TAB_COUNT_WORDS.unread(unread) },
+    profile: { value: unread, spoken: TAB_COUNT_WORDS.unread(unread) },
   };
 
   const tabs: BarPlace<TabKey>[] = TAB_KEYS.filter((key) => {
@@ -157,7 +156,7 @@ export function ShellBar({
       {open.map((panel) => (
         <ShellPanel
           key={panel.screen}
-          from={short || leave ? size.barRow : BAR_TALL}
+          from={short || opened ? size.barRow : BAR_TALL}
           mayAsk={mayAsk}
           main={main?.track ?? main?.label ?? null}
           typed={[typed, (words) => setLeft({ chapterId, words })]}

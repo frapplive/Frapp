@@ -84,8 +84,6 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       // Edit, opened on who it's for.
       reassign: (id) => open(taskReassignPath(id)),
       duplicate: (id) => router.push(duplicateTaskPath(id)),
-      // Its days open beside it, as its submenu.
-      due: () => undefined,
     },
     onGone,
   });
@@ -103,7 +101,7 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       submenu: [
         ...days.map((day) => ({ ...day, icon: <S.calendar /> })),
         "separator",
-        { ...pick, icon: <S.edit /> },
+        { ...pick, icon: <S.calendar /> },
       ],
     };
   };

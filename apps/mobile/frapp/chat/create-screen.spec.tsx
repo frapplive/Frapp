@@ -237,7 +237,7 @@ import {
 import { CreateScreen } from "@/frapp/chat/create-screen";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { screenText, spokenTitle } from "@/test/screen-text";
 
 describe("New poll on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -683,8 +683,7 @@ describe("the plus's Event on the phone", () => {
 
   it("opens Calendar's New event, with Cancel and Add to message on top", async () => {
     await ui.draw();
-    const text = screenText(ui.box.tree!);
-    expect(text).toContain(EVENT_FORM_LABELS.newTitle);
+    expect(spokenTitle(ui.box.tree!)).toBe(EVENT_FORM_LABELS.newTitle);
     expect(ui.button("Cancel")).toBeDefined();
     expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.nameNeeded);
   });
@@ -753,7 +752,7 @@ describe("the plus's Task on the phone", () => {
 
   it("needs a name and someone it's for, then puts one person's card in the box", async () => {
     await ui.draw();
-    expect(screenText(ui.box.tree!)).toContain(TASK_FORM_LABELS.newTitle);
+    expect(spokenTitle(ui.box.tree!)).toBe(TASK_FORM_LABELS.newTitle);
     const add = () => ui.button(COMPOSER_CARD_WORDS.addToMessage);
     expect(add().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsTitle);
     await ui.type(TASK_FORM_LABELS.name, "Book the venue");
@@ -780,9 +779,7 @@ describe("the plus's Task on the phone", () => {
     expect(keptWaitingCard("u1", "c1")).toBeDefined();
     act(() => ui.box.tree?.unmount());
     await ui.draw();
-    expect(screenText(ui.box.tree!)).toContain(
-      COMPOSER_CARD_WORDS.editTitle.task,
-    );
+    expect(spokenTitle(ui.box.tree!)).toBe(COMPOSER_CARD_WORDS.editTitle.task);
     await ui.pressRow(TASK_FORM_LABELS.people);
     await ui.press("Alex Rivera");
     // No longer one person's card: the button says what it does now.

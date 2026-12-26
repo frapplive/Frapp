@@ -1,12 +1,8 @@
 import { webLook } from "../look/web";
+import { asDrawn } from "../look/slot";
 import type { NameCardLook } from "./name-card.look";
-import {
-  asDrawn,
-  roleDot,
-  type NameCardProps,
-  type NameCardRole,
-  type NameCardStatus,
-} from "./name-card.model";
+import type { NameCardProps, NameCardStatus } from "./name-card.model";
+import { PaperChip } from "../paper-chip/paper-chip.web";
 
 const uiClass = webLook<NameCardLook>("name-card");
 /** Words beside a dot wrap inside the card. */
@@ -28,9 +24,7 @@ export function NameCard({
     <div className={uiClass("frame")}>
       <div className={uiClass("head")}>
         {face}
-        <div
-          className={uiClass("who", { beside: menu ? "menu" : "nothing" })}
-        >
+        <div className={uiClass("who", { beside: menu ? "menu" : "nothing" })}>
           <h2 className={uiClass("name", {}, "fr:max-w-full fr:break-words")}>
             {name}
           </h2>
@@ -47,13 +41,16 @@ export function NameCard({
         ? (around.roles ?? asDrawn)(
             <span className={uiClass("roles")}>
               {roles.map((role) => (
-                <Role key={role.id} role={role} />
+                <PaperChip
+                  key={role.id}
+                  size="small"
+                  word={role.name}
+                  roleColor={role.color}
+                />
               ))}
               {more
                 ? (around.more ?? asDrawn)(
-                    <span className={uiClass("role", {}, "fr:justify-center")}>
-                      <span className={uiClass("roleWord")}>{more}</span>
-                    </span>,
+                    <PaperChip size="small" word={more} />,
                   )
                 : null}
             </span>,
@@ -70,21 +67,6 @@ function Status({ status: { word, tone, mark } }: { status: NameCardStatus }) {
       <span aria-hidden="true" className={uiClass("tone", { tone })} />
       <span className={uiClass("statusWord", {}, SHRINKS_CLASS)}>{word}</span>
       {mark}
-    </span>
-  );
-}
-
-function Role({ role }: { role: NameCardRole }) {
-  return (
-    <span className={uiClass("role")}>
-      <span
-        aria-hidden="true"
-        className={uiClass("roleDot")}
-        style={roleDot(role.color)}
-      />
-      <span className={uiClass("roleWord", {}, SHRINKS_CLASS)}>
-        {role.name}
-      </span>
     </span>
   );
 }

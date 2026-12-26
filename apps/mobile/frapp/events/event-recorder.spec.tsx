@@ -238,7 +238,7 @@ function Page({ draftId }: { draftId: string | null }) {
     <>
       {recorder.status}
       {recorder.notes}
-      {recorder.bar ? <BarInPlace asks={recorder.bar} leave={null} /> : null}
+      {recorder.bar ? <BarInPlace asks={recorder.bar} /> : null}
       {recorder.sheets}
     </>
   );

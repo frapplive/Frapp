@@ -606,6 +606,8 @@ export const size = {
   icon: 20,
   iconSmall: 16,
   iconLarge: 24,
+  /** Back's chevron: it stands beside a page's name, which is heavy. */
+  iconBack: 28,
 
   /** A face (a person's or a thing's picture), from a stack to a message. */
   /** In a reply's quote, before the name (#8205): the photo or tint, no letters. */
@@ -750,6 +752,15 @@ export const size = {
   ticketTearNext: 20,
   ticketPicture: 78,
   ticketPictureNext: 98,
+  /**
+   * An opened ticket (`packages/ui/src/event-ticket`): its colored end down to
+   * the line it tears along, the thing drawn there, and what its name leaves
+   * clear for it, alone or beside a menu.
+   */
+  ticketEnd: 84,
+  ticketEndPicture: 92,
+  ticketEndPictureRoom: 112,
+  ticketEndPictureMenuRoom: 128,
   /**
    * A note (`packages/ui/src/note`): how tall a strip is at least, and one of
    * two that stand side by side.

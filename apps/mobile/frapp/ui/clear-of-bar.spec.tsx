@@ -31,6 +31,8 @@ import { Screen } from "./screen";
 const KEYBOARD_TOP = 538;
 /** The lowest a field may reach: over the bar, and a step over that. */
 const ROOM = KEYBOARD_TOP - size.barRow - space[2] * 2;
+/** Where what stands over the page's top ends. */
+const ROOF = 80;
 /** How far the page is already scrolled. */
 const SCROLLED = 120;
 
@@ -81,6 +83,7 @@ describe("a field someone is typing in, over the bar", () => {
       useRef<View>(content),
       useRef({ y: SCROLLED, viewport: 700, content: 2000 }),
       on,
+      ROOF,
     );
     return null;
   }
@@ -143,7 +146,7 @@ describe("a field someone is typing in, over the bar", () => {
     typeIn(100, 600);
     keyboardShows();
     const moved = (scrollTo.mock.calls[0]?.[0].y ?? SCROLLED) - SCROLLED;
-    expect(100 - moved).toBeGreaterThanOrEqual(0);
+    expect(100 - moved).toBe(ROOF);
   });
 
   it("goes up a line with each line typed at its foot, so the line stays put", () => {

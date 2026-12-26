@@ -18,10 +18,10 @@ import { rowStyles } from "./row-styles";
  * phone, and Pinned after it when it is. The server's other notices carry
  * no payload and stay messages from Frapp.
  *
- * It is still a message: press and hold opens its sheet, where a pinned or
+ * It is still a message: press and hold opens its menu, where a pinned or
  * flagged entry is unpinned or unflagged, and a screen reader finds the
- * same sheet as the line's "Message actions". A jump that lands on it
- * lights it, and it stays lit while its sheet is up, as any row does.
+ * same menu as the line's "Message actions". A jump that lands on it
+ * lights it, and it stays lit while its menu is open, as any row does.
  */
 export function AuditRow({
   message,
@@ -40,10 +40,11 @@ export function AuditRow({
   useLocalDay();
   const time = formatMessageTime(message.created_at);
   const pinned = !message.is_deleted && message.is_pinned;
-  const { open, hold, held } = useRowHold(message, kit);
+  const { box, open, hold } = useRowHold(message, kit);
   const line = actor ? `${actor} ${phrase}` : phrase;
   return (
     <Pressable
+      ref={box}
       testID="audit-line"
       accessible
       onPress={dismissKeyboard}
@@ -57,12 +58,7 @@ export function AuditRow({
         .filter(Boolean)
         .join(", ")}
       {...accessibilityActionProps(open ? [messageActionsAction(open)] : [])}
-      style={[
-        rowStyles.row,
-        styles.row,
-        lit && rowStyles.lit,
-        held && rowStyles.held,
-      ]}
+      style={[rowStyles.row, styles.row, lit && rowStyles.lit]}
     >
       <View style={rowStyles.lead} />
       <Text style={styles.audit}>

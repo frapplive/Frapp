@@ -495,50 +495,5 @@
   .ui-ticket-label {
     align-self: flex-start;
     margin-top: var(--fr-spacing-2);
-    padding-left: var(--fr-spacing-1_5);
-    padding-right: var(--fr-spacing-1_5);
-    border-radius: var(--fr-radius-mark);
-    background-color: var(--fr-color-paper-label-night);
-  }
-  .ui-ticket-label:where(.ui-ticket-label--ink-good-sheet) {
-    background-color: var(--fr-color-paper-label);
-  }
-  .ui-ticket-label:where(.ui-ticket-label--ink-bad-sheet) {
-    background-color: var(--fr-color-paper-label);
-  }
-  .ui-ticket-label:where(.ui-ticket-label--ink-plain-sheet) {
-    background-color: var(--fr-color-paper-label);
-  }
-  .ui-ticket-label-word {
-    position: relative;
-    margin: 0;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-ticket-label-word {
-    font-size: var(--fr-text-meta);
-    line-height: var(--fr-text-meta--line-height);
-    letter-spacing: var(--fr-text-meta--letter-spacing);
-    font-weight: var(--fr-text-meta--font-weight);
-    font-weight: var(--fr-font-weight-bold);
-    color: var(--fr-color-paper-ink-light);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-good) {
-    color: var(--fr-color-paper-ink-green-light);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-bad) {
-    color: var(--fr-color-paper-ink-rust-light);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-plain) {
-    color: var(--fr-color-paper-ink-light);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-good-sheet) {
-    color: var(--fr-color-paper-ink-green);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-bad-sheet) {
-    color: var(--fr-color-paper-ink-rust);
-  }
-  .ui-ticket-label-word:where(.ui-ticket-label-word--ink-plain-sheet) {
-    color: var(--fr-color-paper-ink-muted);
   }
 }

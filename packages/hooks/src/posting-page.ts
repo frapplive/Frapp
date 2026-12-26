@@ -32,7 +32,8 @@ import {
   type TaskWhoKeepIds,
 } from "./task-who-finder";
 import { useRoles } from "./use-roles";
-import { taskPageFacts, type TaskPageFact } from "./use-task-page";
+import type { PaperLabel } from "./paper-label";
+import { taskPageLabels } from "./use-task-page";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -48,7 +49,7 @@ import { useMyPermissions } from "./use-user";
 
 /** The page's words, on web and the phone alike. */
 export const POSTING_PAGE_WORDS = {
-  eyebrow: TASK_AUDIENCE_COPY.upForGrabs,
+  title: TASK_AUDIENCE_COPY.upForGrabs,
   back: "Calendar",
   loading: "Loading the task",
   cantLoad: "Couldn't load what's up for grabs",
@@ -72,7 +73,6 @@ export const POSTING_PAGE_WORDS = {
   /** After a hand-off: "Stock the pantry is Sam's now". */
   assigned: (title: string, name: string) => `${title} is ${name}'s now`,
   whoChanged: `${TASK_AUDIENCE_COPY.whoCanClaim} changed`,
-  steps: "Steps",
   edit: "Edit",
   editTitle: "Edit task",
   claim: TASK_AUDIENCE_COPY.claim,
@@ -113,8 +113,8 @@ export type PostingPage =
       meta: string;
       /** Who may claim it, in full, for the Who can claim row. */
       who: string;
-      /** Proof needed and points, as a task's head draws them. */
-      facts: TaskPageFact[];
+      /** Proof needed and points, as a task's note prints them. */
+      labels: PaperLabel[];
       /** Hands it over, changes who, edits and takes it down. */
       canManage: boolean;
       canClaim: boolean;
@@ -164,7 +164,7 @@ export function postingPageOf(
       .filter(Boolean)
       .join(" · "),
     who,
-    facts: taskPageFacts(
+    labels: taskPageLabels(
       {
         series: null,
         due: posting.due_date,

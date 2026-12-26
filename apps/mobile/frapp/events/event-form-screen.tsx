@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import {
   localDateTimeToIso,
@@ -34,7 +34,13 @@ import {
   type EventFormField,
   type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
-import { useEventTypes, useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  useEventTypes,
+  useMyPermissions,
+  useViewerUserId,
+  type EventType,
+} from "@repo/hooks";
+import { eventTicketEnd } from "@repo/hooks/event-ticket";
 import {
   useEventEditTarget,
   type EditableEvent,
@@ -65,9 +71,10 @@ import {
   type EventEditTarget,
   type RepeatEditSeries,
 } from "@repo/validation";
+import { EventTicket } from "@repo/ui/phone/event-ticket";
+import { PaperChip } from "@repo/ui/phone/paper-chip";
 import {
   ChoiceRow,
-  FormTitle,
   PickRow,
   ProblemLine,
   SwitchRow,
@@ -82,24 +89,19 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
 import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { FindTimeScreen } from "../chat/find-time-form";
-import {
-  color,
-  eventTypeColor,
-  radius,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
-import { Chip, EventDot } from "../ui/chip";
 import { Checkbox } from "../ui/checkbox";
 import { useFailureToast, type ActionFailure } from "../ui/failure-toast";
 import { Group, Row } from "../ui/row";
-import { Header } from "../ui/header";
+import { SpokenTitle } from "../ui/header";
+import { PaperField } from "../ui/paper-field";
+import { pressTag } from "../ui/press-name";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { touchReach } from "../ui/touch";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
 import { formProblemText } from "@repo/chat-core/points-input";
@@ -137,8 +139,8 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
  * New event on the phone (R15Calendar, "New event on the phone: the same
  * fields in the same order, as rows"; cutover 3A9, #7008), web's
  * `NewEventPane` (`apps/web/frapp/events/event-form.tsx`) as a pushed
- * screen: Cancel, the title and Create on top, the name first and large,
- * the type chips, then the rows, each opening its own picker or sheet.
+ * screen: the event's own ticket to fill in, its name and its type, then the
+ * rows, each opening its own picker, with Cancel and Create in the bar.
  * Create stays grey until there is a name and a time; everything else wrong
  * is said under its group when it is pressed. Both apps hold
  * `@repo/chat-core/event-form`'s draft and ask it everything.
@@ -280,7 +282,7 @@ export function EditEventScreen({
     return (
       <Screen
         bar={{ onCancel: onClose }}
-        header={<Header title={EVENT_FORM_LABELS.editTitle} />}
+        header={<SpokenTitle title={EVENT_FORM_LABELS.editTitle} />}
       >
         <View style={styles.form}>
           {edit.failed ? (
@@ -436,7 +438,7 @@ function EventFormFrame({
       ? formProblemText(problem, words)
       : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);
-  const colour = eventTypeColorKeyOrNull(pickedType?.color_key);
+  const end = eventTicketEnd(draft.name, pickedType);
   const startIso = localDateTimeToIso(draft.date, draft.startTime || "00:00");
   const start = startIso ? new Date(startIso) : new Date();
   const listed = eventFormWho(draft.attendance);
@@ -471,57 +473,40 @@ function EventFormFrame({
           onPress: onAction,
         },
       }}
-      header={<Header title={heading} />}
+      header={<SpokenTitle title={heading} />}
     >
       <View style={styles.form}>
         <View style={styles.inset}>
           {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
-          <FormTitle
-            display
-            // The cursor starts in the name only while there is none.
-            autoFocus={!draft.name.trim()}
-            value={draft.name}
-            onChange={(name) => update({ ...draft, name })}
-            label={EVENT_FORM_LABELS.name}
-            maxLength={EVENT_NAME_MAX_LENGTH}
-          />
-          {/* The type's colour under the name: the colour follows the type.
-              With none its room is held and nothing is drawn, so the name
-              never reads as a field with a line under it. */}
-          <View
-            style={[
-              styles.rule,
-              colour ? { backgroundColor: eventTypeColor[colour] } : null,
-            ]}
-          />
-          {problemOf("name") ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {problemOf("name")}
-            </Text>
-          ) : null}
-          {types.length > 0 ? (
-            <View
-              accessibilityLabel={EVENT_FORM_LABELS.types}
-              style={styles.chips}
-            >
-              {types.map((type) => {
-                const dot = eventTypeColorKeyOrNull(type.color_key);
-                return (
-                  <Chip
-                    key={type.id}
-                    label={type.name}
-                    pressed={draft.eventTypeId === type.id}
-                    lead={dot ? <EventDot type={dot} /> : undefined}
-                    onPress={() =>
-                      update(
-                        withEventFormType(draft, type, grants.setsRequirements),
-                      )
-                    }
-                  />
-                );
-              })}
-            </View>
-          ) : null}
+          <EventTicket
+            writing
+            color={end.color}
+            picture={pickedType ? end.picture : null}
+            name={(at) => (
+              <PaperField
+                at={at}
+                role="displaySmall"
+                // The cursor starts in the name only while there is none.
+                autoFocus={!draft.name.trim()}
+                value={draft.name}
+                onChange={(name) => update({ ...draft, name })}
+                label={EVENT_FORM_LABELS.name}
+                maxLength={EVENT_NAME_MAX_LENGTH}
+              />
+            )}
+          >
+            {types.length > 0 ? (
+              <TypeChips
+                types={types}
+                picked={draft.eventTypeId}
+                onPick={(type) =>
+                  update(
+                    withEventFormType(draft, type, grants.setsRequirements),
+                  )
+                }
+              />
+            ) : null}
+          </EventTicket>
           {onFindTime ? (
             <View style={styles.findTime}>
               <LinkButton
@@ -531,6 +516,7 @@ function EventFormFrame({
             </View>
           ) : null}
         </View>
+        <ProblemLine problem={problemOf("name")} />
         <Group>
           <WhenRow
             title={EVENT_FORM_LABELS.starts}
@@ -736,6 +722,40 @@ function EventFormFrame({
   );
 }
 
+/** The event's type, picked from the chapter's own on the ticket itself. */
+function TypeChips({
+  types,
+  picked,
+  onPick,
+}: {
+  types: readonly EventType[];
+  picked: string | null;
+  onPick: (type: EventType) => void;
+}) {
+  return (
+    <View accessibilityLabel={EVENT_FORM_LABELS.types} style={styles.chips}>
+      {types.map((type) => (
+        <Pressable
+          key={type.id}
+          {...pressTag("event-form-screen: type")}
+          accessibilityRole="button"
+          accessibilityLabel={type.name}
+          accessibilityState={{ selected: picked === type.id }}
+          hitSlop={CHIP_REACH}
+          onPress={() => onPick(type)}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <PaperChip
+            word={type.name}
+            color={eventTypeColorKeyOrNull(type.color_key) ?? "plain"}
+            picked={picked === type.id}
+          />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** When's three shapes (#7897), web's `TIMING_OPTIONS`. */
 const TIMING_OPTIONS: readonly { value: EventTiming; label: string }[] = [
   { value: "timed", label: EVENT_FORM_LABELS.timed },
@@ -866,16 +886,14 @@ function CheckInRows({
   );
 }
 
+const CHIP_REACH = touchReach(size.controlSmall);
+
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2], paddingBottom: space[8] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
   findTime: { alignSelf: "flex-start" },
-  rule: {
-    height: space[0.5],
-    borderRadius: radius.bar,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  failure: { ...text("meta"), color: color.bad },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  pressed: { opacity: opacity.pressed },
   more: { alignSelf: "flex-start", paddingHorizontal: size.screenInset },
   fixed: { ...text("label"), color: color.textMuted },
   choose: { gap: space[1], padding: space[1.5] },

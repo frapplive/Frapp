@@ -1,5 +1,5 @@
 import { Text } from "react-native";
-import type { BarLeave } from "./bar";
+import { CONTROL_WORDS } from "@repo/validation";
 import type { BarAsks } from "./bar-asks";
 import { Button, IconButton } from "./button";
 import { SearchField } from "./field";
@@ -9,20 +9,18 @@ import { SearchField } from "./field";
  * bar over it, as a spec draws. A member never sees it.
  */
 export function BarInPlace({
-  asks: { main, search, fact, options = [], holds },
-  leave,
+  asks: { main, search, fact, options = [], holds, onCancel },
 }: {
   asks: BarAsks;
-  leave: BarLeave | null;
 }) {
   return (
     <>
-      {leave ? (
+      {onCancel ? (
         <IconButton
-          symbol={leave.kind === "back" ? "back" : "close"}
-          label={leave.label}
-          track={leave.track}
-          onPress={leave.onPress}
+          symbol="close"
+          label={CONTROL_WORDS.cancel}
+          track="Cancel"
+          onPress={onCancel}
         />
       ) : null}
       {holds}

@@ -105,8 +105,9 @@
   --color-paper-yellow-picked: #d3b562;
   --color-paper-label: rgba(28, 27, 33, 0.08);
   --color-paper-label-night: rgba(0, 0, 0, 0.28);
+  --color-paper-rule: rgba(28, 27, 33, 0.16);
   --color-paper-ink: #1c140c;
-  --color-paper-ink-muted: #4a4853;
+  --color-paper-ink-muted: #454350;
   --color-paper-ink-light: #fff5e2;
   --color-paper-ink-rust: #8f2f1a;
   --color-paper-ink-green: #1f5f38;
@@ -274,6 +275,7 @@
   --spacing-icon: 20px;
   --spacing-icon-small: 16px;
   --spacing-icon-large: 24px;
+  --spacing-icon-back: 28px;
   --spacing-face-tiny: 16px;
   --spacing-face-small: 1.5rem;
   --spacing-face: 1.75rem;
@@ -331,6 +333,10 @@
   --spacing-ticket-tear-next: 20px;
   --spacing-ticket-picture: 78px;
   --spacing-ticket-picture-next: 98px;
+  --spacing-ticket-end: 84px;
+  --spacing-ticket-end-picture: 92px;
+  --spacing-ticket-end-picture-room: 112px;
+  --spacing-ticket-end-picture-menu-room: 128px;
   --spacing-note: 68px;
   --spacing-note-square: 142px;
   --spacing-status-choice: 92px;

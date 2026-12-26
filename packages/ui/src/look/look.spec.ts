@@ -41,6 +41,7 @@ const KEYS: {
   gap: [2, "gap: var(--fr-spacing-2)", space[2]],
   marginTop: [1.5, "margin-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingVertical: [3, "padding-block: var(--fr-spacing-3)", space[3]],
+  paddingTop: [1.5, "padding-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingBottom: [2, "padding-bottom: var(--fr-spacing-2)", space[2]],
   paddingLeft: [6, "padding-left: var(--fr-spacing-6)", space[6]],
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
@@ -59,6 +60,7 @@ const KEYS: {
     color.lineStrong,
   ],
   borderWidth: ["hair", "border-width: 1px", StyleSheet.hairlineWidth],
+  borderTopWidth: ["hair", "border-top-width: 1px", StyleSheet.hairlineWidth],
   borderLeftWidth: ["hair", "border-left-width: 1px", StyleSheet.hairlineWidth],
   borderRightWidth: [
     "hair",

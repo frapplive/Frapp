@@ -75,6 +75,9 @@ vi.mock("@/frapp/settings/own-settings", () => ({
   OwnSettings: () => null,
   ProfileFoot: () => null,
 }));
+vi.mock("@/frapp/shell/own-notifications", () => ({
+  OwnNotifications: "OwnNotifications",
+}));
 vi.mock("@/lib/more/profile-photo", () => ({
   pickAndSetProfilePhoto: vi.fn(),
 }));

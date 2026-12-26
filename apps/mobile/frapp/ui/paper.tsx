@@ -9,7 +9,7 @@ import {
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { color, opacity, radius, size, space } from "@repo/theme/phone";
 import { type MenuEntry, useThingMenu } from "./menu";
-import { pressTag } from "./press-name";
+import { pressState, pressTag } from "./press-name";
 
 /** A row of a paper's menu, told the paper: what it opens is beside it. */
 export type PaperAction = Omit<Exclude<MenuEntry, "separator">, "onSelect"> & {
@@ -85,22 +85,26 @@ export function PressedPaper({
   );
 }
 
-/** The press over a box drawn on paper: its corner, or all down its side. */
+/**
+ * The press over a box drawn on paper: its corner, all down its side, or the
+ * whole of its row.
+ */
 export function BoxPress({
   box,
-  corner = false,
+  over = "side",
 }: {
   box: PaperBox;
-  corner?: boolean;
+  over?: "corner" | "side" | "row";
 }) {
   return (
     <Pressable
-      {...pressTag(box.track)}
+      {...pressTag(box.track, pressState(!!box.held, false))}
       accessibilityRole="checkbox"
       accessibilityLabel={box.label}
-      accessibilityState={{ checked: box.done }}
+      accessibilityState={{ checked: box.done, disabled: box.held }}
+      disabled={box.held}
       onPress={box.onPress}
-      style={[styles.box, corner ? styles.boxCorner : styles.boxSide]}
+      style={[styles.box, REACH[over]]}
     />
   );
 }
@@ -146,10 +150,17 @@ const styles = StyleSheet.create({
     outlineColor: color.text,
   },
   pressed: { opacity: opacity.pressed },
-  box: { position: "absolute", top: 0, left: 0, width: BOX_REACH },
-  boxCorner: { height: BOX_REACH },
-  boxSide: { bottom: 0 },
+  box: { position: "absolute", top: 0, left: 0 },
+  boxCorner: { width: BOX_REACH, height: BOX_REACH },
+  boxSide: { width: BOX_REACH, bottom: 0 },
+  boxRow: { right: 0, bottom: 0 },
   grid: { gap: space[4], paddingHorizontal: size.screenInset },
   pair: { flexDirection: "row", alignItems: "stretch", gap: space[3.5] },
   one: { flex: 1 },
 });
+
+const REACH = {
+  corner: styles.boxCorner,
+  side: styles.boxSide,
+  row: styles.boxRow,
+} as const;

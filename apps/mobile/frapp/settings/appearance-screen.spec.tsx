@@ -114,10 +114,12 @@ describe("the phone's Appearance screen", () => {
 
   it("is named Appearance once, with a way back to Profile (3F10)", async () => {
     await draw();
+    // Its small top, once it has scrolled away, is only for the eye.
     const titles = tree!.root
       .findAllByType(Text)
+      .filter((node) => node.props.accessibilityRole === "header")
       .map((node) => [node.props.children].flat().join(""));
-    expect(titles.filter((words) => words === "Appearance")).toHaveLength(1);
+    expect(titles).toEqual(["Appearance"]);
     await press(
       tree!.root.find(
         (node) =>

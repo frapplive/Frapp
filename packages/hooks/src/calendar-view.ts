@@ -605,9 +605,17 @@ const A_DAY_MS = 24 * 60 * 60_000;
 
 /**
  * Until when: an hour, or the day once that hour comes round before it,
- * counted from now while it is on and from its own start otherwise.
+ * counted from now while it is on and from its own start otherwise. A dated
+ * event has none: it says its days.
  */
-function eventUntil(event: CalendarEvent, on: boolean, now: Date) {
+export function eventUntil(
+  event: Parameters<typeof eventIsDated>[0] & {
+    start_time?: unknown;
+    end_time?: unknown;
+  },
+  on: boolean,
+  now: Date,
+) {
   const start = parseInstant(event.start_time);
   const end = parseInstant(event.end_time);
   if (!start || !end || eventIsDated(event)) return undefined;

@@ -4,6 +4,7 @@ import type { DrawnAuthor } from "@repo/hooks/chat-checks";
 import type { ReplyQuotes } from "@repo/hooks/reply-quotes";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
+import type { Box } from "../ui/beside";
 import type { Flair } from "./flair";
 
 /** What every row of one conversation shares, made once by the screen. */
@@ -83,14 +84,16 @@ export type RowKit = {
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
   /**
-   * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
+   * Opens the menu of a message held down (`MessageMenu`, #6978), on a
    * row that offers one (`canOpenMessageActions`). Left out where the screen
-   * hosts no sheet. `fileId` is the file it was held on, for Copy Image
+   * hosts none. `fileId` is the file it was held on, for Copy Image
    * (#8634).
    */
   openActions?: (message: ChatMessage, fileId?: string) => void;
-  /** The message whose sheet is open: it stays lit above the sheet. */
+  /** The message whose menu is open: it stays lit. */
   heldId?: string | null;
+  /** Where that message's row is in the window, which its menu waits for. */
+  placeHeld?: (box: Box) => void;
   /**
    * A person's name by id: the faces on a thread's summary and a card's,
    * and whom a task is for now.

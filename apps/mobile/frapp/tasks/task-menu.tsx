@@ -1,12 +1,8 @@
 import { useRouter } from "expo-router";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { failureLine } from "@repo/hooks/error-copy";
 import type { TaskRowModel } from "@repo/hooks/task-page";
-import {
-  menuWithLines,
-  TASK_MENU_WORDS,
-  type TaskActionKey,
-} from "@repo/hooks/task-row-menu";
+import { menuWithLines, type TaskActionKey } from "@repo/hooks/task-row-menu";
 import {
   useTaskMenuRows,
   type TaskMenuRowOwn,
@@ -19,7 +15,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SendInChatPicker } from "../chat/send-in-chat-picker";
 import { duplicateTaskPath, taskEditPath, taskPath } from "../shell/places";
 import { copyText } from "../ui/copy";
-import { MenuSheet, type MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { errorToast, tellNoticeAs, toast } from "../ui/toast";
 import { AskMoreTimeSheet, ConfirmStep } from "./task-sheets";
@@ -50,8 +46,7 @@ const SYMBOLS: Record<TaskActionKey, SymbolName> = {
 
 /**
  * Reassign is Edit on the phone, where Edit's who row is a tap away (#8003);
- * web opens Edit on its who list. Due date opens its own short sheet of
- * days, web's submenu.
+ * web opens Edit on its who list.
  */
 function phoneTaskMenuGroups(
   groups: readonly (readonly TaskActionKey[])[],
@@ -76,7 +71,6 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
   sheets: ReactNode;
 } {
   const router = useRouter();
-  const [due, setDue] = useState<TaskRowModel | null>(null);
   const edit = (id: string) => router.push(asRoute(taskEditPath(id)));
   const menu = useTaskMenuRows({
     hold: usePaidWriteHold().hold,
@@ -91,35 +85,15 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
       edit,
       reassign: edit,
       duplicate: (id) => router.push(asRoute(duplicateTaskPath(id))),
-      due: setDue,
     },
     onGone,
   });
-  const dueRows = due ? menu.dueRows(due) : null;
 
   const sheets = (
     <>
       {menu.sendCard ? (
         <SendInChatPicker card={menu.sendCard} onClose={menu.close} />
       ) : null}
-      <MenuSheet
-        open={dueRows !== null}
-        onClose={() => setDue(null)}
-        title={TASK_MENU_WORDS.dueDate}
-        label={TASK_MENU_WORDS.dueDate}
-        entries={
-          dueRows
-            ? [
-                ...dueRows.days.map((day): MenuEntry => ({
-                  ...day,
-                  icon: "calendar",
-                })),
-                "separator",
-                { ...dueRows.pick, icon: "edit" },
-              ]
-            : []
-        }
-      />
       {menu.askMore ? (
         <AskMoreTimeSheet {...menu.askMore} open onClose={menu.close} />
       ) : null}
@@ -127,10 +101,19 @@ export function useTaskMenu({ onGone }: { onGone?: () => void } = {}): {
     </>
   );
   return {
-    entryFor: (key, task, own) => ({
-      ...menu.rowFor(key, task, own),
-      icon: SYMBOLS[key],
-    }),
+    entryFor: (key, task, own) => {
+      const entry = { ...menu.rowFor(key, task, own), icon: SYMBOLS[key] };
+      if (key !== "dueDate") return entry;
+      const { days, pick } = menu.dueRows(task);
+      return {
+        ...entry,
+        submenu: [
+          ...days.map((day): MenuEntry => ({ ...day, icon: "calendar" })),
+          "separator",
+          { ...pick, icon: "calendar" },
+        ],
+      };
+    },
     sheets,
   };
 }

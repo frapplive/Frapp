@@ -14,10 +14,10 @@ import {
   eventIsDated,
   eventOnAt,
   eventTimingFieldsOf,
-  eventTypeColorKeyOrNull,
   type EventTypeColorKey,
 } from "@repo/validation";
 import { eventPicture } from "./event-picture";
+import { eventTicketEnd } from "./event-ticket";
 import { readsState, type ReadsState } from "./first-try";
 import {
   nextVisit,
@@ -86,11 +86,10 @@ function drawnAs(
   event: { name: string; event_type_id: string | null },
   types: Types,
 ) {
-  const type = types?.find(({ id }) => id === event.event_type_id);
-  return {
-    picture: eventPicture({ name: event.name, typeName: type?.name }),
-    color: eventTypeColorKeyOrNull(type?.color_key) ?? ("plain" as const),
-  };
+  return eventTicketEnd(
+    event.name,
+    types?.find(({ id }) => id === event.event_type_id),
+  );
 }
 
 /** One event under way. */

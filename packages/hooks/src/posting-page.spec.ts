@@ -92,7 +92,10 @@ describe("postingPageOf", () => {
       dueUrgent: false,
     });
     if (page.status !== "ready") return;
-    expect(page.facts.map((fact) => fact.kind)).toEqual(["photo", "points"]);
+    expect(page.labels.map(({ word }) => word)).toEqual([
+      "Photo needed",
+      "5 points",
+    ]);
   });
 
   it("names whom the posting adds to the chapter (#8816)", () => {

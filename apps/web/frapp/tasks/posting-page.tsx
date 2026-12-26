@@ -12,6 +12,7 @@ import {
   usePostingWhoDraft,
   type PostingPage as PostingPageData,
 } from "@repo/hooks/posting-page";
+import { NoteStep, TaskNote } from "@repo/ui/web/task-note";
 import type { TaskWho } from "@repo/validation";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -33,15 +34,13 @@ import {
   postingPanelAddress,
   usePanelBack,
 } from "../calendar/calendar-panel";
-import { TaskHeadView } from "./task-page";
 
 type Ready = Extract<PostingPageData, { status: "ready" }>;
 
 /**
  * A task up for grabs opened from Calendar's Tasks (#7840), beside the list
  * (`/events?view=tasks&posting=<id>`) as a task opens there (#8003); in a
- * narrow window it takes the list's place. Its head is a task's head (the
- * eyebrow says Up for grabs). Whoever may claim it gets Claim; a manager
+ * narrow window it takes the list's place. It is a task's note. Whoever may claim it gets Claim; a manager
  * (`tasks:manage`) also gets today's panel's jobs: Who can claim, Assign
  * beside it, Edit (the one task form, `posting` mode), and Take it down
  * under the ⋯, asked first. What it says is `usePostingPage` and what it
@@ -90,42 +89,28 @@ export function PostingPage({
   return (
     <Pane
       width={docked ? "side" : "fill"}
-      aria-label={ready?.posting.title ?? POSTING_PAGE_WORDS.eyebrow}
+      aria-label={ready?.posting.title ?? POSTING_PAGE_WORDS.title}
       {...{ [PANEL_MARK]: "" }}
     >
       <PaneHeader
         compact={docked}
         titleHidden={docked}
-        title={ready ? ready.posting.title : POSTING_PAGE_WORDS.eyebrow}
+        title={ready ? ready.posting.title : POSTING_PAGE_WORDS.title}
         back={docked ? undefined : panelBack}
         action={
-          ready && (ready.canClaim || ready.canManage) ? (
-            <>
-              {ready.canClaim ? (
-                <Button
-                  variant={ready.canManage ? undefined : "main"}
-                  unmet={hold.hold}
-                  pending={moves.claiming}
-                  onClick={() => moves.claim(ready.posting)}
-                >
-                  {POSTING_PAGE_WORDS.claim}
-                </Button>
-              ) : null}
-              {ready.canManage ? (
-                <Button
-                  unmet={hold.hold}
-                  onClick={() =>
-                    go.open(
-                      postingPanelAddress(params, ready.posting.id, {
-                        edit: true,
-                      }),
-                    )
-                  }
-                >
-                  {POSTING_PAGE_WORDS.edit}
-                </Button>
-              ) : null}
-            </>
+          ready?.canManage ? (
+            <Button
+              unmet={hold.hold}
+              onClick={() =>
+                go.open(
+                  postingPanelAddress(params, ready.posting.id, {
+                    edit: true,
+                  }),
+                )
+              }
+            >
+              {POSTING_PAGE_WORDS.edit}
+            </Button>
           ) : undefined
         }
         more={more}
@@ -137,6 +122,8 @@ export function PostingPage({
           onBack={() => go.close(panelAddress(params, null))}
           busy={moves.busy}
           hold={hold.hold}
+          claiming={moves.claiming}
+          onClaim={moves.claim}
           onWho={moves.changeWho}
           onAssign={moves.assign}
         />
@@ -161,6 +148,8 @@ function PostingPageBody({
   onBack,
   busy,
   hold,
+  claiming,
+  onClaim,
   onWho,
   onAssign,
 }: {
@@ -168,6 +157,8 @@ function PostingPageBody({
   onBack: () => void;
   busy: boolean;
   hold: string | null;
+  claiming: boolean;
+  onClaim: (posting: Ready["posting"]) => void;
   onWho: (posting: Ready["posting"], who: TaskWho | null) => void;
   onAssign: (posting: Ready["posting"], userId: string) => void;
 }) {
@@ -195,7 +186,18 @@ function PostingPageBody({
     default:
       return (
         <>
-          <PostingHead page={page} />
+          <OpenedPosting page={page} />
+          {page.canClaim ? (
+            <Button
+              variant="main"
+              unmet={hold}
+              pending={claiming}
+              onClick={() => onClaim(page.posting)}
+              className="fr:self-start"
+            >
+              {POSTING_PAGE_WORDS.claim}
+            </Button>
+          ) : null}
           {page.canManage ? (
             <WhoCanClaim
               page={page}
@@ -204,36 +206,39 @@ function PostingPageBody({
               onAssign={(userId) => onAssign(page.posting, userId)}
             />
           ) : null}
-          {page.posting.subtask_titles.length > 0 ? (
-            <section className="fr:flex fr:flex-col fr:gap-2">
-              <SectionHeader
-                title={POSTING_PAGE_WORDS.steps}
-                count={page.posting.subtask_titles.length}
-              />
-              <Group>
-                {page.posting.subtask_titles.map((step, index) => (
-                  <Row key={`${index}-${step}`} title={step} />
-                ))}
-              </Group>
-            </section>
-          ) : null}
         </>
       );
   }
 }
 
-/** The head, as a task's page draws it, with Up for grabs for its eyebrow. */
-function PostingHead({ page }: { page: Ready }) {
+/**
+ * The posting as a task's note with no box yet, its steps a list to read. The
+ * name is the header's `h1` too, read aloud there, so here it is drawn only.
+ */
+function OpenedPosting({
+  page: { posting, labels, due, dueUrgent, meta },
+}: {
+  page: Ready;
+}) {
   return (
-    <TaskHeadView
-      eyebrow={POSTING_PAGE_WORDS.eyebrow}
-      facts={page.facts}
-      title={page.posting.title}
-      due={page.due}
-      dueUrgent={page.dueUrgent}
-      meta={page.meta}
-      description={page.posting.description}
-    />
+    <TaskNote
+      name={(atClass) => (
+        <p aria-hidden="true" className={atClass}>
+          {posting.title}
+        </p>
+      )}
+      due={due}
+      urgent={dueUrgent}
+      by={meta}
+      about={posting.description}
+      labels={labels}
+    >
+      {posting.subtask_titles.length > 0
+        ? posting.subtask_titles.map((step, index) => (
+            <NoteStep key={`${index}-${step}`} step="bullet" words={step} />
+          ))
+        : null}
+    </TaskNote>
   );
 }
 

@@ -36,11 +36,11 @@ export function attendancePersonFixture(
  * A ready, numbered page for "Chapter" holding these people in this order,
  * under Everyone: Mark all N here offers everyone not marked, and the tally
  * reads one here, one late and five not marked. `rest` holds the spec's own
- * title, when, taps and overrides.
+ * title, taps and overrides.
  */
 export function takeAttendanceReadyFixture(
   people: Person[],
-  rest: Pick<Ready, "title" | "when" | "tap" | "markAllHere" | "setFilter"> &
+  rest: Pick<Ready, "title" | "tap" | "markAllHere" | "setFilter"> &
     Partial<Ready>,
 ): Ready {
   const unmarked = people.filter((entry) => entry.mark === null);
