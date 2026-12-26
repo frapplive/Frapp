@@ -820,7 +820,6 @@ export const ASK_COPY = {
   placeholder: "What do you need?",
   /** The muted line under the field (#7739), as ChatGPT, Claude and Gemini each put under theirs. */
   disclaimer: "Frapp Intelligence is AI and can make mistakes.",
-  /** A kind whose every read failed (`askReadRows`). Says no more: why is the server's to log. */
   /** The line above a working answer, before its first read (`askThinkingLine`). */
   thinking: "Thinking",
   /** The thinking line's caret, spoken, open and closed (`askReadRows`). */

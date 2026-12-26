@@ -306,7 +306,7 @@ describe("the event card", () => {
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
     expect(ticket()).toMatchObject({
       title: "Power Point Night",
-      place: "Chapter house · 5 points",
+      place: expect.stringMatching(/^Until .+ · Chapter house · 5 points$/),
       color: "coral",
     });
     expect(text()).not.toContain("the card's line");

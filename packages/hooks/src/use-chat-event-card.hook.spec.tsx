@@ -95,7 +95,7 @@ describe("the event as it is now", () => {
     expect(card().ticket).toMatchObject({
       title: "5K setup crew",
       day: expect.stringMatching(/^Saturday, January 9/),
-      place: "The green · 5 points",
+      place: expect.stringMatching(/^Until .+ · The green · 5 points$/),
       color: "teal",
       label: undefined,
     });
@@ -105,7 +105,7 @@ describe("the event as it is now", () => {
     api.event = { data: undefined, error: null };
     expect(card().ticket).toMatchObject({
       title: "5K setup",
-      place: "Old hall",
+      place: expect.stringMatching(/^Until .+ · Old hall$/),
       color: "plain",
     });
     expect(new Set(api.typesAsked)).toEqual(new Set([false]));
@@ -117,7 +117,13 @@ describe("an event that can't be read", () => {
     api.event = { data: undefined, error: refused(500) };
     expect(card().gone).toBe(false);
     api.event = { data: undefined, error: refused(404) };
-    expect(card().gone).toBe(true);
+    expect(card()).toMatchObject({
+      gone: true,
+      details: [
+        { symbol: "unavailable", words: CHAT_CARD_WORDS.eventUnavailable },
+      ],
+    });
+    expect(card().label).toContain(CHAT_CARD_WORDS.eventUnavailable);
   });
 
   it("goes back to the posted card and reads no roster", () => {
@@ -125,19 +131,21 @@ describe("an event that can't be read", () => {
     const shown = card();
     expect(shown.ticket.title).toBe("5K setup");
     expect(new Set(api.rosterAsked)).toEqual(new Set([""]));
-    expect(shown.checkedIn).toBeNull();
+    expect(shown.details).toHaveLength(1);
   });
 });
 
 describe("who checked in", () => {
   it("is a count, for whoever may read the roster", () => {
-    expect(card().checkedIn).toBe(CHAT_CARD_WORDS.checkedIn(4));
+    const words = CHAT_CARD_WORDS.checkedIn(4);
+    expect(card().details).toEqual([{ symbol: "attendance", words }]);
+    expect(card().label).toMatch(new RegExp(`^5K setup crew, .+, ${words}$`));
   });
 
   it("is never asked for, or counted, for a member", () => {
     api.permissions = [];
     const shown = card();
     expect(new Set(api.rosterAsked)).toEqual(new Set([""]));
-    expect(shown.checkedIn).toBeNull();
+    expect(shown.details).toEqual([]);
   });
 });

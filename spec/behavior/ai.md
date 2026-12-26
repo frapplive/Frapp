@@ -117,7 +117,7 @@ A No isn't a promise that nothing about the member reaches a model, and the priv
 - A thread started from Search asks across the chapter, because the search did. The record open beside it isn't attached.
 - A new thread with words not sent yet is kept, and starting one gives it back, the newest first, so nothing typed is lost.
 - Starting or opening a thread never stops a question still being answered in another, so two can be answered at once. Only Stop in its own thread, deleting the thread, closing the app, or changing chapter or account stops one.
-- A stopped question stays in its thread with no answer, and can be asked again.
+- A stopped question stays in its thread with the words written so far, unchecked, and can be asked again. Stopping Think harder puts back the answer it was asked of.
 - Threads are in the order they were last asked in. Opening or renaming one doesn't move it, though opening it restarts its 90 days.
 - A thread is named by its member's own question, so the name never goes to analytics, an address or a toast.
 - Earlier turns are context, never a source.

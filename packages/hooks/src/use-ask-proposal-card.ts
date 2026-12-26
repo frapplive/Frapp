@@ -16,10 +16,8 @@ import {
   chapterBaseRoleIds,
   DEFAULT_POINT_WORDS,
   eventInvitees,
-  meetingDueLabel,
   peopleCountLabel,
   TASK_AUDIENCE_SOMEONE,
-  TASK_NO_DUE_DATE_LABEL,
   withAttendanceOff,
   type EventInviteCandidate,
   type PointWords,
@@ -625,22 +623,6 @@ export function askEventInvitedLine(
     return must ? ACT_COPY.everyone_required : ACT_COPY.everyone_optional;
   }
   return cardFacts(line, !!people?.length && peopleCountLabel(people.length));
-}
-
-/** When a task card's task is due: "Due Tuesday, December 29 at 5:00 PM". */
-export function askTaskDueLine(task: {
-  due_date?: string | null;
-  due_at?: string | null;
-}): string {
-  const day = meetingDueLabel(task.due_date ?? null);
-  if (!day) return TASK_NO_DUE_DATE_LABEL;
-  const at = task.due_at ? new Date(task.due_at) : null;
-  if (!at || Number.isNaN(at.getTime())) return `Due ${day}`;
-  const time = at.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  return `Due ${day} at ${time}`;
 }
 
 /**

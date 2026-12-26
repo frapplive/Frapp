@@ -247,13 +247,17 @@ describe("a thread asked in", () => {
     const key = store.start();
     const first = asking(store, key, "What is quorum?");
     first.stream("Quorum is");
+    // A second press on Send lands on Stop, which stands in its place.
+    store.stop(key);
+    expect(first.abort.signal.aborted).toBe(false);
+    vi.setSystemTime(Date.now() + 1000);
     store.stop(key);
     expect(first.abort.signal.aborted).toBe(true);
     expect(store.get(key).exchanges).toEqual([
       expect.objectContaining({
         question: "What is quorum?",
         phase: "failed",
-        preview: "",
+        preview: "Quorum is",
         failure: { message: ASK_COPY.stopped, retryable: true },
       }),
     ]);

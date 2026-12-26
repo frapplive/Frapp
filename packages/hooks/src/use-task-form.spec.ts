@@ -227,6 +227,63 @@ describe("a suggestion's form", () => {
     expect(onCreated).toHaveBeenCalledOnce();
   });
 
+  it("keeps what was typed where the seed says so, until it is made or discarded", async () => {
+    const accept = vi.fn().mockResolvedValue({});
+    const open = (keptAs?: string) =>
+      renderHook(() =>
+        useSuggestionTaskForm(kit(), {
+          seed: {
+            title: "Wash the rags",
+            description: null,
+            assigneeIds: ["sam"],
+            due: "2099-12-06",
+            keptAs,
+          },
+          mode: "ask",
+          accept,
+          onClose: vi.fn(),
+          onCreated: vi.fn(),
+        }),
+      );
+    const type = (hook: ReturnType<typeof open>, title: string) =>
+      act(() =>
+        hook.result.current.update({ ...hook.result.current.draft, title }),
+      );
+    const first = open("ask:s-1");
+    type(first, "Wash the van");
+    // Left with nothing to ask about: it is there on the way back.
+    expect(first.result.current).toMatchObject({
+      changed: false,
+      restored: false,
+    });
+    first.unmount();
+    const again = open("ask:s-1");
+    expect(again.result.current).toMatchObject({
+      restored: true,
+      draft: { title: "Wash the van" },
+    });
+    act(() => again.result.current.onDiscard());
+    expect(again.result.current).toMatchObject({
+      restored: false,
+      draft: { title: "Wash the rags" },
+    });
+    again.unmount();
+
+    const made = open("ask:s-1");
+    expect(made.result.current.restored).toBe(false);
+    type(made, "Wash the van");
+    await act(async () => made.result.current.onAction());
+    made.unmount();
+    expect(open("ask:s-1").result.current.restored).toBe(false);
+
+    // A meeting's form keeps nothing, so leaving it asks first.
+    const meeting = open();
+    type(meeting, "Wash the van");
+    expect(meeting.result.current.changed).toBe(true);
+    meeting.unmount();
+    expect(open().result.current.draft.title).toBe("Wash the rags");
+  });
+
   it("keeps Ask's task up for grabs in its role, or from its group", async () => {
     const accept = vi.fn().mockResolvedValue({});
     const send = async (seed: object) => {

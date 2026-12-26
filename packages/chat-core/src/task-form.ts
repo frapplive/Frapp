@@ -263,6 +263,8 @@ export interface TaskFormSeed {
   steps?: readonly string[];
   followedBy?: string | null;
   fixedDeadline?: boolean;
+  /** Keeps what is typed under this name, for a form left and come back to. */
+  keptAs?: string;
 }
 
 /** A suggested task's draft, for Change before creating. */

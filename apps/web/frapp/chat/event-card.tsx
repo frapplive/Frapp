@@ -2,15 +2,15 @@
 
 import Link from "next/link";
 import type { EventPayload } from "@repo/chat-core/cards";
-import { eventOwnTicketLabel } from "@repo/hooks/event-ticket";
+import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
 import { Ticket } from "@repo/ui/web/ticket";
-import { CHAT_CARD_WORDS, eventWebHref } from "@repo/validation";
+import { eventWebHref } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { PAPER_CLASS } from "../ui/paper";
 import { pressAttributes } from "../ui/press-name";
-import { S, type SymbolIcon } from "../ui/symbol";
+import { S } from "../ui/symbol";
 
 /**
  * An event as its ticket, read as it is now (`useChatEventCard`, which the
@@ -19,33 +19,16 @@ import { S, type SymbolIcon } from "../ui/symbol";
  * make it are.
  */
 export function PostedEvent({ payload }: { payload: EventPayload }) {
-  const { gone, ticket, checkedIn } = useChatEventCard(payload);
-  const said: { icon: SymbolIcon; words: string } | null = gone
-    ? { icon: S.unavailable, words: CHAT_CARD_WORDS.eventUnavailable }
-    : checkedIn
-      ? { icon: S.attendance, words: checkedIn }
-      : null;
-  const label = [eventOwnTicketLabel(ticket), said?.words]
-    .filter(Boolean)
-    .join(", ");
+  const { gone, ticket, details, label } = useChatEventCard(payload);
   const drawn = (
     <Ticket
       {...ticket}
-      details={
-        said
-          ? [
-              {
-                icon: (
-                  <said.icon
-                    aria-hidden="true"
-                    className="fr:size-icon-small fr:shrink-0"
-                  />
-                ),
-                words: said.words,
-              },
-            ]
-          : undefined
-      }
+      details={askDrawnDetails(details, (name) => {
+        const Icon = S[name];
+        return (
+          <Icon aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+        );
+      })}
     />
   );
   return gone ? (

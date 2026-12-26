@@ -36,6 +36,7 @@ import {
   type TaskFormStored,
 } from "@repo/chat-core/task-form";
 import {
+  ACT_COPY,
   AI_SUGGESTION_COPY,
   can,
   COMPOSER_CARD_WORDS,
@@ -45,7 +46,11 @@ import {
   TASK_SUBTASKS_MAX,
 } from "@repo/validation";
 import { taskFormComposerCard } from "./composer-form-cards";
-import { useCreateDraft } from "./create-drafts";
+import {
+  keepCreateDraft,
+  keptCreateDraft,
+  useCreateDraft,
+} from "./create-drafts";
 import type { MinutesTaskRow } from "./event-minutes";
 import {
   actionItemFormSeed,
@@ -356,8 +361,8 @@ export function useNewTaskForm(
 /**
  * New task's form opened on what another place handed it, whose Create
  * task is that place's own save: a suggestion's accept, or an action
- * item's task. Nothing is kept as a draft: the place it came from still
- * holds it.
+ * item's task. What is typed is kept while the app runs where the seed says
+ * so (`seed.keptAs`), and otherwise asked about before it is left.
  */
 function useSeededTaskForm(
   { toast, track, paid }: TaskFormKit,
@@ -380,8 +385,17 @@ function useSeededTaskForm(
     onCreated: () => void;
   },
 ): TaskFormModel {
+  const { keptAs } = seed;
+  const viewerId = useViewerUserId();
   const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
-  const [draft, setDraft] = useState(start);
+  const [kept] = useState(() =>
+    keptAs ? keptCreateDraft<TaskFormDraft>(viewerId, keptAs, "task") : null,
+  );
+  const [draft, setDraft] = useState(kept ?? start);
+  const [restored, setRestored] = useState(!!kept);
+  const keep = (next: TaskFormDraft | undefined) => {
+    if (keptAs) keepCreateDraft(viewerId, keptAs, "task", next);
+  };
   const [problem, setProblem] = useState<TaskFormProblem>(null);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<ActionFailure | null>(null);
@@ -410,6 +424,7 @@ function useSeededTaskForm(
         setFailure(refused);
         return;
       }
+      keep(undefined);
       onCreated();
     } finally {
       setPending(false);
@@ -424,17 +439,21 @@ function useSeededTaskForm(
     update: (next) => {
       setProblem(null);
       setDraft(next);
+      keep(next);
     },
     problem,
     hold: paid.hold,
     pending: pending || paid.loading,
     onAction: (sent) => void submit(sent),
     onClose,
-    // It never opens on a kept draft, so no Draft restored line offers this.
-    restored: false,
-    onDiscard: () => setDraft(start),
+    restored,
+    onDiscard: () => {
+      keep(undefined);
+      setRestored(false);
+      setDraft(start);
+    },
     failure,
-    changed: draft !== start,
+    changed: !keptAs && draft !== start,
     repeatEditable: true,
     fromName: null,
   };
@@ -468,7 +487,7 @@ export function useSuggestionTaskForm(
   return useSeededTaskForm(kit, {
     seed,
     mode,
-    heading: AI_SUGGESTION_COPY.change,
+    heading: mode === "ask" ? ACT_COPY.editing : AI_SUGGESTION_COPY.change,
     save: async (body, draft) => {
       const { assigneeIds, upForGrabs } = draft;
       const audience =

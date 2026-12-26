@@ -15,10 +15,12 @@ import {
   TASK_AUDIENCE_COPY,
   TASK_SERIES_SCOPE_COPY,
 } from "@repo/validation";
+import { TASK_WHO_FINDER_WORDS } from "@repo/hooks/task-who-finder";
 import { EVERYONE_IN_CHAPTER } from "@repo/hooks/task-who-picker";
 import { POSTING_PAGE_WORDS } from "@repo/hooks/posting-page";
 import type { OpenTask } from "@repo/hooks";
 import {
+  AskTaskPane,
   EditPostingPane,
   EditTaskPane,
   NewTaskPane,
@@ -279,6 +281,48 @@ describe("the chapter's word for points (#7551)", () => {
   it("reads Points for a chapter that kept the default word", () => {
     render(<EditTaskPane task={weekly()} onClose={vi.fn()} />);
     expect(screen.getByRole("textbox", { name: "Points" })).toBeDefined();
+  });
+});
+
+describe("Edit on Frapp Intelligence's suggested task (#9151)", () => {
+  const seed = {
+    keptAs: "ask:s1",
+    title: "Submit your housing form",
+    description: null,
+    assigneeIds: [],
+    due: null,
+  };
+  const pane = (openWho: boolean) => (
+    <AskTaskPane
+      seed={seed}
+      openWho={openWho}
+      onCreate={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+  const search = () =>
+    screen.queryByPlaceholderText(TASK_WHO_FINDER_WORDS.search);
+
+  it("opens on whom it is for only where the card asked that", () => {
+    const asked = render(pane(true));
+    expect(search()).toBeInTheDocument();
+    asked.unmount();
+    render(pane(false));
+    expect(search()).toBeNull();
+  });
+
+  it("is as it was left when it is opened again", async () => {
+    const user = userEvent.setup();
+    const left = render(pane(false));
+    await user.type(
+      screen.getByDisplayValue("Submit your housing form"),
+      " today",
+    );
+    left.unmount();
+    render(pane(false));
+    expect(
+      screen.getByDisplayValue("Submit your housing form today"),
+    ).toBeInTheDocument();
   });
 });
 

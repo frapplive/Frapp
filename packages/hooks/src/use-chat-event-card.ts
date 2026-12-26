@@ -7,13 +7,15 @@ import {
 } from "@repo/chat-core/card-lines";
 import type { EventPayload } from "@repo/chat-core/cards";
 import { formatPoints } from "@repo/formatting";
+import type { SymbolName } from "@repo/theme/symbols";
 import {
   ATTENDANCE_READ_PERMISSIONS,
   canAny,
   CHAT_CARD_WORDS,
   eventTakesAttendance,
 } from "@repo/validation";
-import { eventOwnTicket } from "./event-ticket";
+import { eventUntil } from "./calendar-view";
+import { eventOwnTicket, eventOwnTicketLabel } from "./event-ticket";
 import { checkedInUserIds, useAttendance } from "./use-attendance";
 import {
   eventCardRequiresViewer,
@@ -65,21 +67,37 @@ export function useChatEventCard(payload: EventPayload) {
   const event = liveEventCard(payload, gone ? null : current);
 
   const { point_value: points } = event;
+  const ticket = eventOwnTicket(
+    event,
+    {
+      color: type?.color_key,
+      required: eventCardRequiresViewer(payload, requiredOf),
+      before: eventUntil(event, false, now),
+      after:
+        points > 0 && eventTakesAttendance(event)
+          ? formatPoints(points, words)
+          : null,
+    },
+    now,
+  );
+  const details: { symbol: SymbolName; words: string }[] = gone
+    ? [{ symbol: "unavailable", words: CHAT_CARD_WORDS.eventUnavailable }]
+    : there
+      ? [
+          {
+            symbol: "attendance",
+            words: CHAT_CARD_WORDS.checkedIn(there.length),
+          },
+        ]
+      : [];
   return {
     gone,
-    ticket: eventOwnTicket(
-      event,
-      {
-        color: type?.color_key,
-        required: eventCardRequiresViewer(payload, requiredOf),
-        after:
-          points > 0 && eventTakesAttendance(event)
-            ? formatPoints(points, words)
-            : null,
-      },
-      now,
-    ),
-    /** "12 checked in", or `null` for a viewer who may not read the roster. */
-    checkedIn: there ? CHAT_CARD_WORDS.checkedIn(there.length) : null,
+    ticket,
+    /** What stands under it: that it is gone, or how many checked in. */
+    details,
+    /** All of it said aloud. */
+    label: [eventOwnTicketLabel(ticket), ...details.map(({ words }) => words)]
+      .filter(Boolean)
+      .join(", "),
   };
 }

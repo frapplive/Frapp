@@ -5,6 +5,7 @@ import {
   askReadRows,
   askStepKind,
   askStepsOn,
+  askStillThinking,
   askThinkingLine,
   askThoughtFor,
   type AskWorkStep,
@@ -403,6 +404,14 @@ describe("the thinking line (#6287)", () => {
       }),
     ).toBeNull();
     expect(askThinkingLine({ phase: "done", answer: null })).toBeNull();
+  });
+
+  it("is still thinking until its answer begins", () => {
+    const working = { phase: "working", answer: null } as const;
+    expect(askStillThinking(working)).toBe(true);
+    expect(askStillThinking({ ...working, thoughtMs: 5_000 })).toBe(false);
+    expect(askStillThinking({ ...working, phase: "failed" })).toBe(false);
+    expect(askStillThinking(undefined)).toBe(false);
   });
 
   it("knows no kind for an inherited key", () => {

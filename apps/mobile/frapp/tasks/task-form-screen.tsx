@@ -127,12 +127,15 @@ export type SuggestionTaskSeed = TaskFormSeed;
 export function SuggestionTaskScreen({
   seed,
   mode,
+  openWho = false,
   onClose,
   onCreate,
 }: {
   seed: SuggestionTaskSeed;
   /** Whose suggestion it is (`useSuggestionTaskForm`). */
   mode?: "ask";
+  /** Opens on whom it is for: the card asked, and Pick someone was pressed. */
+  openWho?: boolean;
   onClose: () => void;
   /** Accepts the suggestion with these fields; throws when refused. */
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
@@ -144,7 +147,7 @@ export function SuggestionTaskScreen({
     onClose,
     onCreated: onClose,
   });
-  return <TaskFormFrame form={form} />;
+  return <TaskFormFrame form={form} openWho={openWho} />;
 }
 
 /** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
@@ -295,8 +298,11 @@ function EditPostingScreen({
 function TaskFormFrame({
   form,
   question,
+  openWho = false,
 }: {
   form: TaskFormModel;
+  /** Opens with the people picker showing. */
+  openWho?: boolean;
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
 }) {
@@ -404,6 +410,7 @@ function TaskFormFrame({
               title={TASK_FORM_LABELS.people}
               value={who}
               placeholder={TASK_FORM_LABELS.addPeople}
+              startOpen={openWho}
             >
               <WhoFinder
                 peopleOnly={!rows.peopleSets}

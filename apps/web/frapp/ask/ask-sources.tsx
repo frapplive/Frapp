@@ -17,7 +17,9 @@ import {
   ASK_COPY,
   ASK_SOURCE_OPEN_FAILED,
   askSourceBackworkId,
+  type AskAnswer,
   askSourceChip,
+  askSourceSaid,
   askSourceOpenTarget,
   type AskSource,
 } from "@repo/validation";
@@ -179,7 +181,15 @@ export function CitationMarker({
  * of it, and its day. The number its markers carry is in its accessible name.
  * A file is dimmed in place while its link is fetched: no spinner.
  */
-function SourceRow({ number, source }: { number: number; source: AskSource }) {
+function SourceRow({
+  number,
+  source,
+  said,
+}: {
+  number: number;
+  source: AskSource;
+  said: string | null;
+}) {
   const { name, part, when, meta } = askSourceChip(source, usePointWords());
   const Icon =
     S[
@@ -191,7 +201,9 @@ function SourceRow({ number, source }: { number: number; source: AskSource }) {
     <li>
       <SourceOpener
         source={source}
-        label={[`Source ${number}: ${name}`, meta].filter(Boolean).join(", ")}
+        label={[`Source ${number}: ${name}`, said, meta]
+          .filter(Boolean)
+          .join(", ")}
         className="fr:block"
         pressClassName={SOURCE_PRESS_CLASS}
       >
@@ -204,7 +216,7 @@ function SourceRow({ number, source }: { number: number; source: AskSource }) {
               />
             }
             name={name}
-            kind={part}
+            kind={part ?? said}
             day={when}
           />
         )}
@@ -247,8 +259,9 @@ export function AskSourcesButton({
 /** The folded sources, open. */
 export function AskSourceList({
   sources,
+  citations = [],
   id,
-}: {
+}: Partial<Pick<AskAnswer, "citations">> & {
   sources: readonly AskSource[];
   id: string;
 }) {
@@ -259,7 +272,12 @@ export function AskSourceList({
       className="fr:m-0 fr:flex fr:w-full fr:list-none fr:flex-col fr:gap-2 fr:p-0"
     >
       {sources.map((source, index) => (
-        <SourceRow key={source.id} number={index + 1} source={source} />
+        <SourceRow
+          key={source.id}
+          number={index + 1}
+          source={source}
+          said={askSourceSaid(source, index, citations)}
+        />
       ))}
     </ol>
   );

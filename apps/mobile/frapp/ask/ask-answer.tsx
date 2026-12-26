@@ -187,9 +187,7 @@ export function AskTurn({
             />
           ) : null}
           <AskSteps turn={exchange} />
-          {exchange.phase === "working" && exchange.preview ? (
-            <StreamingText text={exchange.preview} />
-          ) : null}
+          {exchange.preview ? <StreamingText text={exchange.preview} /> : null}
           {exchange.phase === "failed" && exchange.failure ? (
             <NoAnswer line={exchange.failure.message}>
               {exchange.failure.retryable ? (
@@ -621,7 +619,7 @@ function AnswerActions({
         ) : null}
       </View>
       {sourcesOpen && sources.length > 0 ? (
-        <AskSourceList sources={sources} />
+        <AskSourceList sources={sources} citations={answer.citations} />
       ) : null}
       {row.under === "thanks" ? (
         // "Not now", or a report sent from the offer, folds the reasons away.

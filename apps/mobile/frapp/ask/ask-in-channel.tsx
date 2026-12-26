@@ -224,12 +224,14 @@ const ChannelAskTurn = memo(function ChannelAskTurn({ id }: { id: string }) {
           </View>
         </View>
         {exchange.phase === "working" ? null : (
-          <IconButton
-            symbol="close"
-            label={ASK_COPY.dismiss}
-            hint="Takes this answer out of the channel. It stays in Frapp Intelligence."
-            onPress={() => core.conversation.dismissFromChannel(exchange.id)}
-          />
+          <View style={styles.dismiss}>
+            <IconButton
+              symbol="close"
+              label={ASK_COPY.dismiss}
+              hint="Takes this answer out of the channel. It stays in Frapp Intelligence."
+              onPress={() => core.conversation.dismissFromChannel(exchange.id)}
+            />
+          </View>
         )}
       </View>
       <AskTurn
@@ -298,6 +300,8 @@ const styles = StyleSheet.create({
     paddingVertical: space[3.5],
   },
   head: { flexDirection: "row", alignItems: "flex-start" },
+  // Its picture stands on the name's line and the card's edge.
+  dismiss: { marginTop: -space[2.5], marginRight: -space[2.5] },
   names: { flex: 1, gap: space[1] },
   name: { flexDirection: "row", alignItems: "center", gap: space[2] },
   private: { flexDirection: "row", alignItems: "center", gap: space[1.5] },

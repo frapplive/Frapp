@@ -1,5 +1,5 @@
 import { formatAiAnswerDate } from "./ai-copy";
-import { askSourceMetaLine, type AskSource } from "./ask";
+import { askSourceMetaLine, type AskAnswer, type AskSource } from "./ask";
 import { DEFAULT_POINT_WORDS, type PointWords } from "./point-words";
 
 /**
@@ -33,4 +33,19 @@ export function askSourceChip(
     when: source.date ? formatAiAnswerDate(source.date, now) : null,
     meta: askSourceMetaLine(source, words),
   };
+}
+
+/**
+ * What a message said, for its row in an answer's list: the words the answer
+ * found in it. Every other source names its part (`part`).
+ */
+export function askSourceSaid(
+  { author }: Pick<AskSource, "author">,
+  index: number,
+  citations: AskAnswer["citations"],
+): string | null {
+  if (!author) return null;
+  return (
+    citations.find(({ source }) => source === index)?.quote?.trim() || null
+  );
 }

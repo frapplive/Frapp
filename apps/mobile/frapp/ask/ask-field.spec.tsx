@@ -113,10 +113,10 @@ describe("Ask's field on the phone", () => {
     expect(drawnIds()).toEqual(["send-button"]);
   });
 
-  it("offers Stop alone, in Send's place, while a question is answered", () => {
+  it("offers Stop in Send's place while a question is answered, with the mic still there", () => {
     const stop = vi.fn();
     draw("", stop);
-    expect(drawnIds()).toEqual(["ask-stop"]);
+    expect(drawnIds()).toEqual(["ask-mic", "ask-stop"]);
     const [button] = tree!.root.findAll(
       (node) =>
         typeof node.type === "string" &&

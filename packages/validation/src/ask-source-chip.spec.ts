@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AskSource } from "./ask";
-import { askSourceChip } from "./ask-source-chip";
+import { askSourceChip, askSourceSaid } from "./ask-source-chip";
 
 const CHAT: AskSource = {
   id: "s1",
@@ -33,5 +33,23 @@ describe("askSourceChip", () => {
     expect(
       askSourceChip({ ...CHAT, detail: "New business", date: null }),
     ).toMatchObject({ part: "New business", when: null });
+  });
+});
+
+describe("askSourceSaid", () => {
+  const cites = [
+    { source: 1, at: 4, quote: "Elsewhere" },
+    { source: 0, at: 9, quote: " I have the room " },
+  ];
+
+  it("says the words an answer found in a message", () => {
+    expect(askSourceSaid({ author: "Ana Ruiz" }, 0, cites)).toBe(
+      "I have the room",
+    );
+  });
+
+  it("says nothing for what isn't a message, or one it didn't quote", () => {
+    expect(askSourceSaid({ author: null }, 0, cites)).toBeNull();
+    expect(askSourceSaid({ author: "Ana Ruiz" }, 2, cites)).toBeNull();
   });
 });

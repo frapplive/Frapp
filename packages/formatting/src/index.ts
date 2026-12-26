@@ -85,7 +85,6 @@ export {
   toCsvCell,
 } from "./spreadsheet-cell";
 export {
-  dueEntryPassed,
   dueTimePassed,
   formatDueTimeLabel,
   splitDueEntry,

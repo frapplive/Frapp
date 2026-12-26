@@ -1,12 +1,12 @@
 import {
-  ASK_COPY,
   askHistoryTitle,
   type AskAttachedKind,
   type AskHistoryMade,
 } from "@repo/validation";
 import { createAskFieldStore, type AskFieldStore } from "./ask-attach";
 import {
-  askTurnFailed,
+  askTurnStopped,
+  isAnswered,
   type AskExchange,
   type AskThreadTurns,
 } from "./use-ask";
@@ -135,8 +135,12 @@ const newKey = () => `thread-${run}-${(nextKey += 1)}`;
 
 const isLive = (exchange: AskExchange) => !exchange.kept;
 const isWorking = (exchange: AskExchange) => exchange.phase === "working";
-const isAnswered = ({ answer, proposal }: AskExchange) =>
-  proposal !== null || (answer !== null && answer.status !== "unavailable");
+
+/**
+ * How long after a question is sent a press on Stop is not one. Stop stands
+ * where Send was, so a double press on Send lands on it.
+ */
+const STOP_AFTER_MS = 500;
 
 /** Words typed, or things attached, that were never sent. */
 const isUnsent = ({ draft, field }: Thread) =>
@@ -497,15 +501,16 @@ export function createAskThreadStore() {
 
     /**
      * Stops a thread's question where it is, as the member asked. The turn
-     * stays, unanswered, to be asked again; the server stops its work when
-     * the request goes.
+     * stays with the words written so far, to be asked again
+     * (`askTurnStopped`); the server stops its work when the request goes.
      */
     stop: (key: string) => {
       const thread = threads.get(key);
       if (!thread?.asking) return;
+      if (Date.now() - thread.askedAt < STOP_AFTER_MS) return;
       set(thread, {
         exchanges: thread.state.exchanges.map((turn) =>
-          isWorking(turn) ? askTurnFailed(turn, ASK_COPY.stopped) : turn,
+          isWorking(turn) ? askTurnStopped(turn) : turn,
         ),
       });
       thread.asking.abort();

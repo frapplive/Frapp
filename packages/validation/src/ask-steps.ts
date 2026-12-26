@@ -422,3 +422,7 @@ export function askThinkingLine(
     thinking: true,
   };
 }
+
+/** Whether a turn has nothing to read yet, so a thread ends at its line. */
+export const askStillThinking = (turn: AskThinkingTurn | undefined): boolean =>
+  turn?.phase === "working" && turn.thoughtMs === undefined;

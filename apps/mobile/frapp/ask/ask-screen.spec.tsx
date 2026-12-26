@@ -35,6 +35,7 @@ const state = vi.hoisted(() => ({
   title: null as string | null,
   from: null as { kind: "event" | "task" | "channel"; id: string } | null,
   reading: "ready" as "ready" | "loading" | "failed" | "gone",
+  offline: false,
   readAgain: vi.fn<() => void>(),
   startThread: vi.fn<() => string>(),
   drafts: new Map<string, string>(),
@@ -109,6 +110,9 @@ vi.mock("@/frapp/ui/copy", async () => {
 });
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: state.access }),
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
@@ -248,6 +252,7 @@ import {
   AI_REPORT_COPY,
   ASK_ATTACH_COPY,
   ASK_COPY,
+  OFFLINE_WORD,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_SOURCE_OPEN_FAILED,
@@ -604,6 +609,38 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       const options = state.ask.mock.calls[0]![1] as { attached?: unknown };
       expect(options.attached).toEqual([]);
     });
+  });
+
+  it("holds Send while offline, with the words kept", async () => {
+    state.offline = true;
+    try {
+      await draw();
+      await act(async () => field().props.onChangeText("When is formal?"));
+      await press(ASK_COPY.send);
+      expect(state.ask).not.toHaveBeenCalled();
+      expect(words()).toContain(OFFLINE_WORD);
+      expect(field().props.value).toBe("When is formal?");
+    } finally {
+      state.offline = false;
+    }
+  });
+
+  it("keeps what was written before a question was stopped, over Try again", async () => {
+    state.exchanges = [
+      turn({
+        phase: "failed",
+        answer: null,
+        preview: "Formal moved",
+        failure: { message: ASK_COPY.stopped, retryable: true },
+      }),
+    ];
+    await draw();
+    expect(words()).toMatch(
+      new RegExp(
+        `Formal moved.*${ASK_COPY.stopped}.*${ASK_COPY.try_again}`,
+        "s",
+      ),
+    );
   });
 
   it("offers Stop in Send's place while a question is answered", async () => {

@@ -127,7 +127,7 @@ export function AskField({
   const blocked = waiting !== null || (!dictating && !written);
 
   const dictates =
-    !onStop && voice.dictation.available && voice.roomLeft > 0
+    voice.dictation.available && voice.roomLeft > 0
       ? dictationPlace(value, true)
       : null;
   const dictate = () => {
@@ -207,7 +207,10 @@ export function AskField({
           ) : null
         }
         after={
-          onStop ? (
+          // Speaking the next question comes first: its own stop, then this.
+          onStop && phase === "listening" ? (
+            <DictationStop onPress={voice.dictation.finish} />
+          ) : onStop ? (
             <SendButton
               testID="ask-stop"
               label={ASK_COPY.stop}

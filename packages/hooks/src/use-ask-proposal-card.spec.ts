@@ -15,7 +15,6 @@ import {
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
-  askTaskDueLine,
 } from "./use-ask-proposal-card";
 
 /**
@@ -382,18 +381,5 @@ describe("who an event card invites", () => {
       attendance: { everyone: "optional", roles: {} },
     } as NewEvent;
     expect(askEventInvitedLine(all, ["u-me"])).toBe(ACT_COPY.everyone_optional);
-  });
-});
-
-describe("askTaskDueLine", () => {
-  it("says the day, with the time when it has one, or that there is none", () => {
-    expect(askTaskDueLine({})).toBe("No due date");
-    const at = new Date(2099, 11, 4, 21, 0).toISOString();
-    expect(askTaskDueLine({ due_date: "2099-12-04", due_at: at })).toMatch(
-      /^Due .+ at 9:00\sPM$/,
-    );
-    expect(
-      askTaskDueLine({ due_date: "2099-12-04", due_at: null }),
-    ).not.toMatch(/PM/);
   });
 });

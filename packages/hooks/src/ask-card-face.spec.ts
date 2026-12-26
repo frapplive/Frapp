@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACT_COPY } from "@repo/validation";
+import { ACT_COPY, TASK_NO_DUE_DATE_LABEL } from "@repo/validation";
 import {
   askAgendaFace,
   askEventChangeFace,
@@ -35,14 +35,18 @@ describe("a suggested task", () => {
   } as unknown as Of<"task">;
 
   it("is a task card: whose it is, when it is due, and what else it asks", () => {
-    const face = askTaskFace(task, directory);
+    const face = askTaskFace(task, directory, undefined, NOW);
     expect(face).toMatchObject({
       shape: "task",
       userId: "sam",
       title: "Take apron photos",
-      line: expect.stringMatching(/^Due Tuesday, December 29 at 5:00\sPM$/),
+      line: "Due December 29 at 5 PM",
     });
     expect(words(face)).toEqual(["Sam Abernathy", "5 points", "Needs a photo"]);
+    const whenever = { ...task, due_date: null, due_at: null };
+    expect(askTaskFace(whenever, directory)).toMatchObject({
+      line: TASK_NO_DUE_DATE_LABEL,
+    });
   });
 
   it("has no face on it while nobody, or more than one, is to do it", () => {

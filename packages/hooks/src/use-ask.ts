@@ -218,7 +218,10 @@ export interface AskExchange {
    * written unsets it again, since those words were not the answer.
    */
   thoughtMs?: number;
-  /** The text as it streams. A preview: `answer` replaces it. */
+  /**
+   * The text as it streams. A preview: `answer` replaces it. A stopped turn
+   * keeps the words written so far.
+   */
   preview: string;
   answer: AskAnswer | null;
   /**
@@ -236,6 +239,8 @@ export interface AskExchange {
   cards?: Record<string, AskCardEnd>;
   /** Why it failed, in words to show, and whether asking again may work. */
   failure: { message: string; retryable: boolean } | null;
+  /** The answer Think harder is asking past, put back if it is stopped. */
+  replaces?: AskExchange;
   /** Set when the turn was asked from a chat composer. */
   origin?: AskOrigin;
   /**
@@ -307,6 +312,10 @@ const REFUSAL_REASONS: Record<string, string> = {
   "ai.not_available": "not_available",
 };
 
+/** A turn Frapp came back to with something: an answer, or a card. */
+export const isAnswered = ({ answer, proposal }: AskExchange) =>
+  proposal !== null || (answer !== null && answer.status !== "unavailable");
+
 /** The exchange after one stream event. Pure, so it is tested without a stream. */
 export function applyAskEvent(
   exchange: AskExchange,
@@ -372,6 +381,7 @@ function applyToTurn(
         phase: "done",
         step: null,
         preview: "",
+        replaces: undefined,
         answer: event.answer,
       };
     case "proposal":
@@ -380,6 +390,7 @@ function applyToTurn(
         phase: "done",
         step: null,
         preview: "",
+        replaces: undefined,
         // The shape `POST /v1/ai/act` answers with; open on the wire, and
         // the card shows a status it does not know as the generic line.
         proposal: event.act as unknown as ActResponse,
@@ -397,7 +408,7 @@ function applyToTurn(
 }
 
 /** A turn that ended without an answer, and can be asked again. */
-export function askTurnFailed(
+function askTurnFailed(
   exchange: AskExchange,
   message: string,
 ): AskExchange {
@@ -410,6 +421,19 @@ export function askTurnFailed(
     preview: "",
     failure: { message, retryable: true },
   };
+}
+
+/**
+ * A turn the member stopped: the words written so far stay, over Try again.
+ * Think harder stopped is the answer it was asked of, as it stood.
+ */
+export function askTurnStopped(exchange: AskExchange): AskExchange {
+  return (
+    exchange.replaces ?? {
+      ...askTurnFailed(exchange, ASK_COPY.stopped),
+      preview: exchange.preview,
+    }
+  );
 }
 
 /**
@@ -668,6 +692,7 @@ export async function askInThread(
           after: options.afterMessage ?? null,
         }
       : undefined;
+  const replaces = again && isAnswered(again) ? again : again?.replaces;
   const effort = options?.effort ?? again?.effort;
   const attached = again
     ? again.attached
@@ -698,12 +723,14 @@ export async function askInThread(
   );
   // A turn asked again (Try again, Think harder) is answered in its place,
   // but the server only adds turns at the end, so it is kept only when it is
-  // the last turn and was never kept itself (it failed, or wasn't answered);
-  // otherwise the chat keeps the answer as first given.
+  // the last turn and was never kept itself (it failed, or wasn't answered,
+  // and stands in no kept turn's place); otherwise the chat keeps the answer
+  // as first given.
   const save =
     options?.save === true &&
     (!again ||
       (at === exchanges.length - 1 &&
+        !again.savedIn &&
         (again.phase === "failed" || again.answer?.status === "unavailable")));
   const keptIn = save ? conversationId : null;
   // Think harder on an answer is counted against that answer's kept
@@ -742,6 +769,7 @@ export async function askInThread(
       ...(photos ? { photos } : {}),
       ...(effort === "more" ? { effort } : {}),
       ...(again?.savedIn ? { savedIn: again.savedIn } : {}),
+      ...(replaces ? { replaces } : {}),
     },
     ...later,
   ]);

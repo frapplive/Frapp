@@ -435,6 +435,7 @@ export function useAskTaskCard({ suggestion, card }: CardInput) {
     unmet: who ? null : ACT_COPY.who_first,
     /** What Edit's form opens on: the card as it stands. */
     formSeed: (): TaskFormSeed => ({
+      keptAs: `ask:${suggestion.id}`,
       title: task.title,
       description: task.description ?? null,
       assigneeIds: people,

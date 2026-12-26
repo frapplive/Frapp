@@ -39,13 +39,16 @@ import {
 } from "@repo/hooks";
 import {
   ASK_COPY,
+  askStillThinking,
   ASK_THREADS_COPY,
   SIDE_PANE_WORDS,
   can,
   askSourceOpenTarget,
+  OFFLINE_WORD,
   type AskSource,
   type AskSuggestion,
 } from "@repo/validation";
+import { useConnection } from "@/lib/connection/use-connection";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
@@ -245,7 +248,13 @@ function AskThread({ threadKey }: { threadKey: string }) {
   // offers Stop in Send's place.
   // An allowance used is the server's to say each time, so Send never waits
   // on a stale one after it is back (R15Ask greys it; see web's page).
-  const unmet = reading === "loading" ? SIDE_PANE_WORDS.threadLoading : null;
+  const { isOffline } = useConnection();
+  const unmet =
+    reading === "loading"
+      ? SIDE_PANE_WORDS.threadLoading
+      : isOffline
+        ? OFFLINE_WORD
+        : null;
 
   function send() {
     if (!draft.trim() || working || unmet || attach.photos.unmet) return;
@@ -259,7 +268,8 @@ function AskThread({ threadKey }: { threadKey: string }) {
 
   function pick(suggestion: AskSuggestion) {
     // A photo still going up would be dropped by the send.
-    if (working || unmet || attach.photos.unmet) return;
+    // Offline it is still asked, and says it failed.
+    if (working || reading === "loading" || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };
@@ -468,7 +478,7 @@ function ThreadScroll({
         ))}
       </View>
       {/* Under the newest answer, never over the field (#7739). */}
-      {blank ? null : (
+      {blank || askStillThinking(thread.exchanges.at(-1)) ? null : (
         <View style={styles.end}>
           <Crest size="end" />
           <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>

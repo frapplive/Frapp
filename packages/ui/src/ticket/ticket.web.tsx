@@ -17,7 +17,9 @@ export function Ticket(props: TicketProps) {
   const fit = drawn ? undefined : "narrow";
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
-      <span className={uiClass("stub", { ...stub, size })}>
+      {/* The stub and the body each run a pixel under the tear, so no line shows
+          beside it where the ticket stands between two pixels. */}
+      <span className={uiClass("stub", { ...stub, size }, "fr:-mr-px")}>
         {hour ? (
           <span className={uiClass("hour", { size, state })}>{hour}</span>
         ) : null}
@@ -63,7 +65,7 @@ export function Ticket(props: TicketProps) {
         className={uiClass(
           "body",
           { cut, size, name },
-          "fr:@ticket-wide/ticket:min-h-0 fr:@max-ticket-narrow/ticket:pr-3",
+          "fr:-ml-px fr:@ticket-wide/ticket:min-h-0 fr:@max-ticket-narrow/ticket:pr-3",
         )}
       >
         {drawn ? (

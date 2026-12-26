@@ -576,13 +576,14 @@ function CardForm({ children }: { children: ReactNode }) {
 function GiveCard(state: AskCardState) {
   const { card } = state;
   const view = useAskTaskCard(state);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<"all" | "who" | null>(null);
   if (editing) {
     return (
       <CardForm>
         <AskTaskPane
           seed={view.formSeed()}
-          onClose={() => setEditing(false)}
+          openWho={editing === "who"}
+          onClose={() => setEditing(null)}
           onCreate={async (edits) => {
             await card.acceptFromForm(edits);
           }}
@@ -600,14 +601,14 @@ function GiveCard(state: AskCardState) {
             line={ACT_COPY.ask_who}
             answer={ACT_COPY.pick_someone}
             busy={card.busy}
-            onAnswer={() => setEditing(true)}
+            onAnswer={() => setEditing("who")}
           />
         ) : null
       }
       action={ACT_COPY.create_task}
       unmet={view.unmet}
       onConfirm={() => void view.confirm()}
-      onEdit={() => setEditing(true)}
+      onEdit={() => setEditing("all")}
     />
   );
 }

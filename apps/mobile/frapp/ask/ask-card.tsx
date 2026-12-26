@@ -479,10 +479,11 @@ function PointsCard({ nameOf, ...state }: AskCardState) {
 function GiveCard(state: AskCardState) {
   const forms = useAskCardForms();
   const view = useAskTaskCard(state);
-  const openForm = () =>
+  const openForm = (openWho: boolean) =>
     forms.open(
       <SuggestionTaskScreen
         mode="ask"
+        openWho={openWho}
         seed={view.formSeed()}
         onClose={forms.close}
         onCreate={async (edits) => {
@@ -501,14 +502,14 @@ function GiveCard(state: AskCardState) {
             line={ACT_COPY.ask_who}
             answer={ACT_COPY.pick_someone}
             busy={state.card.busy}
-            onAnswer={openForm}
+            onAnswer={() => openForm(true)}
           />
         ) : null
       }
       action={ACT_COPY.create_task}
       unmet={view.unmet}
       onConfirm={() => void view.confirm()}
-      onEdit={openForm}
+      onEdit={() => openForm(false)}
     />
   );
 }

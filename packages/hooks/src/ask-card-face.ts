@@ -12,12 +12,14 @@ import {
   actRepeatParts,
   actTaskFactLines,
   DEFAULT_POINT_WORDS,
+  TASK_NO_DUE_DATE_LABEL,
   taskWhoOf,
   type ActTaskFactKind,
   type PointWords,
 } from "@repo/validation";
 import { eventUntil } from "./calendar-view";
 import { eventOwnTicket, type EventOwnTicket } from "./event-ticket";
+import { taskDueLine } from "./task-card";
 import { followerName, whoLabel, type WhoDirectory } from "./task-who-picker";
 import type { AiSuggestion } from "./use-ai-suggestions";
 import {
@@ -25,7 +27,6 @@ import {
   askEventChangeLines,
   askEventInvitedLine,
   askEventPeople,
-  askTaskDueLine,
   type AskEventChangeLine,
 } from "./use-ask-proposal-card";
 import { useEventTypes } from "./use-event-types";
@@ -83,6 +84,7 @@ export function askTaskFace(
   task: NonNullable<AiSuggestion["task"]>,
   directory: WhoDirectory,
   words: PointWords = DEFAULT_POINT_WORDS,
+  now: Date = new Date(),
 ): AskCardFace {
   const who = taskWhoOf(task);
   const label = whoLabel(who, directory);
@@ -97,7 +99,9 @@ export function askTaskFace(
     userId: alone ? who.userId : undefined,
     symbol: who && !alone ? "people" : "person",
     title: task.title,
-    line: askTaskDueLine(task),
+    line:
+      taskDueLine(task.due_at ?? task.due_date, "TODO", now)?.text ??
+      TASK_NO_DUE_DATE_LABEL,
     details: [
       ...(label
         ? [{ symbol: alone ? "person" : "people", words: label } as const]
@@ -266,7 +270,7 @@ export function useAskCardFace(suggestion: AiSuggestion): AskCardFace | null {
   const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
   const roles = useRoles({ enabled: listed }).data;
 
-  if (task) return askTaskFace(task, directory, words);
+  if (task) return askTaskFace(task, directory, words, now);
   if (points) return askPointsFace(points, words);
   if (event) {
     return askEventFace(event, {

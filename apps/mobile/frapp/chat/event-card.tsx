@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import type { EventPayload } from "@repo/chat-core/cards";
-import { eventOwnTicketLabel } from "@repo/hooks/event-ticket";
+import { askDrawnDetails } from "@repo/hooks/ask-symbols";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
-import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import { recordMentionToken } from "@repo/validation";
 import { paper } from "@repo/theme/paper";
 import { opacity, size, space } from "@repo/theme/phone";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { pressTag } from "../ui/press-name";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { Symbol } from "../ui/symbol";
 import { openBodyLink } from "./open-link";
 
 /**
@@ -23,15 +23,7 @@ export function PostedEvent({
   /** Press and hold on the message, which the ticket covers. */
   onHold?: () => void;
 }) {
-  const { gone, ticket, checkedIn } = useChatEventCard(payload);
-  const said: { symbol: SymbolName; words: string } | null = gone
-    ? { symbol: "unavailable", words: CHAT_CARD_WORDS.eventUnavailable }
-    : checkedIn
-      ? { symbol: "attendance", words: checkedIn }
-      : null;
-  const label = [eventOwnTicketLabel(ticket), said?.words]
-    .filter(Boolean)
-    .join(", ");
+  const { gone, ticket, details, label } = useChatEventCard(payload);
   return (
     <Pressable
       {...pressTag("Chat event")}
@@ -48,22 +40,9 @@ export function PostedEvent({
     >
       <Ticket
         {...ticket}
-        details={
-          said
-            ? [
-                {
-                  icon: (
-                    <Symbol
-                      name={said.symbol}
-                      size="small"
-                      tint={paper.inkLightMuted}
-                    />
-                  ),
-                  words: said.words,
-                },
-              ]
-            : undefined
-        }
+        details={askDrawnDetails(details, (name) => (
+          <Symbol name={name} size="small" tint={paper.inkLightMuted} />
+        ))}
       />
     </Pressable>
   );

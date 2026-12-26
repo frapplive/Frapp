@@ -173,6 +173,7 @@ vi.mock("../events/event-form", () => ({
 // The same of New task's own (`task-form.spec.tsx`).
 vi.mock("../tasks/task-form", () => ({
   AskTaskPane: ({
+    openWho,
     seed,
     onCreate,
     onClose,
@@ -185,9 +186,11 @@ vi.mock("../tasks/task-form", () => ({
       proofKind?: string | null;
     };
     onCreate: (edits: object) => Promise<unknown>;
+    openWho: boolean;
     onClose: () => void;
   }) => (
     <section aria-label="Editing">
+      {openWho ? <p>Who is open</p> : null}
       <p>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</p>
       <button
         type="button"
@@ -613,6 +616,7 @@ describe("a task card", () => {
     expect(state.accept).not.toHaveBeenCalled();
     expect(screen.getByText(ACT_COPY.ask_who)).toBeInTheDocument();
     await userEvent.click(named(ACT_COPY.pick_someone));
+    expect(screen.getByText("Who is open")).toBeInTheDocument();
     expect(
       screen.getByText(/Task form: Book the formal bus/),
     ).toBeInTheDocument();

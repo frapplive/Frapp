@@ -151,8 +151,11 @@ export function AskTaskPane({
   onCreate,
   onClose,
   seed,
+  openWho,
 }: {
   seed: TaskFormSeed;
+  /** Opens on whom it is for: the card asked, and Pick someone was pressed. */
+  openWho: boolean;
   onCreate: Parameters<typeof useSuggestionTaskForm>[1]["accept"];
   onClose: () => void;
 }) {
@@ -163,7 +166,7 @@ export function AskTaskPane({
     onClose,
     onCreated: onClose,
   });
-  return <TaskFormFrame form={form} inCard />;
+  return <TaskFormFrame form={form} inCard openWho={openWho} />;
 }
 
 /** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */

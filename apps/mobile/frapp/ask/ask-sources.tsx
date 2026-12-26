@@ -3,7 +3,9 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ASK_COPY,
   askSourceBackworkId,
+  type AskAnswer,
   askSourceChip,
+  askSourceSaid,
   canOpenAskSource,
   type AskSource,
   ASK_SOURCE_OPEN_FAILED,
@@ -133,11 +135,21 @@ export function CitationMarker({
  * of it, and its day. The number its markers carry is in its accessible name.
  * A file is dimmed in place while its link is fetched: no spinner.
  */
-function SourceRow({ number, source }: { number: number; source: AskSource }) {
+function SourceRow({
+  number,
+  source,
+  said,
+}: {
+  number: number;
+  source: AskSource;
+  said: string | null;
+}) {
   const { opens, pending, open } = useSourceOpener(source);
   const { name, part, when, meta } = askSourceChip(source, usePointWords());
   const backwork = askSourceBackworkId(source) !== null;
-  const label = [`Source ${number}: ${name}`, meta].filter(Boolean).join(", ");
+  const label = [`Source ${number}: ${name}`, said, meta]
+    .filter(Boolean)
+    .join(", ");
   const face = (
     <Source
       icon={
@@ -147,7 +159,7 @@ function SourceRow({ number, source }: { number: number; source: AskSource }) {
         />
       }
       name={name}
-      kind={part}
+      kind={part ?? said}
       day={when}
     />
   );
@@ -205,7 +217,12 @@ export function AskSourcesButton({
 }
 
 /** The folded sources, open. */
-export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
+export function AskSourceList({
+  sources,
+  citations = [],
+}: Partial<Pick<AskAnswer, "citations">> & {
+  sources: readonly AskSource[];
+}) {
   return (
     <View
       accessibilityRole="list"
@@ -213,7 +230,12 @@ export function AskSourceList({ sources }: { sources: readonly AskSource[] }) {
       style={styles.list}
     >
       {sources.map((source, index) => (
-        <SourceRow key={source.id} number={index + 1} source={source} />
+        <SourceRow
+          key={source.id}
+          number={index + 1}
+          source={source}
+          said={askSourceSaid(source, index, citations)}
+        />
       ))}
     </View>
   );

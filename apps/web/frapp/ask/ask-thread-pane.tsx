@@ -27,10 +27,13 @@ import {
 } from "@repo/hooks";
 import {
   ASK_COPY,
+  askStillThinking,
   ASK_THREADS_COPY,
   can,
+  OFFLINE_WORD,
   type AskSuggestion,
 } from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { Crest } from "@repo/ui/web/crest";
 import type { ShellPanelView } from "../shell/shell-panel";
 import { cn } from "../ui/cn";
@@ -153,6 +156,8 @@ export function AskThreadPane({
     gate: ensureConsent,
     save: true,
   });
+  const { isOffline } = useNetwork();
+  // A suggestion pressed while offline is still asked, and says it failed.
   const held = working || reading !== "ready" || attach.photos.unmet !== null;
 
   function send() {
@@ -279,10 +284,12 @@ export function AskThreadPane({
               );
             })}
             {/* Under the newest answer, never over the field (#7739). */}
-            <p className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-meta fr:text-text-muted">
-              <Crest size="end" />
-              {ASK_COPY.disclaimer}
-            </p>
+            {askStillThinking(exchanges.at(-1)) ? null : (
+              <p className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-meta fr:text-text-muted">
+                <Crest size="end" />
+                {ASK_COPY.disclaimer}
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -303,7 +310,9 @@ export function AskThreadPane({
               // A thread whose turns aren't here yet holds Send. An allowance
               // used is the server's to say each time, so Send never waits on
               // a stale one after it is back.
-              unmet={reading === "ready" ? null : ""}
+              unmet={
+                reading === "ready" ? (isOffline ? OFFLINE_WORD : null) : ""
+              }
               attach={attach}
               attachKinds={attachKinds}
             />
@@ -378,6 +387,7 @@ function useFollowNewest(
   const [threadNode, setThreadNode] = useState<HTMLDivElement | null>(null);
   const newest = useRef<HTMLDivElement | null>(null);
   const pinned = useRef(true);
+  const answering = useRef(false);
   const lastTop = useRef(0);
 
   const attachView = useCallback((node: HTMLDivElement | null) => {
@@ -393,7 +403,13 @@ function useFollowNewest(
   // that still fits doesn't move.
   const settle = useCallback(() => {
     const element = view.current;
-    if (!element || element.querySelector(`[${FORM_IN_CARD}]`)) return;
+    if (!element) return;
+    const form = element.querySelector(`[${FORM_IN_CARD}]`);
+    // A card's form open keeps the thread still under it, unless a question
+    // asked since is being answered and nobody is in the form.
+    if (form && (!answering.current || form.contains(document.activeElement))) {
+      return;
+    }
     const turn = newest.current;
     if (pinned.current && turn) {
       const top = offsetIn(element, turn);
@@ -414,6 +430,10 @@ function useFollowNewest(
   // A new question takes hold again and goes to the top of the view. The
   // first turns drawn are the thread opening, so they go to where it was.
   const lastId = exchanges.at(-1)?.id ?? null;
+  const working = exchanges.at(-1)?.phase === "working";
+  useLayoutEffect(() => {
+    answering.current = working;
+  }, [working]);
   const opened = useRef(false);
   useLayoutEffect(() => {
     if (lastId === null) return;

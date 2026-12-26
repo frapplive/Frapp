@@ -194,6 +194,7 @@ vi.mock("../tasks/task-form-screen", async () => {
   const { Text } = await import("react-native");
   return {
     SuggestionTaskScreen: ({
+      openWho,
       seed,
       onCreate,
     }: {
@@ -204,9 +205,11 @@ vi.mock("../tasks/task-form-screen", async () => {
         pointReward?: number | null;
         proofKind?: string | null;
       };
+      openWho?: boolean;
       onCreate: (edits: object) => Promise<void>;
     }) => (
       <>
+        {openWho ? <Text>Who is open</Text> : null}
         <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</Text>
         <Text
           accessibilityLabel="Form create"
@@ -515,6 +518,7 @@ describe("a task card on the phone", () => {
     expect(state.accept).not.toHaveBeenCalled();
     expect(words()).toContain(ACT_COPY.ask_who);
     await press(ACT_COPY.pick_someone);
+    expect(words()).toContain("Who is open");
     expect(words()).toContain("Task form: Book the formal bus");
   });
 });
