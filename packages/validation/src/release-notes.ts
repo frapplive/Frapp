@@ -85,6 +85,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Press the word under a page's name to change what it shows, or to filter it.",
       "Everything in your chapter is on the new Chapter tab, and your messages are in Chat.",
       "Pull your calendar down to see the whole month, and tick your tasks off a pad.",
+      "Chat opens on your list of channels, not in the last chat you had open.",
     ],
   },
   {
