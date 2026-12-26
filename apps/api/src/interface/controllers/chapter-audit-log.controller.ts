@@ -16,12 +16,12 @@ import {
   CurrentChapterId,
   CurrentMember,
 } from '../decorators/current-user.decorator';
+import type { MemberContext } from '../types/request-context.types';
 import {
   ChapterAuditLogEntryDto,
   ListChapterAuditLogQueryDto,
 } from '../dtos/chapter-audit-log.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
-import type { Member } from '#domain/entities/member.entity';
 
 @ApiTags('Chapter Audit Log')
 @ApiBearerAuth()
@@ -53,7 +53,7 @@ export class ChapterAuditLogController {
   @ApiOkResponse({ type: ChapterAuditLogEntryDto, isArray: true })
   async list(
     @CurrentChapterId() chapterId: string,
-    @CurrentMember() member: Member,
+    @CurrentMember() member: MemberContext,
     @Query() query: ListChapterAuditLogQueryDto,
   ) {
     // Only the seeded-role ids travel: exec-only visibility is decided by the

@@ -386,7 +386,7 @@ describe("the new Frapp's gate on the phone", () => {
       expect(held()).toBe(false);
     });
 
-    it("goes on drawing when the launch opens the last channel over the list", () => {
+    it("goes on drawing when a notification opens its channel over the list", () => {
       start();
       vi.mocked(usePathname).mockReturnValue("/channel");
       redraw();

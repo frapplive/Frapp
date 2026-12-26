@@ -1,35 +1,22 @@
 /**
- * Auth-failure spike detection (issue #846, work-plan item 3).
+ * Auth-failure spike detection (#846): 20 failures from one origin within five
+ * minutes. The exception filter decides which 401s count, and reports a trip
+ * to Sentry, whose rule on `security_event: auth_failure_spike` emails the
+ * owner (#863).
  *
- * The work plan offered two ways to approximate "20+ auth failures from one
- * origin in 5 minutes" and said to pick the simpler and document the choice.
+ * The counter lives in memory, which limits it three ways:
  *
- * **Chosen: the API-side counter.** A Sentry *issue-alert create* path is still
- * unreachable from an agent session (MCP has no create-alert tool; #863). The
- * old REST issue-alert-rule API's HTTP 410 is no longer the whole story:
- * issue-alert *read* works again as of 2026-09-07/#863 and was reconfirmed
- * 2026-09-09 — `frapp-api` has the default high-priority notification, not a
- * `security_event: auth_failure_spike` rule. A counter here is code: it ships,
- * it is unit-tested, and it works the moment a DSN exists. The Sentry-side
- * rule remains worth adding as a second layer (human, #863), because this one
- * has three limits a server-side rule does not:
- *
- *  1. **In-memory, so per-instance.** Two API instances each see half the
- *     traffic and each count half the failures. On a single Render instance
- *     that is exact; past that it under-reports, never over-reports.
+ *  1. **Per instance.** Two API instances each count half the failures, so it
+ *     under-reports, never over-reports.
  *  2. **Lost on restart.** A deploy resets every window.
  *  3. **Evadable by origin churn.** The origin map is bounded (see
  *     `maxTrackedOrigins`), so an attacker who emits more distinct origins than
  *     the cap holds within one window evicts their own counter before it fills.
- *     Bounding the map is not optional — an unbounded one turns this into the
- *     denial of service it exists to report — so this is the cost of counting
- *     in memory at all, not a bug to fix here. Pinned by a test.
+ *     An unbounded map would be the denial of service this exists to report, so
+ *     that is the cost of counting in memory, not a bug. Pinned by a test.
  *
- * All three are acceptable for a *spike* signal, whose job is to notice a burst
- * in progress rather than to be an audit ledger. None is acceptable for
- * anything that must be complete — do not grow this into one. The Sentry-side
- * rule is the layer without these limits, which is why it stays on the human
- * action list rather than being considered redundant with this.
+ * All three are acceptable for noticing a burst in progress, and none is for
+ * anything that must be complete: do not grow this into an audit record.
  */
 
 export interface AuthFailureSpikeOptions {

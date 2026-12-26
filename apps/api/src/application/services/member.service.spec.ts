@@ -360,7 +360,7 @@ describe('MemberService', () => {
   });
 
   describe('nicknames (#8231)', () => {
-    const me = { id: 'member-1', chapter_id: 'chapter-1' };
+    const me = ['chapter-1', 'member-1'] as const;
 
     beforeEach(() => {
       mockRepo.findByChapter.mockResolvedValue([]);
@@ -378,7 +378,7 @@ describe('MemberService', () => {
       mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
         { id: 'user-2', display_name: 'Chris Lee', avatar_url: null },
       ]);
-      await expect(service.setOwnNickname(me, 'chris-lee')).rejects.toThrow(
+      await expect(service.setOwnNickname(...me, 'chris-lee')).rejects.toThrow(
         InvalidInputError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
@@ -410,10 +410,12 @@ describe('MemberService', () => {
 
     it('saves a tidied nickname', async () => {
       mockRepo.update.mockResolvedValue({} as never);
-      await expect(service.setOwnNickname(me, '  Jordo  ')).resolves.toEqual({
-        nickname: 'Jordo',
-        enabled: true,
-      });
+      await expect(service.setOwnNickname(...me, '  Jordo  ')).resolves.toEqual(
+        {
+          nickname: 'Jordo',
+          enabled: true,
+        },
+      );
       expect(mockRepo.update).toHaveBeenCalledWith('member-1', {
         nickname: 'Jordo',
       });
@@ -421,11 +423,11 @@ describe('MemberService', () => {
 
     it('clears it for a blank or null nickname', async () => {
       mockRepo.update.mockResolvedValue({} as never);
-      await expect(service.setOwnNickname(me, '   ')).resolves.toEqual({
+      await expect(service.setOwnNickname(...me, '   ')).resolves.toEqual({
         nickname: null,
         enabled: true,
       });
-      await service.setOwnNickname(me, null);
+      await service.setOwnNickname(...me, null);
       expect(mockRepo.update).toHaveBeenLastCalledWith('member-1', {
         nickname: null,
       });
@@ -433,17 +435,17 @@ describe('MemberService', () => {
 
     it('refuses a link or a nickname over the limit', async () => {
       await expect(
-        service.setOwnNickname(me, 'see frapp.live'),
+        service.setOwnNickname(...me, 'see frapp.live'),
       ).rejects.toThrow(InvalidInputError);
-      await expect(service.setOwnNickname(me, 'x'.repeat(33))).rejects.toThrow(
-        InvalidInputError,
-      );
+      await expect(
+        service.setOwnNickname(...me, 'x'.repeat(33)),
+      ).rejects.toThrow(InvalidInputError);
       expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     it('refuses while the chapter has nicknames off', async () => {
       mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
-      await expect(service.setOwnNickname(me, 'Jordo')).rejects.toThrow(
+      await expect(service.setOwnNickname(...me, 'Jordo')).rejects.toThrow(
         NotAllowedError,
       );
       expect(mockRepo.update).not.toHaveBeenCalled();
@@ -452,10 +454,20 @@ describe('MemberService', () => {
     it('reads the saved nickname and the switch', async () => {
       mockRepo.findById.mockResolvedValue({ nickname: 'Jordo' } as never);
       mockChapterRepo.findById.mockResolvedValue({ nicknames_enabled: false });
-      await expect(service.ownNickname(me)).resolves.toEqual({
+      await expect(service.ownNickname(...me)).resolves.toEqual({
         nickname: 'Jordo',
         enabled: false,
       });
+    });
+
+    it('fails, rather than reading as off, when the chapter cannot be read', async () => {
+      mockRepo.findById.mockResolvedValue({ nickname: 'Jordo' } as never);
+      mockChapterRepo.findById.mockRejectedValue(new Error('read failed'));
+      await expect(service.ownNickname(...me)).rejects.toThrow('read failed');
+      await expect(service.setOwnNickname(...me, 'Jordo')).rejects.toThrow(
+        'read failed',
+      );
+      expect(mockRepo.update).not.toHaveBeenCalled();
     });
 
     it('carries shown nicknames on the roster', async () => {

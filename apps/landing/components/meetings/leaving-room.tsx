@@ -2,9 +2,9 @@ import { memberOf } from "../building/chapter";
 import { PhonePicture } from "../building/phone-frame";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
+import { Someone } from "../building/standing";
 import { FrontDoor } from "./front-door";
 import styles from "./leaving-room.module.css";
-import { OnTheirFeet } from "./on-their-feet";
 import posted from "./pictures/posted-sam.webp";
 import { TakenPipe } from "./pipes";
 
@@ -44,7 +44,9 @@ export function LeavingRoom() {
                   role="img"
                   aria-label={memberOf(who)?.name}
                 >
-                  <OnTheirFeet who={who} x={60} />
+                  <g transform="translate(60 256) scale(1.04)">
+                    <Someone who={who} />
+                  </g>
                 </svg>
               </li>
             ))}

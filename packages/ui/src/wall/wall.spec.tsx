@@ -1,0 +1,60 @@
+import { paper } from "@repo/theme/paper";
+import { createElement } from "react";
+import { describe, expect, it } from "vitest";
+import {
+  draw,
+  partsOnPhone,
+  partsOnWeb,
+  styleOnPhone,
+  words,
+} from "../../testing/parts";
+import { wallLook } from "./wall.look";
+import { Wall as PhoneWall, WallDay as PhoneDay } from "./wall.phone";
+import { wallDayStates } from "./wall.states";
+import { Wall as WebWall, WallDay as WebDay } from "./wall.web";
+
+describe.each(Object.entries(wallDayStates))(
+  "a day with %s",
+  (_, { props, draws }) => {
+    it("draws its parts on web", () => {
+      expect(partsOnWeb(wallLook, draw(WebDay, props))).toEqual(draws);
+    });
+
+    it("draws its parts on the phone", () => {
+      expect(partsOnPhone(wallLook, draw(PhoneDay, props))).toEqual(draws);
+    });
+  },
+);
+
+describe("the wall", () => {
+  const props = {
+    month: "December",
+    letters: ["S", "M", "T", "W", "T", "F", "S"],
+    children: createElement(PhoneDay, { number: "1", dots: [] }),
+  };
+
+  it("says the month, then a letter a day, then its days on both", () => {
+    const said = ["December", ...props.letters, "1"];
+    expect(words(draw(PhoneWall, props))).toEqual(said);
+    expect(
+      words(
+        draw(WebWall, {
+          ...props,
+          children: createElement(WebDay, { number: "1", dots: [] }),
+        }),
+      ),
+    ).toEqual(said);
+  });
+
+  it("marks today in rust and the days outside the month more quietly", () => {
+    const digits = (state: string) =>
+      styleOnPhone(
+        wallLook,
+        draw(PhoneDay, wallDayStates[state]!.props),
+        "digits",
+      );
+    expect(digits("today, and picked").color).toBe(paper.inkRust);
+    expect(digits("in the week before the month").color).toBe(paper.inkMuted);
+    expect(digits("nothing on it").color).toBe(paper.ink);
+  });
+});

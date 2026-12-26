@@ -94,7 +94,7 @@ function ThreadList({
 }
 
 /** A thread under its conversation, with the line curving into it. */
-export function ElbowRow({
+function ElbowRow({
   title,
   label,
   track,

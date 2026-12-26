@@ -6,7 +6,7 @@ import { captureLandingCta } from "../../lib/posthog/client";
 import { YOU } from "../building/people";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
-import { useSeen, useSequence } from "../scenes/motion";
+import { useFirstPress } from "../building/motion";
 import { Breakfast, Pasta, Tacos } from "./dishes";
 import styles from "./kitchen.module.css";
 import poll from "./pictures/poll.webp";
@@ -106,9 +106,11 @@ const votedFor = ({ name, voters }: Dish) =>
 
 /** The kitchen on a night everybody is hungry: the poll, and a line behind each dish as long as its bar. */
 export function Kitchen() {
-  const [ref, seen] = useSeen<HTMLElement>();
   const [vote, setVote] = useState<number | null>(null);
-  useSequence(seen, [[WAIT, () => setVote((mine) => mine ?? BREAKFAST)]]);
+  const { ref, stop } = useFirstPress(
+    { share: 0.95, wait: WAIT, goesIn: false },
+    () => setVote(BREAKFAST),
+  );
   return (
     <Room className={styles.kitchen} labelledBy="poll-title">
       <div className={`${rooms.inside} ${styles.tiles}`}>
@@ -140,8 +142,10 @@ export function Kitchen() {
                   aria-pressed={vote === i}
                   data-next={(vote === null && i === BREAKFAST) || undefined}
                   style={{ "--option": i } as React.CSSProperties}
+                  onFocus={stop}
                   onClick={() => {
                     captureLandingCta("vote-poll", "scene");
+                    stop();
                     setVote(i);
                   }}
                 />

@@ -1,0 +1,308 @@
+.gallery {
+  --paint: #1f4f41;
+  --floor-height: 128px;
+  --floor:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.16) 0 2px,
+      transparent 2px 118px
+    ),
+    #6f4329;
+  --lamp: radial-gradient(
+    30% 50% at 26% 34%,
+    rgba(255, 236, 190, 0.14),
+    transparent
+  );
+}
+.floor {
+  display: grid;
+  grid-template-columns: minmax(0, 402px) minmax(0, 1fr);
+  gap: 0 clamp(48px, 6.5vw, 104px);
+  min-height: 760px;
+  padding-bottom: 56px;
+}
+.words {
+  position: relative;
+  z-index: 3;
+}
+
+.card {
+  overflow: hidden;
+  margin-top: clamp(34px, 3.6vw, 52px);
+  padding: 8px 0 10px;
+  border-radius: 20px;
+  background: #0a0a0c;
+  box-shadow:
+    0 0 0 1.5px #6fae96,
+    0 24px 44px rgba(0, 20, 14, 0.5);
+}
+.answer {
+  --spot-hover: rgba(255, 255, 255, 0.08);
+  position: relative;
+}
+.answer img {
+  width: 100%;
+}
+.answer button {
+  border-radius: 9px;
+}
+.answer button::before {
+  inset: 0;
+}
+.answer button[data-lit] {
+  background: rgba(253, 197, 84, 0.1);
+  box-shadow: inset 0 0 0 2px var(--site-gold);
+}
+
+.wall {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 0.82fr 1fr;
+  align-content: start;
+  gap: clamp(96px, 7.2vw, 108px) clamp(28px, 3vw, 44px);
+  padding-top: 34px;
+}
+.picture {
+  position: relative;
+  align-self: start;
+  /* Clear of the nav, with its lamp, and with its number. */
+  scroll-margin: 130px 0 70px;
+}
+.picture:first-child {
+  grid-row: 1 / 3;
+  margin-top: 26px;
+}
+.frame {
+  padding: 13px;
+  border-radius: 3px;
+  background: linear-gradient(
+    135deg,
+    #f3d58a,
+    #b98a34 30%,
+    #e7c06a 52%,
+    #8f6722 80%,
+    #d6ab55
+  );
+  box-shadow: 0 18px 26px rgba(0, 16, 10, 0.5);
+}
+.mount {
+  padding: clamp(12px, 1.3vw, 18px);
+  background: #17151b;
+  box-shadow: inset 0 0 0 2px #a77d2e;
+}
+.mount img {
+  width: 100%;
+  border-radius: 4px;
+}
+.picture:first-child .mount {
+  background: #f3ebda;
+}
+/* A brass lamp over the frame, on its arm. */
+.lamp {
+  position: absolute;
+  top: -30px;
+  left: 50%;
+  z-index: 2;
+  width: 38%;
+  min-width: 92px;
+  height: 11px;
+  border-radius: 9px;
+  background: linear-gradient(#ffe3a0, #b98a34);
+  translate: -50%;
+}
+.lamp::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: -1;
+  width: 5px;
+  height: 22px;
+  background: #a77d2e;
+  translate: -50%;
+}
+/* Its light, down over the picture. */
+.picture::after {
+  content: "";
+  position: absolute;
+  inset: -22px -9% -14px;
+  z-index: 1;
+  background: radial-gradient(
+    50% 78% at 50% 0,
+    rgba(255, 232, 170, 0.5),
+    rgba(255, 226, 150, 0.15) 58%,
+    transparent
+  );
+  mask: linear-gradient(transparent, #000 60px);
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.number {
+  position: absolute;
+  bottom: -40px;
+  left: 50%;
+  padding: 6px 15px;
+  border-radius: 3px;
+  background: linear-gradient(#ffe3a0, #d6ab55);
+  box-shadow: 0 3px 5px rgba(0, 16, 10, 0.4);
+  color: #2b1d00;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1;
+  translate: -50%;
+}
+.picture[data-lit] .number {
+  box-shadow:
+    0 0 0 3px var(--paint),
+    0 0 0 6px var(--site-gold);
+}
+
+.bylaws {
+  color: #211d19;
+  font-family: Georgia, "Times New Roman", serif;
+}
+.title {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #cdbf9f;
+  font-size: clamp(25px, 2.3vw, 33px);
+  line-height: 1.15;
+}
+.rule {
+  margin-top: 18px;
+  font-size: clamp(16.5px, 1.4vw, 20px);
+}
+.rule mark {
+  padding: 0.1em 0;
+  background: #fdd97a;
+  color: inherit;
+}
+.line {
+  display: block;
+  height: 8px;
+  margin-top: 24px;
+  border-radius: 9px;
+  background: #d9cdb3;
+}
+.line + .line {
+  width: 62%;
+  margin-top: 14px;
+}
+
+.visitors {
+  position: absolute;
+  bottom: 44px;
+  left: -14px;
+  z-index: 4;
+  width: 240px;
+  height: auto;
+}
+.rope {
+  position: absolute;
+  right: 4%;
+  bottom: 6px;
+  z-index: 5;
+  width: 520px;
+  height: auto;
+}
+.shortRope {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .picture[data-dark] .frame {
+    filter: brightness(0.4);
+  }
+  .picture[data-dark]::after {
+    opacity: 0;
+  }
+}
+/* Nobody has to look twice when the lamps don't come on by themselves. */
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  .wall[data-lit="none"] .frame {
+    filter: none;
+  }
+  .wall[data-lit="none"] .picture::after {
+    opacity: 1;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .floor {
+    grid-template-columns: minmax(0, 370px) minmax(0, 400px);
+    justify-content: space-between;
+  }
+  .wall {
+    grid-template-columns: 1fr;
+    gap: 86px;
+    padding-bottom: 132px;
+  }
+  .picture:first-child {
+    grid-row: auto;
+    margin: 0;
+  }
+  .line {
+    display: none;
+  }
+  .rope {
+    right: 0;
+    width: 400px;
+  }
+  .visitors {
+    width: 210px;
+  }
+}
+@media (max-width: 899px) {
+  .gallery {
+    --floor-height: 168px;
+  }
+  .floor {
+    display: block;
+    max-width: 430px;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  .wall {
+    grid-template-columns: 1fr;
+    gap: 86px;
+    margin-top: 62px;
+    padding: 0 6px;
+  }
+  .picture:first-child {
+    grid-row: auto;
+    margin: 0;
+  }
+  .visitors {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    display: block;
+    width: 228px;
+    margin: 74px auto 0;
+    padding-bottom: 26px;
+  }
+  .rope {
+    display: none;
+  }
+  .shortRope {
+    position: absolute;
+    right: 0;
+    bottom: 62px;
+    left: 0;
+    z-index: 3;
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    transition: filter 0.5s;
+  }
+  .picture::after {
+    transition: opacity 0.5s;
+  }
+  .number {
+    transition: box-shadow 0.3s;
+  }
+}

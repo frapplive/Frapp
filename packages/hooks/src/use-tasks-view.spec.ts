@@ -11,6 +11,7 @@ import {
 } from "./calendar-task-view";
 import { toTaskRow } from "./task-page";
 import {
+  taskBlocks,
   taskRowLead,
   tasksEmptyPlace,
   useNudgeAll,
@@ -51,6 +52,43 @@ it("never says the chapter's board is clear to someone who can't see it (#9088)"
   expect(tasksEmptyPlace("chapter", { canManage: false })).toBe("openTasks");
   expect(tasksEmptyPlace("given", { canManage: true })).toBe("givenTasks");
   expect(tasksEmptyPlace("mine", { canManage: true })).toBe("myTasks");
+});
+
+describe("how the page is drawn", () => {
+  const sections = (...keys: string[]): TaskViewSection[] =>
+    keys.map((key) => ({ key, title: key, count: null, rows: [] }));
+  const drawn = (...keys: string[]) => {
+    const { main, aside } = taskBlocks(sections(...keys));
+    const say = (blocks: typeof main) =>
+      blocks.map(
+        ({ look, sections: on }) =>
+          `${look}: ${on.map(({ section, at }) => `${section.key} ${at}`).join(", ")}`,
+      );
+    return { main: say(main), aside: say(aside) };
+  };
+
+  it("puts one's own on one pad, each knowing its place in the view", () => {
+    expect(
+      drawn("waiting", "mine:overdue", "mine:later", "done", "up-for-grabs"),
+    ).toEqual({
+      main: ["notes: waiting 0", "pad: mine:overdue 1, mine:later 2, done 3"],
+      aside: ["offers: up-for-grabs 4"],
+    });
+  });
+
+  it("keeps other people's as rows, a heading each", () => {
+    expect(drawn("chapter:overdue", "chapter:today", "suggested")).toEqual({
+      main: ["rows: chapter:overdue 0", "rows: chapter:today 1"],
+      aside: ["rows: suggested 2"],
+    });
+  });
+
+  it("leaves nothing aside when there is nothing for it to stand beside", () => {
+    expect(drawn("up-for-grabs", "last-year")).toEqual({
+      main: ["offers: up-for-grabs 0", "rows: last-year 1"],
+      aside: [],
+    });
+  });
 });
 
 describe("a section's rows", () => {

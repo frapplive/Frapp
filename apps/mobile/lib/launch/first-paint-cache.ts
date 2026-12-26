@@ -37,8 +37,8 @@ import { holdBlockFloor } from "./kept-block-floor";
  * (`@repo/chat-core/first-chunk`). The rules for what is
  * kept on a device: `spec/ui/resilience/caching.md` § Cache Layers.
  *
- * Without it every launch waited on the channel list, `/v1/users/me` and the
- * last channel's messages before the launch logo could lift, and the logo's
+ * Without it a launch waited on `/v1/users/me`, the channel list and, into a
+ * channel, its messages before the launch logo could lift, and the logo's
  * 4 s cap (`lib/launch/launch-gate.ts`) was where many opens ended.
  *
  * ## What it is not
@@ -55,8 +55,8 @@ import { holdBlockFloor } from "./kept-block-floor";
  * - **`/v1/users/me`, whole, in the keychain** (SecureStore, through the
  *   session's own store, `lib/session-store.ts`). Web keeps only the viewer's `users.id`
  *   and never seeds `["user","me"]`, because a partial profile there would be
- *   a worse bug than a slow one; the phone's chat runtime, chat home's launch
- *   jump and the thread all read `users.id` through `["user","me"]`
+ *   a worse bug than a slow one; the phone's chat runtime, chat home and the
+ *   thread all read `users.id` through `["user","me"]`
  *   (`useViewerUserId`), so the phone keeps the whole row instead of a part.
  *   It holds personal details, which is why it is encrypted at rest like the
  *   sign-in itself (Paul, 2026-11-20). `users.id` never changes for an auth
@@ -395,7 +395,7 @@ export const KEPT_TAILS_MAX_CHARS = 600_000;
  * The tails with `tail` first, at most `FIRST_CHUNK_CHANNEL_LIMIT` and
  * `KEPT_TAILS_MAX_CHARS`, dropping the channels read longest ago first: only
  * channels the member opened are written (read-aheads are not), and the one
- * opened last is the one the next launch most likely lands in.
+ * opened last is the one a swipe left on Chat home brings back.
  */
 export function withTail(
   tails: readonly KeptTail[],

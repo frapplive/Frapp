@@ -31,9 +31,9 @@ type SwipeChannel = LandingChannel & {
  * they left it and with its draft, the way Discord's phone app swipes between the channel list and
  * the open channel. Today's Chats list has done so since #6641
  * (`spec/ui/mobile/screens.md` § s04), and this is that swipe carried over,
- * reading the same rule (`lib/chat/swipe-to-last.ts`): the conversation is
- * the one the launch jump would open, so one hidden, deleted or no longer
- * visible since is not brought back, and with none the swipe does nothing.
+ * reading the same rule (`lib/chat/swipe-to-last.ts`): one hidden, deleted or
+ * no longer visible since is not brought back, and with none the swipe does
+ * nothing.
  * Swiping back to the list is the channel's own back gesture.
  *
  * `open` pushes the conversation (the caller opens it at the member's place,

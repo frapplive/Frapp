@@ -19,15 +19,19 @@ import {
   type CalendarTask,
 } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
-import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
+import {
+  TASK_VIEW_WORDS,
+  type TaskViewScope,
+} from "@repo/hooks/calendar-task-view";
 import { calendarPostingPath } from "../tasks/task-paths";
 import { CalendarPanelHost } from "./calendar-panel";
 import { CalendarPage } from "./calendar-page";
+import { TasksPage } from "./tasks-page";
 
 /**
- * Calendar in the new look (#7002, #7003): Schedule's days and rows, the
- * overdue row, Mine and All, Required with how each went, the
- * event types filter, Month's grid, and `?day=`.
+ * Calendar (#9143): the days on the wall and what is on from the one picked,
+ * what the word beside its name shows and hides, what waits on an officer,
+ * and `?day=`; and its Tasks page (`TasksPage`).
  */
 
 // Thursday, December 3, at noon, built from local parts so the days hold
@@ -46,10 +50,16 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   permissions: ["members:view", "events:create"] as string[],
+  /** They are still being read, for the first time on this device. */
+  permissionsOut: false,
   hold: null as string | null,
   chatOnly: false,
   scrolled: [] as (string | null)[],
   tasks: [] as Record<string, unknown>[],
+  tasksRead: "read" as "read" | "loading" | "failed",
+  retryTasks: vi.fn(),
+  /** The page's width, `null` before it is measured. */
+  width: null as number | null,
   open: [] as Record<string, unknown>[],
   suggestions: [] as Record<string, unknown>[],
   meetings: [] as Record<string, unknown>[],
@@ -74,7 +84,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks/shell-look", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  useShellLook: () => ({ access: { permissions: state.permissions } }),
+  useShellLook: () => ({
+    access: {
+      permissions: state.permissionsOut ? undefined : state.permissions,
+    },
+  }),
 }));
 vi.mock("@repo/hooks/use-task-nudges", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-nudges")>()),
@@ -102,6 +116,9 @@ vi.mock("../ui/toast", async (importOriginal) => ({
     (message: (typeof state.toasts)[number]) => state.toasts.push(message),
   ),
 }));
+vi.mock("../ui/element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: state.width }),
+}));
 vi.mock("../ui/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>
     state.scrolled.push(node ? node.id : null),
@@ -124,16 +141,16 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
           scope,
           viewerId: "me",
           canManage,
-          nameOf: (id: string) => id,
+          nameFor: (id: string) => id,
           now: NOW,
         }),
         canManage,
         scope,
         scopes: real.taskViewScopes(canManage),
-        loading: false,
-        failed: false,
+        loading: state.tasksRead === "loading",
+        failed: state.tasksRead === "failed",
         retrying: false,
-        retry: vi.fn(),
+        retry: state.retryTasks,
       };
     },
   };
@@ -207,7 +224,10 @@ vi.mock("@repo/hooks/calendar-view", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useMyPermissions: () =>
+    state.permissionsOut
+      ? { data: undefined, failureCount: 0, fetchStatus: "fetching" }
+      : { data: { permissions: state.permissions } },
 }));
 vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-events")>()),
@@ -290,6 +310,7 @@ function calendar(
       task("housing", "Submit your spring housing form", 0),
       task("old", "Return the cash box", -3, "overdue"),
     ],
+    taskRows: state.tasks,
     birthdays: [
       {
         kind: "birthdays",
@@ -318,13 +339,17 @@ let view: ReturnType<typeof render> | null = null;
 
 beforeEach(() => {
   state.params = new URLSearchParams();
+  state.tasks = [];
+  state.tasksRead = "read";
+  state.width = null;
   state.data = calendar();
   state.push.mockReset();
+  state.replace.mockReset();
   state.permissions = ["members:view", "events:create"];
+  state.permissionsOut = false;
   state.hold = null;
   state.chatOnly = false;
   state.scrolled = [];
-  state.tasks = [];
   state.updateTask.mockReset();
   state.markDone.mockClear();
   state.open = [];
@@ -340,12 +365,32 @@ afterEach(() => {
   view = null;
 });
 
-function draw() {
-  view = render(<CalendarPage />);
+function draw(page = <CalendarPage />) {
+  view = render(page);
   return view;
 }
 
-describe("Schedule", () => {
+/** What the word beside Calendar's name shows, and the list it opens. */
+const shown = (word: string) => `${CALENDAR_WORDS.shown}, ${word}`;
+const openShown = () =>
+  userEvent.click(
+    screen.getByRole("button", { name: new RegExp(`^${shown("")}`) }),
+  );
+/** A day on the wall, by what is on it. */
+const onWall = (what: RegExp) =>
+  screen
+    .getAllByRole("button")
+    .filter(
+      (button) =>
+        button.hasAttribute("data-day") &&
+        what.test(button.getAttribute("aria-label") ?? ""),
+    );
+const picked = () =>
+  document
+    .querySelector('[data-day][aria-pressed="true"]')
+    ?.getAttribute("data-day");
+
+describe("the days", () => {
   it("says when the filters hid everything, with the way back (#9088)", async () => {
     const none = { events: [], tasks: [], birthdays: [] };
     state.data = calendar({ showTasks: false }, none);
@@ -367,14 +412,13 @@ describe("Schedule", () => {
     expect(screen.getByText(EMPTY_PLACES.calendar.line)).toBeTruthy();
   });
 
-  it("opens on Today with its tasks, the overdue row, and Mine's events", () => {
+  it("opens on today with its tasks, what is overdue, and your events", () => {
     draw();
-    expect(
-      screen.getByRole("tab", { name: "Schedule", selected: true }),
-    ).toBeTruthy();
     const today = screen.getByRole("region", { name: /^Today/ });
-    expect(within(today).getByText("1 overdue task")).toBeTruthy();
-    expect(within(today).getByText(/^It was due /)).toBeTruthy();
+    // One overdue task is drawn as itself.
+    expect(
+      within(today).getByRole("link", { name: /^Return the cash box/ }),
+    ).toBeTruthy();
     expect(
       within(today).getByRole("link", {
         name: /Submit your spring housing form/,
@@ -385,56 +429,33 @@ describe("Schedule", () => {
     ).toBeTruthy();
     // Not invited: hidden under Mine.
     expect(screen.queryByText("Open game night")).toBeNull();
-    // Required of the viewer is stamped on its ticket.
+    // Required of the viewer is said on its ticket.
     const cleanup = screen.getByRole("link", { name: /^House cleanup/ });
     expect(within(cleanup).getByText("Required")).toBeTruthy();
     expect(cleanup).toHaveAccessibleName(/, Required$/);
     expect(screen.getByText("Jordan Ellis's birthday")).toBeTruthy();
   });
 
-  it("shows every event it can see under All", async () => {
+  it("opens an event beside the days, keeping the day picked (#8138)", () => {
+    state.params = new URLSearchParams({ day: day(1) });
     draw();
-    await userEvent.click(screen.getByRole("radio", { name: "All" }));
-    expect(screen.getByRole("link", { name: /^Open game night/ })).toBeTruthy();
-  });
-
-  it("hides an event type from the filter", async () => {
-    draw();
-    await userEvent.click(
-      screen.getByRole("button", { name: "2 event types shown" }),
-    );
-    await userEvent.click(screen.getByRole("checkbox", { name: /Chapter/ }));
-    expect(
-      screen.queryByRole("link", { name: /^Power Point Night/ }),
-    ).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "1 of 2 event types shown" }),
-    ).toBeTruthy();
-  });
-
-  it("opens an event beside the list, keeping its day (#8138)", () => {
-    state.params = new URLSearchParams("day=2026-12-18");
-    draw();
-    expect(
-      screen.getByRole("tab", { name: "Month", selected: true }),
-    ).toBeTruthy();
     expect(
       screen
-        .getByRole("link", { name: "Power Point Night" })
+        .getByRole("link", { name: /^Power Point Night/ })
         .getAttribute("href"),
-    ).toBe("/events?day=2026-12-18&event=power");
+    ).toBe(`/events?day=${day(1)}&event=power`);
   });
 
-  it("holds the open event's row grey, as a task's (#8138)", () => {
+  it("holds the ticket of the event open beside it (#8138)", () => {
     view = render(
       <CalendarPanelHost open={{ kind: "event", id: "power" }}>
         <CalendarPage />
       </CalendarPanelHost>,
     );
     const held = screen
-      .getAllByRole("listitem")
-      .filter((row) => row.getAttribute("aria-current") === "true");
-    expect(held.map((row) => row.textContent)).toEqual([
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "true");
+    expect(held.map((link) => link.textContent)).toEqual([
       expect.stringContaining("Power Point Night"),
     ]);
   });
@@ -457,29 +478,163 @@ describe("Schedule", () => {
     ]);
   });
 
-  it("goes to Tasks from the overdue row", async () => {
-    draw();
-    await userEvent.click(
-      screen.getByRole("button", { name: "1 overdue task" }),
+  it("sums several overdue tasks up in one note, which goes to Tasks", async () => {
+    state.data = calendar(
+      {},
+      {
+        tasks: [
+          task("old", "Return the cash box", -3, "overdue"),
+          task("older", "Hand back the keys", -5, "overdue"),
+        ],
+      },
     );
-    expect(
-      screen.getByRole("tab", { name: "Tasks", selected: true }),
-    ).toBeTruthy();
+    draw();
+    expect(screen.queryByText("Hand back the keys")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^2 overdue tasks/ }),
+    );
+    // On the member's own, whichever scope they left on.
+    expect(state.push).toHaveBeenCalledWith("/events?view=tasks&whose=mine");
   });
 
-  it("reads a date the calendar doesn't have as no day", () => {
-    state.params = new URLSearchParams({ day: "2026-02-31" });
+  it("ticks a task on its day, and offers it back", async () => {
+    state.tasks = [
+      taskRead("housing", "Submit your spring housing form", {
+        due_date: day(0),
+      }),
+    ];
+    state.data = calendar();
+    state.toasts = [];
+    draw();
+    await userEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Mark done: Submit your spring housing form",
+      }),
+    );
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "housing" }),
+      { photoPaths: [] },
+    );
+    expect(state.toasts.at(-1)).toMatchObject({
+      line: "Marked done",
+      action: { label: "Undo" },
+    });
+  });
+
+  it("has no box to tick while a change can't be saved", () => {
+    state.hold = "You're offline";
+    state.tasks = [
+      taskRead("housing", "Submit your spring housing form", {
+        due_date: day(0),
+      }),
+    ];
+    state.data = calendar();
     draw();
     expect(
-      screen.getByRole("tab", { name: "Schedule", selected: true }),
+      screen.getByRole("link", { name: /^Submit your spring housing form/ }),
     ).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("holds the days under what may wait on the viewer until that is known", () => {
+    state.tasks = [
+      taskRead("w1", "One", {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+    ];
+    state.data = calendar();
+    state.width = 500;
+    state.permissionsOut = true;
+    const officer = draw();
+    expect(screen.queryByRole("region", { name: /^Today/ })).toBeNull();
+    state.permissionsOut = false;
+    state.permissions = ["tasks:manage"];
+    officer.rerender(<CalendarPage />);
+    expect(screen.getByText(TASK_VIEW_WORDS.waitingOnYou)).toBeTruthy();
+    expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
+    officer.unmount();
+    // Beside them it pushes nothing down.
+    state.width = 1200;
+    state.permissionsOut = true;
+    draw();
+    expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
+  });
+
+  it("clips what waits on an officer beside the days, two of them, and the way to the rest", async () => {
+    const waiting = ["One", "Two", "Three"].map((title, n) =>
+      taskRead(`w${n}`, title, {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+    );
+    state.tasks = waiting;
+    state.data = calendar();
+    const member = draw();
+    expect(screen.queryByText(TASK_VIEW_WORDS.waitingOnYou)).toBeNull();
+    member.unmount();
+    state.permissions = ["tasks:manage"];
+    draw();
     expect(
-      screen.getAllByRole("region")[0]!.getAttribute("aria-label"),
-    ).toMatch(/^Today/);
+      screen.getByRole("link", { name: "One, jordan finished it" }),
+    ).toHaveAttribute("href", "/events?task=w0");
+    expect(screen.queryByText("Three")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.seeAll }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/events?view=tasks");
+  });
+
+  it("says it is loading rather than an empty month (#7607)", () => {
+    state.data = calendar({}, { events: [], loading: true });
+    draw();
+    expect(
+      screen.getByRole("status", { name: CALENDAR_WORDS.loading }),
+    ).toBeTruthy();
+    expect(screen.queryByText(EMPTY_PLACES.calendar.line)).toBeNull();
   });
 });
 
-describe("Required", () => {
+describe("what the word beside its name shows", () => {
+  it("shows every event it can see under All", async () => {
+    draw();
+    await openShown();
+    await userEvent.click(
+      screen.getByRole("option", { name: CALENDAR_WORDS.chapter }),
+    );
+    expect(screen.getByRole("link", { name: /^Open game night/ })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: shown(CALENDAR_WORDS.chapter) }),
+    ).toBeTruthy();
+  });
+
+  it("hides a kind of event, from the days and from the wall", async () => {
+    draw();
+    expect(onWall(/Power Point Night/)).toHaveLength(1);
+    await openShown();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Chapter" }));
+    expect(
+      screen.getByRole("checkbox", { name: "Chapter", checked: false }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Power Point Night")).toBeNull();
+    expect(onWall(/Power Point Night/)).toHaveLength(0);
+  });
+
+  it("goes to Tasks", async () => {
+    draw();
+    await openShown();
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.goToTasks }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/events?view=tasks");
+  });
+
   const required = (
     id: string,
     offset: number,
@@ -492,7 +647,7 @@ describe("Required", () => {
       excuse_pending: false,
     }) as unknown as RequiredEvent;
 
-  it("lists what is coming, then the semester's closed ones with how each went, and no count", () => {
+  it("lists what is coming under Required only, then the semester's closed ones with how each went, and no count", async () => {
     state.data = calendar(
       { required: true },
       {
@@ -504,132 +659,91 @@ describe("Required", () => {
       },
     );
     draw();
-    expect(
-      screen.getByRole("button", { name: "Required", pressed: true }),
-    ).toBeTruthy();
     expect(screen.queryByText(/overdue/)).toBeNull();
     expect(screen.getByText("Earlier this semester")).toBeTruthy();
     expect(screen.getByRole("link", { name: /, Missed$/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: /, Attended$/ })).toBeTruthy();
     expect(screen.queryByText(/of \d+/)).toBeNull();
+    await openShown();
+    expect(
+      screen.getByRole("switch", {
+        name: CALENDAR_WORDS.requiredOnly,
+        checked: true,
+      }),
+    ).toBeTruthy();
   });
 });
 
-describe("Month", () => {
-  it("says it is loading, with bars on the days, rather than an empty month (#7607)", async () => {
-    state.data = calendar({}, { events: [], loading: true });
-    view = render(
-      <CalendarPanelHost open={null}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    expect(
-      screen.getByRole("status", { name: CALENDAR_WORDS.loading }),
-    ).toBeTruthy();
-    const bars = () =>
-      screen
-        .getByRole("grid", { name: "December" })
-        .querySelectorAll(".fr\\:rounded-bar").length;
-    expect(bars()).toBeGreaterThan(5);
-
-    state.data = calendar({}, { events: [] });
-    view.rerender(
-      <CalendarPanelHost open={null}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    expect(bars()).toBe(0);
-  });
-
-  it("opens an event beside the month and holds its chip (#8138)", async () => {
-    view = render(
-      <CalendarPanelHost open={{ kind: "event", id: "power" }}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    const chip = within(
-      screen.getByRole("grid", { name: "December" }),
-    ).getByRole("link", { name: "Power Point Night" });
-    expect(chip).toHaveAttribute("href", "/events?event=power");
-    expect(chip).toHaveAttribute("aria-current", "true");
-  });
-
-  it("draws the month with day links, holds the open day, clears day on Schedule, and pages", async () => {
-    view = render(
-      <CalendarPanelHost open={null}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    const grid = screen.getByRole("grid", { name: "December" });
-    expect(
-      within(grid).getByRole("link", { name: "Power Point Night" }),
-    ).toBeTruthy();
-    const today = within(grid)
-      .getAllByRole("gridcell")
-      .find((cell) => cell.getAttribute("aria-current") === "date")!;
-    expect(
-      within(today).getByRole("button", { name: "1 task due" }),
-    ).toBeTruthy();
-    expect(
-      within(today)
-        .getByRole("link", { name: /Submit|1 task due/ })
-        .getAttribute("href"),
-    ).toBe(`/events?day=${day(0)}`);
-
-    // An address with day opens Month on that month with the day held.
-    state.params = new URLSearchParams({ day: "2027-01-12" });
-    view.rerender(
-      <CalendarPanelHost open={{ kind: "day", id: "2027-01-12" }}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    expect(
-      screen.getByRole("tab", { name: "Month", selected: true }),
-    ).toBeTruthy();
-    const janGrid = screen.getByRole("grid", { name: /January/ });
-    const held = within(janGrid)
-      .getAllByRole("gridcell")
-      .find((cell) => cell.getAttribute("aria-selected") === "true");
-    expect(held).toBeTruthy();
-    expect(within(held!).getByText("12")).toBeTruthy();
-
-    // Switching off Month replaces the address without day.
-    await userEvent.click(screen.getByRole("tab", { name: "Schedule" }));
-    expect(state.replace).toHaveBeenCalledWith("/events");
-
-    // Next month still pages.
-    state.params = new URLSearchParams();
-    view.rerender(
-      <CalendarPanelHost open={null}>
-        <CalendarPage />
-      </CalendarPanelHost>,
-    );
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    await userEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(screen.getByRole("grid", { name: /February/ })).toBeTruthy();
-  });
-
-  it("opens an event chip's own menu on a right click, as Schedule's (#7925)", async () => {
-    state.permissions = ["*"];
+describe("the days on the wall", () => {
+  it("rings today, and says what is on a day", () => {
     draw();
-    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
-    const grid = screen.getByRole("grid", { name: "December" });
-    await userEvent.pointer({
-      keys: "[MouseRight]",
-      target: within(grid).getByRole("link", { name: "Power Point Night" }),
-    });
+    expect(screen.getByRole("heading", { name: "December" })).toBeTruthy();
+    expect(picked()).toBe(day(0));
     expect(
-      screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
-    ).toEqual([
-      "Edit event",
-      "Duplicate",
-      "Copy link",
-      "Send in chat",
-      "Delete event",
-    ]);
+      document
+        .querySelector(`[data-day="${day(0)}"]`)
+        ?.getAttribute("aria-current"),
+    ).toBe("date");
+    expect(onWall(/House cleanup/)[0]?.getAttribute("data-day")).toBe(day(3));
+  });
+
+  it("picks a day, and today by picking it", async () => {
+    const drawn = draw();
+    await userEvent.click(onWall(/House cleanup/)[0]!);
+    expect(state.replace).toHaveBeenLastCalledWith(`/events?day=${day(3)}`);
+    state.params = new URLSearchParams({ day: day(3), event: "power" });
+    drawn.rerender(<CalendarPage />);
+    expect(picked()).toBe(day(3));
+    expect(screen.queryByRole("region", { name: /^Today/ })).toBeNull();
+    // What is open beside the days stays open.
+    await userEvent.click(
+      document.querySelector<HTMLElement>(`[data-day="${day(0)}"]`)!,
+    );
+    expect(state.replace).toHaveBeenLastCalledWith("/events?event=power");
+  });
+
+  it("is a week over the days where there is no room beside them, and the month once pulled", async () => {
+    state.width = 400;
+    draw();
+    expect(onWall(/./)).toHaveLength(7);
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.openMonth }),
+    );
+    expect(onWall(/./).length).toBeGreaterThanOrEqual(35);
+    await userEvent.click(
+      screen.getByRole("button", { name: CALENDAR_WORDS.closeMonth }),
+    );
+    expect(onWall(/./)).toHaveLength(7);
+  });
+
+  it("opens on the month a link's day is in, and turns", async () => {
+    state.params = new URLSearchParams({ day: "2027-01-12" });
+    draw();
+    expect(screen.getByRole("heading", { name: "January 2027" })).toBeTruthy();
+    expect(picked()).toBe("2027-01-12");
+    await userEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(screen.getByRole("heading", { name: "February 2027" })).toBeTruthy();
+    // Turning the page picks nothing.
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("reads a date the calendar doesn't have as no day", () => {
+    state.params = new URLSearchParams({ day: "2026-02-31" });
+    draw();
+    expect(picked()).toBe(day(0));
+    expect(screen.getByRole("region", { name: /^Today/ })).toBeTruthy();
+  });
+
+  it("is one Tab stop, which the arrows move about in", async () => {
+    draw();
+    const stops = [...document.querySelectorAll<HTMLElement>("[data-day]")];
+    expect(stops.filter((stop) => stop.tabIndex === 0)).toHaveLength(1);
+    const at = stops.findIndex((stop) => stop.tabIndex === 0);
+    act(() => stops[at]!.focus());
+    await userEvent.keyboard("{ArrowRight}{ArrowDown}");
+    expect(document.activeElement).toBe(stops[at + 8]);
+    await userEvent.keyboard("{ArrowUp}{ArrowLeft}");
+    expect(document.activeElement).toBe(stops[at]);
   });
 });
 
@@ -644,6 +758,13 @@ describe("states", () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "New event" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1");
+  });
+
+  it("starts New event on the day picked", async () => {
+    state.params = new URLSearchParams({ day: day(3) });
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "New event" }));
+    expect(state.push).toHaveBeenCalledWith(`/events?new=1&day=${day(3)}`);
   });
 
   it("takes New event away in a chat only chapter, and says Read only (#8877)", () => {
@@ -697,10 +818,15 @@ function posting(id: string, title: string, extra = {}) {
 }
 
 describe("Tasks (#7004)", () => {
-  async function openTasks() {
-    draw();
-    await userEvent.click(screen.getByRole("tab", { name: "Tasks" }));
-  }
+  const openTasks = async () => void draw(<TasksPage />);
+  const whose = () =>
+    screen.getByRole("button", {
+      name: new RegExp(`^${TASK_VIEW_WORDS.scope}`),
+    });
+  const pickWhose = async (name: string) => {
+    await userEvent.click(whose());
+    await userEvent.click(screen.getByRole("option", { name }));
+  };
 
   function headings() {
     return screen
@@ -708,12 +834,12 @@ describe("Tasks (#7004)", () => {
       .map((h) => h.textContent);
   }
 
-  it("opens on Tasks from an old Activity or Tasks link", () => {
-    state.params = new URLSearchParams({ view: "tasks" });
-    draw();
-    expect(
-      screen.getByRole("tab", { name: "Tasks", selected: true }),
-    ).toBeTruthy();
+  it("is a page under Calendar, which its name goes back to", async () => {
+    await openTasks();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to Calendar" }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/events");
   });
 
   it("lists a member's own tasks by when they're due, and Up for grabs last", async () => {
@@ -729,7 +855,7 @@ describe("Tasks (#7004)", () => {
     await openTasks();
     expect(headings()).toEqual(["Overdue", "This week", "Up for grabs"]);
     expect(
-      screen.getByRole("link", { name: "Return the cash box" }),
+      screen.getByRole("link", { name: /^Return the cash box/ }),
     ).toHaveAttribute("href", "/events?task=t-late");
     expect(screen.queryByText("Someone else's")).toBeNull();
   });
@@ -741,14 +867,14 @@ describe("Tasks (#7004)", () => {
     ];
     await openTasks();
     await userEvent.click(
-      screen.getByRole("button", { name: "Mark done: Wipe the counters" }),
+      screen.getByRole("checkbox", { name: "Mark done: Wipe the counters" }),
     );
     expect(state.markDone).toHaveBeenCalledWith(
       expect.objectContaining({ id: "t-plain" }),
       { photoPaths: [] },
     );
     expect(
-      screen.queryByRole("button", { name: "Mark done: Wash the rags" }),
+      screen.queryByRole("checkbox", { name: "Mark done: Wash the rags" }),
     ).toBeNull();
   });
 
@@ -756,15 +882,12 @@ describe("Tasks (#7004)", () => {
     state.tasks = [taskRead("t-plain", "Wipe the counters")];
     state.toasts = [];
     await openTasks();
-    const tick = screen.getByRole("button", {
-      name: "Mark done: Wipe the counters",
-    });
-    await userEvent.hover(tick);
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Mark done");
-    await userEvent.click(tick);
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Mark done: Wipe the counters" }),
+    );
     // The read still says open here; the held row is drawn done over it.
     expect(
-      await screen.findByRole("button", {
+      await screen.findByRole("checkbox", {
         name: "Mark not done: Wipe the counters",
       }),
     ).toBeInTheDocument();
@@ -787,9 +910,7 @@ describe("Tasks (#7004)", () => {
   it("opens a member's own task's menu on a right click (#8003)", async () => {
     state.tasks = [taskRead("t-plain", "Wipe the counters")];
     await openTasks();
-    // The row itself takes the right click: nothing between it and its
-    // list, so the list's lines between rows stay (review, #8003).
-    const link = screen.getByRole("link", { name: "Wipe the counters" });
+    const link = screen.getByRole("link", { name: /^Wipe the counters/ });
     expect(link.closest('[role="listitem"]')?.parentElement).toHaveAttribute(
       "role",
       "list",
@@ -806,7 +927,7 @@ describe("Tasks (#7004)", () => {
     );
     // The row's own tick: it stays, ticked, and the toast offers Undo.
     expect(
-      await screen.findByRole("button", {
+      await screen.findByRole("checkbox", {
         name: "Mark not done: Wipe the counters",
       }),
     ).toBeInTheDocument();
@@ -830,7 +951,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
+    await pickWhose(TASK_VIEW_WORDS.given);
     await userEvent.pointer({
       keys: "[MouseRight]",
       target: screen.getByRole("link", { name: /Stack the chairs/ }),
@@ -859,7 +980,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    await pickWhose(TASK_VIEW_WORDS.chapter);
     await userEvent.click(screen.getByRole("button", { name: "Nudge all" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("Nudge 1 person?");
@@ -882,7 +1003,7 @@ describe("Tasks (#7004)", () => {
       }),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
+    await pickWhose(TASK_VIEW_WORDS.given);
     await userEvent.pointer({
       keys: "[MouseRight]",
       target: screen.getByRole("link", { name: /Stack the chairs/ }),
@@ -928,24 +1049,75 @@ describe("Tasks (#7004)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     state.claim.mockResolvedValue({ id: "t-new" });
     await openTasks();
-    await userEvent.click(screen.getByRole("button", { name: "Claim" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Claim: Set up chairs" }),
+    );
     expect(state.claim).toHaveBeenCalledWith("o-1");
     expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
   });
 
-  it("shows a member only Up for grabs under All, and no Given", async () => {
+  it("greys Claim and leaves no box to tick while a change can't be saved", async () => {
+    state.hold = "You're offline";
+    state.tasks = [taskRead("t-mine", "Mine")];
+    state.open = [posting("o-1", "Set up chairs")];
+    await openTasks();
+    const claim = screen.getByRole("button", { name: "Claim: Set up chairs" });
+    expect(claim).toHaveAttribute("aria-disabled", "true");
+    await userEvent.click(claim);
+    expect(state.claim).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: /^Mine/ })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("puts Claim on one up for grabs only for who may", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.open = [
+      posting("o-1", "Set up chairs"),
+      posting("o-2", "Not for you", { viewer_can_claim: false }),
+    ];
+    await openTasks();
+    await pickWhose(TASK_VIEW_WORDS.chapter);
+    expect(screen.getAllByRole("button", { name: /^Claim: / })).toHaveLength(1);
+    const note = (name: RegExp) =>
+      screen.getByRole("link", { name }).parentElement!;
+    expect(note(/^Set up chairs/).textContent).toContain(TASK_VIEW_WORDS.claim);
+    expect(note(/^Not for you/).textContent).not.toContain(
+      TASK_VIEW_WORDS.claim,
+    );
+  });
+
+  it("says it is loading, that it couldn't load, or that there is nothing", async () => {
+    state.tasksRead = "loading";
+    await openTasks();
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+    cleanup();
+    state.tasksRead = "failed";
+    await openTasks();
+    expect(screen.getByText(TASK_VIEW_WORDS.cantLoad)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.retryTasks).toHaveBeenCalled();
+    cleanup();
+    state.tasksRead = "read";
+    await openTasks();
+    expect(screen.getByText(EMPTY_PLACES.myTasks.line)).toBeTruthy();
+  });
+
+  it("offers a member who manages none only Up for grabs besides their own", async () => {
     state.tasks = [taskRead("t-mine", "Mine")];
     state.open = [
       posting("o-1", "Set up chairs"),
       posting("o-2", "Not for you", { viewer_can_claim: false }),
     ];
     await openTasks();
-    expect(screen.queryByRole("radio", { name: "Given" })).toBeNull();
-    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    await userEvent.click(whose());
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual([TASK_VIEW_WORDS.mine, TASK_VIEW_WORDS.upForGrabs]);
+    await userEvent.keyboard("{Escape}");
+    await pickWhose(TASK_VIEW_WORDS.upForGrabs);
     expect(headings()).toEqual(["Up for grabs"]);
     expect(screen.getByText("Set up chairs")).toBeTruthy();
     expect(screen.queryByText("Not for you")).toBeNull();
-    expect(screen.queryByText("Mine")).not.toBeNull(); // the chip, not a row
     expect(screen.queryByRole("link", { name: "Mine" })).toBeNull();
   });
 
@@ -978,17 +1150,20 @@ describe("Tasks (#7004)", () => {
       ),
     ];
     await openTasks();
-    await userEvent.click(screen.getByRole("radio", { name: "Given" }));
+    await pickWhose(TASK_VIEW_WORDS.given);
     expect(headings()).toEqual(["Waiting on you", "Open"]);
-    const waiting = screen.getByRole("link", { name: "Wash the rags" });
+    const waiting = screen.getByRole("link", { name: /^Wash the rags/ });
     expect(waiting).toHaveAttribute("href", "/events?task=t-done");
+    await userEvent.pointer({ keys: "[MouseRight]", target: waiting });
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
     expect(screen.getAllByRole("link", { name: "Housing form" })).toHaveLength(
       1,
     );
     expect(screen.getByText(/3 people/)).toBeTruthy();
   });
 
-  it("leads an officer's Tasks with the minutes whose suggested tasks wait (#7460)", async () => {
+  it("lists the minutes whose suggested tasks wait after an officer's own (#7460)", async () => {
     state.permissions = ["members:view", "tasks:manage"];
     state.suggestions = [
       {
@@ -1023,7 +1198,7 @@ describe("Tasks (#7004)", () => {
     ];
     state.tasks = [taskRead("t-mine", "Book the bus")];
     await openTasks();
-    expect(headings()[0]).toBe("Suggested");
+    expect(headings()).toEqual(["This week", "Suggested"]);
     expect(
       screen.getByRole("link", { name: "Chapter meeting" }),
     ).toHaveAttribute("href", "/events?event=e-1");
@@ -1138,25 +1313,20 @@ describe("Tasks (#7004)", () => {
     expect(headings()).not.toContain("Suggested");
   });
 
-  it("holds the posting a link names, on All, past a long section's first rows (#7713)", () => {
+  it("holds the posting a link names, on Up for grabs, past a long section's first rows (#7713)", () => {
     state.open = Array.from({ length: 12 }, (_, index) =>
       posting(`o-${index}`, `Posting ${index}`),
     );
     const path = calendarPostingPath("o-10");
     expect(path).toBe("/events?view=tasks&whose=chapter&posting=o-10");
     state.params = new URLSearchParams(path.split("?")[1]);
-    draw();
-    expect(
-      screen.getByRole("tab", { name: "Tasks", selected: true }),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole("radio", { name: "All", checked: true }),
-    ).toBeTruthy();
+    draw(<TasksPage />);
+    expect(whose()).toHaveAccessibleName(
+      `${TASK_VIEW_WORDS.scope}, ${TASK_VIEW_WORDS.upForGrabs}`,
+    );
     // The section opens whole, so the held row is drawn.
     expect(screen.getAllByRole("listitem")).toHaveLength(12);
-    const held = screen
-      .getAllByRole("listitem")
-      .filter((row) => row.getAttribute("aria-current") === "true");
+    const held = screen.getAllByRole("link", { current: true });
     expect(held.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Posting 10"),
     ]);
@@ -1164,14 +1334,14 @@ describe("Tasks (#7004)", () => {
     expect(state.scrolled).not.toContain(null);
   });
 
-  it("opens a posting on All when its address names no scope (#7713 review)", () => {
+  it("opens a posting on Up for grabs when its address names no scope (#7713 review)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     // The phone's shape of the address, without `whose`.
     state.params = new URLSearchParams({ view: "tasks", posting: "o-1" });
-    draw();
-    expect(
-      screen.getByRole("radio", { name: "All", checked: true }),
-    ).toBeTruthy();
+    draw(<TasksPage />);
+    expect(whose()).toHaveAccessibleName(
+      `${TASK_VIEW_WORDS.scope}, ${TASK_VIEW_WORDS.upForGrabs}`,
+    );
   });
 
   it("scrolls to a posting a refetch adds after the section first drew (#7713 review)", () => {
@@ -1179,13 +1349,11 @@ describe("Tasks (#7004)", () => {
       posting(`o-${index}`, `Posting ${index}`),
     );
     state.params = new URLSearchParams({ posting: "o-new" });
-    const view = draw();
+    const view = draw(<TasksPage />);
     expect(state.scrolled).toEqual([]);
     state.open = [...state.open, posting("o-new", "Fresh posting")];
-    view.rerender(<CalendarPage />);
-    const held = screen
-      .getAllByRole("listitem")
-      .filter((row) => row.getAttribute("aria-current") === "true");
+    view.rerender(<TasksPage />);
+    const held = screen.getAllByRole("link", { current: true });
     expect(held.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Fresh posting"),
     ]);
@@ -1195,13 +1363,9 @@ describe("Tasks (#7004)", () => {
   it("holds no row for a posting that isn't up for grabs (#7713)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     state.params = new URLSearchParams({ posting: "o-gone" });
-    draw();
+    draw(<TasksPage />);
     expect(screen.getByText("Set up chairs")).toBeTruthy();
-    expect(
-      screen
-        .getAllByRole("listitem")
-        .some((row) => row.getAttribute("aria-current") === "true"),
-    ).toBe(false);
+    expect(screen.queryByRole("link", { current: true })).toBeNull();
     expect(state.scrolled).toEqual([]);
   });
 

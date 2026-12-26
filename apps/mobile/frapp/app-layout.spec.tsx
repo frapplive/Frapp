@@ -154,7 +154,7 @@ describe("the phone's app layout", () => {
       headerShown: false,
       gestureEnabled: true,
     });
-    // A channel's own options: the launch jump lands with no slide (#7153).
+    // A channel's own options: the swipe's has no slide with reduced motion.
     const [channel, resources] = stack.findAllByType("Stack.Screen" as never);
     expect(channel!.props.name).toBe("channel");
     expect(channel!.props.options).toBe(channelScreenOptions);

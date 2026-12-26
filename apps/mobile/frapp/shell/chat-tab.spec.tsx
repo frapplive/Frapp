@@ -1,10 +1,12 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { router } from "expo-router";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Chat home drawn whole (#8114): the real `ChatTab`, its real `ChannelList`,
- * unread pills (`useUnreadJump`), the sections over it, launch jump and
- * swipe back, wired as the app wires them, with only the data faked (and a
+ * unread pills (`useUnreadJump`), the sections over it and swipe back,
+ * wired as the app wires them, with only the data faked (and a
  * channel's own menu, which reaches the chapter's writes). `shell.spec.tsx` stands the list and the
  * pills in, so it never drew the pair that hung on 2026-12-15: the list named
  * new unread targets each draw, Chat home kept them in state, and each drew
@@ -110,7 +112,6 @@ vi.mock("@/lib/notifications/use-push-primer", () => ({
 import { MESSAGES_PAGE_WORDS } from "@repo/validation";
 import { NOTIFICATIONS_CARD_WORDS } from "@/frapp/chat/notifications-card";
 import { ChatTab } from "@/frapp/shell/chat-tab";
-import { claimLaunchJump } from "@/lib/chat/last-channel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { chatList, resetChatList } from "@/test/chat-list-fakes";
 import { screenText } from "@/test/screen-text";
@@ -128,8 +129,29 @@ describe("Chat home, drawn with its real channel list", () => {
     reminder.show = false;
   });
 
+  // Opened on the channel they had open last, whatever they came for, until
+  // December 2026 (`spec/ui/mobile/navigation.md` § Launch).
+  it("stays on the list when Frapp opens, and leaves the last channel to the swipe", async () => {
+    vi.mocked(AsyncStorage.getItem).mockImplementation(async (key) =>
+      key.startsWith("frapp.chat.last-channel.") ? "a" : null,
+    );
+    vi.mocked(router.push).mockClear();
+    let tree: ReactTestRenderer | undefined;
+    await act(async () => {
+      tree = create(home);
+    });
+    expect(router.push).not.toHaveBeenCalled();
+    const row = tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find((node) => node.props.accessibilityLabel === "general")!;
+    expect(row.props.accessibilityActions).toContainEqual(
+      expect.objectContaining({ label: "Return to #general" }),
+    );
+    act(() => tree!.unmount());
+    vi.mocked(AsyncStorage.getItem).mockResolvedValue(null);
+  });
+
   it("carries a council's approval (#8756)", async () => {
-    claimLaunchJump();
     councilNotice.drawn.mockClear();
     let tree: ReactTestRenderer | undefined;
     await act(async () => {
@@ -140,8 +162,6 @@ describe("Chat home, drawn with its real channel list", () => {
   });
 
   it("opens with the notifications card while push is off, under its name (#8306)", async () => {
-    // The launch jump spent, so the tab draws its cards at once.
-    claimLaunchJump();
     reminder.show = true;
     let tree: ReactTestRenderer | undefined;
     await act(async () => {

@@ -53,6 +53,7 @@ import { chromium } from "playwright";
 import { mkdir, rm, readFile } from "node:fs/promises";
 import path from "node:path";
 
+import { GENERAL_ROW_SHOWN, signInOnMobile } from "./mobile-sign-in.mjs";
 import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
 import { APP_STORE_PRESET, STORE_SCALE, storeSetProblems } from "./store-screenshots.mjs";
 import { composeProblems, composeStoreFrames } from "./store-frames.mjs";
@@ -139,37 +140,12 @@ async function waitFor(page, label, read, timeoutMs = 30_000, arg) {
 const bodyText = () => document.body.innerText;
 
 /**
- * Chat's channel list has loaded: the #general row, not a section header.
- * Which headers draw depends on how the seed files its channels, while every
- * chapter always has #general. The new look labels a row with the channel's
- * bare name, and an unread one as "name, N unread messages". Runs in the
- * page, so it is self-contained; the waits that combine this check with
- * others restate the selector inline.
- */
-const GENERAL_ROW_SHOWN = () =>
-  Boolean(document.querySelector('[aria-label="Channels"]')) &&
-  Boolean(document.querySelector('[aria-label="general"], [aria-label^="general, "]'));
-
-/**
  * The #general thread has drawn: its message list, which only this route
  * draws, holding at least one message row ("Name, time, text").
  */
 const GENERAL_THREAD_SHOWN = () =>
   Boolean(document.querySelector('[aria-label="Messages in general"]')) &&
   document.querySelectorAll('[aria-label*=" AM, "], [aria-label*=" PM, "]').length > 3;
-
-/**
- * Chat opens the member's last channel over the list on launch (#7153), so
- * a shot of the list itself steps back from it first.
- */
-async function backToChannels(page) {
-  await page.waitForTimeout(1500);
-  const back = page.locator('[aria-label="Back to Channels"]').first();
-  if (await back.isVisible().catch(() => false)) {
-    await back.click();
-    await page.waitForTimeout(2000);
-  }
-}
 
 /**
  * The "Signed in on this ..." card a fresh sign-in leaves in the first
@@ -196,7 +172,6 @@ const APP_SCREENS = [
     slug: "01-home-chat",
     route: "/chat",
     label: "Chat — the chapter's channels and Up next",
-    act: backToChannels,
     ready: GENERAL_ROW_SHOWN,
   },
   // There is no `02-ask-answer` shot since 2026-11-12: the seeded demo stack
@@ -234,7 +209,6 @@ const STORE_SCREENS = [
     slug: "01-chat-home",
     route: "/chat",
     label: "Chat — channels, unread marks, Up next",
-    act: backToChannels,
     // The channel rows are one query, Up next another, the unread marks a
     // third: wait for all three.
     ready: () =>
@@ -320,70 +294,6 @@ const ASK_ON_SCREEN = () =>
 
 class AskOnScreenError extends Error {}
 
-async function signIn(page) {
-  await page.goto(`${MOBILE_URL}/sign-in`, {
-    waitUntil: "domcontentloaded",
-    timeout: 120_000,
-  });
-  // Sign-in keeps the password form under the address, behind "Have a
-  // password?" (`START_WORDS`, `frapp/start/sign-in-steps.tsx`).
-  await waitFor(page, "sign-in screen", () =>
-    document.body.innerText.includes("Continue with email"),
-  60_000);
-  await page.getByText("Continue with email", { exact: true }).first().click();
-  await waitFor(page, "the address step", () =>
-    document.body.innerText.includes("Have a password?"),
-  );
-  await page.getByText("Have a password?", { exact: true }).first().click();
-  await waitFor(page, "sign-in form", () =>
-    Boolean(document.querySelector('input[type="password"]')),
-  );
-
-  await page
-    .locator('input[type="email"], input[inputmode="email"]')
-    .first()
-    .fill(EMAIL);
-  await page.locator('input[type="password"]').first().fill(PASSWORD);
-  await page.getByText("Sign in", { exact: true }).last().click();
-
-  // A seeded login has accepted no Terms (#2302), so the auth gate may ask
-  // first, on the way to the chapter the shots are of.
-  const atChapter = () =>
-    Boolean(document.querySelector('[aria-label="Channels"]'));
-  await waitFor(
-    page,
-    "signed-in app or the Terms prompt (is EXPO_PUBLIC_WEB_SECURE_STORE=1 set?)",
-    (cta) =>
-      Boolean(document.querySelector('[aria-label="Channels"]')) ||
-      document.body.innerText.includes(cta),
-    60_000,
-    TERMS_PROMPT_CTA,
-  );
-  await agreeToTermsIfAsked(page);
-  await waitFor(page, "chapter's channels", atChapter, 60_000);
-}
-
-/**
- * The Terms prompt's button, from `START_WORDS` in `@repo/validation` (this
- * script imports no workspace package, so a change there must be made here
- * too; the capture fails loudly if it isn't).
- */
-const TERMS_PROMPT_CTA = "Agree and continue";
-
-/**
- * Agree to the Terms for the demo login when the gate shows it (#2302). The
- * login is the operator's own demo account, and a store screenshot of the
- * prompt is not what these captures are for.
- */
-async function agreeToTermsIfAsked(page) {
-  const asked = await page.evaluate(
-    (cta) => document.body.innerText.includes(cta),
-    TERMS_PROMPT_CTA,
-  );
-  if (!asked) return;
-  await page.getByText(TERMS_PROMPT_CTA, { exact: true }).click();
-}
-
 async function captureRunningApp(
   browser,
   {
@@ -407,7 +317,11 @@ async function captureRunningApp(
   const done = [];
 
   process.stdout.write(`  signing in as ${EMAIL} ... `);
-  await signIn(page);
+  await signInOnMobile(page, {
+    url: MOBILE_URL,
+    email: EMAIL,
+    password: PASSWORD,
+  });
   console.log("ok");
 
   for (const screen of screens) {

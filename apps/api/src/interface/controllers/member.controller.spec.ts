@@ -311,7 +311,10 @@ describe('MemberController', () => {
         firstFinish: false,
       });
 
-      const result = await controller.updateOnboarding({ id: 'member-1' }, dto);
+      const result = await controller.updateOnboarding(
+        { id: 'member-1', role_ids: [] },
+        dto,
+      );
 
       expect(memberService.updateOnboarding).toHaveBeenCalledWith(
         'member-1',
@@ -335,7 +338,7 @@ describe('MemberController', () => {
       });
 
       await controller.updateOnboarding(
-        { id: 'member-1' },
+        { id: 'member-1', role_ids: [] },
         { has_completed_onboarding: true },
       );
 
@@ -360,7 +363,10 @@ describe('MemberController', () => {
 
   describe('own custom fields (#581)', () => {
     it('reads the caller own membership, never a parameter', async () => {
-      await controller.getOwnCustomFields('chapter-1', { id: 'member-1' });
+      await controller.getOwnCustomFields('chapter-1', {
+        id: 'member-1',
+        role_ids: [],
+      });
       expect(customFieldService.findOwnFields).toHaveBeenCalledWith(
         'chapter-1',
         'member-1',
@@ -372,7 +378,7 @@ describe('MemberController', () => {
       await controller.updateOwnCustomFields(
         'chapter-1',
         'user-1',
-        { id: 'member-1' },
+        { id: 'member-1', role_ids: [] },
         { values },
       );
       expect(customFieldService.updateOwnValues).toHaveBeenCalledWith(
@@ -401,7 +407,10 @@ describe('MemberController', () => {
       } as any;
       memberService.dismissOpsNudge.mockResolvedValue(updatedMember);
 
-      const result = await controller.dismissOpsNudge({ id: 'member-1' }, dto);
+      const result = await controller.dismissOpsNudge(
+        { id: 'member-1', role_ids: [] },
+        dto,
+      );
 
       // The member id comes from `@CurrentMember()`, never from the body:
       // that is what makes this route safe without a permission decorator —
@@ -416,7 +425,7 @@ describe('MemberController', () => {
 
     it('passes on the Undo (#6563)', async () => {
       await controller.dismissOpsNudge(
-        { id: 'member-1' },
+        { id: 'member-1', role_ids: [] },
         { module_key: 'setup-checklist', dismissed: false },
       );
 

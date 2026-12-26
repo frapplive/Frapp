@@ -15,10 +15,10 @@ import { useEffect, useSyncExternalStore } from "react";
  * is here" condition, reported while it is focused. The gate lifts:
  *
  * - **ready**, once every focused reporter says ready and goes on saying so
- *   for {@link READY_SETTLE_MS}. The wait covers a hand-off: chat home's
- *   launch jump opens the last channel the moment the list answers, and for a
- *   frame the list can read ready while still focused; the channel then
- *   focuses with its own reporter not ready, which cancels the lift;
+ *   for {@link READY_SETTLE_MS}. The wait covers a hand-off: a notification
+ *   tap opens its screen over chat home, and for a frame the list can read
+ *   ready while still focused; the screen then focuses with its own reporter
+ *   not ready, which cancels the lift;
  * - **drawn**, when the landed screen gives no signal (sign-in, a linked
  *   screen, most notification targets): once the navigator has a screen in
  *   front and no reporter has turned up within {@link NO_REPORTER_GRACE_MS},

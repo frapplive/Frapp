@@ -13,8 +13,13 @@ import {
   FlatList,
   Platform,
   Pressable,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  ScrollView,
+  type ScrollViewProps,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -56,6 +61,7 @@ import {
   size,
   space,
   text,
+  timing,
 } from "@repo/theme/phone";
 import { CONVERSATION_QUIET_INK } from "../ui/on-wash";
 import { Button, IconButton } from "../ui/button";
@@ -90,6 +96,25 @@ const MAINTAIN_POSITION = {
 } as const;
 
 /**
+ * The same, while the conversation is shorter than the screen: held to the
+ * list's foot, the content's first view, whose start never moves. Held to a
+ * row, as above, the list would be scrolled after the rows each time the free
+ * space under them changes: the keyboard, a photo, the composer. It is given
+ * to the scroll view alone (`renderShortScroll`), since the list counts from
+ * its rows. Never left off instead: iOS compares the held view with where it
+ * last saw it, so turning it on again would jump. The composer's room is
+ * inside the foot for the same reason, in a long conversation too.
+ */
+const HOLD_FOOT = { minIndexForVisible: 0 } as const;
+
+const renderShortScroll = (props: ScrollViewProps) => (
+  <ScrollView {...props} maintainVisibleContentPosition={HOLD_FOOT} />
+);
+
+/** The shortest a row draws: one line of small words and the row's padding. */
+const SHORTEST_ROW = (text("meta").lineHeight ?? 0) + space[0.5] * 2;
+
+/**
  * How a drag down the messages puts the keyboard away: with the finger on
  * iOS, which the composer follows frame by frame (`KeyboardAvoidingArea`'s
  * `atScreenBottom`), and as the drag starts on Android, which has no
@@ -113,6 +138,10 @@ export function keyboardDismissFor(
  * speaks to `useNewMessages` in rows oldest first by turning each index
  * round against the row count. Scrolling up loads older messages.
  *
+ * A conversation shorter than the screen starts under the header and grows
+ * down (#9180): the list's foot takes the free space. Once it is taller than
+ * the screen the newest rests over the composer.
+ *
  * A message held for its sheet (`kit.heldId`) is kept in view above it
  * (#6990): the list's foot makes room the sheet's height while it is open,
  * and once the sheet settles the row is measured and, if the sheet hides
@@ -131,6 +160,7 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderFillsIn,
   olderMayHoldCursor,
   isLoadingOlder,
   olderError,
@@ -143,6 +173,7 @@ export function Timeline({
   movedIn,
   onVisibleMessages,
   dayHidden = false,
+  noticeRoom = 0,
   albumOffer = null,
   typing = null,
   inFront,
@@ -161,6 +192,11 @@ export function Timeline({
   onMarkRead: () => void;
   /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * A long conversation whose rows may not fill the screen until older ones
+   * are read (`olderFillsIn`): it rests over the composer, never at the top.
+   */
+  olderFillsIn: boolean;
   /**
    * Older history may hold the read cursor, for the "New" line alone: false
    * once the loaded window reaches back past it (`loadedReachesCursor`),
@@ -206,6 +242,11 @@ export function Timeline({
    * line, the block list's): the floating day gives way to it.
    */
   dayHidden?: boolean;
+  /**
+   * How tall a notice that stays over the top of the messages is: the first
+   * message starts under it, since a short conversation can't scroll clear.
+   */
+  noticeRoom?: number;
   /**
    * The album offer under a burst of the viewer's own photos (#6892): drawn
    * under the row whose message id is `anchorId`, and no other.
@@ -258,13 +299,75 @@ export function Timeline({
   // (`placedOffset`), so a row near the newest message asked to the top of
   // the screen leaves the list at the newest message, rather than the
   // header's height past it, the newest messages under the composer.
-  const drawn = useRef({ list: 0, foot: 0, rows: new Map<string, number>() });
+  const drawn = useRef({
+    list: 0,
+    foot: 0,
+    head: 0,
+    content: 0,
+    rows: new Map<string, number>(),
+  });
+  // Rows that all fit have one place to be. iOS can leave them scrolled past
+  // it as the keyboard or a message's sheet closes, since it holds a row and
+  // never checks the list's end, so once the sizes rest they are brought back.
+  const offsetRef = useRef(0);
+  const draggingRef = useRef(false);
+  const heldRef = useRef(false);
+  const settling = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bringBack = useRef(() => {});
+  const settle = useCallback(() => {
+    if (settling.current) clearTimeout(settling.current);
+    settling.current = setTimeout(
+      () => bringBack.current(),
+      timing.chatFitsAgain,
+    );
+  }, []);
+  useEffect(
+    () => () => {
+      if (settling.current) clearTimeout(settling.current);
+    },
+    [],
+  );
+  // Few enough rows that they may not fill the screen. They are all drawn in
+  // the first pass, so a full conversation never rests at the top for a
+  // moment while the rest of its rows draw; a longer one takes no part in
+  // any of this.
+  const { height: windowHeight } = useWindowDimensions();
+  const mostShort = Math.ceil(windowHeight / SHORTEST_ROW);
+  const mayBeShort = items.length <= mostShort && !olderFillsIn;
+  // Whether the rows are taller than the screen, keyboard or not, once this
+  // conversation's have been measured.
+  const [measured, setMeasured] = useState({ channelId: "", tall: false });
+  const isMeasured = measured.channelId === channelId;
+  const short = mayBeShort && !(isMeasured && measured.tall);
+  const onContentSizeChange = useCallback(
+    (_width: number, height: number) => {
+      drawn.current.content = height;
+      settle();
+      // A point more: Android measures in 32-bit numbers, and content as
+      // tall as the list reads a hair over the window's own height.
+      const tall = height > windowHeight + 1;
+      setMeasured((was) =>
+        was.channelId === channelId && was.tall === tall
+          ? was
+          : { channelId, tall },
+      );
+    },
+    [windowHeight, channelId, settle],
+  );
+  // The reader is up the messages, so their place is held as in a long one:
+  // the keyboard can leave a short conversation enough to scroll.
+  const [awayIn, setAwayIn] = useState<string | null>(null);
+  const holdsFoot = short && awayIn !== channelId;
+  const noticeRef = useRef(noticeRoom);
+  useEffect(() => {
+    noticeRef.current = noticeRoom;
+  }, [noticeRoom]);
   const itemsRef = useRef(items);
   useEffect(() => {
     itemsRef.current = items;
   }, [items]);
   const offsetOfRow = useCallback((index: number, placement: JumpPlacement) => {
-    const { list, foot, rows: lengths } = drawn.current;
+    const { list, foot, head, rows: lengths } = drawn.current;
     const drawnItems = itemsRef.current;
     const lengthOf = (at: number) => {
       const item = drawnItems[at];
@@ -272,9 +375,19 @@ export function Timeline({
     };
     const length = lengthOf(index);
     if (list <= 0 || length == null) return null;
+    // Every row in sight: there is nowhere to scroll, and iOS would take the
+    // list past its end if asked.
+    const { top, bottom } = chromeRef.current;
+    let whole: number | null =
+      bottom + foot + head + space[2] + top + noticeRef.current;
+    for (let at = 0; at < drawnItems.length && whole !== null; at += 1) {
+      const each = lengthOf(at);
+      whole = each == null || whole > list ? null : whole + each;
+    }
+    if (whole !== null && whole <= list) return 0;
     // The list's foot is its content's start: the composer's room, then
     // the foot, then the rows newest first.
-    let start = chromeRef.current.bottom + foot;
+    let start = bottom + foot;
     for (let at = 0; at < index; at += 1) {
       const under = lengthOf(at);
       if (under == null) return null;
@@ -454,6 +567,19 @@ export function Timeline({
 
   // The held message, kept above its sheet (#6990).
   const heldId = kit.heldId ?? null;
+  useEffect(() => {
+    heldRef.current = heldId !== null;
+    if (heldId === null) settle();
+  }, [heldId, settle]);
+  useEffect(() => {
+    bringBack.current = () => {
+      const { list, content } = drawn.current;
+      if (draggingRef.current || heldRef.current) return;
+      if (list <= 0 || content <= 0 || content > list + 1) return;
+      if (Math.abs(offsetRef.current) <= 1) return;
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    };
+  }, [listRef]);
   const { wrap, heldRow, room } = useHeldInView(
     heldId,
     jumpToMessage,
@@ -465,10 +591,16 @@ export function Timeline({
   // the time.
   const rowViews = useRef(new Map<string, View>());
   const movedAt = useRef(-Infinity);
-  const onScroll = useCallback(() => {
-    movedAt.current = performance.now();
-    moved();
-  }, [moved]);
+  const onScroll = useCallback(
+    ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+      movedAt.current = performance.now();
+      moved();
+      const { y } = nativeEvent.contentOffset;
+      offsetRef.current = y;
+      setAwayIn(y > FOLLOW_ARRIVALS_WITHIN ? channelId : null);
+    },
+    [moved, channelId],
+  );
   const { setList } = checks;
   useImperativeHandle(
     setList,
@@ -624,6 +756,7 @@ export function Timeline({
   const keyboardDrag = useKeyboardDrag();
   const { onScrollBeginDrag: keyboardDragBegins } = keyboardDrag;
   const onScrollBeginDrag = useCallback(() => {
+    draggingRef.current = true;
     take();
     checks.letGo();
     keyboardDragBegins();
@@ -640,6 +773,7 @@ export function Timeline({
   ]);
   const { onScrollEndDrag: keyboardDragEnds } = keyboardDrag;
   const onScrollEndDrag = useCallback(() => {
+    draggingRef.current = false;
     letGoOfList();
     keyboardDragEnds();
   }, [letGoOfList, keyboardDragEnds]);
@@ -648,10 +782,24 @@ export function Timeline({
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
   }, [hasOlder, isLoadingOlder, olderError, loadOlder]);
 
+  // The list asks for older history once for each height its content has, and
+  // content that doesn't fill it is always as tall as the list: a short
+  // conversation asks for itself, a page at a time, until it fills or the
+  // history runs out, as web's does.
+  useEffect(() => {
+    if (short && isMeasured) onEndReached();
+  }, [short, isMeasured, items.length, onEndReached]);
+
   // The top of the inverted list: older history's state, then what is
   // held back from blocked members.
   const top = (
-    <View style={styles.top}>
+    <View
+      style={styles.top}
+      onLayout={(event) => {
+        drawn.current.head = event.nativeEvent.layout.height;
+        placeAgain();
+      }}
+    >
       {olderError ? (
         <View style={styles.olderFailed}>
           <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
@@ -710,8 +858,13 @@ export function Timeline({
                 ) : null}
               </View>
             }
+            ListHeaderComponentStyle={[
+              mayBeShort && styles.takesFreeSpace,
+              { paddingBottom: chrome.bottom },
+            ]}
             onLayout={(event) => {
               drawn.current.list = event.nativeEvent.layout.height;
+              settle();
               placeAgain();
             }}
             onEndReached={onEndReached}
@@ -720,7 +873,12 @@ export function Timeline({
             onScrollBeginDrag={onScrollBeginDrag}
             onScrollEndDrag={onScrollEndDrag}
             onScrollToIndexFailed={onScrollToIndexFailed}
-            maintainVisibleContentPosition={MAINTAIN_POSITION}
+            initialNumToRender={mayBeShort ? mostShort : undefined}
+            onContentSizeChange={onContentSizeChange}
+            maintainVisibleContentPosition={
+              holdsFoot ? undefined : MAINTAIN_POSITION
+            }
+            renderScrollComponent={holdsFoot ? renderShortScroll : undefined}
             viewabilityConfigCallbackPairs={viewabilityPairs}
             keyboardShouldPersistTaps="handled"
             // A drag down the messages takes the keyboard with it, as in
@@ -729,12 +887,12 @@ export function Timeline({
             // however far the member scrolled (#8028).
             keyboardDismissMode={keyboardDismissFor(Platform.OS)}
             indicatorStyle={scrollbar.indicatorOnPhone}
-            // Flipped, as the list is: its top is the foot, the composer's.
+            // Flipped, as the list is: its bottom is the top of the screen.
             contentContainerStyle={[
               styles.content,
+              mayBeShort && styles.takesFreeSpace,
               {
-                paddingTop: chrome.bottom,
-                paddingBottom: space[2] + chrome.top,
+                paddingBottom: space[2] + chrome.top + noticeRoom,
               },
             ]}
             scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
@@ -912,10 +1070,12 @@ function NewPill({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // The inverted list's content is flipped: its top padding is the foot,
-  // which the composer's room fills (`composerAnatomy.above`, #7626, and the
-  // floating foot, #7834); the head adds the header's room to this.
+  // The inverted list's content is flipped: this is its head, which the
+  // header's room is added to. The composer's room (`composerAnatomy.above`,
+  // #7626, and the floating foot, #7834) is under the list's foot.
   content: { paddingBottom: space[2] },
+  // The content fills the list, and the list's foot fills the content.
+  takesFreeSpace: { flexGrow: 1 },
   top: { gap: space[2], paddingTop: space[2] },
   olderFailed: {
     flexDirection: "row",

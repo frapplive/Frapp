@@ -75,6 +75,12 @@ describe("the poll in the kitchen", () => {
     expect(yourLine()).toBe("pasta");
   });
 
+  it("waits for a visitor who got to one with the keyboard", async () => {
+    await act(async () => option("tacos").focus());
+    await wait(10_000);
+    expect(votedFor()).toEqual([]);
+  });
+
   it("records each press, and never what it was for", async () => {
     await vote("tacos");
     await vote("pasta");

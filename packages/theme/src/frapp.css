@@ -89,20 +89,39 @@
   --color-paper-yellow-end: #f3d684;
   --color-paper-peach: #fbd8c5;
   --color-paper-peach-end: #f9cdb6;
-  --color-paper-sheet-fold: #cdc3b1;
-  --color-paper-yellow-fold: #d3b562;
-  --color-paper-peach-fold: #d49b7f;
-  --color-paper-wire: #87868f;
+  --color-paper-coral: #a85a43;
+  --color-paper-coral-end: #8f4936;
+  --color-paper-under: #b8ae9f;
+  --color-paper-under-far: #8f8679;
+  --color-paper-yellow-under: #cfae62;
+  --color-paper-yellow-under-far: #a78a4a;
+  --color-paper-ruled: #c5cbb4;
+  --color-paper-margin: #dba176;
+  --color-paper-ring: #c4553a;
+  --color-paper-thread: #cdc3b1;
+  --color-paper-yellow-picked: #d3b562;
+  --color-paper-label: rgba(28, 27, 33, 0.08);
+  --color-paper-label-night: rgba(0, 0, 0, 0.28);
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #4a4853;
   --color-paper-ink-light: #fff5e2;
-  --color-paper-stamp-rust: #8f2f1a;
-  --color-paper-stamp-green: #24693d;
-  --color-paper-stamp-rust-light: #ffe2d5;
-  --color-paper-stamp-green-light: #bdf3d0;
-  --background-image-paper-sheet: linear-gradient(90deg, #fdf8ee, #e9dfcf);
-  --background-image-paper-yellow: linear-gradient(90deg, #fae6ad, #f3d684);
-  --background-image-paper-peach: linear-gradient(90deg, #fbd8c5, #f9cdb6);
+  --color-paper-ink-rust: #8f2f1a;
+  --color-paper-ink-green: #1f5f38;
+  --color-paper-ink-rust-light: #ffe2d5;
+  --color-paper-ink-green-light: #bdf3d0;
+  --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
+  --background-image-paper-yellow: linear-gradient(180deg, #fae6ad, #f3d684);
+  --background-image-paper-peach: linear-gradient(180deg, #fbd8c5, #f9cdb6);
+  --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
+  --color-dot-plain: #999083;
+  --color-dot-amber: #B28C49;
+  --color-dot-coral: #BB6759;
+  --color-dot-sky: #5487B6;
+  --color-dot-pink: #B46A8A;
+  --color-dot-sand: #A08870;
+  --color-dot-lime: #93A54F;
+  --color-dot-teal: #40988E;
+  --color-dot-green: #61A06D;
   --color-ticket-stub-plain: #D4CBBD;
   --color-ticket-plain: #665E5D;
   --background-image-paper-ticket-plain: linear-gradient(90deg, #665E5D, #4D4647);
@@ -270,6 +289,7 @@
   --spacing-menu: 236px;
   --spacing-row-picker: 160px;
   --spacing-popover: 340px;
+  --spacing-wall: 288px;
   --spacing-member-card: 380px;
   --spacing-hover-word: 280px;
   --spacing-hover-word-arrow: 8px;
@@ -295,7 +315,7 @@
   --spacing-empty-line: 80px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
-  --spacing-day-column: 176px;
+  --spacing-answer-column: 176px;
   --spacing-time-column: 72px;
   --spacing-ticket: 88px;
   --spacing-ticket-small: 56px;
@@ -321,9 +341,6 @@
   --spacing-city-column: 120px;
   --spacing-company-column: 160px;
   --spacing-email-column: 208px;
-  --spacing-rail: 3px;
-  --spacing-month-cell: 128px;
-  --spacing-month-dot: 4px;
   --spacing-emoji: 1.25em;
 
   /* The composer's anatomy (#7626): the phone reads the same values */
@@ -377,7 +394,7 @@
   --container-bubble-wide: 640px;
   --container-property-fold: 300px;
   --container-ticket-wide: 560px;
-  --container-day-beside: 480px;
+  --container-ticket-narrow: 300px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;
@@ -453,7 +470,7 @@
   --text-caption--letter-spacing: 0em;
 
   /* Shadows: what a layer over the page casts, and a slip of paper on it */
-  --shadow-paper: 0 5px 10px rgba(0, 0, 0, 0.42);
+  --shadow-paper: 0 4px 10px rgba(0, 0, 0, 0.3);
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
@@ -511,6 +528,7 @@
   /* The room a float has: read on the float itself */
   --spacing-float-room: var(--radix-popper-available-height);
   --spacing-float-room-across: var(--radix-popper-available-width);
+  --spacing-window-room-across: calc(100vw - 24px);
 }
 
 /* A ring a class draws is the keyboard's alone, as the base layer's is. */

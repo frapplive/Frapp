@@ -73,6 +73,18 @@ function weekdayName(at: Date): string {
   return at.toLocaleDateString(undefined, { weekday: "long" });
 }
 
+/** The days a month's columns are headed with, Sunday first, and each one's letter. */
+export function weekdayColumns(): { name: string; letter: string }[] {
+  return Array.from({ length: 7 }, (_, index) => {
+    // 2023-01-01 was a Sunday.
+    const at = new Date(2023, 0, 1 + index);
+    return {
+      name: weekdayName(at),
+      letter: at.toLocaleDateString(undefined, { weekday: "narrow" }),
+    };
+  });
+}
+
 /** `"November 6"`, or `"November 6, 2025"` outside the current year. */
 export function formatDay(
   value: unknown,

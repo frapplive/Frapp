@@ -67,7 +67,7 @@ const OPEN_SCREENS: ReadonlySet<string> = new Set(
   points-and-hours posting profile reports resource-access resource-file
   resource-upload resources review role roles search season section semester
   service-entry setting settings settings-page setup sign-in sort
-  start-council suggestion suggestions tab task task-edit task-new terms
+  start-council suggestion suggestions tab task task-edit task-new tasks terms
   thread tier tool transcript type upload view vote welcome whats-new who
   whose`.split(/\s+/),
 );

@@ -91,7 +91,7 @@ walk() {
   set -e
   echo "$code" >"$run/exit"
   echo "run_${i}_s=$(( $(date +%s) - started )) exit=$code" >>"$RESULTS/timings.txt"
-  grep -rh "FRAPP_OPEN_MS" "$run" --include='*.out' --include='*.log' | sed 's/.*FRAPP_OPEN_MS/FRAPP_OPEN_MS/' | sort -u || true
+  grep -rhoE "FRAPP_(FIRST_)?OPEN_MS [a-z]+ [0-9]+$" "$run" --include='*.out' --include='*.log' | sort -u || true
   if [ "$code" -ne 0 ]; then
     tail -n 40 "$run/maestro.out" || true
     adb exec-out screencap -p >"$run/after-failure.png" || true

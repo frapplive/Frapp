@@ -95,6 +95,7 @@ vi.mock("./chat-hint-line", async () => {
 import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { CONVERSATION_QUIET_INK } from "@/frapp/ui/on-wash";
+import { flatStyle } from "@/test/flat-style";
 
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
@@ -165,10 +166,7 @@ function styleOf(tree: ReactTestRenderer, words: string) {
       candidate.children[0] === words,
   );
   if (!node) throw new Error(`nothing draws "${words}"`);
-  return Object.assign(
-    {},
-    ...[node.props.style].flat(Infinity).filter(Boolean),
-  ) as Record<string, unknown>;
+  return flatStyle(node.props.style) as Record<string, unknown>;
 }
 
 /**
@@ -301,18 +299,12 @@ describe("a message on the phone, in the new look", () => {
         ),
     );
     expect(buttons).toHaveLength(2);
-    const gap = Object.assign(
-      {},
-      ...[drawnParent(buttons[0]!).props.style].flat().filter(Boolean),
-    ).gap as number;
+    const gap = flatStyle(drawnParent(buttons[0]!).props.style).gap as number;
     for (const button of buttons) {
       const words = button.findAll(
         (node) => (node.type as unknown) === "Text",
       )[0]!;
-      const line = Object.assign(
-        {},
-        ...[words.props.style].flat().filter(Boolean),
-      ).lineHeight as number;
+      const line = flatStyle(words.props.style).lineHeight as number;
       const reach = button.props.hitSlop as {
         top: number;
         bottom: number;
@@ -352,9 +344,7 @@ describe("a message on the phone, in the new look", () => {
     const semibold = drawn.root.findAll(
       (node) =>
         (node.type as unknown) === "Text" &&
-        [node.props.style]
-          .flat(Infinity)
-          .some((style) => style?.fontFamily === font.semibold),
+        flatStyle(node.props.style).fontFamily === font.semibold,
     );
     // The sender's name is the only semibold on the row.
     expect(semibold).toHaveLength(1);
@@ -395,7 +385,7 @@ describe("a message on the phone, in the new look", () => {
       ["🏆", "🎉", "👍🏽"].map(emojiImageUrl),
     );
     const widths = drawnImages.map(
-      (image) => Object.assign({}, ...[image.props.style].flat()).width,
+      (image) => flatStyle(image.props.style).width as number,
     );
     expect(widths[0]).toBeGreaterThan(widths[1]);
     expect(styleOf(drawn, "🙂").fontFamily).toBe(monoFont);
@@ -814,13 +804,8 @@ describe("a message on the phone, in the new look", () => {
         reminder_count: 0,
       };
       const fillOf = (drawn: ReactTestRenderer) =>
-        Object.assign(
-          {},
-          ...[
-            drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
-          ]
-            .flat(Infinity)
-            .filter(Boolean),
+        flatStyle(
+          drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
         ).backgroundColor;
       const token = `please ${taskMentionToken(TASK_ID)}`;
       expect(fillOf(draw(message(token)))).toBe(color.fillActive);
@@ -902,17 +887,11 @@ describe("a message on the phone, in the new look", () => {
 
   describe("in each density", () => {
     const rowStyle = (drawn: ReactTestRenderer) =>
-      Object.assign(
-        {},
-        ...[drawn.root.findAllByProps({ accessible: true })[0]!.props.style]
-          .flat(Infinity)
-          .filter(Boolean),
+      flatStyle(
+        drawn.root.findAllByProps({ accessible: true })[0]!.props.style,
       ) as Record<string, unknown>;
     const styleOfNode = (node: { props: { style?: unknown } }) =>
-      Object.assign(
-        {},
-        ...[node.props.style].flat(Infinity).filter(Boolean),
-      ) as Record<string, unknown>;
+      flatStyle(node.props.style) as Record<string, unknown>;
     const bubble = (drawn: ReactTestRenderer, testID: string) =>
       drawn.root.findAll(
         (node) =>
@@ -1415,11 +1394,8 @@ describe("a message on the phone, in the new look", () => {
 
     it("lines a wrapped row of chips up on the speaker's side under the viewer's own bubble", () => {
       const style = (drawn: ReactTestRenderer) =>
-        Object.assign(
-          {},
-          ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
-            .flat()
-            .filter(Boolean),
+        flatStyle(
+          drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
         ) as Record<string, unknown>;
       const mine = draw(
         message("Dues", { reactions: reacted, sender_id: "u2" }),
@@ -1434,10 +1410,7 @@ describe("a message on the phone, in the new look", () => {
 
     it("overlaps the bubble's lower corner by 8 on the speaker's side in Bubbles (#8029)", () => {
       const flat = (node: { props: { style?: unknown } }) =>
-        Object.assign(
-          {},
-          ...[node.props.style].flat(3).filter(Boolean),
-        ) as Record<string, unknown>;
+        flatStyle(node.props.style) as Record<string, unknown>;
       for (const sender of ["u1", "u2"]) {
         const own = sender === "u2";
         const drawn = draw(
@@ -1464,11 +1437,8 @@ describe("a message on the phone, in the new look", () => {
 
     it("sits under the words, not over them, in Cozy", () => {
       const drawn = draw(message("Dues", { reactions: reacted }));
-      const style = Object.assign(
-        {},
-        ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
-          .flat()
-          .filter(Boolean),
+      const style = flatStyle(
+        drawn.root.findByProps({ testID: "reaction-chips" }).props.style,
       ) as Record<string, unknown>;
       expect(style.marginTop).toBe(space[1.5]);
     });
@@ -1795,10 +1765,10 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         if (state.shows.name) {
           expect(drawnText(name[0]!)).toBe(state.shows.name);
           // Their role's colour, and their small face beside it.
-          const nameStyle = Object.assign(
-            {},
-            ...[name[0]!.props.style].flat(Infinity).filter(Boolean),
-          ) as Record<string, unknown>;
+          const nameStyle = flatStyle(name[0]!.props.style) as Record<
+            string,
+            unknown
+          >;
           expect(nameStyle.color).toBe(state.quote.author?.roleColor);
         } else {
           expect(name).toHaveLength(0);
@@ -1811,10 +1781,7 @@ describe("a reply's quote, in every state both apps draw (#8205)", () => {
         ).toHaveLength(state.shows.name ? 1 : 0);
         const [words] = byTestId("quote-words");
         expect(drawnText(words!)).toBe(state.shows.text);
-        const style = Object.assign(
-          {},
-          ...[words!.props.style].flat(Infinity).filter(Boolean),
-        ) as Record<string, unknown>;
+        const style = flatStyle(words!.props.style) as Record<string, unknown>;
         expect(style.fontFamily === italicFont.regular).toBe(state.quiet);
         const [press] = byTestId("reply-quote-words");
         expect(press!.props.disabled).toBe(!state.opens);

@@ -12,12 +12,8 @@ import type { SymbolIcon } from "../ui/symbol";
  */
 export const HOME_ROW_CLASS =
   "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:text-left";
-export const HOME_ROW_SYMBOL_CLASS =
+const HOME_ROW_SYMBOL_CLASS =
   "fr:size-icon-small fr:shrink-0 fr:text-text-faint";
-
-/** A ticket or a note over the channels: the paper is the button. */
-export const PAPER_CLASS =
-  "fr:block fr:w-full fr:cursor-pointer fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:transition-opacity fr:active:opacity-pressed fr:aria-disabled:cursor-default";
 
 /** A quiet line that shows or hides rows: Show 3 more, 2 reminders set. */
 export function QuietLine({

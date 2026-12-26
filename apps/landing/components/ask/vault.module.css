@@ -1,0 +1,225 @@
+.vault {
+  --paint: #1d5a66;
+  --lamp: radial-gradient(
+    34% 60% at 50% 60%,
+    rgba(255, 236, 190, 0.2),
+    transparent
+  );
+  --floor: #113840;
+  --floor-height: 104px;
+  --pipes-wait: 1.3s;
+  --pipes-take: 0.8s;
+}
+.words {
+  position: relative;
+  z-index: 3;
+  padding: 0 var(--site-gutter);
+  text-align: center;
+}
+.words p {
+  margin-inline: auto;
+}
+
+.scene {
+  display: grid;
+  grid-template-areas:
+    "yours safe theirs"
+    "you safe them";
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, clamp(360px, 34vw, 470px))
+    minmax(0, 1fr);
+  align-items: end;
+  gap: 26px clamp(16px, 2vw, 34px);
+  margin-top: clamp(40px, 4vw, 56px);
+}
+.you {
+  grid-area: you;
+}
+.them {
+  grid-area: them;
+}
+.yourAnswer {
+  grid-area: yours;
+}
+.theirAnswer {
+  grid-area: theirs;
+  justify-self: end;
+}
+
+.answer {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  width: 100%;
+  max-width: 402px;
+  border-radius: 18px;
+  background: #0a0a0c;
+  box-shadow: 0 0 0 1.5px #6fb0bb;
+}
+.answer:not([data-asked]) {
+  opacity: 0.34;
+}
+.answer img {
+  width: 100%;
+}
+
+.asker {
+  position: relative;
+  z-index: 2;
+  justify-self: center;
+  width: 190px;
+  margin-bottom: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.asker svg {
+  display: block;
+  width: 170px;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.asker span {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 7px 15px;
+  border-radius: 99px;
+  white-space: nowrap;
+}
+.asker:hover span {
+  background: rgba(255, 255, 255, 0.14);
+}
+.asker[aria-pressed="true"] span {
+  background: var(--site-gold);
+  color: #2b1d00;
+  font-weight: 600;
+}
+/* The ring is around their name, not all of them. */
+.asker:focus-visible {
+  outline: none;
+}
+.asker:focus-visible span {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.screen {
+  fill: #2a2734;
+}
+.asker[aria-pressed="true"] .screen {
+  fill: #fff0c4;
+}
+
+.safe {
+  position: relative;
+  z-index: 1;
+  grid-area: safe;
+  width: 100%;
+  height: auto;
+  margin-bottom: 58px;
+  overflow: visible;
+}
+.door {
+  transform-origin: 216px 0;
+}
+[data-open] .door {
+  transform: scaleX(0.13) skewY(9deg);
+}
+[data-open] .wheel {
+  transform: rotate(150deg);
+}
+:not([data-open]) > .scene > svg:first-child {
+  opacity: 0;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .scene {
+    grid-template-columns: minmax(0, 1fr) 280px minmax(0, 1fr);
+  }
+  .safe {
+    margin-bottom: 62px;
+  }
+}
+@media (max-width: 899px) {
+  .vault {
+    --floor: none;
+    --floor-height: 0px;
+  }
+  .scene {
+    grid-template-areas:
+      "safe safe"
+      "you them"
+      "answer answer";
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    max-width: 430px;
+    margin: 30px auto 0;
+  }
+  .safe {
+    width: 88%;
+    margin: 0 auto 6px;
+  }
+  .asker {
+    width: 100%;
+    margin: -26px 0 0;
+  }
+  .asker svg {
+    width: 128px;
+  }
+  .yourAnswer,
+  .theirAnswer {
+    grid-area: answer;
+    justify-self: stretch;
+    max-width: none;
+    margin: 22px 0 52px;
+  }
+  .answer:not([data-asked]) {
+    visibility: hidden;
+    opacity: 0;
+  }
+  /* The floor starts behind whoever is asking. */
+  .scene::after {
+    content: "";
+    grid-area: 2 / 1 / 4 / 3;
+    align-self: stretch;
+    margin: 142px -100vw 0;
+    border-top: 5px solid rgba(255, 255, 255, 0.2);
+    background: #113840;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .answer {
+    transition: opacity 0.35s;
+  }
+  .asker span {
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+  .wheel {
+    transition: transform 0.7s ease-in-out;
+  }
+  .door {
+    transition: transform 0.9s cubic-bezier(0.5, 0, 0.2, 1);
+  }
+  /* The wheel first, then the door, then the way to the budget. */
+  [data-open] .door {
+    transition-delay: 0.55s;
+  }
+  .scene > svg:first-child {
+    transition: opacity 0.3s;
+  }
+  [data-open] > .scene > svg:first-child {
+    transition-delay: var(--pipes-wait);
+  }
+  :not([data-open]) > .scene > svg:first-child path {
+    stroke-dashoffset: 1;
+    transition: none;
+  }
+}

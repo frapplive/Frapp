@@ -90,7 +90,7 @@ export interface ChannelSummary {
    * (#4864) offers a row unless this is `false`.
    */
   can_post?: boolean;
-  /** The chapter's default channel, where Chat opens with no last channel. */
+  /** The chapter's default channel, where web's Chat opens with no last one. */
   is_default?: boolean;
   /** Leave out of Activity (#3897): its sign-up links reach no one's Activity. */
   activity_excluded?: boolean;

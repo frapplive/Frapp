@@ -113,13 +113,8 @@ describe("useChannelsLand", () => {
 });
 
 describe("useKeptHomePlaces", () => {
-  const drawn = (
-    home: unknown,
-    keep: (heights: HomeHeights) => void,
-    mounted = true,
-  ) =>
-    renderHook((props) => useKeptHomePlaces(keep, props), {
-      initialProps: { mounted },
+  const drawn = (home: unknown, keep: (heights: HomeHeights) => void) =>
+    renderHook(() => useKeptHomePlaces(keep), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <KeptShellContextProvider
           value={keptShellFrom(
@@ -188,18 +183,6 @@ describe("useKeptHomePlaces", () => {
     it("waits no longer than its limit for a slow one", () => {
       const { result: now } = drawn(undefined, vi.fn());
       act(() => now.current.landed("channels"));
-      act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS - 1));
-      expect(now.current.waiting).toBe(true);
-      act(() => void vi.advanceTimersByTime(1));
-      expect(now.current.waiting).toBe(false);
-    });
-
-    it("counts the wait from when the sections are on screen", () => {
-      const { result: now, rerender } = drawn(undefined, vi.fn(), false);
-      act(() => now.current.landed("channels"));
-      act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS * 3));
-      expect(now.current.waiting).toBe(true);
-      rerender({ mounted: true });
       act(() => void vi.advanceTimersByTime(FIRST_VISIT_WAIT_MS - 1));
       expect(now.current.waiting).toBe(true);
       act(() => void vi.advanceTimersByTime(1));

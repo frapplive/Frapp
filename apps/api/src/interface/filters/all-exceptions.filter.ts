@@ -294,7 +294,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         token_expired: authFailure?.tokenExpired,
       });
 
-      if (kind !== 'auth_failure') return;
+      if (kind !== 'auth_failure' || isSignedOutStranger(context)) return;
 
       // Key the window the same way the throttler keys its buckets
       // (`custom-throttler.guard.ts`): authenticated subject when there is one,
@@ -460,6 +460,19 @@ function whoAndWhere(request: RequestContext): {
     chapter,
     path: pathOnly(request.url),
   };
+}
+
+/**
+ * Whether a 401 was a request with no sign-in from none of our apps: a bot or
+ * a script trying addresses. Anyone can send those and the auth guard refuses
+ * them before it looks anything up, so they never count towards a spike. The
+ * same refusal from the phone app or the dashboard is our bug, and counts.
+ */
+function isSignedOutStranger(context: AuthFailureContext): boolean {
+  return (
+    context.authFailure?.reason === 'no_bearer' &&
+    context.clientApp === undefined
+  );
 }
 
 /**

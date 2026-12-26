@@ -9,7 +9,7 @@ import {
   space,
   text,
 } from "@repo/theme/phone";
-import { paper, ticket as ticketPaper, turn } from "@repo/theme/paper";
+import { paper, ticket as ticketPaper } from "@repo/theme/paper";
 import { StyleSheet } from "react-native";
 import { describe, expect, it } from "vitest";
 import { look, type Style } from "./look";
@@ -22,15 +22,7 @@ const KEYS: {
   [
     K in Exclude<
       keyof Style,
-      | "text"
-      | "textWeight"
-      | "color"
-      | "paper"
-      | "rotate"
-      | "raise"
-      | "shadow"
-      | "fill"
-      | "stroke"
+      "text" | "textWeight" | "color" | "paper" | "shadow" | "fill" | "stroke"
     >
   ]-?: [value: NonNullable<Style[K]>, css: string, phone: unknown];
 } = {
@@ -48,6 +40,7 @@ const KEYS: {
   gap: [2, "gap: var(--fr-spacing-2)", space[2]],
   marginTop: [1.5, "margin-top: var(--fr-spacing-1_5)", space[1.5]],
   paddingVertical: [3, "padding-block: var(--fr-spacing-3)", space[3]],
+  paddingBottom: [2, "padding-bottom: var(--fr-spacing-2)", space[2]],
   paddingLeft: [6, "padding-left: var(--fr-spacing-6)", space[6]],
   paddingRight: [3.5, "padding-right: var(--fr-spacing-3_5)", space[3.5]],
   width: ["full", "width: 100%", "100%"],
@@ -65,6 +58,17 @@ const KEYS: {
     color.lineStrong,
   ],
   borderWidth: ["hair", "border-width: 1px", StyleSheet.hairlineWidth],
+  borderLeftWidth: ["hair", "border-left-width: 1px", StyleSheet.hairlineWidth],
+  borderRightWidth: [
+    "hair",
+    "border-right-width: 1px",
+    StyleSheet.hairlineWidth,
+  ],
+  borderBottomWidth: [
+    "hair",
+    "border-bottom-width: 1px",
+    StyleSheet.hairlineWidth,
+  ],
   borderRadius: [
     "group",
     "border-radius: var(--fr-radius-group)",
@@ -91,6 +95,12 @@ const KEYS: {
     radius.control,
   ],
   opacity: ["over", "opacity: var(--fr-opacity-over)", opacity.over],
+  textAlign: ["center", "text-align: center", "center"],
+  textDecorationLine: [
+    "line-through",
+    "text-decoration-line: line-through",
+    "line-through",
+  ],
   overflow: ["hidden", "overflow: hidden", "hidden"],
 };
 
@@ -112,9 +122,9 @@ describe("a part cut from paper", () => {
     name: "slip",
     variants: {},
     parts: {
-      sheet: { base: { paper: "sheet", rotate: "stamp" } },
-      colored: { base: { paper: "ticket.sky", borderWidth: "ink" } },
-      clip: { base: { raise: 2, shadow: "paper" } },
+      sheet: { base: { paper: "sheet" } },
+      colored: { base: { paper: "ticket.sky" } },
+      lying: { base: { shadow: "paper" } },
       edge: { base: { fill: "ticketStub.sky" } },
       line: { base: { stroke: "paper.ink" } },
     },
@@ -122,7 +132,7 @@ describe("a part cut from paper", () => {
   const css = cssOf(slip);
   const phone = phoneLook(slip);
 
-  it("is lit from one side, over a flat color the phone can fall back on", () => {
+  it("is lit from the top, and a ticket from its stub, over a flat color the phone can fall back on", () => {
     expect(css).toContain(
       "background-image: var(--fr-background-image-paper-sheet)",
     );
@@ -131,30 +141,18 @@ describe("a part cut from paper", () => {
     );
     expect(phone("sheet").style[0]).toMatchObject({
       backgroundColor: paper.sheet,
-      experimental_backgroundImage: `linear-gradient(90deg, ${paper.sheet}, ${paper.sheetEnd})`,
+      experimental_backgroundImage: `linear-gradient(180deg, ${paper.sheet}, ${paper.sheetEnd})`,
     });
     const { near, far } = ticketPaper.sky;
     expect(phone("colored").style[0]).toMatchObject({
       backgroundColor: near,
       experimental_backgroundImage: `linear-gradient(90deg, ${near}, ${far})`,
-      borderWidth: 2,
     });
   });
 
-  it("is laid at the same turn on both sides", () => {
-    expect(css).toContain(`transform: rotate(${turn.stamp}deg)`);
-    expect(phone("sheet").style[0]).toMatchObject({
-      transform: [{ rotate: `${turn.stamp}deg` }],
-    });
-  });
-
-  it("casts a shadow, and what is clipped on stands over its edge", () => {
+  it("casts a shadow", () => {
     expect(css).toContain("box-shadow: var(--fr-shadow-paper)");
-    expect(css).toContain("margin-top: calc(-1 * var(--fr-spacing-2))");
-    expect(phone("clip").style[0]).toEqual({
-      ...elevation("paper"),
-      marginTop: -space[2],
-    });
+    expect(phone("lying").style[0]).toEqual(elevation("paper"));
   });
 
   it("paints a drawing's shapes, which lay out nothing", () => {

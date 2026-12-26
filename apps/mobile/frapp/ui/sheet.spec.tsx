@@ -259,16 +259,7 @@ describe("Sheet's slots", () => {
           (node.type as unknown) === "View" &&
           node.props.accessibilityRole === "list",
       )
-      .map(
-        (node) =>
-          [node.props.style].flat(9).reduce(
-            (all: Record<string, unknown>, part) => ({
-              ...all,
-              ...(part ?? {}),
-            }),
-            {},
-          ).marginHorizontal,
-      );
+      .map((node) => flatStyle(node.props.style).marginHorizontal);
 
   it("darkens the screen once under two sheets, and a tap on it closes the top one", async () => {
     const lower = vi.fn();

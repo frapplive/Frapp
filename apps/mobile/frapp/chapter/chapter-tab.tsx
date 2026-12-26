@@ -12,6 +12,7 @@ import {
   SHELL_WORDS,
   START_WORDS,
 } from "@repo/validation";
+import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import type { PictureName } from "@repo/theme/pictures";
 import { color, size, space } from "@repo/theme/phone";
@@ -31,12 +32,13 @@ import { START_COUNCIL_FLOW_PATH } from "../start/paths";
 import type { BarMain } from "../ui/bar-main";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
+import { PaperGrid } from "../ui/paper";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { ErrorCard, Skeleton, SkeletonNotes } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { useFirstStepsNote } from "./first-steps";
-import { layOf, NoteGrid, type NoteLay, useNotes } from "./notes";
+import { useNotes } from "./notes";
 import { SwitchChapterSheet, useSwitchChapter } from "./switch-chapter";
 import { ChapterTiles } from "./tiles";
 
@@ -84,7 +86,7 @@ export function ChapterTab() {
   const coming = [notes.state, steps.state].includes("coming");
   const waiting = [
     ...(steps.draw ? [steps.draw] : []),
-    ...notes.due.map((note) => (lay: NoteLay) => notes.drawDue(note, lay)),
+    ...notes.due.map((note) => (size: NoteSize) => notes.drawDue(note, size)),
   ];
   const onTop = waiting.slice(0, ON_TOP);
   const more =
@@ -140,9 +142,9 @@ export function ChapterTab() {
           {onTop.length > 0 || more ? (
             <View style={styles.notes}>
               {onTop.length > 0 ? (
-                <NoteGrid>
-                  {onTop.map((draw, at) => draw(layOf(at, onTop.length)))}
-                </NoteGrid>
+                <PaperGrid>
+                  {onTop.map((draw) => draw(noteSize(onTop.length)))}
+                </PaperGrid>
               ) : null}
               {more ? (
                 <View style={styles.more}>

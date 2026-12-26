@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StyleSheet, TextInput, type ViewStyle } from "react-native";
+import { TextInput, type ViewStyle } from "react-native";
 
 type Channel = { id: string; name: string; category?: string };
 
@@ -160,6 +160,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { pressNames } from "@/test/press-names";
 import { screenText } from "@/test/screen-text";
 import { askThreadPath, askThreadsPath } from "./places";
+import { flatStyle } from "@/test/flat-style";
 
 const CHANNELS: Channel[] = [
   { id: "ch1", name: "general", category: "Chapter" },
@@ -287,7 +288,7 @@ describe("the bar's open panel", () => {
       tree!.root.findAll(
         (node) =>
           typeof node.type === "string" &&
-          (StyleSheet.flatten(node.props.style) as ViewStyle)?.minHeight ===
+          (flatStyle(node.props.style) as ViewStyle)?.minHeight ===
             3 * size.rowCompact,
       );
     expect(room()).toHaveLength(1);

@@ -149,8 +149,7 @@ import {
 import { COUNCIL_INVITE_WORDS, START_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { channelPath, HOME_PATH } from "../../shell/places";
-import { landingThenPath } from "../../shell/land-in-app";
+import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
 import { FrappUi } from "../../ui/provider";
 import { FoundFlow } from "./found-flow";
@@ -181,7 +180,6 @@ const LOGO = {
     byteSize: 10,
   },
 };
-const GENERAL = landingThenPath(channelPath("c-gen"));
 
 /**
  * The phone's screens for starting a chapter. Which step comes when, what is
@@ -371,7 +369,7 @@ describe("starting a chapter on the phone", () => {
     expect(house()).toMatchObject({ frames: true, light: 1 });
     expect(state.sendPhoto).toHaveBeenCalledOnce();
     await press(START_WORDS.later);
-    expect(router.replace).toHaveBeenCalledExactlyOnceWith(GENERAL);
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith(HOME_PATH);
   });
 
   describe("a council that invited it (#9071)", () => {
@@ -491,7 +489,7 @@ describe("starting a chapter on the phone", () => {
 
       await ready();
       expect(await pressBack()).toBe(true);
-      expect(router.replace).toHaveBeenCalledExactlyOnceWith(GENERAL);
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(HOME_PATH);
     });
 
     it("never by an iPhone's swipe, which would leave the whole flow", async () => {
@@ -530,7 +528,7 @@ describe("starting a chapter on the phone", () => {
         action: Share.sharedAction,
       });
       await press(START_WORDS.shareLink);
-      expect(router.replace).toHaveBeenCalledExactlyOnceWith(GENERAL);
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(HOME_PATH);
     });
 
     it("says Copied where Copy link was, then goes in", async () => {
@@ -542,7 +540,7 @@ describe("starting a chapter on the phone", () => {
       expect(find(START_WORDS.copied)).toHaveLength(1);
       expect(router.replace).not.toHaveBeenCalled();
       await wait(timing.copiedThenIn);
-      expect(router.replace).toHaveBeenCalledExactlyOnceWith(GENERAL);
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(HOME_PATH);
     });
 
     it("says there where the clipboard refuses, and stays", async () => {

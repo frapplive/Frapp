@@ -50,17 +50,11 @@ export type StartScreen = "shown" | "away" | "covered";
 export function StartLayout({
   screen = "shown",
   to = null,
-  onGoes,
   opens = false,
 }: {
   screen?: StartScreen;
   /** Where this account belongs instead. */
   to?: string | null;
-  /**
-   * Heard as they are sent to `to`, and not before: a launch into the app is
-   * timed from here, and the house can stand for seconds first.
-   */
-  onGoes?: () => void;
   /**
    * `to` is the app, from signing in: the door opens onto it first, while what
    * the app opens on is read (`AppAhead`).
@@ -84,9 +78,6 @@ export function StartLayout({
   }, [opens]);
   const heardAppIn = useCallback(() => setAppIn(true), []);
   const goes = to !== null && (!opens || (open && isAppIn) || isLate);
-  useEffect(() => {
-    if (goes) onGoes?.();
-  }, [goes, onGoes]);
   useLayoutEffect(() => {
     if (!opens) return;
     doorLight.ready();

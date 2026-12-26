@@ -50,14 +50,21 @@ describe("selectCalendarBirthdays (#4959)", () => {
     // A week of 28 Dec 2026 – 3 Jan 2027, anchored in December or January.
     const fromDecember = selectCalendarBirthdays(
       [jan2],
-      calendarBirthdayYears(2026),
+      calendarBirthdayYears(["2026-12-28"]),
     ).map((item) => item.day);
     const fromJanuary = selectCalendarBirthdays(
       [dec30],
-      calendarBirthdayYears(2027),
+      calendarBirthdayYears(["2027-01-03"]),
     ).map((item) => item.day);
     expect(fromDecember).toContain("2027-01-02");
     expect(fromJanuary).toContain("2026-12-30");
+  });
+
+  it("covers every year between the days in view", () => {
+    // Today, and a wall turned back three years.
+    expect(calendarBirthdayYears(["2026-12-25", "2023-04-01"])).toEqual([
+      2022, 2023, 2024, 2025, 2026, 2027,
+    ]);
   });
 
   it("says whose birthday it is", () => {

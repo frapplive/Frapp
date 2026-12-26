@@ -17,7 +17,7 @@ import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { useSelectChapter } from "@/lib/select-chapter";
 import { isFirebaseTestLab } from "@/lib/test-lab";
 import { landInApp } from "../../shell/land-in-app";
-import { channelPath, HOME_PATH } from "../../shell/places";
+import { HOME_PATH } from "../../shell/places";
 import { timing } from "@repo/theme/phone";
 import { useAndroidBack } from "../../ui/android-back";
 import { useCopying } from "../../ui/copy";
@@ -117,8 +117,7 @@ function Founding({
         if (router.canGoBack()) router.back();
         else router.replace(JOIN_FLOW_PATH);
       },
-      intoApp: (channelId: string | null) =>
-        landInApp(router, channelId ? channelPath(channelId) : null),
+      intoApp: () => landInApp(router),
     }),
     [router],
   );

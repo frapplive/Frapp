@@ -24,7 +24,7 @@ import {
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 const SCREENS_BY_ROUTE: readonly (readonly [string, readonly string[]])[] = [
-  // Calendar: the chapter's events, and on its Tasks view (the same page)
+  // Calendar: the chapter's events, and on its Tasks page (the same address)
   // every task, the reviews and requests for more time waiting on the
   // member, the suggested tasks (#7460) and the weekly recap (#4985), which
   // the old Activity page held before the flip (#6460).

@@ -843,9 +843,26 @@ FROM (VALUES
  ('c0ffee00-0000-4000-8000-900000000011','c0ffee00-0000-4000-8000-70000000d005','1500','c0ffee00-0000-4000-8000-70000000f001', 9,'Physics I — Exam 2',2026,'Spring','Exam',2,'Student Copy',5)
 ) AS b(id, dept, course, prof, who, title, yr, sem, atype, anum, variant, days);
 
+-- ── Prospects ────────────────────────────────────────────────────────────────
+-- So Recruitment draws as a chapter sees it: with none, its Search and Filter
+-- are gone and no walk measures the full header (#8867). The App Review
+-- chapter keeps its empty board.
+INSERT INTO rush_candidates (chapter_id, display_name, stage, owner_id, created_by, created_at)
+SELECT 'c0ffee00-0000-4000-8000-000000000001', p.name, p.stage,
+       (SELECT id FROM u WHERE n = p.owner), (SELECT id FROM u WHERE n = 1),
+       now() - (p.days_ago * interval '1 day')
+FROM (VALUES
+ ('Casey Holloway', 'new',       1,    2),
+ ('Jordan Pike',    'new',       NULL, 3),
+ ('Riley Stanton',  'contacted', 2,    6),
+ ('Alexander Montgomery-Whitfield', 'contacted', 1, 9)
+) AS p(name, stage, owner, days_ago)
+WHERE current_setting('frapp_demo.variant', true) IS DISTINCT FROM 'reviewer';
+
 -- ── Reviewer variant ─────────────────────────────────────────────────────────
--- The App Review chapter differs from the marketing one in exactly the two ways
--- `apps/mobile/store/README.md` § Seed the reviewer's chapter asks for.
+-- Besides having no prospects (above), the App Review chapter differs from the
+-- marketing one in exactly the two ways `apps/mobile/store/README.md` § Seed the
+-- reviewer's chapter asks for.
 
 -- 1. No invoices for the reviewer. The app has had no Dues screen since #7928,
 --    but the API still notifies a member when their invoice opens, and an

@@ -1,0 +1,145 @@
+.room {
+  --paint: #34577a;
+  --floor: #1d3349;
+  --floor-height: 86px;
+  --lamp: radial-gradient(
+    40% 60% at 24% 62%,
+    rgba(160, 240, 214, 0.26),
+    transparent
+  );
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, clamp(440px, 42vw, 590px));
+  align-items: center;
+  gap: 40px;
+  padding-bottom: 58px;
+}
+.copying {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+/* It stands on the floor, and the last copies go on behind the task. */
+.copier {
+  width: calc(100% + 128px);
+  max-width: none;
+  height: auto;
+  margin-top: auto;
+  overflow: visible;
+  translate: 0 34px;
+}
+.snug,
+.phone {
+  display: none;
+}
+
+.task {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #141317;
+  box-shadow:
+    0 0 0 1.5px #7f9dba,
+    0 28px 60px rgba(6, 20, 36, 0.5);
+}
+/* The top of its window. */
+.task::before {
+  --dot: radial-gradient(circle, #5b5866 4.1px, transparent 4.6px);
+  content: "";
+  display: block;
+  height: 30px;
+  background:
+    var(--dot) 12px 50% / 16px 16px no-repeat,
+    var(--dot) 28px 50% / 16px 16px no-repeat,
+    var(--dot) 44px 50% / 16px 16px no-repeat,
+    #24222b;
+}
+.task img {
+  --more: linear-gradient(#000 88%, transparent);
+  width: 100%;
+  -webkit-mask-image: var(--more);
+  mask-image: var(--more);
+}
+
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .copy {
+    transform: translate(-120px, 60px);
+    opacity: 0;
+    transition:
+      opacity 0.35s,
+      transform 0.7s cubic-bezier(0.2, 0.8, 0.3, 1);
+    transition-delay: calc(0.3s + var(--turn) * 0.16s);
+  }
+  .room[data-lit] .copy {
+    transform: none;
+    opacity: 1;
+  }
+  .room[data-lit] .light {
+    animation: scan 1.9s 0.2s ease-in-out;
+  }
+}
+@keyframes scan {
+  20%,
+  60% {
+    fill: #fff;
+  }
+  40%,
+  80% {
+    fill: #8be8c8;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .copier {
+    width: calc(100% + 26px);
+  }
+  .wide {
+    display: none;
+  }
+  .snug {
+    display: block;
+  }
+}
+@media (max-width: 899px) {
+  .room {
+    --floor-height: 0px;
+  }
+  .columns {
+    display: block;
+    max-width: 520px;
+    padding-bottom: 40px;
+  }
+  /* The floor starts under the copier, and everything after it stands on that. */
+  .copying::after {
+    content: "";
+    position: absolute;
+    top: calc(100% - 26px);
+    right: -100vw;
+    left: -100vw;
+    z-index: -2;
+    height: 1400px;
+    background:
+      linear-gradient(rgba(255, 255, 255, 0.2) 0 5px, transparent 5px),
+      var(--floor);
+  }
+  .copier {
+    width: 100%;
+    margin-top: 26px;
+    translate: none;
+  }
+  .wide {
+    display: none;
+  }
+  .phone {
+    display: block;
+  }
+  .task {
+    margin-top: 18px;
+  }
+  .task::before {
+    display: none;
+  }
+}

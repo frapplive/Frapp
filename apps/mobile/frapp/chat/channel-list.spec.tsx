@@ -113,7 +113,6 @@ describe("the phone's channel list", () => {
   });
 
   const draw = async (
-    holding = false,
     returnTo: { label: string; onSelect: () => void } | null = null,
     onArrange?: () => void,
     kept: KeptShell | null = null,
@@ -125,7 +124,6 @@ describe("the phone's channel list", () => {
             <ChannelList
               onOpen={onOpen}
               onArrange={onArrange}
-              holding={holding}
               returnTo={returnTo}
             />
           </FrappUi>
@@ -166,7 +164,6 @@ describe("the phone's channel list", () => {
     chatList.channels = [channel("a", "announcements", "k1")];
     chatList.categories = undefined;
     await draw(
-      false,
       null,
       undefined,
       keptShellFrom(
@@ -234,7 +231,7 @@ describe("the phone's channel list", () => {
 
   it("offers the swipe back to the last conversation on every row, to a screen reader (#7155)", async () => {
     const onSelect = vi.fn();
-    await draw(false, { label: "Return to #rides", onSelect });
+    await draw({ label: "Return to #rides", onSelect });
     const row = pressables().find(
       (node) => node.props.accessibilityLabel === "general",
     )!;
@@ -260,16 +257,6 @@ describe("the phone's channel list", () => {
     expect(row.props.accessibilityActions).toEqual([
       { name: "0", label: "Menu of general" },
     ]);
-  });
-
-  it("holds its skeleton while launch may still open the last channel (#7153)", async () => {
-    await draw(true);
-    expect(labels()).not.toContain("general");
-    expect(
-      tree!.root.findAll(
-        (node) => node.props.accessibilityLabel === CHANNEL_LIST_WORDS.loading,
-      ).length,
-    ).toBeGreaterThan(0);
   });
 
   it("draws an emoji in a channel's name as its Noto image, and names the row with the characters", async () => {
@@ -704,7 +691,7 @@ describe("the phone's channel list", () => {
   it("keeps Arrange channels out of the filter menu, for the headings' officer rows (#7696, #7899)", async () => {
     chatList.channels = chapter(9);
     const onArrange = vi.fn();
-    await draw(false, null, onArrange);
+    await draw(null, onArrange);
     expect(await openFilters()).toEqual([
       UNREAD_ONLY_LABEL,
       HIDE_MUTED_LABEL,

@@ -1,0 +1,161 @@
+.lawn {
+  --paint: #2b2350;
+  --lamp: none;
+  --floor: none;
+  --floor-height: 0px;
+  --room-edge: 0px;
+  --room-head: clamp(108px, 8.3vw, 120px);
+  --phone-height: clamp(560px, 46.5vw, 670px);
+  height: calc(var(--phone-height) + 170px);
+}
+.words {
+  position: relative;
+  z-index: 4;
+  max-width: calc(1440px - 2 * var(--site-gutter));
+  margin: 0 auto;
+  pointer-events: none;
+}
+.words > * {
+  pointer-events: auto;
+}
+.words h1,
+.words p {
+  max-width: min(640px, 100% - var(--phone-height) * 0.46 - 70px);
+}
+.words h1 {
+  font-size: clamp(38px, 4.2vw, 62px);
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+}
+.buttons {
+  width: max-content;
+  max-width: 100%;
+  margin-top: 28px;
+}
+
+.lawn .scene {
+  position: absolute;
+  inset: 0
+    max(var(--site-gutter), calc((100% - 1440px) / 2 + var(--site-gutter)));
+}
+.yard {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  z-index: 0;
+  width: 2600px;
+  max-width: none;
+  height: auto;
+  translate: -50%;
+}
+.crew {
+  position: absolute;
+  bottom: 14px;
+  left: -26px;
+  z-index: 3;
+  width: calc(100% - var(--phone-height) * 0.46 - 24px);
+  height: auto;
+  overflow: visible;
+}
+.three,
+.two {
+  display: none;
+}
+.phone {
+  position: absolute;
+  right: 0;
+  bottom: 30px;
+  z-index: 4;
+}
+/* Beside the first task in the picture, `--first-task` of the app's points down it. */
+.firstTask {
+  --first-task: 236;
+  position: absolute;
+  top: calc((54 + var(--first-task)) / 874 * 100%);
+  left: -16px;
+  width: 1px;
+  height: 1px;
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .five {
+    display: none;
+  }
+  .three {
+    display: block;
+    /* Any bigger and their slips are up behind the buttons. */
+    max-width: 620px;
+  }
+}
+/* The phone stands on the grass in front of two of them. */
+@media (max-width: 899px) {
+  .lawn {
+    --room-head: 104px;
+    --phone-height: clamp(620px, 82vw, 700px);
+    --crew: min(420px, 100vw - 24px);
+    /* From their slips down to their feet. */
+    --crew-height: calc(var(--crew) * 0.917);
+    height: auto;
+  }
+  .words {
+    max-width: 520px;
+  }
+  .words h1,
+  .words p {
+    max-width: none;
+  }
+  .lawn .scene {
+    position: relative;
+    inset: auto;
+    margin-top: 44px;
+    padding-bottom: 44px;
+  }
+  .scene::after {
+    content: "";
+    position: absolute;
+    top: calc(var(--crew-height) + 22px);
+    right: -100vw;
+    bottom: 0;
+    left: -100vw;
+    z-index: -1;
+    background: linear-gradient(#2f4a38, #1d3027);
+  }
+  .yard {
+    top: calc(var(--crew-height) - 285px);
+    bottom: auto;
+    width: 1560px;
+  }
+  .five {
+    display: none;
+  }
+  .two {
+    display: block;
+    position: relative;
+    bottom: auto;
+    left: 50%;
+    width: var(--crew);
+    translate: -50%;
+  }
+  .phone {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: 50%;
+    width: max-content;
+    margin-top: 22px;
+    translate: -50%;
+  }
+  .firstTask {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .buttons {
+    width: 100%;
+  }
+}
+@media (max-width: 359px) {
+  .words h1 {
+    font-size: 33px;
+  }
+}

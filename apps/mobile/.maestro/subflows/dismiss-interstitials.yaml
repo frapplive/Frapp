@@ -1,8 +1,7 @@
 # Clears what can stand between launch and Chat home: a new member's welcome
 # card (#5627, which replaced the first-run tour), the push step and its later
 # reminder, the card over the composer that a fresh install shows an account
-# that already has a chapter, What's new opening by itself, and the launch jump
-# into the chapter's channel or the last one opened (lib/chat/last-channel.ts).
+# that already has a chapter, and What's new opening by itself.
 appId: live.frapp.mobile
 ---
 - runFlow:
@@ -25,12 +24,3 @@ appId: live.frapp.mobile
       visible: "What's new"
     commands:
       - tapOn: "Close"
-# The last-channel jump lands after the channel list loads, so let it settle
-# before looking for the channel's back row.
-- waitForAnimationToEnd:
-    timeout: 5000
-- runFlow:
-    when:
-      visible: "Back to Channels"
-    commands:
-      - tapOn: "Back to Channels"

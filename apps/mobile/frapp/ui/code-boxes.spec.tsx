@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, StyleSheet } from "react-native";
+import { AccessibilityInfo } from "react-native";
 import { withSequence } from "react-native-reanimated";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -9,6 +9,7 @@ import { color } from "@repo/theme/phone";
 import { CodeBoxes, ONE_TIME_CODE_AUTOFILL } from "./code-boxes";
 import { OnHouseProvider } from "./on-house";
 import { FrappUi } from "./provider";
+import { flatStyle } from "@/test/flat-style";
 
 describe("an emailed code, a box for each digit", () => {
   let tree: ReactTestRenderer | undefined;
@@ -44,7 +45,7 @@ describe("an emailed code, a box for each digit", () => {
           typeof node.type === "string" &&
           node.props.testID === `code-box-${at}`,
       );
-      return StyleSheet.flatten(box!.props.style).borderColor;
+      return flatStyle(box!.props.style).borderColor;
     });
 
   beforeEach(() => vi.clearAllMocks());
@@ -65,9 +66,9 @@ describe("an emailed code, a box for each digit", () => {
 
   it("is there to iOS, which passes over a field too faint to press, and draws nothing", () => {
     draw();
-    const style = StyleSheet.flatten(field().props.style);
+    const style = flatStyle(field().props.style);
     // iOS keeps opacity in 32 bits, where 0.01 is a hair under its own floor.
-    expect(Math.fround(style.opacity)).toBeGreaterThanOrEqual(0.01);
+    expect(Math.fround(style.opacity as number)).toBeGreaterThanOrEqual(0.01);
     expect(style.opacity).toBeLessThanOrEqual(0.02);
     expect(style.color).toBe(color.clear);
   });

@@ -148,7 +148,6 @@ function markOf(channel: ListedChannel): SymbolName {
 export function useChannelList({
   onOpen,
   onArrange,
-  holding = false,
   returnTo = null,
   unreadJump,
   above,
@@ -163,11 +162,6 @@ export function useChannelList({
    * discoverable there.
    */
   returnTo?: SpokenAction | null;
-  /**
-   * Keeps the skeleton up while launch may still open the last channel
-   * over the list (`launch-channel.ts`), so the list never flashes first.
-   */
-  holding?: boolean;
   /**
    * Chat home's unread pills (#7872): the list says which rows are unread
    * (`unreadJumpTargets`, web's rule too) and registers each one's view, and
@@ -408,7 +402,6 @@ export function useChannelList({
   if (
     channelsQuery.data === undefined ||
     headsComing ||
-    holding ||
     waiting ||
     filtersComing
   ) {

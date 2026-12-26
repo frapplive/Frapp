@@ -6,8 +6,8 @@ import {
 
 export type EventRow = Extract<ScheduleRow, { kind: "event" }>;
 
-/** What stamps an event's ticket: how it went, or that it is required. */
-function stampOf(row: { mark: RequiredMark | null; required: boolean }) {
+/** The label on an event's ticket: how it went, or that it is required. */
+function labelOf(row: { mark: RequiredMark | null; required: boolean }) {
   if (row.mark) {
     const { status, word } = row.mark;
     const ink =
@@ -40,7 +40,7 @@ export function eventTicket(row: EventRow) {
     picture: row.picture,
     next: row.next,
     over: row.over,
-    stamp: stampOf(row),
+    label: labelOf(row),
   } as const;
 }
 
@@ -50,28 +50,8 @@ export function eventTicketLabel(row: EventRow): string {
     row.event.name,
     row.on && CALENDAR_WORDS.onNow,
     row.meta,
-    stampOf(row)?.word,
+    labelOf(row)?.word,
   ]
     .filter(Boolean)
     .join(", ");
-}
-
-/**
- * A day's rows as they are laid out, in their own order: tickets each on
- * their own, and what sits between them in one list.
- */
-export function dayRuns<Row extends { kind: string }>(
-  rows: readonly Row[],
-): (
-  | { tickets: true; rows: Extract<Row, { kind: "event" }>[] }
-  | { tickets: false; rows: Exclude<Row, { kind: "event" }>[] }
-)[] {
-  const runs: { tickets: boolean; rows: Row[] }[] = [];
-  for (const row of rows) {
-    const tickets = row.kind === "event";
-    const last = runs.at(-1);
-    if (last?.tickets === tickets) last.rows.push(row);
-    else runs.push({ tickets, rows: [row] });
-  }
-  return runs as ReturnType<typeof dayRuns<Row>>;
 }
