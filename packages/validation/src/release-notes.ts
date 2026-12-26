@@ -67,6 +67,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Events open as their ticket and tasks as their note, and you fill them in the same way.",
     ],
+    phone: [
+      "Settings pages like Event types and Start a new semester no longer run to the edge of your phone's screen.",
+    ],
   },
   {
     date: "2026-12-25",
