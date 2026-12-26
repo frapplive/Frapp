@@ -1,73 +1,73 @@
 import { MEETING_NOTES_COPY } from "@repo/validation";
 import { failureLine } from "@repo/hooks/error-copy";
+import { useKeptShowAll } from "@repo/hooks/kept-view";
 import { useState } from "react";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
-  MINUTES_LIST_WORDS,
-  documentChangedAt,
-  minutesRowOpening,
-  resourceFileRowMeta,
+  MINUTES_LIST_WORDS as WORDS,
+  MINUTES_SHOWN,
+  minutesMonths,
   useNowDate,
   type MinutesList,
   type MinutesListRow,
   type ResourcesData,
   type ResourcesIndex,
+  type ResourcesPlace,
   type MinutesReads,
 } from "@repo/hooks";
-import { fileKind } from "@repo/hooks/document-library";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { asRoute } from "@/lib/href";
-import { eventPath, minutesPath } from "../shell/places";
+import { minutesPath } from "../shell/places";
 import { space } from "@repo/theme/phone";
-import { Button } from "../ui/button";
+import { MeetingStack } from "../ui/day-ticket";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Group } from "../ui/row";
+import { LinkButton } from "../ui/section-header";
+import { ErrorCard, Skeleton, SkeletonTicket } from "../ui/states";
 import { errorToast } from "../ui/toast";
-import { minutesOpeningRoute } from "./open-file";
+import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
-import { FileLead, ResourceFileRow, ResourceFolderRow } from "./resource-rows";
+import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
+import { Section } from "./section";
 
 /**
- * Resources › Minutes on the phone (3C10 + 3B10, #7302 and #7284; board
- * R7Find): web's `resources/resources-minutes.tsx`, in its words and
- * order. Not posted yet, then Posted, each newest meeting first with the
- * day in its title, then whatever else sits in the folder. Its filter is
- * the header's Filter and its search the field over it, both on
- * `resources-screen.tsx`.
- *
- * A tap opens posted minutes on their meeting's screen (3B2) and a draft
- * in the one-page editor (3B6); a long press opens Resources' one menu on
- * posted minutes. A meeting with none yet opens its screen, and Write
- * minutes starts them there and then.
+ * The chapter's meetings on the phone, web's `resources/resources-minutes.tsx`
+ * in its words and order: what is being written, then each month's posted
+ * minutes as tickets, then whatever else is in the folder, so nothing in it
+ * disappears.
  */
 export function ResourcesMinutes({
+  place,
   list,
   index,
   data,
   menu,
-  filtered,
+  narrowed,
   onClearFilter,
   reads,
   reread,
 }: {
+  place: ResourcesPlace;
   list: MinutesList;
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
-  /** A search or a filter is narrowing the list. */
-  filtered: boolean;
+  /** What the search and the filter are set to, empty with neither. */
+  narrowed: string;
   onClearFilter: () => void;
   /** Whether drafts and minutes to write are read yet. */
   reads: MinutesReads;
-  /** Reads the list again: Write minutes found them already started. */
+  /** Reads the list again: Write found them already started. */
   reread: () => void;
 }) {
   const now = useNowDate();
   const minutes = useStartMinutes();
   const [starting, setStarting] = useState<string | null>(null);
+  const [all, showAll] = useKeptShowAll(
+    `resources:${place.key}:meetings`,
+    narrowed,
+  );
 
   // One start at a time: a second tap while one is out would start a
   // second set of minutes.
@@ -92,157 +92,122 @@ export function ResourcesMinutes({
     }
   };
 
-  const rowOf = (row: MinutesListRow) =>
-    row.kind === "to-write" ? (
-      <Row
-        key={row.key}
-        lead={<FileLead doc={{}} kind="minutes" />}
-        title={row.title}
-        meta={row.meta}
-        onOpen={() => router.push(asRoute(eventPath(row.event.id)))}
-        trailing={
-          <Button
-            size="small"
-            variant="main"
-            label={MINUTES_LIST_WORDS.writeMinutes}
-            pending={starting === row.key}
-            onPress={() => void write(row)}
-          />
-        }
-      />
-    ) : (
-      <Row
-        key={row.key}
-        lead={<FileLead doc={{}} kind="minutes" />}
-        title={row.title}
-        meta={row.meta}
-        detail={row.gist ?? undefined}
-        onOpen={() =>
-          router.push(asRoute(minutesOpeningRoute(minutesRowOpening(row))))
-        }
-        menu={
-          row.kind === "posted" ? menu.fileEntries(index, row.doc) : undefined
-        }
-        more
-      />
+  // Until its color is known no ticket is drawn, so none changes color.
+  if (reads === "waiting") {
+    return (
+      <Skeleton label={WORDS.loading}>
+        <View style={styles.waiting}>
+          <SkeletonTicket next />
+          <SkeletonTicket next />
+        </View>
+      </Skeleton>
     );
-
-  const shown =
+  }
+  const nothing =
     list.notPosted.length +
-    list.posted.length +
-    list.series.length +
-    list.folders.length +
-    list.files.length;
-  return (
-    <>
-      {shown > 0 ? null : filtered ? (
-        <NothingFound
-          query=""
-          line={MINUTES_LIST_WORDS.noMatches}
-          label={MINUTES_LIST_WORDS.clearFilter}
-          onClear={onClearFilter}
+      list.posted.length +
+      list.series.length +
+      list.folders.length +
+      list.files.length ===
+    0;
+  if (nothing) {
+    return narrowed ? (
+      <NothingFound
+        query=""
+        line={WORDS.noMatches}
+        label={WORDS.clearFilter}
+        onClear={onClearFilter}
+      />
+    ) : reads === "failed" ? (
+      <ErrorCard title={WORDS.cantLoad} onRetry={reread} />
+    ) : (
+      <EmptyPlace place="minutes" />
+    );
+  }
+
+  const tickets = (rows: readonly MinutesListRow[]) => (
+    <MeetingStack>
+      {rows.map((row) => (
+        <MeetingTicket
+          key={row.key}
+          row={row}
+          index={index}
+          menu={menu}
+          writing={{ key: starting, start: (one) => void write(one) }}
         />
-      ) : reads === "failed" ? (
-        <ErrorCard title={MINUTES_LIST_WORDS.cantLoad} onRetry={reread} />
-      ) : reads === "waiting" ? (
-        <Skeleton label={MINUTES_LIST_WORDS.loading}>
-          <SkeletonRow lead="thing" />
-          <SkeletonRow lead="thing" />
-        </Skeleton>
-      ) : (
-        <EmptyPlace place="minutes" />
-      )}
-
+      ))}
+    </MeetingStack>
+  );
+  const folders = (places: readonly ResourcesPlace[]) => (
+    <Group>
+      {places.map((inside) => (
+        <ResourceFolderRow
+          key={inside.key}
+          place={inside}
+          audience={data.audience}
+          showAudience={false}
+          entries={menu.folderEntries(inside)}
+        />
+      ))}
+    </Group>
+  );
+  return (
+    <View style={styles.page}>
       {list.notPosted.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={MINUTES_LIST_WORDS.notPosted}
-            count={list.notPosted.length}
+        <Section title={WORDS.beingWritten} count={list.notPosted.length}>
+          {tickets(list.notPosted)}
+        </Section>
+      ) : null}
+      {minutesMonths(
+        list.posted,
+        now,
+        all ? list.posted.length : MINUTES_SHOWN,
+      ).map(({ month, count, rows }) => (
+        <Section key={month} title={month} count={count}>
+          {tickets(rows)}
+        </Section>
+      ))}
+      {!all && list.posted.length > MINUTES_SHOWN ? (
+        <View style={styles.all}>
+          <LinkButton
+            track="Show all meetings"
+            label={WORDS.showAll(list.posted.length)}
+            onPress={showAll}
           />
-          <Group>{list.notPosted.map(rowOf)}</Group>
         </View>
       ) : null}
-
-      {list.posted.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={MINUTES_LIST_WORDS.posted}
-            count={list.posted.length}
-          />
-          <Group>{list.posted.map(rowOf)}</Group>
-        </View>
-      ) : null}
-
-      {/* Each series folder keeps its row and its menu (rename, who can
-          see), and opens the list for that series alone. */}
+      {/* Each series keeps its row and its menu (rename, who can see), and
+          opens the list for that series alone. */}
       {list.series.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={MINUTES_LIST_WORDS.series}
-            count={list.series.length}
-          />
-          <Group>
-            {list.series.map((place) => (
-              <ResourceFolderRow
-                key={place.key}
-                place={place}
-                audience={data.audience}
-                showAudience={false}
-                entries={menu.folderEntries(place)}
-              />
-            ))}
-          </Group>
-        </View>
+        <Section title={WORDS.series} count={list.series.length}>
+          {folders(list.series)}
+        </Section>
       ) : null}
-
-      {/* Whatever else is in the folder, so nothing in it disappears. */}
       {list.folders.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={MINUTES_LIST_WORDS.folders}
-            count={list.folders.length}
-          />
-          <Group>
-            {list.folders.map((place) => (
-              <ResourceFolderRow
-                key={place.key}
-                place={place}
-                audience={data.audience}
-                showAudience={false}
-                entries={menu.folderEntries(place)}
-              />
-            ))}
-          </Group>
-        </View>
+        <Section title={WORDS.folders} count={list.folders.length}>
+          {folders(list.folders)}
+        </Section>
       ) : null}
-
       {list.files.length > 0 ? (
-        <View style={styles.section}>
-          <SectionHeader
-            title={MINUTES_LIST_WORDS.files}
-            count={list.files.length}
-          />
+        <Section title={WORDS.files} count={list.files.length}>
           <Group>
             {list.files.map((doc) => (
               <ResourceFileRow
                 key={doc.id}
                 doc={doc}
-                meta={resourceFileRowMeta(
-                  fileKind(doc),
-                  documentChangedAt(doc),
-                  now,
-                )}
                 entries={menu.fileEntries(index, doc)}
                 onOpen={() => menu.openFile(doc)}
               />
             ))}
           </Group>
-        </View>
+        </Section>
       ) : null}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: space[1] },
+  page: { gap: space[6] },
+  waiting: { gap: space[2.5] },
+  all: { alignItems: "center" },
 });

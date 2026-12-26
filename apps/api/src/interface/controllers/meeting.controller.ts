@@ -83,6 +83,9 @@ const NO_FACTS = {
   action_item_count: 0,
   recorded: false,
   gist: null,
+  in_short: [],
+  decided: [],
+  event_type_id: null,
   started: false,
   recording_by: null,
 };

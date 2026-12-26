@@ -1,0 +1,58 @@
+/* GENERATED from file-tile.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-file-tile-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-file-tile-frame {
+    width: var(--fr-spacing-file-tile);
+    height: var(--fr-spacing-file-tile-tall);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-chip);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-file-tile-frame:where(.ui-file-tile-frame--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-file-tile-letters {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-file-tile-letters {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+}

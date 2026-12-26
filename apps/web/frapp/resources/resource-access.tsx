@@ -59,7 +59,7 @@ function AccessFrame({
     <Pane aria-label={title}>
       <PaneHeader
         title={title}
-        back={{ to: RESOURCES_WORDS.documents, onBack }}
+        back={{ to: RESOURCES_WORDS.resources, onBack }}
         compact
         action={action}
       />

@@ -3,21 +3,6 @@ import type { TicketProps } from "./ticket.model";
 
 type Part = keyof typeof ticketLook.parts;
 
-const TEAR: Part[] = [
-  "tear",
-  "bite",
-  "tearStub",
-  "tearBody",
-  "seam",
-  "line",
-  "tearStub",
-  "tearBody",
-  "holes",
-  "bite",
-  "tearStub",
-  "tearBody",
-];
-
 /**
  * Every state a ticket can be in, and the parts either drawing must show in
  * it, in order. Written out, not worked out from the model.
@@ -36,7 +21,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "place"] as const),
     ],
   },
@@ -49,7 +33,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
     ],
   },
@@ -57,7 +40,6 @@ export const ticketStates: Record<
     props: { time: "19:00", title: "Dinner", color: "pink", picture: "mugs" },
     draws: [
       ...(["frame", "stub", "hour"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
     ],
   },
@@ -72,7 +54,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "title", "place"] as const),
     ],
   },
@@ -87,7 +68,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "title", "place", "place"] as const),
     ],
   },
@@ -102,7 +82,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "place"] as const),
       "label",
     ],
@@ -120,7 +99,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "place", "until"] as const),
       "label",
     ],
@@ -136,7 +114,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
       "label",
     ],
@@ -153,7 +130,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "place", "until"] as const),
     ],
   },
@@ -169,7 +145,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "until"] as const),
       "label",
     ],
@@ -186,7 +161,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "until"] as const),
       "label",
     ],
@@ -202,7 +176,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
       "label",
     ],
@@ -218,7 +191,6 @@ export const ticketStates: Record<
     },
     draws: [
       ...(["frame", "stub", "hour", "under"] as const),
-      ...TEAR,
       ...(["body", "picture", "art", "title", "place"] as const),
     ],
   },

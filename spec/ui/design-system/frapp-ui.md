@@ -367,7 +367,7 @@ A task, the ticket's sibling: `TaskCard` in [`packages/ui/src/task-card`](../../
 
 An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../packages/ui/src/event-ticket), the same ticket Calendar has, at full size ([#9139](https://github.com/frapplive/Frapp/issues/9139)). It is the top of the event's page on both apps, and what New event and Edit event fill in. Nothing else on the page is paper.
 
-- Its end is the type's colour, with the picture and the name. Under the tear, on the sheet: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
+- Its end is the type's colour, with the picture and the name. The rest is the same colour with the lights down, never a white sheet (Paul, 2026-12-26: a white one on a dark page "clashes like nothing else"). Under the tear: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
 - One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over says who came, or how it went for you ("Here · 1 hour"), and under a line, who posted its minutes and who can read them.
 - Its "..." is in its corner on the phone. On web the pane's own row has it.
 - A ticket too narrow for the picture beside the name, or a phone with its words set large, leaves the picture out, as Calendar's does.
@@ -382,13 +382,30 @@ A task opened: `OpenedTask`, in the same folder, and `TaskStep` for each of its 
 - Then the name, when it is due, who gave it ("Given by you to Ryan Castellano" on one somebody else has), what it is about, and its printed words. One that is late says how late in a word, and its due line is the warm red.
 - Its steps are under a line across the card, each with a box, or a bullet on a task nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
 
+### DayTicket
+
+A meeting by the day it was held: `DayTicket` in [`packages/ui/src/day-ticket`](../../../packages/ui/src/day-ticket), drawn from one look on web and the phone ([#9147](https://github.com/frapplive/Frapp/issues/9147)). Resources lists meetings as these.
+
+- Its stub is the event type's colour with the date on it, or grey for minutes with no meeting. The body is the same colour with the lights down: the name, then what the minutes say in short, a few lines at most.
+- Minutes somebody is still writing say whose they are, and have Finish for their writer. A meeting with none has Write, for whoever may start them.
+- It never turns from grey to a colour as the page loads: a shape stands in until the type is known.
+- Each app's `ui/day-ticket.tsx` puts its press, its button and its "..." over it (`PressedMeeting`).
+
+### ClassCard
+
+A class in Backwork: `ClassCard` in [`packages/ui/src/class-card`](../../../packages/ui/src/class-card). Its code is on a band in its department's colour, then its name and how many files it has. At the top of the class's own page (`open`) it is wide and says who teaches it too. Two departments share a colour only once there are more of them than colours.
+
+### FileTile
+
+What kind of file a row is, in the letters people know it by (PDF, DOC, XLS), or its symbol: `FileTile` in [`packages/ui/src/file-tile`](../../../packages/ui/src/file-tile). Each kind has its own colour everywhere files are listed, except a file of Backwork's, which wears its class's.
+
 ### Label
 
 A word printed on a ticket or a task's card: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
 
 ### PaperChip
 
-A pick made on paper: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. A [`NameCard`](#namecard)'s roles are the `small` one.
+A pick made on paper or on a ticket (`on="ticket"`): `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. Who may read an event's minutes is one on it too. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 

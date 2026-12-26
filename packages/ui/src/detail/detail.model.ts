@@ -12,7 +12,11 @@ export type Detail = {
   long?: boolean;
 };
 
-export type DetailsProps = { details: readonly Detail[] };
+export type DetailsProps = {
+  details: readonly Detail[];
+  /** On a ticket's color, not on a task's charcoal. */
+  on?: "ticket";
+};
 
 /** One of its keys: a card never says the same thing twice. */
 export const detailKey = ({ words, was, now }: Detail) =>

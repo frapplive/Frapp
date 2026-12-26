@@ -54,7 +54,7 @@ const SCREEN_BARS: Partial<
   },
   resources: {
     title: SHELL_PLACE_NAMES.resources,
-    picture: "drawer",
+    picture: "library",
     bars: <ResourcesBars />,
   },
 };

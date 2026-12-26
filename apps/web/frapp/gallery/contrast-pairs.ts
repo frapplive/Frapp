@@ -106,9 +106,10 @@ for (const [on, stack] of [
 
 // An event's name, and what is wrong with one being typed, on its ticket.
 const { task: taskCard, ...eventTickets } = ticket;
-for (const [type, { stub }] of Object.entries(eventTickets)) {
+for (const [type, { stub, near }] of Object.entries(eventTickets)) {
   add("An event's name", "paper-ink", paper.ink, `a ${type} ticket`, [stub]);
   add("A name still to write", "paper-ink-muted", paper.inkMuted, `a ${type} ticket`, [stub]);
+  add("Where, or what it is about, being typed", "paper-ink-light", paper.inkLight, `the rest of a ${type} ticket`, [near]);
 }
 
 // What is typed on a task's card, and its buttons, from end to end.

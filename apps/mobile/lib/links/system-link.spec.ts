@@ -66,6 +66,11 @@ describe("a link no screen reads whole opens the nearest one (#6050)", () => {
     ["/members?tab=alumni", "/directory?list=alumni", "asked"],
     ["/documents?view=backwork", "/resources?view=backwork", "asked"],
     [
+      "/documents?view=backwork&class=MATH%202010",
+      "/resources?view=backwork&class=MATH%202010",
+      "asked",
+    ],
+    [
       "/documents?view=backwork&panel=cleanup",
       "/resources?view=backwork",
       "nearest",

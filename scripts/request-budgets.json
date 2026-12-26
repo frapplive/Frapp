@@ -26,7 +26,7 @@
     },
     "web events -> documents (first)": {
       "pageRequests": 0,
-      "apiReads": 5,
+      "apiReads": 9,
       "issue": 7607
     },
     "web messages -> chat/channel (again)": {

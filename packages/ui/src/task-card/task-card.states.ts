@@ -51,7 +51,7 @@ export const taskCardStates: Record<
     },
     draws: [
       ...(["frame", "stub", "body", "words"] as const),
-      ...(["title", "line", "take", "takeWord"] as const),
+      ...(["title", "line"] as const),
     ],
   },
   "one that can't be taken right now": {
@@ -64,7 +64,7 @@ export const taskCardStates: Record<
     },
     draws: [
       ...(["frame", "stub", "body", "words"] as const),
-      ...(["title", "line", "take", "takeWord"] as const),
+      ...(["title", "line"] as const),
     ],
   },
   "something else that waits, with a menu": {

@@ -33,11 +33,11 @@ export type EventTicketProps<At> = {
   labels?: readonly LabelWord[];
   /** What it is about. */
   about?: Slot<At> | null;
-  /** Under a line across the sheet: who posted its minutes. */
+  /** Under a line across it: who posted its minutes. */
   foot?: string | "coming" | null;
   /** Under that: who can read them, or `"coming"` with the room of a pill. */
   readers?: ReactNode;
-  /** What a new event has on its sheet in place of the rest. */
+  /** What a new event has in place of the rest. */
   children?: ReactNode;
   /** What a press on when it is does, which is the caller's. */
   around?: { when?: Around };
@@ -84,18 +84,18 @@ export const wide = (share: number) =>
 
 /**
  * The strip a ticket tears along, across it: half a circle bitten out of each
- * edge, drawn as the paper left above and below it, so what shows through is
+ * edge, drawn as the ticket left above and below it, so what shows through is
  * whatever the ticket lies on.
  */
 export const TEAR_ACROSS = {
   box: "0 0 8 16",
   left: {
     end: "M0 0H8V8A8 8 0 0 0 0 0Z",
-    sheet: "M0 16H8V8A8 8 0 0 1 0 16Z",
+    rest: "M0 16H8V8A8 8 0 0 1 0 16Z",
   },
   right: {
     end: "M8 0H0V8A8 8 0 0 1 8 0Z",
-    sheet: "M8 16H0V8A8 8 0 0 0 8 16Z",
+    rest: "M8 16H0V8A8 8 0 0 0 8 16Z",
   },
   holes: "5 5",
 } as const;

@@ -759,6 +759,13 @@ export const size = {
   ticketTearNext: 20,
   ticketPicture: 78,
   ticketPictureNext: 98,
+  /** A meeting's ticket (`packages/ui/src/day-ticket`), its date on the stub. */
+  ticketDay: 72,
+  /** One saying three things, each on a line of its own. */
+  ticketDayTall: 136,
+  ticketDayStub: 68,
+  /** The column a list of them keeps to on a wide page. */
+  ticketColumn: 680,
   /**
    * An opened ticket (`packages/ui/src/event-ticket`): its colored end down to
    * the line it tears along, the thing drawn there, and what its name leaves
@@ -778,6 +785,12 @@ export const size = {
   taskStub: 56,
   taskStubSmall: 36,
   taskTake: 76,
+  /** A class's card (`packages/ui/src/class-card`), and one in a row of them. */
+  classCard: 104,
+  classCardWide: 148,
+  /** What a file is, before its name (`packages/ui/src/file-tile`). */
+  fileTile: 36,
+  fileTileTall: 44,
   /**
    * The light behind Frapp's crest (`packages/ui/src/crest`): beside a line of
    * words, and behind the large one over the greeting.
@@ -932,6 +945,8 @@ export const container = {
    * them the day was cut to a word a line.
    */
   answersFold: 240,
+  /** Backwork's classes go three across from this wide, two below it. */
+  threeUp: 400,
   /** A ticket: a long name fits on one line from here. */
   ticketWide: 560,
   /** A ticket too narrow for its picture beside its words. */
@@ -1102,6 +1117,8 @@ export const type = {
   /** The hour on a ticket's stub, and on the stub of the one coming up. */
   hour: { size: 24, lineHeight: 26, weight: "bold", tracking: -0.045 },
   hourLarge: { size: 36, lineHeight: 40, weight: "bold", tracking: -0.045 },
+  /** The date on a meeting's stub. */
+  date: { size: 28, lineHeight: 30, weight: "bold", tracking: -0.035 },
   /** What Frapp Intelligence says: a page to read, not a line in a chat. */
   answer: { size: 17, lineHeight: 26, weight: "regular", tracking: 0 },
   /** A file's or a card's name, a figure. */

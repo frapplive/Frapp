@@ -11,7 +11,7 @@ import {
   type BackworkProfessor,
   type BackworkResource,
 } from "./backwork-library";
-import { backworkRowLines } from "./backwork-view";
+import { backworkClasses, backworkFound } from "./backwork-classes";
 
 /**
  * Backwork's search, filters and rows over a library the size of the
@@ -137,8 +137,11 @@ describe.each([
     const options = time("filters", () => filterOptions(rows.value));
     expect(options.value.course.length).toBeGreaterThan(0);
     expect(options.ms).toBeLessThan(150);
+    const classes = time("classes", () => backworkClasses(rows.value));
+    expect(classes.value.length).toBeGreaterThan(0);
+    expect(classes.ms).toBeLessThan(250);
     const lines = time("row lines", () =>
-      queryLibrary(rows.value, "", NO_FILTERS).map(backworkRowLines),
+      backworkFound(queryLibrary(rows.value, "", NO_FILTERS), classes.value),
     );
     expect(lines.value).toHaveLength(library.resources.length);
     expect(lines.ms).toBeLessThan(250);

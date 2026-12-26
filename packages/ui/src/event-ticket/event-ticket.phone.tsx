@@ -48,7 +48,12 @@ export function EventTicket(props: EventTicketProps<At>) {
           <View {...ui("seam")}>
             <Svg {...ui("line")}>
               <Rect width="100%" height="50%" {...ui("tearEnd", { color })} />
-              <Rect y="50%" width="100%" height="50%" {...ui("tearSheet")} />
+              <Rect
+                y="50%"
+                width="100%"
+                height="50%"
+                {...ui("tearRest", { color })}
+              />
               <Line
                 y1="50%"
                 y2="50%"
@@ -68,7 +73,7 @@ export function EventTicket(props: EventTicketProps<At>) {
         ) : null}
         {menu ? <View {...ui("menu")}>{menu}</View> : null}
       </View>
-      <View {...ui("sheet")}>
+      <View {...ui("rest", { color })}>
         {day || time || place ? (
           <View {...ui("at")}>
             {day || time
@@ -105,7 +110,9 @@ export function EventTicket(props: EventTicketProps<At>) {
             ) : null}
           </View>
         ) : null}
-        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
+        {labels && labels.length > 0 ? (
+          <Labels labels={labels} on="ticket" />
+        ) : null}
         {typeof about === "string" ? (
           <Text {...ui("about")}>{about}</Text>
         ) : (
@@ -139,7 +146,7 @@ function Bite({
   return (
     <Svg viewBox={TEAR_ACROSS.box} {...ui("bite")}>
       <Path d={TEAR_ACROSS[side].end} {...ui("tearEnd", { color })} />
-      <Path d={TEAR_ACROSS[side].sheet} {...ui("tearSheet")} />
+      <Path d={TEAR_ACROSS[side].rest} {...ui("tearRest", { color })} />
     </Svg>
   );
 }

@@ -192,6 +192,8 @@ type LinkButtonProps = {
   hint?: string;
   /** In the ink of a page's view word, which it stands beside. */
   plain?: boolean;
+  /** It goes to a page of its own: quiet, with a row's chevron. */
+  opens?: boolean;
 };
 
 /**
@@ -207,11 +209,13 @@ export function LinkButton({
   unmet = null,
   hint,
   plain = false,
+  opens = false,
 }: LinkButtonProps) {
   const accent = useAccent();
   const { anchor, show: say, node: reason } = useHoverWord();
   holdHoverWord(unmet);
   const greyed = disabled || unmet !== null;
+  const ink = opens ? color.textMuted : plain ? color.text : accent.text;
   // Inside a screen-wide swipe, a slide that starts on the link is the
   // swipe's, never a press (`lib/swipe-claim.ts`).
   const press =
@@ -229,19 +233,21 @@ export function LinkButton({
         disabled={disabled}
         hitSlop={LINK_REACH[role]}
         onPress={press}
-        style={({ pressed }) => pressed && unmet === null && styles.linkPressed}
+        style={({ pressed }) => [
+          opens && styles.linkOpens,
+          pressed && unmet === null && styles.linkPressed,
+        ]}
       >
         <Text
           style={[
             role === "label" ? styles.link : styles.linkMeta,
-            {
-              color: greyed ? color.textOff : plain ? color.text : accent.text,
-            },
+            { color: greyed ? color.textOff : ink },
           ]}
           numberOfLines={1}
         >
           {label}
         </Text>
+        {opens ? <Symbol name="open" size="small" tint={ink} /> : null}
       </Pressable>
       {reason}
     </View>
@@ -268,5 +274,6 @@ const styles = StyleSheet.create({
   action: { marginLeft: "auto" },
   link: LINK.label,
   linkMeta: LINK.meta,
+  linkOpens: { flexDirection: "row", alignItems: "center", gap: space[0.5] },
   linkPressed: { opacity: opacity.pressed },
 });

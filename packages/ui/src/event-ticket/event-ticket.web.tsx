@@ -39,7 +39,9 @@ export function EventTicket(props: EventTicketProps<string>) {
           className={uiClass(
             "end",
             { color, corner },
-            menu ? NARROW_MENU_CLASS : NARROW_CLASS,
+            // It and the rest run a pixel under the strip, so no line shows
+            // beside it where the ticket stands between two pixels.
+            `fr:-mb-px ${menu ? NARROW_MENU_CLASS : NARROW_CLASS}`,
           )}
         >
           <div className={uiClass("nameBox", { field })}>
@@ -64,7 +66,7 @@ export function EventTicket(props: EventTicketProps<string>) {
                 y="50%"
                 width="100%"
                 height="50%"
-                className={uiClass("tearSheet")}
+                className={uiClass("tearRest", { color })}
               />
               <line
                 y1="50%"
@@ -91,7 +93,7 @@ export function EventTicket(props: EventTicketProps<string>) {
         ) : null}
         {menu ? <div className={uiClass("menu")}>{menu}</div> : null}
       </div>
-      <div className={uiClass("sheet")}>
+      <div className={uiClass("rest", { color }, "fr:-mt-px")}>
         {day || time || place ? (
           <div className={uiClass("at")}>
             {day || time
@@ -141,7 +143,9 @@ export function EventTicket(props: EventTicketProps<string>) {
             ) : null}
           </div>
         ) : null}
-        {labels && labels.length > 0 ? <Labels labels={labels} /> : null}
+        {labels && labels.length > 0 ? (
+          <Labels labels={labels} on="ticket" />
+        ) : null}
         {typeof about === "string" ? (
           <p className={aboutClass}>{about}</p>
         ) : (
@@ -185,7 +189,10 @@ function Bite({
         d={TEAR_ACROSS[side].end}
         className={uiClass("tearEnd", { color })}
       />
-      <path d={TEAR_ACROSS[side].sheet} className={uiClass("tearSheet")} />
+      <path
+        d={TEAR_ACROSS[side].rest}
+        className={uiClass("tearRest", { color })}
+      />
     </svg>
   );
 }

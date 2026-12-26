@@ -94,7 +94,7 @@ describe("useLinkFilingPicker", () => {
       [
         "All folders",
         [
-          "Top of Documents: Everyone in the chapter",
+          "Top of Resources: Everyone in the chapter",
           "Bylaws: Everyone in the chapter",
           "Flyers: Rush · Actives",
         ],
@@ -211,11 +211,11 @@ describe("useLinkFilingPicker", () => {
   it("sends the channel's own list, or the roles ticked with the ones always kept", async () => {
     const made = picker({}, vi.fn().mockResolvedValue(ok(documentRow("a"))));
     await ready(made);
-    act(() => made.result.current.choose(place(made, "Top of Documents")));
+    act(() => made.result.current.choose(place(made, "Top of Resources")));
     act(() => made.result.current.setWho("channel"));
     act(() => made.result.current.submit());
     await waitFor(() => expect(made.onAdded).toHaveBeenCalledTimes(1));
-    expect(made.onAdded.mock.calls[0]![1]).toBe("Added to Documents");
+    expect(made.onAdded.mock.calls[0]![1]).toBe("Added to Resources");
     expect(made.post.mock.calls[0]![1]).toEqual({
       body: { link: LINK, who_can_see: ["role:cab"] },
     });

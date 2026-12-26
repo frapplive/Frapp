@@ -1,0 +1,165 @@
+/* GENERATED from class-card.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-class-card-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-frame {
+    width: 100%;
+    min-height: var(--fr-spacing-class-card);
+    flex-grow: 1;
+  }
+  .ui-class-card-band {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-band {
+    padding-block: var(--fr-spacing-2);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-top-left-radius: var(--fr-radius-group);
+    border-top-right-radius: var(--fr-radius-group);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-plain) {
+    background-color: var(--fr-color-ticket-stub-plain);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-amber) {
+    background-color: var(--fr-color-ticket-stub-amber);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-coral) {
+    background-color: var(--fr-color-ticket-stub-coral);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-sky) {
+    background-color: var(--fr-color-ticket-stub-sky);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-pink) {
+    background-color: var(--fr-color-ticket-stub-pink);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-sand) {
+    background-color: var(--fr-color-ticket-stub-sand);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-lime) {
+    background-color: var(--fr-color-ticket-stub-lime);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-teal) {
+    background-color: var(--fr-color-ticket-stub-teal);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--color-green) {
+    background-color: var(--fr-color-ticket-stub-green);
+  }
+  .ui-class-card-band:where(.ui-class-card-band--size-open) {
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+  }
+  .ui-class-card-code {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-code {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+    color: var(--fr-color-paper-ink);
+  }
+  .ui-class-card-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-body {
+    flex-grow: 1;
+    gap: var(--fr-spacing-1);
+    padding-top: var(--fr-spacing-2);
+    padding-bottom: var(--fr-spacing-2_5);
+    padding-left: var(--fr-spacing-3);
+    padding-right: var(--fr-spacing-3);
+    border-bottom-left-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-plain) {
+    background-image: var(--fr-background-image-paper-ticket-plain);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-amber) {
+    background-image: var(--fr-background-image-paper-ticket-amber);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-coral) {
+    background-image: var(--fr-background-image-paper-ticket-coral);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-sky) {
+    background-image: var(--fr-background-image-paper-ticket-sky);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-pink) {
+    background-image: var(--fr-background-image-paper-ticket-pink);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-sand) {
+    background-image: var(--fr-background-image-paper-ticket-sand);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-lime) {
+    background-image: var(--fr-background-image-paper-ticket-lime);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-teal) {
+    background-image: var(--fr-background-image-paper-ticket-teal);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--color-green) {
+    background-image: var(--fr-background-image-paper-ticket-green);
+  }
+  .ui-class-card-body:where(.ui-class-card-body--size-open) {
+    padding-top: var(--fr-spacing-3);
+    padding-bottom: var(--fr-spacing-4);
+    padding-left: var(--fr-spacing-4);
+    padding-right: var(--fr-spacing-4);
+  }
+  .ui-class-card-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-name {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+    flex-grow: 1;
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-class-card-name:where(.ui-class-card-name--size-open) {
+    font-size: var(--fr-text-display-small);
+    line-height: var(--fr-text-display-small--line-height);
+    letter-spacing: var(--fr-text-display-small--letter-spacing);
+    font-weight: var(--fr-text-display-small--font-weight);
+    font-weight: var(--fr-font-weight-bold);
+  }
+  .ui-class-card-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-class-card-line {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-paper-ink-light);
+  }
+  .ui-class-card-line:where(.ui-class-card-line--size-open) {
+    font-size: var(--fr-text-body);
+    line-height: var(--fr-text-body--line-height);
+    letter-spacing: var(--fr-text-body--letter-spacing);
+    font-weight: var(--fr-text-body--font-weight);
+  }
+}

@@ -634,6 +634,26 @@ export class MeetingListItemDto extends MeetingSummaryDto {
   })
   gist: string | null;
   @ApiProperty({
+    type: [String],
+    description:
+      "The TL;DR's first lines, four at most, each with its bullet taken off and cut at 140 characters",
+  })
+  in_short: string[];
+  @ApiProperty({
+    type: [String],
+    description:
+      'What the meeting decided, twelve at most: each decision’s headline, else its words, cut at 140 characters',
+  })
+  decided: string[];
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The type of the meeting's event. Null with no type, with no event, or for an event the caller can't see.",
+  })
+  event_type_id: string | null;
+  @ApiProperty({
     description:
       'Anything is in the minutes yet: a written section, someone’s notes, or a recording. Always true once posted.',
   })

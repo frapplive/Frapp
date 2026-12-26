@@ -6,7 +6,7 @@ const uiClass = webLook<DetailLook>("detail");
 const WORDS_CLASS = "fr:break-words fr:whitespace-pre-wrap";
 
 /** What else a card says of what it is. */
-export function Details({ details }: DetailsProps) {
+export function Details({ details, on }: DetailsProps) {
   return (
     <span className={uiClass("row")}>
       {details.map((detail) => {
@@ -18,10 +18,12 @@ export function Details({ details }: DetailsProps) {
           >
             {icon}
             {words ? (
-              <span className={uiClass("words", {}, WORDS_CLASS)}>{words}</span>
+              <span className={uiClass("words", { on }, WORDS_CLASS)}>
+                {words}
+              </span>
             ) : null}
             {was ? (
-              <s className={uiClass("was", {}, WORDS_CLASS)}>{was}</s>
+              <s className={uiClass("was", { on }, WORDS_CLASS)}>{was}</s>
             ) : null}
             {now ? (
               <span className={uiClass("now", {}, WORDS_CLASS)}>{now}</span>
