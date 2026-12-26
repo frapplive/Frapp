@@ -24,6 +24,7 @@
  * is the only source here.
  */
 import { useEffect } from "react";
+import { codeOf } from "@repo/api-sdk";
 import { useFrappClient } from "@repo/hooks";
 import { MAX_DELETED_MESSAGE_IDS_PER_REQUEST } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -62,16 +63,19 @@ function idsByChapter(
 
 /**
  * One pass: read the tray, ask per chapter in chunks the route accepts,
- * dismiss what came back deleted. Best-effort throughout: a failed ask (a
- * chapter the member has left, offline) leaves those pushes where they are,
- * and the next foreground asks again.
+ * dismiss what came back deleted. Best-effort throughout: a failed ask leaves
+ * those pushes where they are, and the next foreground asks again. A chapter
+ * that said this account isn't in it (one the member left, or a push from the
+ * account signed in before) goes in `refused` and isn't asked again (#9215).
  */
 export async function sweepDeletedPushes(
   askDeleted: AskDeleted,
   isCancelled: () => boolean = () => false,
+  refused: Set<string | null> = new Set(),
 ): Promise<void> {
   const deleted = new Set<string>();
   for (const [chapterId, ids] of idsByChapter(await presentedChatPushes())) {
+    if (refused.has(chapterId)) continue;
     for (
       let start = 0;
       start < ids.length;
@@ -84,8 +88,11 @@ export async function sweepDeletedPushes(
       );
       try {
         for (const id of await askDeleted(chunk, chapterId)) deleted.add(id);
-      } catch {
+      } catch (error) {
         // Left in the tray; the next foreground asks again.
+        if (codeOf(error) !== "chapter.context.invalid") continue;
+        refused.add(chapterId);
+        break;
       }
     }
   }
@@ -118,15 +125,20 @@ export function useDeletedPushSweepRuntime(): void {
             : {}),
         },
       );
-      if (error || !data) throw new Error("deleted-message check failed");
+      if (error) throw error;
+      if (!data) throw new Error("deleted-message check failed");
       return data.deleted_ids;
     };
-    const sweep = () => void sweepDeletedPushes(askDeleted, isCancelled);
+    // Kept until the account or the open chapter changes, which is also when
+    // a member joins a chapter they were refused by.
+    const refused = new Set<string | null>();
+    const sweep = () =>
+      void sweepDeletedPushes(askDeleted, isCancelled, refused);
     sweep();
     const stop = onReturnFromBackground(sweep);
     return () => {
       cancelled = true;
       stop();
     };
-  }, [ready, client, chapterId]);
+  }, [ready, client, userId, chapterId]);
 }

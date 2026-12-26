@@ -1,30 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  resolveTenantKind,
-  tenantRowBody,
-  type TenantMembership,
-} from "./tenant-kind";
-
-describe("resolveTenantKind", () => {
-  it("reads the open tenant's own answer", () => {
-    expect(resolveTenantKind({ current: { kind: "council" } })).toBe("council");
-    expect(resolveTenantKind({ current: { kind: "chapter" } })).toBe("chapter");
-  });
-
-  it("waits while the read is out", () => {
-    expect(resolveTenantKind({ current: undefined })).toBeNull();
-    expect(resolveTenantKind({})).toBeNull();
-  });
-
-  it("reads an answer from before councils as a chapter", () => {
-    expect(resolveTenantKind({ current: {} })).toBe("chapter");
-    expect(resolveTenantKind({ current: { kind: null } })).toBe("chapter");
-  });
-
-  it("fails open to a chapter when the read failed with nothing cached", () => {
-    expect(resolveTenantKind({ currentFailed: true })).toBe("chapter");
-  });
-});
+import { tenantRowBody, type TenantMembership } from "./tenant-kind";
 
 function membership(
   overrides: Omit<Partial<TenantMembership>, "chapter"> & {

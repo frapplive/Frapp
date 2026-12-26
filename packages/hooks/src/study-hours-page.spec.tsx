@@ -573,7 +573,10 @@ describe("useStudyHoursForm", () => {
     act(() => result.current.set({ hours: "3" }));
     expect(result.current.changed).toBe(false);
     await act(async () => {});
-    expect(client.GET).not.toHaveBeenCalled();
+    // The space's own read says whether it is a chapter; nothing else goes out.
+    expect(client.GET.mock.calls.map(([path]) => path)).toEqual([
+      "/v1/chapters/current",
+    ]);
   });
 
   it("never sends a day that is already past, which the server refuses", async () => {

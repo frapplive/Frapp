@@ -1,9 +1,9 @@
 import { formatChangedDay } from "@repo/formatting";
 import { SUGGESTION_WORDS, memberLabel } from "@repo/validation";
 import { useHeld, useUnblockAsk, type AskFirstWords } from "./ask-first";
+import { useServesChapterFeatures } from "./tenant-kind";
 import { useMemberDisplayNames } from "./use-members";
 import { useBlockedUserIds } from "./use-chat-safety";
-import { useCurrentChapter } from "./use-chapters";
 import {
   useSuggestionBlocks,
   useUnblockSuggestionPerson,
@@ -28,8 +28,7 @@ export function useBlockedPeople() {
   const members = useBlockedUserIds();
   const { nameFor } = useMemberDisplayNames();
   // A council's space has no board, and its API refuses the read.
-  const kind = useCurrentChapter().data?.kind;
-  const hasBoard = kind !== undefined && kind !== "council";
+  const hasBoard = useServesChapterFeatures();
   const others = useSuggestionBlocks({ enabled: hasBoard });
 
   const people: BlockedPerson[] = [

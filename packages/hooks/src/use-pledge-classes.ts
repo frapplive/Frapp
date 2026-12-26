@@ -7,6 +7,7 @@ import {
   queryOptions,
 } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { useServesChapterFeatures } from "./tenant-kind";
 import {
   useActiveChapterId,
   useFrappClient,
@@ -44,14 +45,16 @@ export function pledgeClassesQuery(
 /**
  * The chapter's pledge classes, oldest first (`spec/behavior/members.md`
  * § Pledge class and order number). The order is the chapter's own, so a
- * caller never re-sorts it. Needs `members:view`, like the Directory.
+ * caller never re-sorts it. Needs `members:view`, like the Directory. A
+ * council has none, so it never asks.
  */
 export function usePledgeClasses(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...pledgeClassesQuery(client, chapterId),
-    enabled: (options?.enabled ?? true) && !!chapterId,
+    enabled: (options?.enabled ?? true) && !!chapterId && servesChapter,
   });
 }
 
