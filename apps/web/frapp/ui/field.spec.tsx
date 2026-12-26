@@ -7,7 +7,6 @@ import { BulletBox } from "./bullet-box";
 import { ChipField } from "./chip-field";
 import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
-import { InPlaceText } from "./in-place";
 import { NumberField } from "./number-field";
 import { OnHouseProvider } from "./on-house";
 import { Picker, PICKER_SEARCH_PAST } from "./picker";
@@ -62,12 +61,6 @@ describe("Field", () => {
         />
         <CodeBoxes label="Code" length={1} value="" onChange={vi.fn()} />
         <BulletBox label="In short" value="One" onChange={vi.fn()} />
-        <InPlaceText
-          label="Rename"
-          value="Chapter"
-          textClassName="fr:text-body"
-          onCommit={async () => true}
-        />
         <Picker
           label="Role"
           placeholder="Add a role"
@@ -80,8 +73,6 @@ describe("Field", () => {
         />
       </>,
     );
-    await user.click(screen.getByRole("button", { name: /^Rename/ }));
-    const inPlace = screen.getByLabelText("Rename");
     const box = (field: HTMLElement) =>
       field.closest<HTMLElement>('[class*="fr:rounded-"]');
     const drawn = [
@@ -92,7 +83,6 @@ describe("Field", () => {
         .getByRole("textbox", { name: /^Code/ })
         .parentElement!.querySelector<HTMLElement>("span"),
       box(screen.getByDisplayValue("One")),
-      box(inPlace),
     ];
     await user.click(screen.getByRole("button", { name: /^Role/ }));
     drawn.push(box(screen.getByPlaceholderText(CONTROL_WORDS.search)));

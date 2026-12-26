@@ -69,3 +69,11 @@ export const treeJson = (tree: ReactTestRenderer) =>
   JSON.stringify(tree.toJSON(), (key, value: unknown) =>
     key === "refreshControl" ? undefined : value,
   );
+
+/** A form's name, which a screen reader alone is told (`SpokenTitle`). */
+export const spokenTitle = (tree: ReactTestRenderer) =>
+  tree.root.find(
+    (node) =>
+      node.props.accessibilityRole === "header" &&
+      typeof node.type === "string",
+  ).props.accessibilityLabel as string;

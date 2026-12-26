@@ -94,7 +94,7 @@ import {
 import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
 import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
-import { menuParts } from "@/frapp/ui/menu";
+import { menuParts } from "@/frapp/ui/menu-rows";
 import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
 import { accent, color } from "@repo/theme/phone";

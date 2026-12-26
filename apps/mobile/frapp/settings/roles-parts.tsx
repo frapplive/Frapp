@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
@@ -13,7 +13,6 @@ import {
   useNameEntry,
   type PermissionSwitchesProps,
   type RolesMenuItem,
-  type RolesMoveToItem,
 } from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
@@ -22,7 +21,7 @@ import { color, size, space, text } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
-import { MenuSheet, MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -61,23 +60,25 @@ const MENU_ICONS = {
 
 /**
  * A tier's or a role's ⋯ entries, each with its symbol. A role row's Move
- * to opens its places in a sheet (`onMoveTo`), where web opens a submenu.
+ * to opens its places as its submenu, as web's does.
  */
-export function menuEntries(
-  items: readonly RolesMenuItem[],
-  onMoveTo?: (item: RolesMoveToItem) => void,
-): MenuEntry[] {
+export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
   return items.flatMap((item): MenuEntry[] => {
     if (item === "separator") return [item];
     if (item.kind === "moveTo") {
-      if (!onMoveTo) return [];
       return [
         {
           label: item.label,
           track: "roles-parts: item label",
           icon: "tier",
           disabled: item.disabled,
-          onSelect: () => onMoveTo(item),
+          onSelect: () => undefined,
+          submenu: item.choices.map((choice) => ({
+            label: choice.label,
+            track: "roles-parts: choice label",
+            icon: "tier" as const,
+            onSelect: choice.onSelect,
+          })),
         },
       ];
     }
@@ -91,8 +92,7 @@ export function menuEntries(
  * mirroring web's `RoleRow` (`apps/web/frapp/settings/roles-parts.tsx`):
  * its colour, its name, who holds it, and for a role the caller can change
  * its ⋯ (Move up, Move down, Move to, Delete role; `useRoleRowMenus`),
- * which a long press on the row opens too. Move to opens a sheet of the
- * places the role can go.
+ * which a long press on the row opens too.
  */
 export function RoleRow({
   data,
@@ -105,42 +105,27 @@ export function RoleRow({
   items: readonly RolesMenuItem[];
   onOpen: () => void;
 }) {
-  const [moving, setMoving] = useState<RolesMoveToItem | null>(null);
-  const entries = menuEntries(items, setMoving);
+  const entries = menuEntries(items);
   const value = roleRowValue(data, role.id);
   return (
-    <>
-      <Row
-        size="compact"
-        lead={<ColorDot hex={data.hues.get(role.id)} />}
-        title={role.name}
-        onOpen={onOpen}
-        menu={entries}
-        trailing={
-          <>
-            {value ? <RowValue>{value}</RowValue> : null}
-            <MoreMenu
-              size="small"
-              label={ROLES_PAGE_WORDS.moreFor(role.name)}
-              entries={entries}
-            />
-            {opens}
-          </>
-        }
-      />
-      <MenuSheet
-        open={moving !== null}
-        onClose={() => setMoving(null)}
-        title={ROLES_PAGE_WORDS.moveTo}
-        label={role.name}
-        entries={(moving?.choices ?? []).map((choice) => ({
-          label: choice.label,
-          track: "roles-parts: choice label",
-          icon: "tier",
-          onSelect: choice.onSelect,
-        }))}
-      />
-    </>
+    <Row
+      size="compact"
+      lead={<ColorDot hex={data.hues.get(role.id)} />}
+      title={role.name}
+      onOpen={onOpen}
+      menu={entries}
+      trailing={
+        <>
+          {value ? <RowValue>{value}</RowValue> : null}
+          <MoreMenu
+            size="small"
+            label={ROLES_PAGE_WORDS.moreFor(role.name)}
+            entries={entries}
+          />
+          {opens}
+        </>
+      }
+    />
   );
 }
 

@@ -52,7 +52,7 @@ import type { RowKit } from "./row-kit";
  * won, or a pick between the times left. Everything it says is
  * `findTimeCardView`, one with web's; making the event by hand pushes New
  * event filled in (`kit.scheduleFindTime`). Closing it early is the
- * press-and-hold sheet's Close Find a time (`closableCardKind`).
+ * press-and-hold menu's Close Find a time (`closableCardKind`).
  */
 export function FindTimeCard({
   message,

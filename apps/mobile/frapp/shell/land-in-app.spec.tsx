@@ -22,8 +22,8 @@ describe("landInApp", () => {
 
   it("goes to a tab straight", () => {
     const router = fakeRouter();
-    landInApp(router, TABS.notifications.path);
-    expect(router.replace).toHaveBeenLastCalledWith(TABS.notifications.path);
+    landInApp(router, TABS.chapter.path);
+    expect(router.replace).toHaveBeenLastCalledWith(TABS.chapter.path);
     landInApp(router, calendarDayPath("2026-12-12"));
     expect(router.replace).toHaveBeenLastCalledWith("/calendar?day=2026-12-12");
   });

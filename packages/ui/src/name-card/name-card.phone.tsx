@@ -1,13 +1,9 @@
 import { Text, View } from "react-native";
 import { phoneLook } from "../look/phone";
+import { asDrawn } from "../look/slot";
 import { nameCardLook } from "./name-card.look";
-import {
-  asDrawn,
-  roleDot,
-  type NameCardProps,
-  type NameCardRole,
-  type NameCardStatus,
-} from "./name-card.model";
+import type { NameCardProps, NameCardStatus } from "./name-card.model";
+import { PaperChip } from "../paper-chip/paper-chip.phone";
 
 const ui = phoneLook(nameCardLook);
 
@@ -42,13 +38,16 @@ export function NameCard({
         ? (around.roles ?? asDrawn)(
             <View {...ui("roles")}>
               {roles.map((role) => (
-                <Role key={role.id} role={role} />
+                <PaperChip
+                  key={role.id}
+                  size="small"
+                  word={role.name}
+                  roleColor={role.color}
+                />
               ))}
               {more
                 ? (around.more ?? asDrawn)(
-                    <View {...ui("role")}>
-                      <Text {...ui("roleWord")}>{more}</Text>
-                    </View>,
+                    <PaperChip size="small" word={more} />,
                   )
                 : null}
             </View>,
@@ -67,18 +66,6 @@ function Status({ status: { word, tone, mark } }: { status: NameCardStatus }) {
         {word}
       </Text>
       {mark}
-    </View>
-  );
-}
-
-function Role({ role }: { role: NameCardRole }) {
-  const dot = ui("roleDot");
-  return (
-    <View {...ui("role")}>
-      <View {...dot} style={[dot.style, roleDot(role.color)]} />
-      <Text {...ui("roleWord")} style={[ui("roleWord").style, SHRINKS]}>
-        {role.name}
-      </Text>
     </View>
   );
 }

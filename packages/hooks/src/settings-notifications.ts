@@ -21,6 +21,8 @@ import {
 
 /** The two pages' own words, the same on web and the phone. */
 export const NOTIFICATION_PAGE_WORDS = {
+  /** The phone's name for the page: it opens from Notifications itself. */
+  phoneTitle: "Notification settings",
   quietHours: "Quiet hours",
   quietHoursOff: "Off",
   quietHoursLine: "Non-urgent notifications stay silent between these times.",

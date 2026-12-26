@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo, Text } from "react-native";
+import { AccessibilityInfo, BackHandler, Keyboard, Text } from "react-native";
 import * as Haptics from "expo-haptics";
 
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => palette.value }));
@@ -16,6 +16,7 @@ import { CONTROL_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { color, size } from "@repo/theme/phone";
 import { Button } from "@/frapp/ui/button";
 import {
+  heightBeside,
   LongPress,
   type MenuEntry,
   Menu,
@@ -231,32 +232,78 @@ describe("the menu", () => {
     });
   });
 
-  it("with the thing to head it, a long press opens the same rows as a sheet", async () => {
-    await draw(
-      <LongPress
-        label="Bylaws"
-        head={<Text>Bylaws, the file</Text>}
-        entries={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
-      >
-        <Text>Bylaws</Text>
-      </LongPress>,
-    );
-    act(() =>
-      pressable("Bylaws").props.onLongPress({
-        nativeEvent: { pageX: 10, pageY: 10 },
-      }),
-    );
-    expect(texts()).toContain("Bylaws, the file");
-    expect(pressable("Copy link").props.accessibilityRole).toBe("menuitem");
-    // The sheet's own scrim, not a menu floating at the finger.
-    expect(
+  it("darkens what is around a thing held down, and not around one tapped", async () => {
+    const box = { x: 14, y: 200, width: 374, height: 56 };
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <LongPress
+            label="Bylaws"
+            entries={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+          >
+            <Text>Bylaws</Text>
+          </LongPress>
+          <MoreMenu
+            label="More for Bylaws"
+            entries={[{ label: "Copy link", icon: "link", onSelect: vi.fn() }]}
+          />
+        </FrappUi>,
+        {
+          createNodeMock: () => ({
+            measureInWindow: (
+              done: (x: number, y: number, w: number, h: number) => void,
+            ) => done(box.x, box.y, box.width, box.height),
+          }),
+        },
+      );
+    });
+    const dark = () =>
       tree!.root.findAll(
         (node) =>
-          typeof node.type === "string" &&
-          node.props.accessibilityViewIsModal === true &&
-          node.props.accessibilityLabel === "Bylaws",
-      ),
-    ).toHaveLength(1);
+          typeof node.type === "string" && node.props.testID === "around",
+      );
+    const event = { nativeEvent: { pageX: 10, pageY: 210 } };
+    act(() => pressable("Bylaws").props.onLongPress(event));
+    expect(dark()).not.toHaveLength(0);
+    act(() => pressable("Copy link").props.onPress());
+    act(() => pressable("More for Bylaws").props.onPress(event));
+    expect(pressable("Copy link")).toBeTruthy();
+    expect(dark()).toHaveLength(0);
+  });
+
+  it("a row's own choices take the rows' place, and its first row leads back", async () => {
+    const tomorrow = vi.fn();
+    const own = vi.fn();
+    await draw(
+      <MoreMenu
+        label="More for this task"
+        entries={[
+          {
+            label: "Due date",
+            icon: "calendar",
+            onSelect: own,
+            submenu: [
+              { label: "Tomorrow", icon: "calendar", onSelect: tomorrow },
+            ],
+          },
+          { label: "Edit", icon: "edit", onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    act(() =>
+      pressable("More for this task").props.onPress({
+        nativeEvent: { pageX: 300, pageY: 80 },
+      }),
+    );
+    act(() => pressable("Due date").props.onPress());
+    expect(own).not.toHaveBeenCalled();
+    expect(texts()).not.toContain("Edit");
+    act(() => pressable(`${CONTROL_WORDS.back}, Due date`).props.onPress());
+    expect(texts()).toContain("Edit");
+    act(() => pressable("Due date").props.onPress());
+    act(() => pressable("Tomorrow").props.onPress());
+    expect(tomorrow).toHaveBeenCalledTimes(1);
+    expect(texts()).not.toContain("Tomorrow");
   });
 
   it("the More button opens the same rows, and is not drawn for an empty menu", async () => {
@@ -319,6 +366,45 @@ describe("the menu", () => {
       left: 201 - size.menu / 2,
       top: 20 + 32 + 8,
     });
+  });
+
+  it("ends in the middle of a row where there is more under it", async () => {
+    const entries: MenuEntry[] = ["Open", "Rename", "Move", "Delete"].map(
+      (label) => ({ label, icon: "edit", onSelect: vi.fn() }),
+    );
+    await draw(
+      <Menu at={{ x: 10, y: 10 }} entries={entries} onClose={vi.fn()} />,
+    );
+    const list = () => tree!.root.findByProps({ testID: "menu-rows" });
+    const laid = (y: number, height: number) => ({
+      nativeEvent: { layout: { x: 0, y, width: 200, height } },
+    });
+    const rows = list()
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          typeof node.props.onLayout === "function",
+      )
+      .slice(-entries.length);
+    act(() => {
+      rows.forEach((row, at) => row.props.onLayout(laid(at * 44, 44)));
+      list().props.onContentSizeChange(200, 176);
+      list().props.onLayout(laid(0, 176));
+    });
+    // Room for all of it: nothing is cut.
+    expect(flatStyle(list().props.style).maxHeight).toBeUndefined();
+    // Room for exactly three: the third is cut, so the fourth is looked for.
+    act(() => list().props.onLayout(laid(0, 132)));
+    expect(flatStyle(list().props.style).maxHeight).toBe(110);
+  });
+
+  it("is no taller than a held thing leaves room for, down to five rows", () => {
+    const five = 5 * size.controlLarge;
+    // 852 tall, a row in the middle: 384 over it, 372 under it.
+    expect(heightBeside({ y: 400, height: 60 }, 450, 8, 840)).toBe(384);
+    expect(heightBeside({ y: 400, height: 60 }, 300, 8, 840)).toBe(300);
+    // Something that fills the page leaves no room, so it is covered.
+    expect(heightBeside({ y: five - 40, height: 500 }, 450, 8, 840)).toBe(450);
   });
 
   it("opens beside the thing held, never over it", async () => {
@@ -418,6 +504,68 @@ describe("the menu", () => {
     expect(
       menuPosition({ x: 20, y: 150 }, menu, frame, inset, "above"),
     ).toEqual({ left: 20, top: 60 });
+  });
+
+  it("closes on a tap outside, on Android's back and on a screen reader's escape", async () => {
+    const onClose = vi.fn();
+    vi.mocked(BackHandler.addEventListener).mockClear();
+    await draw(
+      <Menu
+        at={{ x: 10, y: 10 }}
+        entries={[{ label: "Reply", icon: "reply", onSelect: vi.fn() }]}
+        onClose={onClose}
+      />,
+    );
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    const back = vi.mocked(BackHandler.addEventListener).mock.calls.at(-1)![1];
+    act(() => void back({} as never));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    act(() => menu.props.onAccessibilityEscape());
+    expect(onClose).toHaveBeenCalledTimes(3);
+  });
+
+  it("waits for the keyboard to go, so no row opens behind it", async () => {
+    let hidden: (() => void) | undefined;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    const listen = vi
+      .spyOn(Keyboard, "addListener")
+      .mockImplementation((_name, listener) => {
+        hidden = listener as unknown as () => void;
+        return { remove: vi.fn() } as never;
+      });
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "setTimeout", "clearTimeout"],
+    });
+    try {
+      await draw(
+        <LongPress
+          label="A file"
+          entries={[{ label: "Move", icon: "folder", onSelect: vi.fn() }]}
+        >
+          <Text>A file</Text>
+        </LongPress>,
+      );
+      act(() =>
+        pressable("A file").props.onLongPress({
+          nativeEvent: { pageX: 120, pageY: 320 },
+        }),
+      );
+      expect(texts()).not.toContain("Move");
+      act(() => {
+        hidden?.();
+        vi.advanceTimersByTime(100);
+      });
+      expect(texts()).toContain("Move");
+    } finally {
+      vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+      listen.mockRestore();
+    }
   });
 
   it("a row closes the menu and then acts", async () => {

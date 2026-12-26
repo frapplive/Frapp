@@ -44,7 +44,6 @@ export function AlbumTile({
       label={[album.title, count, limited && albumLockWord(limited.name)]
         .filter(Boolean)
         .join(", ")}
-      head={<Text style={styles.head}>{album.title}</Text>}
       style={[styles.tile, lead ? styles.lead : styles.half]}
     >
       {cover ? (
@@ -112,5 +111,4 @@ const styles = StyleSheet.create({
   title: { ...text("title", "semibold"), color: color.text, flexShrink: 1 },
   titleLead: text("heading"),
   count: { ...text("meta"), color: color.textOnPhoto },
-  head: { ...text("body", "semibold"), color: color.text },
 });

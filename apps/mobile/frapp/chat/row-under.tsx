@@ -59,7 +59,7 @@ export function UnderWords({
           preview={preview}
           channelId={message.channel_id}
           messageId={message.id}
-          onLongPress={parts.sheet.hold}
+          onLongPress={parts.menu.hold}
         />
       ) : null}
       <RowFiles parts={parts} files={files} />
@@ -104,14 +104,14 @@ export function UnderWords({
 
 /** A forwarded message's card (#4864), with its GIF drawn as a row's is. */
 function ForwardedCopy({ parts }: { parts: RowParts }): ReactNode {
-  const { message, own, forward, sheet } = parts;
+  const { message, own, forward, menu } = parts;
   if (!forward || !message.forwarded_from) return null;
   return (
     <ForwardedCard
       forwarded={message.forwarded_from}
       facts={forward}
       gif={(gif) => (
-        <MessageGifTile gif={gif} own={own} onLongPress={sheet.hold} />
+        <MessageGifTile gif={gif} own={own} onLongPress={menu.hold} />
       )}
     />
   );

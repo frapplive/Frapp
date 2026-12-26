@@ -84,7 +84,7 @@ vi.mock("react-native", async () => {
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-// The press-and-hold sheet a thread gained (#7590): its writes, and the
+// The press-and-hold menu a thread gained (#7590): its writes, and the
 // pickers it hosts, which a spec never opens unless it holds a row.
 vi.mock("@repo/hooks/use-message-reminders", async () => ({
   ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
@@ -203,7 +203,7 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useNow: () => Date.parse("2026-12-05T12:00:00Z"),
-    // The press-and-hold sheet a thread gained (#7590), and the reads its
+    // The press-and-hold menu a thread gained (#7590), and the reads its
     // rows and closed forms make.
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useReportMessage: () => ({ mutate: vi.fn(), isPending: false }),

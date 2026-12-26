@@ -1,8 +1,10 @@
+import { eventTypeColorKeyOrNull } from "@repo/validation";
 import {
   CALENDAR_WORDS,
   type RequiredMark,
   type ScheduleRow,
 } from "./calendar-view";
+import { eventPicture } from "./event-picture";
 
 export type EventRow = Extract<ScheduleRow, { kind: "event" }>;
 
@@ -55,3 +57,13 @@ export function eventTicketLabel(row: EventRow): string {
     .filter(Boolean)
     .join(", ");
 }
+
+/** The end of an event's ticket, opened: its type's color and its picture. */
+export const eventTicketEnd = (
+  name: string,
+  type: { name: string; color_key?: string | null } | null | undefined,
+) =>
+  ({
+    color: eventTypeColorKeyOrNull(type?.color_key) ?? "plain",
+    picture: eventPicture({ name, typeName: type?.name }),
+  }) as const;

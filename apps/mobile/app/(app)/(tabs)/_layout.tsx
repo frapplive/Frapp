@@ -4,9 +4,9 @@ import { color } from "@repo/theme/phone";
 import { HOME_TAB, TAB_KEYS } from "@/frapp/shell/places";
 
 /**
- * The new Frapp's five tabs (#9142): Chapter, Chat, Calendar, Notifications
- * and Profile. It opens on Chat. One tab navigator under the new stack, so
- * each tab keeps its place while another is in front. The navigator draws no bar: the
+ * The new Frapp's four tabs (#9142): Chapter, Chat, Calendar and
+ * Profile. It opens on Chat. One tab navigator under the new stack, so each
+ * tab keeps its place while another is in front. The navigator draws no bar: the
  * shell's is over the whole stack (`ShellBar`), and decides which tabs this
  * member sees. The screens draw their own headers.
  */

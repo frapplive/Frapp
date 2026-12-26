@@ -217,9 +217,8 @@ describe("reading it", () => {
     expect(state.replace).toHaveBeenCalledWith("/chat?channel=c1");
   });
 
-  it("draws its head: Up for grabs, the name, the due, who and how many", () => {
+  it("draws its note: the name, the due, who and how many", () => {
     draw();
-    expect(screen.getByText(POSTING_PAGE_WORDS.eyebrow)).toBeTruthy();
     expect(screen.getAllByText("Stock the pantry").length).toBeGreaterThan(0);
     expect(
       screen.getByText(

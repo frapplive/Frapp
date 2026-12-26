@@ -35,7 +35,7 @@ import { color, space } from "@repo/theme/phone";
 import { Button } from "../ui/button";
 import { EmptyPlace } from "../ui/empty-place";
 import { Header } from "../ui/header";
-import { MenuSheet } from "../ui/menu";
+import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
@@ -58,7 +58,6 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 export function ChatScreen() {
   const open = useShellNav();
   const density = useChatDensity();
-  const [densitySheet, setDensitySheet] = useState(false);
   const blocked = useBlockedPeople();
   const gifs = useAutoplayGifsSetting();
   const receipts = useReadReceiptsSetting();
@@ -73,13 +72,19 @@ export function ChatScreen() {
       <View style={styles.groups}>
         <View>
           <Group>
-            <Row
+            <PickerRow
               size="compact"
               setting="chat-density"
               title={CHAT_PAGE_WORDS.density}
               meta={chatDensityLabel(density)}
-              trailing={opens}
-              onOpen={() => setDensitySheet(true)}
+              track="Chat density"
+              value={density}
+              options={CHAT_DENSITY_OPTIONS.map((option) => ({
+                value: option.value,
+                label: option.label,
+                detail: option.description,
+              }))}
+              onChange={setChatDensity}
             />
           </Group>
           <GroupNote>{CHAT_PAGE_WORDS.densityLine.phone}</GroupNote>
@@ -118,20 +123,6 @@ export function ChatScreen() {
           />
         ) : null}
       </View>
-      <MenuSheet
-        open={densitySheet}
-        onClose={() => setDensitySheet(false)}
-        title={CHAT_PAGE_WORDS.density}
-        label={CHAT_PAGE_WORDS.density}
-        entries={CHAT_DENSITY_OPTIONS.map((option) => ({
-          label: option.label,
-          track: "chat-screen: option label",
-          detail: option.description,
-          icon: "chat" as const,
-          checked: option.value === density,
-          onSelect: () => setChatDensity(option.value),
-        }))}
-      />
     </Screen>
   );
 }

@@ -92,7 +92,7 @@ async function writeImage(
 /**
  * Copy Image (#8634): puts one photo on the clipboard, ready to paste into
  * another app, and says so in a toast, or says it couldn't. A message's
- * press-and-hold sheet, an album photo's and the photo viewers all copy
+ * press-and-hold menu, an album photo's and the photo viewers all copy
  * through here; web's twin is `apps/web/frapp/ui/copy-image.ts`, and what
  * both share is `@repo/chat-core/copy-image`. Recorded as `copied` under
  * "Copy Image", never with the link. Settles once the toast is up, for a

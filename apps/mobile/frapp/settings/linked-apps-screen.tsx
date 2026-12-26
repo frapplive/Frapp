@@ -30,7 +30,7 @@ import { useCopying } from "../ui/copy";
 import { CopyWordsButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
-import { MenuSheet, MoreMenu, type MenuEntry } from "../ui/menu";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -72,7 +72,7 @@ function LinkedMark({ tone }: { tone: LinkedAppTone }) {
  *
  * - Google Calendar: Connect when it isn't; red with Reconnect once its
  *   sign-in ended; a green check and the account once connected, where a
- *   press on the row opens a sheet with Open Google Calendar and Disconnect.
+ *   press on the row opens Open Google Calendar and Disconnect beside it.
  * - Calendar apps: Copy link, and a "..." with the apps it adds to and
  *   Make a new link, which asks first.
  * - Discord: Connect, or once linked Unlink, which asks first (#7900).
@@ -86,17 +86,16 @@ export function LinkedAppsScreen() {
     returnPath: GOOGLE_RETURN_PATH,
   });
   const discord = useDiscordLinkConnection({ returnPath: DISCORD_RETURN_PATH });
-  const [sheet, setSheet] = useState<"google" | null>(null);
 
   const googleState = googleCalendarLinkedState(google.status.data);
   const discordState: LinkedAppState | null = discord.linking
     ? { tone: "off", detail: LINKED_APPS_WORDS.linking }
     : discordLinkedState(discord.link.data);
 
-  const sheetEntries: MenuEntry[] =
-    sheet === "google"
+  const googleEntries: MenuEntry[] =
+    googleState && googleState.tone !== "off"
       ? [
-          googleState?.tone === "expired"
+          googleState.tone === "expired"
             ? {
                 label: LINKED_APPS_WORDS.reconnect,
                 icon: "retry",
@@ -157,11 +156,7 @@ export function LinkedAppsScreen() {
                       onPress: () => void google.connect(),
                     }
               }
-              onOpen={
-                googleState.tone === "off"
-                  ? undefined
-                  : () => setSheet("google")
-              }
+              menu={googleEntries}
             />
           ) : null}
           <CalendarAppsRow />
@@ -198,13 +193,6 @@ export function LinkedAppsScreen() {
           ) : null}
         </Group>
       </View>
-      <MenuSheet
-        open={sheet !== null}
-        onClose={() => setSheet(null)}
-        title={LINKED_APPS_WORDS.googleCalendar}
-        label={LINKED_APPS_WORDS.googleCalendar}
-        entries={sheetEntries}
-      />
     </Screen>
   );
 }
@@ -222,7 +210,7 @@ function AppRow({
   expiredLine,
   offLine,
   action,
-  onOpen,
+  menu,
 }: {
   lead: ReactNode;
   title: string;
@@ -231,7 +219,8 @@ function AppRow({
   /** The line while it isn't linked: only while something is happening. */
   offLine?: string;
   action: { label: string; pending: boolean; onPress: () => void } | null;
-  onOpen?: () => void;
+  /** What a tap offers, where there is more than its one action. */
+  menu?: readonly MenuEntry[];
 }) {
   const meta =
     state.tone === "connected"
@@ -246,7 +235,8 @@ function AppRow({
       title={title}
       meta={meta}
       label={`${title}, ${linkedStatusLabel(state.tone)}${meta ? `, ${meta}` : ""}`}
-      onOpen={onOpen}
+      menu={menu}
+      tapsMenu
       trailing={
         <View style={styles.trailing}>
           <LinkedMark tone={state.tone} />

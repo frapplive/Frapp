@@ -70,7 +70,6 @@ export function ProspectRows({
               ) : null
             }
             menu={menuFor?.(candidate)}
-            menuAs="sheet"
             more
             onOpen={() => onOpen(candidate)}
           />

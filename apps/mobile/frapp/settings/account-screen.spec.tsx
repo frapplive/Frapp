@@ -14,6 +14,7 @@ type Method = {
 const state = vi.hoisted(() => ({
   methods: [] as Method[] | undefined,
   methodsFailed: false,
+  linking: null as null | "google" | "apple",
   link: vi.fn(),
   confirmUnlink: vi.fn(),
   signOut: vi.fn(),
@@ -96,7 +97,7 @@ vi.mock("@/lib/settings/sign-in-link", () => ({
   useSignInMethodLinking: () => ({
     link: state.link,
     confirmUnlink: state.confirmUnlink,
-    busy: null,
+    busy: state.linking,
   }),
 }));
 vi.mock("@/frapp/ui/toast", async () => {
@@ -191,6 +192,7 @@ describe("the phone's Account settings", () => {
     vi.clearAllMocks();
     state.methods = [EMAIL, APPLE_OFF, GOOGLE_ON];
     state.methodsFailed = false;
+    state.linking = null;
     state.signOut.mockResolvedValue(undefined);
     state.emails = {
       status: "ready",
@@ -270,17 +272,25 @@ describe("the phone's Account settings", () => {
 
   it("offers Unlink only with another way in", async () => {
     await draw();
-    // Email is never unlinked here: its row opens nothing.
-    await expect(press("Email")).rejects.toThrow();
-    await press("Google");
-    await press("Unlink");
+    // Email is never unlinked here.
+    await expect(press("Unlink Email")).rejects.toThrow();
+    await press("Unlink Google");
     expect(state.confirmUnlink).toHaveBeenCalledWith(GOOGLE_ON);
+  });
+
+  // Two at once could take the last way in.
+  it("holds every link and unlink while one is on its way", async () => {
+    state.linking = "google";
+    await draw();
+    await press("Unlink Google");
+    await press("Link Apple");
+    expect(state.confirmUnlink).not.toHaveBeenCalled();
+    expect(state.link).not.toHaveBeenCalled();
   });
 
   it("offers no Unlink for the last way in", async () => {
     state.methods = [EMAIL, { ...GOOGLE_ON, canUnlink: false }];
     await draw();
-    await expect(press("Google")).rejects.toThrow();
     expect(screenText(tree!)).not.toContain("Unlink");
   });
 

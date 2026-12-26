@@ -83,7 +83,6 @@ function everyone(): Person[] {
 function ready(over: Partial<Ready> = {}): Ready {
   return takeAttendanceReadyFixture(everyone(), {
     title: TAKE_ATTENDANCE_WORDS.take,
-    when: "Today, Sunday, December 6",
     setFilter: state.setFilter,
     tap: state.tap,
     markAllHere: state.markAll,
@@ -286,7 +285,6 @@ describe("Take attendance on the phone", () => {
     const session = (over: Partial<Ready> = {}): Ready =>
       takeAttendanceReadyFixture(people(), {
         title: TAKE_ATTENDANCE_WORDS.take,
-        when: "Today, Wednesday, January 20",
         setFilter: state.setFilter,
         tap: state.tap,
         markAllHere: state.markAll,

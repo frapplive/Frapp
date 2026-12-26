@@ -440,7 +440,8 @@ describe("the phone's shell", () => {
         toPlace={toPlace}
         screen={screen}
         guard={guard}
-        leave={null}
+        opened={false}
+        cancel={null}
         main={null}
         search={null}
         fact={null}
@@ -456,15 +457,9 @@ describe("the phone's shell", () => {
     const then = (...args: Parameters<typeof theBar>) =>
       act(async () => tree!.update(<FrappUi>{theBar(...args)}</FrappUi>));
 
-    it("draws the five places in order", async () => {
+    it("draws the four places in order", async () => {
       await bar();
-      expect(labels("tab")).toEqual([
-        "Chapter",
-        "Chat",
-        "Calendar",
-        "Notifications",
-        "Profile",
-      ]);
+      expect(labels("tab")).toEqual(["Chapter", "Chat", "Calendar", "Profile"]);
     });
 
     it("wears what needs them, what is for them in Chat and what is unread, and says each", async () => {
@@ -476,8 +471,7 @@ describe("the phone's shell", () => {
         "Chapter, 1 thing needs you",
         "Chat, 4 new",
         "Calendar",
-        "Notifications, 1 unread",
-        "Profile",
+        "Profile, 1 unread",
       ]);
       state.counts = { pings: 0, conversations: 0 };
       state.needsYou = [];
@@ -486,12 +480,7 @@ describe("the phone's shell", () => {
     it("draws no Calendar for a chapter with events off, or for a council", async () => {
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await bar();
-      expect(labels("tab")).toEqual([
-        "Chapter",
-        "Chat",
-        "Notifications",
-        "Profile",
-      ]);
+      expect(labels("tab")).toEqual(["Chapter", "Chat", "Profile"]);
       act(() => tree?.unmount());
       state.chapter = {
         ...state.chapter,
@@ -499,17 +488,12 @@ describe("the phone's shell", () => {
         kind: "council",
       };
       await bar();
-      expect(labels("tab")).toEqual([
-        "Council",
-        "Chat",
-        "Notifications",
-        "Profile",
-      ]);
+      expect(labels("tab")).toEqual(["Council", "Chat", "Profile"]);
     });
 
     it("marks the place in front, and hands a press to the navigator", async () => {
       const toPlace = vi.fn();
-      await bar("notifications", toPlace);
+      await bar("calendar", toPlace);
       const selected = pressables()
         .filter((node) => node.props.accessibilityRole === "tab")
         .map((node) => [
@@ -519,8 +503,7 @@ describe("the phone's shell", () => {
       expect(selected).toEqual([
         ["Chapter", false],
         ["Chat", false],
-        ["Calendar", false],
-        ["Notifications", true],
+        ["Calendar", true],
         ["Profile", false],
       ]);
       await press("Profile");

@@ -11,6 +11,9 @@
 import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
 import { OFFLINE_WORD, moreLabel } from "./component-words";
 
+/** What can be done about who sent a message, beside reporting it. */
+type AboutSender = { timeOut: boolean; mute: boolean; block: boolean };
+
 /**
  * The menu on a message (R6Menu, R15Messages): five rows, then More for the
  * rest, with Report last. On your own message Edit takes Reply's place and
@@ -22,6 +25,9 @@ export const MESSAGE_MENU_WORDS = {
   /** Opens the message's thread beside the conversation (R6Menu, R6Thread). */
   replyInThread: "Reply in a thread",
   copyText: "Copy text",
+  /** The same two in a word, side by side at the head of the phone's menu. */
+  tileThread: "Thread",
+  tileCopy: "Copy",
   /**
    * A photo message's own photos to the computer, on web and the desktop app
    * (#7567): Download, the photo viewer's word for it (`PHOTOS_COPY.download`).
@@ -49,6 +55,18 @@ export const MESSAGE_MENU_WORDS = {
   /** The last row under Remind me: your own day and time. */
   remindPick: "Pick a day and time",
   report: "Report",
+  /**
+   * The phone's one row for what is done about who sent it, which opens
+   * them, each said in it.
+   */
+  about: ({ timeOut, mute, block }: AboutSender) => {
+    const [last, ...rest] = [
+      block && "block",
+      mute && "mute",
+      timeOut && "time out",
+    ].filter((word) => typeof word === "string");
+    return [["Report", ...rest.reverse()].join(", "), last].join(" or ");
+  },
   /** Opens the flags (#3921): Important first, then the lighter ones. */
   flag: "Flag",
   /** Takes a flag off, at the foot of Flag's choices. */

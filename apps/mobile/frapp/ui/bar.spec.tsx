@@ -23,9 +23,8 @@ const palette = vi.hoisted(() => ({
 
 import { GateOpenProvider, useGateOpen } from "@repo/hooks/kept-gate";
 import { MainActionPlace, useTakeMainAction } from "@repo/hooks/main-action";
-import { backLabel, CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS } from "@repo/validation";
 import { accent, color, motion, size, space } from "@repo/theme/phone";
-import { useRouter } from "expo-router";
 import { Bar } from "@/frapp/ui/bar";
 import { BAR_TALL } from "@/frapp/ui/bar-foot";
 import {
@@ -187,18 +186,6 @@ describe("the bar", () => {
       />,
     );
   beforeEach(() => vi.clearAllMocks());
-
-  it("gives a longer name more of the row, so it is whole on a small phone", async () => {
-    await bar();
-    const share = (label: string) => {
-      const { style } = pressable(label).props;
-      return flatStyle(
-        typeof style === "function" ? style({ pressed: false }) : style,
-      ).flexGrow as number;
-    };
-    expect(share("Calendar")).toBeGreaterThan(share("Chat"));
-    expect(share("Messages")).toBe(share("Calendar"));
-  });
 
   it("marks the place someone is in by white words on the grey lens, and only that one", async () => {
     await bar();
@@ -572,18 +559,7 @@ describe("the bar over the screens", () => {
 describe("the bar on an opened page", () => {
   const onLine = vi.fn();
   const leaving = vi.fn();
-  const LEAVE = {
-    kind: "back",
-    label: backLabel("Calendar"),
-    track: "Back",
-    onPress: leaving,
-  } as const;
-  const CANCEL = {
-    kind: "cancel",
-    label: CONTROL_WORDS.cancel,
-    track: "Cancel",
-    onPress: leaving,
-  } as const;
+  const CANCEL = { onPress: leaving };
   const save = vi.fn();
   const SAVE: BarMain = { label: "Save", onPress: save };
   const sendBack = vi.fn();
@@ -607,7 +583,7 @@ describe("the bar on an opened page", () => {
         onPlace={vi.fn()}
         folded={false}
         onUnfold={vi.fn()}
-        leave={LEAVE}
+        opened
         screen="members"
         {...props}
       />,
@@ -634,22 +610,18 @@ describe("the bar on an opened page", () => {
       .some((each) => each.props.children === label);
   beforeEach(() => vi.clearAllMocks());
 
-  it("is one row with Back to its place, the line, and no places", async () => {
+  it("is one row with the line and no places: Back is at the page's top", async () => {
     await page();
     expect(box("bar").height).toBe(size.barRow);
     expect(hidden("Chat")).toBe(true);
     expect(pressables(PHONE_WORDS.showPlaces("Calendar"))).toEqual([]);
-    const back = pressable("Back to Calendar");
-    expect(hidden("Back to Calendar")).toBe(false);
-    expect(drawnSymbol(back).name).toBe("back");
-    act(() => back.props.onPress());
-    expect(leaving).toHaveBeenCalledTimes(1);
+    expect(pressables(CONTROL_WORDS.cancel)).toEqual([]);
     act(() => pressable("Ask or search").props.onPress());
     expect(onLine).toHaveBeenCalledTimes(1);
   });
 
   it("words Cancel where the line was, with Save beside it", async () => {
-    await page({ leave: CANCEL, main: SAVE });
+    await page({ cancel: CANCEL, main: SAVE });
     expect(pressables("Ask or search")).toEqual([]);
     expect(pressables("Cancel")).toHaveLength(1);
     expect(worded("Cancel")).toBe(true);
@@ -665,7 +637,7 @@ describe("the bar on an opened page", () => {
     ["a search", { search: search() }],
     ["choices", { options: [SEND_BACK] }],
   ])("makes Cancel an X beside %s", async (_, beside) => {
-    await page({ leave: CANCEL, main: SAVE, ...beside });
+    await page({ cancel: CANCEL, main: SAVE, ...beside });
     expect(pressables("Cancel")).toHaveLength(1);
     expect(worded("Cancel")).toBe(false);
     expect(drawnSymbol(pressable("Cancel")).name).toBe("close");
@@ -676,7 +648,7 @@ describe("the bar on an opened page", () => {
 
   it("gives its middle to the recorder, then a search, a fact, choices, Cancel and the line", async () => {
     const asked = {
-      leave: CANCEL,
+      cancel: CANCEL,
       holds: <Text>0:42</Text>,
       search: search(),
       fact: { title: "38 of 50 here", meta: "Closes 8 PM" },
@@ -702,9 +674,9 @@ describe("the bar on an opened page", () => {
     await page({ ...asked, holds: null, search: null });
     // The choices are still offered beside a fact.
     expect(drawn()).toEqual(["fact", "options"]);
-    await page({ leave: CANCEL, options: [SEND_BACK] });
+    await page({ cancel: CANCEL, options: [SEND_BACK] });
     expect(drawn()).toEqual(["options"]);
-    await page({ leave: CANCEL });
+    await page({ cancel: CANCEL });
     expect(drawn()).toEqual(["cancel"]);
     await page();
     expect(pressables("Ask or search")).toHaveLength(1);
@@ -760,15 +732,16 @@ describe("the bar on an opened page", () => {
     );
     lay(420);
     expect(mainWidth("Take attendance")).toBeGreaterThan(120);
-    lay(292);
+    lay(240);
     expect(mainWidth("Take attendance")).toBe(size.barControl);
   });
 
-  it("words Back where there is nothing to ask or find", async () => {
+  it("stays away where there is nothing to ask, find or do", async () => {
     await page({ line: null });
-    expect(worded(LEAVE.label)).toBe(true);
-    act(() => pressable(LEAVE.label).props.onPress());
-    expect(leaving).toHaveBeenCalledTimes(1);
+    expect(hidden("Chat")).toBe(true);
+    expect(box("bar").transform).not.toEqual([{ translateY: 0 }]);
+    await page({ line: null, main: SAVE });
+    expect(hidden("Save")).toBe(false);
   });
 
   it("says why a choice can't be made yet, and does nothing", async () => {
@@ -896,7 +869,7 @@ describe("the bar on an opened page", () => {
 
   it("rides on the keyboard, a step over it, and comes back down", async () => {
     const keyboard = phoneKeyboard();
-    await page({ leave: CANCEL, main: SAVE });
+    await page({ cancel: CANCEL, main: SAVE });
     expect(lifted()).toBeCloseTo(0);
     await keyboard.up(300);
     expect(lifted()).toBe(300 + space[2] - size.floatingBarFoot);
@@ -912,7 +885,8 @@ describe("the bar on an opened page", () => {
           <Bar
             line={{ words: ["Search"], label: "Search", onPress: onLine }}
             main={SAVE}
-            leave={screen === "form" ? CANCEL : null}
+            opened={screen === "form"}
+            cancel={screen === "form" ? CANCEL : null}
             screen={screen}
           />
           {panel ? (
@@ -931,7 +905,7 @@ describe("the bar on an opened page", () => {
 
   it("stays where it is for the keyboard on a tab", async () => {
     const keyboard = phoneKeyboard();
-    await page({ leave: null });
+    await page({ opened: false });
     await keyboard.up(300);
     expect(lifted()).toBeCloseTo(0);
   });
@@ -949,7 +923,7 @@ describe("the bar on an opened page", () => {
             onPlace={vi.fn()}
             folded={false}
             onUnfold={vi.fn()}
-            leave={LEAVE}
+            opened
           />
           {open ? (
             <Layer onBack={vi.fn()}>
@@ -972,11 +946,11 @@ describe("the bar on an opened page", () => {
     const changes = await changesWithLessMotion(async () => {
       opened = !opened;
       await page(
-        opened ? { leave: CANCEL, main: SAVE } : { leave: null, main: null },
+        opened ? { cancel: CANCEL, main: SAVE } : { opened: false, main: null },
       );
     });
     onlyFades(changes);
-    await page({ leave: CANCEL, main: SAVE });
+    await page({ cancel: CANCEL, main: SAVE });
     expect(box("bar").height).toBe(size.barRow);
     // What the bar holds fades in whatever the phone's setting.
     const [middle] = tree!.root.findAll(
@@ -989,17 +963,17 @@ describe("the bar on an opened page", () => {
     });
   });
 
-  it("names Back, Cancel, each choice and the button for the record", async () => {
+  it("names Cancel, each choice and the button for the record", async () => {
     const names = () =>
       pressNames(tree!.root).filter((name) => !name.endsWith(" tab"));
     await page({
       options: [{ ...SEND_BACK, track: "event: send back" }],
       main: { ...SAVE, label: "Approve 3", track: "event: approve" },
     });
-    expect(names()).toEqual(["Back", "event: send back", "event: approve"]);
-    await page({ leave: CANCEL });
+    expect(names()).toEqual(["event: send back", "event: approve"]);
+    await page({ cancel: CANCEL });
     expect(names()).toEqual(["Cancel"]);
-    await page({ leave: CANCEL, fact: { title: "38 of 50 here" } });
+    await page({ cancel: CANCEL, fact: { title: "38 of 50 here" } });
     expect(names()).toEqual(["Cancel"]);
   });
 });
@@ -1054,24 +1028,18 @@ describe("what a page asks of the bar", () => {
     expect(screenText(tree!)).not.toContain("kept copy");
   });
 
-  it("has Back without asking, which goes back", async () => {
-    await host(opened());
-    act(() => pressable(CONTROL_WORDS.back).props.onPress());
-    expect(vi.mocked(useRouter)().back).toHaveBeenCalledTimes(1);
-  });
-
-  it("takes a double tap as one, though another page is under the thumb by then", async () => {
+  it("takes a double tap on Cancel as one, though another page is under the thumb by then", async () => {
     const [first, second] = [vi.fn(), vi.fn()];
     vi.useFakeTimers();
     try {
-      await host([opened(), opened({ onBack: first }, "over")]);
-      act(() => pressable(CONTROL_WORDS.back).props.onPress());
-      await host([opened({ onBack: second })]);
-      act(() => pressable(CONTROL_WORDS.back).props.onPress());
+      await host([opened(), opened({ onCancel: first }, "over")]);
+      act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
+      await host([opened({ onCancel: second })]);
+      act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
       expect(first).toHaveBeenCalledTimes(1);
       expect(second).not.toHaveBeenCalled();
       vi.advanceTimersByTime(500);
-      act(() => pressable(CONTROL_WORDS.back).props.onPress());
+      act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
       expect(second).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
@@ -1094,52 +1062,29 @@ describe("what a page asks of the bar", () => {
     }
   });
 
-  it("asks a page with work on it before Back takes it away", async () => {
-    const guard = vi.fn<(leave: () => void) => void>();
-    await host(opened({ guard }));
-    act(() => pressable(CONTROL_WORDS.back).props.onPress());
-    const { back } = vi.mocked(useRouter)();
-    expect(back).not.toHaveBeenCalled();
-    guard.mock.calls[0]![0]();
-    expect(back).toHaveBeenCalledTimes(1);
-  });
-
-  it("gives Back to a tab's own screen that asks for it", async () => {
-    const onBack = vi.fn();
+  it("is one row with no places on a tab's own screen that has its own way back", async () => {
     const inTab = (bar: BarAsks) => (
       <BarPlaceContext value="profile">
         <BarTeller bar={bar} />
       </BarPlaceContext>
     );
     await host(inTab({}));
-    expect(pressables("Back to Profile")).toEqual([]);
     expect(box("bar").height).toBe(BAR_TALL);
-    await host(inTab({ onBack, backTo: "Profile" }));
-    act(() => pressable("Back to Profile").props.onPress());
-    expect(onBack).toHaveBeenCalledTimes(1);
+    await host(inTab({ onBack: vi.fn(), backTo: "Profile" }));
     expect(box("bar").height).toBe(size.barRow);
   });
 
-  it("says where Back goes when the page knows", async () => {
-    await host(opened({ backTo: "Calendar" }));
-    expect(pressables("Back to Calendar")).toHaveLength(1);
-  });
-
-  it.each([
-    ["Back", "onBack", CONTROL_WORDS.back],
-    ["Cancel", "onCancel", CONTROL_WORDS.cancel],
-  ] as const)("runs the page's newest %s", async (_, does, label) => {
+  it("runs the page's newest Cancel", async () => {
     const before = vi.fn();
     const after = vi.fn();
-    await host(opened({ [does]: before }));
+    await host(opened({ onCancel: before }));
     const drawn = draws;
-    await host(opened({ [does]: after }));
+    await host(opened({ onCancel: after }));
     // Nothing new was told: only the test's own second draw.
     expect(draws).toBe(drawn + 1);
-    act(() => pressable(label).props.onPress());
+    act(() => pressable(CONTROL_WORDS.cancel).props.onPress());
     expect(before).not.toHaveBeenCalled();
     expect(after).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(useRouter)().back).not.toHaveBeenCalled();
   });
 
   it("runs the newest of its choices and its search", async () => {

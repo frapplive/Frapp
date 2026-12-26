@@ -187,7 +187,11 @@ describe("the bar over the app's screens", () => {
     vi.setSystemTime(Date.now() + 1000);
     expect(find(/^Back/)).toEqual([]);
     // As it was left: folded, with the tab's button and its places.
-    expect(bar()).toMatchObject({ current: "chat", leave: null, folded: true });
+    expect(bar()).toMatchObject({
+      current: "chat",
+      opened: false,
+      folded: true,
+    });
     await press("New event");
     expect(newEvent).toHaveBeenCalledTimes(1);
     await press("Calendar");

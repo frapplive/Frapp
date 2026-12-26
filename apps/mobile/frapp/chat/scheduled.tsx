@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useFailureToast } from "../ui/failure-toast";
 import { Field, TextArea } from "../ui/field";
-import { type MenuEntry, menuParts, MenuSheet } from "../ui/menu";
+import { type MenuEntry, menuParts } from "../ui/menu-rows";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
@@ -42,9 +42,7 @@ const TOASTS = { toast, errorToast, dismissToast };
 
 /** Which of the line's sheets is open, and for which message. */
 type Step =
-  | { kind: "list" }
-  | { kind: "row" | "edit" | "delete"; row: ScheduledMessage }
-  | null;
+  { kind: "list" } | { kind: "edit" | "delete"; row: ScheduledMessage } | null;
 
 /**
  * What the member has scheduled here (R15Messages, #4956), web's
@@ -52,7 +50,7 @@ type Step =
  * messages · next tomorrow at 9:00 AM" with how many didn't send, which
  * opens the list in a sheet. Each row is its time and its words on one
  * line, or, for one that didn't send, why, in the bad colour; a press opens
- * its Edit, Send now (not for one that didn't send) and Delete. Only the
+ * its menu beside it: Edit, Send now (not for one that didn't send) and Delete. Only the
  * member sees them, and each posts as them at its time.
  *
  * With `threadRootId`, over a thread's reply box, only that thread's
@@ -74,7 +72,6 @@ export function Scheduled({
     useScheduledLine(channelId, threadRootId, TOASTS);
   const [step, setStep] = useState<Step>(null);
   const close = () => setStep(null);
-  const picked = step && step.kind !== "list" ? step.row : null;
 
   const entriesFor = (row: ScheduledMessage): MenuEntry[] => [
     {
@@ -91,10 +88,7 @@ export function Scheduled({
             label: SCHEDULE_COPY.sendNow,
             icon: "send" as const,
             disabled: sending,
-            onSelect: () => {
-              setStep({ kind: "list" });
-              sendNow(row.id);
-            },
+            onSelect: () => sendNow(row.id),
           },
         ]),
     "separator",
@@ -151,7 +145,7 @@ export function Scheduled({
                   key={row.id}
                   row={row}
                   now={now}
-                  onOpen={() => setStep({ kind: "row", row })}
+                  menu={entriesFor(row)}
                 />
               ))}
             </Group>
@@ -161,19 +155,6 @@ export function Scheduled({
           <Text style={styles.note}>{SCHEDULE_COPY.listNote}</Text>
         </ScrollView>
       </Sheet>
-      <MenuSheet
-        track="scheduled: format scheduled for"
-        open={step?.kind === "row"}
-        entries={picked ? entriesFor(picked) : []}
-        // Back to the list, as a phone's menu over a list goes.
-        onClose={() => setStep(step ? { kind: "list" } : null)}
-        title={
-          picked
-            ? formatScheduledFor(new Date(picked.send_at), now)
-            : SCHEDULE_COPY.moreFor
-        }
-        label={SCHEDULE_COPY.moreFor}
-      />
       {/* Mounted while open, so each opening starts from what is saved. */}
       {step?.kind === "edit" ? (
         <EditScheduled
@@ -212,11 +193,11 @@ export function Scheduled({
 function ScheduledRow({
   row,
   now,
-  onOpen,
+  menu,
 }: {
   row: ScheduledMessage;
   now: Date;
-  onOpen: () => void;
+  menu: readonly MenuEntry[];
 }) {
   const when = formatScheduledFor(new Date(row.send_at), now);
   const words = row.content.trim() || scheduledMessageExtras(row) || "";
@@ -228,7 +209,9 @@ function ScheduledRow({
       meta={why ?? words}
       metaTone={failed ? "bad" : "muted"}
       label={[when, words, why].filter(Boolean).join(", ")}
-      onOpen={onOpen}
+      track="scheduled: format scheduled for"
+      menu={menu}
+      tapsMenu
     />
   );
 }
@@ -317,7 +300,7 @@ function EditScheduled({
           />
         </Field>
         {list.open ? (
-          <View style={menuParts.surface}>
+          <View style={[menuParts.surface, menuParts.shadow]}>
             <MentionList
               rows={list.rows}
               mentions={mentions}

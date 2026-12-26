@@ -146,12 +146,7 @@ describe("PhotoPages", () => {
       within
         .findAll((node) => (node.type as unknown) === "Pressable")
         .map((node) => node.props.accessibilityLabel);
-    expect(buttons(bar)).toEqual([
-      closeLabel(MESSAGE_WORDS.thisPhoto),
-      "Reply",
-      "Share",
-      "Save to Photos",
-    ]);
+    expect(buttons(bar)).toEqual(["Reply", "Share", "Save to Photos"]);
     const [name] = drawn.root.findAll(
       (node) =>
         (node.type as unknown) === "Pressable" &&

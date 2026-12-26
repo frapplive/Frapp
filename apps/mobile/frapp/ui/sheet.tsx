@@ -58,7 +58,7 @@ type SheetProps = {
    */
   track?: string;
   /** How tall it stands (`BarGrown`). What is in it scrolls either way. */
-  height?: "fit" | "short" | "tall";
+  height?: "fit" | "tall";
   /**
    * The sheet scrolls what is in it, so a long list reaches its last row
    * whoever opens it (a chapter's 30 roles ran under the bottom edge in
@@ -194,8 +194,6 @@ function OpenSheet({
         onOutside={() => closeBy("outside")}
         onDragged={() => closeBy("drag")}
         asks={changed === true || busy}
-        // A `short` one keeps what was pressed readable above it.
-        sharp={height === "short"}
       >
         {headed ? (
           <BarPull testID="sheet-head">

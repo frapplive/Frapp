@@ -89,13 +89,12 @@ export function useTaskMenuRows({
     text: (value: string, done: string, what: string, failed: string) => void;
     origin: () => string;
   };
-  /** Where a row goes, and what Due date opens. */
+  /** Where a row goes. */
   go: {
     task: (taskId: string) => void;
     edit: (taskId: string) => void;
     reassign: (taskId: string) => void;
     duplicate: (taskId: string) => void;
-    due: (task: TaskRowModel) => void;
   };
   /** Runs once the task leaves the viewer (deleted, given back). */
   onGone?: () => void;
@@ -181,7 +180,8 @@ export function useTaskMenuRows({
         return {
           label: TASK_MENU_WORDS.dueDate,
           disabled: held,
-          onSelect: () => go.due(task),
+          // Its days are its submenu (`dueRows`).
+          onSelect: () => undefined,
         };
       case "reassign":
         return {

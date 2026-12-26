@@ -318,7 +318,7 @@ Frequent emoji fade as they age (half again every 14 days, `@repo/chat-core/emoj
 A pick is sent in the spelling the message's chips already use (`canonicalEmoji`).
 The skin-tone rule (`@repo/chat-core/emoji-skin`) is held to every toned image Noto draws.
 On the phone, the reactions under a message are in: a round chip per emoji, drawn in Noto with its count, the chapter's colour where the member's own is among them, and a tap adds theirs or takes it back (#6735, step e1). As on web, a chip joins or leaves a reaction already there and isn't counted toward the member's frequent emoji; a blocked member's reaction is never drawn. A long-press on a chip opens who reacted (#6627, `apps/mobile/frapp/chat/reactors-sheet.tsx`), the rules of [Who reacted](../../behavior/chat/README.md), even where the member can't react; a screen reader gets it as an action on the chip, and on the message's row. The phone keeps the member's frequent emoji and skin tone under the same keys and rules as web (`apps/mobile/lib/chat/emoji-choices.ts`).
-A press and hold on a message opens its sheet (#6978, R6Phones), headed by up to six of the member's frequent emoji (Paul's pick on #6735; web's toolbar keeps four, and a new member sees the same four defaults) and Add a reaction, which opens the picker as a tall sheet (`apps/mobile/frapp/chat/emoji-picker.tsx`): "Frequently used" and every group eight to a line under names that stay on screen, the skin tone at the title's end, the section symbols under the emoji, and the search in the bar's row at the foot. No footer names the emoji in hand, since a touch picks at once, and there are no keys. A pick from either counts as a use only when it adds a reaction, and is sent in the chips' spelling (`reactionPick` in `@repo/chat-core/reaction-spelling`, which web's toolbar reads too). The chips end in a + (#6967, #6735's step e2), as web's do and as Slack and WhatsApp end theirs, that opens the same tall sheet for that message; a pick from it follows the same spelling and use rule (`apps/mobile/frapp/chat/reaction-picker.tsx` holds the rule for both). The + is left out, not held still, where the member can't react, on a message not sent yet, and under a message with no reactions, whose press-and-hold sheet adds the first (a thread's rows open the same sheet, #7590); a screen reader gets it as an action on the message's row too. The phone loads the catalogue with the conversation, since Metro bundles it whole: a deferred `require` would only put off reading it, not downloading it.
+A press and hold on a message opens its menu (#6978, § MessageMenu) with, over the message, up to six of the member's frequent emoji (Paul's pick on #6735; web's toolbar keeps four, and a new member sees the same four defaults) and Add a reaction, which opens the picker as a tall sheet (`apps/mobile/frapp/chat/emoji-picker.tsx`): "Frequently used" and every group eight to a line under names that stay on screen, the skin tone at the title's end, the section symbols under the emoji, and the search in the bar's row at the foot. No footer names the emoji in hand, since a touch picks at once, and there are no keys. A pick from either counts as a use only when it adds a reaction, and is sent in the chips' spelling (`reactionPick` in `@repo/chat-core/reaction-spelling`, which web's toolbar reads too). The chips end in a + (#6967, #6735's step e2), as web's do and as Slack and WhatsApp end theirs, that opens the same tall sheet for that message; a pick from it follows the same spelling and use rule (`apps/mobile/frapp/chat/reaction-picker.tsx` holds the rule for both). The + is left out, not held still, where the member can't react, on a message not sent yet, and under a message with no reactions, whose press-and-hold menu adds the first (a thread's rows open the same menu, #7590); a screen reader gets it as an action on the message's row too. The phone loads the catalogue with the conversation, since Metro bundles it whole: a deferred `require` would only put off reading it, not downloading it.
 
 ### Chip
 
@@ -341,7 +341,7 @@ A row shows the first one or two of a set, such as a member's roles, and then a 
 
 An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/src/ticket), drawn from one look on web and the phone. It replaced the event row, and with it the outlines around what is on now and what starts soon.
 
-- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`).
+- The hour stands on a stub in the event type's colour, black on it. The rest is the same colour with the lights down, or grey for an event with no type (`ticket` in `@repo/theme/paper`). Opened, it is the [`EventTicket`](#eventticket).
 - One ticket on Calendar, never two, is white and bigger: the first event on now (`eventOnAt`, the rule every Now surface reads), or else the first timed one still to start. It says "Now, until 4:00 PM" or "Until 4:00 PM". An all-day event is never it.
 - The other tickets leave out when they end, except one that is on now ("Now, until 4:00 PM" leads its line). One that lasts for days says it on any ticket, by its day: "Until Sunday, December 6".
 - One that is over is dark all through, its picture faded.
@@ -358,6 +358,33 @@ What waits on someone, or is up for grabs, as a slip of paper: `Note` in [`packa
 - `strip` stands alone, and one under another on the phone's Needs you; `square` beside another, and `small` in web's sidebar.
 - A task anyone may take is a white slip with a Claim button along its foot (`take`). Someone who may see it but not claim it gets the slip with no button, and one that can't be claimed right now has it greyed (`held`). The caller's press lies over the button and no further, so the rest of the paper still opens the task.
 - The note holds no press. Each screen puts its box's press, its link, its menu and its focus ring around it, and a tick can be undone where it was made.
+
+### EventTicket
+
+An event opened: `EventTicket` in [`packages/ui/src/event-ticket`](../../../packages/ui/src/event-ticket), the same ticket Calendar has, at full size ([#9139](https://github.com/frapplive/Frapp/issues/9139)). It is the top of the event's page on both apps, and what New event and Edit event fill in. Nothing else on the page is paper.
+
+- Its end is the type's colour, with the picture and the name. Under the tear, on the sheet: the day, the hours, the place, then what it is in printed words ([`Label`](#label)), and what it is about.
+- One that is on says "Now, until 8:30 PM", who is here so far as a line that fills, and Recording while a phone records it. One that is over says who came, or how it went for you ("Here · 1 hour"), and under a line, who posted its minutes and who can read them.
+- Its "..." is in its corner on the phone. On web the pane's own row has it.
+- A ticket too narrow for the picture beside the name, or a phone with its words set large, leaves the picture out, as Calendar's does.
+- On web, someone who may edit the event changes its name, when, where and details on the ticket, where they are read.
+- A line on its way is held at its own size (`"coming"`, or `"comingShare"` with the track it will have), so nothing under it moves.
+
+### TaskNote
+
+A task opened: `TaskNote` in [`packages/ui/src/task-note`](../../../packages/ui/src/task-note), and `NoteStep` for each of its steps. It is the top of a task's page and of one up for grabs, and what New task and Edit task fill in.
+
+- Its box is there when it is yours to do, and ticks it as Mark done does; what it waits for (a photo, a link) is under the note. One somebody else has is a note with no box.
+- Then the name, when it is due, who gave it, what it is about, and its printed words. One that is late is peach, its due line in rust, and says how late it is in a word.
+- Its steps are under a line across the note, each with a box, or a bullet on a note nobody has taken. A step that is done is struck through. Someone who may change the task adds one on the last line, and takes one off with the cross at its end. The boxes are faint for someone who may read the steps but not tick them.
+
+### Label
+
+A word printed on a sheet: `Label` and `Labels` in [`packages/ui/src/label`](../../../packages/ui/src/label). An event's and a task's facts are words, not symbols (Required, 10 points, Photo needed), and one that went badly is in rust, one that went well in green.
+
+### PaperChip
+
+A pick made on paper: `PaperChip` in [`packages/ui/src/paper-chip`](../../../packages/ui/src/paper-chip). A new event's types are a row of them on its ticket, each with its colour, and the one picked has a tick and colours the ticket. A [`NameCard`](#namecard)'s roles are the `small` one.
 
 ### Wall
 
@@ -507,7 +534,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the sur
 
 On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iOS Photos, WhatsApp and Telegram were the comparables):
 
-- The photo fills the screen on the ground. Its name stands small at the top on no glass (`TopName`: in a chat whose, with when and "2 of 3" on the line under it), and its actions are the phone's bar at the foot (#9140): the close where Back is, two quiet round buttons, and Save, which is what most people open a photo to do. In chat the two are Reply and Share; Copy Image is the one in an album and a task. What the bar has no room for is in the menu the name opens. The close is named for the photo ("Close this photo"), not for whose it is. Share, Copy Image and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the bar is hidden. The viewer draws none of the app's status marks: those stay over every layer.
+- The photo fills the screen on the ground. Its name stands small at the top on no glass (`TopName`: in a chat whose, with when and "2 of 3" on the line under it), with Back before it (§ WayBack), and its actions are the phone's bar at the foot (#9140): two quiet round buttons, and Save, which is what most people open a photo to do. In chat the two are Reply and Share; Copy Image is the one in an album and a task. What the bar has no room for is in the menu the name opens. Share, Copy Image and Save are busy while they run. How a save went shows in a small glass line over the bar, which stays while the bar is hidden. The viewer draws none of the app's status marks: those stay over every layer.
 - A swipe pages. A tap hides the name and the bar and leaves the photo; another brings them back. A photo that couldn't load keeps them up, and still drags away.
 - Pinch to `zoom.max`, double-tap to `zoom.step` where tapped and again to fit, and a zoomed drag looks around (`ui/zoom-photo.tsx`, the one home of those gestures, which Resources' photo uses too). Zoomed, the pager holds still until the photo fits.
 - Dragging a fitted photo up or down moves it and thins the dark, showing where it came from; past `gesture.dismiss` (100) a selection tick says letting go closes it, and a flick away faster than `gesture.fling` closes it from short of that. Short, or flicked back towards the middle, it springs back.
@@ -517,9 +544,10 @@ On the phone every photo viewer is `PhotoPages` (`ui/photo-pages.tsx`, #8280; iO
 
 ### Create forms
 
-A title with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
+A name with no box, then one row for each property, each opening its choices where it is. The same rows in the same order on both apps.
 The commit names the thing ("Create event") and sits in the header on web. On the phone it is in the bar, after a worded Cancel (§ Bar); a sheet's form has it at the sheet's foot.
-An event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
+An event's and a task's form is the paper it makes: the name is written on the [ticket](#eventticket) or the [note](#tasknote), with a new event's type or a new task's details and steps, and the rows are under it. The ticket takes the type's colour and picture as they are picked. The form's name is only for a screen reader.
+On web an event's name, when, where and details change on its page, where they are read. Its whole form, behind the "...", has one Save.
 
 ### Field
 
@@ -529,7 +557,7 @@ An event's name, when, where and details change on its page, where they are read
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it.
 - What is typed sits in the middle of its box, as a label beside it does. An iPhone sets a text field's words at the foot of a line taller than the face's own, where it centres a `Text`'s, so on the phone a field of one line takes its type from `entryText` (no line height there; the field centres its words in its own height) and a field of several lines keeps its line height and takes the room above and below its words from `useEntryPad`, which follows the phone's text size (`packages/theme/src/phone/index.ts`). This holds for every `TextInput` in the new tree, the kit's and a screen's own: `entry-text.spec.ts` reads each one's styles and fails on a one-line field that takes `text`, and on a file with a `multiline` field that never takes `useEntryPad`. Web centres a line's words itself. Paul, 2026-12-19: "Text is NOT ALIGNED in any of the text boxes across the entire app" ([#8297](https://github.com/frapplive/Frapp/issues/8297)).
-- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). The event page's in-place lines take the box and rest with no fill (`apps/web/frapp/ui/in-place.tsx`). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name is its borderless title, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
+- A text field, a text area, the search field, a number field, a code's boxes, a bullet box and a box of chips (a To) are round and filled, on both apps: the controls' grey fill with no outline at rest, the chapter's colour (`accent-text`) on the edge while one is typed in, and `bad-edge` with an error (`apps/web/frapp/ui/filled-field.ts`, `apps/mobile/frapp/ui/field.tsx`). One line is a pill (`field`), several lines are a box (`control`), and a To, which grows a line at a time, holds the corner it opened with (`field-grows`). What is typed on paper is a line of the paper, with no box (`paper-field.tsx` on both apps; `apps/web/frapp/ui/in-place.tsx` on an event's page). Three things typed in are not fields and draw none: the composers (chat, Frapp Intelligence, a prospect's notes) keep their own box, a create form's name has no box, and Search (⌘K) is itself the box, with a hairline between what is typed and what it found. Changed 2026-12-22 by Paul, who picked "Round and filled on both" once the buttons beside them were; from 2026-12-16 (#8139) web's were a tint with a line under it, Material 3's.
 - A date or a time is picked, never typed into a native input, and reads in full words.
 
 ### NumberField
@@ -692,16 +720,17 @@ A screen reads the chapter's colour from it, never from the chapter's record.
 
 The frame of one phone screen: its header, its content, and what it asks of the bar at its foot (`bar`, § Bar).
 Content never sits under the notch, the home indicator or the bar.
-A screen people read and browse (the five tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
+A screen people read and browse (the four tabs, a record's page, a list, the loading screen) is `refreshable`: a pull at the top fetches every read showing again and starts over one that hangs, which is how a member gets past a stuck load on a weak signal. Forms and editors aren't, and a conversation isn't, because its messages arrive live (`PullToRefresh`, #8305).
 A thread whose composer waits at the foot `fills`: short content still reaches down to it (a prospect's page).
 
 ### Header
 
-The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/9141); Paul, 2026-12-24, of the title beside glass buttons: "It looks off to me"): its name, large and bold on the ground (`pageName`), and under it the view someone is in (§ ViewWord). The way back, the page's main button and its search are in the bar (§ Bar).
+The top of a phone screen ([#9141](https://github.com/frapplive/Frapp/issues/9141); Paul, 2026-12-24, of the title beside glass buttons: "It looks off to me"): its name, large and bold on the ground (`pageName`), and under it the view someone is in (§ ViewWord). On an opened page Back is a chevron before the name, on its line (§ WayBack). The page's main button and its search are in the bar (§ Bar).
 
-- It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island.
+- It is the first thing in the page, so it goes away under the clock as the page is read, and the clock keeps the ground behind it (`TopShade`), so nothing is read through the island. On an opened page the name comes back small in the middle of that line as its own goes, level with Back, so a page that scrolls only a little is never left without it.
 - Nothing in it is on glass or a fill. At the end of the name's row are the "...", a status mark while there is something to say, and at most one symbol about the whole page (Resources' Google Drive).
-- A record's own name is its page's: an event's, a task's, a meeting's. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
+- An event and a task have their paper for their top (§ EventTicket, § TaskNote) and no other title. Their "..." is in the paper's corner, and the name comes back small beside Back once the paper's own is past.
+- Any other record's own name is its page's, a meeting's say. What it is and when come under it. The name takes as many lines as it needs, and the buttons stay by the first.
 - A place has its own picture at the end of its name (`picture`, one of `PICTURES`): a mailbox for Messages, a camera for Photos. A record, a form and the Calendar's own views, whose tickets carry theirs, have none. The narrowest phones and very large words leave it out, so the name keeps the line. A name with a word under it is at the picture's top, and stays there when the word goes (a search looks everywhere); one without sits level with the picture.
 - A menu of one row is that row's own button, never a "..." of one; a greyed or a red row keeps its menu.
 - A name that opens something has a chevron after it: to the right for a page of its own (Messages atop Chat), down for a pick over this one (the chapter's name, for someone in several). With nothing behind it, it is a plain title.
@@ -715,7 +744,7 @@ The top of a page whose content runs up under the clock: a channel, a direct con
 The name is small and in the middle, on no glass, with the channel's mark or the person's face before it. A press on it opens the page's menu under its middle, and the chevron says so. A name with nothing behind it has no chevron and isn't a button.
 One quiet line can stand under it: the channel's next meeting, which opens the meeting, or the open thread's name in Frapp Intelligence.
 A thread of a channel is part of a page, so it has `TopPlace` instead: "Thread in #general" at the start, and its "..." at the end.
-Neither has a way back, which is in the bar (§ Bar).
+Back is before either (§ WayBack).
 
 In a channel, a direct conversation and a thread the messages scroll under it, and under the box to write in, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834).
 Under the clock and the name the messages blur (`EdgeBlur`): strongest behind the clock, thinning in small steps the whole way down and gone just under the name, so a message is part readable beside it and no line shows where the blur changes or stops (Paul, 2026-12-22, after Messages, Slack and Telegram); where nothing blurs it is a fade of the ground, near solid behind the clock. The foot does the same, mirrored: full from the screen's bottom, behind the keyboard while it is up, to just under the box's top, then thinning over the last stretch and gone by the foot's top, where the newest message rests, rising as the box grows (Paul, 2026-12-17, [#8185](https://github.com/frapplive/Frapp/issues/8185), after Claude's, Instagram's and Timeleft's composers: messages read sharp around and under the box before). A chat background runs under both, behind the messages wherever they are.
@@ -727,44 +756,55 @@ The one bar at the foot of the phone (Paul, 2026-12-24, [#9140](https://github.c
 
 | Where                                                                                                                  | What it holds                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the five places under them                                                                     |
-| A page opened from there                                                                                               | Back, the line or the page's own search, and the page's button                                                                                                |
-| A page with something to answer                                                                                        | Back, the quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut |
+| A tab's own screen                                                                                                     | The line to ask or find anything, the screen's own button, and the four places under them                                                                     |
+| A page opened from there                                                                                               | The line or the page's own search, and the page's button                                                                                                      |
+| A page with something to answer                                                                                        | The quiet choices, and the main one. Beside a fact ("38 of 50 here") a choice is only its symbol, and so is the main button where the fact would be cut       |
 | A form, or a page being changed                                                                                        | Cancel in words where the line stood, and Save. Beside a fact or a search, Cancel is an X                                                                     |
-| A meeting being recorded                                                                                               | Back and the recorder: its level, the time, and Pause                                                                                                         |
-| A page for writing (a conversation, a thread, New message, Frapp Intelligence, a suggestion, a note about the meeting) | Back, the well the words are typed in, and Send (§ DropFoot)                                                                                                  |
-| An open file                                                                                                           | Back, the page being read ("Page 3 of 14"), and Save or share, or Open in Google Drive for a file kept there                                                  |
-| A photo                                                                                                                | The close, two quiet actions, and Save (§ Viewer)                                                                                                             |
-| A page inside a tab (your Points, inside Profile)                                                                      | The same as an opened page, and Back returns to the tab                                                                                                       |
-| A page opened from outside the app, before sign-in (a council's check-in)                                              | Back in words, since there is nothing to ask or find                                                                                                          |
+| A meeting being recorded                                                                                               | The recorder: its level, the time, and Pause                                                                                                                  |
+| A page for writing (a conversation, a thread, New message, Frapp Intelligence, a suggestion, a note about the meeting) | The well the words are typed in, and Send (§ DropFoot)                                                                                                        |
+| An open file                                                                                                           | The page being read ("Page 3 of 14"), and Save or share, or Open in Google Drive for a file kept there                                                        |
+| A photo                                                                                                                | Two quiet actions, and Save (§ Viewer)                                                                                                                        |
+| A page inside a tab (your Points, inside Profile)                                                                      | The same as an opened page                                                                                                                                    |
+| A page opened from outside the app, before sign-in (a council's check-in)                                              | The page's own button. With none, there is no bar                                                                                                             |
 
 - **The line** reads "Ask Frapp Intelligence" for someone who has it and Search for everyone else, and shortens to "Ask" where the whole of it doesn't fit, or to Search's symbol alone. It is never cut. Words left half typed in the panel wait on it in white, until they are sent or emptied, or the panel is closed by its X.
 - **The button** is the one thing most visits to that screen come to do, or the form's commit, for someone who may. It is the one thing in the bar in the chapter's colour. It greys until it can be done and a press says why, and it steps aside while an empty screen draws the same button under its picture. Edit is the button of an event, a task or a posting with nothing else to do there; otherwise it is the first row of the page's "...".
-- **The page's own search** is typed in the bar, which rides up on the keyboard. While someone types it has the bar to itself but for the way back. With words left in it the page's button is back as its symbol, since what it does may be for what was found (Copy emails). Its X, or Android's back, empties it and puts the keyboard away. It says what it searches ("Search 26 members") where that fits, and Search where it doesn't.
-- **The way back** does what the swipe does. In a mode of the page (the Directory's Edit order, giving a role to several) the bar's way out and Android's back both leave the mode, and the swipe waits until it is over. Cancel asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
-- **The places** are the five tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
+- **The page's own search** is typed in the bar, which rides up on the keyboard. While someone types it has the bar to itself. With words left in it the page's button is back as its symbol, since what it does may be for what was found (Copy emails). Its X, or Android's back, empties it and puts the keyboard away. It says what it searches ("Search 26 members") where that fits, and Search where it doesn't.
+- **Cancel** is the only way out the bar holds. In a mode of the page (the Directory's Edit order, giving a role to several) it and Android's back both leave the mode, and the swipe waits until it is over. It asks first when work would be lost, and so does going to a tab from the line on a page that holds unsaved work. A double tap on it, or on the button, is one press, though the page under the thumb has changed by the second.
+- **The places** are the four tabs, each with its word, its count on its symbol's corner, and your own face for Profile. The one you are in is white on a lens of the solid held grey, which slides from one to the next.
 
 On a tab, reading down a list folds the bar to one row: the place you are in, the line, and the button as its symbol. Scrolling back up a little, reaching the top or pressing the place opens it again. It never folds while a screen reader is on.
 On an opened page it rides on the keyboard, and the field being typed in is scrolled clear of it, so Save is never under either.
 A page for writing and a photo draw it themselves, in the same place, so under them the shared one waits below the edge.
 It is one height at any text size: its words stop growing at 1.3 times.
 With Reduce Motion nothing in it slides or grows: one shape fades into the next.
-`BarHost` draws it once, over the whole stack; a screen only says what it needs (`Screen`'s `bar`). An opened page has its way back without asking, one that failed to load included.
+`BarHost` draws it once, over the whole stack; a screen only says what it needs (`Screen`'s `bar`).
+
+### WayBack
+
+Back at the top left of every page opened from another (`ui/way-back.tsx`; Paul, 2026-12-26: "bring back the back button living at the top left consistently"; Messages, Settings and Slack keep theirs there). A plain chevron on no glass, at the page's edge, in the same place whatever the page is: a record, a list, a conversation, an open file, a photo.
+
+- It does what the swipe does, and asks first when work would be lost. It stays put while the page scrolls under it.
+- The page's name starts beside it. A page with no name to stand beside (a member's, whose card is its top) gives it a line of its own.
+- In a conversation, what is new in the others is a count beside it, as Messages has.
+- A form, or a page being changed, has none: its Cancel is in the bar beside Save.
+- A photo's is named for the photo ("Close this photo"), not for whose it is.
+- An opened page has it without asking, one that failed to load included.
 
 ### DropFoot
 
-The bar's shape on a page for writing (`ui/drop-foot.tsx`, `DropWords` in `ui/drop-words.tsx`; Messages, WhatsApp and Telegram were the comparables): the same glass, with Back, a well for the words, and Send in the button's place.
-It rides on the keyboard frame by frame and grows upward over the messages, six lines at most, and Back and Send stay at its foot.
-Words that don't fit on a line between Back and Send take the whole width, with Back, the plus and Send in a row under them, until they are sent or emptied (Paul, 2026-12-10, [#7627](https://github.com/frapplive/Frapp/issues/7627): two rows while writing; ChatGPT and Claude do the same).
+The bar's shape on a page for writing (`ui/drop-foot.tsx`, `DropWords` in `ui/drop-words.tsx`; Messages, WhatsApp and Telegram were the comparables): the same glass, with a well for the words, and Send in the button's place.
+It rides on the keyboard frame by frame and grows upward over the messages, six lines at most, and Send stays at its foot.
+Words that don't fit on a line beside Send take the whole width, with the plus and Send in a row under them, until they are sent or emptied (Paul, 2026-12-10, [#7627](https://github.com/frapplive/Frapp/issues/7627): two rows while writing; ChatGPT and Claude do the same).
 
 - The well holds the plus, the words and the mic. While there is nothing to send the mic is there and Send isn't; once there is, Send takes its place, and dictation is the plus's Dictate row. Where there is no plus to hold that row (changing a message, a new one, a thread offline) the mic stays beside Send. Dictated words land where the cursor was.
-- While it listens, Back's place holds an X that throws the words away, and the well shows what is heard, the level and Stop.
+- While it listens, an X before the well throws the words away, and the well shows what is heard, the level and Stop.
 - What the words go with stands over them, inside the glass: what is being replied to or changed, photos on their way, a card, the `@` list, what is scheduled. A refusal stands there too.
 - A place nobody can write in just now says why in the well ("Only officers can post here"), with no plus, mic or Send.
 - With larger text its six lines take more of the screen, up to one and a half times.
 - Taking a photo is a row of the plus.
 
-A meeting's note opens in the same box over the recorder, and its Back closes it.
+A meeting's note opens in the same box over the recorder, and an X before the well closes it.
 
 ### BarPanel
 
@@ -780,7 +820,7 @@ What it holds is in [`surfaces.md`](../../product/surfaces.md#the-new-apps-shell
 
 What someone picks from or fills in: the bar grown open (`Sheet`, on `BarGrown`; Paul, 2026-12-25, [#9165](https://github.com/frapplive/Frapp/issues/9165)). It stands where the bar does, starts as tall as the bar was and grows to what is in it, so what is pressed next is under the thumb that opened it. It goes back to the bar as it closes. A sheet that holds a few sections stays a sheet; a profile or a settings page is a pushed screen (Paul, 2026-12-17, #8192: "more screens means more maintenance").
 
-It is as tall as what is in it, up to a little under the clock. `height="short"` stands it at 37%, about where the keyboard reaches, so the thing pressed stays in view above it (a message's press and hold; Paul, 2026-11-29: "if this could be shorter"); `height="tall"` stands it at its tallest for a list that fills it (the emoji picker). While its list is searched it gets no shorter, so nothing moves under the finger as the rows get fewer.
+It is as tall as what is in it, up to a little under the clock. `height="tall"` stands it at its tallest for a list that fills it (the emoji picker). While its list is searched it gets no shorter, so nothing moves under the finger as the rows get fewer.
 One never opens on top of another. The second takes the first one's place, growing or shrinking from its height, and the first is back as it was when the second is done. A question a sheet asks (Discard your changes?) does the same.
 
 - **The title**, on two lines when it needs them, with an optional `meta` line under it. A drag anywhere on it pulls the sheet down. One more thing can stand at its end (`titleEnd`: the emoji picker's skin tone). A sheet headed by its own thing (a council's invite) passes it as `head`, which drags the same, and `label` for a screen reader. There is no grabber.
@@ -800,26 +840,32 @@ A tap outside, a drag down on the title, a screen reader's escape gesture and An
 It rides on the keyboard, so its row is never under it. With Reduce Motion nothing in it slides or grows: it fades in and out.
 The layer host draws one dim, under the top layer that asks for one, so a swap from one sheet to the next doesn't flicker.
 
-A sheet looks lifted off the dim, and every other floating layer off what it sits on, one step lighter than what is under it (`lift` in `tokens.ts`, Paul, 2026-12-18, from the Send in chat board he picked on 2026-12-17): what the bar grows into takes `lift.onDim`, a menu, a bubble beside its control and a toast take `lift.onPage`, and each casts its level's shadow with a 1 px light along its top edge (`liftShine`); a shadow alone (a held row, a colour thumb) has none. The overlay kit reads `lift` (and on web, Find and a file's toolbar, which float on their own); a screen never paints a floating thing by hand. On an iPhone the dim blurs the screen under it as web's does (`glass.scrimBlur`), except under a `short` sheet, which keeps what was pressed readable above it; Android's dim stays plain, since Android blurs only a target it is handed, and so does anyone's with Reduce Transparency on. A menu or a bubble grows out of the control it came from, on `curve.pop`, a small settle past rest; Reduce Motion fades it in place.
+A sheet looks lifted off the dim, and every other floating layer off what it sits on, one step lighter than what is under it (`lift` in `tokens.ts`, Paul, 2026-12-18, from the Send in chat board he picked on 2026-12-17): what the bar grows into takes `lift.onDim`, a menu, a bubble beside its control and a toast take `lift.onPage`, and each casts its level's shadow with a 1 px light along its top edge (`liftShine`); a shadow alone (a held row, a colour thumb) has none. The overlay kit reads `lift` (and on web, Find and a file's toolbar, which float on their own); a screen never paints a floating thing by hand. On an iPhone the dim blurs the screen under it as web's does (`glass.scrimBlur`); Android's dim stays plain, since Android blurs only a target it is handed, and so does anyone's with Reduce Transparency on. A menu or a bubble grows out of the control it came from, on `curve.pop`, a small settle past rest; Reduce Motion fades it in place.
+
+### Menu
+
+What can be done with one thing, or a short pick, right beside it (`Menu`; Paul, 2026-12-25, [#9165](https://github.com/frapplive/Frapp/issues/9165)): a symbol on every row, the common actions first and the destructive ones last under a line. It opens from a "..." button, from a row that is one pick, and from a press and hold.
+
+- It opens under the thing, or over it where there is more room.
+- A tap outside it, Android's back or a screen reader's escape gesture closes it. It has no edge to swipe down.
+- **Held**, what is around the thing goes dark, so the thing is what is left to see beside its menu.
+- A row with choices of its own (`submenu`: Remind me's times, Flag's, a task's Due date) puts them in the rows' place, under a row that leads back.
+- More rows than fit beside a held thing scroll, so its name stays in view. Such a menu ends in the middle of a row, so it is seen to go on.
+
+A pick of eight or fewer opens beside its pill or its row the same way (`Picker`, `PickerRow`); a longer one opens from the bar with its search.
 
 ### LongPress
 
-`LongPress` and `useMenu`: a long press, with a haptic, opens the same entries the "..." button opens. Without `head` they open as the `Menu` at the finger; with `head` (or a `Row`'s `menuAs="sheet"`) as a `MenuSheet` headed by the thing.
+`LongPress`, a `Row`'s `menu` and `useThingMenu`: a press and hold, with a haptic, opens the same entries the "..." button opens. It is a shortcut, never the only way to them. A row whose whole point is its menu opens it on a tap (`tapsMenu`).
 Never the system's action sheet.
 
-### MenuSheet
+### MessageMenu
 
-The same entries as `Menu`, as a short sheet headed by the thing they act on (#8199). It is the menu only where an anchored one can't stand:
-
-- **Press and hold on a thing that should stay in view while its actions are read**: a chat message, whose sheet adds its reaction row and keeps the message readable above it; a file or folder; a photo or album; a thread with Frapp. Its "..." still opens the anchored `Menu`.
-- **The next step of a menu**, since a phone menu has no submenu: Remind me's times, Flag's choices.
-- **A choice made from a row of a sheet** that closes as it is pressed.
-
-A short pick from a pill or a row on a screen opens beside it instead (`Beside`; Paul, 2026-12-11). The settings screens' picks that are still sheets move in #8290.
+A held message stays where it was being read, with the member's reactions over it and its menu under it (`chat/message-menu.tsx`). The four done most stand side by side at the menu's head. Only where there isn't room for both does the conversation move, by as little as it takes, and it moves back as the menu closes. A long message keeps at least a third of the room, and never rests under the conversation's header. The conversation holds still while the menu is open: what arrives is drawn once it closes.
 
 ### WhenMenu
 
-A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send); opened from a sheet's row, whose sheet has closed, it is a `MenuSheet` and then a form sheet (Remind me). Either way, leaving a changed day or time asks first. A task's Due date is still its own `MenuSheet` (#8290). What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
+A message's "when", one component for Send later and Remind me (#8284): a few ready times, a line, then "Pick a day and time", which opens a day and a time of the member's own (`WhenFields`, which a scheduled message's edit uses too). Beside its control it is a `Menu` that grows from the control and then a bubble in the same place (Send later, beside Send). In a message's menu the times are Remind me's own choices, and the day and time a form from the bar (`WhenSheet`). Either way, leaving a changed day or time asks first. What each asks (its words, ready times, limits and why a time can't be taken) is one object (`chat/when-times.ts`).
 
 ### Symbol
 

@@ -348,10 +348,11 @@ describe("a page's name (#9141)", () => {
     expect(shown()).toBe(0);
     at(200, 3000);
     expect(shown()).toBe(1);
-    // As tall as the clock's own room, over the page and not in it.
+    // As tall as the clock's own room and Back's line, over the page and not
+    // in it.
     const [ground] = shade().findAllByType("View" as never);
     expect(flatStyle(ground!.props.style)).toMatchObject({
-      height: INSETS.top,
+      height: INSETS.top + space[1] + size.touch,
       backgroundColor: color.ground,
     });
     expect(
@@ -359,6 +360,16 @@ describe("a page's name (#9141)", () => {
         .findByType("ScrollView" as never)
         .findAllByProps({ testID: "top-shade" }),
     ).toHaveLength(0);
+    // The name is there again, small, wherever the shade has taken it: a page
+    // that scrolls only a little stops there.
+    const small = () => {
+      const [words] = shade().findAllByType("Text" as never);
+      return (words!.parent!.props.style as ViewStyle[]).at(-1)!.opacity;
+    };
+    for (const y of [0, 12, 24, 40]) {
+      at(y, 900);
+      expect(small()).toBe(shown());
+    }
     at(0, 3000);
     expect(shown()).toBe(0);
     INSETS.top = 0;

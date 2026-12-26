@@ -18,6 +18,7 @@ import { HeaderMenu } from "./header-menu";
 import type { MenuEntry } from "./menu";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH, touchReach } from "./touch";
+import { useBackRoom, useTopName } from "./way-back";
 
 type HeaderProps = {
   /** The page's name: a place's, or a record's own (an event, a task). */
@@ -63,8 +64,9 @@ type HeaderProps = {
  * The top of a phone screen (#9141): its name, large, on the ground, and
  * under it the view the person is in. It is the first thing in the content,
  * so it goes away under the clock as the page is read (`Screen`). Nothing
- * stands on glass here: the way back, the page's main button and its search
- * are in the bar at the bottom, where a thumb is (`Screen`'s `bar`, #9140).
+ * stands on glass here: the way back is a chevron before the name
+ * (`WayBackPlace`), and the page's main button and its search are in the bar
+ * at the bottom, where a thumb is (`Screen`'s `bar`, #9140).
  */
 export function Header({
   title,
@@ -82,8 +84,12 @@ export function Header({
   // The app's one status mark, with the page's buttons while the top is in
   // sight; the shell floats it once this has scrolled away.
   const marks = useHeaderMarks();
+  const backRoom = useBackRoom();
+  useTopName(title);
   const name = thing ?? title;
   const trails = aside || marks || (more && more.length > 0);
+  // With Back before the name, what is under it starts at the page's edge.
+  const lineOwn = Boolean(line) && backRoom > 0 && !lead;
   const pictured = usePictured() && picture !== undefined;
   // Under a word the name is at the top, where it is on a page with no
   // picture. It stays there when the word goes (a search looks everywhere),
@@ -91,13 +97,14 @@ export function Header({
   const [worded, setWorded] = useState(Boolean(view));
   if (view && !worded) setWorded(true);
   // A page with no title and nothing to press has no row to leave empty.
-  if (!title && !trails && !view) return null;
+  if (!title && !trails && !view && !backRoom) return null;
   return (
     <View
       style={[
         styles.top,
         pictured && styles.topPictured,
-        pictured && !worded && styles.topNameOnly,
+        // Back is on the name's first line, at the top.
+        pictured && !worded && backRoom === 0 && styles.topNameOnly,
       ]}
     >
       {pictured ? (
@@ -108,8 +115,8 @@ export function Header({
           <Picture name={picture} style={styles.drawn} />
         </View>
       ) : null}
-      {title || trails ? (
-        <View style={styles.row}>
+      {title || trails || backRoom ? (
+        <View style={[styles.row, backRoom > 0 && { paddingLeft: backRoom }]}>
           {lead}
           <View style={styles.names}>
             {title ? (
@@ -120,7 +127,7 @@ export function Header({
                 onPress={onTitle}
               />
             ) : null}
-            {line ? <Text style={styles.line}>{line}</Text> : null}
+            {line && !lineOwn ? <Text style={styles.line}>{line}</Text> : null}
           </View>
           {trails ? (
             <View style={[styles.actions, pictured && styles.actionsOver]}>
@@ -138,8 +145,29 @@ export function Header({
           ) : null}
         </View>
       ) : null}
+      {lineOwn ? <Text style={styles.line}>{line}</Text> : null}
       {view}
     </View>
+  );
+}
+
+/**
+ * A form's name, for a screen reader alone: what is drawn first is the paper
+ * the form fills in, and its main button says the rest. The app's marks have
+ * a line of their own over that paper, only while there is one to show.
+ */
+export function SpokenTitle({ title }: { title: string }) {
+  const marks = useHeaderMarks();
+  return (
+    <>
+      <View
+        accessible
+        accessibilityRole="header"
+        accessibilityLabel={title}
+        style={styles.spoken}
+      />
+      {marks ? <View style={styles.marks}>{marks}</View> : null}
+    </>
   );
 }
 
@@ -252,6 +280,17 @@ const styles = StyleSheet.create({
     gap: space[1.5],
   },
   pressed: { opacity: opacity.pressed },
+  spoken: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    height: space[1],
+  },
+  marks: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: size.screenInset,
+  },
   line: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
   // A bare symbol's own edge is the screen's, not its touch area's.
   actions: {

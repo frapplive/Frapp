@@ -284,6 +284,9 @@ export const NOTIFICATIONS_WORDS = {
   all: "All",
   unread: "Unread",
   markAllRead: "Mark all read",
+  /** Under the newest of them, on the phone's Profile. */
+  seeAll: "See all",
+  seeAllLabel: "See all notifications",
   today: "Today",
   earlier: "Earlier",
   /** Unread, with nothing unread: the way back to everything. */

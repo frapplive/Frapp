@@ -35,8 +35,8 @@ export type RolesMenuItem =
 
 /**
  * A role row's Move to: the places it can go, its own left out and a tier
- * the caller can't reach never listed. Web opens them beside the row as a
- * submenu, the phone in a sheet titled Move to.
+ * the caller can't reach never listed. Both apps open them as
+ * a submenu.
  */
 export type RolesMoveToItem = {
   kind: "moveTo";

@@ -51,7 +51,12 @@ export function MeetingPane({
   // Where, and once it is over how many came.
   const meta =
     page.status === "ready"
-      ? [page.event.location?.trim(), page.cameLine].filter(Boolean).join(" · ")
+      ? [
+          page.event.location?.trim(),
+          page.phase === "past" && page.count?.words,
+        ]
+          .filter(Boolean)
+          .join(" · ")
       : "";
   return (
     <Pane
@@ -92,13 +97,7 @@ export function MeetingPane({
               </p>
               {page.when ? (
                 <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
-                  {page.phase === "live" ? (
-                    <>
-                      <span className="fr:text-ok">{EVENT_PAGE_WORDS.now}</span>
-                      {" · "}
-                    </>
-                  ) : null}
-                  {page.when}
+                  {[page.when.day, page.when.time].filter(Boolean).join(" · ")}
                 </p>
               ) : null}
               {meta ? (

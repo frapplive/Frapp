@@ -211,6 +211,7 @@ describe("every old route lands on a screen", () => {
       landing({ pathname, params }).path;
     expect(at("/")).toBe("/chat");
     expect(at("/you")).toBe("/profile");
+    expect(at("/notifications")).toBe("/notifications");
     expect(at("/event-details", { id: "e-1" })).toBe("/event?id=e-1");
     expect(at("/event-details", { id: "e-1", excuse: "1" })).toMatch(
       /^\/event\?id=e-1&.+=1$/,

@@ -116,6 +116,16 @@ const state = vi.hoisted(() => ({
   savedPhotos: [] as unknown[],
   /** Remind me (#7038). */
   setReminder: vi.fn<(messageId: string, at: Date) => void>(),
+  /** What is new in the other chats, beside Back. */
+  counts: { pings: 0, conversations: 0 },
+  countsBut: undefined as string | undefined,
+}));
+
+vi.mock("@repo/hooks/tab-counts", () => ({
+  useChatTabCounts: (but?: string) => {
+    state.countsBut = but;
+    return state.counts;
+  },
 }));
 
 vi.mock("@repo/hooks/shell-look", () => ({
@@ -810,6 +820,7 @@ import {
   FIRST_MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   SHELL_WORDS,
+  TAB_COUNT_WORDS,
   moreLabel,
   PHOTOS_COPY,
   REACTORS_WORDS,
@@ -915,9 +926,8 @@ import {
 } from "@repo/chat-core/jump";
 import { color, radius, space } from "@repo/theme/phone";
 import { Face } from "@/frapp/ui/face";
-import { timing } from "@repo/theme/phone";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 import { expectSettles } from "@/test/settles";
 import { drawnSymbols } from "@/test/symbols";
 import {
@@ -1400,7 +1410,7 @@ describe("a channel on the phone", () => {
       )[0]!;
     const header = byTestId("conversation-header");
     const foot = byTestId("conversation-foot");
-    // The only glass is the bar's, where the words and the way back are.
+    // The only glass is the bar's, where the words are.
     const glasses = (node: typeof header) =>
       node.findAll(
         (each) =>
@@ -2366,7 +2376,7 @@ describe("a channel on the phone", () => {
   });
 
   /** #6978: press and hold on a message opens its sheet, web's menu. */
-  describe("a message's press-and-hold sheet", () => {
+  describe("a message's press-and-hold menu", () => {
     const holdOn = async (words: string) => {
       const row = pressables().find(
         (node) =>
@@ -2380,6 +2390,8 @@ describe("a channel on the phone", () => {
       pressables()
         .filter((node) => node.props.accessibilityRole === "menuitem")
         .map((node) => node.props.accessibilityLabel as string);
+    /** The row that opens what is done about someone else. */
+    const about = () => press("Report or block");
 
     it("lists web's rows for someone else's message, Report last", async () => {
       await draw();
@@ -2396,8 +2408,12 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.markUnread,
         MESSAGE_MENU_WORDS.copyLink,
+        "Report or block",
+      ]);
+      await about();
+      expect(rows()).toEqual([
         MESSAGE_MENU_WORDS.report,
-        // Today's Block, in red under the line (#7590).
+        // Today's Block (#7590).
         "Block Jordan Ellis",
       ]);
     });
@@ -2497,6 +2513,7 @@ describe("a channel on the phone", () => {
       state.permissions = ["members:timeout", "members:mute"];
       await draw();
       await holdOn("Who's driving Friday?");
+      await press("Report, time out, mute or block");
       expect(rows().slice(-4)).toEqual([
         MESSAGE_MENU_WORDS.report,
         "Time out",
@@ -2589,18 +2606,6 @@ describe("a channel on the phone", () => {
         expect(holdable).toHaveLength(messages.length - 1);
         await expect(holdOn("Count me in")).rejects.toThrow();
       });
-    });
-
-    it("lights the held message while its sheet is up", async () => {
-      await draw();
-      await holdOn("Who's driving Friday?");
-      const held = pressables().find(
-        (node) =>
-          typeof node.props.onLongPress === "function" &&
-          String(node.props.accessibilityLabel).includes("Who's driving"),
-      );
-      const flat = flatStyle(held!.props.style) as { backgroundColor?: string };
-      expect(flat.backgroundColor).toBe(color.held);
     });
 
     it("pushes the message's thread from Reply in a thread, and offers none in a direct conversation", async () => {
@@ -2973,6 +2978,7 @@ describe("a channel on the phone", () => {
       );
       await draw();
       await holdOn("Who's driving Friday?");
+      await about();
       await press(MESSAGE_MENU_WORDS.report);
       expect(screenText(tree!)).toContain(REPORT_FORM_PROMPT);
       const reason = REPORT_REASON_OPTIONS[0]!;
@@ -3011,7 +3017,7 @@ describe("a channel on the phone", () => {
           (node) => node.props.accessibilityLabel === MESSAGE_MENU_WORDS.react,
         ),
       ).toBe(false);
-      expect(rows()).toContain(MESSAGE_MENU_WORDS.report);
+      expect(rows()).toContain("Report or block");
     });
   });
 
@@ -3318,48 +3324,6 @@ describe("a channel on the phone", () => {
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
       await act(async () => taken!.giveBack());
       expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
-    });
-
-    it("keeps a message held near the foot above its sheet", async () => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        await act(async () => {
-          tree = create(
-            <FrappUi>
-              <ChannelScreen channelId="ch1" />
-            </FrappUi>,
-            {
-              // The list fills the screen above the composer; every row is
-              // drawn low, where the sheet will stand.
-              createNodeMock: (element) => ({
-                scrollToIndex: vi.fn(),
-                measureInWindow: (
-                  done: (x: number, y: number, w: number, h: number) => void,
-                ) =>
-                  (element.props as { testID?: string }).testID === "timeline"
-                    ? done(0, 100, 402, 650)
-                    : done(0, 690, 402, 50),
-              }),
-            },
-          );
-        });
-        state.scrolledTo = [];
-        await holdOn("Count me in");
-        await act(async () => {
-          vi.advanceTimersByTime(timing.sheetSettle);
-        });
-        await act(async () => {
-          vi.advanceTimersByTime(1);
-        });
-        expect(
-          tree!.root.findAll((node) => node.props.testID === "held-room")
-            .length,
-        ).toBeGreaterThan(0);
-        const own = (state.chat.messages as ChatMessage[])[2]!;
-        expect(state.scrolledTo).toEqual([own.id]);
-      } finally {
-        vi.useRealTimers();
-      }
     });
 
     it("drops a reply when its message is deleted underneath it", async () => {
@@ -4199,7 +4163,7 @@ describe("a channel on the phone", () => {
     expect(text).toContain(CHANNEL_UNAVAILABLE_TITLE);
     expect(text).toContain(CHANNEL_UNAVAILABLE_BODY);
     expect(text).not.toContain("Count me in");
-    // With no box to hold it, the way back is the shared bar's.
+    // The way back is there all the same.
     expect(
       pressables().filter((node) =>
         /^Back/.test(String(node.props.accessibilityLabel)),
@@ -4334,6 +4298,22 @@ describe("a channel on the phone", () => {
       expect(field.props.accessibilityLabel).toBe(
         COMPOSER_WORDS.personPlaceholder("Jordan Ellis"),
       );
+    });
+
+    it("says beside Back how much is new in the other chats", async () => {
+      state.channels = [oneToOne];
+      state.counts = { pings: 1, conversations: 2 };
+      await draw();
+      state.counts = { pings: 0, conversations: 0 };
+      const back = pressables().find((node) =>
+        node.props.accessibilityLabel?.startsWith(backLabel(SHELL_WORDS.chat)),
+      )!;
+      expect(back.props.accessibilityLabel).toBe(
+        `${backLabel(SHELL_WORDS.chat)}, ${TAB_COUNT_WORDS.new(3)}`,
+      );
+      expect(drawnText(back)).toBe("3");
+      // The one that is open is not one of them.
+      expect(state.countsBut).toBe("ch1");
     });
 
     it("offers a one-to-one's rows in the shared order, Hide last (#7899)", async () => {

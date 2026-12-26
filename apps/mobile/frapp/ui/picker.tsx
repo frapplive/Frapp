@@ -1,4 +1,10 @@
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
@@ -13,13 +19,14 @@ import {
   text,
 } from "@repo/theme/phone";
 import type { ControlSize } from "./control-size";
-import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
+import { Rows } from "./menu-rows";
 import { pressTag } from "./press-name";
 import { useFieldControl } from "./field";
+import { usePickerList } from "./picker-opens";
 import { Group } from "./row";
-import { Sheet, SheetSearch } from "./sheet";
+import { SheetSearch } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
@@ -182,6 +189,8 @@ type PickerProps<T extends string> = {
    * pill and "Jordan" in the list.
    */
   says?: (option: PickerOption<T>) => string;
+  /** Before the pill's words, in place of the option's own: a mark. */
+  lead?: ReactNode;
 };
 
 /**
@@ -205,6 +214,7 @@ export function Picker<T extends string>({
   size: step = "large",
   disabled = false,
   says,
+  lead,
 }: PickerProps<T>) {
   const current = options.find((option) => option.value === value) ?? null;
   return (
@@ -214,21 +224,42 @@ export function Picker<T extends string>({
         shown: current ? (says?.(current) ?? current.label) : null,
         placeholder,
         size: step,
-        lead: current?.lead,
+        lead: lead ?? current?.lead,
         disabled,
       }}
       short={options.length <= PICKER_SEARCH_PAST}
       list={(beside, close) => (
-        <PickerList
+        <PickOne
           value={value}
           options={options}
+          onChange={onChange}
           beside={beside}
-          onPick={(next) => {
-            close();
-            if (next !== value) onChange(next);
-          }}
+          close={close}
         />
       )}
+    />
+  );
+}
+
+/**
+ * The list of one value's choices, whatever opened it (a pill, a setting's
+ * row, a form's): a pick closes it, and is the commit when it changed.
+ */
+export function PickOne<T extends string>({
+  onChange,
+  close,
+  ...list
+}: Omit<ComponentProps<typeof PickerList<T>>, "onPick"> & {
+  onChange: (value: T) => void;
+  close: () => void;
+}) {
+  return (
+    <PickerList
+      {...list}
+      onPick={(next) => {
+        close();
+        if (next !== list.value) onChange(next);
+      }}
     />
   );
 }
@@ -274,7 +305,7 @@ export function MultiPicker<T extends string>({
   );
 }
 
-/** A picker's pill and the list it opens: beside it, or in a sheet. */
+/** A picker's pill and the list it opens (`usePickerList`). */
 function PillAndList({
   label,
   pill,
@@ -283,47 +314,22 @@ function PillAndList({
 }: {
   label: string;
   pill: Omit<PickerPillProps, "label" | "held" | "onPress">;
-  /** Few enough choices to open beside the pill. */
   short: boolean;
   list: (beside: boolean, close: () => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const anchor = useRef<View>(null);
-  const [beside, setBeside] = useState<Box | null>(null);
-  const close = () => {
-    setOpen(false);
-    setBeside(null);
-  };
+  const picker = usePickerList({ label, anchor, short, list });
   return (
     <>
       <View ref={anchor} collapsable={false} style={styles.anchor}>
         <PickerPill
           {...pill}
           label={label}
-          held={open || beside !== null}
-          onPress={() =>
-            short ? openBeside(anchor.current, setBeside) : setOpen(true)
-          }
+          held={picker.isOpen}
+          onPress={picker.open}
         />
       </View>
-      <Beside
-        at={beside}
-        label={label}
-        onClose={close}
-        style={styles.besideList}
-      >
-        {list(true, close)}
-      </Beside>
-      <Sheet
-        track="picker: label"
-        scrolls={false}
-        edge="flush"
-        open={open}
-        onClose={close}
-        title={label}
-      >
-        {list(false, close)}
-      </Sheet>
+      {picker.node}
     </>
   );
 }
@@ -443,7 +449,11 @@ export function PickerList<T extends string>({
             {emojiText(item.label, "bodyLarge")}
           </Text>
           {detail ? (
-            <Text numberOfLines={1} style={styles.optionDetail}>
+            // What a choice means is read whole where there is room for it.
+            <Text
+              numberOfLines={beside ? undefined : 1}
+              style={styles.optionDetail}
+            >
               {detail}
             </Text>
           ) : null}
@@ -467,14 +477,18 @@ export function PickerList<T extends string>({
     );
   };
   if (beside || (inline && !searches)) {
-    // Eight rows at most, so a plain list: nothing to search. In a bubble
-    // there is nothing to scroll; `inline` is a list inside a body that
+    // Eight rows at most, so a plain list: nothing to search. In a bubble it
+    // scrolls only once large words make it taller than the screen; `inline` is a list inside a body that
     // scrolls already, where a virtualized list of its own is one React
     // Native refuses (#8192).
     const rows = options.map(row);
     return (
-      <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {beside ? rows : <Group>{rows}</Group>}
+      <View
+        style={beside && styles.listBeside}
+        accessibilityRole="radiogroup"
+        accessibilityLabel={label}
+      >
+        {beside ? <Rows>{rows}</Rows> : <Group>{rows}</Group>}
       </View>
     );
   }
@@ -534,6 +548,7 @@ export function PickerList<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  listBeside: { flexShrink: 1 },
   // The quiet button's shape and fill (`./button`), with a chevron. The edge
   // is kept, clear, so an empty, warned or wrong pill draws one without
   // growing.
@@ -583,7 +598,6 @@ const styles = StyleSheet.create({
   // The pill keeps its own width; the view only gives the bubble a place.
   // Never past what holds it: a long value is cut inside the pill.
   anchor: { alignSelf: "flex-start", maxWidth: "100%" },
-  besideList: { minWidth: size.menu },
   option: {
     flexDirection: "row",
     alignItems: "center",

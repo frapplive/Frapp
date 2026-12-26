@@ -26,7 +26,12 @@ export function FileLead({
   doc,
   kind,
 }: {
-  doc: { title: string; content_type?: string | null; storage_path?: string | null; meeting_id?: string | null };
+  doc: {
+    title: string;
+    content_type?: string | null;
+    storage_path?: string | null;
+    meeting_id?: string | null;
+  };
   kind?: FileKind;
 }) {
   return (
@@ -54,9 +59,11 @@ export function FolderLead({ name }: { name: string }) {
  */
 export function AudienceMark({
   open,
+  onPaper = false,
   className,
 }: {
   open: boolean;
+  onPaper?: boolean;
   className?: string;
 }) {
   const Mark = open ? S.everyone : S.lock;
@@ -64,7 +71,11 @@ export function AudienceMark({
     <Mark
       aria-hidden="true"
       data-audience={open ? "open" : "limited"}
-      className={cn("fr:size-icon-small fr:shrink-0 fr:text-text-muted", className)}
+      className={cn(
+        "fr:size-icon-small fr:shrink-0",
+        onPaper ? "fr:text-paper-ink-muted" : "fr:text-text-muted",
+        className,
+      )}
     />
   );
 }
@@ -147,59 +158,59 @@ export function ResourceRow({
   // shows it.
   const [menuOpen, setMenuOpen] = useState(false);
   const row = (
-      <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
-        <Row
-          lead={lead}
-          title={
-            titleMark ? (
-              <>
-                {title}
-                {titleMark}
-              </>
-            ) : (
-              title
-            )
-          }
-          // A folder's row leaves the date out there, as the phone's does.
-          meta={
-            when && !arrow ? (
-              <>
-                <span className="fr:hidden fr:max-rail:inline">
-                  {when}
-                  {meta ? " · " : null}
-                </span>
-                {meta}
-              </>
-            ) : (
-              meta
-            )
-          }
-          detail={detail}
-          onOpen={onOpen}
-          href={href}
-          trailing={
+    <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
+      <Row
+        lead={lead}
+        title={
+          titleMark ? (
             <>
-              {when ? <RowWhen>{when}</RowWhen> : null}
-              {action}
-              <span
-                className={
-                  menuOpen
-                    ? "fr:flex"
-                    : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
-                }
-              >
-                <MoreMenu
-                  size="small"
-                  label={label}
-                  entries={entries}
-                  onOpenChange={setMenuOpen}
-                />
-              </span>
-              {arrow ? <RowArrow /> : null}
+              {title}
+              {titleMark}
             </>
-          }
-        />
-      </div>
+          ) : (
+            title
+          )
+        }
+        // A folder's row leaves the date out there, as the phone's does.
+        meta={
+          when && !arrow ? (
+            <>
+              <span className="fr:hidden fr:max-rail:inline">
+                {when}
+                {meta ? " · " : null}
+              </span>
+              {meta}
+            </>
+          ) : (
+            meta
+          )
+        }
+        detail={detail}
+        onOpen={onOpen}
+        href={href}
+        trailing={
+          <>
+            {when ? <RowWhen>{when}</RowWhen> : null}
+            {action}
+            <span
+              className={
+                menuOpen
+                  ? "fr:flex"
+                  : "fr:hidden fr:group-hover:flex fr:group-focus-visible-within:flex fr:pointer-coarse:flex"
+              }
+            >
+              <MoreMenu
+                size="small"
+                label={label}
+                entries={entries}
+                onOpenChange={setMenuOpen}
+              />
+            </span>
+            {arrow ? <RowArrow /> : null}
+          </>
+        }
+      />
+    </div>
   );
   // A row with nothing to do but open (a burst) has no menu to right click.
   return entries.length > 0 ? (

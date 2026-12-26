@@ -1,5 +1,5 @@
 import { failureLine } from "@repo/hooks/error-copy";
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   WHO_CAN_WORDS,
@@ -13,7 +13,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { ViewOnly } from "../ui/locked";
-import { MenuSheet } from "../ui/menu";
+import { PickerRow } from "../ui/picker-row";
 import { Group, Row, GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
@@ -89,7 +89,6 @@ export function PermissionScreen({
   backTo: string;
 }) {
   const whoCan = useWhoCanHere();
-  const [adding, setAdding] = useState(false);
   const entry = moduleKey
     ? modulePermissions(moduleKey).find(
         (candidate) => candidate.permission === permission,
@@ -167,11 +166,18 @@ export function PermissionScreen({
                 />
               ))}
               {view.canEdit && view.addable.length > 0 ? (
-                <Row
+                <PickerRow
                   size="base"
                   title={WHO_CAN_WORDS.addRole}
-                  trailing={opens}
-                  onOpen={() => setAdding(true)}
+                  value={null}
+                  options={view.addable.map((role) => ({
+                    value: role.id,
+                    label: role.name,
+                  }))}
+                  onChange={(id) => {
+                    const role = view.addable.find((each) => each.id === id);
+                    if (role) view.add(role);
+                  }}
                 />
               ) : null}
             </Group>
@@ -179,18 +185,6 @@ export function PermissionScreen({
           </View>
         ) : null}
       </View>
-      <MenuSheet
-        open={adding}
-        onClose={() => setAdding(false)}
-        title={WHO_CAN_WORDS.addRole}
-        label={WHO_CAN_WORDS.addRole}
-        entries={view.addable.map((role) => ({
-          label: role.name,
-          track: "who-can: role name",
-          icon: "people" as const,
-          onSelect: () => view.add(role),
-        }))}
-      />
     </Screen>
   );
 }

@@ -89,7 +89,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title", "place"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "the one coming up": {
@@ -107,7 +107,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title", "place", "until"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "one they went to": {
@@ -123,7 +123,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "the one coming up, with a long name": {
@@ -156,7 +156,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title", "until"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "one coming up they are excused from": {
@@ -173,7 +173,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title", "until"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "one they were excused from": {
@@ -189,7 +189,7 @@ export const ticketStates: Record<
       ...(["frame", "stub", "hour", "under"] as const),
       ...TEAR,
       ...(["body", "picture", "art", "title"] as const),
-      ...(["label", "labelWord"] as const),
+      "label",
     ],
   },
   "one that is over": {

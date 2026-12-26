@@ -35,8 +35,6 @@ type Entry = {
   node: ReactNode;
   passive: boolean;
   dim?: () => void;
-  /** The dim under it stays sharp (`Layer`'s `sharp`). */
-  sharp: boolean;
   /** Another page covers the one it came up over, so it isn't drawn. */
   away: boolean;
 };
@@ -118,7 +116,6 @@ export function LayerHost({
     if (entry.dim && !entry.away) dimmed = index;
   });
   const dim = dimmed === -1 ? undefined : entries[dimmed]![1].dim;
-  const sharp = plainDim || (dimmed !== -1 && entries[dimmed]![1].sharp);
   return (
     <LayerContext value={api}>
       <View style={styles.fill}>
@@ -163,7 +160,12 @@ export function LayerHost({
           // The dim goes under its layer, and from a screen reader with it.
           return index === dimmed && dim
             ? [
-                <Dim key="dim" onPress={dim} hidden={hidden} sharp={sharp} />,
+                <Dim
+                  key="dim"
+                  onPress={dim}
+                  hidden={hidden}
+                  plain={plainDim}
+                />,
                 layer,
               ]
             : [layer];
@@ -212,20 +214,19 @@ export const isLayerOpen = () => openLayers > 0;
  * since #6446), so what floats over it reads as lifted off it (Paul,
  * 2026-12-18). Android draws blur only into a target it is handed
  * (`ui/glass.tsx`), and the host has none, so its dim stays plain; so does
- * anyone's with Reduce Transparency on, and the dim under a layer that
- * keeps what is above it readable (`sharp`).
+ * anyone's with Reduce Transparency on (`plain`).
  */
 function Dim({
   onPress,
   hidden = false,
-  sharp = false,
+  plain = false,
 }: {
   onPress: () => void;
   /** Under a layer that takes the screen (a menu over a sheet). */
   hidden?: boolean;
-  sharp?: boolean;
+  plain?: boolean;
 }) {
-  const blurs = Platform.OS === "ios" && !sharp;
+  const blurs = Platform.OS === "ios" && !plain;
   return (
     <Animated.View
       style={styles.dim}
@@ -275,9 +276,7 @@ function Dim({
  *
  * `onOutside` asks for the host's dim under the layer (a sheet, a dialog),
  * and is what a tap on it does. The host draws one dim, under the top layer
- * that asks, so a layer never draws its own. `sharp` keeps that dim from
- * blurring, for a layer whose point is what stays readable above it (a
- * message's press-and-hold sheet, which keeps the message in view).
+ * that asks, so a layer never draws its own.
  */
 export function Layer({
   children,
@@ -286,7 +285,6 @@ export function Layer({
   onOutside,
   passive = false,
   stays = false,
-  sharp = false,
 }: {
   children: ReactNode;
   onBack?: () => void;
@@ -294,14 +292,13 @@ export function Layer({
   onOutside?: () => void;
   passive?: boolean;
   stays?: boolean;
-  sharp?: boolean;
 }) {
   const host = useContext(LayerContext);
   const id = useId();
   const { page, away } = useOverPage(passive || stays);
   useEffect(() => {
-    host?.put(id, { node: children, passive, dim: onOutside, sharp, away });
-  }, [host, id, children, passive, onOutside, sharp, away]);
+    host?.put(id, { node: children, passive, dim: onOutside, away });
+  }, [host, id, children, passive, onOutside, away]);
   useEffect(() => () => host?.drop(id), [host, id]);
   const leaves = !away && !passive && !stays;
   useEffect(() => {
@@ -328,7 +325,7 @@ export function Layer({
   // No host (a component drawn outside the provider, as a spec may): in place.
   return host ? null : (
     <>
-      {onOutside ? <Dim onPress={onOutside} sharp={sharp} /> : null}
+      {onOutside ? <Dim onPress={onOutside} /> : null}
       {children}
     </>
   );

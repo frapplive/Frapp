@@ -3,9 +3,10 @@ import { useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { coverShade, space } from "@repo/theme/phone";
 import { PhotoFade } from "./photo-fade";
+import { BACK_LINE } from "./way-back";
 
-/** How dark the poster is under the clock, so the time stays readable. */
-const CLOCK_SHADE = 0.45;
+/** How dark the poster is under the clock and Back, so both stay readable. */
+const TOP_SHADE = 0.45;
 
 /** How tall the poster is against the screen's width. */
 const POSTER_RATIO = 1.1;
@@ -31,16 +32,18 @@ export function Poster({
 }) {
   const { height } = usePosterSize();
   const { top } = useSafeAreaInsets();
-  // A little dark under the status bar so the clock reads on a bright photo,
-  // clear through the middle, then into the ground at the foot.
-  const head = Math.min(0.3, (top + space[14]) / height);
+  // Dark to the end of Back's line, so it and the clock read on a bright
+  // photo, clear through the middle, then into the ground at the foot.
+  const line = (top + BACK_LINE) / height;
+  const clear = Math.min(0.38, line + space[14] / height);
   return (
     <View style={{ height }}>
       {children}
       <PhotoFade
         stops={[
-          { at: 0, dark: CLOCK_SHADE },
-          { at: head, dark: 0 },
+          { at: 0, dark: TOP_SHADE },
+          { at: line, dark: TOP_SHADE },
+          { at: clear, dark: 0 },
           ...coverShade.poster,
         ]}
       />

@@ -48,7 +48,7 @@ import type { RowKit } from "./row-kit";
  * option is a radio or a checkbox to a screen reader, its hint the poll's
  * question so it hears which poll it is in; the reason is the line read
  * after the options. Closing one early comes with the message's
- * press-and-hold sheet (step 4b; web's menu row is #6804).
+ * press-and-hold menu (step 4b; web's menu row is #6804).
  */
 export function PollCard({
   message,
