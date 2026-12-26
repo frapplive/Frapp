@@ -98,7 +98,7 @@ So the phone has two heights, controls side by side share one, and every control
 
 Every control takes one of three looks, on both apps (Paul, 2026-12-19, [#8315](https://github.com/frapplive/Frapp/issues/8315), with [§ Edges and heights](#edges-and-heights); Revolut Business's Team screen, which draws every control as one grey pill, was the comparable).
 
-- **The white fill** is the screen's one main action (`main-button`, § Button). In the phone's bar that button is filled with the chapter's colour instead (§ Bar).
+- **The white fill** is the screen's one main action (`main-button`, § Button). In the phone's bar that button is filled with the chapter's colour instead (§ Bar), and so is the one that makes what Frapp Intelligence offers ([§ Frapp Intelligence](#frapp-intelligence)).
 - **The grey fill** is every other control: a quiet button, a picker's pill, the search box, a text field and a number field, a segmented control's track, a chip that toggles and a picked chip. It is `fillControl` (white at 9%), `fillControlPressed` while pressed or open and, on web, `fillControlHover` under the pointer. It has no outline at rest: a focus or an error draws the edge, which is always there and `clear`, so drawing one moves nothing. A field doesn't change under the pointer, because an empty one's faint words clear 4.5:1 only on the resting fill. A quiet button held back (greyed or pending) keeps the fill with faint words.
 - **Glass** is chrome (§ Glass). Among controls it is only the phone's bar (§ Bar); what grows out of the bar is solid (§ Sheet), and nothing at the top of a phone screen is on glass (§ Header), except on the sign-in and founding scenes, whose Back and "..." stand over a drawn sky.
 
@@ -175,6 +175,7 @@ A section that folds shows a chevron after its name.
 
 - **Main** is the white button, and a surface has one. It names the thing: "Create event", never "Create".
 - **Quiet** is every other action, on the grey fill with no outline ([§ Three looks](#three-looks)).
+- **Accent** is the main button in the chapter's colour, for making what Frapp Intelligence offers and nothing else.
 - **Plain** is muted words with no fill, for the quiet way on under a stack of buttons; it replaces any screen's own transparent override of a quiet button.
 - **Danger** is only the confirming press inside a dialog. A destructive entry anywhere else is a menu row.
 - A button is sized to its words, never stretched across a page.
@@ -348,6 +349,7 @@ An event as paper: `Ticket` in [`packages/ui/src/ticket`](../../../packages/ui/s
 - One that is over is dark all through, its picture faded.
 - What a row said with a symbol is a small label on it: Required, or how a required event went (Attended, Missed, Excused). A label's color is never the only thing that says it.
 - The picture is picked from the words in the event's name, then from its type's name (`eventPicture`; a memorial or a vigil gets the plain star), and is decoration: a screen reader hears one line, the name, whether it is on now, the hours, the place, the points and the label (`eventTicketLabel`).
+- An event posted in a conversation, and one Frapp Intelligence offers to make, is the same ticket on its own (`eventOwnTicket` in `@repo/hooks`): with its day, whoever it is for, and an officer's count of who has checked in. All of a posted one opens the event. One the reader can't open says so on it, with nothing to press, and never that it was deleted.
 - `small` is one in web's sidebar and over Messages on the phone, with no picture: what is on or next. A council's says whose it is by the letters on its mark ("IFC").
 - The ticket holds no press. Each screen puts its link, menu and focus ring around it, and the open event keeps a ring on web.
 
@@ -416,14 +418,27 @@ Under the card: on your Profile, `Figures` ([`packages/ui/src/figures`](../../..
 
 ### MessageCard
 
-A card posted in a conversation (an event, a poll, a task, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read, and a task is its own [`TaskCard`](#taskcard)), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
+A card posted in a conversation (a poll, posted minutes, and since #7590 a sign-up, Find a time, a form, points, hours, a role picker, a rush candidate and an announcement, and since #5985 the day's sign-ups; a posted Ask answer is drawn without the frame, as text to read, an event is its own [`Ticket`](#ticket) and a task its own [`TaskCard`](#taskcard)), drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
 `ChatCard` (`packages/ui/src/chat-card/`) is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
 `flush` takes its padding away for a card that is a list (the day's sign-ups): the rows are `Row`s running edge to edge, under a title that keeps the card's own inset.
-Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open on minutes).
+Inside it, in order: `CardType` (the type line, "Poll · Pick any"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 A poll's options each lead with a `ChoiceMark` (#8070): round on a poll that takes one pick, square on one that takes any (`choice_mode: "multi"`), empty as a ring and ticked as the main button's white with a dark tick once the viewer picked it, as a `Checkbox`'s box is drawn; a closed, sending or Polls-off card keeps the marks, dimmed. The card's words, the type line's "Poll · Pick any" among them, are in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md). To a screen reader the options are a radio group or a group of checkboxes named by the question, each its own Tab stop with no arrow keys between them, because a press is a vote.
 A Find a time's times (#9181) each have three `AnswerMark`s ([`packages/ui/src/answer-mark`](../../../packages/ui/src/answer-mark)), Yes, If needed and No, under one set of headings: a small round button that fills in its answer's colour when it holds the viewer's. Its touch target is 44 though it is drawn at 32. The time beside them opens who gave which answer, so names never crowd the card.
 Web and the phone draw the same frame from one look, and the same lines and words inside it (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
+
+### Frapp Intelligence
+
+A conversation with Frapp Intelligence, drawn from the same looks in web's panel, on the phone's page and in a channel ([#9151](https://github.com/frapplive/Frapp/issues/9151); Paul, 2026-12-26: "It should feel like an AI agent, Claude or Google or anything else"). It is dark all through, with no white card on it.
+
+- **Its light is gold.** It rises from the foot of the page, under the field it is asked in (`askLight`): brightest before the first question, a little less while it thinks, and low after that. The field has the same light round it (`askGlow`).
+- **`Crest`** ([`packages/ui/src/crest`](../../../packages/ui/src/crest)) is Frapp's mark on Frapp's own words: large over the greeting, small beside what it is doing, and before the line that says it can be wrong. Its light breathes while Frapp thinks, and holds still under reduced motion. Nothing else on the page moves by itself.
+- **The parts of a turn** are in [`packages/ui/src/turn`](../../../packages/ui/src/turn). `Question` is the member's words in a grey bubble, folded at six lines with Show more. The answer has no frame. `ReadStep` is one thing it read, `Source` one place an answer came from, `Offer` the gold edge round what it would make, and `Done` the line once that is made.
+- While it thinks it says what it is reading, in gold ("Reading your tasks"); then how long it thought, which opens to what it read, a line for each kind of thing.
+- A sentence's source is a small gold number after it. The sources themselves fold into a count at the end of the row under the answer, and open in place.
+- **What it offers to make is the thing itself:** a task's [`TaskCard`](#taskcard) or an event's [`Ticket`](#ticket), in `Offer`, over Create in the chapter's colour, Edit, and a "..." with Dismiss and Report this. What it still needs is asked in words over the card with the answers to press (`AnswerPills` at `reply`), and Create is greyed until then. Edit is New event's or New task's own form: in the card's place on web, over the conversation on the phone. Once it is made the gold goes and the card stays, with who was told under it. A change to an event strikes what was and shows what would be in green.
+- Send is Stop while a question is being answered.
+- In a channel the turn is on a dark card with the gold edge and light, saying only you can see it, and an X takes it out of the channel.
 
 ## Choosing
 
@@ -460,7 +475,7 @@ It never changes a page's view, or what a list shows.
 
 ### AnswerPills
 
-A question's answers as separate pills, the one picked in white: Yes, No and Abstain on a bid vote (#7674). Another press changes the answer.
+A question's answers as separate pills, the one picked in white: Yes, No and Abstain on a bid vote (#7674), or the answers to something Frapp Intelligence asks. Another press changes the answer.
 Every pill records its press under one name, never its answer, so nothing that leaves the page tells a secret vote's answers apart. Each is its own Tab stop, so no key answers by moving. A choice that isn't secret is a `Choice`.
 
 ### RadioGroup

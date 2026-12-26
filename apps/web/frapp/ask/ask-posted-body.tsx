@@ -49,14 +49,12 @@ export function AskPostedBody({
   );
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
-      <div className="fr:text-body fr:break-words fr:text-text">
-        <AskMarkdown
-          text={text}
-          citations={citations}
-          entities={NO_ENTITIES}
-          marker={marker}
-        />
-      </div>
+      <AskMarkdown
+        text={text}
+        citations={citations}
+        entities={NO_ENTITIES}
+        marker={marker}
+      />
       {notes.length > 0 ? (
         <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0 fr:text-meta fr:text-text-muted">
           {notes.map((note) => (

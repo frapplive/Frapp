@@ -5,6 +5,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import {
+  askLight,
   fontFaceLine,
   lift,
   liftShine,
@@ -36,9 +37,12 @@ import { SHAPE_IN_FORCE } from "./density";
  */
 export {
   accent,
+  askLight,
+  type AskLight,
   color,
   composerAnatomy,
   coverShade,
+  crestBreath,
   curve,
   emoji,
   emptyPiece,
@@ -195,6 +199,26 @@ export function useEntryPad(role: TypeRoleName, pad = 0) {
 export function useOneEntryLine(role: TypeRoleName, pad = 0) {
   return typeRoles[role].lineHeight * useWindowDimensions().fontScale + 2 * pad;
 }
+
+const percent = (share: number) => `${share * 100}%` as const;
+/** Where a light starts and how long it is: its reach to each side of `middle`. */
+const reachAbout = (reach: number, middle = 0.5) => ({
+  start: percent(middle - reach),
+  length: percent(reach * 2),
+});
+const askLightAcross = reachAbout(askLight.across);
+const askLightDown = reachAbout(askLight.up, askLight.middle);
+
+/**
+ * Where Frapp's light stands on its page: as wide and as tall as twice its
+ * reach, about its middle.
+ */
+export const askLightPlace = {
+  left: askLightAcross.start,
+  width: askLightAcross.length,
+  top: askLightDown.start,
+  height: askLightDown.length,
+} as const;
 
 /** A layer's shadow as a style. Panes cast none; only a floating layer does. */
 export function elevation(name: ShadowToken): { boxShadow: string } {

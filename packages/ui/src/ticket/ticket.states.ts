@@ -76,6 +76,21 @@ export const ticketStates: Record<
       ...(["body", "title", "place"] as const),
     ],
   },
+  "one in a conversation, still being offered": {
+    props: {
+      time: "7:00 PM",
+      title: "Formal planning",
+      day: "Monday, December 28",
+      place: "Until 8:00 PM · Library",
+      color: "plain",
+      details: [{ icon: "o", words: "Everyone is invited" }],
+    },
+    draws: [
+      ...(["frame", "stub", "hour", "under"] as const),
+      ...TEAR,
+      ...(["body", "title", "place", "place"] as const),
+    ],
+  },
   "one that is required": {
     props: {
       time: "7:00 PM",

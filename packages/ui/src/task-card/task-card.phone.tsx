@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { TickBox } from "../box/box.phone";
+import { Details } from "../detail/detail.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { taskCardLook } from "./task-card.look";
@@ -20,7 +21,7 @@ const LINES = 3;
 
 /** What waits on somebody, as a card. What a press does is the caller's. */
 export function TaskCard(props: TaskCardProps) {
-  const { box, lead, title, line, take, end } = props;
+  const { box, lead, title, line, details, take, end } = props;
   const picks = taskCardPicks(props);
   const { size, state, corner, button } = picks;
   return (
@@ -41,6 +42,7 @@ export function TaskCard(props: TaskCardProps) {
               {line}
             </Text>
           ) : null}
+          {details?.length ? <Details details={details} /> : null}
         </View>
         {end ? <View {...ui("end")}>{end}</View> : null}
         {take ? (

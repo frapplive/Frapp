@@ -93,7 +93,13 @@ afterEach(() => {
   tree = undefined;
 });
 
-function Field({ start = "" }: { start?: string }) {
+function Field({
+  start = "",
+  onStop = null,
+}: {
+  start?: string;
+  onStop?: (() => void) | null;
+}) {
   const [value, setValue] = useState(start);
   useEffect(() => {
     state.empty = () => setValue("");
@@ -105,6 +111,7 @@ function Field({ start = "" }: { start?: string }) {
         value={value}
         onChange={setValue}
         onSend={onSend}
+        onStop={onStop}
         unmet={null}
         attach={NO_ATTACHMENTS}
         attachKinds={[]}
@@ -186,6 +193,26 @@ describe("dictation in Ask's field on the phone", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("is there while a question is answered, and its own Stop comes first", async () => {
+    const onStop = vi.fn();
+    const draw = async () => {
+      await act(async () => {
+        const field = <Field onStop={onStop} />;
+        if (tree) tree.update(field);
+        else tree = create(field);
+      });
+    };
+    await draw();
+    expect(byLabel(DICTATION_COPY.dictate)).toHaveLength(1);
+    expect(byLabel(ASK_COPY.stop)).toHaveLength(1);
+    state.phase = "listening";
+    await draw();
+    expect(byLabel(ASK_COPY.send)).toHaveLength(0);
+    await press(DICTATION_COPY.stop);
+    expect(state.finish).toHaveBeenCalledOnce();
+    expect(onStop).not.toHaveBeenCalled();
   });
 
   it("sends what was heard once Send stops it", async () => {

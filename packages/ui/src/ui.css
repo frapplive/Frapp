@@ -2,6 +2,8 @@
 @import "./answer-mark/answer-mark.css";
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
+@import "./crest/crest.css";
+@import "./detail/detail.css";
 @import "./event-ticket/event-ticket.css";
 @import "./fact/fact.css";
 @import "./figures/figures.css";
@@ -11,4 +13,5 @@
 @import "./person/person.css";
 @import "./task-card/task-card.css";
 @import "./ticket/ticket.css";
+@import "./turn/turn.css";
 @import "./wall/wall.css";

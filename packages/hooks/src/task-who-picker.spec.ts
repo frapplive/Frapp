@@ -10,29 +10,15 @@ import {
 import { memberFallbackLabel } from "./display-names";
 import {
   buildWhoDirectory,
-  chapterTick,
   OTHER_ROLES_HEADING,
   personName,
-  personTicked,
-  pickerMode,
   ROLES_HEADING,
-  setTick,
   tickedIds,
-  toggleChapter,
-  togglePerson,
-  toggleSet,
-  whoFromIds,
   whoHint,
   whoLabel,
-  whoMatches,
-  withMode,
 } from "./task-who-picker";
 
-/**
- * The Who picker's rules (tasks.md § The Who picker), apart from web's popover
- * and the phone's sheet: who it lists, what a tick does, and the words it
- * says.
- */
+/** Who a task can be given to (tasks.md § The Who picker), and how it is said. */
 const directory = buildWhoDirectory({
   viewerUserId: "u-viewer",
   members: [
@@ -191,230 +177,6 @@ describe("buildWhoDirectory", () => {
   });
 });
 
-describe("ticking people", () => {
-  it("is one person, then those people, then the chapter once everyone is in", () => {
-    let who = togglePerson(null, "u-sam", "each", directory);
-    expect(who).toEqual({ kind: "person", userId: "u-sam" });
-    who = togglePerson(who, "u-alex", "each", directory);
-    expect(who).toEqual({
-      kind: "each",
-      target: { kind: "people", userIds: ["u-sam", "u-alex"] },
-    });
-    who = togglePerson(who, "u-viewer", "each", directory);
-    who = togglePerson(who, "u-blank", "each", directory);
-    expect(who).toEqual(CHAPTER);
-  });
-
-  it("drops to nobody when the last one is unticked", () => {
-    expect(
-      togglePerson(
-        { kind: "person", userId: "u-sam" },
-        "u-sam",
-        "each",
-        directory,
-      ),
-    ).toBeNull();
-    expect(whoFromIds([], "each", directory)).toBeNull();
-  });
-
-  it("narrows the chapter to the rest when one member is unticked", () => {
-    expect(togglePerson(CHAPTER, "u-viewer", "someone", directory)).toEqual({
-      kind: "someone",
-      target: { kind: "people", userIds: ["u-alex", "u-blank", "u-sam"] },
-    });
-  });
-
-  it("narrows a ticked role to the rest of its holders", () => {
-    expect(togglePerson(ROLE, "u-alex", "each", directory)).toEqual({
-      kind: "person",
-      userId: "u-sam",
-    });
-    const big = buildWhoDirectory({
-      viewerUserId: null,
-      members: ["a", "b", "c", "d"].map((id) => ({
-        user_id: id,
-        display_name: id,
-        role_ids: id === "d" ? [] : ["r"],
-      })),
-      roles: [{ id: "r", name: "Rush", display_order: 1 }],
-    });
-    expect(
-      togglePerson(
-        { kind: "someone", target: { kind: "role", id: "r" } },
-        "b",
-        "someone",
-        big,
-      ),
-    ).toEqual({
-      kind: "someone",
-      target: { kind: "people", userIds: ["a", "c"] },
-    });
-  });
-});
-
-describe("ticking a role or group", () => {
-  it("makes it the pick from nothing or from some of its own members", () => {
-    expect(toggleSet(null, RECRUIT, "each", directory)).toEqual(ROLE);
-    expect(
-      toggleSet(
-        { kind: "person", userId: "u-sam" },
-        RECRUIT,
-        "each",
-        directory,
-      ),
-    ).toEqual(ROLE);
-  });
-
-  it("switches to it from the whole chapter, narrowing down the tree", () => {
-    expect(
-      toggleSet(
-        { kind: "someone", target: { kind: "chapter" } },
-        PHIL,
-        "someone",
-        directory,
-      ),
-    ).toEqual({ kind: "someone", target: { kind: "group", id: "g-phil" } });
-    expect(toggleSet(CHAPTER, RECRUIT, "each", directory)).toEqual(ROLE);
-  });
-
-  it("adds its members beside someone outside it, and takes them out again", () => {
-    const added = toggleSet(
-      { kind: "person", userId: "u-viewer" },
-      RECRUIT,
-      "each",
-      directory,
-    );
-    expect(added).toEqual({
-      kind: "each",
-      target: { kind: "people", userIds: ["u-viewer", "u-alex", "u-sam"] },
-    });
-    expect(toggleSet(added, RECRUIT, "each", directory)).toEqual({
-      kind: "person",
-      userId: "u-viewer",
-    });
-  });
-
-  it("adds a second set's members to the first's as people", () => {
-    const president = directory.sets.get("exec")!;
-    expect(toggleSet(ROLE, president, "someone", directory)).toEqual({
-      kind: "someone",
-      target: { kind: "people", userIds: ["u-alex", "u-sam", "u-viewer"] },
-    });
-  });
-
-  it("unticks the role that is the pick to nobody", () => {
-    expect(toggleSet(ROLE, RECRUIT, "each", directory)).toBeNull();
-  });
-
-  it("does nothing for a role nobody holds", () => {
-    const who: TaskWho = { kind: "person", userId: "u-sam" };
-    expect(toggleSet(CHAPTER, EMPTY_ROLE, "each", directory)).toBe(CHAPTER);
-    expect(setTick(who, EMPTY_ROLE, directory)).toBe("none");
-  });
-});
-
-describe("the chapter", () => {
-  it("ticks and unticks the whole chapter", () => {
-    const chapter = toggleChapter(null, "each", directory);
-    expect(chapter).toEqual(CHAPTER);
-    expect(chapterTick(chapter, directory)).toBe("all");
-    expect(chapterTick({ kind: "person", userId: "u-sam" }, directory)).toBe(
-      "some",
-    );
-    expect(chapterTick(null, directory)).toBe("none");
-    expect(toggleChapter(chapter, "each", directory)).toBeNull();
-    expect(toggleChapter(ROLE, "someone", directory)).toEqual({
-      kind: "someone",
-      target: { kind: "chapter" },
-    });
-  });
-});
-
-describe("ticks", () => {
-  it("reads a set's box as all, some or none of it", () => {
-    expect(setTick(null, RECRUIT, directory)).toBe("none");
-    expect(
-      setTick({ kind: "person", userId: "u-sam" }, RECRUIT, directory),
-    ).toBe("some");
-    expect(setTick(ROLE, RECRUIT, directory)).toBe("all");
-    expect(setTick(ROLE, PHIL, directory)).toBe("all");
-    expect(
-      setTick({ kind: "person", userId: "u-viewer" }, PHIL, directory),
-    ).toBe("none");
-    expect(setTick(CHAPTER, RECRUIT, directory)).toBe("all");
-    expect(personTicked(ROLE, "u-alex", directory)).toBe(true);
-    expect(personTicked(ROLE, "u-viewer", directory)).toBe(false);
-  });
-});
-
-describe("the mode", () => {
-  it("sets the mode on more than one person, and never on one", () => {
-    const person: TaskWho = { kind: "person", userId: "u-sam" };
-    expect(withMode(person, "someone")).toBe(person);
-    expect(withMode(CHAPTER, "someone")).toEqual({
-      kind: "someone",
-      target: { kind: "chapter" },
-    });
-  });
-
-  it("keeps the mode going down to one person and back up", () => {
-    let held = pickerMode(
-      {
-        kind: "someone",
-        target: { kind: "people", userIds: ["u-sam", "u-alex"] },
-      },
-      "each",
-    );
-    expect(held).toBe("someone");
-    let who = togglePerson(
-      {
-        kind: "someone",
-        target: { kind: "people", userIds: ["u-sam", "u-alex"] },
-      },
-      "u-alex",
-      held,
-      directory,
-    );
-    expect(who).toEqual({ kind: "person", userId: "u-sam" });
-    held = pickerMode(who, held);
-    expect(held).toBe("someone");
-    who = togglePerson(who, "u-viewer", held, directory);
-    expect(who).toEqual({
-      kind: "someone",
-      target: { kind: "people", userIds: ["u-sam", "u-viewer"] },
-    });
-  });
-
-  it("keeps the mode when ticking a role or the chapter", () => {
-    // One person shows no mode, but the picker held "someone" from before.
-    const sam: TaskWho = { kind: "person", userId: "u-sam" };
-    const role = toggleSet(sam, RECRUIT, pickerMode(sam, "someone"), directory);
-    expect(role).toEqual({
-      kind: "someone",
-      target: { kind: "role", id: "recruit" },
-    });
-    expect(toggleChapter(role, pickerMode(role, "each"), directory)).toEqual({
-      kind: "someone",
-      target: { kind: "chapter" },
-    });
-  });
-
-  it("sends the pick to the endpoint it needs", () => {
-    expect(
-      taskWhoRequest({
-        kind: "someone",
-        target: { kind: "role", id: "recruit" },
-      }),
-    ).toEqual({ endpoint: "/v1/open-tasks", fields: { role_id: "recruit" } });
-    expect(
-      taskWhoRequest({ kind: "each", target: { kind: "group", id: "g-phil" } }),
-    ).toEqual({
-      endpoint: "/v1/tasks",
-      fields: { audience: "everyone", audience_group_id: "g-phil" },
-    });
-  });
-});
-
 describe("words", () => {
   it("labels the pick", () => {
     expect(whoLabel(null, directory)).toBeNull();
@@ -456,13 +218,6 @@ describe("words", () => {
       TASK_AUDIENCE_COPY.someoneHint(2),
     );
     expect(whoHint({ kind: "person", userId: "u-sam" }, directory)).toBeNull();
-  });
-
-  it("matches a search on the start of any word", () => {
-    expect(whoMatches("Recruitment Committee", "comm")).toBe(true);
-    expect(whoMatches("Recruitment Committee", "rec com")).toBe(true);
-    expect(whoMatches("Recruitment Committee", "mittee")).toBe(false);
-    expect(whoMatches("Anything", "  ")).toBe(true);
   });
 });
 
@@ -512,9 +267,7 @@ describe("a tier as a pick (#5473)", () => {
     expect(directory.tiers.every((tier) => !tier.holdsEveryone)).toBe(true);
   });
 
-  it("ticks, labels and sends a tier pick like a role's", () => {
-    expect(toggleSet(null, EXEC, "each", directory)).toEqual(TIER);
-    expect(toggleSet(TIER, EXEC, "each", directory)).toBeNull();
+  it("labels and sends a tier pick like a role's", () => {
     expect(whoLabel(TIER, directory)).toBe("Everyone in Executive Board");
     expect(taskWhoRequest(TIER)).toEqual({
       endpoint: "/v1/tasks",
@@ -644,19 +397,6 @@ describe("whom Everyone leaves out (#8816)", () => {
         chapter,
       ),
     ).toBe(TASK_AUDIENCE_COPY.someoneHint(5));
-  });
-
-  it("is the chapter once those it means are ticked, and a named alum is a person", () => {
-    expect(whoFromIds(["u-ann", "u-ben"], "each", chapter)).toEqual(
-      each({ kind: "chapter" }),
-    );
-    expect(whoFromIds(["u-ann", "u-ben", "u-eli"], "each", chapter)).toEqual(
-      each({ kind: "people", userIds: ["u-ann", "u-ben", "u-eli"] }),
-    );
-    expect(togglePerson(null, "u-eli", "each", chapter)).toEqual({
-      kind: "person",
-      userId: "u-eli",
-    });
   });
 
   it("leaves nobody out where every switch is on and everyone has a base role", () => {

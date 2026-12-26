@@ -34,6 +34,7 @@ const DECLARE: {
   flexWrap: (value) => `flex-wrap: ${value}`,
   flex: () => "flex: 1 1 0%",
   flexGrow: () => "flex-grow: 1",
+  flexShrink: () => "flex-shrink: 1",
   alignItems: (value) => `align-items: ${value}`,
   alignSelf: (value) => `align-self: ${value}`,
   justifyContent: (value) => `justify-content: ${value}`,

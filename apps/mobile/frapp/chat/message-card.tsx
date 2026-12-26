@@ -54,7 +54,7 @@ export function MessageCard({
   const confirmed = message._status === "confirmed";
   switch (card.kind) {
     case "event":
-      return <EventCard payload={card.payload} kit={kit} />;
+      return <EventCard payload={card.payload} onHold={onHold} />;
     case "poll":
       return <PollCard message={message} payload={card.payload} kit={kit} />;
     case "task":
@@ -107,6 +107,6 @@ export function MessageCard({
     case "document":
       return <DocumentCard payload={card.payload} />;
     case "shared_event":
-      return <SharedEventCard payload={card.payload} kit={kit} />;
+      return <SharedEventCard payload={card.payload} onHold={onHold} />;
   }
 }

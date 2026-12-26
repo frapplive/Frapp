@@ -61,7 +61,9 @@ export type Style = {
   /** Takes what room is left. */
   flex?: 1;
   flexGrow?: 1;
-  alignItems?: "center" | "flex-start";
+  /** Gives way, so words in a row wrap rather than run past it. */
+  flexShrink?: 1;
+  alignItems?: "center" | "flex-start" | "flex-end";
   alignSelf?: "flex-start" | "center";
   justifyContent?: "center" | "flex-start" | "flex-end";
   gap?: Space;

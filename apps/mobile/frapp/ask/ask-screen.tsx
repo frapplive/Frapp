@@ -39,13 +39,16 @@ import {
 } from "@repo/hooks";
 import {
   ASK_COPY,
+  askStillThinking,
   ASK_THREADS_COPY,
   SIDE_PANE_WORDS,
   can,
   askSourceOpenTarget,
+  OFFLINE_WORD,
   type AskSource,
   type AskSuggestion,
 } from "@repo/validation";
+import { useConnection } from "@/lib/connection/use-connection";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
@@ -64,6 +67,7 @@ import {
 } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "@repo/theme/phone";
+import { Crest } from "@repo/ui/phone/crest";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { TopName } from "../ui/top-name";
 import { useMayAsk } from "./ask-access";
@@ -73,8 +77,9 @@ import {
   type AskOpeners,
   sayCantOpenSource,
 } from "./ask-sources";
-import { AskCardFormsProvider } from "./ask-card";
+import { AskCardForms } from "./ask-card-forms";
 import { AskField } from "./ask-field";
+import { AskLight } from "./ask-light";
 import { AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
 import { askSourcePath } from "./source-path";
@@ -120,6 +125,7 @@ export function AskScreen({ threadKey }: { threadKey: string | null }) {
   if (access !== "yes" || !threadKey) {
     return (
       <ConversationFrame
+        behind={<AskLight strength="start" />}
         header={
           <TopName
             name={ASK_COPY.name}
@@ -162,13 +168,6 @@ function AskThread({ threadKey }: { threadKey: string }) {
   const acts = useActStatus({ enabled: mayAct }).data ?? null;
   const canAct = acts !== null && acts.length > 0;
   const { suggestions } = useAskSuggestions({ enabled: true });
-  // A card's Edit opens New event or New task over the conversation, which
-  // stays mounted under it so the card keeps what was typed.
-  const [form, setForm] = useState<ReactNode>(null);
-  const forms = useMemo(
-    () => ({ open: setForm, close: () => setForm(null) }),
-    [],
-  );
   const displayName = useViewerDisplayName();
   const opening = useAskStarter({
     userId: useViewerUserId(),
@@ -245,17 +244,20 @@ function AskThread({ threadKey }: { threadKey: string }) {
     save: true,
   });
 
-  // Only a thread that is all here, and isn't answering, takes a question.
+  // Only a thread that is all here takes a question; one that is answering
+  // offers Stop in Send's place.
   // An allowance used is the server's to say each time, so Send never waits
   // on a stale one after it is back (R15Ask greys it; see web's page).
-  const unmet = working
-    ? ASK_COPY.still_answering_word
-    : reading === "loading"
+  const { isOffline } = useConnection();
+  const unmet =
+    reading === "loading"
       ? SIDE_PANE_WORDS.threadLoading
-      : null;
+      : isOffline
+        ? OFFLINE_WORD
+        : null;
 
   function send() {
-    if (!draft.trim() || unmet || attach.photos.unmet) return;
+    if (!draft.trim() || working || unmet || attach.photos.unmet) return;
     const words = draft;
     const sending = options();
     setDraft("");
@@ -266,7 +268,8 @@ function AskThread({ threadKey }: { threadKey: string }) {
 
   function pick(suggestion: AskSuggestion) {
     // A photo still going up would be dropped by the send.
-    if (unmet || attach.photos.unmet) return;
+    // Offline it is still asked, and says it failed.
+    if (working || reading === "loading" || attach.photos.unmet) return;
     // A question can name a record someone else wrote, so it is sent as a
     // suggestion; the one request holds none and goes like typed words.
     const sending = { ...options(), suggested: !suggestion.request };
@@ -294,6 +297,7 @@ function AskThread({ threadKey }: { threadKey: string }) {
         setDraft(next);
       }}
       onSend={send}
+      onStop={working ? thread.stop : null}
       unmet={unmet}
       attach={attach}
       attachKinds={attachKinds}
@@ -302,99 +306,103 @@ function AskThread({ threadKey }: { threadKey: string }) {
 
   return (
     <AskOpenersProvider value={openers}>
-      <AskCardFormsProvider value={forms}>
-        {form ? <View style={styles.screen}>{form}</View> : null}
-        <View style={[styles.screen, form ? styles.hidden : null]}>
-          <ConversationFrame
-            header={
-              <TopName
-                name={ASK_COPY.name}
-                mark={<FrappIntelligenceMark size="body" />}
-                line={title === null ? null : { words: title }}
-                entries={[
-                  // A blank thread is already a new one.
-                  ...(blank
-                    ? []
-                    : [
-                        {
-                          label: ASK_COPY.new_thread,
-                          track: "New thread",
-                          icon: "compose" as const,
-                          onSelect: newThread,
-                        },
-                      ]),
-                  {
-                    label: ASK_THREADS_COPY.title,
-                    track: "All threads",
-                    icon: "history",
-                    onSelect: () => router.push(askThreadsPath(threadKey)),
-                  },
-                ]}
-              />
-            }
-          >
-            <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-              {reading === "gone" || reading === "failed" ? (
-                // Nothing can be asked in it, so there is no field.
-                <InRoom style={styles.waiting}>
-                  {reading === "gone" ? (
-                    <EmptyLine line={ASK_THREADS_COPY.gone} />
-                  ) : (
-                    <ErrorCard
-                      title={ASK_THREADS_COPY.openFailed}
-                      retryLabel={ASK_THREADS_COPY.tryAgain}
-                      onRetry={thread.readAgain}
-                    />
-                  )}
-                </InRoom>
-              ) : (
-                <ConversationStage foot={foot}>
-                  {reading === "loading" ? (
-                    <ThreadLoading />
-                  ) : (
-                    <ThreadScroll thread={thread}>
-                      {exchanges.length === 0 ? (
-                        <AskStart
-                          displayName={displayName}
-                          mode={opening.mode}
-                          onStarterShown={opening.starterShown}
-                          canAct={canAct}
-                          suggestions={suggestions}
-                          onPick={pick}
+      <AskCardForms>
+        <ConversationFrame
+          behind={
+            <AskLight
+              strength={
+                working ? "thinking" : exchanges.length > 0 ? "rest" : "start"
+              }
+            />
+          }
+          header={
+            <TopName
+              name={ASK_COPY.name}
+              mark={<FrappIntelligenceMark size="body" />}
+              line={title === null ? null : { words: title }}
+              entries={[
+                // A blank thread is already a new one.
+                ...(blank
+                  ? []
+                  : [
+                      {
+                        label: ASK_COPY.new_thread,
+                        track: "New thread",
+                        icon: "compose" as const,
+                        onSelect: newThread,
+                      },
+                    ]),
+                {
+                  label: ASK_THREADS_COPY.title,
+                  track: "All threads",
+                  icon: "history",
+                  onSelect: () => router.push(askThreadsPath(threadKey)),
+                },
+              ]}
+            />
+          }
+        >
+          <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+            {reading === "gone" || reading === "failed" ? (
+              // Nothing can be asked in it, so there is no field.
+              <InRoom style={styles.waiting}>
+                {reading === "gone" ? (
+                  <EmptyLine line={ASK_THREADS_COPY.gone} />
+                ) : (
+                  <ErrorCard
+                    title={ASK_THREADS_COPY.openFailed}
+                    retryLabel={ASK_THREADS_COPY.tryAgain}
+                    onRetry={thread.readAgain}
+                  />
+                )}
+              </InRoom>
+            ) : (
+              <ConversationStage foot={foot}>
+                {reading === "loading" ? (
+                  <ThreadLoading />
+                ) : (
+                  <ThreadScroll thread={thread}>
+                    {exchanges.length === 0 ? (
+                      <AskStart
+                        displayName={displayName}
+                        mode={opening.mode}
+                        onStarterShown={opening.starterShown}
+                        canAct={canAct}
+                        suggestions={suggestions}
+                        onPick={pick}
+                      />
+                    ) : (
+                      exchanges.map((exchange) => (
+                        <AskTurn
+                          key={exchange.id}
+                          exchange={exchange}
+                          cards={{
+                            setProposal,
+                            resolveProposal,
+                            resolveCard,
+                          }}
+                          busy={working && exchange.phase !== "working"}
+                          onRetry={() => void retry(exchange.id, options())}
+                          onThinkHarder={() =>
+                            void retry(exchange.id, {
+                              ...options(),
+                              effort: "more",
+                            })
+                          }
+                          onAnswerConsent={() =>
+                            void retry(exchange.id, options())
+                          }
                         />
-                      ) : (
-                        exchanges.map((exchange) => (
-                          <AskTurn
-                            key={exchange.id}
-                            exchange={exchange}
-                            cards={{
-                              setProposal,
-                              resolveProposal,
-                              resolveCard,
-                            }}
-                            busy={working && exchange.phase !== "working"}
-                            onRetry={() => void retry(exchange.id, options())}
-                            onThinkHarder={() =>
-                              void retry(exchange.id, {
-                                ...options(),
-                                effort: "more",
-                              })
-                            }
-                            onAnswerConsent={() =>
-                              void retry(exchange.id, options())
-                            }
-                          />
-                        ))
-                      )}
-                    </ThreadScroll>
-                  )}
-                </ConversationStage>
-              )}
-            </KeyboardAvoidingArea>
-          </ConversationFrame>
-          {consentSheet}
-        </View>
-      </AskCardFormsProvider>
+                      ))
+                    )}
+                  </ThreadScroll>
+                )}
+              </ConversationStage>
+            )}
+          </KeyboardAvoidingArea>
+        </ConversationFrame>
+        {consentSheet}
+      </AskCardForms>
     </AskOpenersProvider>
   );
 }
@@ -436,6 +444,7 @@ function ThreadScroll({
     scrolled,
   } = useFollowNewest(thread, room);
   const turns = Children.toArray(children);
+  const blank = thread.exchanges.length === 0;
   return (
     <ScrollView
       ref={view}
@@ -454,10 +463,14 @@ function ThreadScroll({
       onScrollBeginDrag={letGo}
       scrollEventThrottle={16}
     >
-      <View style={styles.turns} onLayout={threadLaidOut}>
+      <View
+        style={blank ? styles.fills : styles.turns}
+        onLayout={threadLaidOut}
+      >
         {turns.map((turn, index) => (
           <View
             key={isValidElement(turn) && turn.key ? turn.key : index}
+            style={blank && styles.fills}
             onLayout={index === turns.length - 1 ? newestLaidOut : undefined}
           >
             {turn}
@@ -465,9 +478,12 @@ function ThreadScroll({
         ))}
       </View>
       {/* Under the newest answer, never over the field (#7739). */}
-      {thread.exchanges.length > 0 ? (
-        <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
-      ) : null}
+      {blank || askStillThinking(thread.exchanges.at(-1)) ? null : (
+        <View style={styles.end}>
+          <Crest size="end" />
+          <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -599,17 +615,18 @@ function useFollowNewest(thread: AskThreadView, room: ConversationRoom) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
-  hidden: { display: "none" },
   fill: { flex: 1 },
   waiting: { paddingHorizontal: size.screenInset },
-  disclaimer: {
-    ...text("meta"),
-    color: color.textMuted,
-    textAlign: "center",
-    paddingTop: space[6],
+  end: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingTop: space[5],
   },
+  disclaimer: { flex: 1, ...text("meta"), color: color.textMuted },
   loadingField: { height: size.composer, justifyContent: "center" },
   loadingLines: { gap: space[3], paddingTop: space[3] },
   thread: { flexGrow: 1, paddingHorizontal: size.screenInset },
   turns: { gap: space[8] },
+  fills: { flexGrow: 1 },
 });

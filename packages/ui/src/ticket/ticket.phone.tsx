@@ -2,6 +2,7 @@ import { Text, useWindowDimensions, View } from "react-native";
 import Svg, { Line, Path, Rect } from "react-native-svg";
 import { size as sizes } from "@repo/theme/phone";
 import { container } from "@repo/theme/tokens";
+import { Details } from "../detail/detail.phone";
 import { Picture } from "../drawing/drawing.phone";
 import { Label } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
@@ -12,12 +13,13 @@ const ui = phoneLook(ticketLook);
 
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
-  const { title, place, until, picture, next, label } = props;
+  const { title, day, place, until, picture, next, label, details } = props;
   const { hour, under, stub, cut, size, state, name } = ticketPicks(props);
   // A screen's width less its gutters, which is a ticket's on every page.
   const across = useWindowDimensions().width - 2 * sizes.screenInset;
   const narrow = across < container.ticketNarrow;
-  const fit = narrow ? "narrow" : undefined;
+  const drawn = size === "small" || narrow ? undefined : picture;
+  const fit = drawn ? undefined : "narrow";
   return (
     <View {...ui("frame", { size })}>
       <View {...ui("stub", { ...stub, size })}>
@@ -63,14 +65,15 @@ export function Ticket(props: TicketProps) {
         </Svg>
       </View>
       <View {...ui("body", { cut, size, name })}>
-        {size === "small" || narrow ? null : (
+        {drawn ? (
           <View {...ui("picture", { size, state })}>
-            <Picture name={picture} {...ui("art")} />
+            <Picture name={drawn} {...ui("art")} />
           </View>
-        )}
+        ) : null}
         <Text {...ui("title", { size, fit })} numberOfLines={2}>
           {title}
         </Text>
+        {day ? <Text {...ui("place", { size, fit })}>{day}</Text> : null}
         {place ? (
           <Text {...ui("place", { size, fit })} numberOfLines={next ? 3 : 2}>
             {place}
@@ -82,6 +85,7 @@ export function Ticket(props: TicketProps) {
             <Label {...label} on={next ? undefined : "ticket"} />
           </View>
         ) : null}
+        {details?.length ? <Details details={details} /> : null}
       </View>
     </View>
   );

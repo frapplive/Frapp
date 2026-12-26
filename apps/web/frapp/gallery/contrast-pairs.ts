@@ -188,7 +188,8 @@ add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "pane"
 // already measured: its pane's header, an answer's frame in a channel, and
 // a picker's row (the `@` list, Search), highlighted or not.
 const MARK = "The gold half of Frapp Intelligence's name";
-add(MARK, "house-gold", color.houseGold, "the private frame on pane", [...SOLID.pane, color.houseGoldPrivate]);
+add(MARK, "house-gold", color.houseGold, "pane", SOLID.pane);
+add("A source's number in an answer", "house-gold", color.houseGold, "its own wash on pane", [...SOLID.pane, color.houseGoldWash]);
 add(MARK, "house-gold", color.houseGold, "float", SOLID.float);
 add(MARK, "house-gold", color.houseGold, "highlight on float", [color.float, color.fillActive]);
 

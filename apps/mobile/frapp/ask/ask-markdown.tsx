@@ -237,18 +237,17 @@ export function AskPreviewMarkdown({ text: words }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
-  // The answer's blocks, spaced apart: 14 px, as ChatGPT and Perplexity set
-  // them; 8 px between a list's items. Web's `ask-markdown.tsx` mirrored.
+  // Web's `ask-markdown.tsx` mirrored.
   blocks: { gap: space[3.5] },
-  list: { gap: space[2] },
+  list: { gap: space[3] },
   item: { flexDirection: "row" },
   // At least 20, wider for "10." and up; the words line up after it.
   lead: {
     minWidth: space[5],
     paddingRight: space[1.5],
-    color: color.textMuted,
+    color: color.houseGold,
   },
   itemWords: { flex: 1, minWidth: 0 },
-  words: { ...text("body"), color: color.text },
+  words: { ...text("answer"), color: color.text },
   mention: { fontFamily: font.semibold },
 });

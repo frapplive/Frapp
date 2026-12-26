@@ -55,7 +55,7 @@ vi.mock("./ask-answer", async () => {
       createElement(
         "Text",
         { testID: "answer", busy },
-        exchange.answer?.text ?? "",
+        `${exchange.question} ${exchange.answer?.text ?? ""}`,
       ),
   };
 });

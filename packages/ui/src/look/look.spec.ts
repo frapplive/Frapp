@@ -35,6 +35,7 @@ const KEYS: {
   flexWrap: ["wrap", "flex-wrap: wrap", "wrap"],
   flex: [1, "flex: 1 1 0%", 1],
   flexGrow: [1, "flex-grow: 1", 1],
+  flexShrink: [1, "flex-shrink: 1", 1],
   alignItems: ["center", "align-items: center", "center"],
   alignSelf: ["flex-start", "align-self: flex-start", "flex-start"],
   justifyContent: ["center", "justify-content: center", "center"],
