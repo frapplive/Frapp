@@ -140,7 +140,9 @@ export function PollCard({
           );
         })}
       </View>
-      <CardLine>{pollCardFacts(payload, tally, kit.memberCount, now)}</CardLine>
+      <CardLine>
+        {pollCardFacts(payload, tally, kit.readerIds?.length ?? null, now)}
+      </CardLine>
       {reason ? (
         <View style={styles.reason}>
           <CardLine style={styles.reasonLine}>{reason}</CardLine>

@@ -263,7 +263,7 @@ describe("the phone's notifications", () => {
     ]);
     await open("joined");
     expect(vi.mocked(router.push).mock.calls).toEqual([
-      ["/directory?member=u2"],
+      ["/member?member=u2"],
     ]);
   });
 

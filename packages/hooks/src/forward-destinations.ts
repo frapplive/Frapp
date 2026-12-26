@@ -67,6 +67,8 @@ export interface ForwardDestination {
   /** `#general` for a channel, the other member (or the group) for a DM. */
   label: string;
   direct: boolean;
+  /** The one other person in it, whose face stands beside it. */
+  faceId?: string;
   /**
    * Set on a member offered in place of a direct conversation (`people`):
    * the pick is that member, who may have no conversation with the viewer
@@ -147,6 +149,10 @@ export function forwardDestinations(
     id: channel.id,
     label: conversationName(channel, viewerId, names),
     direct: isDirectChannel(channel),
+    faceId:
+      channel.type === "DM"
+        ? channel.member_ids?.find((id) => id !== viewerId)
+        : undefined,
   }));
   for (const person of people ?? []) {
     if (person.id === viewerId) continue;
@@ -154,6 +160,7 @@ export function forwardDestinations(
       id: person.id,
       label: person.name,
       direct: true,
+      faceId: person.id,
       userId: person.id,
     });
   }

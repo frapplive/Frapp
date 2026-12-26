@@ -74,7 +74,7 @@ export function RolePills({
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.pills}>
+      <View style={[styles.pills, everyone && styles.oneLine]}>
         {everyone ? (
           <Text style={styles.everyone}>
             {CHANNEL_ACCESS_MODE_LABELS[question].everyone}
@@ -183,6 +183,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[1.5],
   },
-  everyone: { ...text("label"), color: color.text },
+  // The + stays beside the words, however long they are.
+  oneLine: { flexWrap: "nowrap" },
+  everyone: { flexShrink: 1, ...text("label"), color: color.text },
   summary: { ...text("meta"), color: color.textMuted },
 });

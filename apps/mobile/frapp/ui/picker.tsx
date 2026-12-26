@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
-import { nothingMatchesLine } from "@repo/validation";
+import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import {
   color,
@@ -17,8 +17,9 @@ import { Beside, type Box, openBeside } from "./beside";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { pressTag } from "./press-name";
-import { SearchField, useFieldControl } from "./field";
-import { Sheet } from "./sheet";
+import { useFieldControl } from "./field";
+import { Group } from "./row";
+import { Sheet, SheetSearch } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
@@ -369,8 +370,7 @@ export function PickerList<T extends string>({
    * Inside something that already scrolls (a sheet with more in it than
    * the list): a short list draws plainly, the scroll around it moving it.
    * Left out, the list scrolls itself, for a sheet that holds only it.
-   * In a sheet whose body is inset already (a report's reasons) its rows
-   * start at that edge and add no inset of their own.
+   * Its rows are a group's, as a form's others are (a report's reasons).
    */
   inline?: boolean;
   /** The list takes all the room under its search line, in a tall sheet. */
@@ -428,7 +428,9 @@ export function PickerList<T extends string>({
         }}
         style={({ pressed }) => [
           styles.option,
-          beside ? styles.optionBeside : { paddingHorizontal: inset },
+          beside
+            ? styles.optionBeside
+            : { paddingHorizontal: inline ? size.controlInset : inset },
           pressed && styles.optionHeld,
         ]}
       >
@@ -469,22 +471,21 @@ export function PickerList<T extends string>({
     // there is nothing to scroll; `inline` is a list inside a body that
     // scrolls already, where a virtualized list of its own is one React
     // Native refuses (#8192).
+    const rows = options.map(row);
     return (
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
-        {options.map(row)}
+        {beside ? rows : <Group>{rows}</Group>}
       </View>
     );
   }
   return (
     <>
       {searches ? (
-        <View style={styles.search}>
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            {...(search !== undefined ? { placeholder: search } : {})}
-          />
-        </View>
+        <SheetSearch
+          value={query}
+          onChange={setQuery}
+          placeholder={search ?? CONTROL_WORDS.search}
+        />
       ) : null}
       {note ? (
         <View style={styles.none}>
@@ -574,11 +575,6 @@ const styles = StyleSheet.create({
   },
   placeholder: { color: color.textMuted },
   chevron: { flexShrink: 0 },
-  search: {
-    paddingHorizontal: size.screenInset,
-    paddingTop: space[1],
-    paddingBottom: space[2],
-  },
   // The empty line carries a group's inset; in a sheet it starts at the
   // sheet's edge, as the options do.
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },

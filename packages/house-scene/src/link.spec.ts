@@ -31,6 +31,23 @@ describe("an app's end of the drawing", () => {
     ]);
   });
 
+  it("tells it what is round the house before what to show, and again when that changes", () => {
+    const { link, open, told } = linked();
+    link.show(FRAPP_HOUSE);
+    link.leaveFree(FRAME);
+    link.surround({ far: true });
+    open();
+    expect(told[0]!.map(({ type }) => type)).toEqual([
+      "motion",
+      "pause",
+      "setting",
+      "frame",
+      "view",
+    ]);
+    link.surround({ moon: null });
+    expect(told[1]).toEqual([{ type: "setting", setting: { moon: null } }]);
+  });
+
   it("tells an open one only what changed", () => {
     const { link, open, told } = linked();
     open();

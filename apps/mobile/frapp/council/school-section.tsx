@@ -221,7 +221,6 @@ function ShareSheet({
       }
       height={looking ? "tall" : "fit"}
       onStepBack={looking ? () => setLook(false) : undefined}
-      cancel={!looking}
       changed={form.changed}
       commit={
         looking

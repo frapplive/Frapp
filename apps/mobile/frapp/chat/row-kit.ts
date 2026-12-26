@@ -123,8 +123,15 @@ export type RowKit = {
       ) => void)
     | null;
   /**
-   * How many can read the conversation, for a poll's "24 of 47 voted";
-   * `null` while that isn't known.
+   * Who can read the conversation (`useConversationReaders`), for a poll's
+   * "24 of 47 voted" and who hasn't answered a Find a time; `null` while
+   * that isn't known.
    */
-  memberCount: number | null;
+  readerIds: readonly string[] | null;
+  /**
+   * Makes a Find a time's event at one of its times (#6335): New event
+   * pushed over the conversation, filled in from the card, which links the
+   * event once it is made. Left out where nothing opens it.
+   */
+  scheduleFindTime?: ((message: ChatMessage, optionId: string) => void) | null;
 };

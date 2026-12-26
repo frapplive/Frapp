@@ -70,14 +70,10 @@ vi.mock("@repo/hooks/use-my-roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-my-roles")>()),
   useIncludesMe: () => true,
 }));
-vi.mock("@/frapp/shell/use-shell-access", () => ({
-  useShellAccess: () => ({ council: false }),
-}));
-vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ signOut: vi.fn() }),
-}));
-vi.mock("@/frapp/shell/use-leave-preview", () => ({
-  useLeavePreview: () => ({ leave: vi.fn(), leaving: false }),
+// Your settings are `own-settings.spec.tsx`'s.
+vi.mock("@/frapp/settings/own-settings", () => ({
+  OwnSettings: () => null,
+  ProfileFoot: () => null,
 }));
 vi.mock("@/lib/more/profile-photo", () => ({
   pickAndSetProfilePhoto: vi.fn(),
@@ -154,7 +150,6 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 }));
 
 import { useRouter } from "expo-router";
-import { profilePath } from "@/frapp/shell/places";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
 import {
   PROFILE_RECORDS_WORDS,
@@ -453,18 +448,6 @@ describe("a service entry", () => {
 });
 
 describe("who may log and withdraw", () => {
-  it("logs hours from the bar on your page, only for a member who can log", async () => {
-    await draw(<ProfileScreen />);
-    await press("Log hours");
-    expect(vi.mocked(useRouter().dismissTo)).toHaveBeenCalledWith(
-      profilePath("service", { logHours: true }),
-    );
-    act(() => tree!.unmount());
-    state.permissions = [];
-    await draw(<ProfileScreen />);
-    expect(text()).not.toContain("Log hours");
-  });
-
   it("shows no Log hours while the chapter is chat only (#8877)", async () => {
     plan.chatOnly = true;
     state.permissions = ["service:log"];
@@ -472,6 +455,15 @@ describe("who may log and withdraw", () => {
     await press(HOURS);
     plan.chatOnly = false;
     expect(text()).not.toContain("Log hours");
+  });
+
+  it("logs hours from Hours, not from your page, whose own button is Edit", async () => {
+    await draw(<ProfileScreen />);
+    expect(text()).not.toContain("Log hours");
+    await press("Edit");
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/edit-profile");
+    await press(HOURS);
+    expect(find("Log hours")).toBeTruthy();
   });
 
   it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {

@@ -37,13 +37,13 @@ export function Room({
   );
 }
 
-/** Marks what is inside as lit once it has been on screen. */
+/** Marks what is inside as lit once it has been on screen. With nothing inside, it marks a place on the page. */
 export function LitOnceSeen({
   className,
   children,
 }: {
   className?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   const [ref, lit] = useSeen<HTMLDivElement>();
   return (

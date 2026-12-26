@@ -17,6 +17,7 @@ import {
 import { isCardClosed } from '#domain/utils/card-closing';
 import {
   AVAILABILITY_ACTION_TYPE,
+  hasAnsweredFindTime,
   normalizeAvailabilityAnswers,
 } from '#domain/utils/find-time-card-rules';
 import { isReactionActionType } from '#domain/utils/message-action-types';
@@ -240,22 +241,24 @@ export class ChatReactionService {
       if (!(error instanceof ChatMessageActionDuplicateError)) throw error;
 
       if (isVote || isAvailability) {
-        // Find a time lists members in the order they first answered, so
-        // its change keeps the row's `created_at`; a vote change bumps it.
-        const updated = isAvailability
-          ? await this.actionRepo.updateForVote(
-              messageId,
-              userId,
-              input.action_type,
-              stored,
-              true,
-            )
-          : await this.actionRepo.updateForVote(
-              messageId,
-              userId,
-              input.action_type,
-              stored,
-            );
+        // Find a time lists members in the order they first answered, and
+        // ends five minutes after the last of them did, so a changed answer
+        // keeps the row's `created_at`. Someone who had taken every answer
+        // back is answering first again. A vote change always bumps it.
+        const updated = await this.actionRepo.updateForVote(
+          messageId,
+          userId,
+          input.action_type,
+          stored,
+          isAvailability &&
+            hasAnsweredFindTime(
+              await this.actionRepo.findOne(
+                messageId,
+                userId,
+                input.action_type,
+              ),
+            ),
+        );
         if (!updated) throw error;
         return { action: updated, deduplicated: false, updated: true };
       }

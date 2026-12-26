@@ -26,6 +26,7 @@ import { Face } from "../ui/face";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
+import type { PageFilter } from "../ui/filter-sheet";
 import { Glass, type GlassMode } from "../ui/glass";
 import { Bar, type BarPlace } from "../ui/bar";
 import { useFloatingBarRoom } from "../ui/bar-foot";
@@ -823,6 +824,29 @@ export function Lists({ say }: { say: Say }) {
   );
 }
 
+/** A list's filters: how it is sorted, and one of the two others on. */
+function useSampleFilters(): PageFilter {
+  const [picked, setPicked] = useState<Record<string, string>>({
+    class: "2027",
+  });
+  const row = (key: string, label: string, ...options: string[]) => ({
+    key,
+    label,
+    options: options.map((value) => ({ value, label: value })),
+    value: picked[key] ?? options[0]!,
+    anyValue: options[0]!,
+    onChange: (value: string) => setPicked({ ...picked, [key]: value }),
+  });
+  return {
+    rows: [
+      { ...row("order", "Sort by", "Name", "Class year"), isSort: true },
+      row("role", "Role", "Any role", "Exec board"),
+      row("class", "Class year", "Any year", "2027", "2028"),
+    ],
+    fact: "12 of 41",
+  };
+}
+
 /** Fields, pickers, choices, filters and the unsaved-changes guard. */
 export function Forms({ say }: { say: Say }) {
   const [name, setName] = useState("Maya Kim");
@@ -845,8 +869,6 @@ export function Forms({ say }: { say: Say }) {
   const [which, setWhich] = useState<"this" | "upcoming">("this");
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [mark, setMark] = useState<"here" | "late" | "excused" | null>(null);
-  const [shown, setShown] = useState<"mine" | "all">("mine");
-  const [types, setTypes] = useState<readonly string[]>(["Chapter"]);
   const [draft, setDraft] = useState(true);
   const [pinnedToTop, setPinnedToTop] = useState(true);
   const [voters, setVoters] = useState<readonly string[]>(["Actives"]);
@@ -855,7 +877,7 @@ export function Forms({ say }: { say: Say }) {
     changed: major !== "Computer Science",
     line: "You changed your major and have not saved it.",
   });
-  const filters = (shown === "all" ? 1 : 0) + (types.length > 0 ? 1 : 0);
+  const filters = useSampleFilters();
   return (
     <>
       <Section title="Fields">
@@ -1188,41 +1210,7 @@ export function Forms({ say }: { say: Say }) {
 
       <Section title="Filter">
         <Line>
-          <FilterButton count={filters}>
-            <Choice
-              label="Whose files"
-              value={shown}
-              onChange={setShown}
-              options={[
-                { value: "mine", label: "Mine" },
-                { value: "all", label: "All" },
-              ]}
-            />
-            <View style={styles.filterChips}>
-              {(
-                [
-                  ["Chapter", "amber"],
-                  ["Brotherhood", "coral"],
-                  ["Study", "sky"],
-                  ["Recruitment", "pink"],
-                ] as const
-              ).map(([type, hue]) => (
-                <Chip
-                  key={type}
-                  label={type}
-                  lead={<EventDot type={hue} />}
-                  pressed={types.includes(type)}
-                  onPress={() =>
-                    setTypes((before) =>
-                      before.includes(type)
-                        ? before.filter((each) => each !== type)
-                        : [...before, type],
-                    )
-                  }
-                />
-              ))}
-            </View>
-          </FilterButton>
+          <FilterButton filter={filters} />
         </Line>
       </Section>
 
@@ -1317,6 +1305,7 @@ export function Layers({ say }: { say: Say }) {
       </View>
     </View>
   );
+  const filters = useSampleFilters();
   return (
     <>
       <Section title="Headers">
@@ -1333,14 +1322,7 @@ export function Layers({ say }: { say: Say }) {
                 ]}
                 value="schedule"
                 onChange={() => undefined}
-                filter={{
-                  count: 1,
-                  rows: (
-                    <Text style={styles.cellMeta}>
-                      {"The page's filters go here."}
-                    </Text>
-                  ),
-                }}
+                filter={filters}
               />
             }
           />
@@ -1490,7 +1472,6 @@ const styles = StyleSheet.create({
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
-  filterChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   pane: {
     marginHorizontal: size.screenInset,
     borderRadius: radius.pane,

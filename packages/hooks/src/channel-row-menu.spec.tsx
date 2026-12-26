@@ -1,4 +1,5 @@
 import { renderHook } from "@testing-library/react";
+import { CHANNEL_ALBUM_WORDS } from "@repo/validation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHANNEL_DETAILS_LABEL,
@@ -11,6 +12,8 @@ import {
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
   levels: [] as unknown[],
+  makeAlbum: vi.fn(),
+  makingAlbum: false,
 }));
 vi.mock("./use-chat", () => ({
   useChannelNotificationPreferences: () => ({ data: state.levels }),
@@ -20,6 +23,12 @@ vi.mock("./use-chat-sidebar", () => ({
   useSidebarPreferences: () => ({ pinnedIds: new Set<string>() }),
   useSidebarPinsKnown: () => true,
   useSetChannelPinned: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("./use-photo-albums", () => ({
+  useSetChannelAlbum: () => ({
+    mutate: state.makeAlbum,
+    isPending: state.makingAlbum,
+  }),
 }));
 vi.mock("./use-user", () => ({
   usePermissionList: () => state.permissions,
@@ -67,6 +76,7 @@ const labels = (rows: ReturnType<ReturnType<typeof model>["rowsFor"]>) =>
 beforeEach(() => {
   state.permissions = [];
   state.levels = [];
+  state.makingAlbum = false;
   vi.clearAllMocks();
 });
 
@@ -102,20 +112,27 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     expect(menus.sectionRowsFor("direct")).toEqual([]);
   });
 
-  it("lists a channel's rows in one order: details first, then Notifications, Pinned messages, Mark as read, Pin, Copy link; Delete last", () => {
+  it("lists a channel's rows in one order: details first, then Notifications, Pinned messages, Photo album, Mark as read, Pin, Copy link; Delete last", () => {
     state.permissions = ["channels:create", "channels:manage"];
     const menus = renderHook(() =>
       useChannelRowMenuModel({
         categories: [{ id: CATEGORY, name: "Committees" }],
         isUnread: () => true,
         onError: vi.fn(),
-        on: { ...on, pinnedMessages: vi.fn(), leave: vi.fn() },
+        on: {
+          ...on,
+          pinnedMessages: vi.fn(),
+          openAlbum: vi.fn(),
+          leave: vi.fn(),
+        },
       }),
     ).result.current;
-    expect(labels(menus.rowsFor(channel))).toEqual([
+    const kept = { ...channel, photo_album_id: "album-1" };
+    expect(labels(menus.rowsFor(kept))).toEqual([
       EDIT_CHANNEL_LABEL,
       "Notifications",
       "Pinned messages",
+      "Photo album",
       MARK_AS_READ_LABEL,
       "Pin to the top of your list",
       "Copy link",
@@ -185,5 +202,79 @@ describe("a channel row's menu, shared by web and the phone (#7833)", () => {
     expect(labels(build().sectionRowsFor("channels"))).toEqual([
       newChannelHereLabel(null),
     ]);
+  });
+});
+
+describe("a channel's photo album in its menu", () => {
+  const openAlbum = vi.fn();
+  const albumFailed = vi.fn();
+  /** The album row, its press and all; `undefined` when it isn't offered. */
+  const albumRow = (
+    photo_album_id: string | null | undefined,
+    over: Partial<typeof channel> = {},
+    handlers: object = { openAlbum, albumFailed },
+  ) =>
+    rowsOnly(
+      renderHook(() =>
+        useChannelRowMenuModel({
+          categories: [],
+          isUnread: () => false,
+          onError: vi.fn(),
+          on: { ...on, ...handlers },
+        }),
+      ).result.current.rowsFor({ ...channel, ...over, photo_album_id }),
+    ).find((row) => row.key === "photo-album");
+
+  it("opens the album a channel keeps, for every member", () => {
+    const row = albumRow("album-1");
+    expect(row?.label).toBe(CHANNEL_ALBUM_WORDS.open);
+    row?.onSelect();
+    expect(openAlbum).toHaveBeenCalledWith("album-1");
+    expect(state.makeAlbum).not.toHaveBeenCalled();
+  });
+
+  it("makes one for an officer where there is none, and opens it once made", () => {
+    state.permissions = ["channels:manage"];
+    const row = albumRow(null);
+    expect(row?.label).toBe(CHANNEL_ALBUM_WORDS.make);
+    row?.onSelect();
+    const [sent, options] = state.makeAlbum.mock.calls[0]!;
+    expect(sent).toEqual({ channelId: "c1", following: true });
+    expect(openAlbum).not.toHaveBeenCalled();
+    options.onSuccess({ album: { id: "album-new", title: "recruitment" } });
+    expect(openAlbum).toHaveBeenCalledWith("album-new");
+    const refused = new Error("down");
+    options.onError(refused);
+    expect(albumFailed).toHaveBeenCalledWith(refused);
+  });
+
+  it("does both in a locked channel too", () => {
+    for (const type of ["PRIVATE", "ROLE_GATED"]) {
+      state.permissions = [];
+      expect(albumRow("album-1", { type })?.label).toBe(
+        CHANNEL_ALBUM_WORDS.open,
+      );
+      state.permissions = ["channels:manage"];
+      expect(albumRow(null, { type })?.label).toBe(CHANNEL_ALBUM_WORDS.make);
+    }
+  });
+
+  it("offers a member no album to make, and nobody one that isn't known", () => {
+    expect(albumRow(null)).toBeUndefined();
+    state.permissions = ["channels:manage"];
+    expect(albumRow(undefined)).toBeUndefined();
+  });
+
+  it("isn't offered where the surface can't open an album", () => {
+    state.permissions = ["channels:manage"];
+    expect(albumRow("album-1", {}, {})).toBeUndefined();
+    expect(albumRow(null, {}, {})).toBeUndefined();
+  });
+
+  it("can't be pressed twice while the album is being made", () => {
+    state.permissions = ["channels:manage"];
+    expect(albumRow(null)?.disabled).toBe(false);
+    state.makingAlbum = true;
+    expect(albumRow(null)?.disabled).toBe(true);
   });
 });

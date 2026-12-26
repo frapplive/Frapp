@@ -77,6 +77,9 @@ const along = (share: number) =>
  * How far along something is, as one bar. Drawing only: the figure beside it
  * says it in words, as web's does.
  *
+ * `then` is a second share after the first, in its own colour, with a thin
+ * gap between the two (a time's yes, then its if needed).
+ *
  * `mark` is a point it has to reach (a vote's quorum): a tick across the bar
  * with its words over it.
  */
@@ -84,6 +87,7 @@ export function ProgressBar({
   share,
   size: step = "thin",
   fill = color.text,
+  then,
   mark,
   testID,
 }: {
@@ -92,6 +96,7 @@ export function ProgressBar({
   /** `thin` in a row; `thick` where a screen is about it. */
   size?: "thin" | "thick";
   fill?: string;
+  then?: { share: number; fill: string };
   mark?: { share: number; label: string };
   testID?: string;
 }) {
@@ -101,6 +106,15 @@ export function ProgressBar({
         testID={testID}
         style={[styles.barFill, { width: along(share), backgroundColor: fill }]}
       />
+      {then && then.share > 0 ? (
+        <View
+          style={[
+            styles.barFill,
+            { width: along(then.share), backgroundColor: then.fill },
+            share > 0 && styles.barNext,
+          ]}
+        />
+      ) : null}
     </View>
   );
   if (!mark) return bar;
@@ -130,6 +144,7 @@ const HALF_TICK = space[0.5] / 2;
 
 const styles = StyleSheet.create({
   bar: {
+    flexDirection: "row",
     height: space[1],
     overflow: "hidden",
     borderRadius: radius.bar,
@@ -137,6 +152,7 @@ const styles = StyleSheet.create({
   },
   barThick: { height: space[2] },
   barFill: { height: "100%", borderRadius: radius.bar },
+  barNext: { marginLeft: StyleSheet.hairlineWidth },
   // In flow, so it grows with the phone's text size and pushes the bar down.
   markWords: {
     width: MARK_WORDS,

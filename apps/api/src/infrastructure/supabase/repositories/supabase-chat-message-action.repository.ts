@@ -11,6 +11,7 @@ import {
   ChatMessageActionDuplicateError,
   SignupClaimRefusedError,
 } from '#domain/repositories/chat.repository.interface';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { ChatMessageAction } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
@@ -147,29 +148,34 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
    * Every row on `messageIds`, of `actionType` or of every type. Paged: every
    * member's row on many cards passes the server's row cap (`max_rows`, 1000)
    * in a busy chapter, and a capped read is a 200 with the rest silently
-   * missing (#4792: a vote count read short).
+   * missing (#4792: a vote count read short). In batches, because the sweep
+   * asks for every open Find a time at once and a long list of ids overflows
+   * the request (`chunkIds`).
    */
   private async readActionsOn(
     messageIds: string[],
     actionType?: string,
   ): Promise<ChatMessageAction[]> {
-    if (messageIds.length === 0) return [];
-    const data = await fetchAllPages(
-      (from, to, withCount) => {
-        const query = this.supabase
-          .from('chat_message_actions')
-          .select(
-            'id, message_id, user_id, action_type, payload, created_at',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .in('message_id', messageIds);
-        return (actionType ? query.eq('action_type', actionType) : query)
-          .order('id', { ascending: true })
-          .range(from, to);
-      },
-      { pageSize: 1000 },
-    );
-    return data.map((row) => ({ ...row, payload: row.payload ?? {} }));
+    const rows: ChatMessageAction[] = [];
+    for (const ids of chunkIds(messageIds)) {
+      const page = await fetchAllPages(
+        (from, to, withCount) => {
+          const query = this.supabase
+            .from('chat_message_actions')
+            .select(
+              'id, message_id, user_id, action_type, payload, created_at',
+              withCount ? { count: 'exact' } : undefined,
+            )
+            .in('message_id', ids);
+          return (actionType ? query.eq('action_type', actionType) : query)
+            .order('id', { ascending: true })
+            .range(from, to);
+        },
+        { pageSize: 1000 },
+      );
+      for (const row of page) rows.push({ ...row, payload: row.payload ?? {} });
+    }
+    return rows;
   }
 
   async claimSignupSlots(

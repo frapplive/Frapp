@@ -2,12 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type {
+  AddPhotosOptions,
   AlbumUploadObject,
   IPhotoAlbumRepository,
   NewAlbumPhoto,
   PhotoAlbumChanges,
 } from '#domain/repositories/photo-album.repository.interface';
 import type {
+  AddPhotosOutcome,
   AlbumSourceChannel,
   ChannelPhotoAttachment,
   PhotoAlbum,
@@ -17,16 +19,19 @@ import type {
   VisibleAlbumPhoto,
 } from '#domain/entities/photo-album.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
 import {
   PG_INSUFFICIENT_PRIVILEGE,
   PG_UNIQUE_VIOLATION,
 } from '#domain/constants/postgres-error-codes';
 
+const PAGE_SIZE = 1000;
+
 /**
  * Photos (#6263): `photo_albums`, `photo_album_photos`, and the reads that
  * decide what a member sees (`visible_photo_album_photos`,
- * `photo_album_summaries`, `channel_photo_attachments`, migration
- * `20261129223009`). Every query is scoped to the chapter.
+ * `photo_album_page`, `photo_album_summaries`, `channel_photo_attachments`,
+ * migration `20261226003208`). Every query is scoped to the chapter.
  */
 @Injectable()
 export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
@@ -39,11 +44,13 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     chapterId: string,
     hiddenUserIds: readonly string[],
     readableChannelIds: readonly string[],
+    albumId?: string,
   ): Promise<PhotoAlbumSummary[]> {
     const { data, error } = await this.supabase.rpc('photo_album_summaries', {
       p_chapter_id: chapterId,
       p_hidden_user_ids: [...hiddenUserIds],
       p_readable_channel_ids: [...readableChannelIds],
+      p_album_id: albumId ?? null,
     });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
@@ -92,13 +99,22 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
   }
 
   async delete(id: string, chapterId: string): Promise<AlbumUploadObject[]> {
-    const { data: uploads, error: readError } = await this.supabase
-      .from('photo_album_photos')
-      .select('storage_path, preview_storage_path')
-      .eq('album_id', id)
-      .eq('chapter_id', chapterId)
-      .not('storage_path', 'is', null);
-    if (readError) throw new SupabaseQueryError(readError);
+    // Every upload, however many: one the read missed would keep its file.
+    const uploads = await fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('photo_album_photos')
+          .select(
+            'storage_path, preview_storage_path',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('album_id', id)
+          .eq('chapter_id', chapterId)
+          .not('storage_path', 'is', null)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: PAGE_SIZE },
+    );
 
     const { error } = await this.supabase
       .from('photo_albums')
@@ -107,7 +123,7 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
       .eq('chapter_id', chapterId);
     if (error) throw new SupabaseQueryError(error);
 
-    return (uploads ?? []).flatMap((row) =>
+    return uploads.flatMap((row) =>
       row.storage_path
         ? [
             {
@@ -119,12 +135,34 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     );
   }
 
-  async findVisiblePhotos(
+  async findPhotoPage(
     chapterId: string,
     albumId: string,
     hiddenUserIds: readonly string[],
     readableChannelIds: readonly string[],
+    after: { created_at: string; id: string } | null,
+    limit: number,
   ): Promise<VisibleAlbumPhoto[]> {
+    const { data, error } = await this.supabase.rpc('photo_album_page', {
+      p_chapter_id: chapterId,
+      p_album_id: albumId,
+      p_hidden_user_ids: [...hiddenUserIds],
+      p_readable_channel_ids: [...readableChannelIds],
+      p_after: after?.created_at ?? null,
+      p_after_id: after?.id ?? null,
+      p_limit: limit,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async showsPhoto(
+    chapterId: string,
+    albumId: string,
+    photoId: string,
+    hiddenUserIds: readonly string[],
+    readableChannelIds: readonly string[],
+  ): Promise<boolean> {
     const { data, error } = await this.supabase
       .rpc('visible_photo_album_photos', {
         p_chapter_id: chapterId,
@@ -132,22 +170,21 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
         p_hidden_user_ids: [...hiddenUserIds],
         p_readable_channel_ids: [...readableChannelIds],
       })
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true });
+      .eq('id', photoId);
     if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return (data ?? []).length > 0;
   }
 
-  async findLinkedChannelIds(chapterId: string): Promise<string[]> {
-    const { data, error } = await this.supabase
-      .from('photo_albums')
-      .select('channel_id')
-      .eq('chapter_id', chapterId)
-      .not('channel_id', 'is', null);
+  async findAlbumChannelIds(
+    chapterId: string,
+    albumId?: string,
+  ): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('photo_album_channel_ids', {
+      p_chapter_id: chapterId,
+      p_album_id: albumId ?? null,
+    });
     if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).flatMap((row) =>
-      row.channel_id ? [row.channel_id] : [],
-    );
+    return data ?? [];
   }
 
   async countPhotos(chapterId: string, albumId: string): Promise<number> {
@@ -178,28 +215,28 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     );
   }
 
-  async insertPhotos(
+  async addPhotos(
     chapterId: string,
     albumId: string,
     addedBy: string,
     photos: readonly NewAlbumPhoto[],
-  ): Promise<PhotoAlbumPhoto[] | 'duplicate'> {
-    if (photos.length === 0) return [];
-    const rows: TablesInsert<'photo_album_photos'>[] = photos.map((photo) => ({
-      ...photo,
-      album_id: albumId,
-      chapter_id: chapterId,
-      added_by: addedBy,
-    }));
-    const { data, error } = await this.supabase
-      .from('photo_album_photos')
-      .insert(rows)
-      .select('*');
+    options: AddPhotosOptions,
+  ): Promise<AddPhotosOutcome | 'duplicate'> {
+    const { data, error } = await this.supabase.rpc('add_photo_album_photos', {
+      p_chapter_id: chapterId,
+      p_album_id: albumId,
+      p_user_id: addedBy,
+      p_photos: [...photos],
+      p_max: options.max,
+      p_locked_channel_id: options.lockedChannelId,
+      p_told: options.toldChannelId !== undefined,
+      p_told_channel_id: options.toldChannelId ?? null,
+    });
     if (error) {
       if (error.code === PG_UNIQUE_VIOLATION) return 'duplicate';
       throw new SupabaseQueryError(error);
     }
-    return data ?? [];
+    return data;
   }
 
   async deletePhoto(
@@ -230,18 +267,14 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     const { data, error } = await this.supabase
       .from('chat_message_attachments')
       .select(
-        'id, content_type, external_url, chat_channels!inner(chapter_id, type, who_can_see, is_audit_log), chat_messages!chat_message_attachments_message_id_fkey!inner(is_deleted)',
+        'id, content_type, external_url, chat_channels!inner(id, name, chapter_id, type, who_can_see, is_audit_log), chat_messages!chat_message_attachments_message_id_fkey!inner(is_deleted)',
       )
       .in('id', [...ids])
       .eq('chat_channels.chapter_id', chapterId);
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).map((row) => {
       const joined = row as typeof row & {
-        chat_channels: {
-          type: string;
-          who_can_see: string[] | null;
-          is_audit_log: boolean | null;
-        };
+        chat_channels: AlbumSourceChannel & { id: string };
         chat_messages: { is_deleted: boolean };
       };
       return {
@@ -249,6 +282,8 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
         content_type: joined.content_type,
         external_url: joined.external_url,
         channel: {
+          id: joined.chat_channels.id,
+          name: joined.chat_channels.name,
           type: joined.chat_channels.type,
           who_can_see: joined.chat_channels.who_can_see,
           is_audit_log: joined.chat_channels.is_audit_log,
@@ -258,33 +293,17 @@ export class SupabasePhotoAlbumRepository implements IPhotoAlbumRepository {
     });
   }
 
-  async findOpenChannels(
+  async findSourceChannels(
     chapterId: string,
-  ): Promise<{ id: string; name: string }[]> {
+  ): Promise<(AlbumSourceChannel & { id: string })[]> {
     const { data, error } = await this.supabase
       .from('chat_channels')
-      .select('id, name')
+      .select('id, name, type, who_can_see, is_audit_log')
       .eq('chapter_id', chapterId)
-      .eq('type', 'PUBLIC')
-      .is('who_can_see', null)
-      .eq('is_audit_log', false)
+      .not('type', 'in', '(DM,GROUP_DM)')
       .order('name', { ascending: true });
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
-  }
-
-  async findChannel(
-    chapterId: string,
-    channelId: string,
-  ): Promise<AlbumSourceChannel | null> {
-    const { data, error } = await this.supabase
-      .from('chat_channels')
-      .select('name, type, who_can_see, is_audit_log')
-      .eq('id', channelId)
-      .eq('chapter_id', chapterId)
-      .maybeSingle();
-    if (error) throw new SupabaseQueryError(error);
-    return data;
   }
 
   async findChannelAlbum(

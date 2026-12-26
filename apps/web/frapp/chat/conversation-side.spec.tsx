@@ -13,6 +13,8 @@ const seen = vi.hoisted(() => ({
   errorToast: vi.fn(),
   go: vi.fn(),
   opened: vi.fn(),
+  taken: null as string | null,
+  takenOf: null as object | null,
 }));
 const standIn = vi.hoisted(() => (props: Record<string, unknown>) => {
   seen.props = props;
@@ -36,6 +38,15 @@ vi.mock("./form-pages", () => ({ FormPagePane: standIn }));
 vi.mock("./meeting-pane", () => ({ MeetingPane: standIn }));
 vi.mock("./details-pane", () => ({ DetailsPane: standIn }));
 vi.mock("../events/event-form", () => ({ NewEventPane: standIn }));
+vi.mock("@repo/hooks/use-find-time-schedule", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-find-time-schedule")
+  >()),
+  useFindTimeTaken: (link: object) => {
+    seen.takenOf = link;
+    return seen.taken;
+  },
+}));
 vi.mock("../shell/open-channel", () => ({
   useGoToConversation: () => seen.go,
 }));
@@ -92,7 +103,10 @@ function draw(side: SidePane, type?: string) {
   return seen.props;
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  seen.taken = null;
+});
 
 describe("ConversationSide", () => {
   it("hands a thread and a form the conversation's live copy", () => {
@@ -174,5 +188,17 @@ describe("ConversationSide", () => {
     onCreated(null, "");
     expect(seen.errorToast).toHaveBeenCalledTimes(1);
     expect(chat.scheduleFindTime).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the form once its card has an event, so there is never a second (#9181)", () => {
+    const link = { messageId: "m1", optionId: "o1" };
+    const side = {
+      kind: "schedule",
+      schedule: { template: { key: "k" }, link } as never,
+    } as const;
+    expect(draw(side).template).toMatchObject({ hold: null });
+    seen.taken = "This event is already made";
+    expect(draw(side).template).toMatchObject({ hold: seen.taken });
+    expect(seen.takenOf).toBe(link);
   });
 });

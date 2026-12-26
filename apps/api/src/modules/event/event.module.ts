@@ -22,6 +22,18 @@ import { ChatModule } from '../chat/chat.module';
 import { AuthModule } from '../auth/auth.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { ChannelAccessModule } from '../channel-access/channel-access.module';
+import { AnalyticsModule } from '../analytics/analytics.module';
+import { FindTimeEndingService } from '../../application/services/find-time-ending.service';
+import { SupabaseChapterRepository } from '../../infrastructure/supabase/repositories/supabase-chapter.repository';
+import { SupabaseChatChannelRepository } from '../../infrastructure/supabase/repositories/supabase-chat-channel.repository';
+import { SupabaseChatMessageRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message.repository';
+import { SupabaseChatMessageActionRepository } from '../../infrastructure/supabase/repositories/supabase-chat-message-action.repository';
+import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import {
+  CHAT_CHANNEL_REPOSITORY,
+  CHAT_MESSAGE_ACTION_REPOSITORY,
+  CHAT_MESSAGE_REPOSITORY,
+} from '#domain/repositories/chat.repository.interface';
 
 @Module({
   imports: [
@@ -33,6 +45,8 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     ChannelAccessModule,
     // An event's attachments must be the chapter's own records (#4934).
     FrappLinkCheckModule,
+    // Each Find a time that ends is counted (#9181).
+    AnalyticsModule,
   ],
   controllers: [EventController, EventTypeController],
   providers: [
@@ -42,6 +56,22 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     // A channel's next meeting, and adding to its agenda from chat (#7689).
     EventChannelService,
     EventTypeService,
+    // Making the event a Find a time card decided on (#9181), with the
+    // chapter and chat repositories it reads bound locally, as below.
+    FindTimeEndingService,
+    { provide: CHAPTER_REPOSITORY, useClass: SupabaseChapterRepository },
+    {
+      provide: CHAT_CHANNEL_REPOSITORY,
+      useClass: SupabaseChatChannelRepository,
+    },
+    {
+      provide: CHAT_MESSAGE_REPOSITORY,
+      useClass: SupabaseChatMessageRepository,
+    },
+    {
+      provide: CHAT_MESSAGE_ACTION_REPOSITORY,
+      useClass: SupabaseChatMessageActionRepository,
+    },
     { provide: EVENT_TYPE_REPOSITORY, useClass: SupabaseEventTypeRepository },
     { provide: EVENT_REPOSITORY, useClass: SupabaseEventRepository },
     // Bound locally rather than importing ChapterModule (its exporter) — same
@@ -59,6 +89,12 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
     },
   ],
   // EventTypeService: Ask's proposed events copy a matching type (#5148).
-  exports: [EventService, EventTypeService, EventChannelService],
+  // FindTimeEndingService: the five-minute sweep (`ScheduledJobsModule`).
+  exports: [
+    EventService,
+    EventTypeService,
+    EventChannelService,
+    FindTimeEndingService,
+  ],
 })
 export class EventModule {}

@@ -33,6 +33,8 @@ export type HousePerson = {
 
 /** How many people the wall has frames for (`room/wall.spec.ts` counts them). */
 export const WALL_FRAMES = 12;
+/** The longest name that is hung letter by letter. A longer one is cut short on the wall, never in the app. */
+export const WALL_LETTERS = 64;
 
 /** Your own frame, over the fire. */
 export type HouseYou = {
@@ -52,6 +54,8 @@ export type HouseView = {
   accent: string;
   /** The letters on a chapter's own house, or null for Frapp's. */
   letters: string | null;
+  /** Whether anyone is home yet. Until then no window is lit, and nor are the lights over the path. */
+  lit: boolean;
   /** The six lights over the door: how many digits are in, or null for none up. */
   digits: number | null;
   /** How many codes were wrong. Each one more rattles the door. */
@@ -95,10 +99,35 @@ export type HouseFrame = {
   menu?: boolean;
 };
 
+/**
+ * What is round the house and how far off you see it from, for a page that
+ * isn't a screen of the app. Whatever isn't said is as it is there: one house
+ * alone on its street, and a room you stand in.
+ */
+export type HouseSetting = {
+  /**
+   * Which of two houses next to each other this is. They hang their lights
+   * from the one pole between them (`HouseScene.pole`), so there is a tree on
+   * the outer side only, and nothing that shows where the pictures meet.
+   */
+  pair?: "left" | "right";
+  /** Which windows are dark and which have people in them, by their places in `WINDOWS` (`street/front.ts`). */
+  windows?: { dark?: readonly number[]; company?: readonly number[] };
+  /** How much lower the moon hangs, in points, but never behind the house; null for a night without one. */
+  moon?: number | null;
+  /** How much of the dark there is behind words at the side, 0 to 1. */
+  shade?: number;
+  /** The room from far back: always all of its wall, however small, over a pool of dark on its floor. */
+  far?: boolean;
+  /** How big the page shows the canvas, 1 for as big as it is. It is drawn no sharper than it is seen. */
+  shown?: number;
+};
+
 /** What the app tells the drawing. */
 export type HouseCommand =
   | { type: "view"; view: HouseView }
   | { type: "frame"; frame: HouseFrame }
+  | { type: "setting"; setting: HouseSetting }
   /** A tap during the walk: be there now. */
   | { type: "finish" }
   /** Nobody can see it: stop drawing. */
@@ -135,6 +164,7 @@ export const FRAPP_HOUSE: HouseView = {
   room: "chapter",
   accent: "#C9A227",
   letters: null,
+  lit: true,
   digits: null,
   knocks: 0,
   light: 0,

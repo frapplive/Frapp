@@ -2,7 +2,8 @@ import { useLocalSearchParams } from "expo-router";
 import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
 import { GoneScreen } from "@/frapp/shell/gone-screen";
-import { CREATE_KIND_PARAM, isCreateKind } from "@/frapp/shell/places";
+import { isCreateKind } from "@repo/hooks/create-drafts";
+import { CREATE_KIND_PARAM } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 
 /**

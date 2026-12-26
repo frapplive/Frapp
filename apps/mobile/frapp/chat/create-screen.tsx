@@ -34,6 +34,7 @@ import {
   type CreateKind,
 } from "@repo/hooks/create-drafts";
 import type { ComposerCard } from "@repo/chat-core/composer-card";
+import type { PostFindTime } from "@repo/hooks/use-find-time-form";
 import { pollFormComposerCard } from "@repo/hooks/composer-form-cards";
 import {
   COMPOSER_CARD_WORDS,
@@ -61,12 +62,13 @@ import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { usePlusCreateContext } from "./composer-attach";
+import { usePlusCreateContext } from "./plus-create-context";
+import { FindTimeScreen } from "./find-time-form";
 
 /**
  * The plus's forms on the phone (#7037, step 4g2; the phone's half of web's
- * `CreatePane`, R6Composer): Poll, then Event and Task, which are
- * Calendar's own New event and New task (3A9, #7008), posting their card
+ * `CreatePane`, R6Composer): Poll, Find a time, then Event and Task, which
+ * are Calendar's own New event and New task (3A9, #7008), posting their card
  * here when the thing can carry one, as web's pane decides.
  * Each is pushed over its conversation, which stays mounted under it: a
  * form with several sections to fill in is a pushed screen, not a sheet
@@ -399,11 +401,12 @@ function PollScreen({
 }
 
 /**
- * New event and New task from the plus: Calendar's forms, posting through
+ * New event, Find a time and New task from the plus, posting through
  * the channel under this screen, so no second subscription opens
  * (`useChatActionContext`). Their commit is held by the plus's rules first
- * (role, module, connection: "Reconnect first"), then by the chapter's
- * subscription, since both are paid writes (#841). The phone's calendar has
+ * (role, module, connection: "Reconnect first"), then an event's and a
+ * task's by the chapter's subscription, since both are paid writes (#841).
+ * The phone's calendar has
  * no Realtime listener, so the write refreshes its lists itself, a lost
  * answer too (the thing may exist).
  */
@@ -413,7 +416,7 @@ function ChatFormScreen({
   stage,
   editing,
 }: {
-  kind: "event" | "task";
+  kind: Exclude<CreateKind, "poll">;
   channelId: string;
   stage: (card: ComposerCard | null) => void;
   editing: unknown;
@@ -423,6 +426,26 @@ function ChatFormScreen({
   const { ctx, viewerId } = useChatActionContext();
   const hold = plusCreateHold(usePlusCreateContext(), kind);
   const close = () => router.back();
+  // Through the outbox like a poll, so it queues offline.
+  const findTime: PostFindTime = async (card) => {
+    if (!ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
+    const result = await postFindTime(ctx, channelId, card);
+    if (!result.ok && result.cause !== undefined)
+      Sentry.captureException(result.cause, {
+        tags: { plus_menu_form: "find_time" },
+      });
+    return result;
+  };
+  if (kind === "find_time") {
+    return (
+      <FindTimeScreen
+        channelId={channelId}
+        viewerId={viewerId}
+        post={findTime}
+        onClose={close}
+      />
+    );
+  }
   if (kind === "event") {
     return (
       <NewEventScreen
@@ -439,11 +462,7 @@ function ChatFormScreen({
                   postEvent(ctx, channelId, input),
                 )
               : { ok: false, error: SIGNED_OUT_POST_COPY },
-          // Through the outbox like a poll, so it queues offline.
-          findTime: async (card) =>
-            ctx
-              ? postFindTime(ctx, channelId, card)
-              : { ok: false, error: SIGNED_OUT_POST_COPY },
+          findTime,
         }}
       />
     );

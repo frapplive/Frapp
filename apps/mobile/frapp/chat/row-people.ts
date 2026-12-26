@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useChatRowPeople } from "@repo/hooks/use-chat-row-people";
-import { useOpenMember } from "../directory/member-sheet";
+import { useOpenMember } from "../directory/use-open-member";
 import type { RowKit } from "./message-row";
 import { systemAvatar } from "./system-avatar";
 
@@ -14,8 +14,8 @@ export type PersonFace = Pick<
 /**
  * Who wrote each row, made once per screen, for a channel and for a thread
  * pushed over it (#6979). The people are web's too (`useChatRowPeople`). The
- * phone's own: where a name, a face or an `@` chip opens, the member's
- * profile sheet (#3726; `member-sheet.tsx`). A reply's quote is
+ * phone's own: where a name, a face or an `@` chip opens, the member's page
+ * (#3726; `useOpenMember`). A reply's quote is
  * `useReplyQuotes` (`@repo/hooks`), read by each row for its own parent.
  */
 export function useRowPeople(input: {
@@ -38,10 +38,7 @@ export function useRowPeople(input: {
     systemAvatar,
   });
   return useMemo(
-    () => ({
-      ...people,
-      openProfile: (userId: string) => openMember(userId),
-    }),
+    () => ({ ...people, openProfile: openMember }),
     [people, openMember],
   );
 }

@@ -189,7 +189,7 @@ export function BidVoteStage({
         <div role="status">
           {name.outcome ? (
             <p className="fr:mx-0 fr:mt-8 fr:mb-0 fr:flex fr:items-center fr:gap-3 fr:text-heading">
-              {glyph ? <StatusGlyph status={glyph} large /> : null}
+              {glyph ? <StatusGlyph status={glyph} size="large" /> : null}
               {name.outcome}
             </p>
           ) : null}

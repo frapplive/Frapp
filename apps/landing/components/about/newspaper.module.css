@@ -1,0 +1,184 @@
+/* Sizes that go by how big the booth is take its --booth (`diner.module.css`). */
+.paper {
+  --fold: 52.9%;
+  position: absolute;
+  top: 45.5%;
+  left: 20%;
+  display: flex;
+  flex-direction: column;
+  width: 60%;
+  height: 39%;
+  padding: calc(var(--booth) * 0.018) calc(var(--booth) * 0.03);
+  background:
+    linear-gradient(
+      90deg,
+      transparent calc(var(--fold) - 0.4%),
+      rgba(60, 40, 10, 0.2) var(--fold),
+      transparent calc(var(--fold) + 3%)
+    ),
+    linear-gradient(#fbf6ea, #efe6d2);
+  box-shadow: 0 16px 30px rgba(40, 4, 6, 0.42);
+  color: #241f1a;
+  transform: perspective(900px) rotateX(3deg);
+}
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 3px double #241f1a;
+}
+.masthead b {
+  font-weight: 800;
+  font-size: clamp(23px, 2.3vw, 32px);
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+.masthead span {
+  font-weight: 500;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pages {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: calc(var(--booth) * 0.045);
+}
+.ticket {
+  width: 86%;
+  height: auto;
+}
+.lead p {
+  margin-top: 8px;
+  font-weight: 700;
+  font-size: clamp(14px, 1.2vw, 17px);
+  line-height: 1.22;
+  letter-spacing: -0.01em;
+}
+.rest p {
+  font-weight: 500;
+  font-size: clamp(13px, 1.02vw, 14.5px);
+  line-height: 1.32;
+}
+.rest p + p {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #b9ab90;
+}
+
+/* A smaller paper has room for one line less. */
+@media (max-width: 640px), (min-width: 900px) and (max-width: 1199px) {
+  .rest p + p {
+    display: none;
+  }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  .paper {
+    --fold: 54.5%;
+    top: 42%;
+    height: 42.5%;
+  }
+  .pages {
+    grid-template-columns: 1.25fr 1fr;
+  }
+  .ticket {
+    width: 66%;
+  }
+  .lead p {
+    margin-top: 7px;
+    font-size: 15px;
+  }
+  .rest p {
+    font-size: 13px;
+    line-height: 1.28;
+  }
+}
+@media (min-width: 900px) and (max-width: 999px) {
+  .ticket {
+    width: 50%;
+  }
+  .lead p {
+    font-size: 14px;
+  }
+}
+/* On a phone it's folded to one page. */
+@media (max-width: 899px) {
+  .paper {
+    top: 47%;
+    left: 16%;
+    width: 68%;
+    height: 41%;
+    padding: 14px 24px;
+    background: linear-gradient(#fbf6ea, #efe6d2);
+  }
+  .masthead b {
+    font-size: 27px;
+  }
+  .pages {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .lead {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+  }
+  .ticket {
+    flex: none;
+    width: 92px;
+  }
+  .lead p {
+    margin: 0;
+    font-size: 16.5px;
+  }
+  .rest p {
+    font-size: 14.5px;
+  }
+  .rest p:first-child {
+    padding-top: 9px;
+    border-top: 1px solid #b9ab90;
+  }
+}
+@media (max-width: 379px) {
+  .paper {
+    padding: 11px 20px;
+  }
+  .masthead {
+    margin-bottom: 7px;
+  }
+  .masthead b {
+    font-size: 23px;
+  }
+  .pages {
+    gap: 7px;
+  }
+  .lead {
+    gap: 10px;
+  }
+  .ticket {
+    width: 78px;
+  }
+  .lead p {
+    font-size: 15.5px;
+  }
+  .rest p {
+    font-size: 13.5px;
+    line-height: 1.26;
+  }
+  .rest p:first-child {
+    padding-top: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .ticket {
+    width: 62px;
+  }
+  .lead p {
+    font-size: 14.5px;
+  }
+  .rest p {
+    font-size: 13px;
+  }
+}

@@ -2,7 +2,7 @@ import Image from "next/image";
 import { Room } from "../building/room";
 import rooms from "../building/room.module.css";
 import { CHAPTERS, type Chapter } from "./chapters";
-import { Face } from "./face";
+import { Face } from "../building/face";
 import styles from "./list-room.module.css";
 import listRows from "./pictures/list-rows.webp";
 import listWall from "./pictures/list-wall.webp";

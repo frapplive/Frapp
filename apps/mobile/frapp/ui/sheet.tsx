@@ -7,63 +7,29 @@ import {
   useRef,
   useState,
 } from "react";
-import {
-  Keyboard,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  Easing,
-  FadeIn,
-  FadeOut,
-  ReduceMotion,
-  type ExitAnimationsValues,
-  runOnJS,
-  SlideInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   type SheetCloseHow,
   SheetRecord,
   useSheetCloseHow,
 } from "@repo/hooks/sheet-record";
 import { CONTROL_WORDS } from "@repo/validation";
-import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import {
-  color,
-  curve,
-  lift,
-  lifted,
-  motion,
-  radius,
-  scrollbar,
-  size,
-  space,
-  text,
-} from "@repo/theme/phone";
+import { color, scrollbar, size, space, text } from "@repo/theme/phone";
+import { BAR_TALL } from "./bar-foot";
+import { BarGrown, BarPull } from "./bar-grown";
+import { useBarTab } from "./bar-host";
 import type { BarMain } from "./bar-main";
-import { Button, IconButton } from "./button";
+import { type BarSearch, Round, Search, type SearchUse } from "./bar-middle";
+import { BAR_EDGE } from "./bar-move";
+import { BarRow } from "./bar-row";
+import { Button } from "./button";
 import { EdgeTaken } from "./edge";
-import { Layer } from "./layer";
-import { useUi } from "./provider";
-import { LinkButton } from "./section-header";
+import { SearchField } from "./field";
 import { useUnsavedGuard } from "./unsaved-guard";
 
-/** How far down a drag must go, or how fast, before letting go closes the sheet. */
-const CLOSE_DISTANCE = size.floatingBar;
-const CLOSE_VELOCITY = 900;
-
 /**
- * A sheet's commit: the form's one main action, the same shape as the
- * bar's on a screen, and red where it destroys (Remove).
+ * A sheet's commit: the form's one main action, where the bar's button was,
+ * and red where it destroys (Remove).
  */
 export type SheetCommit = BarMain & { danger?: boolean };
 
@@ -71,17 +37,16 @@ type SheetProps = {
   open: boolean;
   onClose: () => void;
   /**
-   * The sheet's heading, in its one style at the head: what is picked
-   * ("Sort by", "Status", R8Phones, R9bPhones) or what the form makes ("Log
-   * hours"). The way out sits after it, so the title is read first (Paul,
-   * 2026-12-19): the round glass X on a sheet that isn't a form (Paul,
-   * 2026-12-17 and 2026-12-18: a pick saves as it is tapped, so there is
-   * nothing to finish), a quiet Cancel in the chapter's colour on a form.
-   * A form's title takes a second line when it needs one, since it often
-   * carries a name. A sheet headed by its own thing (a file's
-   * menu) passes none, and `label` instead.
+   * What is picked ("Sort by", "Status") or what the form makes ("Log
+   * hours"). It takes a second line when it needs one, since it often carries
+   * a name. A sheet headed by its own thing (a council's mark over its
+   * question) passes `head` and `label` instead.
    */
   title?: string;
+  /** What stands at the title's end: the emoji picker's skin tone. */
+  titleEnd?: ReactNode;
+  /** The sheet's own head, where a title doesn't say it. */
+  head?: ReactNode;
   /** One quiet line under the title: whose, or for what ("Due Friday"). */
   meta?: string;
   /** What the sheet is, for a screen reader, when it has no title: "New". */
@@ -92,14 +57,7 @@ type SheetProps = {
    * needs none: the title, else the label, is the name.
    */
   track?: string;
-  /**
-   * How tall it stands. `fit` (the default) is as tall as what is in it, up
-   * to 85% of the screen. `short` stands at about 37%, where the keyboard
-   * would be, so what was pressed stays in view above it (a message's
-   * press-and-hold, R6Phones); `tall` stands at 85% whatever is in it, for a
-   * list that fills it (the emoji picker). Either way what is in it
-   * scrolls.
-   */
+  /** How tall it stands (`BarGrown`). What is in it scrolls either way. */
   height?: "fit" | "short" | "tall";
   /**
    * The sheet scrolls what is in it, so a long list reaches its last row
@@ -110,21 +68,19 @@ type SheetProps = {
    */
   scrolls?: boolean;
   /**
-   * Where what is in it starts. `inset` (the default): at the sheet's 14 pt
-   * edge, the head's, so a field, a line of words, a group and a section
-   * heading all line up under the title, and a group, a heading or an
-   * error card adds no inset of its own (#8192). `flush`: at the sheet's
-   * own sides, for rows that reach them and carry the inset inside
-   * themselves (a menu's, a picker's, a grid of photos).
+   * Where what is in it starts. `inset` (the default): under the title, so
+   * a field, a line of words, a group and a section heading all line up, and
+   * a group, a heading or an error card adds no inset of its own (#8192).
+   * `flush`: for rows that carry the inset inside themselves (a picker's, a
+   * grid of photos), so what is pressed reaches the sheet's sides.
    */
   edge?: "inset" | "flush";
   /**
    * Set on a sheet that holds a form: whether it holds work that closing
-   * would throw away. The head then has Cancel in the X's place, and
-   * Cancel, the grabber's Close action, a tap outside, a drag down or
-   * Android's back ask "Discard your changes?" before losing it (2026-12-14:
-   * a close button shut four forms unsaved). Leave it out on a sheet where
-   * picking is the commit.
+   * would throw away. Cancel, a tap outside, a drag down or Android's back
+   * then ask "Discard your changes?" before losing it (2026-12-14: a close
+   * button shut four forms unsaved). Leave it out on a sheet where picking
+   * is the commit.
    */
   changed?: boolean;
   /**
@@ -134,65 +90,50 @@ type SheetProps = {
    */
   busy?: boolean;
   /**
-   * Pass false on a form that words its own way out beside its commit
-   * ("Not now", "Keep it open"): a Cancel as well would be a second way of
-   * saying no, and where the first one saves an answer, a different one.
-   * And on a step inside a form that has its own way back (the invite's
-   * role list): Cancel there would read as leaving the step, and closes
-   * the whole sheet.
-   */
-  cancel?: boolean;
-  /**
    * Set while the sheet shows a step inside it (Who can see, over the
-   * folders of Add to Documents, #8555): the way back to what it was opened
-   * for, before the title. Android's back takes it too; every other way out
-   * still closes the sheet.
+   * folders of Add to Documents, #8555): Back, in Cancel's place, to what it
+   * was opened for. Android's back takes it too; every other way out still
+   * closes the sheet.
    */
   onStepBack?: () => void;
-  /**
-   * The form's commit, at the sheet's foot: one main pill in the middle
-   * with its options beside it, as the bar draws a screen's
-   * (Paul, 2026-12-17). It stays outside the scroll and above
-   * the keyboard.
-   */
+  /** The form's commit, in the bar's button's place. */
   commit?: SheetCommit;
-  /** Quiet buttons beside the commit, at its leading side. */
-  options?: ReactNode;
   /**
-   * A colour the head is painted in, under the handle, for a sheet that
-   * leads with a band of its own (a member's profile, in their title's
-   * colour: `member-sheet.tsx`). What is in it carries the band on.
+   * What stands first in the row, in Cancel's place: a way out that is an
+   * answer ("Not now"), or a filter's Clear.
    */
-  band?: string | null;
+  aside?: Pick<BarMain, "label" | "onPress" | "track" | "pending">;
+  /** Quiet buttons over the commit: what else can be done with the form. */
+  options?: ReactNode;
+  /** A fact beside the X: how many a filter leaves. */
+  fact?: string;
   children: ReactNode;
 };
 
 /**
- * A sheet over what is under it: a pick, a short form or a thing's details
- * (R10Phones, R9bPhones). Solid, like every layer that is read
- * (Paul, 2026-12-01). It draws the three parts every sheet shares, so no
- * sheet lays them out by hand (#8192):
+ * What someone picks from or fills in: the bar grown open (`BarGrown`, #9165).
+ * It draws the three parts every sheet shares, so no sheet lays them out by
+ * hand (#8192):
  *
- * - the head: the handle and the title, which a drag anywhere on pulls
- *   down;
+ * - the title (or `head`), which a drag anywhere on pulls down;
  * - the body, at the sheet's one edge, scrolling;
- * - the foot: a form's commit, above the keyboard.
+ * - the bar's own row, where the bar was: the way out first, then a search,
+ *   and a form's commit last, under the thumb that opened it.
  *
- * It closes by the control after its title (a pick sheet's glass X, a
- * form's Cancel), a tap outside, a drag down on its head, Android's back
- * button, or a screen reader's escape gesture. Assistive technology can
- * also activate the grabber, which is a Close button to it on every sheet
- * and takes no tap from a finger. A form passes `changed`, so a close that
- * would lose what was typed asks first (Paul, 2026-12-17).
- *
- * It looks lifted off the dim (`lift.onDim`, the `sheet` shadow and its
- * light along the top edge), and rises with a small settle past its rest
- * (`curve.pop`); Reduce Motion fades it instead (Paul, 2026-12-18).
+ * It closes by that way out (a form's Cancel, a pick's X), a tap outside, a
+ * drag down on its title, Android's back button, or a screen reader's escape
+ * gesture. A form passes `changed`, so a close that would lose what was typed
+ * asks first (Paul, 2026-12-17).
  */
-export function Sheet({
-  open,
+export function Sheet({ open, ...sheet }: SheetProps) {
+  return open ? <OpenSheet {...sheet} /> : null;
+}
+
+function OpenSheet({
   onClose,
   title,
+  titleEnd,
+  head,
   meta,
   label,
   track,
@@ -201,17 +142,16 @@ export function Sheet({
   edge = "inset",
   changed,
   busy = false,
-  cancel = true,
   onStepBack,
   commit,
+  aside,
   options,
-  band = null,
+  fact,
   children,
-}: SheetProps) {
-  const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
+}: Omit<SheetProps, "open">) {
   const guard = useUnsavedGuard({ changed: changed === true });
   const isForm = changed !== undefined || commit !== undefined;
+  const from = useBarTab() === null ? size.barRow : BAR_TALL;
   // How the member closed it, for the record of its closing (#8313). A
   // close its owner makes (a commit, a pick) stays "app".
   const { closeHowRef, markClose } = useSheetCloseHow();
@@ -222,256 +162,188 @@ export function Sheet({
       onClose();
     });
   };
-  const close = () => closeBy("back");
-  const closeByDrag = () => closeBy("drag");
-  const { reduceMotion } = useUi();
-  // Over the keyboard the sheet's foot rests on it: the home indicator's
-  // room is under the keyboard then, and counting it again leaves a dead
-  // band above the keys.
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    const shown = Keyboard.addListener("keyboardDidShow", () =>
-      setTyping(true),
-    );
-    const hidden = Keyboard.addListener("keyboardDidHide", () =>
-      setTyping(false),
-    );
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  // A drag that closes lets the sheet go from where the finger left it: its
-  // slide away starts there, not again from its resting place (#8192).
-  const dragged = useSharedValue(0);
-  useEffect(() => {
-    if (open) dragged.set(0);
-  }, [open, dragged]);
-  const asks = changed === true;
-  const drag = Gesture.Pan()
-    .onChange((event) => {
-      dragged.set(Math.max(0, event.translationY));
-    })
-    .onEnd((event) => {
-      const far =
-        event.translationY > CLOSE_DISTANCE || event.velocityY > CLOSE_VELOCITY;
-      if (far) runOnJS(closeByDrag)();
-      // Work to lose: back up while it asks. Going: stay where it was let go,
-      // and come back up only if its owner keeps it open (a send in flight).
-      dragged.set(
-        far && !asks
-          ? withDelay(
-              motion.context.duration,
-              withTiming(0, { duration: motion.standard.duration }),
-            )
-          : withTiming(0, { duration: motion.standard.duration }),
-      );
-    });
-  const slideAway = (values: ExitAnimationsValues) => {
-    "worklet";
-    return {
-      initialValues: { transform: [{ translateY: dragged.get() }] },
-      animations: {
-        transform: [
-          {
-            translateY: withTiming(values.currentHeight, {
-              duration: motion.standard.duration,
-              reduceMotion: ReduceMotion.Never,
-            }),
-          },
-        ],
-      },
-    };
-  };
-  const follow = useAnimatedStyle(() => ({
-    transform: [{ translateY: dragged.get() }],
-  }));
-  if (!open) return null;
-  const inset = edge === "inset";
-  const foot = typing ? space[2] : Math.max(insets.bottom, space[6]);
+  const [search, setSearch] = useState<BarSearch | null>(null);
+  const [use, setUse] = useState<SearchUse>(null);
+  // It keeps its height while it is searched, so nothing moves under the
+  // finger as the rows get fewer.
+  const holds = Boolean(search?.value);
+  const fills = (height !== "fit" || holds) && styles.filling;
+  const headed = title !== undefined || head !== undefined;
+  const inset = edge === "inset" ? styles.inset : styles.flush;
   const body = (
-    <EdgeTaken.Provider value={inset}>
-      <SheetFoot.Provider value={commit ? 0 : foot}>
+    <EdgeTaken.Provider value={edge === "inset"}>
+      <SheetSearchContext value={commit ? null : setSearch}>
         {children}
-      </SheetFoot.Provider>
+      </SheetSearchContext>
     </EdgeTaken.Provider>
   );
   return (
     <>
-      {/* A `short` sheet stands where the keyboard would, so what was
-          pressed stays readable above it: its dim doesn't blur. */}
       <SheetRecord
         name={track ?? title ?? label ?? "Sheet"}
         closeHowRef={closeHowRef}
       />
-      <Layer
-        onBack={onStepBack ?? close}
+      <BarGrown
+        testID="sheet"
+        label={title ?? label}
+        from={from}
+        height={height}
+        holds={holds}
+        onBack={onStepBack ?? (() => closeBy("back"))}
         onGone={onClose}
         onOutside={() => closeBy("outside")}
+        onDragged={() => closeBy("drag")}
+        asks={changed === true || busy}
+        // A `short` one keeps what was pressed readable above it.
         sharp={height === "short"}
       >
-        {/* The sheet rides above the keyboard, so a search line or a field in
-          it is never typed into blind. */}
-        <KeyboardAvoidingArea style={styles.dock} pointerEvents="box-none">
-          <Animated.View
-            style={[
-              styles.sheet,
-              height !== "fit" && HEIGHT[height],
-              { paddingBottom: foot },
-              follow,
-            ]}
-            // Less motion asked for: the sheet fades in place instead of
-            // travelling. The provider's setting is live; Reanimated's own is
-            // the one the app launched with.
-            entering={
-              reduceMotion
-                ? FadeIn.duration(motion.context.duration).reduceMotion(
-                    ReduceMotion.Never,
-                  )
-                : SlideInDown.duration(motion.context.duration)
-                    .easing(Easing.bezier(...curve.pop))
-                    .reduceMotion(ReduceMotion.Never)
-            }
-            exiting={
-              reduceMotion
-                ? FadeOut.duration(motion.standard.duration).reduceMotion(
-                    ReduceMotion.Never,
-                  )
-                : slideAway
-            }
-            accessibilityViewIsModal
-            accessibilityLabel={title ?? label}
-            onAccessibilityEscape={close}
-          >
-            <GestureDetector gesture={drag}>
-              <View
-                testID="sheet-head"
-                style={
-                  band !== null && [styles.band, { backgroundColor: band }]
-                }
-              >
-                <View
-                  style={styles.handle}
-                  accessible
-                  accessibilityRole="button"
-                  accessibilityLabel={CONTROL_WORDS.close}
-                  accessibilityActions={[{ name: "activate" }]}
-                  onAccessibilityAction={(event) => {
-                    if (event.nativeEvent.actionName === "activate")
-                      closeBy("x");
-                  }}
-                >
-                  <View style={styles.grab} />
-                </View>
-                {title ? (
-                  <View style={styles.head}>
-                    {onStepBack ? (
-                      <View style={styles.stepBack}>
-                        <IconButton
-                          symbol="back"
-                          label={CONTROL_WORDS.back}
-                          track="Sheet step back"
-                          onPress={onStepBack}
-                        />
-                      </View>
-                    ) : null}
-                    <View style={styles.headWords}>
-                      <Text
-                        style={styles.title}
-                        accessibilityRole="header"
-                        numberOfLines={isForm ? 2 : 1}
-                      >
-                        {title}
+        {headed ? (
+          <BarPull testID="sheet-head">
+            <View style={styles.head}>
+              {title ? (
+                <View style={styles.titled}>
+                  <View style={styles.titles}>
+                    <Text
+                      style={styles.title}
+                      accessibilityRole="header"
+                      numberOfLines={2}
+                    >
+                      {title}
+                    </Text>
+                    {meta ? (
+                      <Text style={styles.meta} numberOfLines={2}>
+                        {meta}
                       </Text>
-                      {meta ? (
-                        <Text style={styles.meta} numberOfLines={2}>
-                          {meta}
-                        </Text>
-                      ) : null}
-                    </View>
-                    {isForm ? (
-                      cancel ? (
-                        <LinkButton
-                          label={CONTROL_WORDS.cancel}
-                          track="Cancel sheet"
-                          disabled={busy}
-                          onPress={() => closeBy("cancel")}
-                        />
-                      ) : null
-                    ) : (
-                      <IconButton
-                        surface="glass"
-                        symbol="close"
-                        label={CONTROL_WORDS.close}
-                        track="Close sheet"
-                        onPress={() => closeBy("x")}
-                      />
-                    )}
+                    ) : null}
                   </View>
-                ) : null}
-              </View>
-            </GestureDetector>
-            {scrolls ? (
-              <ScrollView
-                testID="sheet-body"
-                style={styles.body}
-                contentContainerStyle={inset && styles.inset}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                indicatorStyle={scrollbar.indicatorOnPhone}
-              >
-                {body}
-              </ScrollView>
-            ) : (
-              <View
-                testID="sheet-body"
-                style={[
-                  styles.fixedBody,
-                  height !== "fit" && styles.filling,
-                  inset && styles.inset,
-                ]}
-              >
-                {body}
-              </View>
-            )}
-            {commit ? (
-              <View style={styles.foot} testID="sheet-foot">
-                {options}
-                <Button
-                  variant={commit.danger ? "danger" : "main"}
-                  label={commit.label}
-                  track={commit.track}
-                  onPress={commit.onPress}
-                  symbol={commit.symbol}
-                  unmet={commit.unmet}
-                  pending={commit.pending}
-                />
-              </View>
-            ) : null}
-            {/* The sheet's fill carried on below the screen's edge, so its
-                settle past rest never shows the dim under its foot. */}
-            <View
-              style={[styles.skirt, { height: screenHeight * SKIRT_SHARE }]}
-              pointerEvents="none"
+                  {titleEnd ? (
+                    <View style={styles.titleEnd}>{titleEnd}</View>
+                  ) : null}
+                </View>
+              ) : (
+                head
+              )}
+            </View>
+          </BarPull>
+        ) : null}
+        {scrolls ? (
+          <ScrollView
+            testID="sheet-body"
+            style={[styles.body, fills]}
+            contentContainerStyle={[
+              inset,
+              styles.foot,
+              !headed && styles.untitled,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            indicatorStyle={scrollbar.indicatorOnPhone}
+          >
+            {body}
+          </ScrollView>
+        ) : (
+          <View
+            testID="sheet-body"
+            style={[styles.fixedBody, fills, inset, !headed && styles.untitled]}
+          >
+            {body}
+          </View>
+        )}
+        {options ? <View style={styles.options}>{options}</View> : null}
+        <BarRow testID="sheet-foot">
+          {onStepBack ? (
+            <Round
+              symbol="back"
+              label={CONTROL_WORDS.back}
+              track="Sheet step back"
+              onPress={onStepBack}
             />
-          </Animated.View>
-        </KeyboardAvoidingArea>
-      </Layer>
+          ) : aside ? (
+            <Button
+              label={aside.label}
+              track={aside.track}
+              pending={aside.pending}
+              onPress={aside.onPress}
+            />
+          ) : isForm ? (
+            <Button
+              variant="plain"
+              label={CONTROL_WORDS.cancel}
+              track="Cancel sheet"
+              pending={busy}
+              onPress={() => closeBy("cancel")}
+            />
+          ) : null}
+          <View style={styles.middle}>
+            {search ? (
+              <Search search={search} away={false} onUse={setUse} />
+            ) : fact ? (
+              <Text style={styles.fact} numberOfLines={1}>
+                {fact}
+              </Text>
+            ) : null}
+          </View>
+          {commit ? (
+            <Button
+              variant={commit.danger ? "danger" : "main"}
+              label={commit.label}
+              track={commit.track}
+              onPress={commit.onPress}
+              symbol={commit.symbol}
+              unmet={commit.unmet}
+              pending={commit.pending}
+            />
+          ) : isForm || use !== null ? null : (
+            // While a search is used its own X is here.
+            <Round
+              symbol="close"
+              label={CONTROL_WORDS.close}
+              track="Close sheet"
+              onPress={() => closeBy("x")}
+            />
+          )}
+        </BarRow>
+      </BarGrown>
       {guard.dialog}
     </>
   );
 }
 
-/** The room a sheet keeps under what is in it; none where a commit has it. */
-const SheetFoot = createContext(0);
+const SheetSearchContext = createContext<
+  ((search: BarSearch | null) => void) | null
+>(null);
+
+/**
+ * The search of what a sheet lists, typed in the bar's row at its foot, so
+ * the keyboard and the list are both in reach. Drawn outside a sheet (a pill's
+ * bubble, a page), or in one whose commit has that row, it is a search field
+ * where it stands.
+ */
+export function SheetSearch(search: BarSearch) {
+  const tell = useContext(SheetSearchContext);
+  const { value, placeholder, autoFocus, onChange } = search;
+  const change = useRef(onChange);
+  useEffect(() => {
+    change.current = onChange;
+  });
+  useEffect(() => {
+    tell?.({
+      value,
+      placeholder,
+      autoFocus,
+      onChange: (next) => change.current(next),
+    });
+  }, [tell, value, placeholder, autoFocus]);
+  useEffect(() => () => tell?.(null), [tell]);
+  return tell ? null : <SearchField {...search} />;
+}
 
 /** How many rows are left in view above the one a list opens at. */
 const ROWS_ABOVE = 3;
 
 /**
  * The rows of a sheet whose list scrolls by itself (`scrolls={false}`): under
- * tabs that stay put, or opened at one of them. They scroll on to the sheet's
- * bottom edge, and the room the sheet keeps there is under the last of them.
+ * tabs that stay put, or opened at one of them.
  */
 export function SheetList({
   children,
@@ -481,7 +353,6 @@ export function SheetList({
   /** The place, from 0, of a row to have in view as the list opens. */
   opensAt?: number;
 }) {
-  const foot = useContext(SheetFoot);
   const list = useRef<ScrollView>(null);
   const laidOut = useRef<{
     viewport?: number;
@@ -505,8 +376,7 @@ export function SheetList({
     <ScrollView
       ref={list}
       testID="sheet-list"
-      style={{ marginBottom: -foot }}
-      contentContainerStyle={{ paddingBottom: foot }}
+      contentContainerStyle={styles.foot}
       onLayout={({ nativeEvent }) =>
         place({ viewport: nativeEvent.layout.height })
       }
@@ -531,101 +401,58 @@ export function SheetList({
   );
 }
 
-/**
- * A `short` sheet's share of the screen: about where a phone's keyboard
- * reaches (R6Phones; Paul, 2026-11-18: a message's options "should just
- * replace the keyboard"). The timeline reads it to keep a held message
- * above the sheet (#6990).
- */
-const SHORT_SHEET_HEIGHT = "37%";
-export const SHORT_SHEET_SHARE = parseFloat(SHORT_SHEET_HEIGHT) / 100;
+/** The sheet's own edge: its title, and what is in it. */
+const SHEET_EDGE = space[5];
 
-/**
- * How tall the skirt under a sheet's foot is, as a share of the screen.
- * A sheet rises from below the screen, so `curve.pop` carries it past its
- * rest by about 4.3% of the screen's height; a tenth leaves room to spare.
- */
-const SKIRT_SHARE = 0.1;
+/** How far a flush row stops short of the sheet's side. */
+export const SHEET_FLUSH = SHEET_EDGE - size.screenInset;
 
-/** The heights a sheet may stand at besides fitting what is in it. */
-const HEIGHT = StyleSheet.create({
-  short: { height: SHORT_SHEET_HEIGHT },
-  tall: { height: "85%" },
-});
+/** What a sheet leaves of the screen's width, each side together. */
+export const SHEET_SIDES = (size.screenInset + SHEET_EDGE) * 2;
 
 const styles = StyleSheet.create({
-  dock: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    borderTopWidth: 1,
-    ...lifted("onDim", "sheet"),
-    // A long list scrolls inside the sheet; the screen's top stays in view.
-    maxHeight: "85%",
-  },
-  // A band runs to the sheet's rounded top edge, in its corners. Not by
-  // clipping the sheet: that would clip its skirt and its shadow too.
-  band: {
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-  },
-  skirt: {
-    position: "absolute",
-    top: "100%",
-    left: 0,
-    right: 0,
-    backgroundColor: lift.onDim.fill,
-  },
-  // Sized by what is in it, shrinking to fit under the sheet's 85%.
-  body: { flexGrow: 0, flexShrink: 1 },
-  // A body that scrolls by itself still shrinks under the 85%, and a sheet
-  // of a fixed height gives it what the head and the foot leave.
-  fixedBody: { flexShrink: 1, minHeight: 0 },
-  // A sheet of a set height gives its list all the room under the head, so
-  // a list that fills (`flex: 1`) has a height to fill.
-  filling: { flexGrow: 1 },
-  inset: { paddingHorizontal: size.screenInset },
   head: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    minHeight: size.controlLarge,
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
+    paddingHorizontal: SHEET_EDGE,
+    paddingTop: space[4.5],
+    paddingBottom: space[3],
   },
-  headWords: { flex: 1 },
-  // The arrow stands at the sheet's edge; its reach goes past it.
-  stepBack: { marginLeft: -space[3], marginRight: -space[3] },
-  title: { ...text("title"), color: color.text },
-  meta: { ...text("meta"), color: color.textMuted },
-  // Wraps, so at a large text size the commit drops under its options rather
-  // than off the edge.
-  foot: {
+  titled: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  titles: { flex: 1 },
+  // As tall as a line of the title, so the title is where every sheet's is.
+  titleEnd: { marginVertical: -space[2] },
+  title: { ...text("heading", "bold"), color: color.text },
+  meta: { ...text("label"), color: color.textMuted, marginTop: space[0.5] },
+  // Sized by what is in it, shrinking to the room there is.
+  body: { flexGrow: 0, flexShrink: 1 },
+  fixedBody: { flexShrink: 1, minHeight: 0 },
+  // In a sheet of a set height the list has all the room over the row, so
+  // one that fills (`flex: 1`) has a height to fill.
+  filling: { flexGrow: 1 },
+  inset: { paddingHorizontal: SHEET_EDGE },
+  // A flush row's own inset ends at the sheet's edge.
+  flush: { paddingHorizontal: SHEET_FLUSH },
+  untitled: { paddingTop: space[4.5] },
+  foot: { paddingBottom: space[2] },
+  options: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "center",
-    gap: space[1.5],
+    gap: space[2],
+    paddingHorizontal: SHEET_EDGE,
     paddingTop: space[3],
-    paddingHorizontal: size.screenInset,
+    paddingBottom: space[3],
   },
-  handle: {
+  middle: {
+    flex: 1,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    paddingTop: space[2],
-    paddingBottom: space[2],
+    gap: space[1.5],
   },
-  grab: {
-    width: size.grabWidth,
-    height: size.grabHeight,
-    borderRadius: radius.bar,
-    backgroundColor: color.sheetGrabber,
+  fact: {
+    ...text("label"),
+    flexShrink: 1,
+    color: color.textMuted,
+    // Under the title: the row has its own margin already.
+    paddingLeft: SHEET_EDGE - BAR_EDGE,
   },
 });

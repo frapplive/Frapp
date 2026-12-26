@@ -1,45 +1,30 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
-import Animated, {
-  Easing,
-  type ExitAnimationsValues,
-  ReduceMotion,
-  useAnimatedStyle,
-  useDerivedValue,
-  withTiming,
-} from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SheetRecord, useSheetCloseHow } from "@repo/hooks/sheet-record";
 import type { SheetCloseHow } from "@repo/hooks/sheet-record";
 import { CONTROL_WORDS } from "@repo/validation";
 import {
   color,
-  curve,
   entryText,
-  lifted,
-  motion,
   opacity,
   radius,
   scrollbar,
   size,
   space,
 } from "@repo/theme/phone";
-import { KeyboardAvoidingArea, useKeyboardRoom } from "@/lib/keyboard";
+import { BarGrown } from "./bar-grown";
+import { BarRow } from "./bar-row";
 import { BAR_WORD_MAX_SCALE } from "./bar-words";
-import { useFloatingBarBottom } from "./bar-foot";
-import { BAR_EDGE, swapIn } from "./bar-move";
 import { EdgeTaken } from "./edge";
 import { ClearButton, entryPaint, onKeyboardButton } from "./field";
-import { Layer } from "./layer";
 import { pressTag } from "./press-name";
-import { useAccent, useUi } from "./provider";
+import { useAccent } from "./provider";
 import { Symbol, type SymbolName } from "./symbol";
 
 type BarPanelProps = {
@@ -61,11 +46,8 @@ type BarPanelProps = {
 };
 
 /**
- * The bar grown open (#9140): what it holds, with its line to type in at the
- * foot, where the thumb already is. It starts as tall as the bar was and
- * stands as tall as what is in it, up to a little under the clock or, with
- * the keyboard up, in the room the keyboard leaves. It is solid, as
- * everything that is read is.
+ * What the bar's line opens (#9140): what someone can ask, find or make, with
+ * the line to type in at the foot of it, where the bar was.
  *
  * It closes by its X, a tap outside, Android's back or a screen reader's
  * escape. Mount it to open it: the field starts focused each time.
@@ -78,161 +60,83 @@ export function BarPanel({
   children,
 }: BarPanelProps) {
   const accent = useAccent();
-  const { reduceMotion } = useUi();
-  const insets = useSafeAreaInsets();
-  const { height: screen } = useWindowDimensions();
-  const foot = useFloatingBarBottom();
-  const { up } = useKeyboardRoom();
   const { closeHowRef, markClose } = useSheetCloseHow();
   const closeBy = (way: SheetCloseHow) => {
     markClose(way);
     onClose(way);
   };
-  const [content, setContent] = useState(0);
-  // The room under the clock; the keyboard's comes off it as the panel
-  // shrinks to fit (`flexShrink`).
-  const most = screen - insets.top - space[6] - foot;
-  const tall = Math.max(from, Math.min(most, content + size.barRow));
-  const height = useDerivedValue(() =>
-    reduceMotion
-      ? tall
-      : withTiming(tall, {
-          duration: motion.context.duration,
-          easing: Easing.bezier(...curve.settle),
-          reduceMotion: ReduceMotion.Never,
-        }),
-  );
-  const grown = useAnimatedStyle(() => ({ height: height.get() }));
-  const shrink = (values: ExitAnimationsValues) => {
-    "worklet";
-    const to = (value: number) =>
-      withTiming(value, {
-        duration: motion.standard.duration,
-        reduceMotion: ReduceMotion.Never,
-      });
-    return {
-      initialValues: { opacity: 1, height: values.currentHeight },
-      animations: reduceMotion
-        ? { opacity: to(0) }
-        : { opacity: to(0), height: to(from) },
-    };
-  };
   const send = field.value.trim() ? field.send : null;
   return (
     <>
       <SheetRecord name={label} closeHowRef={closeHowRef} />
-      <Layer
+      <BarGrown
+        testID="bar-panel"
+        label={label}
+        from={from}
         onBack={() => closeBy("back")}
         onGone={() => onClose("app")}
         onOutside={() => closeBy("outside")}
       >
-        <KeyboardAvoidingArea style={styles.fill} pointerEvents="box-none">
-          <View
-            style={[
-              styles.dock,
-              {
-                paddingTop: insets.top + space[6],
-                paddingBottom: up ? space[2] : foot,
-              },
-            ]}
-            pointerEvents="box-none"
-          >
-            <Animated.View
-              style={[styles.panel, grown]}
-              exiting={shrink}
-              accessibilityViewIsModal
-              accessibilityLabel={label}
-              onAccessibilityEscape={() => closeBy("back")}
-              testID="bar-panel"
-            >
-              <ScrollView
-                style={styles.body}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                indicatorStyle={scrollbar.indicatorOnPhone}
-                onContentSizeChange={(_width, tallness) => setContent(tallness)}
-              >
-                <Animated.View
-                  style={styles.inside}
-                  entering={swapIn.delay(motion.micro.duration)}
-                >
-                  <EdgeTaken value>{children}</EdgeTaken>
-                </Animated.View>
-              </ScrollView>
-              <View style={styles.foot}>
-                <View style={[styles.well, { borderColor: accent.text }]}>
-                  {field.symbol ? (
-                    <Symbol name={field.symbol} tint={color.textMuted} />
-                  ) : null}
-                  <TextInput
-                    autoFocus
-                    value={field.value}
-                    onChangeText={field.onChange}
-                    placeholder={field.placeholder}
-                    accessibilityLabel={field.placeholder}
-                    returnKeyType={field.send ? "send" : "search"}
-                    onSubmitEditing={onKeyboardButton(() => send?.onPress())}
-                    submitBehavior="submit"
-                    autoCorrect={false}
-                    maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
-                    {...entryPaint(accent)}
-                    style={styles.input}
-                  />
-                  {send ? (
-                    <ClearButton
-                      label={CONTROL_WORDS.clear}
-                      onPress={() => field.onChange("")}
-                    />
-                  ) : null}
-                </View>
-                <Pressable
-                  {...pressTag(send ? "Send from the bar" : "Close the bar")}
-                  accessibilityRole="button"
-                  accessibilityLabel={send ? send.label : CONTROL_WORDS.close}
-                  onPress={send ? send.onPress : () => closeBy("x")}
-                  style={({ pressed }) => [
-                    styles.round,
-                    send && { backgroundColor: accent.primary },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Symbol
-                    name={send ? "send" : "close"}
-                    tint={send ? accent.onPrimary : color.text}
-                  />
-                </Pressable>
-              </View>
-            </Animated.View>
+        <ScrollView
+          style={styles.body}
+          contentContainerStyle={styles.inside}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          indicatorStyle={scrollbar.indicatorOnPhone}
+        >
+          <EdgeTaken value>{children}</EdgeTaken>
+        </ScrollView>
+        <BarRow>
+          <View style={[styles.well, { borderColor: accent.text }]}>
+            {field.symbol ? (
+              <Symbol name={field.symbol} tint={color.textMuted} />
+            ) : null}
+            <TextInput
+              autoFocus
+              value={field.value}
+              onChangeText={field.onChange}
+              placeholder={field.placeholder}
+              accessibilityLabel={field.placeholder}
+              returnKeyType={field.send ? "send" : "search"}
+              onSubmitEditing={onKeyboardButton(() => send?.onPress())}
+              submitBehavior="submit"
+              autoCorrect={false}
+              maxFontSizeMultiplier={BAR_WORD_MAX_SCALE}
+              {...entryPaint(accent)}
+              style={styles.input}
+            />
+            {send ? (
+              <ClearButton
+                label={CONTROL_WORDS.clear}
+                onPress={() => field.onChange("")}
+              />
+            ) : null}
           </View>
-        </KeyboardAvoidingArea>
-      </Layer>
+          <Pressable
+            {...pressTag(send ? "Send from the bar" : "Close the bar")}
+            accessibilityRole="button"
+            accessibilityLabel={send ? send.label : CONTROL_WORDS.close}
+            onPress={send ? send.onPress : () => closeBy("x")}
+            style={({ pressed }) => [
+              styles.round,
+              send && { backgroundColor: accent.primary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Symbol
+              name={send ? "send" : "close"}
+              tint={send ? accent.onPrimary : color.text}
+            />
+          </Pressable>
+        </BarRow>
+      </BarGrown>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { ...StyleSheet.absoluteFill },
-  dock: {
-    flex: 1,
-    justifyContent: "flex-end",
-    paddingHorizontal: size.screenInset,
-  },
-  panel: {
-    ...lifted("onDim"),
-    borderRadius: radius.drop,
-    overflow: "hidden",
-    justifyContent: "flex-end",
-    flexShrink: 1,
-  },
-  body: { flex: 1 },
+  body: { flexGrow: 0, flexShrink: 1 },
   inside: { paddingHorizontal: space[5], paddingTop: space[3] },
-  foot: {
-    height: size.barRow,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: BAR_EDGE,
-    paddingHorizontal: BAR_EDGE,
-  },
   well: {
     flex: 1,
     height: size.barControl,

@@ -181,6 +181,7 @@ describe('Chat hot path (e2e)', () => {
     findByChannel: jest.fn(),
     findPinnedByChannel: jest.fn(),
     updateIfLiveAndUnscheduled: jest.fn(),
+    updateIfLiveAndUnended: jest.fn(),
     findImportantInChannel: jest.fn(),
     findLatestPerChannel: jest.fn(),
     countPinnedByChannel: jest.fn(),
@@ -546,6 +547,24 @@ describe('Chat hot path (e2e)', () => {
       ).toEqual([
         [generalChannel.id, false],
         [dm.id, true],
+      ]);
+    });
+
+    it('GET /channels names the album a channel keeps, and null for one that keeps none', async () => {
+      channelRepoMock.findByChapter.mockResolvedValue([
+        { ...generalChannel, photo_album_id: 'album-1' },
+        { ...dm, photo_album_id: null },
+      ]);
+
+      const response = await request(app.getHttpServer())
+        .get(`${V1}/channels`)
+        .set('authorization', 'Bearer token')
+        .set('x-chapter-id', 'chapter-1')
+        .expect(200);
+
+      expect(response.body).toMatchObject([
+        { id: generalChannel.id, photo_album_id: 'album-1' },
+        { id: dm.id, photo_album_id: null },
       ]);
     });
 

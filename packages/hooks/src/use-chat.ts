@@ -290,13 +290,13 @@ export function useChannelAccessNamesQuery(
   });
 }
 
-export function useChannelMembers(
+/** The read useChannelMembers makes, for a press that can't wait on it. */
+export function channelMembersQuery(
+  client: FrappClient,
+  chapterId: string | null | undefined,
   channelId: string | null | undefined,
-  options?: { enabled?: boolean },
 ) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+  return queryOptions({
     queryKey: ["members", chapterId, "channel", channelId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels/{id}/members", {
@@ -307,6 +307,17 @@ export function useChannelMembers(
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useChannelMembers(
+  channelId: string | null | undefined,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...channelMembersQuery(client, chapterId, channelId),
     enabled: !!chapterId && !!channelId && (options?.enabled ?? true),
   });
 }

@@ -113,7 +113,7 @@ What someone changing a push, the notification list or a notification setting ha
 - Dates are written out in full.
 - Times are in the reader's own zone. When that zone is a guess, the time carries the zone's name, so a guess never passes for their clock.
 - "Required" means what attendance will enforce for that reader.
-- Nobody is told about their own action.
+- Nobody is told about their own action. An event Frapp made from a Find a time is the exception for whoever posted it, because it was made while they were away (#9181).
 - A notice about a vote on bids names no prospect and never says how a vote went, because only some of the chapter may see a result ([`rush.md` § Voting on bids](rush.md#voting-on-bids)).
 - An edit to an event is announced only when its time or place really changes, because the apps send the whole event back on every save.
 - Every sender writes its own title and body. The provider's fallback text is a safety net and is reported when it is used.

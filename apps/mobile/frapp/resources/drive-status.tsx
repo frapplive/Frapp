@@ -78,13 +78,11 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        label={DRIVE_STATUS_WORDS.label}
+        title={DRIVE_STATUS_WORDS.states[state]}
+        meta={connection.folder_name}
+        track={DRIVE_STATUS_WORDS.label}
       >
         <View style={styles.body}>
-          <Text style={[styles.state, { color: STATE_TINT[state] }]}>
-            {DRIVE_STATUS_WORDS.states[state]}
-          </Text>
-          <Text style={styles.name}>{connection.folder_name}</Text>
           <Text style={styles.line}>
             {state === "lost"
               ? DRIVE_STATUS_WORDS.lostLine(status.data.service_account_email)
@@ -270,8 +268,6 @@ const styles = StyleSheet.create({
     height: MARK_SIDE,
   },
   body: { gap: space[1.5] },
-  state: { ...text("label") },
-  name: { ...text("body"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
   actions: {
     flexDirection: "row",

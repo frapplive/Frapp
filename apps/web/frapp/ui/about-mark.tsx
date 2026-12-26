@@ -28,10 +28,13 @@ const MARKS: Readonly<Record<"about" | "lock" | "hidden", SymbolIcon>> = {
 export function AboutMark({
   word,
   mark = "about",
+  beside = "value",
   className,
 }: {
   word: string;
   mark?: keyof typeof MARKS;
+  /** What it stands beside: a page's own name wants a larger one. */
+  beside?: "value" | "title";
   className?: string;
 }) {
   const Glyph = MARKS[mark];
@@ -44,13 +47,17 @@ export function AboutMark({
         aria-label={word}
         data-mark={mark}
         className={cn(
-          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
+          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0",
+          beside === "title" ? "fr:text-text-muted" : "fr:text-text-faint",
           FOCUS_CLASS,
           REACH_CLASS,
           className,
         )}
       >
-        <Glyph aria-hidden="true" className="fr:size-icon-small" />
+        <Glyph
+          aria-hidden="true"
+          className={beside === "title" ? "fr:size-icon" : "fr:size-icon-small"}
+        />
       </button>
     </HoverWord>
   );

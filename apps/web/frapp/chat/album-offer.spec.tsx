@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import {
+  ALBUM_AUDIENCE_LINES,
   ALBUM_OFFER_WORDS,
   CONTROL_WORDS,
   PHOTOS_COPY,
@@ -47,6 +48,7 @@ function open(onMade = vi.fn(), onClose = vi.fn()) {
   render(
     <MakeAlbumDialog
       channelId="c1"
+      channelName="general"
       burst={BURST}
       onClose={onClose}
       onMade={onMade}
@@ -104,6 +106,7 @@ describe("Make an album from these", () => {
       overLimit: false,
       title: "",
       setTitle: form.setTitle,
+      line: null,
       made: false,
       pressWords: PHOTOS_COPY.createAlbum,
       unmet: ALBUM_OFFER_WORDS.needsTitle,
@@ -117,6 +120,7 @@ describe("Make an album from these", () => {
     render(
       <MakeAlbumDialog
         channelId="c1"
+        channelName="general"
         burst={null}
         onClose={vi.fn()}
         onMade={vi.fn()}
@@ -138,6 +142,19 @@ describe("Make an album from these", () => {
     );
     await userEvent.click(button(PHOTOS_COPY.createAlbum));
     expect(form.submit).not.toHaveBeenCalled();
+  });
+
+  it("says who will see an album made in a locked channel, and nothing in an open one", () => {
+    const line = ALBUM_AUDIENCE_LINES.album("exec");
+    open();
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    form.current = { ...form.current, line };
+    open();
+    expect(screen.getByText(line).closest("p")).toHaveAttribute(
+      "role",
+      "status",
+    );
   });
 
   it("types into the title and submits", async () => {

@@ -162,6 +162,7 @@ export async function createChatServiceFixture() {
     compareAndSetFlag: jest.fn(),
     updateIfLive: jest.fn(),
     updateIfLiveAndUnscheduled: jest.fn(),
+    updateIfLiveAndUnended: jest.fn(),
     update: jest.fn(),
   };
 

@@ -23,7 +23,7 @@ import { ReadOnlyRow } from "../shell/read-only-row";
 import { useShellAccess } from "../shell/use-shell-access";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -218,10 +218,7 @@ export function CouncilRecruitmentScreen() {
                 onChange={page.setView}
                 filter={
                   people && view === "candidates"
-                    ? {
-                        count: page.filterCount,
-                        rows: <FilterRowsBody filters={page.filters} />,
-                      }
+                    ? { rows: page.filters }
                     : undefined
                 }
               />

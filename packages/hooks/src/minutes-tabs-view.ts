@@ -190,7 +190,7 @@ export function minutesTasksView(
       },
     ],
     options: [
-      { value: "all", label: copy.everyones, count: tasks.total },
+      { value: "all", label: copy.all, count: tasks.total },
       { value: "mine", label: copy.mine, count: tasks.mine },
     ],
   };
@@ -249,8 +249,7 @@ export function actionItemTaskRefusal(error: unknown): string {
 
 /** What making an item a task came to, for the app to say. */
 export type MinutesItemTaskOutcome =
-  | { ok: true; line: string }
-  | { ok: false; line: string; detail: string };
+  { ok: true; line: string } | { ok: false; line: string; detail: string };
 
 /**
  * Assign and Make a task on posted minutes' Tasks rows (#6062), over the

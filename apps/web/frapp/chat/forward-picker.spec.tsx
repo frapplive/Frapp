@@ -43,6 +43,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Maya Kim" },
+    avatarFor: () => null,
+    avatarTintFor: () => null,
   }),
 }));
 

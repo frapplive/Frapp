@@ -1,6 +1,6 @@
 import type { usePickableRoles } from "@repo/hooks";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
-import { RoleTicks, roleTicksFind } from "../directory/role-ticks";
+import { RoleTicks } from "../directory/role-ticks";
 import { Sheet } from "../ui/sheet";
 import { usePickRole } from "./use-pick-role";
 
@@ -23,12 +23,7 @@ export function PickRolesSheet({
 }) {
   const { pick, tapped } = usePickRole();
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title={WORDS.pickRoles}
-      height={roleTicksFind(pickable.roles.length) ? "tall" : "fit"}
-    >
+    <Sheet open={open} onClose={onClose} title={WORDS.pickRoles}>
       <RoleTicks
         rows={pickable.roles.map((role) => ({
           id: role.id,

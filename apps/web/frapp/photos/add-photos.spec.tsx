@@ -1,10 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { openedAlbum } from "@/tests/photo-albums";
 
 const state = vi.hoisted(() => ({
   run: vi.fn(),
   pending: false,
+  album: undefined as unknown,
+  /** The channels that are locked. */
+  locked: ["c9"],
   channelPhotos: [] as unknown[],
   hasNextPage: false,
   fetchNextPage: vi.fn(),
@@ -25,9 +29,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: [
       { id: "c2", name: "pictures" },
       { id: "c1", name: "general" },
-    ],
+      { id: "c9", name: "exec" },
+    ].map((each) => ({ ...each, locked: state.locked.includes(each.id) })),
     isError: false,
   }),
+  usePhotoAlbum: () => ({ data: state.album }),
   useChannelPhotos: () => ({
     isPending: false,
     isError: false,
@@ -55,20 +61,21 @@ const channelPhoto = (id: string) => ({
 const onDone = vi.fn();
 const onBack = vi.fn();
 
-function draw() {
-  return render(
-    <AddPhotosPane
-      albumId="a"
-      albumTitle="Spring formal"
-      onBack={onBack}
-      onDone={onDone}
-    />,
-  );
-}
+const pane = () => (
+  <AddPhotosPane
+    albumId="a"
+    albumTitle="Spring formal"
+    onBack={onBack}
+    onDone={onDone}
+  />
+);
+const draw = () => render(pane());
 
 beforeEach(() => {
   state.run.mockReset().mockResolvedValue({});
   state.pending = false;
+  state.album = openedAlbum();
+  state.locked = ["c9"];
   state.channelPhotos = [channelPhoto("x1"), channelPhoto("x2")];
   state.hasNextPage = false;
   state.fetchNextPage.mockReset();
@@ -78,12 +85,14 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn();
 });
 
-async function pickChannelPhoto(name: string) {
+async function openChannel(name: string) {
   await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
   await userEvent.click(screen.getByRole("button", { name: /Pick a channel/ }));
-  await userEvent.click(
-    await screen.findByRole("option", { name: "#pictures" }),
-  );
+  await userEvent.click(await screen.findByRole("option", { name }));
+}
+
+async function pickChannelPhoto(name: string, channel = "pictures") {
+  await openChannel(channel);
   await userEvent.click(screen.getByRole("button", { name }));
 }
 
@@ -126,15 +135,21 @@ describe("Add photos (#7694)", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it("lists the channels by name", async () => {
+  it("lists the channels by name, a locked one with its lock", async () => {
     draw();
     await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
     await userEvent.click(
       screen.getByRole("button", { name: /Pick a channel/ }),
     );
+    const rows = await screen.findAllByRole("option");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "exec",
+      "general",
+      "pictures",
+    ]);
     expect(
-      (await screen.findAllByRole("option")).map((row) => row.textContent),
-    ).toEqual(["#general", "#pictures"]);
+      rows.map((row) => row.querySelector(".lucide-lock") !== null),
+    ).toEqual([true, false, false]);
   });
 
   it("takes no more than 50 at a time, and says so", async () => {
@@ -252,5 +267,141 @@ describe("Add photos (#7694)", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("who will see photos from a locked channel", () => {
+  /** The member's own album with nothing in it: its first photos decide. */
+  const empty = () => openedAlbum({ photos: [], can_limit: true });
+  const audience = () => screen.queryByRole("status")?.textContent ?? null;
+  const add = async (label: string) => {
+    await userEvent.click(screen.getByRole("button", { name: label }));
+    return state.run.mock.lastCall?.[0] as {
+      chatAttachmentIds: string[];
+      limitedToChannelId: string | null;
+    };
+  };
+
+  it("says a new album becomes the channel's before anything is picked, and sends that with the add", async () => {
+    state.album = empty();
+    draw();
+    expect(audience()).toBeNull();
+    await openChannel("exec");
+    expect(audience()).toBe("Only people in exec will see this album.");
+    await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 2" }));
+    expect(await add("Add 1 photo")).toMatchObject({
+      chatAttachmentIds: ["x1"],
+      limitedToChannelId: "c9",
+    });
+  });
+
+  it("keeps saying it on Upload, with the lock the picker no longer shows", async () => {
+    state.album = empty();
+    draw();
+    await pickChannelPhoto("Photo 1 of 2", "exec");
+    const lock = () =>
+      screen.getByRole("status").querySelector(".lucide-lock") !== null;
+    expect(lock()).toBe(false);
+    await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
+    expect(audience()).toBe("Only people in exec will see this album.");
+    expect(lock()).toBe(true);
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    expect(await add("Add 2 photos")).toMatchObject({
+      limitedToChannelId: "c9",
+    });
+  });
+
+  it("says the photos alone stay with the channel in an album more people see, and sends no limit", async () => {
+    draw();
+    await pickChannelPhoto("Photo 1 of 2", "exec");
+    expect(audience()).toBe("Only people in exec will see these.");
+    // With another channel's beside them, only its own.
+    await userEvent.click(screen.getByRole("button", { name: /^Pick a chan/ }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "pictures" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Photo 2 of 2" }));
+    expect(audience()).toBe("Only people in exec will see its photos.");
+    expect(await add("Add 2 photos")).toMatchObject({
+      chatAttachmentIds: ["x1", "x2"],
+      limitedToChannelId: null,
+    });
+  });
+
+  it("says nothing for an open channel, or an album that is the channel's already", async () => {
+    state.album = empty();
+    const first = draw();
+    await pickChannelPhoto("Photo 1 of 2");
+    expect(audience()).toBeNull();
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: null,
+    });
+    first.unmount();
+    state.album = openedAlbum({ limited_to: { id: "c9", name: "exec" } });
+    draw();
+    await pickChannelPhoto("Photo 1 of 2", "exec");
+    expect(audience()).toBeNull();
+  });
+
+  it("sends an album's own lock with photos of the member's own, so one limited since is refused", async () => {
+    state.album = openedAlbum({ limited_to: { id: "c9", name: "exec" } });
+    draw();
+    await userEvent.upload(screen.getByTestId("album-upload-input"), [
+      jpeg("one.jpg"),
+    ]);
+    expect(audience()).toBeNull();
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: "c9",
+    });
+  });
+
+  it("goes by a channel locked since its photos were picked", async () => {
+    state.album = empty();
+    const view = draw();
+    await pickChannelPhoto("Photo 1 of 2");
+    expect(audience()).toBeNull();
+    state.locked = ["c2", "c9"];
+    view.rerender(pane());
+    expect(audience()).toBe("Only people in pictures will see this album.");
+    expect(await add("Add 1 photo")).toMatchObject({
+      limitedToChannelId: "c2",
+    });
+  });
+
+  it("takes the line down with the last pick from it", async () => {
+    draw();
+    await pickChannelPhoto("Photo 1 of 2", "exec");
+    await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
+    expect(audience()).toBe("Only people in exec will see these.");
+    await userEvent.click(screen.getByRole("radio", { name: "Channel" }));
+    await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 2" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Upload" }));
+    expect(audience()).toBeNull();
+  });
+
+  it("says so in the server's words when the album changed meanwhile, and keeps the picks", async () => {
+    state.album = empty();
+    state.run.mockRejectedValue({
+      statusCode: 409,
+      message:
+        "This album changed while you were adding. Check who can see it, then add the photos again.",
+    });
+    draw();
+    await pickChannelPhoto("Photo 1 of 2", "exec");
+    await add("Add 1 photo");
+    await vi.waitFor(() =>
+      expect(said.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: "Couldn't add the photos. This album changed while you were adding. Check who can see it, then add the photos again.",
+        }),
+      ),
+    );
+    expect(onDone).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Photo 1 of 2" }),
+    ).toHaveAttribute("aria-pressed", "true");
   });
 });

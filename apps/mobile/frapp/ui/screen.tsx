@@ -170,8 +170,8 @@ type ScreenProps = {
    */
   bar?: BarAsks;
   /**
-   * The content starts at the screen's very top, under the clock: a photo
-   * that fills the top of your Profile (Paul, 2026-12-14).
+   * The content starts at the screen's very top, under the clock: an album's
+   * cover (`Poster`).
    */
   bleed?: boolean;
   /**

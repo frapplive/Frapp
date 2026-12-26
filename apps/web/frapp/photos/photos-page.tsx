@@ -19,7 +19,6 @@ import {
   PHOTOS_WRITE_FAILED,
   WEB_ADDRESS_PARAMS,
   deleteAlbumConfirm,
-  photoCountLabel,
   searchAlbumsLabel,
 } from "@repo/validation";
 import {
@@ -32,9 +31,8 @@ import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useRecordBack } from "../shell/place-address";
 import { useShellAccess } from "../shell/use-shell-access";
 import { warmsAddress } from "../shell/warms-address";
-import { cn } from "../ui/cn";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
-import { FOCUS_CLASS } from "../ui/focus";
+import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { ErrorCard } from "../ui/states";
@@ -47,21 +45,17 @@ import {
   type AlbumTitleAsk,
 } from "./album-dialogs";
 import { AlbumPane } from "./album-pane";
-import {
-  ALBUM_GRID_CLASS,
-  PHOTO_CORNER_CLASS,
-  PhotoSquare,
-} from "./photo-square";
-import { TileMenu } from "./tile-menu";
+import { ALBUM_GRID_CLASS, AlbumTile } from "./album-tile";
 
 const A = WEB_ADDRESS_PARAMS.photos;
 const ADD_PANEL = DOCKED_PANELS.photos.add;
 
 /**
  * Photos in the new Frapp (3H, #7694; P3HPhotos): under More on web. The
- * chapter's albums as a grid of covers, newest first, each with its title and
- * "12 photos", because a photo is the one thing in Frapp a member finds by
- * looking rather than by reading (Google Photos' Albums, GroupMe's Gallery).
+ * chapter's albums as a grid of covers, newest first and largest, each with
+ * its title and "12 photos" on it (`AlbumTile`), because a photo is the one
+ * thing in Frapp a member finds by looking rather than by reading (Google
+ * Photos' Albums, GroupMe's Gallery).
  * The header holds search over the titles and **New album**, which asks for a
  * title and goes straight into the new album's Add photos, as today.
  *
@@ -74,7 +68,8 @@ const ADD_PANEL = DOCKED_PANELS.photos.add;
  * again once before it is called gone (`useGoneAfterRecheck`); a gone album
  * says so in one line where the covers are.
  *
- * Every member reads every album and may make one. The album's maker or
+ * Every member may make an album, and reads every one but those of the locked
+ * channels they aren't in. The album's maker or
  * whoever manages albums (`can_edit`) gets a cover's menu, a right click or
  * its "...": Rename, then Delete album, red and last. A council has no
  * albums: the shell draws no door to it and its gate moves a council on.
@@ -164,6 +159,24 @@ export function PhotosPage() {
   const rename = (album: { id: string; title: string }) =>
     setAsking({ kind: "rename", album: { id: album.id, title: album.title } });
 
+  const albumEntries = (album: PhotoAlbumSummary): MenuEntry[] =>
+    album.can_edit
+      ? [
+          {
+            label: PHOTOS_COPY.rename,
+            icon: <S.edit aria-hidden="true" />,
+            onSelect: () => rename(album),
+          },
+          "separator",
+          {
+            label: PHOTOS_COPY.deleteAlbum,
+            icon: <S.delete aria-hidden="true" />,
+            danger: true,
+            onSelect: () => setDeleting({ id: album.id, title: album.title }),
+          },
+        ]
+      : [];
+
   const dialogs = (
     <>
       <AlbumTitleDialog
@@ -183,7 +196,6 @@ export function PhotosPage() {
 
   // An album open: it takes the page, with a crumb back to Photos.
   if (openId !== null && !dead) {
-    const knownTitle = listed?.title ?? null;
     return (
       <>
         <Pane>
@@ -191,7 +203,7 @@ export function PhotosPage() {
             <AddPhotosPane
               key={`add-${openId}`}
               albumId={openId}
-              albumTitle={knownTitle ?? PHOTOS_COPY.title}
+              albumTitle={listed?.title ?? PHOTOS_COPY.title}
               onBack={closeAdd}
               onDone={closeAdd}
               onClose={onClose}
@@ -200,7 +212,6 @@ export function PhotosPage() {
             <AlbumPane
               key={openId}
               albumId={openId}
-              knownTitle={knownTitle}
               back={albumBack}
               onAdd={openAdd}
               onRename={rename}
@@ -242,18 +253,24 @@ export function PhotosPage() {
     body = <NothingFound query={typed} onClear={() => setQuery("")} />;
   } else {
     body = (
-      <ul role="list" className={ALBUM_GRID_CLASS}>
-        {shown.map((album) => (
-          <AlbumTile
-            key={album.id}
-            album={album}
-            busy={busyId === album.id}
-            onOpen={() => openAlbum(album.id)}
-            onRename={() => rename(album)}
-            onDelete={() => setDeleting({ id: album.id, title: album.title })}
-          />
-        ))}
-      </ul>
+      <div className="fr:@container">
+        <ul role="list" className={ALBUM_GRID_CLASS}>
+          {shown.map((album, index) => (
+            <AlbumTile
+              key={album.id}
+              album={album}
+              // An album nobody has filled is no bigger than the rest.
+              lead={index === 0 && album.cover !== null}
+              busy={busyId === album.id}
+              entries={albumEntries(album)}
+              {...warmsAddress(
+                `${PLACE_PATHS.photos}?${A.album}=${encodeURIComponent(album.id)}`,
+              )}
+              onClick={() => openAlbum(album.id)}
+            />
+          ))}
+        </ul>
+      </div>
     );
   }
 
@@ -296,71 +313,3 @@ export function PhotosPage() {
     </>
   );
 }
-
-/**
- * One album: its cover cropped square, its title, and "12 photos" under it.
- * An album with no photos draws the photo symbol on the neutral step.
- */
-function AlbumTile({
-  album,
-  busy,
-  onOpen,
-  onRename,
-  onDelete,
-}: {
-  album: PhotoAlbumSummary;
-  busy: boolean;
-  onOpen: () => void;
-  onRename: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <TileMenu
-      name={album.title}
-      busy={busy}
-      entries={
-        album.can_edit
-          ? [
-              {
-                label: PHOTOS_COPY.rename,
-                icon: <S.edit aria-hidden="true" />,
-                onSelect: onRename,
-              },
-              "separator",
-              {
-                label: PHOTOS_COPY.deleteAlbum,
-                icon: <S.delete aria-hidden="true" />,
-                danger: true,
-                onSelect: onDelete,
-              },
-            ]
-          : []
-      }
-    >
-      <button
-        type="button"
-        {...warmsAddress(
-          `${PLACE_PATHS.photos}?${A.album}=${encodeURIComponent(album.id)}`,
-        )}
-        onClick={onOpen}
-        className={cn(
-          "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:flex-col fr:gap-2 fr:border-0 fr:bg-transparent fr:p-0 fr:text-left",
-          PHOTO_CORNER_CLASS,
-          FOCUS_CLASS,
-        )}
-      >
-        <PhotoSquare photo={album.cover ?? null} />
-        <span className="fr:min-w-0">
-          <span className="fr:block fr:truncate fr:text-body fr:font-semibold fr:text-text">
-            {album.title}
-          </span>
-          <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted fr:tabular-nums">
-            {photoCountLabel(album.photo_count)}
-          </span>
-        </span>
-      </button>
-    </TileMenu>
-  );
-}
-
-/** Covers standing in for albums while the list loads. */

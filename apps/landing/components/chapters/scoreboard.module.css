@@ -1,0 +1,260 @@
+/* From one side of the screen to the other, past the room's gutters. */
+.across {
+  margin: 0 calc(-1 * var(--site-gutter));
+}
+
+.frame {
+  position: relative;
+  z-index: 3;
+  width: min(880px, 62vw);
+  margin: clamp(62px, 5.2vw, 78px) auto 0;
+  padding: 13px;
+  border-radius: 10px;
+  background:
+    radial-gradient(30% 60px at 50% 0, rgba(255, 243, 207, 0.3), transparent),
+    #1f5a48;
+  box-shadow:
+    inset 0 0 0 3px #2f7a62,
+    0 18px 30px rgba(2, 10, 18, 0.5);
+}
+.lamps {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% - 2px);
+  left: 0;
+  display: flex;
+  justify-content: space-around;
+  height: 36px;
+}
+.lamps svg {
+  width: auto;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 4px 9px rgba(255, 238, 190, 0.5));
+}
+/* The two posts it stands on, down behind the people, who are further down the wider the stands are. */
+.legs {
+  --post: #1a4c3e;
+  --tall: max(260px, 14vw);
+  position: relative;
+  z-index: 0;
+  width: min(640px, 46vw);
+  height: var(--tall);
+  margin: 0 auto calc(-1 * var(--tall));
+  background: linear-gradient(
+    90deg,
+    var(--post) 26px,
+    transparent 26px calc(100% - 26px),
+    var(--post) calc(100% - 26px)
+  );
+}
+.stands {
+  margin-top: 16px;
+  pointer-events: none;
+}
+
+/* A copy of the app's board: every chapter's suggestions, and an upvote for each. */
+.board {
+  --row: #1a191e;
+  padding: 22px 24px 24px;
+  border-radius: 5px;
+  background: #121116;
+}
+/* Clear of the nav when the keyboard gets to one. */
+.board :is(a, button) {
+  scroll-margin: 110px 0 24px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.head h3 {
+  font-size: 27px;
+  line-height: 1.55;
+  letter-spacing: -0.02em;
+}
+.board ul {
+  margin: 16px 0 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background: var(--row);
+  list-style: none;
+}
+.board li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 9px 18px 9px 13px;
+}
+.board li + li {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+.board button {
+  display: grid;
+  flex: none;
+  align-content: center;
+  place-items: center;
+  gap: 1px;
+  width: 50px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #2f2e34;
+  color: #fff;
+  font-weight: 700;
+  font-size: 14.5px;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.board button:hover {
+  background: #3b3a41;
+}
+.board button[aria-pressed="true"] {
+  background: #4a3507;
+  color: #fdc554;
+}
+.board button:active {
+  scale: 0.95;
+}
+.asks {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+.asks b {
+  display: block;
+  font-weight: 600;
+  font-size: 16.5px;
+  text-wrap: pretty;
+}
+.asks p {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.faces {
+  --face: 27px;
+  --under: 4px;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  min-width: calc(var(--most) * (var(--face) - var(--under)));
+}
+.faces i {
+  display: grid;
+  place-items: center;
+  width: var(--face);
+  height: var(--face);
+  margin-left: calc(-1 * var(--under));
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--row);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 10.5px;
+  line-height: 1;
+}
+.faces .more {
+  background: #35343b;
+  color: #fff;
+  font-weight: 600;
+  font-size: 12px;
+}
+.comments {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 38px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 15px;
+}
+.comments svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board button {
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+}
+
+@media (max-width: 899px) {
+  .frame {
+    width: min(560px, 100% - 20px);
+    margin-top: 48px;
+    padding: 8px;
+  }
+  .lamps {
+    height: 28px;
+  }
+  .lamps svg:nth-child(n + 4) {
+    display: none;
+  }
+  .legs {
+    width: 62%;
+  }
+  .stands {
+    margin-top: 12px;
+  }
+  .board {
+    padding: 14px 12px;
+  }
+  .head h3 {
+    font-size: 23px;
+  }
+  .head a {
+    min-height: 40px;
+    position: relative;
+    padding: 0 15px;
+    font-size: 14.5px;
+  }
+  /* A finger needs more room than the button has. */
+  .head a::after {
+    content: "";
+    position: absolute;
+    inset: -2px 0;
+  }
+  .board li {
+    gap: 11px;
+    padding: 9px 12px 9px 9px;
+  }
+  .asks b {
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  /* As the app does in a narrow window: no faces and no day. */
+  .rest,
+  .faces {
+    display: none;
+  }
+}
+@media (max-width: 374px) {
+  .asks p {
+    white-space: normal;
+  }
+}
+@media (max-width: 359px) {
+  .head h3 {
+    font-size: 20px;
+  }
+  .head a {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}

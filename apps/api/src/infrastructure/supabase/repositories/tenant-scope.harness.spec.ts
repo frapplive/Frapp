@@ -878,6 +878,24 @@ describe('tenant-scope harness', () => {
       expect(rows).toHaveLength(1);
     });
 
+    it('filters a canned RPC array by a column as PostgREST would', async () => {
+      const harness = createTenantHarness({
+        tables: widgets(),
+        rpc: { ranked: { data: [{ k: 'a' }, { k: 'b' }] } },
+      });
+      const where = async (k: string) => {
+        const { data } = await (harness.client as any)
+          .rpc('ranked', { p_chapter_id: CHAPTER_B })
+          .eq('k', k);
+        return data as unknown[];
+      };
+
+      // A filter that passed every row would let a "does this one show?" read
+      // answer yes for any id.
+      expect(await where('b')).toEqual([{ k: 'b' }]);
+      expect(await where('c')).toEqual([]);
+    });
+
     it('orders and pages a canned RPC array as PostgREST would', async () => {
       const harness = createTenantHarness({
         tables: widgets(),

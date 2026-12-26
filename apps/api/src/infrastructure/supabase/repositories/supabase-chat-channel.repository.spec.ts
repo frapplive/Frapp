@@ -68,6 +68,29 @@ describe('SupabaseChatChannelRepository — tenant scope', () => {
     expect(channels.map((c) => c.id)).toEqual([CHANNEL_B]);
   });
 
+  it('findByChapter says which album each channel keeps, in the one read', async () => {
+    // As PostgREST answers the embed: a list, though it holds at most one.
+    const withAlbums = seed().chat_channels.map((channel) => ({
+      ...channel,
+      kept_album: [{ id: 'album-1' }],
+    }));
+    const without = withAlbums.map((channel, at) => ({
+      ...channel,
+      id: [CHANNEL_A, CHANNEL_B][at].replace(/80$/, '81'),
+      created_at: '2026-01-02T00:00:00.000Z',
+      kept_album: [],
+    }));
+    harness = createTenantHarness({
+      tables: { chat_channels: [...withAlbums, ...without] },
+    });
+    repo = new SupabaseChatChannelRepository(harness.client);
+
+    const channels = await repo.findByChapter(CHAPTER_B);
+
+    expect(channels.map((c) => c.photo_album_id)).toEqual(['album-1', null]);
+    expect(channels.some((c) => 'kept_album' in c)).toBe(false);
+  });
+
   it('findByName resolves the caller chapter channel, not its same-named twin', async () => {
     const channel = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByName(CHAPTER_B, 'general'),

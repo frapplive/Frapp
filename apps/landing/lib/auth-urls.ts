@@ -21,6 +21,8 @@ const SIGN_IN_PATH = "/sign-in";
 const START_PATH = "/found";
 const START_COUNCIL_PATH = "/start-council";
 const SUGGESTIONS_PATH = "/suggestions";
+/** A chapter's plan, with the link it brings other chapters in by. */
+const CHAPTER_PLAN_PATH = "/settings/chapter/billing";
 const JOIN_PATH = "/join";
 
 export interface AuthUrls {
@@ -31,6 +33,8 @@ export interface AuthUrls {
   startCouncilUrl: string;
   /** The suggestions board (#8869), which any Frapp account can read. */
   suggestionsUrl: string;
+  /** The chapter's plan, where its link to bring in another one is. */
+  chapterPlanUrl: string;
 }
 
 type JoinSearch =
@@ -121,6 +125,7 @@ export function buildAuthUrls(
     startUrl: authUrl(START_PATH, appBaseUrl),
     startCouncilUrl: authUrl(START_COUNCIL_PATH, appBaseUrl),
     suggestionsUrl: authUrl(SUGGESTIONS_PATH, appBaseUrl),
+    chapterPlanUrl: authUrl(CHAPTER_PLAN_PATH, appBaseUrl),
   };
 }
 

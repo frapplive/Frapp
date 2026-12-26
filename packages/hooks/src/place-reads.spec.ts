@@ -85,4 +85,22 @@ describe("recordRead", () => {
       "t",
     ]);
   });
+
+  it("reads an album's first page as its page keeps it, and no further", async () => {
+    const first = { title: "Spring formal", photos: [], next_after: "p90" };
+    const GET = vi.fn(async () => ({ data: first }));
+    const queryClient = new QueryClient();
+    const read = recordRead(
+      { client: { GET } as unknown as FrappClient, chapterId: "c" },
+      { kind: "album", id: "a" },
+    );
+    startReads(queryClient, [read]);
+    await vi.waitFor(() =>
+      expect(queryClient.getQueryData(read.queryKey)).toEqual({
+        pages: [first],
+        pageParams: [null],
+      }),
+    );
+    expect(GET).toHaveBeenCalledOnce();
+  });
 });

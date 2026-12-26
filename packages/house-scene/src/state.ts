@@ -6,6 +6,7 @@ import {
   type HouseLook,
   type HousePerson,
   type HouseRoom,
+  type HouseSetting,
   type HouseYou,
 } from "./view";
 
@@ -68,6 +69,8 @@ export class SceneState {
   digits = 0;
   bulbLitAt: number[] = [0, 0, 0, 0, 0, 0];
   letters: string | null = null;
+  /** 0 with nobody home yet, 1 with all its lights on, which come on from left to right (`street/waking.ts`). */
+  awake = 1;
 
   room: HouseRoom = "chapter";
   light = 0;
@@ -127,6 +130,9 @@ export class SceneState {
   moon: Follower | null = null;
   /** The line on the screen the picture ends at, over the words: the house's step, and the foot of what is in the room. */
   foot = { outside: 0, room: 0 };
+
+  /** What the page round it asked for, which no change of view undoes. */
+  setting: HouseSetting = {};
 
   /** The free part of the screen, easing after the one the app gives. */
   frame: HouseFrame = { top: 56, right: 0, bottom: 200, left: 0 };

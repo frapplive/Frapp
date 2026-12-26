@@ -112,6 +112,7 @@ describe('ScheduledJobsService.sweepSilentRecordings', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
   });
 

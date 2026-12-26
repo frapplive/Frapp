@@ -13,6 +13,7 @@ export function Fact({
   value,
   spoken,
   center = false,
+  stacked = false,
   children,
 }: {
   label: string;
@@ -22,10 +23,13 @@ export function Fact({
   spoken?: string;
   /** A control answers it: centred on the row, not on the label's line. */
   center?: boolean;
+  /** The answer goes under the label, with the whole row to itself. */
+  stacked?: boolean;
   children?: ReactNode;
 }) {
   const row: ViewStyle[] = [styles.fact];
   if (center) row.push(styles.factCenter);
+  if (stacked) row.push(styles.factStacked);
   const said = value ?? spoken;
   return (
     <View
@@ -33,8 +37,10 @@ export function Fact({
       accessibilityLabel={said !== undefined ? `${label}, ${said}` : undefined}
       style={row}
     >
-      <Text style={styles.factLabel}>{label}</Text>
-      <View style={styles.factAnswer}>
+      <Text style={[styles.factLabel, stacked && styles.labelOver]}>
+        {label}
+      </Text>
+      <View style={[styles.factAnswer, stacked && styles.answerUnder]}>
         {value !== undefined ? (
           <Text style={styles.factValue}>{value}</Text>
         ) : (
@@ -55,6 +61,9 @@ const styles = StyleSheet.create({
     paddingVertical: space[2.5],
   },
   factCenter: { alignItems: "center" },
+  factStacked: { flexDirection: "column", alignItems: "stretch", gap: 0 },
+  labelOver: { width: "auto" },
+  answerUnder: { flex: 0 },
   // A third of the row, as web's fact rows give the label.
   factLabel: {
     width: "33%",

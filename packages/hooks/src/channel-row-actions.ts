@@ -35,6 +35,8 @@ export type ChannelRowActionKey =
   // The new look's own rows (#7899): a channel's pinned messages, a group
   // conversation's name, and leaving a group conversation.
   | "pinned-messages"
+  // The channel's photo album: open it, or make it (#6438).
+  | "photo-album"
   | "name"
   | "people"
   | "leave";
@@ -58,7 +60,16 @@ export const ARRANGE_CHANNELS_LABEL = "Arrange channels";
 export const MANAGE_CHANNELS_PERMISSION = "channels:manage";
 
 export interface ChannelRowActionInput {
-  channel: { type: string; name: string; hidden?: boolean | null };
+  channel: {
+    type: string;
+    name: string;
+    hidden?: boolean | null;
+    /**
+     * The album the channel keeps, `null` for none. Left out where it isn't
+     * known, which offers neither opening nor making one.
+     */
+    photo_album_id?: string | null;
+  };
   /** The row is unread by the server's counts. Unknown counts are `false`. */
   unread: boolean;
   /**
@@ -99,6 +110,13 @@ export interface ChannelRowActionInput {
     group?: boolean;
     /** The surface lists a group conversation's people from here (#7899). */
     people?: boolean;
+    /**
+     * The surface opens and makes a channel's photo album from here: opening
+     * it is everyone's who reads the channel, making it an officer's, as
+     * `PUT /v1/albums/channels/{id}/album` checks. A locked channel's too,
+     * since its album is only for the people in it.
+     */
+    photoAlbum?: boolean;
   };
 }
 
@@ -130,6 +148,12 @@ export function channelRowActions({
   if (pinned !== null && !channel.hidden) member.push("toggle-pin");
   member.push("notifications");
   if (surface.pinnedMessages) member.push("pinned-messages");
+  if (
+    surface.photoAlbum &&
+    chapterChannel &&
+    (channel.photo_album_id || (channel.photo_album_id === null && manages))
+  )
+    member.push("photo-album");
   if (surface.group && channel.type === "GROUP_DM") {
     member.push("name");
     if (surface.people) member.push("people");

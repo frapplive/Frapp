@@ -664,10 +664,6 @@ vi.mock("react-native-reanimated", () => {
     FadeIn: entering({ animation: "FadeIn" }),
     // A layer fades out as it closes.
     FadeOut: entering({ animation: "FadeOut" }),
-    // The new Frapp's sheet rises from the foot and leaves the same way
-    // (`frapp/ui/sheet.tsx`).
-    SlideInDown: entering({ animation: "SlideInDown" }),
-    SlideOutDown: entering({ animation: "SlideOutDown" }),
     FadeInUp: entering({ animation: "FadeInUp" }),
     // The first screen's picture: each part fades up into its place.
     FadeInDown: entering({ animation: "FadeInDown" }),

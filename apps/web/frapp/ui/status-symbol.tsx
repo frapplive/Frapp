@@ -39,6 +39,14 @@ const STATUS_COLOR_CLASSES: Readonly<Record<StatusSymbolName, string>> = {
   duplicate: "fr:text-warn",
 };
 
+const GLYPH_SIZE_CLASSES = {
+  regular: "fr:size-icon",
+  /** Beside a line set larger than a row's title. */
+  large: "fr:size-icon-large",
+  /** In a face's corner badge, as tall as its type. */
+  badge: undefined,
+} as const;
+
 /**
  * The status's picture alone, in its colour, for where its word is already
  * written beside it ("Passed" on a vote's page) or read with the row it is
@@ -46,23 +54,30 @@ const STATUS_COLOR_CLASSES: Readonly<Record<StatusSymbolName, string>> = {
  */
 export function StatusGlyph({
   status,
-  large = false,
+  size = "regular",
 }: {
   status: StatusSymbolName;
-  /** Beside a line set larger than a row's title. */
-  large?: boolean;
+  size?: keyof typeof GLYPH_SIZE_CLASSES;
 }) {
   const className = cn(
     "fr:shrink-0",
-    large ? "fr:size-icon-large" : "fr:size-icon",
+    GLYPH_SIZE_CLASSES[size],
     STATUS_COLOR_CLASSES[status],
   );
   if (status === "duplicate") {
-    return <S.possibleDuplicate aria-hidden="true" className={className} />;
+    return (
+      <S.possibleDuplicate
+        aria-hidden="true"
+        size="1em"
+        className={className}
+      />
+    );
   }
   return (
     <svg
       aria-hidden="true"
+      width="1em"
+      height="1em"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

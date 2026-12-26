@@ -1,7 +1,8 @@
 import { clamp, lerp, once, seeded, TAU } from "../draw/maths";
 import { box, cut, lobes, sheet } from "../draw/paper";
-import type { Stage } from "../draw/stage";
+import type { Point, Stage } from "../draw/stage";
 import type { Parts } from "../scene-parts";
+import { isOn } from "./waking";
 
 /** The lamp posts, nearest the house first: how far from you, and how far out from the path. */
 const POSTS = [
@@ -11,6 +12,14 @@ const POSTS = [
 ] as const;
 /** How far out from the path the nearest pair goes, with their feet, and where they stand. */
 export const STREET = { half: POSTS[2].out + 3, z: POSTS[2].z } as const;
+/** The line on the posts their lights hang from. */
+const WIRE = 147;
+/** The pole a pair of houses share: for each, the post nearest you on the side the other one is. */
+export const sharedPole = (house: "left" | "right"): Point => [
+  180 + (house === "left" ? 1 : -1) * POSTS[2].out,
+  WIRE,
+  POSTS[2].z,
+];
 const SIDES = [-1, 1] as const;
 const LEAVES = ["#1f4d54", "#27616a", "#2f7078"] as const;
 
@@ -90,7 +99,8 @@ function tree(stage: Stage, x: number, z: number, which: 0 | 1, size: number) {
 }
 
 /** One string of lights, from a post to the next one nearer you. */
-function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
+function lights(parts: Parts, side: -1 | 1, n: 0 | 1): void {
+  const { stage } = parts;
   const { ctx, eye } = stage;
   const { globalAlpha: all } = ctx;
   const from = POSTS[n];
@@ -98,7 +108,7 @@ function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
   const at = (u: number) =>
     [
       180 + side * lerp(from.out, to.out, u),
-      147 +
+      WIRE +
         Math.sin(u * Math.PI) * 11 +
         Math.sin(stage.time * 0.9 + u * 3 + n) * 0.4,
       lerp(from.z, to.z, u),
@@ -119,18 +129,22 @@ function lights(stage: Stage, side: -1 | 1, n: 0 | 1): void {
     const [x, y, z] = at(i / 7);
     const [cx, cy, scale] = stage.project([x, y + 1.3, z]);
     const radius = 9 * scale;
+    /** How far out from the house it hangs. */
+    const out = (n * 6 + i) / 12;
     ctx.save();
     ctx.globalAlpha = all * clamp((z - eye.z - 9) / 16);
-    ctx.fillStyle = stage.radial(
-      cx,
-      cy,
-      radius,
-      "rgba(255,205,120,.55)",
-      "rgba(255,190,100,.12)",
-      "rgba(255,190,100,0)",
-    );
-    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-    stage.dot(cx, cy, 1.5 * scale, "#fff0c4");
+    if (side < 0 ? isOn(parts, "left", 1 - out) : isOn(parts, "right", out)) {
+      ctx.fillStyle = stage.radial(
+        cx,
+        cy,
+        radius,
+        "rgba(255,205,120,.55)",
+        "rgba(255,190,100,.12)",
+        "rgba(255,190,100,0)",
+      );
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+      stage.dot(cx, cy, 1.5 * scale, "#fff0c4");
+    } else stage.dot(cx, cy, 1.4 * scale, "#5d4f70");
     ctx.restore();
   }
 }
@@ -146,10 +160,11 @@ export function lit({ state }: Parts, side: -1 | 1): number {
 
 /** The trees, the lights over the path, and leaves close to the eye, as far as there is room for them. */
 export function garden(parts: Parts, leafy: number): void {
-  const { stage } = parts;
+  const { stage, state } = parts;
   const { ctx, eye } = stage;
-  tree(stage, 6, -46, 0, 1);
-  tree(stage, 356, -52, 1, 1.06);
+  const { pair } = state.setting;
+  if (pair !== "right") tree(stage, 6, -46, 0, 1);
+  if (pair !== "left") tree(stage, 356, -52, 1, 1.06);
   for (const n of [0, 1, 2] as const)
     for (const side of SIDES) {
       const up = lit(parts, side);
@@ -157,7 +172,7 @@ export function garden(parts: Parts, leafy: number): void {
       ctx.save();
       ctx.globalAlpha *= up;
       if (n) post(stage, 180 + side * POSTS[n].out, POSTS[n].z);
-      if (n < 2) lights(stage, side, n as 0 | 1);
+      if (n < 2) lights(parts, side, n as 0 | 1);
       ctx.restore();
     }
   if (!leafy) return;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   HIDE_CONVERSATION_FAILED_TITLE,
   useCategoryActions,
@@ -15,6 +16,7 @@ import {
 import { useCategoryEditing } from "@repo/hooks/chapter-channels-model";
 import { failureLine } from "@repo/hooks/error-copy";
 import {
+  CHANNEL_ALBUM_WORDS,
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
   SIDE_PANE_WORDS,
@@ -33,6 +35,7 @@ import { copyText } from "../ui/copy";
 import { S } from "../ui/symbol";
 import { errorToast, tellAs } from "../ui/toast";
 import { chatAddress, useOpenChannelDesk } from "./open-channel";
+import { albumAddress } from "./pages";
 
 /** Each row's symbol; `on` is a pinned channel or a running mute. */
 function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
@@ -43,6 +46,8 @@ function rowIcon(key: ChannelRowMenuKey, on: boolean | undefined) {
       return on ? <S.unfollow /> : <S.notifications />;
     case "pinned-messages":
       return <S.pin />;
+    case "photo-album":
+      return <S.photos />;
     case "toggle-pin":
       return on ? <S.unpinFromTop /> : <S.pinToTop />;
     case "details":
@@ -80,8 +85,9 @@ export type MenuChannel = RowMenuChannel;
  * row in the sidebar or on Messages, and the ⋯ in its header. One order
  * everywhere: Channel details (Edit channel for whoever may manage
  * channels; a group's Name the conversation), Notifications with what each
- * choice means and a mute for a while, Pinned messages, Mark as read when
- * it's unread, Pin to the top, Copy link; then, for an officer, New channel
+ * choice means and a mute for a while, Pinned messages, the channel's photo
+ * album (Make a photo album for whoever may manage channels), Mark as read
+ * when it's unread, Pin to the top, Copy link; then, for an officer, New channel
  * in its category; then the way out, last: Hide a one-to-one, Leave a
  * group, or Delete a channel, red, asking for its name.
  *
@@ -132,6 +138,7 @@ export function useChannelRowMenus({
   omit?: readonly ChannelRowActionKey[];
 }) {
   const { askPane } = useOpenChannelDesk();
+  const router = useRouter();
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
     undefined,
@@ -179,6 +186,12 @@ export function useChannelRowMenus({
           track: "channel-menu: pin to top failed",
         }),
       pinnedMessages: onPinnedMessages,
+      openAlbum: (albumId) => router.push(albumAddress(albumId)),
+      albumFailed: (error) =>
+        errorToast({
+          line: failureLine(error, CHANNEL_ALBUM_WORDS.makeFailed),
+          track: "channel-menu: photo album failed",
+        }),
       people: onPeople,
       name: conversations ? setNaming : undefined,
       leave: conversations ? setLeaving : undefined,

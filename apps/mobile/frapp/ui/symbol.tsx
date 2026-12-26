@@ -112,7 +112,9 @@ import Mic from "lucide-react-native/icons/mic";
 import Minimize2 from "lucide-react-native/icons/minimize-2";
 import Minus from "lucide-react-native/icons/minus";
 import Monitor from "lucide-react-native/icons/monitor";
+import Moon from "lucide-react-native/icons/moon";
 import MoveHorizontal from "lucide-react-native/icons/move-horizontal";
+import MoveVertical from "lucide-react-native/icons/move-vertical";
 import NotebookText from "lucide-react-native/icons/notebook-text";
 import Palette from "lucide-react-native/icons/palette";
 import Paperclip from "lucide-react-native/icons/paperclip";
@@ -209,6 +211,8 @@ const ICON: Record<IconName, LucideIcon> = {
   expandPane: Maximize2,
   collapsePane: Minimize2,
   wide: MoveHorizontal,
+  dragAcross: MoveHorizontal,
+  dragUpDown: MoveVertical,
   handle: Menu,
   grip: GripVertical,
   home: House,
@@ -242,6 +246,7 @@ const ICON: Record<IconName, LucideIcon> = {
   edit: Pencil,
   appearance: Palette,
   status: FaceSlightlySmiling,
+  idle: Moon,
   roles: Tags,
   leave: LogOut,
   undo: Undo2,
@@ -305,6 +310,7 @@ const ICON: Record<IconName, LucideIcon> = {
   event: CalendarDays,
   addToCalendar: CalendarPlus,
   removeDate: CalendarX,
+  findTime: CalendarClock,
   task: ListChecks,
   addToAgenda: ListPlus,
   place: MapPin,

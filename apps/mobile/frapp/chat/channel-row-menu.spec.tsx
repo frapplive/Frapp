@@ -6,12 +6,24 @@ const state = vi.hoisted(() => ({
   pinnedIds: new Set<string>(),
   levels: [] as Record<string, unknown>[],
   nav: vi.fn(),
+  toast: vi.fn(),
   copied: [] as string[],
   setLevel: vi.fn(),
   setMute: vi.fn(),
   markRead: vi.fn(),
   rename: vi.fn(async () => true),
   remove: vi.fn(async () => undefined),
+  /** The channel's album being made: what was asked, and how it answers. */
+  makeAlbum: vi.fn<
+    (
+      input: { channelId: string; following: boolean },
+      handlers: {
+        onSuccess: (kept: { album: { id: string } | null }) => void;
+        onError: (error: unknown) => void;
+      },
+    ) => void
+  >(),
+  makingAlbum: false,
   /** What the category's questions and its access sheet were opened on. */
   dialogs: null as Record<string, unknown> | null,
   access: null as { id: string } | null,
@@ -39,6 +51,17 @@ vi.mock(
     useSetChannelPinned: () => ({ mutate: vi.fn() }),
   }),
 );
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  useSetChannelAlbum: () => ({
+    mutate: state.makeAlbum,
+    isPending: state.makingAlbum,
+  }),
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...(await import("@repo/hooks/test-toasts")).fakeToasts(state.toast),
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
@@ -87,8 +110,13 @@ import {
   newChannelHereLabel,
   type ChapterCategoryRow,
 } from "@repo/hooks";
-import { CONVERSATION_MENU_WORDS, categorySectionKey } from "@repo/validation";
+import {
+  CHANNEL_ALBUM_WORDS,
+  CONVERSATION_MENU_WORDS,
+  categorySectionKey,
+} from "@repo/validation";
 import { useChannelRowMenus } from "@/frapp/chat/channel-row-menu";
+import { albumPath } from "@/frapp/shell/places";
 import type { MenuEntry } from "@/frapp/ui/menu";
 
 const CATEGORY_ID = "0a000000-0000-4000-8000-000000000001";
@@ -150,6 +178,7 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
     state.copied = [];
     state.dialogs = null;
     state.access = null;
+    state.makingAlbum = false;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -237,6 +266,81 @@ describe("a channel's and a category's menu on the phone (#7899)", () => {
     await select(menus.entriesFor(general), COPY_CHANNEL_LINK_LABEL);
     expect(state.copied).toHaveLength(1);
     expect(state.copied[0]).toContain("c1");
+  });
+
+  describe("a channel's photo album (#6438)", () => {
+    const withAlbum = { ...general, photo_album_id: "al-1" };
+    const without = { ...general, photo_album_id: null };
+
+    it("opens the one it keeps, for anyone who reads the channel", async () => {
+      await draw();
+      const entries = menus.entriesFor(withAlbum);
+      expect(read(entries)).toEqual([
+        `${CHANNEL_DETAILS_LABEL} · details`,
+        `${CHANNEL_NOTIFICATIONS_LABEL} · notifications`,
+        `${CHANNEL_ALBUM_WORDS.open} · photos`,
+        `${CONVERSATION_MENU_WORDS.pinToTop} · pinToTop`,
+        `${COPY_CHANNEL_LINK_LABEL} · link`,
+      ]);
+      await select(entries, CHANNEL_ALBUM_WORDS.open);
+      expect(state.nav).toHaveBeenCalledWith(albumPath("al-1"));
+      expect(state.makeAlbum).not.toHaveBeenCalled();
+    });
+
+    it("makes one only for who may manage channels, then opens it", async () => {
+      await draw();
+      const make = `${CHANNEL_ALBUM_WORDS.make} · photos`;
+      expect(read(menus.entriesFor(without))).not.toContain(make);
+      act(() => tree!.unmount());
+      state.permissions = ["channels:manage"];
+      await draw();
+      const entries = menus.entriesFor(without);
+      expect(read(entries)).toContain(make);
+      await select(entries, CHANNEL_ALBUM_WORDS.make);
+      const [asked, handlers] = state.makeAlbum.mock.lastCall!;
+      expect(asked).toEqual({ channelId: "c1", following: true });
+      expect(state.nav).not.toHaveBeenCalled();
+      act(() => handlers.onSuccess({ album: { id: "al-new" } }));
+      expect(state.nav).toHaveBeenCalledWith(albumPath("al-new"));
+    });
+
+    it("greys Make a photo album while one is being made", async () => {
+      state.permissions = ["channels:manage"];
+      state.makingAlbum = true;
+      await draw();
+      expect(menus.entriesFor(without)).toContainEqual(
+        expect.objectContaining({
+          label: CHANNEL_ALBUM_WORDS.make,
+          disabled: true,
+        }),
+      );
+    });
+
+    it("says one that couldn't be made, and opens nothing", async () => {
+      state.permissions = ["channels:manage"];
+      await draw();
+      await select(menus.entriesFor(without), CHANNEL_ALBUM_WORDS.make);
+      const [, handlers] = state.makeAlbum.mock.lastCall!;
+      act(() => handlers.onError({ statusCode: 500 }));
+      expect(state.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining(CHANNEL_ALBUM_WORDS.makeFailed),
+        }),
+      );
+      expect(state.nav).not.toHaveBeenCalled();
+    });
+
+    it("offers neither where the album isn't known, nor in a group", async () => {
+      state.permissions = ["channels:manage"];
+      await draw({ leave: vi.fn() });
+      const group = { id: "g1", name: "group-dm-1", type: "GROUP_DM" };
+      for (const channel of [general, { ...group, photo_album_id: null }]) {
+        const rows = read(menus.entriesFor(channel)).join("\n");
+        expect(rows).not.toContain(CHANNEL_ALBUM_WORDS.open);
+        expect(rows).not.toContain(CHANNEL_ALBUM_WORDS.make);
+      }
+    });
   });
 
   it("offers a member nothing on a category's heading, and Arrange only where it's given", async () => {

@@ -1,0 +1,207 @@
+.room {
+  --paint: #5b3a63;
+  --lamp: radial-gradient(
+    56% 70% at 50% 40%,
+    rgba(255, 205, 200, 0.17),
+    transparent
+  );
+  --floor: #33203c;
+  --floor-height: 104px;
+  --room-head: clamp(84px, 8vw, 118px);
+  --room-foot: 44px;
+}
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(30px, 3vw, 44px);
+  align-items: end;
+  margin-top: clamp(34px, 4vw, 60px);
+}
+
+/* No two are as tall as each other, or put down quite straight. */
+.boxes > li {
+  --taller: 22px;
+  --turn: -1.2deg;
+}
+.boxes > :nth-child(2) {
+  --taller: 44px;
+  --turn: 0.9deg;
+}
+.boxes > :nth-child(3) {
+  --taller: 14px;
+  --turn: -0.5deg;
+}
+.boxes > :nth-child(4) {
+  --taller: 64px;
+  --turn: 1.1deg;
+}
+.boxes > :nth-child(5) {
+  --taller: 26px;
+  --turn: -0.8deg;
+}
+.box {
+  display: block;
+  position: relative;
+  color: #2b1c10;
+  text-decoration: none;
+  rotate: var(--turn);
+}
+.box:focus-visible {
+  /* Over the next box in the pile, so its ring is whole. */
+  z-index: 1;
+  outline: none;
+}
+.box:focus-visible .front {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+
+.thing {
+  width: min(190px, 86%);
+  height: auto;
+  margin: 0 auto -20%;
+  overflow: visible;
+}
+.box:is(:hover, :focus-visible) .thing {
+  translate: 0 var(--lift, -12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .thing {
+    transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  }
+}
+
+.front {
+  display: block;
+  position: relative;
+  padding: 26px 18px calc(24px + var(--taller));
+  background:
+    linear-gradient(#e3bd8c 0 4px, transparent 4px),
+    linear-gradient(#d0a167, #bd8b50);
+  box-shadow: 0 20px 26px rgba(20, 6, 26, 0.4);
+}
+.front b {
+  display: block;
+  font-weight: 700;
+  font-size: clamp(20px, 1.8vw, 26px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+.front span {
+  display: block;
+  margin-top: 7px;
+  font-size: 16px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+/* The dark inside of the box behind the thing, and its two open flaps. */
+.front::before,
+.front::after {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 3px);
+}
+.front::before {
+  right: 0;
+  left: 0;
+  z-index: -2;
+  height: 18px;
+  background: #4f3013;
+  clip-path: polygon(0 100%, 15px 0, calc(100% - 15px) 0, 100% 100%);
+}
+.front::after {
+  right: -15px;
+  left: -15px;
+  z-index: -1;
+  height: 34px;
+  background: linear-gradient(#e3bd8c, #d6ab75);
+  clip-path: polygon(
+    15px 100%,
+    30px 48%,
+    14px 10%,
+    0 60%,
+    15px 100%,
+    calc(100% - 15px) 100%,
+    100% 60%,
+    calc(100% - 14px) 10%,
+    calc(100% - 30px) 48%,
+    calc(100% - 15px) 100%
+  );
+}
+
+@media (max-width: 979px) {
+  .front b {
+    letter-spacing: -0.035em;
+  }
+}
+@media (min-width: 900px) and (max-width: 979px) {
+  .front b {
+    font-size: 18.5px;
+  }
+}
+/* On a phone they're in a pile, taped shut, and the thing is on the front. */
+@media (max-width: 899px) {
+  .room {
+    --floor-height: 70px;
+    --room-head: 64px;
+    --room-foot: 40px;
+  }
+  .room > * {
+    max-width: 520px;
+  }
+  .boxes {
+    grid-template-columns: 1fr;
+    gap: 0;
+    margin-top: 30px;
+    padding: 0 4px;
+  }
+  .boxes > :nth-child(odd) {
+    margin-right: 22px;
+  }
+  .boxes > :nth-child(even) {
+    margin-left: 22px;
+  }
+  .box {
+    --lift: -4px;
+    rotate: none;
+  }
+  .thing {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    z-index: 2;
+    width: 98px;
+    margin: -44px 0 0;
+  }
+  .front {
+    padding: 30px 132px 28px 18px;
+    background:
+      linear-gradient(
+          90deg,
+          transparent calc(50% - 17px),
+          rgba(255, 240, 210, 0.34) calc(50% - 17px) calc(50% + 17px),
+          transparent calc(50% + 17px)
+        )
+        0 0/100% 24px no-repeat,
+      linear-gradient(#d0a167, #c08f55);
+    box-shadow:
+      0 10px 18px rgba(20, 6, 26, 0.35),
+      inset 0 -5px 0 rgba(90, 50, 14, 0.18);
+  }
+  .front::before,
+  .front::after {
+    display: none;
+  }
+  .front b {
+    font-size: 22px;
+  }
+}
+@media (max-width: 359px) {
+  .front {
+    padding-right: 112px;
+  }
+  .thing {
+    right: 10px;
+    width: 84px;
+  }
+}

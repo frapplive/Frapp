@@ -71,6 +71,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Tasks up for grabs have a Claim button, and notes and tickets are plainer.",
       "Setting a nickname on your profile now works.",
       "A new chat starts at the top of the screen and fills down as people write.",
+      "Find a time is in chat's + menu, and can make the event once everyone answers.",
+      "Directory leads with your officers, and every profile opens with a name card.",
+      "Drag an album's cover photo into place when you pick it.",
+      "Albums open on a big cover photo, with the days they're from and who added to them.",
+      "Photo albums can now use photos from locked channels, and only people in the channel see them.",
     ],
     web: [
       "A chat message's More list now stays on the screen.",
@@ -85,6 +90,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Press the word under a page's name to change what it shows, or to filter it.",
       "Everything in your chapter is on the new Chapter tab, and your messages are in Chat.",
       "Pull your calendar down to see the whole month, and tick your tasks off a pad.",
+      "Chat opens on your list of channels, not in the last chat you had open.",
+      "Your profile now lists your settings, with no menu to open first.",
+      "Forms, filters and pickers open from the bar at the bottom, with their buttons by your thumb.",
+      "Status on your profile is one tap: Online, Idle, Do Not Disturb or Invisible.",
     ],
   },
   {

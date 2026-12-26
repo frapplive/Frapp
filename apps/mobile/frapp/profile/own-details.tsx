@@ -33,7 +33,7 @@ import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
 import { Switch } from "../ui/switch";
 import { clearFailure, errorToast, toast } from "../ui/toast";
-import { OwnFactRow } from "./fact-row";
+import { FactRow } from "../ui/fact-row";
 import { useFailureToast } from "../ui/failure-toast";
 import { useFieldFailure } from "@repo/hooks/use-failure-line";
 
@@ -105,7 +105,7 @@ export function useOwnDetailRows(): {
             />
           </View>
         ) : (
-          <OwnFactRow
+          <FactRow
             key={field.field_id}
             label={field.label}
             value={formatCustomFieldValue(field.type, field.value) ?? null}
@@ -119,7 +119,8 @@ export function useOwnDetailRows(): {
                     word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
                   }
             }
-            onEdit={() => setEditing(field)}
+            track="Chapter field"
+            onPress={() => setEditing(field)}
           />
         ),
       ),
@@ -154,11 +155,12 @@ export function useOwnDetailRows(): {
   return {
     coming,
     rows: [
-      <OwnFactRow
+      <FactRow
         key="nickname"
         label={nickname.label}
         value={nickname.value}
-        onEdit={() => setNaming(true)}
+        track="Nickname"
+        onPress={() => setNaming(true)}
       />,
       ...custom.rows,
     ],

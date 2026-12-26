@@ -287,6 +287,23 @@ describe("the house from outside", () => {
     expect(out).toBeGreaterThan(SCREENS.length);
   });
 
+  it("hangs the moon as low as a page asks, and never behind the house", () => {
+    for (const screen of COMPUTERS) {
+      const moon = (lower: number) => {
+        const { stage, state } = at(screen, { setting: { moon: lower } });
+        expect(state.moon?.at).toBe(1);
+        return moonOver(stage, 0, false, state.frame, lower);
+      };
+      const { x, y } = moon(0);
+      expect(moon(40)).toMatchObject({ x, y: y + 40 });
+      const lowest = moon(5000).y;
+      expect(lowest).toBeGreaterThan(y);
+      expect(lowest).toBeLessThan(screen.height);
+      const { state } = at(screen, { setting: { moon: null } });
+      expect(state.moon?.at).toBe(0);
+    }
+  });
+
   it("keeps the moon clear of the menu's button", () => {
     const under: object[] = [];
     for (const screen of SCREENS)

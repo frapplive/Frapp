@@ -50,7 +50,6 @@ import { Composer } from "./composer";
 import type { ComposerCreate } from "./composer-plus";
 import type { ComposerSlash } from "./use-composer-slash";
 import {
-  PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_PERMISSIONS,
   plusCreateForms,
   TASK_CREATE_PERMISSIONS,
@@ -997,7 +996,6 @@ describe("slash commands in a channel's own box (#7873)", () => {
         onTyping={() => undefined}
         create={{
           context: {
-            rows: PLUS_MENU_CREATE_ROWS,
             forms: plusCreateForms(
               [
                 ...PLUS_MENU_PERMISSIONS.poll,

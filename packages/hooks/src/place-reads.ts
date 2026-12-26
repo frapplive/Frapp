@@ -30,7 +30,13 @@ import { taskQuery, tasksQuery } from "./use-tasks";
 import { shellLook } from "./shell-look";
 import { useCurrentChapter } from "./use-chapters";
 import { useMyPermissions } from "./use-user";
-import { deviceConnection, one, startReads, type WarmRead } from "./warm-reads";
+import {
+  deviceConnection,
+  firstPage,
+  one,
+  startReads,
+  type WarmRead,
+} from "./warm-reads";
 
 /** What decides which reads a place makes for this viewer. */
 export type PlaceReadContext = {
@@ -103,7 +109,7 @@ const RECORD_PLACE = {
   album: "photos",
 } as const satisfies Record<WarmRecord["kind"], ShellPlace>;
 
-/** The one read a record's page waits on. */
+/** The one read a record's page waits on: an album's is its first photos. */
 export function recordRead(
   { client, chapterId }: Pick<PlaceReadContext, "client" | "chapterId">,
   { kind, id }: WarmRecord,
@@ -114,7 +120,7 @@ export function recordRead(
     case "task":
       return one(taskQuery(client, chapterId, id));
     case "album":
-      return one(photoAlbumQuery(client, chapterId, id));
+      return firstPage(photoAlbumQuery(client, chapterId, id));
   }
 }
 

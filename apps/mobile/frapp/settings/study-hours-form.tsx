@@ -19,12 +19,11 @@ import { Chip } from "../ui/chip";
 import { ChoiceMark } from "../ui/choice-mark";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";
-import { SearchField } from "../ui/field";
 import { NumberField } from "../ui/number-field";
 import { pressTag } from "../ui/press-name";
 import { Group } from "../ui/row";
 import { Choice } from "../ui/segments";
-import { Sheet } from "../ui/sheet";
+import { Sheet, SheetSearch } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { tellAs } from "../ui/toast";
 
@@ -126,7 +125,7 @@ function Who({ form }: { form: Form }) {
   }
   return (
     <>
-      <SearchField
+      <SheetSearch
         placeholder={WORDS.find}
         value={form.find}
         onChange={form.setFind}

@@ -52,12 +52,14 @@ import {
 } from "./directory-list";
 import {
   alumnusRowLine,
+  DIRECTORY_DEFAULT_LIST_SORT,
   directorySorts,
   groupByClassYear,
   groupByOffice,
   groupByPledgeClass,
   isCurrentList,
   offeredSort,
+  officersOf,
   sortStanding,
   DIRECTORY_WORDS,
   type ClassSection,
@@ -631,6 +633,21 @@ export function useDirectory(input: {
     alumni: searched.filter((m) => m.is_alumni === true).sort(byName),
   };
 
+  // Officers lead the plain list, by rank, and everyone else follows. A
+  // sort, a filter or a search asked for another order, so nobody leads it.
+  // An office may be all someone holds (a founder's, or an invite straight
+  // into one), so they are found among everyone, not among the Actives.
+  const officers =
+    lineReady &&
+    (list === "actives" || list === "all") &&
+    sort === DIRECTORY_DEFAULT_LIST_SORT &&
+    filterCount === 0 &&
+    typed.length === 0
+      ? officersOf({ members: current, roles: rankableRoles, positions })
+      : [];
+  const led = flat.filter((member) => !officers.includes(member));
+  const leads = officers.length > 0 && led.length > 0;
+
   const searching =
     typed.length > 0 && (deferred !== typed || searchRead.isPending);
   // Copy emails copies exactly who the page shows: the filtered list, or
@@ -763,9 +780,15 @@ export function useDirectory(input: {
   };
 
   const invited = invitedRead.data;
+  const labels = {
+    actives: (!council && activeRole?.name.trim()) || DIRECTORY_WORDS.members,
+    newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
+  };
   return {
+    // The tiers say who leads the list, so it waits for them too: officers
+    // found after it drew would push every row down.
     status:
-      membersRead.data && rolesKnown
+      membersRead.data && rolesKnown && !onFirstTry(tiersRead)
         ? ("ready" as const)
         : membersRead.isError
           ? ("error" as const)
@@ -793,10 +816,7 @@ export function useDirectory(input: {
      * The lists' names: Actives under the chapter's name for its Actives
      * role ("Brothers"), New members under its New Member role's.
      */
-    labels: {
-      actives: (!council && activeRole?.name.trim()) || DIRECTORY_WORDS.members,
-      newMembers: newRole?.name.trim() || DIRECTORY_WORDS.newMembers,
-    },
+    labels,
     counts: {
       actives: actives.length,
       newMembers: newMembers.length,
@@ -935,6 +955,18 @@ export function useDirectory(input: {
     /** The addresses of everyone shown, for Copy emails; `coming` while they load. */
     emails: { ...emails, coming: !membersRead.data || searching },
     rows: flat.map(rowOf),
+    /**
+     * The plain list as its officers, then its other members; `null` where
+     * nobody leads it. `title` heads the members: the chapter's own word for
+     * them on Actives, where All holds more than that word covers.
+     */
+    led: leads
+      ? {
+          title: list === "actives" ? labels.actives : DIRECTORY_WORDS.members,
+          officers: officers.map(rowOf),
+          members: led.map(rowOf),
+        }
+      : null,
     offices: offices.map((section) => ({
       ...section,
       rows: section.rows.map((row) => ({

@@ -5,7 +5,7 @@ import {
 } from "@repo/hooks/chapter-logs-settings";
 import type { ChapterLogRow } from "@repo/hooks/chapter-logs";
 import { space } from "@repo/theme/phone";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
@@ -95,10 +95,7 @@ export function LogsScreen({
             logs.access.reads ? (
               <ViewWord
                 label={WORDS.title}
-                filter={{
-                  count: logs.filtersOn,
-                  rows: <FilterRowsBody filters={logs.filterRows} />,
-                }}
+                filter={{ rows: logs.filterRows }}
               />
             ) : undefined
           }

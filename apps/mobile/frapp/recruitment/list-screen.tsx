@@ -35,7 +35,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { bidVotePath, prospectPath, SHELL_PATHS, TABS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space } from "@repo/theme/phone";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { ReadOnlyRow } from "../shell/read-only-row";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { Header } from "../ui/header";
@@ -354,14 +354,7 @@ export function RecruitmentListScreen() {
                 views={views}
                 value={view}
                 onChange={(next) => VIEW_PREFERENCE.set(next)}
-                filter={
-                  working
-                    ? {
-                        count: filterCount,
-                        rows: <FilterRowsBody filters={filters} />,
-                      }
-                    : undefined
-                }
+                filter={working ? { rows: filters } : undefined}
               />
             ) : undefined
           }

@@ -1,4 +1,5 @@
 import { closing, lerp } from "./draw/maths";
+import { WALL_LETTERS } from "./view";
 
 /** One letter of the name on the wall. Each is its own piece of paper. */
 export type Letter = {
@@ -15,8 +16,6 @@ export type Letter = {
 
 export type FallingLetter = Letter & { fell: number };
 
-/** The longest name that is hung letter by letter. A longer one is cut short on the wall, never in the app. */
-const LONGEST = 64;
 /** Between one letter going up and the next, and between the first and the last however many there are. */
 const TURN = 0.03;
 const ALL = 0.6;
@@ -53,7 +52,7 @@ export function spell(
 ): { letters: Letter[]; fallen: FallingLetter[] } {
   const wanted = characters(name.replace(/\s+/g, " ").trimStart()).slice(
     0,
-    LONGEST,
+    WALL_LETTERS,
   );
   let same = 0;
   while (

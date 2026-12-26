@@ -22,6 +22,7 @@ describe("buildAuthUrls", () => {
       startUrl: "https://app.example.com/found",
       startCouncilUrl: "https://app.example.com/start-council",
       suggestionsUrl: "https://app.example.com/suggestions",
+      chapterPlanUrl: "https://app.example.com/settings/chapter/billing",
     });
   });
 
@@ -39,6 +40,7 @@ describe("buildAuthUrls", () => {
       startUrl: "https://app.frapp.live/found",
       startCouncilUrl: "https://app.frapp.live/start-council",
       suggestionsUrl: "https://app.frapp.live/suggestions",
+      chapterPlanUrl: "https://app.frapp.live/settings/chapter/billing",
     };
     for (const base of ["", "   ", "app.frapp.live", "localhost:3000"]) {
       expect(buildAuthUrls(base)).toEqual(expected);
@@ -66,6 +68,9 @@ describe("buildAuthUrls", () => {
       expect(new URL(urls.startUrl).pathname).toBe("/found");
       expect(new URL(urls.startCouncilUrl).pathname).toBe("/start-council");
       expect(new URL(urls.suggestionsUrl).pathname).toBe("/suggestions");
+      expect(new URL(urls.chapterPlanUrl).pathname).toBe(
+        "/settings/chapter/billing",
+      );
     }
   });
 

@@ -1,0 +1,55 @@
+/* GENERATED from person.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-person-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-person-frame {
+    width: var(--fr-spacing-person);
+    align-items: center;
+    gap: var(--fr-spacing-1_5);
+  }
+  .ui-person-words {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-person-words {
+    width: 100%;
+    align-items: center;
+  }
+  .ui-person-name {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-person-name {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    text-align: center;
+    color: var(--fr-color-text);
+  }
+  .ui-person-line {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-person-line {
+    font-size: var(--fr-text-meta);
+    line-height: var(--fr-text-meta--line-height);
+    letter-spacing: var(--fr-text-meta--letter-spacing);
+    font-weight: var(--fr-text-meta--font-weight);
+    text-align: center;
+    color: var(--fr-color-text-muted);
+  }
+}

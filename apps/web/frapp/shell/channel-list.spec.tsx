@@ -15,6 +15,7 @@ type Channel = {
   name: string;
   type: string;
   category_id?: string | null;
+  photo_album_id?: string | null;
 };
 const state = vi.hoisted(() => ({
   channels: undefined as Channel[] | undefined,
@@ -42,6 +43,7 @@ const state = vi.hoisted(() => ({
   pick: vi.fn(),
   markRead: vi.fn(),
   reorder: vi.fn(),
+  setAlbum: vi.fn(),
   threads: [] as unknown[],
   push: vi.fn(),
   /** The thread open beside the conversation, from the address. */
@@ -122,6 +124,10 @@ vi.mock(
     useSetChannelPinned: () => ({ mutate: vi.fn() }),
   }),
 );
+vi.mock("@repo/hooks/use-photo-albums", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-photo-albums")>()),
+  useSetChannelAlbum: () => ({ mutate: state.setAlbum, isPending: false }),
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   usePermissionList: () => state.permissions,
@@ -232,6 +238,7 @@ import {
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
 import {
+  CHANNEL_ALBUM_WORDS,
   CHANNEL_LIST_WORDS,
   CONVERSATION_MENU_WORDS,
   categorySectionKey,
@@ -302,6 +309,7 @@ describe("the channel list", () => {
     state.markRead.mockReset();
     state.reorder.mockReset();
     state.reorder.mockResolvedValue(undefined);
+    state.setAlbum.mockReset();
     toast.mockReset();
     state.threads = [];
     state.push.mockReset();
@@ -677,6 +685,59 @@ describe("the channel list", () => {
     expect(words.at(-1)).toBe(DELETE_CHANNEL_LABEL);
     // Edit stands in for Channel details: one way in, not two.
     expect(words).not.toContain(CHANNEL_DETAILS_LABEL);
+  });
+
+  describe("a channel's photo album in its menu (#6438)", () => {
+    const openMenu = async (
+      photo_album_id: string | null,
+      type = "PUBLIC",
+      permissions: string[] = [],
+    ) => {
+      state.permissions = permissions;
+      state.channels = [{ ...channel("a", "exec"), type, photo_album_id }];
+      render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+      fireEvent.contextMenu(screen.getByText("exec"));
+      return within(await screen.findByRole("menu"));
+    };
+
+    it("opens the album for anyone who reads the channel", async () => {
+      const menu = await openMenu("al 1", "PRIVATE");
+      await userEvent.click(
+        menu.getByRole("menuitem", { name: CHANNEL_ALBUM_WORDS.open }),
+      );
+      expect(state.push).toHaveBeenCalledWith("/photos?album=al%201");
+      expect(state.setAlbum).not.toHaveBeenCalled();
+    });
+
+    it("offers a member no album to make", async () => {
+      const menu = await openMenu(null);
+      expect(menu.queryByRole("menuitem", { name: /photo album/i })).toBeNull();
+    });
+
+    it("makes one for whoever manages channels, a locked channel's too, and opens it", async () => {
+      const menu = await openMenu(null, "ROLE_GATED", ["channels:manage"]);
+      await userEvent.click(
+        menu.getByRole("menuitem", { name: CHANNEL_ALBUM_WORDS.make }),
+      );
+      expect(state.setAlbum).toHaveBeenCalledExactlyOnceWith(
+        { channelId: "a", following: true },
+        expect.anything(),
+      );
+      expect(state.push).not.toHaveBeenCalled();
+      const answer = state.setAlbum.mock.lastCall?.[1] as {
+        onSuccess: (made: { album: { id: string } }) => void;
+        onError: (error: unknown) => void;
+      };
+      answer.onSuccess({ album: { id: "al2" } });
+      expect(state.push).toHaveBeenCalledWith("/photos?album=al2");
+      answer.onError(new TypeError("Failed to fetch"));
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tone: "error",
+          line: expect.stringContaining(CHANNEL_ALBUM_WORDS.makeFailed),
+        }),
+      );
+    });
   });
 
   it("offers New channel there on a right click on a category's heading, to who can make one (#7833)", async () => {

@@ -105,7 +105,7 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * as its own message, a reply when one is staged. Where a GIF is all it can
  * add, the plus opens the GIF picker itself.
  *
- * Its Poll, Event and Task (#6450 step 3c) open their forms beside the
+ * Its form rows (Poll, Event, Find a time and Task) open beside the
  * conversation (`create-pane.tsx`). What the plus offers, greys and why is
  * the shared `plusMenuModel`, with the board's rows: a role that can't make
  * one doesn't see it, and one that can't be made this second (offline, a
@@ -305,7 +305,7 @@ export function Composer({
   /** Where a file can be dropped: the whole conversation. The composer if unset. */
   dropZone?: RefObject<HTMLElement | null>;
   /**
-   * The plus's Poll, Event and Task. Not in a thread's reply, whose cards
+   * The plus's form rows. Not in a thread's reply, whose cards
    * would land in the channel rather than the thread, nor a new message,
    * which has no conversation yet.
    */

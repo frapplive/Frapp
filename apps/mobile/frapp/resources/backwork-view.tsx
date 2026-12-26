@@ -18,7 +18,7 @@ import {
 import { failureLine } from "@repo/hooks/error-copy";
 import { useKeptView } from "@repo/hooks/kept-view";
 import { color, size, space, text } from "@repo/theme/phone";
-import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { ActiveFilterChips } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
@@ -98,9 +98,7 @@ export function useBackworkView({
       <>
         {search.filterRows.length > 0 ? (
           <View style={styles.tools}>
-            <FilterButton count={search.filterCount}>
-              <FilterRowsBody filters={search.filterRows} />
-            </FilterButton>
+            <FilterButton filter={{ rows: search.filterRows }} />
           </View>
         ) : null}
         <View style={styles.inset}>
