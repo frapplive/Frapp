@@ -85,6 +85,7 @@ function AgendaBody({
   /** Under its own heading (a meeting's chat pane), not in a tab. */
   titled: boolean;
 }) {
+  const adds = agenda.adds && !agenda.full;
   return (
     <section
       aria-label={AGENDA_WORDS.heading}
@@ -100,23 +101,25 @@ function AgendaBody({
           {agenda.progress}
         </p>
       ) : null}
-      <AgendaPart
-        agenda={agenda}
-        label={AGENDA_WORDS.heading}
-        rows={agenda.own}
-        open={agenda.reshape}
-      >
-        {agenda.adds && !agenda.full ? (
-          <AddLine
-            label={AGENDA_WORDS.addLabel}
-            placeholder={AGENDA_WORDS.add}
-            maxLength={EVENT_AGENDA_ITEM_MAX}
-            disabled={agenda.waiting}
-            gripSpace={agenda.own.length > 0}
-            onAdd={(text) => agenda.add(text, "agenda")}
-          />
-        ) : null}
-      </AgendaPart>
+      {agenda.own.length > 0 || adds ? (
+        <AgendaPart
+          agenda={agenda}
+          label={AGENDA_WORDS.heading}
+          rows={agenda.own}
+          open={agenda.reshape}
+        >
+          {adds ? (
+            <AddLine
+              label={AGENDA_WORDS.addLabel}
+              placeholder={AGENDA_WORDS.add}
+              maxLength={EVENT_AGENDA_ITEM_MAX}
+              disabled={agenda.waiting}
+              gripSpace={agenda.own.length > 0}
+              onAdd={(text) => agenda.add(text, "agenda")}
+            />
+          ) : null}
+        </AgendaPart>
+      ) : null}
       {agenda.newBusiness ? (
         <>
           <SectionHeader

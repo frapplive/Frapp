@@ -748,7 +748,10 @@ export function useEventPage(
   let count: EventPageCount | null = null;
   if (phase === "past") {
     const people = rosterPeople ?? viewedPeople;
-    const came = people ? eventPeopleCount(people, "past") : null;
+    // With nobody marked yet, "0 of 23 came" would say more than is known.
+    const came = people?.some((person) => person.came)
+      ? eventPeopleCount(people, "past")
+      : null;
     const words = spelled(
       came?.words ?? null,
       ownMark?.studyMinutes ? ownWords : null,

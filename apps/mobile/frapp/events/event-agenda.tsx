@@ -95,6 +95,7 @@ function AgendaBody({
     agenda.own.length > AGENDA_PHONE_FOLD;
   const own =
     folds && !unfolded ? agenda.own.slice(0, AGENDA_PHONE_FOLD) : agenda.own;
+  const adds = agenda.adds && !agenda.full;
 
   return (
     <View style={styles.section}>
@@ -107,33 +108,35 @@ function AgendaBody({
         ) : agenda.progress ? (
           <Text style={[styles.note, styles.progress]}>{agenda.progress}</Text>
         ) : null}
-        <AgendaPart
-          agenda={agenda}
-          label={AGENDA_WORDS.heading}
-          rows={own}
-          open={agenda.reshape}
-        >
-          {folds ? (
-            <ShowAllLine
-              label={
-                unfolded
-                  ? AGENDA_WORDS.showFewer
-                  : AGENDA_WORDS.showAll(agenda.own.length)
-              }
-              onPress={() => setUnfolded((was) => !was)}
-            />
-          ) : null}
-          {agenda.adds && !agenda.full ? (
-            <AddLine
-              label={AGENDA_WORDS.addLabel}
-              placeholder={AGENDA_WORDS.add}
-              maxLength={EVENT_AGENDA_ITEM_MAX}
-              disabled={agenda.waiting}
-              ruled={own.length > 0}
-              onAdd={(line) => agenda.add(line, "agenda")}
-            />
-          ) : null}
-        </AgendaPart>
+        {own.length > 0 || adds ? (
+          <AgendaPart
+            agenda={agenda}
+            label={AGENDA_WORDS.heading}
+            rows={own}
+            open={agenda.reshape}
+          >
+            {folds ? (
+              <ShowAllLine
+                label={
+                  unfolded
+                    ? AGENDA_WORDS.showFewer
+                    : AGENDA_WORDS.showAll(agenda.own.length)
+                }
+                onPress={() => setUnfolded((was) => !was)}
+              />
+            ) : null}
+            {adds ? (
+              <AddLine
+                label={AGENDA_WORDS.addLabel}
+                placeholder={AGENDA_WORDS.add}
+                maxLength={EVENT_AGENDA_ITEM_MAX}
+                disabled={agenda.waiting}
+                ruled={own.length > 0}
+                onAdd={(line) => agenda.add(line, "agenda")}
+              />
+            ) : null}
+          </AgendaPart>
+        ) : null}
       </View>
       {agenda.newBusiness &&
       (agenda.newBusiness.length > 0 || agenda.canEdit) ? (

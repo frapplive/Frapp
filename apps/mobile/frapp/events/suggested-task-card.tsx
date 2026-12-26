@@ -151,7 +151,6 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
     <View style={styles.section}>
       <SectionHeader
         title={AI_SUGGESTION_COPY.heading}
-        count={card.count}
         action={
           card.count > 1 ? (
             <View style={styles.pager}>
