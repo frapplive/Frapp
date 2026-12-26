@@ -25,6 +25,7 @@ import {
   RECORDING_SCREEN_WORDS,
 } from "@repo/hooks/meeting-capture";
 import type { EventPageTab } from "@repo/hooks/event-page-tabs";
+import { useMinutesReadersView } from "@repo/hooks/minutes-readers";
 import { useEventRecordingNow } from "@repo/hooks/use-meetings";
 import { size } from "@repo/theme/tokens";
 import { EventTicket } from "@repo/ui/web/event-ticket";
@@ -73,7 +74,10 @@ import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesStartButton } from "./minutes-start";
 import { StartNow } from "./start-now";
 import { useMinutesMenu } from "../minutes/minutes-menu";
-import { MinutesReadersChip } from "../minutes/minutes-readers";
+import {
+  MinutesReadersChip,
+  MinutesReadersOnPaper,
+} from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { scrollWithin } from "../ui/scroll-within";
 import { S } from "../ui/symbol";
@@ -751,6 +755,7 @@ function OpenedTicket({
 }) {
   useFailureToast(editing?.failure, { track: "event-page: edit failed" });
   const { event, ticket, when } = page;
+  const readers = useMinutesReadersView(posted?.meeting.id);
   const where = event.location?.trim() ?? "";
   const inPlace = (
     field: "name" | "where" | "details",
@@ -851,7 +856,11 @@ function OpenedTicket({
       }
       foot={postedComing ? "coming" : posted?.postedLine}
       readers={
-        posted ? <MinutesReadersChip onPaper meeting={posted.meeting} /> : null
+        postedComing || readers === "coming" ? (
+          "coming"
+        ) : readers ? (
+          <MinutesReadersOnPaper view={readers} />
+        ) : null
       }
     />
   );

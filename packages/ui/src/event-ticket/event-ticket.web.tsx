@@ -15,6 +15,8 @@ const uiClass = webLook<EventTicketLook>("event-ticket");
 /** With no room for the picture, the name has its place. */
 const NARROW_CLASS = "fr:@max-ticket-narrow/opened:pr-4";
 const NARROW_MENU_CLASS = "fr:@max-ticket-narrow/opened:pr-12";
+/** Wide enough, the foot's words are on one line. */
+const HOLD_CLASS = "fr:@ticket-wide/opened:h-5";
 const WORDS_CLASS = "fr:max-w-full fr:break-words";
 
 /** An event's ticket, opened. What a press on a part does is the caller's. */
@@ -149,13 +151,20 @@ export function EventTicket(props: EventTicketProps<string>) {
         {foot || readers ? (
           <div className={uiClass("foot")}>
             {foot === "coming" ? (
-              <div aria-hidden="true" className={uiClass("hold")}>
+              <div
+                aria-hidden="true"
+                className={uiClass("hold", {}, HOLD_CLASS)}
+              >
                 <div className={uiClass("holdBar")} />
               </div>
             ) : foot ? (
               <p className={uiClass("footWords")}>{foot}</p>
             ) : null}
-            {readers}
+            {readers === "coming" ? (
+              <div aria-hidden="true" className={uiClass("holdPill")} />
+            ) : (
+              readers
+            )}
           </div>
         ) : null}
       </div>

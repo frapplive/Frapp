@@ -20,6 +20,7 @@ import {
   MINUTES_BAR_WORDS,
   RECORDING_SCREEN_WORDS,
 } from "@repo/hooks/meeting-capture";
+import { useMinutesReadersView } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { EventTicket } from "@repo/ui/phone/event-ticket";
 import {
@@ -46,7 +47,10 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { BACK_LINE, TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
 import { useMinutesFailureToast } from "../minutes/minutes-editor";
-import { MinutesReadersChip } from "../minutes/minutes-readers";
+import {
+  MinutesReadersChip,
+  MinutesReadersOnPaper,
+} from "../minutes/minutes-readers";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import { useEventAgendaHere } from "./event-agenda";
@@ -635,6 +639,7 @@ function OpenedTicket({
   recording: boolean;
 }) {
   const { event, ticket, when } = page;
+  const readers = useMinutesReadersView(posted?.meeting.id);
   return (
     <View style={styles.inset}>
       <EventTicket
@@ -658,8 +663,10 @@ function OpenedTicket({
         about={page.description}
         foot={postedComing ? "coming" : posted?.postedLine}
         readers={
-          posted ? (
-            <MinutesReadersChip onPaper meeting={posted.meeting} />
+          postedComing || readers === "coming" ? (
+            "coming"
+          ) : readers ? (
+            <MinutesReadersOnPaper view={readers} />
           ) : null
         }
       />

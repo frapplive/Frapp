@@ -292,14 +292,26 @@ function FiledIn({
  */
 export function MinutesReadersChip({
   meeting,
-  onPaper = false,
 }: {
   meeting: Pick<MeetingMinutes, "id">;
-  /** On the event's ticket, not on the ground. */
-  onPaper?: boolean;
 }) {
   const view = useMinutesReadersView(meeting.id);
-  if (!view) return null;
+  if (!view || view === "coming") return null;
+  return <ReadersChip view={view} />;
+}
+
+/** The same on the event's ticket, which holds its place until it is read. */
+export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onPaper />;
+}
+
+function ReadersChip({
+  view,
+  onPaper = false,
+}: {
+  view: MinutesReadersView;
+  onPaper?: boolean;
+}) {
   return (
     <HoverWord word={MINUTES_READERS_COPY.canRead(view.total, "")}>
       <button

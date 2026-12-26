@@ -58,6 +58,7 @@ vi.mock("./use-events", () => ({
     query(state.event, {
       error: state.eventError,
       isError: state.eventError !== null,
+      isFetching: state.fromList,
       isPlaceholderData: state.fromList,
     }),
   useEvents: () => query([]),
@@ -324,6 +325,19 @@ describe("useEventPage", () => {
     expect(ready().countComing).toBeNull();
     expect(ready().count).not.toBeNull();
     state.roster = roll({ isError: true, failureCount: 1 });
+    expect(ready().countComing).toBeNull();
+  });
+
+  it("holds how many came from the first drawing, for who may see it", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.fromList = true;
+    state.permissions = ["events:view_attendance"];
+    expect(ready()).toMatchObject({ count: null, countComing: "coming" });
+    // Nobody is counted at an event that takes no attendance, nor for a member.
+    state.event = event({ calendar_only: true });
+    expect(ready().countComing).toBeNull();
+    state.event = event();
+    state.permissions = [];
     expect(ready().countComing).toBeNull();
   });
 

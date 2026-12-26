@@ -7,6 +7,7 @@ import {
   useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
+  type MinutesReadersView,
 } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_READERS_COPY } from "@repo/validation";
@@ -309,16 +310,28 @@ function FiledIn({
  */
 export function MinutesReadersChip({
   meeting,
-  onPaper = false,
 }: {
   meeting: Pick<MeetingMinutes, "id">;
-  /** On the event's ticket, not on the ground. */
-  onPaper?: boolean;
 }) {
   const view = useMinutesReadersView(meeting.id);
+  if (!view || view === "coming") return null;
+  return <ReadersChip view={view} />;
+}
+
+/** The same on the event's ticket, which holds its place until it is read. */
+export function MinutesReadersOnPaper({ view }: { view: MinutesReadersView }) {
+  return <ReadersChip view={view} onPaper />;
+}
+
+function ReadersChip({
+  view,
+  onPaper = false,
+}: {
+  view: MinutesReadersView;
+  onPaper?: boolean;
+}) {
   const anchor = useRef<View>(null);
   const [at, setAt] = useState<Box | null>(null);
-  if (!view) return null;
   const open = () => openBeside(anchor.current, setAt);
   return (
     <>

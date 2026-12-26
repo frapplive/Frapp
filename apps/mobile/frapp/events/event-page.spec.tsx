@@ -84,7 +84,7 @@ const state = vi.hoisted(() => ({
   hold: null as string | null,
   card: null as SuggestedTaskCard | null,
   /** Who can read the minutes (#7891), or null while it loads. */
-  readers: null as MinutesReadersDto | null,
+  readers: null as MinutesReadersDto | "coming" | null,
   /** Which meetings the head's lock chip read the readers of. */
   readersFor: [] as (string | null)[],
   /** Send in chat's picker (#7285, #8187): the conversations it offers. */
@@ -205,7 +205,10 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     ...real,
     useMinutesReadersView: (meetingId: string | null | undefined) => {
       state.readersFor.push(meetingId ?? null);
-      return state.readers ? real.minutesReadersView(state.readers) : null;
+      if (!meetingId || !state.readers) return null;
+      return state.readers === "coming"
+        ? "coming"
+        : real.minutesReadersView(state.readers);
     },
   };
 });
@@ -937,6 +940,19 @@ describe("an event's screen on the phone", () => {
         (node) => node.props.accessibilityLabel === MINUTES_PAGE_COPY.loading,
       ).length,
     ).toBeGreaterThan(0);
+  });
+
+  it("holds the place of who can read posted minutes until it is known", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    const ticket = () => tree!.root.findByType(EventTicket).props;
+    state.readers = "coming";
+    await draw();
+    expect(ticket().readers).toBe("coming");
+    expect(ticket().foot).toContain("Minutes posted by");
+    state.minutes = { status: "loading", coming: true };
+    await draw();
+    expect(ticket()).toMatchObject({ foot: "coming", readers: "coming" });
   });
 
   it("names who can read posted minutes, and says it in full on a press (#7891)", async () => {

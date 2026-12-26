@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
+  /** Who can read the posted minutes, or that it is still being read. */
+  readers: null as null | "coming" | { name: string },
   go: vi.fn(),
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
@@ -159,6 +161,13 @@ vi.mock("../minutes/minutes-readers", () => ({
   MinutesReadersChip: ({ meeting }: { meeting: { id: string } }) => (
     <span data-testid="readers-chip">{meeting.id}</span>
   ),
+  MinutesReadersOnPaper: ({ view }: { view: { name: string } }) => (
+    <span data-testid="readers-chip">{view.name}</span>
+  ),
+}));
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-readers")>()),
+  useMinutesReadersView: (meetingId?: string) => meetingId && state.readers,
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
@@ -333,6 +342,7 @@ beforeEach(() => {
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
+  state.readers = null;
   state.headProblem = null;
   state.headFailure = null;
   state.headReady = true;
@@ -955,6 +965,25 @@ describe("who reads the minutes, in the head (#7891)", () => {
       screen.getByRole("status", { name: MINUTES_PAGE_COPY.loading }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
+  });
+
+  it("names who can read posted minutes, its place held until it is known", () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = {
+      status: "posted",
+      meeting,
+      tabs: [],
+      postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+    };
+    state.readers = "coming";
+    const { container, rerender } = render(<EventPage eventId="e1" />);
+    const held = () =>
+      container.querySelectorAll("[class*=event-ticket-hold-pill]");
+    expect(held()).toHaveLength(1);
+    state.readers = { name: "Actives" };
+    rerender(<EventPage eventId="e1" />);
+    expect(held()).toHaveLength(0);
+    expect(screen.getByTestId("readers-chip").textContent).toBe("Actives");
   });
 
   it("names nobody while the meeting has no minutes", () => {

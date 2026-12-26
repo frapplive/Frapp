@@ -35,7 +35,7 @@ export type EventTicketProps<At> = {
   about?: Slot<At> | null;
   /** Under a line across the sheet: who posted its minutes. */
   foot?: string | "coming" | null;
-  /** Beside that: who can read them. */
+  /** Under that: who can read them, or `"coming"` with the room of a pill. */
   readers?: ReactNode;
   /** What a new event has on its sheet in place of the rest. */
   children?: ReactNode;

@@ -753,8 +753,9 @@ export function useEventPage(
       count = { words: ownWords, share: null };
     }
   }
-  // Its place is held while it is still being read, so nothing under it moves
-  // when it lands.
+  // Its place is held from the first drawing until it is read, so nothing
+  // under it moves when it lands. How many came waits on the event's own read
+  // and on the members too.
   const countReading =
     phase === "live"
       ? answered
@@ -763,8 +764,14 @@ export function useEventPage(
           : own.isLoading
         : read.isFetching
       : phase === "past" &&
-        ((showsRoster && onFirstTry(roster)) ||
-          (viewsRoster && onFirstTry(attendance)));
+        (showsRoster
+          ? onFirstTry(roster)
+          : viewsRoster
+            ? !viewedPeople && (onFirstTry(attendance) || onFirstTry(members))
+            : !answered &&
+              read.isFetching &&
+              eventTakesAttendance(event as unknown as EventTimingFields) &&
+              canAny(ATTENDANCE_READ_PERMISSIONS, permissions));
 
   const canUpdateEvents = !chatOnly && can("events:update", permissions);
   // Whoever made the event edits it too (Paul, 2026-12-16), as the server's

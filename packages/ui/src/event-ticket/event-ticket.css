@@ -450,8 +450,22 @@
   }
   .ui-event-ticket-hold {
     width: 100%;
-    height: var(--fr-spacing-12);
+    height: var(--fr-spacing-10);
     justify-content: center;
+  }
+  .ui-event-ticket-hold-pill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-event-ticket-hold-pill {
+    width: var(--fr-spacing-answer-column);
+    max-width: 100%;
+    height: var(--fr-spacing-7);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-paper-label);
   }
   .ui-event-ticket-hold-bar {
     position: relative;

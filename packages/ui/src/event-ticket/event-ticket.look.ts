@@ -195,8 +195,17 @@ export const eventTicketLook = look({
       },
     },
     footWords: { base: { text: "label", color: "paper.inkMuted" } },
-    // The foot still on its way holds the two lines it will have.
-    hold: { base: { width: "full", height: 12, justifyContent: "center" } },
+    // The foot still on its way: the two lines its words take, and the pill.
+    hold: { base: { width: "full", height: 10, justifyContent: "center" } },
+    holdPill: {
+      base: {
+        width: "answerColumn",
+        maxWidth: "full",
+        height: 7,
+        borderRadius: "full",
+        backgroundColor: "paper.label",
+      },
+    },
     holdBar: {
       base: {
         width: "answerColumn",

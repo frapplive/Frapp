@@ -121,7 +121,7 @@ export function EventTicket(props: EventTicketProps<At>) {
             ) : foot ? (
               <Text {...ui("footWords")}>{foot}</Text>
             ) : null}
-            {readers}
+            {readers === "coming" ? <View {...ui("holdPill")} /> : readers}
           </View>
         ) : null}
       </View>

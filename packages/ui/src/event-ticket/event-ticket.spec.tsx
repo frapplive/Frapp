@@ -11,6 +11,7 @@ import {
   styleOnPhone,
   words,
 } from "../../testing/parts";
+import { paperChipLook } from "../paper-chip/paper-chip.look";
 import { eventTicketLook } from "./event-ticket.look";
 import { wide } from "./event-ticket.model";
 import { EventTicket as PhoneTicket } from "./event-ticket.phone";
@@ -125,6 +126,22 @@ describe("what an opened ticket looks like", () => {
       expect(
         contrastRatio(parseHex(paper.inkMuted)!, parseHex(stub)!),
       ).toBeGreaterThanOrEqual(AA_NORMAL);
+  });
+
+  it("holds the room its foot and its count take, so nothing under them moves", () => {
+    const coming = { ...COMING, foot: "coming" };
+    expect(seen(coming, "hold").height).toBe(
+      2 * (seen({ foot: "Minutes posted" }, "footWords").lineHeight as number),
+    );
+    expect(eventTicketLook.parts.holdPill.base.height).toBe(
+      paperChipLook.parts.frame.when?.size?.small?.minHeight,
+    );
+    expect(
+      seen({ count: "coming" }, "countLine").minHeight,
+    ).toBeGreaterThanOrEqual(
+      seen({ count: { words: "14 of 23 here" } }, "countWords")
+        .lineHeight as number,
+    );
   });
 
   it("puts a caller's press around when it is, and nothing else", () => {

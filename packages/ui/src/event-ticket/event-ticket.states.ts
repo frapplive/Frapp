@@ -109,11 +109,13 @@ export const eventTicketStates: Record<
       name: "House cleanup",
       day: "Saturday, December 19",
       foot: "coming",
+      readers: "coming",
     },
     draws: [
       ...TOP,
       ...PICTURE,
       ...(["sheet", "at", "day", "foot", "hold", "holdBar"] as const),
+      "holdPill",
     ],
   },
   "a new one, with no type yet": {
