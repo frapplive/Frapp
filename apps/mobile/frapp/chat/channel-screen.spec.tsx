@@ -1947,7 +1947,7 @@ describe("a channel on the phone", () => {
     expect(glyphs("flair-holly")).toHaveLength(2);
   });
 
-  it("is kept as the channel the next launch opens (#7153)", async () => {
+  it("is kept as the channel the swipe left on Chat brings back", async () => {
     await draw();
     expect(lastChannel.keep).toHaveBeenLastCalledWith("u2", "ch1", true);
   });

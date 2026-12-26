@@ -220,7 +220,7 @@ export function ChannelScreen({
   const names = useMemberDisplayNames();
   const { byId } = names;
   const direct = channel !== null && isDirectChannel(channel);
-  // The channel the next launch opens (#7153), and one Search lists as
+  // The one a swipe left on Chat brings back, and one Search lists as
   // recently opened, on focus (`lib/chat/last-channel.ts`).
   useKeepLastChannel(viewerId, channelId, channel !== null && !direct);
   // A direct conversation goes by the name Messages shows it by.

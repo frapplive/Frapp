@@ -31,9 +31,9 @@ vi.mock("@/frapp/ui/states", () => ({ EmptyLine: () => null }));
 import NewFrappChannel from "@/app/(app)/channel";
 
 /**
- * One channel's route (#6851). The launch jump opens it with `landing`, for
- * no slide (#7153); the param comes off the route once it has landed, so
- * going back slides as from any other channel.
+ * One channel's route (#6851). With reduced motion on, the swipe on Chat
+ * opens it with `still`, for no slide; the param comes off the route once the
+ * screen is up, so going back is as from any other channel.
  */
 describe("the new Frapp's channel route", () => {
   let tree: ReactTestRenderer | undefined;
@@ -45,14 +45,14 @@ describe("the new Frapp's channel route", () => {
     tree = undefined;
   });
 
-  it("drops landing once the launch jump has opened it, and not before it is up", () => {
-    route.params = { channel: "ch1", landing: "1" };
+  it("drops still once it is up, and not before", () => {
+    route.params = { channel: "ch1", still: "1" };
     act(() => {
       tree = create(<NewFrappChannel />);
     });
     expect(route.setParams).not.toHaveBeenCalled();
     act(() => route.isUp.forEach((heard) => heard()));
-    expect(route.setParams).toHaveBeenCalledWith({ landing: undefined });
+    expect(route.setParams).toHaveBeenCalledWith({ still: undefined });
   });
 
   it("opens at the member's place from the swipe, and keeps it once resume is dropped (#7155)", () => {

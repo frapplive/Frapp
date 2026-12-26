@@ -13,9 +13,10 @@ import type { SwipeClaim } from "@/lib/swipe-claim";
  * Winston's pick). `spec/ui/mobile/screens.md` § s04 Chat — channels
  * (landing) owns the behavior.
  *
- * The conversation is the one `writeLastChannel` keeps per device for the
- * launch jump, so a channel hidden, deleted or no longer visible since is not
- * brought back, and with none the swipe does nothing.
+ * The conversation is the one `writeLastChannel` keeps per device. One hidden,
+ * deleted or no longer visible since is not brought back, and with none the
+ * swipe does nothing. It is the only way back into it: opening Frapp stops on
+ * Chat home (`spec/ui/mobile/navigation.md` § Launch).
  */
 
 /** How far the finger moves left before the swipe claims the touch. */

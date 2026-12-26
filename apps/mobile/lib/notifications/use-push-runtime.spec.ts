@@ -146,7 +146,6 @@ vi.mock("./push", () => ({
     mockState.launchResponse = null;
     return response;
   },
-  hasLaunchNotificationTap: () => mockState.launchResponse !== null,
   configureForegroundPresentation: vi.fn(),
   ensureAndroidChannel: vi.fn(),
   registerPushActionCategories: mockRegisterCategories,
@@ -177,8 +176,6 @@ const { usePushRuntime } = await import("./use-push-runtime");
 const { useTapTiming } = await import("./tap-timing");
 const { Alert, AppState } = await import("react-native");
 const { notifyPushPermissionGranted } = await import("./push-token-lifecycle");
-const { claimLaunchJump, resetChatLaunchForTests } =
-  await import("@/lib/chat/last-channel");
 
 beforeEach(() => {
   mockState.isAuthenticated = false;
@@ -318,30 +315,6 @@ describe("usePushRuntime token lifecycle", () => {
     mockState.status = "authenticated";
     renderHook(() => usePushRuntime());
     expect(mockState.tokenListeners).toHaveLength(0);
-  });
-});
-
-describe("usePushRuntime and the chat launch jump", () => {
-  beforeEach(() => resetChatLaunchForTests());
-
-  it("a tap that launched the app stands the jump aside before the Chat tab can claim it", () => {
-    /*
-      `takeLastNotificationResponse` clears the launch response, so by the time
-      the Chat tab's list answers, `hasLaunchNotificationTap` already reads
-      false. The stand-aside in `handleResponse` is then the only thing
-      keeping the last channel from opening on top of the tap's own target.
-    */
-    mockState.launchResponse = {
-      notification: { request: { content: { data: {} } } },
-    };
-    renderHook(() => usePushRuntime());
-    expect(mockState.launchResponse).toBeNull();
-    expect(claimLaunchJump()).toBe(false);
-  });
-
-  it("leaves the jump to the Chat tab when no tap launched the app", () => {
-    renderHook(() => usePushRuntime());
-    expect(claimLaunchJump()).toBe(true);
   });
 });
 

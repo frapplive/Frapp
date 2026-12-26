@@ -22,7 +22,6 @@ vi.mock("@/lib/auth-session", () => ({
 vi.mock("@repo/hooks", () => ({
   useListChapters: () => ({ isSuccess: true, data: [{ chapter_id: "oxd" }] }),
 }));
-vi.mock("@/lib/chat/last-channel", () => ({ launchFromSignIn: vi.fn() }));
 const link = vi.hoisted(() => ({ url: null as string | null }));
 vi.mock("expo-linking", () => ({ useURL: () => link.url }));
 

@@ -19,7 +19,7 @@ import {
   startWhatsNewBootRead,
 } from "@/lib/whats-new";
 
-/** Long enough for the launch jump into the last channel to finish sliding. */
+/** Long enough for what the app opened on to have finished coming in. */
 export const WHATS_NEW_OPEN_DELAY_MS = 800;
 
 /**

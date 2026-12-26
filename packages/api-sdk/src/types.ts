@@ -11796,7 +11796,7 @@ export interface components {
              * @enum {string|null}
              */
             default_notification_level?: "all" | "mentions" | "off" | null;
-            /** @description Make this the chapter's default channel, where Chat opens for a member whose device has no last channel (ahead of #general). Setting it moves the default off any other channel; `false` on the current default leaves the chapter with none. */
+            /** @description Make this the chapter's default channel, where the web's Chat opens for a member whose browser has no last channel (ahead of #general). Setting it moves the default off any other channel; `false` on the current default leaves the chapter with none. */
             is_default?: boolean;
             /** @description Leave out of Activity (#3897): sign-up links posted here never reach anyone's Activity page, for channels like #advertising whose links aren't chapter business. */
             activity_excluded?: boolean;

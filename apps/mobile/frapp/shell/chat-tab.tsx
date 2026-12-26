@@ -10,7 +10,6 @@ import { NEW_ACTION_LABELS, MESSAGES_PAGE_WORDS, can } from "@repo/validation";
 import { AwayCard } from "../chat/away-card";
 import { useChannelList } from "../chat/channel-list";
 import { NowOrNext } from "../chat/home-cards";
-import { useLaunchChannel } from "../chat/launch-channel";
 import { NotificationsCard } from "../chat/notifications-card";
 import { PeopleStrip, PeopleStripComing } from "../chat/people-strip";
 import { useSwipeToLast } from "../chat/swipe-to-last";
@@ -32,31 +31,25 @@ import { useShellNav } from "./use-shell-nav";
  * word beside the name says what the channels show. Threads sit under their
  * channels in the list, as Discord's do (#5277; Paul, 2026-12-17).
  *
- * A channel opens pushed over the tab, with the way back to the list. A
- * launch into the new Frapp opens the member's last channel over it, landing
- * rather than sliding in (#7153).
+ * A channel opens pushed over the tab, with the way back to the list, and
+ * only when the member picks it: opening Frapp stops here, never in the
+ * channel they had open last (`spec/ui/mobile/navigation.md` § Launch).
  *
  * A swipe left anywhere on the tab brings that conversation back at the
  * place the member left it (#7155, `chat/swipe-to-last.tsx`); with reduced
- * motion on it appears without the slide, as the launch jump does. A screen
- * reader gets the same as each row's "Return to" action.
+ * motion on it appears without the slide. A screen reader gets the same as
+ * each row's "Return to" action.
  */
 export function ChatTab() {
   const open = useShellNav();
   // A landing from outside the app's stack opens its page over the tab
-  // (`land-in-app.ts`), ahead of the launch jump.
+  // (`land-in-app.ts`).
   useLandingThen(open);
-  const holding = useLaunchChannel((channelId) =>
-    open(channelPath(channelId, undefined, { landing: true })),
-  );
-  const homePlaces = useKeptHomePlaces(useKeepHomeHeights(), {
-    mounted: !holding,
-    parts: PARTS,
-  });
+  const homePlaces = useKeptHomePlaces(useKeepHomeHeights(), PARTS);
   // The list reads its places, so it is drawn inside them.
   return (
     <HomePlacesProvider value={homePlaces}>
-      <ChatHome holding={holding} open={open} />
+      <ChatHome open={open} />
     </HomePlacesProvider>
   );
 }
@@ -64,14 +57,7 @@ export function ChatTab() {
 /** What is over the channels and holds its place (`home-places.ts`). */
 const PARTS = ["now"] as const;
 
-function ChatHome({
-  holding,
-  open,
-}: {
-  /** The launch may still open the last channel over the list. */
-  holding: boolean;
-  open: (path: string) => void;
-}) {
+function ChatHome({ open }: { open: (path: string) => void }) {
   const { reduceMotion } = useUi();
   const swipe = useSwipeToLast(
     useCallback(
@@ -79,7 +65,7 @@ function ChatHome({
         open(
           channelPath(channelId, undefined, {
             resume: true,
-            landing: reduceMotion,
+            still: reduceMotion,
           }),
         ),
       [open, reduceMotion],
@@ -115,7 +101,6 @@ function ChatHome({
   const arranges = can("channels:manage", usePermissionList());
   const openChannel = (channelId: string) => open(channelPath(channelId));
   const { word, list } = useChannelList({
-    holding,
     onOpen: openChannel,
     onArrange: arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined,
     returnTo: swipe.returnTo,
@@ -142,9 +127,7 @@ function ChatHome({
       overlay={pills}
       header={
         <>
-          {/* Not while the launch may still open the last channel over the
-              list: the list holds back for it, so the cards do too. */}
-          {holding ? null : <NowOrNext onOpenPath={open} />}
+          <NowOrNext onOpenPath={open} />
           <Header
             title={MESSAGES_PAGE_WORDS.title}
             onTitle={() => open(PLACE_PATHS.messages)}
@@ -153,13 +136,9 @@ function ChatHome({
         </>
       }
     >
-      {holding ? null : (
-        <>
-          <CouncilNotice />
-          <AwayCard onOpenPath={open} />
-          <NotificationsCard />
-        </>
-      )}
+      <CouncilNotice />
+      <AwayCard onOpenPath={open} />
+      <NotificationsCard />
       {list}
     </Screen>,
   );

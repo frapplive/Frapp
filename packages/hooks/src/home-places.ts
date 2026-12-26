@@ -83,16 +83,11 @@ function placesOver(
 
 /**
  * The places, for `HomePlacesProvider`. `keep` is the app's own storage.
- * `mounted` is false while the sections aren't on screen yet, so their reads
- * aren't out and the wait for them hasn't begun. `parts` are the sections it
- * draws: the phone's Chat has Up next alone.
+ * `parts` are the sections it draws: the phone's Chat has Up next alone.
  */
 export function useKeptHomePlaces(
   keep: (heights: HomeHeights) => void,
-  {
-    mounted = true,
-    parts = HOME_PARTS,
-  }: { mounted?: boolean; parts?: readonly HomePart[] } = {},
+  parts: readonly HomePart[] = HOME_PARTS,
 ): HomePlaces {
   const kept = useKeptShell()?.home;
   const places = useMemo(() => placesOver(kept ?? {}, keep), [kept, keep]);
@@ -107,13 +102,13 @@ export function useKeptHomePlaces(
   }, []);
   const waiting = out.length > 0 && Object.keys(places.held).length === 0;
   useEffect(() => {
-    if (!waiting || !mounted) return;
+    if (!waiting) return;
     const wait = setTimeout(
       () => setOut((all) => all.filter((part) => part === "channels")),
       FIRST_VISIT_WAIT_MS,
     );
     return () => clearTimeout(wait);
-  }, [waiting, mounted]);
+  }, [waiting]);
   return useMemo(
     () => ({ ...places, waiting, landed }),
     [places, waiting, landed],
