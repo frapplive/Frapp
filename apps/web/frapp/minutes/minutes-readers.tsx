@@ -89,7 +89,7 @@ function TicketPill({
         end={
           <S.expand
             aria-hidden="true"
-            className="fr:size-icon-small fr:text-paper-ink-light"
+            className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-light"
           />
         }
       />
@@ -99,7 +99,7 @@ function TicketPill({
 
 /** What is on the ticket or the page and opens something. */
 const PILL_CLASS =
-  "fr:flex fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:data-[state=open]:opacity-pressed";
+  "fr:flex fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:data-[state=open]:opacity-pressed";
 
 /** The Readers pill and the list it opens. */
 function ReadersPill({
@@ -245,6 +245,7 @@ function ReaderRow({
       <div className="fr:min-w-0 fr:flex-1">
         {row.tickable && canChange ? (
           <Checkbox
+            track="minutes-readers: group"
             checked={row.ticked}
             disabled={saving}
             onCheckedChange={onToggle}
@@ -333,7 +334,7 @@ export function MinutesFoot({
           className={cn(
             PILL_CLASS,
             FOOT_CLASS,
-            "fr:self-start fr:rounded-chip fr:text-left",
+            "fr:self-start fr:rounded-chip",
             FOCUS_CLASS,
             REACH_CLASS,
           )}

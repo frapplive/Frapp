@@ -21,13 +21,19 @@ export function DayTicket(props: DayTicketProps) {
   const { day, title, line, points = [], take } = props;
   const { color, tall, corner } = dayTicketPicks(props);
   return (
-    <span className={uiClass("frame")}>
+    <span className={uiClass("frame", {}, "fr:@container/day")}>
       <span className={uiClass("stub", { color, tall }, "fr:-mr-px")}>
         <span className={uiClass("month")}>{day.month}</span>
         <span className={uiClass("date")}>{day.date}</span>
       </span>
       <Tear stub={{ color }} body={color} />
-      <span className={uiClass("body", { color }, "fr:-ml-px")}>
+      <span
+        className={uiClass(
+          "body",
+          { color },
+          "fr:-ml-px fr:flex-wrap fr:@ticket-narrow/day:flex-nowrap",
+        )}
+      >
         <span className={uiClass("words")}>
           <span className={uiClass("title", { corner }, "fr:line-clamp-2")}>
             {title}
@@ -49,7 +55,11 @@ export function DayTicket(props: DayTicketProps) {
           ) : null}
         </span>
         {take ? (
-          <Take word={take} held={props.held} quiet={props.quiet} />
+          // With no room beside the title it goes under it, still at the end,
+          // where the press over it is.
+          <span className="fr:flex fr:w-full fr:justify-end fr:@ticket-narrow/day:w-auto">
+            <Take word={take} held={props.held} quiet={props.quiet} />
+          </span>
         ) : null}
         {props.picked ? (
           <span aria-hidden="true" className={uiClass("picked")}>

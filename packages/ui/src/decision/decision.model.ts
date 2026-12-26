@@ -3,7 +3,7 @@ import type { GlyphProps } from "../glyph/glyph.model";
 import type { Around, Slot } from "../look/slot";
 
 /** How it went: agreed, voted down, or left for another day. */
-export type Outcome = "passed" | "failed" | "tabled";
+type Outcome = "passed" | "failed" | "tabled";
 
 /** `At` is what a part wears: its classes on web, its style on the phone. */
 export type DecisionProps<At> = {

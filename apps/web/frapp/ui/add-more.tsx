@@ -2,7 +2,7 @@
 
 import { Adding } from "@repo/ui/web/adding";
 import { cn } from "./cn";
-import { FOCUS_CLASS } from "./focus";
+import { FOCUS_CLASS, REACH_CLASS } from "./focus";
 import { pressAttributes } from "./press-name";
 
 /**
@@ -24,8 +24,9 @@ export function AddMore({
       {...pressAttributes(track)}
       onClick={onPress}
       className={cn(
-        "fr:flex fr:cursor-pointer fr:self-start fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:pr-3 fr:text-left fr:font-sans fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed",
+        "fr:flex fr:cursor-pointer fr:self-start fr:rounded-control fr:border-0 fr:bg-transparent fr:py-0 fr:pr-3 fr:pl-0 fr:text-left fr:font-sans fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed",
         FOCUS_CLASS,
+        REACH_CLASS,
       )}
     >
       <Adding words={words} />

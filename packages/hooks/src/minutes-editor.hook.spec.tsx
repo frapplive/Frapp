@@ -7,7 +7,6 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
 import {
-  minutesEditorHead,
   useMinutesEditor,
   type MinutesEditorRead,
 } from "./minutes-editor";
@@ -451,25 +450,5 @@ describe("useMinutesEditor", () => {
       expect(ready(result).draft.meeting_type).toBe("other");
       expect(ready(result).dirty).toBe(false);
     });
-  });
-});
-
-describe("minutesEditorHead", () => {
-  const at = {
-    event_start_time: "2026-12-16T20:00:00.000Z",
-    event_end_time: null,
-    other_label: null,
-  };
-  it("gives a draft with no meeting no date, and posted minutes their event's", () => {
-    const none = {
-      ...at,
-      event_id: null,
-      meeting_type: "other",
-      status: "draft",
-    } as const;
-    expect(minutesEditorHead(none)).toEqual({ type: "No meeting", when: null });
-    expect(minutesEditorHead({ ...none, status: "posted" }).when).toContain(
-      "December 16",
-    );
   });
 });

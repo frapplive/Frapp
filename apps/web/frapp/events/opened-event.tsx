@@ -196,7 +196,7 @@ export function OpenedEvent({
 }
 
 const COUNT_CLASS =
-  "fr:flex fr:cursor-pointer fr:items-center fr:gap-2 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed";
+  "fr:flex fr:cursor-pointer fr:flex-wrap fr:items-center fr:gap-2 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed";
 
 /** The first few who came, before how many. */
 function CameFaces({ faces }: Pick<EventOver, "faces">) {

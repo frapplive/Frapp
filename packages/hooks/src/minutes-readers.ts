@@ -63,15 +63,12 @@ export type MinutesReaderRow = {
 };
 
 export type MinutesReadersView = {
-  /** "Actives · 38", "Everyone in the chapter · 61". */
-  pill: string;
-  /** The pill's words without the count, for the posted lock chip. */
+  /** The Readers pill's words: "Actives", "Everyone in the chapter". */
   name: string;
   /** "Everyone in the chapter can read it.", for the end of posted minutes. */
   sentence: string;
   /** The folder is open to the whole chapter: the open marker, not the lock. */
   open: boolean;
-  total: number;
   /** "38 can read: Actives, President, + New members". */
   line: string;
   rows: MinutesReaderRow[];
@@ -172,11 +169,9 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   );
   const folderNames = open ? C.everyone : [...onFolder, ...always].join(", ");
   return {
-    pill: `${name} · ${dto.total.toLocaleString("en-US")}`,
     name,
     sentence: readersSentence(open, names),
     open,
-    total: dto.total,
     line,
     rows,
     folder: dto.folder ?? null,

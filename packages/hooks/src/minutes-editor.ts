@@ -2,14 +2,12 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
-import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
+import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_AUTOSAVE_MS,
   cleanMeetingContent,
-  meetingDayLabel,
-  meetingTypeLabel,
   minutesEditDraftOf,
   sameMinutesDraft,
   type MeetingContent,
@@ -148,45 +146,6 @@ export type MinutesEditorRead =
     }
   | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
   | ({ status: "ready" } & MinutesEditor);
-
-/**
- * The head's two facts from the meeting: what kind it was ("Exec meeting",
- * or No meeting until one is linked), and when. A draft with no meeting has
- * no when, since the minutes' own start is only when they were begun;
- * posted minutes whose event was deleted keep the day it was on.
- */
-export function minutesEditorHead(
-  meeting: Pick<
-    MeetingMinutes,
-    | "event_id"
-    | "event_start_time"
-    | "event_end_time"
-    | "meeting_type"
-    | "other_label"
-    | "status"
-  >,
-): { type: string; when: string | null } {
-  if (!meeting.event_id) {
-    return {
-      type: MINUTES_PAGE_EDITOR_COPY.noMeeting,
-      when:
-        meeting.status === "posted"
-          ? meetingDayLabel(meeting.event_start_time) || null
-          : null,
-    };
-  }
-  return {
-    type:
-      meeting.meeting_type === "other"
-        ? meetingTypeLabel(meeting.meeting_type, meeting.other_label)
-        : MINUTES_PAGE_EDITOR_COPY.typeLine(
-            meetingTypeLabel(meeting.meeting_type),
-          ),
-    when:
-      formatDayTimeRange(meeting.event_start_time, meeting.event_end_time) ||
-      null,
-  };
-}
 
 /**
  * The minutes without the Tabled rows their meeting's agenda keeps there

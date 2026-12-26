@@ -113,7 +113,7 @@ export function MinutesRead({
 }
 
 /** One part of the minutes, under its name. */
-export function MinutesSection({
+function MinutesSection({
   title,
   count,
   children,

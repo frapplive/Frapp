@@ -196,27 +196,10 @@ export const BLANK_MINUTES_ROW = {
 
 /** The editor's words, the same on the web and the phone. */
 export const MINUTES_EDITOR_COPY = {
-  saving: "Saving…",
-  saved: "Saved",
-  notSaved: "Not saved",
-  save: "Save",
-  cancel: "Cancel",
-  done: "Done",
   saveFailedTitle: "Couldn't save the minutes",
   loadFailed: "Couldn't load their version",
-  loadFailedBody: "Check your connection and try again.",
-  savedToast: "Minutes saved",
-  discardTitle: "Discard your changes?",
-  discard: "Discard",
-  keepEditing: "Keep editing",
-  /** A draft's line from the officer's own notes, when no note-taker is named. */
-  fromYourNotes: "From your notes",
   decision: {
     label: (n: number) => `Decision ${n}`,
-    placeholder: "What was decided",
-    remove: (n: number) => `Remove decision ${n}`,
-    add: "Add a decision",
-    addVote: "Add a vote count",
     removeVote: "Remove the count",
     for: "For",
     against: "Against",
@@ -224,33 +207,10 @@ export const MINUTES_EDITOR_COPY = {
   },
   actionItem: {
     label: (n: number) => `Action item ${n}`,
-    placeholder: "What needs doing",
-    /** Its context, the description of the task it becomes. */
-    details: (n: number) => `Details for action item ${n}`,
     detailsPlaceholder: "Details",
-    remove: (n: number) => `Remove action item ${n}`,
-    add: "Add an action item",
-    who: "Who",
-    nobody: "Unassigned",
-    due: "Due",
-    noDue: "No date",
-    addDue: "Add a due date",
-    removeDue: "Remove the due date",
   },
   tabled: {
     label: (n: number) => `Tabled item ${n}`,
-    placeholder: "What was put off",
-    remove: (n: number) => `Remove tabled item ${n}`,
     add: "Table an item",
-    fromAgenda: "From the agenda:",
-    tableItem: (text: string) => `Table ${text}`,
-    /**
-     * Under a row the agenda's Tabled mark keeps (#6478), which has no
-     * Remove: un-marking it on the agenda is how it comes off.
-     */
-    markedOnAgenda: "Marked tabled on the agenda",
-  },
-  date: {
-    pick: "Pick a day",
   },
 } as const;

@@ -56,14 +56,8 @@ export const MINUTES_DRAFT_COPY = {
   /** The recipient chip, for a screen reader, and its picker's title. */
   tellTo: (message: string) => `Who gets "${message}"`,
   tellPickerTitle: "Who to tell",
-  /** A To tell row's ⋯ (spec/behavior/meetings.md § Messages sent at posting). */
-  editMessage: "Edit message",
   makeTask: "Make it a task",
   message: "Message",
-  saveMessage: "Save",
-  cancelEdit: "Cancel",
-  /** Save's reason to wait while the message is blank. */
-  messageNeeded: "Write the message first",
 } as const;
 
 /** Each id once, blanks dropped, in the order given. */

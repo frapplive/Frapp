@@ -146,15 +146,15 @@ export interface MinutesTasksSection {
   count: string | number;
   rows: MinutesTaskRow[];
   /**
-   * Holds the Filter button: Open, while the reader has tasks of their own to
-   * filter to. A filterable section draws even with no rows.
+   * Its heading holds All or Mine, while the reader has tasks of their own:
+   * the first section with rows, or Open, drawn with none.
    */
   filterable: boolean;
 }
 
 /**
- * A posted meeting's Tasks under its Filter: Open with how many are overdue,
- * Done, then what never became a task, and the Filter's two choices.
+ * A posted meeting's Tasks, All or Mine: Open with how many are overdue,
+ * Done, then what never became a task, and the two choices.
  */
 export function minutesTasksView(
   tasks: ReadyMinutesTasks,
@@ -165,6 +165,17 @@ export function minutesTasksView(
 } {
   const copy = MINUTES_PAGE_COPY.tasks;
   const shown = filterMinutesTasks(tasks, filter);
+  // Whose is asked for once, in the first heading there is.
+  const first =
+    shown.open.length > 0
+      ? "open"
+      : shown.done.length > 0
+        ? "done"
+        : shown.notTasks.length > 0
+          ? "not-tasks"
+          : "open";
+  const holdsFilter = (key: MinutesTasksSection["key"]) =>
+    tasks.mine > 0 && key === first;
   return {
     sections: [
       {
@@ -175,22 +186,21 @@ export function minutesTasksView(
             ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
             : shown.open.length,
         rows: shown.open,
-        // Open always heads the list while there is a Filter to hold.
-        filterable: tasks.mine > 0,
+        filterable: holdsFilter("open"),
       },
       {
         key: "done",
         title: copy.done,
         count: shown.done.length,
         rows: shown.done,
-        filterable: false,
+        filterable: holdsFilter("done"),
       },
       {
         key: "not-tasks",
         title: copy.notTasks,
         count: shown.notTasks.length,
         rows: shown.notTasks,
-        filterable: false,
+        filterable: holdsFilter("not-tasks"),
       },
     ],
     options: [

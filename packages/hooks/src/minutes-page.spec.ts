@@ -89,6 +89,24 @@ describe("minutesTasksView", () => {
   });
 });
 
+describe("where All or Mine stands", () => {
+  const heads = (over: Partial<ReadyTasks>, filter: "all" | "mine" = "all") =>
+    minutesTasksView(tasks(over), filter)
+      .sections.filter((section) => section.filterable)
+      .map((section) => section.key);
+
+  it("heads the first list there is, so none stands over an empty Open", () => {
+    expect(heads({ open: [] })).toEqual(["done"]);
+    expect(heads({ open: [], done: [], notTasks: [row(3)] })).toEqual([
+      "not-tasks",
+    ]);
+  });
+
+  it("stays on Open when none is left, so Mine can be left again", () => {
+    expect(heads({ open: [], done: [row(2)] }, "mine")).toEqual(["open"]);
+  });
+});
+
 describe("withDraftActionItem", () => {
   const items = [
     { text: "a" },

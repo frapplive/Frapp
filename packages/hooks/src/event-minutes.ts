@@ -104,7 +104,7 @@ export interface MinutesComingUpRow {
 }
 
 /** Something the meeting decided, in full. */
-export interface MinutesDecisionRow {
+interface MinutesDecisionRow {
   title: string;
   /** The full text, when the headline is not all of it. */
   text: string | null;
@@ -260,7 +260,7 @@ function partCount(
 }
 
 /** A decision as it reads: its headline over its words, and how it came out. */
-export function minutesDecisionOf(
+function minutesDecisionOf(
   decision: MeetingContent["decisions"][number],
 ): MinutesDecisionRow {
   const headline = decision.headline?.trim() || null;
@@ -274,7 +274,7 @@ export function minutesDecisionOf(
 }
 
 /** Something put off, and when it first came up when it has before. */
-export const minutesTabledOf = (item: MeetingTabledItem, now: Date) => ({
+const minutesTabledOf = (item: MeetingTabledItem, now: Date) => ({
   text: item.text,
   from: meetingTabledFromLabel(item, now),
 });

@@ -67,7 +67,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
             unmet={unmet}
             onClick={() => void write()}
           >
-            <S.edit aria-hidden="true" />
+            <S.edit aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.write}
           </Button>
         }
@@ -166,4 +166,5 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
   );
 }
 
-const MEETINGS_CLASS = "fr:flex fr:shrink-0 fr:flex-col fr:gap-2.5";
+const MEETINGS_CLASS =
+  "fr:flex fr:w-full fr:max-w-ticket-column fr:shrink-0 fr:flex-col fr:gap-2.5";

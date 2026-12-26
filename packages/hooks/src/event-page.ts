@@ -105,8 +105,6 @@ export const EVENT_PAGE_WORDS = {
   loading: "Loading the event",
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
-  /** The author's own draft, flagged in the warning colour until it posts. */
-  notPosted: "Not posted",
   /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
   takeAttendance: "Take attendance",
   editAttendance: "Edit attendance",

@@ -59,8 +59,6 @@ export const MINUTES_NOT_YET_COPY = {
   addNoteTaker: "Add a note-taker",
   addNoteTakerFailed: "Couldn't add them.",
   startFailed: "Couldn't start the minutes",
-  draftFailed: "Couldn't draft the minutes",
-  draftAgain: "Draft again",
   /** The note-taker's own draft, written or drafted, not posted. */
   draftRow: DRAFT_NOT_POSTED,
   /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
@@ -77,28 +75,21 @@ export const MINUTES_NOT_YET_COPY = {
 
 /** The one-page editor's words (3B6). */
 export const MINUTES_PAGE_EDITOR_COPY = {
-  /** The same words as the event page's row for this draft. */
-  draftBadge: DRAFT_NOT_POSTED,
   /** Minutes this member may read but not change, opened by their address. */
   cantEdit: "You can't edit these minutes",
   cantEditBody:
     "Only whoever wrote them, or an officer who edits minutes, can change them.",
-  /** The head's type line, "Chapter meeting"; an Other type's own name stands alone. */
-  typeLine: (type: string) => `${type} meeting`,
   /** The phone's bar, under Draft. */
   draftShort: "Draft",
   savedAt: (time: string) => `Saved at ${time}`,
   saving: "Saving…",
   notSaved: "Not saved",
   post: "Post minutes",
+  /** The web header's, with room for one word. */
+  postShort: "Post",
   posting: "Posting…",
   save: "Save",
   cancel: "Cancel",
-  writtenByYou: "Written by you",
-  writtenBy: (name: string) => `Written by ${name}`,
-  /** Who wrote them, when it is the reader: "Written by you". */
-  you: "you",
-  editedAt: (time: string) => `Edited at ${time}`,
   inShort: MINUTES_HEADINGS.inShort,
   addLine: "Add a line",
   inShortPlaceholder: "A line every member reads first",
@@ -109,12 +100,6 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   tasks: MINUTES_HEADINGS.tasks,
   addTask: "Add a task",
   taskPlaceholder: "What needs doing",
-  removeTask: (n: number) => `Remove task ${n}`,
-  nobody: "Nobody",
-  noDate: "No date",
-  /** A task's pickers and a decision's count, for a screen reader. */
-  who: "Who",
-  due: "Due",
   vote: "Vote count",
   /** A decision with no count, in its vote picker (others read `minutesVoteOutcome`). */
   noCount: "No count",
@@ -128,8 +113,6 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   removeTabled: (n: number) => `Remove tabled item ${n}`,
   announcementsPlaceholder: "One announcement a line",
   discussionPlaceholder: "What was talked about",
-  /** Minutes with no meeting: Post waits for one. */
-  noMeeting: "No meeting",
   linkFirst: "Link a meeting first",
   gone: "These minutes aren't here",
   goneBody: "They were deleted, or they aren't shared with you.",
@@ -173,8 +156,6 @@ export const MINUTES_LINK_COPY = {
 export const MINUTES_READERS_COPY = {
   readers: "Readers",
   filedIn: "Filed in",
-  /** Filed in on a draft: the folder is picked as they post. */
-  filedInDraft: "Where they'll be filed when posted",
   /** Before the chapter has a Minutes folder: the first post makes one. */
   minutesFolder: "Minutes",
   everyone: "Everyone in the chapter",
