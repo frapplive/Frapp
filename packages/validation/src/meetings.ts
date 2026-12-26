@@ -339,8 +339,8 @@ export type MeetingActionItemTell = z.infer<typeof MeetingActionItemTellSchema>;
  * The most messages one post sends (`MinutesMessagesService`). A chapter
  * meeting's news rarely runs past a handful; the rest of a longer list stay
  * ordinary items, so one request can't send a member's name across the
- * chapter at once. The draft's Tasks tab reads it too, so what it lists
- * under To tell is what the post sends.
+ * chapter at once. The page a draft is written on reads it too, so what
+ * it lists under To tell is what the post sends.
  */
 export const MINUTES_MESSAGES_PER_POST_MAX = 20;
 

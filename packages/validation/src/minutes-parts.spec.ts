@@ -4,13 +4,11 @@ import {
   MINUTES_PAGE_COPY,
   isMinutesPart,
   isNumberedSpeaker,
-  minutesPartOf,
-  minutesTabAddressValue,
   minutesVoteOutcome,
+  minutesVoteRead,
   transcriptFind,
   transcriptVoiceCount,
 } from "./minutes-parts";
-import { MINUTES_TABS } from "./minutes-tabs";
 
 const turns = transcriptTurns(
   [
@@ -50,29 +48,45 @@ describe("minutesVoteOutcome", () => {
   });
 });
 
-describe("the tab in the address", () => {
-  it("keeps the first tab out of the address", () => {
-    expect(minutesTabAddressValue("summary", MINUTES_TABS)).toBeNull();
-    expect(minutesTabAddressValue("notes", MINUTES_TABS)).toBe("notes");
+describe("minutesVoteRead", () => {
+  it("is what a vote came to, and how much of it was for", () => {
+    expect(minutesVoteRead({ for: 15, against: 5, abstain: 3 })).toEqual({
+      outcome: "passed",
+      words: "Passed 15 to 5, 3 abstaining",
+      share: 0.75,
+    });
+    expect(minutesVoteRead({ for: 10, against: 10, abstain: 0 })).toMatchObject(
+      { outcome: "failed", share: 0.5 },
+    );
+  });
+
+  it("has no share when everyone abstained, and is nothing with no count", () => {
+    expect(minutesVoteRead({ for: 0, against: 0, abstain: 4 })?.share).toBe(
+      null,
+    );
+    expect(minutesVoteRead({ for: 0, against: 0, abstain: 0 })).toBeNull();
+    expect(minutesVoteRead(null)).toBeNull();
   });
 });
 
 describe("parts", () => {
-  it("opens the long text sections and the transcript", () => {
+  it("opens the long text sections, the transcript, Tasks, the agenda and People", () => {
+    expect(isMinutesPart("tasks")).toBe(true);
+    expect(isMinutesPart("agenda")).toBe(true);
+    expect(isMinutesPart("people")).toBe(true);
     expect(isMinutesPart("announcements")).toBe(true);
     expect(isMinutesPart("discussion_log")).toBe(true);
     expect(isMinutesPart("officer_reports")).toBe(true);
     expect(isMinutesPart("transcript")).toBe(true);
   });
 
-  it("refuses what is drawn on a tab, and anything else", () => {
+  it("refuses what stands on the page itself, and anything else", () => {
     expect(isMinutesPart("tldr")).toBe(false);
     expect(isMinutesPart("summary")).toBe(false);
     expect(isMinutesPart("decisions")).toBe(false);
     expect(isMinutesPart("../x")).toBe(false);
     expect(isMinutesPart(undefined)).toBe(false);
-    expect(minutesPartOf("tabled")).toBeNull();
-    expect(minutesPartOf("transcript")).toBe("transcript");
+    expect(isMinutesPart("tabled")).toBe(false);
   });
 });
 
@@ -128,17 +142,14 @@ describe("voices", () => {
   });
 });
 
-describe("the head's line", () => {
-  it("names who posted, and when", () => {
-    expect(
-      MINUTES_PAGE_COPY.postedBy(
-        "Elias Brandt",
-        MINUTES_PAGE_COPY.postedAt("10:05 PM"),
-      ),
-    ).toBe("Minutes posted by Elias Brandt at 10:05 PM");
-    expect(
-      MINUTES_PAGE_COPY.postedBy(null, MINUTES_PAGE_COPY.postedOn("Monday")),
-    ).toBe("Minutes posted on Monday");
+describe("the line they end with", () => {
+  it("names who wrote them, and says a draft is one", () => {
+    expect(MINUTES_PAGE_COPY.writtenBy("Elias Brandt")).toBe(
+      "Written by Elias Brandt.",
+    );
+    expect(MINUTES_PAGE_COPY.draftBy("Elias Brandt")).toBe(
+      "Draft, written by Elias Brandt.",
+    );
   });
 });
 

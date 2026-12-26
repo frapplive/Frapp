@@ -6,12 +6,13 @@ import { Picture } from "../drawing/drawing.phone";
 import { Labels } from "../label/label.phone";
 import { phoneLook } from "../look/phone";
 import { asDrawn } from "../look/slot";
+import { wide } from "../look/share";
+import { Now } from "../now/now.phone";
 import { eventTicketLook } from "./event-ticket.look";
 import {
   countRead,
   eventTicketPicks,
   TEAR_ACROSS,
-  wide,
   type EventTicketProps,
 } from "./event-ticket.model";
 
@@ -21,7 +22,7 @@ type At = ReturnType<typeof ui>;
 /** An event's ticket, opened. What a press on a part does is the caller's. */
 export function EventTicket(props: EventTicketProps<At>) {
   const { name, menu, day, time, place, count, mark, labels } = props;
-  const { about, foot, readers, children, around = {} } = props;
+  const { about, children, around = {} } = props;
   const { width, fontScale } = useWindowDimensions();
   // The screen less its gutters. Words set larger want as much more of it.
   const across = (width - 2 * size.screenInset) / fontScale;
@@ -96,12 +97,7 @@ export function EventTicket(props: EventTicketProps<At>) {
             <View {...ui("countLine")}>
               {coming ? <View {...ui("holdBar")} /> : null}
               {said ? <Text {...ui("countWords")}>{said}</Text> : null}
-              {mark ? (
-                <View {...ui("mark")} accessible accessibilityLabel={mark}>
-                  <View {...ui("markDot")} />
-                  <Text {...ui("markWord")}>{mark}</Text>
-                </View>
-              ) : null}
+              {mark ? <Now word={mark} /> : null}
             </View>
             {share !== null ? (
               <View {...ui("track")}>
@@ -119,18 +115,6 @@ export function EventTicket(props: EventTicketProps<At>) {
           about?.(ui("about"))
         )}
         {children}
-        {foot || readers ? (
-          <View {...ui("foot")}>
-            {foot === "coming" ? (
-              <View {...ui("hold")}>
-                <View {...ui("holdBar")} />
-              </View>
-            ) : foot ? (
-              <Text {...ui("footWords")}>{foot}</Text>
-            ) : null}
-            {readers === "coming" ? <View {...ui("holdPill")} /> : readers}
-          </View>
-        ) : null}
       </View>
     </View>
   );

@@ -387,6 +387,7 @@ function MarkRow({
       person={person}
       line={person.line?.text}
       numbered={numbered}
+      wrap
       trailing={
         <Choice<TakeAttendanceMark>
           track="take-attendance: mark of"

@@ -23,8 +23,8 @@ import { EventsPlace } from "../events/events-place";
 import { accessPath } from "../resources/resource-paths";
 
 /**
- * The one-page minutes editor (3B6, #7288) at `/events?minutes=<id>`, over
- * the real `useMinutesEditor` with the API's reads and writes stood in:
+ * Minutes on a page of their own, to write (3B6, #7288), at
+ * `/events?minutes=<id>`, over the real `useMinutesEditor` with the API's reads and writes stood in:
  * a draft saves itself once typing rests and says when, Post saves and
  * posts and goes to the meeting, a refused save keeps the typing and offers
  * their version, and posted minutes keep Cancel and Save. The hook's own
@@ -115,7 +115,22 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   useUnlinkMeetingEvent: () => ({ mutateAsync: vi.fn() }),
 }));
 // Its popover is `link-meeting.spec.tsx`'s.
-vi.mock("./link-meeting", () => ({ LinkMeeting: () => <p>Link pill</p> }));
+vi.mock("./link-meeting", () => ({ LinkMeeting: () => <p>Link button</p> }));
+// The color its meeting's ticket takes: `minutes-ticket.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/minutes-ticket")>();
+  return {
+    ...real,
+    useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
+      real.minutesTicketOf(
+        meeting,
+        { event_timing: "timed", event_start_date: null, event_end_date: null },
+        "sky",
+        new Date(2026, 10, 30),
+      ),
+  };
+});
 // Who can read them (#7891): the server's answer stood in, read through the
 // real view; a tick goes through the editor's own `saveReaders`, so a draft's
 // change is the minutes' PATCH with `readers_added`. The hook's own rules
@@ -124,8 +139,6 @@ const readers = vi.hoisted(() => ({
   dto: null as unknown,
   canEditFolder: false,
   read: vi.fn(),
-  /** The lock chip's own read: the meeting it named. */
-  viewRead: vi.fn(),
   /** A tick's answer in place of the editor's save, when set. */
   toggle: null as null | ((entry: string) => Promise<string | null>),
 }));
@@ -166,10 +179,6 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
         },
       };
     },
-    useMinutesReadersView: (meetingId: string | null | undefined) => {
-      readers.viewRead(meetingId);
-      return actual.minutesReadersView(readers.dto as MinutesReadersDto);
-    },
   };
 });
 
@@ -179,6 +188,7 @@ function readersDto(): MinutesReadersDto {
     folder_open_to_everyone: false,
     readers_added: null,
     total: 35,
+    leaves_out: false,
     groups: [
       {
         entry: "role:actives",
@@ -242,20 +252,30 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
     failed: false,
   }),
 }));
+const roster = vi.hoisted(() => ({
+  useMemberDisplayNames: () => ({
+    byId: { u1: "Elias Brandt", u2: "Devin Okafor" },
+    nameFor: (id: string) =>
+      ({
+        u2: "Devin Okafor",
+        "11111111-1111-4111-8111-111111111111": "Tess Vaughn",
+        "22222222-2222-4222-8222-222222222222": "Sam Whitlock",
+      })[id] ?? "Elias Brandt",
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // `/events` reads who may open its forms (#7008); none opens here.
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useViewerUserId: () => "u1",
-  useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Devin Okafor" },
-    nameFor: (id: string) =>
-      ({ u2: "Devin Okafor", [TESS]: "Tess Vaughn", [SAM]: "Sam Whitlock" })[
-        id
-      ] ?? "Elias Brandt",
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-  }),
+  ...roster,
+}));
+// The same names, as the shared writing model reads them.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  ...roster,
 }));
 
 function minutes(overrides: Record<string, unknown> = {}) {
@@ -295,7 +315,6 @@ beforeEach(() => {
   readers.dto = readersDto();
   readers.canEditFolder = false;
   readers.read.mockReset();
-  readers.viewRead.mockReset();
   readers.toggle = null;
   state.meeting = minutes();
   state.error = null;
@@ -355,10 +374,11 @@ describe("writing minutes by hand", () => {
 
   it("draws the draft top to bottom in the order members read it", () => {
     render(<EventsPlace />);
-    expect(screen.getByText("Chapter meeting")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Chapter" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Sunday at /)).toBeTruthy();
     expect(screen.getByText("Draft")).toBeTruthy();
-    expect(screen.getByText("Written by you")).toBeTruthy();
-    expect(screen.getByRole("list", { name: "In short" })).toBeTruthy();
     expect(
       (
         screen.getAllByRole("textbox", {
@@ -370,7 +390,7 @@ describe("writing minutes by hand", () => {
       "Three people on each kitchen crew",
     );
     expect(screen.getByText("Passed 31 to 5")).toBeTruthy();
-    // Empty sections are a row with Add until they are wanted.
+    // Parts with nothing in them are a row with Add until they are wanted.
     expect(screen.getByRole("button", { name: "Add to Tabled" })).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Add to Announcements" }),
@@ -392,7 +412,62 @@ describe("writing minutes by hand", () => {
     expect(body.content.decisions[0].text).toBe(
       "Three people on each kitchen crew!",
     );
-    await waitFor(() => expect(screen.getByText(/^Saved at /)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/^Draft · Saved at /)).toBeTruthy(),
+    );
+  });
+
+  it("writes In short, Announcements and Discussion where they stand, each open for typing off its Add", async () => {
+    const { addTo, announcements, discussion, inShort } =
+      MINUTES_PAGE_EDITOR_COPY;
+    render(<EventsPlace />);
+    await userEvent.type(screen.getByRole("textbox", { name: inShort }), "!");
+    for (const [part, words] of [
+      [announcements, "Dues are Friday."],
+      [discussion, "Parking came up."],
+    ] as const) {
+      await userEvent.click(screen.getByRole("button", { name: addTo(part) }));
+      const box = screen.getByRole("textbox", { name: part });
+      expect(document.activeElement).toBe(box);
+      await userEvent.type(box, words);
+    }
+    await waitFor(
+      () =>
+        expect(state.update.mock.lastCall?.[0].body.content).toMatchObject({
+          tldr: "Formal moves to Saturday, February 20.!",
+          announcements: "Dues are Friday.",
+          discussion_log: "Parking came up.",
+        }),
+      { timeout: 3000 },
+    );
+  });
+
+  it("keeps a section to type in again after its words are cleared", async () => {
+    const { addTo, announcements } = MINUTES_PAGE_EDITOR_COPY;
+    state.meeting = minutes({
+      content: { ...EMPTY_MEETING_CONTENT, announcements: "Dues" },
+    });
+    render(<EventsPlace />);
+    const box = () => screen.getByRole("textbox", { name: announcements });
+    await userEvent.clear(box());
+    expect((box() as HTMLTextAreaElement).value).toBe("");
+    expect(
+      screen.queryByRole("button", { name: addTo(announcements) }),
+    ).toBeNull();
+  });
+
+  it("counts a decision's vote beside it", async () => {
+    const { decision } = MINUTES_EDITOR_COPY;
+    render(<EventsPlace />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: `${MINUTES_PAGE_EDITOR_COPY.vote}, Passed 31 to 5`,
+      }),
+    );
+    const against = screen.getByLabelText(decision.against);
+    await userEvent.clear(against);
+    await userEvent.type(against, "40");
+    expect(screen.getByText("Didn't pass, 31 to 40")).toBeTruthy();
   });
 
   it("adds a task with who and when, and removes a decision", async () => {
@@ -403,15 +478,25 @@ describe("writing minutes by hand", () => {
     });
     expect(document.activeElement).toBe(task);
     await userEvent.type(task, "Order chairs");
-    await userEvent.click(screen.getByRole("button", { name: "Who, Nobody" }));
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Who Order chairs is for, Add someone",
+      }),
+    );
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Devin Okafor" }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(
-      screen.getByRole("button", { name: "Who, Devin Okafor" }),
+      screen.getByRole("button", {
+        name: "Who Order chairs is for, Devin Okafor",
+      }),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Due, No date" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "When Order chairs is due, Add a date",
+      }),
+    ).toBeTruthy();
 
     await userEvent.click(
       screen.getByRole("button", {
@@ -448,14 +533,20 @@ describe("writing minutes by hand", () => {
     render(<EventsPlace />);
     // Read true: neither shows as Nobody.
     expect(
-      screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
+      screen.getByRole("button", {
+        name: "Who Bring tables is for, Tess Vaughn and Sam Whitlock",
+      }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: "Who, Everyone invited" }),
+      screen.getByRole("button", {
+        name: "Who Submit your form is for, Everyone invited",
+      }),
     ).toBeTruthy();
     // Adding one more keeps the two already there.
     await userEvent.click(
-      screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
+      screen.getByRole("button", {
+        name: "Who Bring tables is for, Tess Vaughn and Sam Whitlock",
+      }),
     );
     expect(
       screen
@@ -468,7 +559,7 @@ describe("writing minutes by hand", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(
       screen.getByRole("button", {
-        name: "Who, Tess Vaughn, Sam Whitlock and Devin Okafor",
+        name: "Who Bring tables is for, Tess Vaughn, Sam Whitlock and Devin Okafor",
       }),
     ).toBeTruthy();
   });
@@ -477,13 +568,11 @@ describe("writing minutes by hand", () => {
     render(<EventsPlace />);
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(state.post).toHaveBeenCalled());
-    // The new look's post makes the named action items tasks (#6449, #7289).
-    // The one-page editor never shows To tell, so it sends no messages
-    // (#7531).
     expect(state.post).toHaveBeenCalledWith({
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
       createTasks: true,
+      sendMessages: true,
     });
     expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
     expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
@@ -499,10 +588,9 @@ describe("writing minutes by hand", () => {
     expect(
       screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length,
     ).toBeGreaterThan(0);
-    // The pill is where the date goes; readers and folder wait for a meeting.
-    expect(screen.getByText("No meeting")).toBeTruthy();
-    expect(screen.getByText("Link pill")).toBeTruthy();
-    expect(screen.queryByText(MINUTES_READERS_COPY.filedIn)).toBeNull();
+    // Linking one is on the ticket; who can read them waits for it.
+    expect(screen.getByText("Link button")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Readers/ })).toBeNull();
     await userEvent.click(
       screen.getByRole("button", { name: /^Back to Calendar/ }),
     );
@@ -564,7 +652,7 @@ describe("writing minutes by hand", () => {
     expect((decisionField() as HTMLInputElement).value).toBe(
       "Three people on each kitchen crew mine",
     );
-    expect(screen.getByText("Not saved")).toBeTruthy();
+    expect(screen.getByText("Draft · Not saved")).toBeTruthy();
     // A draft refused as stale is the one draft whose words a leave would
     // lose: Back asks first.
     await userEvent.click(
@@ -618,8 +706,7 @@ describe("editing a posted set", () => {
 
   it("keeps Cancel and Save, and never saves by itself", async () => {
     render(<EventsPlace />);
-    expect(screen.queryByText("Draft")).toBeNull();
-    expect(screen.getByText(/^Minutes posted by you at /)).toBeTruthy();
+    expect(screen.queryByText(/^Draft/)).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     await userEvent.type(decisionField(), "!");
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -662,7 +749,7 @@ describe("editing a posted set", () => {
 
 describe("who can read them (#7891)", () => {
   const readersPill = () =>
-    screen.getByRole("button", { name: "Readers, Actives · 35" });
+    screen.getByRole("button", { name: "Readers, Actives" });
   const list = () =>
     screen.getByRole("list", { name: MINUTES_READERS_COPY.readers });
 
@@ -778,31 +865,17 @@ describe("who can read them (#7891)", () => {
     );
   });
 
-  it("draws Filed in on a draft as words, with where they'll go", () => {
+  it("leaves where a draft is filed to its posting", () => {
     render(<EventsPlace />);
-    expect(screen.queryByRole("button", { name: /^Filed in/ })).toBeNull();
-    expect(screen.getByText("Minutes / Chapter Meeting")).toBeTruthy();
-    expect(screen.getByText(MINUTES_READERS_COPY.filedInDraft)).toBeTruthy();
-  });
-
-  it("puts the lock chip on posted minutes, its line on hover", () => {
-    state.meeting = minutes({ status: "posted", posted_by: "u1" });
-    render(<EventsPlace />);
-    // The chip reads the readers alone, never the picker's library.
-    expect(readers.viewRead).toHaveBeenCalledWith(state.meeting!.id);
-    expect(
-      screen.getByRole("button", {
-        name: "Actives. 35 can read: Actives, President",
-      }),
-    ).toBeTruthy();
-    expect(screen.queryByText(MINUTES_READERS_COPY.filedInDraft)).toBeNull();
+    expect(screen.queryByText(MINUTES_READERS_COPY.filedIn)).toBeNull();
+    expect(screen.queryByText("Minutes / Chapter Meeting")).toBeNull();
   });
 
   it("marks a folder open to the whole chapter with the globe, not the lock", () => {
     readers.dto = { ...readersDto(), folder_open_to_everyone: true };
     render(<EventsPlace />);
     const pill = screen.getByRole("button", {
-      name: "Readers, Everyone in the chapter · 35",
+      name: "Readers, Everyone in the chapter",
     });
     expect(pill.querySelector("[data-audience='open']")).not.toBeNull();
   });

@@ -1,7 +1,7 @@
 import {
   ASK_COPY,
-  MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
+  MINUTES_PAGE_EDITOR_COPY,
 } from "@repo/validation";
 import {
   cleanup,
@@ -40,7 +40,6 @@ const state = vi.hoisted(() => ({
   pushAddress: vi.fn(),
   minutes: { status: "none" } as unknown,
   /** Who can read the posted minutes, or that it is still being read. */
-  readers: null as null | "coming" | { name: string },
   go: vi.fn(),
   agenda: { visible: false } as unknown,
   /** The meetings a phone is recording now. */
@@ -158,16 +157,28 @@ vi.mock("./take-attendance", () => ({
 // Who can read the minutes (#7891): what the chip says is
 // `event-minutes.spec.tsx`'s; here, which minutes the head names.
 vi.mock("../minutes/minutes-readers", () => ({
-  MinutesReadersChip: ({ meeting }: { meeting: { id: string } }) => (
-    <span data-testid="readers-chip">{meeting.id}</span>
+  MinutesProperties: ({ meeting }: { meeting: { id: string } }) => (
+    <p>Readers of {meeting.id}</p>
   ),
-  MinutesReadersOnTicket: ({ view }: { view: { name: string } }) => (
-    <span data-testid="readers-chip">{view.name}</span>
+  MinutesFoot: ({
+    meeting,
+    writtenBy,
+  }: {
+    meeting: { id: string };
+    writtenBy: string | null;
+  }) => (
+    <p>
+      {writtenBy} Read by who can read {meeting.id}
+    </p>
   ),
 }));
-vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/minutes-readers")>()),
-  useMinutesReadersView: (meetingId?: string) => meetingId && state.readers,
+// What minutes say, and how they are typed, is `event-minutes.spec.tsx`'s.
+vi.mock("../minutes/minutes-read", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../minutes/minutes-read")>()),
+  MinutesRead: () => <p>The minutes</p>,
+}));
+vi.mock("../minutes/minutes-writing", () => ({
+  MinutesWriting: () => <p>The draft</p>,
 }));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
@@ -342,7 +353,6 @@ beforeEach(() => {
   state.liveRecordingsAsked = null;
   eventMenuState.permissions = [];
   state.minutes = { status: "none" };
-  state.readers = null;
   state.headProblem = null;
   state.headFailure = null;
   state.headReady = true;
@@ -837,8 +847,8 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
   const posted = (canEdit: boolean) => ({
     status: "posted",
     meeting: { ...MEETING, status: "posted", can_edit: canEdit },
-    tabs: [],
-    postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+    writtenBy: "Written by Elias Brandt.",
+    parts: [],
     canEdit,
   });
 
@@ -905,19 +915,7 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
   it("isn't offered on a draft", async () => {
     state.page = ready({ phase: "past", canEdit: true });
     eventMenuState.permissions = ["*"];
-    state.minutes = {
-      status: "draft",
-      meeting: MEETING,
-      tabs: [],
-      savedLine: "Saved at 9:41 PM",
-      editor: {
-        failure: null,
-        dirty: false,
-        posting: false,
-        save: vi.fn(),
-        post: vi.fn(),
-      },
-    };
+    state.minutes = draftOf(MEETING);
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     expect(screen.getByRole("menuitem", { name: /Edit event/ })).toBeTruthy();
@@ -927,37 +925,42 @@ describe("Send minutes in chat on posted minutes (#7285, #8187)", () => {
   });
 });
 
-describe("who reads the minutes, in the head (#7891)", () => {
+/** The author's own draft of a meeting's minutes. */
+function draftOf(meeting: { id: string; event_name: string }) {
+  const linked = { ...meeting, event_id: "e1" };
+  return {
+    status: "draft",
+    meeting: linked,
+    parts: [],
+    editor: {
+      meeting: linked,
+      failure: null,
+      dirty: false,
+      saving: false,
+      posting: false,
+      stale: false,
+      savedAt: null,
+      save: vi.fn(),
+      post: vi.fn(),
+    },
+  };
+}
+
+describe("who reads the minutes (#7891)", () => {
   const meeting = { id: "meeting-1", event_name: "Chapter" };
 
-  it("flags the reader's own draft Not posted, naming who will read it, before Post", () => {
+  it("puts a draft's readers on its ticket, where they are picked before it posts", () => {
     state.page = ready({ phase: "past" });
-    state.minutes = {
-      status: "draft",
-      meeting,
-      tabs: [],
-      savedLine: "Saved at 9:41 PM",
-      editor: {
-        failure: null,
-        dirty: false,
-        posting: false,
-        save: vi.fn(),
-        post: vi.fn(),
-      },
-    };
+    state.minutes = draftOf(meeting);
     render(<EventPage eventId="e1" />);
-    const chip = screen.getByTestId("readers-chip");
-    expect(chip.textContent).toBe("meeting-1");
-    // In the yellow Not posted flag, after when it last saved.
-    const flag = screen.getByRole("region", {
-      name: "Not posted",
-    });
-    expect(flag.className).toContain("fr:bg-warn-wash");
-    expect(flag.contains(chip)).toBe(true);
-    expect(within(flag).getByText("Saved at 9:41 PM")).toBeTruthy();
+    const readers = screen.getByText("Readers of meeting-1");
+    expect(
+      readers.compareDocumentPosition(screen.getByText("The draft")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
-  it("holds the tabs' places while an ended meeting's minutes load (#7607)", () => {
+  it("holds the minutes' place while an ended meeting's load (#7607)", () => {
     state.page = ready({ phase: "past" });
     state.minutes = { status: "loading", coming: true };
     render(<EventPage eventId="e1" />);
@@ -967,29 +970,28 @@ describe("who reads the minutes, in the head (#7891)", () => {
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
-  it("names who can read posted minutes, its place held until it is known", () => {
+  it("ends posted minutes with who wrote them and who can read them", () => {
     state.page = ready({ phase: "past" });
     state.minutes = {
       status: "posted",
       meeting,
-      tabs: [],
-      postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+      parts: [],
+      writtenBy: "Written by Elias Brandt.",
     };
-    state.readers = "coming";
-    const { container, rerender } = render(<EventPage eventId="e1" />);
-    const held = () =>
-      container.querySelectorAll("[class*=event-ticket-hold-pill]");
-    expect(held()).toHaveLength(1);
-    state.readers = { name: "Actives" };
-    rerender(<EventPage eventId="e1" />);
-    expect(held()).toHaveLength(0);
-    expect(screen.getByTestId("readers-chip").textContent).toBe("Actives");
+    render(<EventPage eventId="e1" />);
+    const foot = screen.getByText(/Written by Elias Brandt\..*meeting-1/);
+    expect(
+      screen.getByText("The minutes").compareDocumentPosition(foot) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Their ticket is the meeting's: nothing on it to pick.
+    expect(screen.queryByText("Readers of meeting-1")).toBeNull();
   });
 
   it("names nobody while the meeting has no minutes", () => {
     state.page = ready({ phase: "past" });
     render(<EventPage eventId="e1" />);
-    expect(screen.queryByTestId("readers-chip")).toBeNull();
+    expect(screen.queryByText(/meeting-1/)).toBeNull();
   });
 });
 
@@ -1481,23 +1483,9 @@ describe("recording the meeting in this window (#8011)", () => {
     dialogs: <p>The recorder’s questions</p>,
     record,
   };
-  const ownDraft = () => ({
-    status: "draft",
-    meeting: { id: "meeting-1", event_name: "Chapter" },
-    tabs: [],
-    savedLine: null,
-    editor: {
-      failure: null,
-      dirty: false,
-      posting: false,
-      save: vi.fn(),
-      post: vi.fn(),
-    },
-  });
-  const headerButtons = () => ({
-    post: screen.queryByRole("button", { name: MINUTES_DRAFT_COPY.post }),
-    edit: screen.queryByRole("button", { name: MINUTES_DRAFT_COPY.edit }),
-  });
+  const ownDraft = () => draftOf({ id: "meeting-1", event_name: "Chapter" });
+  const postMinutes = () =>
+    screen.queryByRole("button", { name: MINUTES_PAGE_EDITOR_COPY.post });
   const startMinutes = () => {
     state.minutesStart = {
       shown: true,
@@ -1531,18 +1519,18 @@ describe("recording the meeting in this window (#8011)", () => {
     expect(screen.getByText("The recorder’s questions")).toBeTruthy();
   });
 
-  it("keeps the recorder in the bar when the minutes gain words meanwhile, Edit and Post aside for it", () => {
+  it("keeps the recorder in the bar when the minutes gain words meanwhile, Post aside for it", () => {
     state.page = ready(live);
     state.recorder = recording;
     state.minutes = ownDraft();
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Recorder")).toBeTruthy();
-    expect(headerButtons()).toEqual({ post: null, edit: null });
+    expect(postMinutes()).toBeNull();
   });
 
   // The review of #8011: with the meeting over, a recording being drafted,
   // or one that never went, took away the only way to post.
-  it("offers Edit and Post on a draft once the meeting is over, whatever its recording is doing", () => {
+  it("offers Post on a draft once the meeting is over, whatever its recording is doing", () => {
     state.recorder = {
       ...noRecorder,
       underWay: true,
@@ -1552,13 +1540,12 @@ describe("recording the meeting in this window (#8011)", () => {
     state.minutes = ownDraft();
     state.page = ready({ phase: "past" });
     const { unmount } = render(<EventPage eventId="e1" />);
-    expect(headerButtons().post).toBeTruthy();
-    expect(headerButtons().edit).toBeTruthy();
+    expect(postMinutes()).toBeTruthy();
     unmount();
-    // While it is on they wait, as the phone's bar does.
+    // While it is on it waits, as the phone's bar does.
     state.page = ready(live);
     render(<EventPage eventId="e1" />);
-    expect(headerButtons()).toEqual({ post: null, edit: null });
+    expect(postMinutes()).toBeNull();
   });
 
   it("has no held Edit take Pause's place while it records", () => {

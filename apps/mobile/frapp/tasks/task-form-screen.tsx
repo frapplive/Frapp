@@ -150,7 +150,7 @@ export function SuggestionTaskScreen({
   return <TaskFormFrame form={form} openWho={openWho} />;
 }
 
-/** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
+/** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */
 export function ActionItemTaskScreen({
   meetingId,
   row,

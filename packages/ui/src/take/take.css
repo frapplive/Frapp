@@ -17,6 +17,9 @@
     border-radius: var(--fr-radius-full);
     background-color: var(--fr-color-event-amber);
   }
+  .ui-take-frame:where(.ui-take-frame--tone-quiet) {
+    background-color: var(--fr-color-paper-label-night);
+  }
   .ui-take-frame:where(.ui-take-frame--button-held) {
     opacity: var(--fr-opacity-disabled);
   }
@@ -33,5 +36,8 @@
     font-weight: var(--fr-text-label--font-weight);
     font-weight: var(--fr-font-weight-bold);
     color: var(--fr-color-paper-ink);
+  }
+  .ui-take-word:where(.ui-take-word--tone-quiet) {
+    color: var(--fr-color-paper-ink-light);
   }
 }

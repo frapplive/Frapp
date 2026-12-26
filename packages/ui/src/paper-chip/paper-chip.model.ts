@@ -10,6 +10,8 @@ export type PaperChipProps = {
   roleColor?: string | null;
   /** Before the word in the dot's place: who may read something. */
   lead?: ReactNode;
+  /** After the word: the mark of one that opens a pick. */
+  end?: ReactNode;
   size?: "small";
   /** On a ticket's dark, not on a sheet. */
   on?: "ticket";

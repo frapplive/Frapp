@@ -68,6 +68,8 @@ import { screenText } from "@/test/screen-text";
 const row = (n: number): NewMinutesRow => ({
   eventId: `e${n}`,
   name: `Meeting ${n}`,
+  day: { month: "Dec", date: "16" },
+  color: "sky",
   when: "Wednesday, December 16 at 8:00 PM",
   opening: null,
   mark: null,

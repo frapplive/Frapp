@@ -6,7 +6,7 @@ import { isAiNotAvailable } from "./use-ai";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 import { openTaskKeys } from "./use-open-tasks";
-import { taskKeys } from "./use-tasks";
+import { ACTION_ITEM_TASKS, taskKeys } from "./use-tasks";
 import { eventsQueryKey } from "./use-events";
 
 /**
@@ -224,7 +224,7 @@ export function useAcceptAiSuggestion() {
       drop([id], true);
       // A task made from an action item gives its minutes a checkbox.
       void queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey.at(-1) === "action-item-tasks",
+        predicate: (query) => query.queryKey.at(-1) === ACTION_ITEM_TASKS,
       });
     },
     // Refused: someone else decided it, it expired, or its minutes changed.

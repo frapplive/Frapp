@@ -3,31 +3,44 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
+import { addingStates } from "@repo/ui/states/adding";
 import { classCardStates } from "@repo/ui/states/class-card";
-import { dayTicketStates } from "@repo/ui/states/day-ticket";
+import { dayTicketStates, openedDayStates } from "@repo/ui/states/day-ticket";
+import { decisionStates } from "@repo/ui/states/decision";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { fileTileStates } from "@repo/ui/states/file-tile";
 import { figuresStates } from "@repo/ui/states/figures";
 import { nameCardStates } from "@repo/ui/states/name-card";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
+import { pointStates } from "@repo/ui/states/points";
 import {
   openedTaskStates,
   taskCardStates,
   taskStepStates,
+  writtenTaskStates,
 } from "@repo/ui/states/task-card";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
+import { Adding } from "@repo/ui/web/adding";
+import { TickBox } from "@repo/ui/web/box";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { ClassCard } from "@repo/ui/web/class-card";
-import { DayTicket } from "@repo/ui/web/day-ticket";
+import { DayTicket, OpenedDay } from "@repo/ui/web/day-ticket";
+import { Decision } from "@repo/ui/web/decision";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { FileTile } from "@repo/ui/web/file-tile";
 import { Figures } from "@repo/ui/web/figures";
 import { NameCard } from "@repo/ui/web/name-card";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
-import { OpenedTask, TaskCard, TaskStep } from "@repo/ui/web/task-card";
+import { Point, Points } from "@repo/ui/web/points";
+import {
+  OpenedTask,
+  TaskCard,
+  TaskStep,
+  WrittenTask,
+} from "@repo/ui/web/task-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
@@ -380,6 +393,68 @@ function ResourceCards() {
         {Object.entries(fileTileStates).map(([state, { props }]) => (
           <Sample key={state} label={state}>
             <FileTile {...props} says={tileSays(props)} />
+          </Sample>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A meeting's minutes: its ticket opened, and each part, in every state. */
+function MinutesParts() {
+  return (
+    <div className="fr:@container">
+      <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
+        {Object.entries(openedDayStates).map(([state, { props: opened }]) => (
+          <Sample key={state} stack label={state}>
+            <OpenedDay
+              {...opened}
+              day={
+                "mark" in opened.day
+                  ? { mark: <S.calendar aria-hidden="true" /> }
+                  : opened.day
+              }
+              faces={
+                opened.faces && <Face name="Aaron Whitfield" size="small" />
+              }
+              menu={opened.menu && <CornerButton />}
+            >
+              {opened.children && <PaperChip word="Everyone" on="ticket" />}
+            </OpenedDay>
+          </Sample>
+        ))}
+        {Object.entries(decisionStates).map(([state, { props: decided }]) => (
+          <Sample key={state} stack label={state}>
+            <Decision {...decided}>
+              {decided.children && <PaperChip word="Passed 5 to 1" />}
+            </Decision>
+          </Sample>
+        ))}
+        {Object.entries(writtenTaskStates).map(
+          ([state, { props: written }]) => (
+            <Sample key={state} stack label={state}>
+              <WrittenTask
+                {...written}
+                lead={<TickBox state="free" />}
+                menu={written.menu && <CornerButton />}
+              >
+                {written.children && (
+                  <PaperChip word="Devin Okafor" on="ticket" />
+                )}
+              </WrittenTask>
+            </Sample>
+          ),
+        )}
+        <Sample stack label="lines">
+          <Points>
+            {Object.entries(pointStates).map(([state, { props }]) => (
+              <Point key={state} {...props} />
+            ))}
+          </Points>
+        </Sample>
+        {Object.entries(addingStates).map(([state, { props }]) => (
+          <Sample key={state} stack label={state}>
+            <Adding {...props} />
           </Sample>
         ))}
       </div>
@@ -1927,6 +2002,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Task card", body: <TaskCards /> },
   { name: "Meeting, class and file", body: <ResourceCards /> },
   { name: "Event ticket", body: <EventTickets /> },
+  { name: "Minutes", body: <MinutesParts /> },
   { name: "Opened task", body: <OpenedTasks /> },
   { name: "Chip on paper", body: <PaperChips /> },
   { name: "Wall", body: <Walls /> },

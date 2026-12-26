@@ -1,19 +1,24 @@
 /* GENERATED. Don't edit: npm run looks:write -w packages/ui */
+@import "./adding/adding.css";
 @import "./answer-mark/answer-mark.css";
 @import "./box/box.css";
 @import "./chat-card/chat-card.css";
 @import "./class-card/class-card.css";
 @import "./crest/crest.css";
 @import "./day-ticket/day-ticket.css";
+@import "./decision/decision.css";
 @import "./detail/detail.css";
 @import "./event-ticket/event-ticket.css";
 @import "./fact/fact.css";
 @import "./figures/figures.css";
 @import "./file-tile/file-tile.css";
+@import "./glyph/glyph.css";
 @import "./label/label.css";
 @import "./name-card/name-card.css";
+@import "./now/now.css";
 @import "./paper-chip/paper-chip.css";
 @import "./person/person.css";
+@import "./points/points.css";
 @import "./take/take.css";
 @import "./task-card/task-card.css";
 @import "./tear/tear.css";

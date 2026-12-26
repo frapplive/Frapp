@@ -1,26 +1,16 @@
 import { describe, expect, it } from "vitest";
-import {
-  MINUTES_PAGE_COPY,
-  MINUTES_TABS,
-  type MeetingActionItem,
-} from "@repo/validation";
-import type {
-  MinutesTaskRow,
-  PostedMinutes,
-  TabbedMinutes,
-} from "./event-minutes";
+import { MINUTES_PAGE_COPY, type MeetingActionItem } from "@repo/validation";
+import type { MinutesTaskRow, PostedMinutes } from "./event-minutes";
 import {
   actionItemFormSeed,
-  minutesComingUpMeta,
-  minutesTabEntries,
-  minutesTabsShown,
+  minutesPageRows,
   minutesTasksView,
   withDraftActionItem,
-} from "./minutes-tabs-view";
+} from "./minutes-page";
 
 /**
- * The meeting tabs' rules both platforms draw (`frapp/events/minutes-tabs`, `minutes-tabs-view.ts`);
- * what each tab looks like is pinned in web's and the phone's own specs.
+ * A meeting's page and its parts (`minutes-page.ts`), as both apps draw them;
+ * what each looks like is pinned in web's and the phone's own specs.
  */
 
 const row = (
@@ -52,47 +42,22 @@ const tasks = (over: Partial<ReadyTasks> = {}): ReadyTasks => ({
   ...over,
 });
 
-describe("minutesTabsShown", () => {
-  it("drops People only where the chapter shows readers no attendance", () => {
-    expect(minutesTabsShown(MINUTES_TABS, null)).not.toContain("people");
-    expect(
-      minutesTabsShown(MINUTES_TABS, { status: "ready", missed: [], came: [] }),
-    ).toEqual(MINUTES_TABS);
-  });
-});
+describe("minutesPageRows", () => {
+  const parts = [
+    { part: "tasks" as const, label: "Tasks", count: "2" },
+    { part: "transcript" as const, label: "Transcript", count: null },
+  ];
 
-describe("minutesTabEntries", () => {
-  it("counts a draft's action items with nobody on its Tasks tab, and nothing once posted", () => {
-    const draft = (nobody: number, tellTo: string[]) =>
-      ({
-        tabs: MINUTES_TABS,
-        editor: {},
-        tasks: {
-          total: 18,
-          nobody: Array.from({ length: nobody }, () => ({})),
-          tell: tellTo.map((kind) => ({ to: { kind } })),
-        },
-      }) as unknown as TabbedMinutes;
-    const posted = {
-      tabs: MINUTES_TABS,
-      tasks: tasks(),
-    } as unknown as TabbedMinutes;
-    const count = (minutes: TabbedMinutes) =>
-      minutesTabEntries(minutes, null).find((entry) => entry.value === "tasks")
-        ?.unassigned;
-    expect(count(draft(5, ["member", "open"]))).toBe(6);
-    expect(count(draft(0, ["member", "channel"]))).toBeNull();
-    expect(count(posted)).toBeNull();
-  });
-});
-
-describe("minutesComingUpMeta", () => {
-  it("says a date with an event is on the calendar", () => {
-    const date = { date: "2026-12-04", day: "Friday", text: "Formal" };
-    expect(minutesComingUpMeta({ ...date, eventId: null })).toBe("Formal");
-    expect(minutesComingUpMeta({ ...date, eventId: "e1" })).toBe(
-      `Formal · ${MINUTES_PAGE_COPY.onTheCalendar}`,
-    );
+  it("ends with the agenda, then People where nothing else opens it", () => {
+    const shown = (agenda: boolean, people: boolean) =>
+      minutesPageRows(parts, { agenda, people }).map((row) => row.part);
+    expect(shown(true, true)).toEqual([
+      "tasks",
+      "transcript",
+      "agenda",
+      "people",
+    ]);
+    expect(shown(false, false)).toEqual(["tasks", "transcript"]);
   });
 });
 
@@ -121,6 +86,24 @@ describe("minutesTasksView", () => {
     expect(
       minutesTasksView(tasks({ mine: 0 }), "all").sections[0]?.filterable,
     ).toBe(false);
+  });
+});
+
+describe("where All or Mine stands", () => {
+  const heads = (over: Partial<ReadyTasks>, filter: "all" | "mine" = "all") =>
+    minutesTasksView(tasks(over), filter)
+      .sections.filter((section) => section.filterable)
+      .map((section) => section.key);
+
+  it("heads the first list there is, so none stands over an empty Open", () => {
+    expect(heads({ open: [] })).toEqual(["done"]);
+    expect(heads({ open: [], done: [], notTasks: [row(3)] })).toEqual([
+      "not-tasks",
+    ]);
+  });
+
+  it("stays on Open when none is left, so Mine can be left again", () => {
+    expect(heads({ open: [], done: [row(2)] }, "mine")).toEqual(["open"]);
   });
 });
 

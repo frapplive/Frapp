@@ -1,96 +1,133 @@
-import { useState } from "react";
+"use client";
+
+import { useMemo } from "react";
 import { codeOf } from "@repo/api-sdk";
 import type { TaskFormSeed } from "@repo/chat-core/task-form";
 import {
   AI_SUGGESTION_COPY,
   MINUTES_PAGE_COPY,
-  MINUTES_TAB_COPY,
   actionItemTaskRefusalLine,
   actionItemTaskSeed,
   actionItemWhoOf,
+  isModuleEnabled,
   minutesPreviewCuts,
   type ActionItemWho,
   type MeetingActionItem,
-  type MinutesTab,
 } from "@repo/validation";
-import { actionItemTaskIsFor, useMakeActionItemTask } from "./use-meetings";
-import { useShownRows } from "./shown-rows";
-import { useComingUpTracking } from "./coming-up-tracking";
+import { tickOf } from "./calendar-task-view";
+import { AGENDA_WORDS } from "./event-agenda";
 import {
   filterMinutesTasks,
-  type MinutesComingUpRow,
+  type MinutesPartRow,
   type MinutesPeople,
   type MinutesPerson,
   type MinutesTaskRow,
   type MinutesTasksFilter,
+  type MinutesYoursRow,
   type PostedMinutes,
-  type TabbedMinutes,
 } from "./event-minutes";
+import { EVENT_PAGE_WORDS } from "./event-page";
+import { type PaperBox, taskTickBox } from "./paper-box";
+import { useShownRows } from "./shown-rows";
+import { readTaskRows } from "./task-page";
+import { useHeldTicks } from "./task-ticks";
+import type { Notice } from "./use-failure-line";
+import { actionItemTaskIsFor, useMakeActionItemTask } from "./use-meetings";
+import { useCurrentChapter } from "./use-chapters";
+import { useTasks } from "./use-tasks";
+import { useViewerUserId } from "./use-user";
 
 /**
- * What a meeting's tabs do above their drawing, for web's and the phone's
- * `frapp/events/minutes-tabs.tsx`: which tabs show, the Show all cut, which
- * decisions are open, Tasks' filter and sections, People's sections, and a
- * draft's action item edits. Each platform draws them its own way.
+ * What a meeting's page does above its drawing, for web's and the phone's
+ * `frapp/events/`: its rows, the Show all cut, the box on the reader's own
+ * tasks, Tasks' filter and sections, and People's sections. Each platform
+ * draws them its own way.
  */
-
-/** The tabs drawn: People only where the chapter shows readers attendance. */
-export function minutesTabsShown(
-  tabs: readonly MinutesTab[],
-  people: MinutesPeople | null,
-): readonly MinutesTab[] {
-  return people ? tabs : tabs.filter((tab) => tab !== "people");
-}
 
 /**
- * The tabs drawn, each with its name and, on a draft's Tasks, how many of
- * its action items have nobody yet: Suggested tasks plus To tell rows with
- * nobody picked, which Post would turn into tasks for nobody. Both apps show
- * it on the tab in the warning colour until each has someone or is removed
- * (Paul, 2026-12-14), and show nothing once none is left or it has posted.
+ * The rows under the minutes, each opening a page of its own: what the
+ * minutes hold, then the meeting's agenda, and who came where nothing on the
+ * ticket says it (`people`).
  */
-export function minutesTabEntries(
-  minutes: TabbedMinutes,
-  people: MinutesPeople | null,
-): { value: MinutesTab; label: string; unassigned: number | null }[] {
-  const unassigned = () =>
-    "editor" in minutes
-      ? minutes.tasks.nobody.length +
-        minutes.tasks.tell.filter((row) => row.to.kind === "open").length
-      : 0;
-  return minutesTabsShown(minutes.tabs, people).map((value) => {
-    const count = value === "tasks" ? unassigned() : 0;
-    return {
-      value,
-      label: MINUTES_TAB_COPY.tabs[value],
-      unassigned: count > 0 ? count : null,
-    };
-  });
+export function minutesPageRows(
+  parts: readonly MinutesPartRow[],
+  { agenda, people }: { agenda: boolean; people: boolean },
+): MinutesPartRow[] {
+  return [
+    ...parts,
+    ...(agenda
+      ? [{ part: "agenda" as const, label: AGENDA_WORDS.heading, count: null }]
+      : []),
+    ...(people
+      ? [
+          {
+            part: "people" as const,
+            label: EVENT_PAGE_WORDS.people,
+            count: null,
+          },
+        ]
+      : []),
+  ];
 }
 
-/** No dates are read for the create check: only who may make an event. */
-const NO_DATES: readonly { date: string; text: string }[] = [];
+/** What a box needs of the task it is on, on the page or in Tasks. */
+type MinutesBoxRow = Pick<MinutesYoursRow, "taskId" | "title"> &
+  Pick<MinutesTaskRow, "status">;
 
 /**
- * Whether Summary's Coming up offers Add to Calendar: to whoever may make an
- * event, and never on a draft, which adds nothing to the calendar before it
- * posts.
+ * The box on each of the reader's own tasks: ticked in place where one press
+ * is all it takes, saved at once with Undo as everywhere else
+ * (`useHeldTicks`), and otherwise only drawn. One the minutes never made a
+ * task has a box too: it is theirs, open.
  */
-export function useMinutesCanAddEvents(draft: boolean): boolean {
-  return useComingUpTracking(NO_DATES).canCreateEvents && !draft;
-}
-
-/** A Coming up row's line: its words, and "On the calendar" once it has an event. */
-export function minutesComingUpMeta(row: MinutesComingUpRow): string {
-  return row.eventId
-    ? `${row.text} · ${MINUTES_PAGE_COPY.onTheCalendar}`
-    : row.text;
+export function useYoursBoxes(
+  rows: readonly MinutesBoxRow[],
+  notify: (notice: Notice) => void,
+  /** The app's `usePaidWriteHold`: a task can't be changed right now. */
+  isHeld: boolean,
+): (row: MinutesBoxRow) => PaperBox | "open" | "done" {
+  const viewerId = useViewerUserId();
+  const chapter = useCurrentChapter().data as
+    { enabled_modules?: Record<string, boolean> } | undefined;
+  const refused =
+    isHeld ||
+    (chapter !== undefined &&
+      !isModuleEnabled(chapter.enabled_modules, "tasks"));
+  const { held, tick, untickRow } = useHeldTicks<null>(notify);
+  const tasks = useTasks({ enabled: rows.some(({ taskId }) => !!taskId) });
+  const byId = useMemo(
+    () => new Map(readTaskRows(tasks.data).map((task) => [task.id, task])),
+    [tasks.data],
+  );
+  return (row) => {
+    const { taskId, title, status } = row;
+    const ticked = taskId ? held[taskId] : undefined;
+    if (taskId && ticked) {
+      return taskTickBox(title, {
+        done: true,
+        track: "Tick",
+        onPress: () => untickRow(taskId, ticked.task),
+      });
+    }
+    if (status === "done") return "done";
+    const own = taskId ? byId.get(taskId) : undefined;
+    // Minutes link one task for an item with several people, a copy each, and
+    // an officer reads them all: only the reader's own copy is theirs to tick.
+    const task =
+      own && !refused && own.assigneeId === viewerId ? tickOf(own) : null;
+    if (!taskId || !task) return "open";
+    return taskTickBox(title, {
+      done: false,
+      track: "Tick",
+      onPress: () => void tick(task, taskId, null),
+    });
+  };
 }
 
 /**
  * A list that shows its first `shown`, then Show all (the minutes' preview
- * rule, `minutesPreviewCuts`): Notes' decisions and Tasks' and People's
- * sections. `moreLabel` is the Show all or Show fewer under it.
+ * rule, `minutesPreviewCuts`): decisions, and Tasks' and People's sections.
+ * `moreLabel` is the Show all or Show fewer under it.
  */
 export function useMinutesShownRows<T>(
   rows: readonly T[],
@@ -115,24 +152,6 @@ export function useMinutesShownRows<T>(
   };
 }
 
-/** Which of Notes' decisions are open in place: the first, to begin with. */
-export function useMinutesDecisionsOpened(): {
-  isOpen: (index: number) => boolean;
-  toggle: (index: number) => void;
-} {
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([0]));
-  return {
-    isOpen: (index) => opened.has(index),
-    toggle: (index) =>
-      setOpened((now) => {
-        const next = new Set(now);
-        if (next.has(index)) next.delete(index);
-        else next.add(index);
-        return next;
-      }),
-  };
-}
-
 type ReadyMinutesTasks = Extract<PostedMinutes["tasks"], { status: "ready" }>;
 
 /** One of a posted meeting's Tasks sections, in the order they draw. */
@@ -142,15 +161,15 @@ export interface MinutesTasksSection {
   count: string | number;
   rows: MinutesTaskRow[];
   /**
-   * Holds the Filter button: Open, while the reader has tasks of their own to
-   * filter to. A filterable section draws even with no rows.
+   * Its heading holds All or Mine, while the reader has tasks of their own:
+   * the first section with rows, or Open, drawn with none.
    */
   filterable: boolean;
 }
 
 /**
- * A posted meeting's Tasks under its Filter: Open with how many are overdue,
- * Done, then what never became a task, and the Filter's two choices.
+ * A posted meeting's Tasks, All or Mine: Open with how many are overdue,
+ * Done, then what never became a task, and the two choices.
  */
 export function minutesTasksView(
   tasks: ReadyMinutesTasks,
@@ -161,6 +180,17 @@ export function minutesTasksView(
 } {
   const copy = MINUTES_PAGE_COPY.tasks;
   const shown = filterMinutesTasks(tasks, filter);
+  // Whose is asked for once, in the first heading there is.
+  const first =
+    shown.open.length > 0
+      ? "open"
+      : shown.done.length > 0
+        ? "done"
+        : shown.notTasks.length > 0
+          ? "not-tasks"
+          : "open";
+  const holdsFilter = (key: MinutesTasksSection["key"]) =>
+    tasks.mine > 0 && key === first;
   return {
     sections: [
       {
@@ -171,22 +201,21 @@ export function minutesTasksView(
             ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
             : shown.open.length,
         rows: shown.open,
-        // Open always heads the list while there is a Filter to hold.
-        filterable: tasks.mine > 0,
+        filterable: holdsFilter("open"),
       },
       {
         key: "done",
         title: copy.done,
         count: shown.done.length,
         rows: shown.done,
-        filterable: false,
+        filterable: holdsFilter("done"),
       },
       {
         key: "not-tasks",
         title: copy.notTasks,
         count: shown.notTasks.length,
         rows: shown.notTasks,
-        filterable: false,
+        filterable: holdsFilter("not-tasks"),
       },
     ],
     options: [
@@ -209,7 +238,7 @@ export function minutesPeopleSections(
 
 /**
  * A draft's action items with the one at `index` changed by `update`, or
- * removed where `update` gives `null`: what the draft's Tasks hands its
+ * removed where `update` gives `null`: what the writing page hands its
  * editor.
  */
 export function withDraftActionItem(

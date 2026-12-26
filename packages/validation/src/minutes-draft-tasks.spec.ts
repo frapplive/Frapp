@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { MINUTES_MESSAGES_PER_POST_MAX, type MeetingActionItem } from "./meetings";
+import {
+  MINUTES_MESSAGES_PER_POST_MAX,
+  type MeetingActionItem,
+} from "./meetings";
 import {
   MINUTES_DRAFT_COPY,
   actionItemWhoLabel,
@@ -117,9 +120,9 @@ describe("who an action item is for", () => {
   });
 });
 
-describe("a draft's Tasks tab", () => {
-  it("puts what has someone first, then nobody named, by their place in the draft", () => {
-    const tasks = minutesDraftTasksOf(
+describe("a draft's tasks", () => {
+  it("lists every one in the minutes' order, a card just added too, and counts who still needs someone", () => {
+    const { tasks, waiting } = minutesDraftTasksOf(
       [
         item({ text: "Ask the university about a washer" }),
         item({
@@ -127,28 +130,27 @@ describe("a draft's Tasks tab", () => {
           owner_user_id: TESS,
           due_date: "2026-11-30",
         }),
-        item({ text: "  " }),
+        item({ text: "" }),
         item({ text: "Submit your housing form", audience: "invited" }),
         item({ text: "Bring two tables", assignee_ids: [SAM, MAYA] }),
       ],
       nameOf,
       null,
-      new Date("2026-11-29T20:00:00"),
     );
-    expect(tasks.total).toBe(4);
-    expect(tasks.named.map((row) => [row.index, row.whoLabel])).toEqual([
+    expect(tasks.map((row) => [row.index, row.whoLabel])).toEqual([
+      [0, null],
       [1, "Tess Vaughn"],
+      [2, null],
       [3, "Everyone invited"],
       [4, "Sam Whitlock and Maya Kim"],
     ]);
-    expect(tasks.named[0]?.due).toBe("2026-11-30");
-    expect(tasks.named[0]?.dueLabel).toBeTruthy();
-    expect(tasks.nobody.map((row) => row.index)).toEqual([0]);
-    expect(tasks.nobody[0]).toMatchObject({
-      whoLabel: null,
-      due: null,
-      dueLabel: null,
-    });
+    expect(tasks[1]?.due).toBe("2026-11-30");
+    expect(tasks[0]?.due).toBeNull();
+    // The blank card isn't a task yet, so nobody is missing from it.
+    expect(waiting).toEqual({ tell: 0, tasks: 1 });
+    expect(MINUTES_DRAFT_COPY.needSomeone(waiting.tasks)).toBe(
+      "1 needs someone",
+    );
   });
 });
 
@@ -165,7 +167,7 @@ describe("a draft's To tell (#7531)", () => {
       },
     });
 
-  it("lists the items that only tell someone apart from the tasks, counted in the total", () => {
+  it("lists the items that only tell someone apart from the tasks, one with nobody picked waiting for someone", () => {
     const tasks = minutesDraftTasksOf(
       [
         item({ text: "Book the bus", owner_user_id: SAM }),
@@ -176,9 +178,8 @@ describe("a draft's To tell (#7531)", () => {
       nameOf,
       SAM,
     );
-    expect(tasks.total).toBe(4);
-    expect(tasks.named.map((row) => row.index)).toEqual([0]);
-    expect(tasks.nobody).toEqual([]);
+    expect(tasks.waiting).toEqual({ tell: 1, tasks: 0 });
+    expect(tasks.tasks.map((row) => row.index)).toEqual([0]);
     expect(tasks.tell).toEqual([
       {
         index: 1,
@@ -208,8 +209,7 @@ describe("a draft's To tell (#7531)", () => {
       TESS,
     );
     expect(tasks.tell.map((row) => row.index)).toEqual([1]);
-    expect(tasks.nobody.map((row) => row.index)).toEqual([0]);
-    expect(tasks.total).toBe(2);
+    expect(tasks.tasks.map((row) => row.index)).toEqual([0]);
   });
 
   it("lists a conversation's tell under To tell while the viewer isn't known yet", () => {
@@ -221,14 +221,15 @@ describe("a draft's To tell (#7531)", () => {
     expect(tasks.tell.map((row) => row.index)).toEqual([0]);
   });
 
-  it("lists a tell with a blank message as a task, as the post would", () => {
+  it("keeps a tell whose message is cleared where it is, waiting for nobody", () => {
     const tasks = minutesDraftTasksOf(
       [tell({ message: "   ", to_user_id: TESS }), tell({ message: " " })],
       nameOf,
       SAM,
     );
-    expect(tasks.tell).toEqual([]);
-    expect(tasks.nobody.map((row) => row.index)).toEqual([0, 1]);
+    expect(tasks.tell.map((row) => row.index)).toEqual([0, 1]);
+    expect(tasks.tasks).toEqual([]);
+    expect(tasks.waiting).toEqual({ tell: 0, tasks: 0 });
   });
 
   it(`lists only the first ${MINUTES_MESSAGES_PER_POST_MAX} sendable tells under To tell; the rest are tasks`, () => {
@@ -251,7 +252,7 @@ describe("a draft's To tell (#7531)", () => {
       0,
       ...Array.from({ length: MINUTES_MESSAGES_PER_POST_MAX }, (_, n) => n + 2),
     ]);
-    expect(tasks.nobody.map((row) => row.index)).toEqual([
+    expect(tasks.tasks.map((row) => row.index)).toEqual([
       1,
       MINUTES_MESSAGES_PER_POST_MAX + 2,
     ]);
@@ -272,20 +273,20 @@ describe("a draft's To tell (#7531)", () => {
     expect(withTellRecipient(plain, { userId: TESS })).toBe(plain);
   });
 
-  it("rewords the message, keeping it when the new words are blank", () => {
+  it("rewords the message as typed, cleared too", () => {
     const told = tell({});
-    expect(withTellMessage(told, "  Retreat is Saturday.  ").tell?.message).toBe(
-      "Retreat is Saturday.",
+    expect(withTellMessage(told, "Retreat is ").tell?.message).toBe(
+      "Retreat is ",
     );
-    expect(withTellMessage(told, "   ")).toBe(told);
+    expect(withTellMessage(told, "").tell?.message).toBe("");
   });
 
-  it("makes it a task by clearing the message, so it falls into the task sections", () => {
+  it("makes it a task by clearing the message, so it is a task like any other", () => {
     const task = withoutTell(tell({ to_user_id: TESS }));
     expect(task.tell).toBeNull();
     const tasks = minutesDraftTasksOf([task], nameOf, SAM);
     expect(tasks.tell).toEqual([]);
-    expect(tasks.nobody.map((row) => row.title)).toEqual([
+    expect(tasks.tasks.map((row) => row.title)).toEqual([
       "Tell Tess the retreat moved",
     ]);
   });
