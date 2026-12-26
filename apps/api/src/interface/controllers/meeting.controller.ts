@@ -86,6 +86,9 @@ const NO_FACTS = {
   in_short: [],
   decided: [],
   event_type_id: null,
+  event_timing: null,
+  event_start_date: null,
+  event_end_date: null,
   started: false,
   recording_by: null,
 };

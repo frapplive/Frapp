@@ -155,6 +155,18 @@ describe("eventPageLabels", () => {
     ]);
   });
 
+  it("says only what it was worth once it is over", () => {
+    expect(
+      eventPageLabels({
+        type: "Chapter",
+        required: true,
+        points: 10,
+        over: true,
+      }),
+    ).toEqual([{ word: "10 points", ink: "plain" }]);
+    expect(eventPageLabels({ required: true, over: true })).toEqual([]);
+  });
+
   it("leaves out no points", () => {
     expect(eventPageLabels({ required: false, points: 0 })).toEqual([]);
   });

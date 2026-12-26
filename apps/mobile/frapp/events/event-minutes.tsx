@@ -1,7 +1,6 @@
-import { StyleSheet, View } from "react-native";
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
-import { MEETING_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
-import { size } from "@repo/theme/phone";
+import { MINUTES_PAGE_COPY } from "@repo/validation";
+import { StaleMinutes } from "../minutes/minutes-editor";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet } from "./minutes-not-yet";
 import {
@@ -10,14 +9,13 @@ import {
 } from "./suggested-task-card";
 
 /**
- * The minutes' place above an event's tabs, web's `EventMinutes`
+ * The minutes' place under an event's ticket, web's `EventMinutes`
  * (`apps/web/frapp/events/event-minutes.tsx`; #7280, agreed with #7281):
  * every state of the minutes with none to read yet (none, someone else's,
  * being drafted) is `MinutesNotYet`'s (3B5, #7281), the row, the start card
  * or the drafting steps; posted minutes lead with the suggested-task card
  * for whoever may create them; the author's draft says here when someone
- * else saved it since. The minutes themselves read in the screen's own tabs
- * (`event-tabs.tsx`), beside the agenda and People.
+ * else saved it since. The minutes themselves are the page under it.
  */
 export function EventMinutes({
   minutes,
@@ -38,51 +36,35 @@ export function EventMinutes({
   /** The page's Start minutes, or its recorder, starts them: no start card. */
   startElsewhere?: boolean;
 }) {
-  if (minutes.status === "error") {
-    return (
-      <View style={styles.inset}>
+  switch (minutes.status) {
+    case "error":
+      return (
         <ErrorCard
           title={MINUTES_PAGE_COPY.cantLoad}
           error={minutes.error}
           retrying={minutes.retrying}
           onRetry={minutes.retry}
         />
-      </View>
-    );
-  }
-  if (minutes.status !== "posted" && minutes.status !== "draft") {
-    return (
-      <MinutesNotYet
-        eventId={event.id}
-        eventName={event.name}
-        eventStart={event.start}
-        onUnsavedNotes={onUnsavedNotes}
-        onRecord={onRecord}
-        startElsewhere={startElsewhere}
-      />
-    );
-  }
-  return (
-    <>
-      {minutes.status === "posted" ? (
+      );
+    case "posted":
+      return (
         <SuggestedTaskCard
           meeting={minutes.meeting}
           onChangeFirst={onChangeSuggestion}
         />
-      ) : null}
-      {minutes.status === "draft" && minutes.editor.stale ? (
-        <View style={styles.inset}>
-          <ErrorCard
-            title={MEETING_COPY.stale}
-            retryLabel={MEETING_COPY.loadTheirs}
-            onRetry={() => void minutes.editor.loadTheirs()}
-          />
-        </View>
-      ) : null}
-    </>
-  );
+      );
+    case "draft":
+      return <StaleMinutes editor={minutes.editor} />;
+    default:
+      return (
+        <MinutesNotYet
+          eventId={event.id}
+          eventName={event.name}
+          eventStart={event.start}
+          onUnsavedNotes={onUnsavedNotes}
+          onRecord={onRecord}
+          startElsewhere={startElsewhere}
+        />
+      );
+  }
 }
-
-const styles = StyleSheet.create({
-  inset: { paddingHorizontal: size.screenInset },
-});

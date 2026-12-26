@@ -72,7 +72,7 @@ export function useMinutesMenuModel<E>({
     /** The rows before the menu's line, and Delete minutes after it. */
     entriesFor: (
       meeting: MeetingMinutes,
-      options: { posting?: boolean; without?: readonly MinutesMenuKey[] } = {},
+      options: { posting?: boolean } = {},
     ) =>
       minutesMenuEntryParts(
         meeting,

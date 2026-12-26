@@ -67,7 +67,9 @@ vi.mock("./event-who-choices", () => ({
 const row = (n: number, more: Partial<NewMinutesRow> = {}): NewMinutesRow => ({
   eventId: `e${n}`,
   name: `Meeting ${n}`,
-  when: "Wednesday, December 16 at 8:00 PM",
+  day: { month: "Dec", date: "16" },
+  when: "Wednesday at 8:00 PM",
+  color: "plain",
   opening: null,
   mark: null,
   taken: false,

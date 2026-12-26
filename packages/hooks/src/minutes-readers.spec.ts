@@ -17,17 +17,33 @@ const dto = (over: Partial<MinutesReadersDto> = {}): MinutesReadersDto => ({
     { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
   ],
   total: 38,
+  leaves_out: false,
   ...over,
 });
 
 describe("minutesReadersView", () => {
   it("names the folder's list with the server's count", () => {
     const view = minutesReadersView(dto());
-    expect(view.pill).toBe("Actives · 38");
     expect(view.name).toBe("Actives");
+    expect(view.line).toContain("38 can read");
     expect(view.open).toBe(false);
     expect(view.line).toBe("38 can read: Actives, President");
     expect(view.folderLine).toBe("Minutes / Chapter Meeting: Actives, President");
+  });
+
+  it("says who can read them, for the end of posted minutes", () => {
+    const sentence = (over: Partial<MinutesReadersDto> = {}) =>
+      minutesReadersView(dto(over)).sentence;
+    expect(sentence({ folder_open_to_everyone: true })).toBe(
+      "Everyone in the chapter can read it.",
+    );
+    expect(sentence()).toBe("Actives can read it.");
+    // The folder's list names someone the meeting doesn't invite, who can't.
+    expect(sentence({ leaves_out: true })).toBe("38 members can read it.");
+    expect(
+      sentence({ folder_open_to_everyone: true, leaves_out: true, total: 1 }),
+    ).toBe("1 member can read it.");
+    expect(sentence({ readers_added: ["role:new"] })).toMatch(/can read it\.$/);
   });
 
   it("orders rows folder, always, added, invited-off, not invited", () => {
@@ -53,7 +69,7 @@ describe("minutesReadersView", () => {
         total: 47,
       }),
     );
-    expect(view.pill).toBe("Actives and New members · 47");
+    expect(view.name).toBe("Actives and New members");
     expect(view.line).toBe("47 can read: Actives, President, + New members");
     expect(view.added).toEqual(["role:new"]);
     expect(view.rows.find((row) => row.entry === "role:new")).toMatchObject({
@@ -68,7 +84,7 @@ describe("minutesReadersView", () => {
       dto({ folder_open_to_everyone: true, total: 61 }),
     );
     expect(view.open).toBe(true);
-    expect(view.pill).toBe("Everyone in the chapter · 61");
+    expect(view.name).toBe("Everyone in the chapter");
     expect(view.line).toBe("61 can read: Everyone in the chapter");
     // Every invited group already reads: none is offered to add.
     expect(view.rows.find((row) => row.entry === "role:new")).toMatchObject({
@@ -94,7 +110,7 @@ describe("minutesReadersView", () => {
         total: 1,
       }),
     );
-    expect(view.pill).toBe("President · 1");
+    expect(view.name).toBe("President");
   });
 
   it("names a removed role", () => {

@@ -13,7 +13,7 @@ import {
 import { cn } from "./cn";
 import { ContextMenu, type MenuEntries } from "./menu";
 import { pressAttributes } from "./press-name";
-import { rovingTarget } from "./roving";
+import { movedToRadio } from "./roving";
 import { S } from "./symbol";
 
 /**
@@ -467,18 +467,7 @@ export function RadioGroup<T extends string>({
   children: ReactNode;
 }) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const radios = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-        '[role="radio"]:not(:disabled)',
-      ),
-    ];
-    const at = radios.findIndex((radio) => radio === document.activeElement);
-    if (at === -1) return;
-    const next = rovingTarget(event, radios, at);
-    if (!next) return;
-    event.preventDefault();
-    next.focus();
-    const picked = next.dataset.value as T | undefined;
+    const picked = movedToRadio(event) as T | undefined;
     if (arrowsPick && picked !== undefined && picked !== value) {
       onChange(picked);
     }

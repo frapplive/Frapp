@@ -1,8 +1,5 @@
 import { useMemo } from "react";
-import {
-  MINUTES_DRAFT_COPY,
-  type MinutesDraftTellRow,
-} from "@repo/validation";
+import { MINUTES_DRAFT_COPY, type MinutesDraftTellRow } from "@repo/validation";
 import {
   conversationName,
   type ForwardableChannel,
@@ -13,7 +10,7 @@ import { useViewerUserId } from "./use-user";
 
 /**
  * Who a draft's To tell row goes to, in words, for web's and the phone's
- * `frapp/events/minutes-tabs.tsx` (#7531, `spec/behavior/meetings.md`
+ * `frapp/minutes/minutes-tell.tsx` (#7531, `spec/behavior/meetings.md`
  * § Messages sent at posting): the member's name, a channel as `#name`, a
  * group conversation by its people, or null while the draft left it open
  * (the chip then says Pick who to tell).

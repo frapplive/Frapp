@@ -37,6 +37,7 @@ export function PaperChip(props: PaperChipProps) {
       <Text {...word} style={[word.style, SHRINKS]}>
         {props.word}
       </Text>
+      {props.end}
     </View>
   );
 }

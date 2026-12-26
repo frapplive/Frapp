@@ -373,6 +373,18 @@ describe("useEventPage", () => {
     expect(page.count?.words).toBe("1 of 2 came");
   });
 
+  it("doesn't say nobody came while nobody is marked", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.event = event({ can_take_attendance: true });
+    state.roster = {
+      data: {
+        rows: [rosterRow("a", "UNRECORDED"), rosterRow("b", "UNRECORDED")],
+      },
+      isError: false,
+    };
+    expect(ready().count).toBeNull();
+  });
+
   it("gives a holder of events:view_attendance who came, read only, after it (#7897)", () => {
     state.now = END.getTime() + 60 * 60_000;
     state.permissions = ["events:view_attendance"];

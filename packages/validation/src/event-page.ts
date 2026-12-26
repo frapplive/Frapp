@@ -103,6 +103,8 @@ export const EVENT_PAGE_COPY = {
   /** The roster's heading count, live and after. */
   checkedIn: (here: number, of: number) => `${here} of ${of} checked in`,
   came: (here: number, of: number) => `${here} of ${of} came`,
+  /** The same, for a reader who isn't told how many were invited. */
+  cameCount: (count: number) => `${count} came`,
   /** The roster's view switch, live and after. */
   filterAll: "All",
   filterHere: (phase: EventPagePhase) => (phase === "past" ? "Came" : "Here"),

@@ -154,40 +154,7 @@ export const eventTicketLook = look({
         backgroundColor: "paper.inkGreenLight",
       },
     },
-    mark: { base: { flexDirection: "row", alignItems: "center", gap: 1.5 } },
-    markDot: {
-      base: {
-        width: "dot",
-        height: "dot",
-        borderRadius: "full",
-        backgroundColor: "paper.inkLate",
-      },
-    },
-    markWord: {
-      base: { text: "body", textWeight: "bold", color: "paper.inkRustLight" },
-    },
     about: { base: { text: "body", color: "paper.inkLight" } },
-    foot: {
-      base: {
-        width: "full",
-        gap: 2,
-        paddingTop: 2.5,
-        borderTopWidth: "hair",
-        borderColor: "paper.ruleNight",
-      },
-    },
-    footWords: { base: { text: "label", color: "paper.inkLight" } },
-    // The foot still on its way: the two lines its words take, and the pill.
-    hold: { base: { width: "full", height: 10, justifyContent: "center" } },
-    holdPill: {
-      base: {
-        width: "answerColumn",
-        maxWidth: "full",
-        height: 7,
-        borderRadius: "full",
-        backgroundColor: "paper.labelNight",
-      },
-    },
     holdBar: {
       base: {
         width: "answerColumn",

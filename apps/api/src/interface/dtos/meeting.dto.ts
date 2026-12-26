@@ -22,6 +22,8 @@ import { Type } from 'class-transformer';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  EVENT_TIMINGS,
+  type EventTiming,
   MEETING_ACTION_ITEM_AUDIENCES,
   MEETING_ACTION_ITEM_DETAILS_MAX_LENGTH,
   MEETING_TELL_MESSAGE_MAX_LENGTH,
@@ -654,6 +656,22 @@ export class MeetingListItemDto extends MeetingSummaryDto {
   })
   event_type_id: string | null;
   @ApiProperty({
+    enum: EVENT_TIMINGS,
+    nullable: true,
+    description:
+      "How the meeting's event is timed. Null where `event_type_id` would be for want of an event.",
+  })
+  event_timing: EventTiming | null;
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    nullable: true,
+    description: 'The first day of an event that is dated, not timed.',
+  })
+  event_start_date: string | null;
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  event_end_date: string | null;
+  @ApiProperty({
     description:
       'Anything is in the minutes yet: a written section, someone’s notes, or a recording. Always true once posted.',
   })
@@ -784,6 +802,11 @@ export class MinutesReadersDto {
   groups: MinutesReaderGroupDto[];
   @ApiProperty({ description: 'How many members can read them.' })
   total: number;
+  @ApiProperty({
+    description:
+      "Someone the folder's list lets read can't, because the meeting doesn't invite them.",
+  })
+  leaves_out: boolean;
 }
 
 // ── Drafting from notes (#4312) ──────────────────────────────────────────────

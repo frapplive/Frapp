@@ -5,7 +5,7 @@ import { color, opacity, text } from "@repo/theme/phone";
 /** How far the bar's words grow with the phone's text size: it is one height. */
 export const BAR_WORD_MAX_SCALE = 1.3;
 
-/** How small the button's words get before they are cut instead. */
+/** How small a button's words, or a pill's, get before they are cut instead. */
 export const BAR_WORD_LEAST = 0.8;
 
 /** Wider than any of the bar's words get, so they are measured unwrapped. */

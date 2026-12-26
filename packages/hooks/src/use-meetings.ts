@@ -24,7 +24,7 @@ import { aiSuggestionKeys } from "./use-ai-suggestions";
 import { eventsQueryKey } from "./use-events";
 import { useCurrentChapter } from "./use-chapters";
 import { useChatOnly, useMeetingsOn } from "./chapter-gates";
-import { taskKeys } from "./use-tasks";
+import { ACTION_ITEM_TASKS, taskKeys } from "./use-tasks";
 import { usePermissionList } from "./use-user";
 
 /** One row of the Minutes list (`GET /v1/meetings`), with what the list shows on it (#5290). */
@@ -216,7 +216,7 @@ export function useMeetingActionItemTasks(
   return useQuery({
     queryKey: [
       ...meetingKey(chapterId, id ?? ""),
-      "action-item-tasks",
+      ACTION_ITEM_TASKS,
     ] as const,
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
@@ -286,7 +286,7 @@ export function useMakeActionItemTask() {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
   const marksKey = (meetingId: string) =>
-    [...meetingKey(chapterId, meetingId), "action-item-tasks"] as const;
+    [...meetingKey(chapterId, meetingId), ACTION_ITEM_TASKS] as const;
   const refresh = (meetingId: string) => {
     void queryClient.invalidateQueries({ queryKey: marksKey(meetingId) });
     // A waiting suggestion the server accepted instead leaves the card.
@@ -437,7 +437,7 @@ export function useUpdateMeeting() {
       // The checkboxes are keyed by where each action item sits, so an edit
       // that moves or drops one reads them again.
       void queryClient.invalidateQueries({
-        queryKey: [...meetingKey(chapterId, data.id), "action-item-tasks"],
+        queryKey: [...meetingKey(chapterId, data.id), ACTION_ITEM_TASKS],
       });
       // Suggested tasks follow the action items of posted minutes (#4313).
       if (data.status === "posted") {
@@ -507,7 +507,7 @@ export function usePostMeeting() {
       });
       void queryClient.invalidateQueries({ queryKey: taskKeys.all });
       void queryClient.invalidateQueries({
-        predicate: (query) => query.queryKey.at(-1) === "action-item-tasks",
+        predicate: (query) => query.queryKey.at(-1) === ACTION_ITEM_TASKS,
       });
       // And what files the minutes in Documents (#5949).
       void queryClient.invalidateQueries({

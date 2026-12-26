@@ -22,6 +22,7 @@ import {
   type MeetingContent,
   type MeetingTabledItem,
   type MeetingSectionKey,
+  type EventTiming,
   type MeetingType,
   type MinutesCardPayload,
   readEventAgenda,
@@ -108,6 +109,10 @@ export interface MeetingListFacts {
   decided: string[];
   /** The event's type, whose color the ticket wears, when the viewer sees it. */
   event_type_id: string | null;
+  /** How the event is timed, and its days when it is dated; as `event_type_id`. */
+  event_timing: EventTiming | null;
+  event_start_date: string | null;
+  event_end_date: string | null;
   /**
    * Whether anything is in the minutes yet: a written section, someone's
    * notes, or a recording. A draft without is "Not started", not "Drafting"
@@ -515,6 +520,9 @@ export class MeetingService {
         in_short: minutesInShort(content.tldr),
         decided: minutesDecided(content.decisions),
         event_type_id: event?.event_type_id ?? null,
+        event_timing: event?.timing ?? null,
+        event_start_date: event?.start_date ?? null,
+        event_end_date: event?.end_date ?? null,
         started:
           row.status === 'posted' ||
           !isMeetingContentEmpty(content) ||
@@ -1278,12 +1286,12 @@ export class MeetingService {
       event !== null &&
       (member.permissions.has(SystemPermissions.EVENTS_UPDATE) ||
         isInvited(event, member.role_ids, member.user_id));
-    const readers = members.filter(
-      (member) =>
-        editsMeetings(member.permissions) ||
-        (seesEvent(member) &&
-          documentListsAdmit(lists, folderList, member.channel_access)),
-    );
+    const admitted = (member: ChapterMemberAccess) =>
+      documentListsAdmit(lists, folderList, member.channel_access);
+    const reads = (member: ChapterMemberAccess) =>
+      editsMeetings(member.permissions) ||
+      (seesEvent(member) && admitted(member));
+    const readers = members.filter(reads);
     const kept = new Set(tiersAFolderKeeps(rank.reach, rank.tiers));
     const onFolder = new Set(folderList ?? []);
     const addedSet = new Set(added ?? []);
@@ -1327,6 +1335,7 @@ export class MeetingService {
       readers_added: added,
       groups,
       total: readers.length,
+      leaves_out: members.some((member) => admitted(member) && !reads(member)),
     };
   }
 
@@ -2473,6 +2482,8 @@ export interface MinutesReaders {
   groups: MinutesReaderGroup[];
   /** How many members can read them: the read rule over the roster. */
   total: number;
+  /** The lists let someone read whom the event doesn't invite. */
+  leaves_out: boolean;
 }
 
 /** Whether `permissions` read every minutes (`*` or `meetings:edit`). */

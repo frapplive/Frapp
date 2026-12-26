@@ -5,7 +5,6 @@ import { codeOf, randomClientId } from "@repo/api-sdk";
 import {
   addAgendaItem,
   AGENDA_LOCKED_COPY,
-  AGENDA_NEW_BUSINESS_EMPTY_COPY,
   AGENDA_STALE_COPY,
   AGENDA_SUGGESTION_COPY,
   AGENDA_TABLED_COPY,
@@ -68,7 +67,6 @@ import { agendaItemProblem, useAgendaItems } from "./channel-meeting";
 export const AGENDA_WORDS = {
   heading: "Agenda",
   newBusiness: "New business",
-  newBusinessEmpty: AGENDA_NEW_BUSINESS_EMPTY_COPY,
   add: "Add an item",
   addLabel: "Add an agenda item",
   addNewBusinessLabel: "Add a New business item",
