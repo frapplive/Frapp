@@ -676,9 +676,8 @@ export function minutesOpening(
 
 /**
  * Minutes' address on the web, for web's rows and Resources' Open:
- * posted minutes on their meeting's page, whose Summary tab they open on
- * (3B2), a draft in the one-page editor (3B6), and minutes whose meeting is
- * gone on today's `/meetings/<id>`. Copy link gives `/meetings/<id>`
+ * posted minutes on their meeting's page, a draft where it is written, and
+ * minutes whose meeting is gone on `/meetings/<id>`. Copy link gives `/meetings/<id>`
  * itself, which names the minutes whatever has loaded.
  */
 export function minutesOpeningWebHref(opening: MinutesOpening): string {

@@ -28,6 +28,9 @@ import { useChapterScope } from "./chapter-scope";
 import { invalidatePointReads } from "./use-points";
 import { activityKeys } from "./use-activity";
 
+/** What the read of where a set of minutes' tasks stand is kept under, last. */
+export const ACTION_ITEM_TASKS = "action-item-tasks";
+
 /**
  * Query keys for this module.
  *
@@ -455,6 +458,10 @@ export function invalidateTask(
   queryClient.invalidateQueries({ queryKey: taskKeys.lists(chapterId) });
   // A chat chip that mentions it (#6485, `taskMentionKeys`).
   queryClient.invalidateQueries({ queryKey: taskKeys.mention(chapterId, id) });
+  // The minutes that made it say where it stands.
+  queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => queryKey.at(-1) === ACTION_ITEM_TASKS,
+  });
   // Activity lists the same tasks from its own read (To do, Running), and on
   // web the task panel and New task sit on Activity itself since #5948.
   queryClient.invalidateQueries({

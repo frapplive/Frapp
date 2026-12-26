@@ -2,6 +2,7 @@
 
 import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
 import { MINUTES_PAGE_COPY } from "@repo/validation";
+import { StaleMinutes } from "../minutes/minutes-editor";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
 import {
@@ -10,11 +11,11 @@ import {
 } from "./suggested-task-card";
 
 /**
- * The minutes' place above an event's tabs (#7280, agreed with #7281): the
+ * The minutes' place under an event's ticket (#7280, agreed with #7281): the
  * row or the start card `minutes-not-yet.tsx` draws while there are none to
  * read (3B5, #7281), and posted minutes' suggested-task card for whoever may
- * create them. The minutes themselves read in the page's own tabs
- * (`event-tabs.tsx`), beside the agenda and People.
+ * create them; the author's draft says here when someone else saved it
+ * since. The minutes themselves are the page under it.
  */
 export function EventMinutes({
   minutes,
@@ -35,27 +36,33 @@ export function EventMinutes({
   /** Records the meeting on its page, where this window can. */
   onRecord?: (minutes: Promise<string | null>) => void;
 }) {
-  if (minutes.status === "error") {
-    return (
-      <ErrorCard
-        title={MINUTES_PAGE_COPY.cantLoad}
-        error={minutes.error}
-        retrying={minutes.retrying}
-        onRetry={minutes.retry}
-      />
-    );
+  switch (minutes.status) {
+    case "error":
+      return (
+        <ErrorCard
+          title={MINUTES_PAGE_COPY.cantLoad}
+          error={minutes.error}
+          retrying={minutes.retrying}
+          onRetry={minutes.retry}
+        />
+      );
+    case "posted":
+      return (
+        <SuggestedTaskCard
+          meeting={minutes.meeting}
+          onOpen={onChangeSuggestion}
+        />
+      );
+    case "draft":
+      return <StaleMinutes editor={minutes.editor} />;
+    default:
+      return (
+        <MinutesNotYet
+          event={event}
+          startElsewhere={startElsewhere}
+          recordingComing={recordingComing}
+          onRecord={onRecord}
+        />
+      );
   }
-  if (minutes.status !== "posted" && minutes.status !== "draft") {
-    return (
-      <MinutesNotYet
-        event={event}
-        startElsewhere={startElsewhere}
-        recordingComing={recordingComing}
-        onRecord={onRecord}
-      />
-    );
-  }
-  return minutes.status === "posted" ? (
-    <SuggestedTaskCard meeting={minutes.meeting} onOpen={onChangeSuggestion} />
-  ) : null;
 }

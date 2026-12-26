@@ -19,6 +19,7 @@ import {
   text,
 } from "@repo/theme/phone";
 import type { ControlSize } from "./control-size";
+import { BAR_WORD_LEAST } from "./bar-words";
 import { useOwnInset } from "./edge";
 import { emojiText } from "./emoji";
 import { Rows } from "./menu-rows";
@@ -118,6 +119,9 @@ export function PickerPill({
       {lead}
       <Text
         numberOfLines={1}
+        // A date keeps its day on a narrow phone.
+        adjustsFontSizeToFit
+        minimumFontScale={BAR_WORD_LEAST}
         style={[
           step === "small" ? styles.valueSmall : styles.value,
           empty && styles.placeholder,

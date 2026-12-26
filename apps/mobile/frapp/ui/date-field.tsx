@@ -236,6 +236,7 @@ export function TimeField({
 }
 
 const styles = StyleSheet.create({
-  // The pill keeps its own width; the view only gives the bubble a place.
-  anchor: { alignSelf: "flex-start" },
+  // The pill keeps its own width, within what holds it; the view only gives
+  // the bubble a place.
+  anchor: { alignSelf: "flex-start", maxWidth: "100%" },
 });

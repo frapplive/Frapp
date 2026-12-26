@@ -5,13 +5,13 @@ import {
   type TextStyle,
 } from "react-native";
 import { paper } from "@repo/theme/paper";
-import { useEntryPad } from "@repo/theme/phone";
+import { color, useEntryPad } from "@repo/theme/phone";
 import type { TypeRoleName } from "@repo/theme/tokens";
 
 /**
- * Typing on a card, in the words' own place and dress (`at`): a new event's
- * name on its ticket, a step on its task. Long words wrap. `role` is
- * the text they are set in.
+ * Typing in the words' own place and dress (`at`): a new event's name on its
+ * ticket, a step on its task, a decision on the page. Long words wrap. `role`
+ * is the text they are set in.
  */
 export function PaperField({
   at,
@@ -24,7 +24,7 @@ export function PaperField({
   ...rest
 }: {
   at: { testID: string; style?: unknown };
-  /** An event's bright end, or a task's dark card. */
+  /** An event's bright end, a task's dark card, or the page itself. */
   on?: keyof typeof PEN;
   role: TypeRoleName;
   /** Return starts a new line; else it closes the keyboard. */
@@ -35,6 +35,7 @@ export function PaperField({
 } & Pick<
   TextInputProps,
   | "autoFocus"
+  | "editable"
   | "maxLength"
   | "onBlur"
   | "onSubmitEditing"
@@ -70,6 +71,7 @@ export function PaperField({
 const PEN = {
   end: { ink: paper.ink, quiet: paper.inkMuted },
   task: { ink: paper.inkLight, quiet: paper.inkLightMuted },
+  page: { ink: color.text, quiet: color.textMuted },
 } as const;
 
 const styles = StyleSheet.create({

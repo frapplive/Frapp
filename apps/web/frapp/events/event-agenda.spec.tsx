@@ -138,6 +138,13 @@ describe("a meeting's agenda", () => {
     expect(container.textContent).toBe("");
   });
 
+  it("draws no empty list over New business for an editor then", () => {
+    state.agenda = [];
+    render(<EventAgenda page={page(true, EARLIER)} />);
+    expect(screen.queryByRole("list", { name: "Agenda" })).toBeNull();
+    expect(screen.getByLabelText("Add a New business item")).toBeVisible();
+  });
+
   it("offers no agenda at a study session, and still shows one that has items (#8758)", () => {
     const session = { ...page(true), studySession: true };
     state.agenda = [];

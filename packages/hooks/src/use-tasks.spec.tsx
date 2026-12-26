@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deriveDisplayStatus,
+  ACTION_ITEM_TASKS,
   invalidateTask,
   readAllTaskPages,
   TASK_PAGE_SIZE,
@@ -958,6 +959,14 @@ describe("useOwnOpenTasks (#8448)", () => {
       invalidateTask(queryClient, CHAPTER, TASK);
     });
     await waitFor(() => expect(GET).toHaveBeenCalledTimes(2));
+  });
+
+  it("reads where the minutes' tasks stand again once one of them changes", async () => {
+    const queryClient = createTestQueryClient();
+    const minutes = ["meetings", CHAPTER, "m1", ACTION_ITEM_TASKS];
+    queryClient.setQueryData(minutes, []);
+    act(() => invalidateTask(queryClient, CHAPTER, TASK));
+    expect(queryClient.getQueryState(minutes)?.isInvalidated).toBe(true);
   });
 
   it("applies and reverts optimistic status patches on both the full list and own-open list", async () => {

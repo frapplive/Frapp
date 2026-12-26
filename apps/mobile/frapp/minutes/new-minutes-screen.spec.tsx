@@ -47,6 +47,8 @@ import { screenText } from "@/test/screen-text";
 const CHAPTER_MEETING = {
   eventId: "e1",
   name: "Chapter meeting",
+  day: { month: "Dec", date: "13" },
+  color: "amber",
   when: "Sunday, December 13 at 6:48 PM",
   opening: null,
   mark: null,
@@ -77,12 +79,20 @@ afterEach(() => {
 });
 
 describe("New minutes on the phone (#8191)", () => {
-  it("lists the recent meetings and No meeting, under its title", async () => {
+  it("lists the recent meetings as tickets, one picked, and No meeting yet under them", async () => {
     await draw();
     const words = screenText(tree!);
     expect(words).toContain(NEW_MINUTES_WORDS.heading);
     expect(words).toContain("Chapter meeting");
     expect(words).toContain(NEW_MINUTES_WORDS.noMeeting);
+    const picks = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "radio",
+    );
+    expect(picks.map((node) => node.props.accessibilityState)).toEqual([
+      { checked: true },
+    ]);
   });
 
   it("starts minutes on the picked meeting and opens the editor in its place", async () => {
@@ -100,12 +110,36 @@ describe("New minutes on the phone (#8191)", () => {
     expect(router.replace).toHaveBeenCalledWith("/minutes?id=m1");
   });
 
-  it("starts minutes with no meeting when No meeting is picked", async () => {
-    state.picked = "none";
+  it("starts minutes with no meeting at once from its row, whatever is picked", async () => {
     state.start.mockResolvedValue({ id: "m2", eventName: "", existing: false });
     await draw();
-    await press(NEW_MINUTES_WORDS.write);
+    await press(NEW_MINUTES_WORDS.noMeeting);
     expect(state.start).toHaveBeenCalledWith({ kind: "none" });
+    expect(router.replace).toHaveBeenCalledWith("/minutes?id=m2");
+  });
+
+  it("opens the minutes a meeting already has, in place of picking it", async () => {
+    state.rows = [
+      {
+        ...CHAPTER_MEETING,
+        opening: { kind: "event", eventId: "e1" },
+        mark: "posted",
+      },
+    ];
+    state.picked = "none";
+    await draw();
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "radio"),
+    ).toEqual([]);
+    await press(NEW_MINUTES_WORDS.openLabel("Chapter meeting"));
+    expect(state.start).not.toHaveBeenCalled();
+  });
+
+  it("waits for a pick to write", async () => {
+    state.picked = "none";
+    await draw();
+    await press(NEW_MINUTES_WORDS.write);
+    expect(state.start).not.toHaveBeenCalled();
   });
 
   it("says so when someone started them meanwhile, and marks the row", async () => {
@@ -136,7 +170,7 @@ describe("New minutes on the phone (#8191)", () => {
     state.picked = "none";
     state.start.mockResolvedValue({ id: "m3", eventName: "", existing: false });
     await draw();
-    await press(NEW_MINUTES_WORDS.write);
+    await press(NEW_MINUTES_WORDS.noMeeting);
     expect(state.start).toHaveBeenCalledWith({ kind: "none" });
     expect(router.replace).toHaveBeenCalledWith("/minutes?id=m3");
   });

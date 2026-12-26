@@ -1,0 +1,33 @@
+/* GENERATED from glyph.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-glyph-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-glyph-frame {
+    width: var(--fr-spacing-5);
+    height: var(--fr-spacing-5);
+  }
+  .ui-glyph-frame:where(.ui-glyph-frame--size-small) {
+    width: var(--fr-spacing-4);
+    height: var(--fr-spacing-4);
+  }
+  .ui-glyph-pen {
+    stroke: var(--fr-color-paper-ink);
+  }
+  .ui-glyph-pen:where(.ui-glyph-pen--tone-ink) {
+    stroke: var(--fr-color-paper-ink);
+  }
+  .ui-glyph-pen:where(.ui-glyph-pen--tone-card) {
+    stroke: var(--fr-color-paper-ink-light-muted);
+  }
+  .ui-glyph-pen:where(.ui-glyph-pen--tone-page) {
+    stroke: var(--fr-color-text-muted);
+  }
+  .ui-glyph-pen:where(.ui-glyph-pen--tone-good) {
+    stroke: var(--fr-color-ok);
+  }
+}

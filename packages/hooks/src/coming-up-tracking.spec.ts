@@ -5,12 +5,24 @@ describe("Coming up's reads", () => {
   it("keeps the event rows a date can match, and skips the rest", () => {
     expect(
       readComingUpEvents([
-        { id: "e1", name: "Formal", start_time: "2026-12-06T19:00:00Z", x: 1 },
+        {
+          id: "e1",
+          name: "Formal",
+          start_time: "2026-12-06T19:00:00Z",
+          event_type_id: "t1",
+          x: 1,
+        },
         { id: "e2", name: "No time" },
         null,
       ]),
-    ).toEqual([
-      { id: "e1", name: "Formal", start_time: "2026-12-06T19:00:00Z" },
+    ).toMatchObject([
+      {
+        id: "e1",
+        name: "Formal",
+        start_time: "2026-12-06T19:00:00Z",
+        event_type_id: "t1",
+        when: { start_time: "2026-12-06T19:00:00Z" },
+      },
     ]);
     expect(readComingUpEvents(undefined)).toEqual([]);
   });

@@ -3,7 +3,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
-import { BulletBox } from "./bullet-box";
 import { ChipField } from "./chip-field";
 import { CodeBoxes } from "./code-boxes";
 import { Field, SearchField, TextArea, TextField } from "./field";
@@ -60,7 +59,6 @@ describe("Field", () => {
           max={99}
         />
         <CodeBoxes label="Code" length={1} value="" onChange={vi.fn()} />
-        <BulletBox label="In short" value="One" onChange={vi.fn()} />
         <Picker
           label="Role"
           placeholder="Add a role"
@@ -82,7 +80,6 @@ describe("Field", () => {
       screen
         .getByRole("textbox", { name: /^Code/ })
         .parentElement!.querySelector<HTMLElement>("span"),
-      box(screen.getByDisplayValue("One")),
     ];
     await user.click(screen.getByRole("button", { name: /^Role/ }));
     drawn.push(box(screen.getByPlaceholderText(CONTROL_WORDS.search)));

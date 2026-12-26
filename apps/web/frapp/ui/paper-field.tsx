@@ -13,6 +13,7 @@ const PEN_CLASSES = {
   end: "fr:caret-paper-ink fr:placeholder:text-paper-ink-muted",
   ticket: "fr:caret-paper-ink-light fr:placeholder:text-paper-ink-light",
   task: "fr:caret-paper-ink-light fr:placeholder:text-paper-ink-light-muted",
+  page: "fr:caret-text fr:placeholder:text-text-muted",
 } as const;
 
 /**
@@ -35,7 +36,7 @@ export function PaperField({
   "value" | "onChange" | "rows" | "className" | "aria-label"
 > & {
   at: string;
-  /** An event's bright end, its dark rest, or a task's dark card. */
+  /** An event's bright end, its dark rest, a task's card, or the page itself. */
   on?: keyof typeof PEN_CLASSES;
   /** Enter starts a new line. */
   breaks?: boolean;

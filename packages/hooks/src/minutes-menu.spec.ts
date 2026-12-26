@@ -41,17 +41,29 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
   });
 
   it("gives a committee chair who may edit the minutes their edits, not Delete or attendance", () => {
-    const chair = { ...PAST, can_edit: true, can_delete: false };
+    const chair = {
+      ...PAST,
+      status: "posted",
+      can_edit: true,
+      can_delete: false,
+    };
     expect(
       minutesMenuKeys(chair, { view: "event", canEditEvents: false, now: NOW }),
-    ).toEqual(["details", "edit", "copyLink", "transcript"]);
+    ).toEqual(["details", "edit", "copyLink", "sendInChat", "transcript"]);
+    // A draft is written on that page itself.
+    expect(
+      minutesMenuKeys(
+        { ...chair, status: "draft" },
+        { view: "event", canEditEvents: false, now: NOW },
+      ),
+    ).toEqual(["details", "copyLink", "transcript"]);
     expect(
       minutesMenuKeys(chair, {
         view: "editor",
         canEditEvents: false,
         now: NOW,
       }),
-    ).toEqual(["details", "copyLink", "openEvent"]);
+    ).toEqual(["details", "copyLink", "sendInChat", "openEvent"]);
   });
 
   it("gives an exec every row, Delete last, and Mark who was there once the meeting ended", () => {

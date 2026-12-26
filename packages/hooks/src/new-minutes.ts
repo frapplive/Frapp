@@ -1,30 +1,36 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { formatEventWhenOr } from "@repo/formatting";
+import {
+  formatDayStub,
+  formatEventStubWhen,
+  type EventWhenFields,
+} from "@repo/formatting";
+import type { TicketColour } from "@repo/theme/paper";
 import {
   MEETING_ENTRY_COPY,
+  MINUTES_NOT_YET_COPY,
   MINUTES_START_COPY,
   likelyMeeting,
+  eventIsDated,
   looksLikeHearing,
   meetingIsOn,
-  meetingWhenLabel,
   type MeetingEventLike,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { MinutesStartError, useStartMinutes } from "./start-minutes";
+import { useEventTypeColours, type EventTypeColours } from "./use-event-types";
 import { useEvents } from "./use-events";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 
 /**
  * New minutes in the new look (cutover #7713): one list of the calendar's
- * recent meetings and No meeting, as today's New minutes panel lists them
- * (`spec/behavior/meetings.md` § Writing minutes by hand; Paul, 2026-11-20:
- * "No meeting · Link one later"). The likely meeting comes picked (the one
- * on now, else the newest without minutes), so a calendar meeting is one
- * press of Write minutes; with none likely, No meeting is. Each row says
- * where it stands and nothing more. Worked out here once so web's
+ * recent meetings, and No meeting yet under them
+ * (`spec/behavior/meetings.md` § Writing minutes by hand). The likely meeting
+ * comes picked (the one on now, else the newest without minutes), so a
+ * calendar meeting is one press of Write minutes. Each says where it stands
+ * and nothing more. Worked out here once so web's
  * Resources pane and a phone twin read one list.
  */
 
@@ -35,13 +41,15 @@ const NEW_MINUTES_AHEAD_HOURS = 24;
 /** Rows shown before Show older. */
 export const NEW_MINUTES_FIRST_ROWS = 5;
 
-/** The No meeting row's value, beside the events' ids. */
+/** No meeting, beside the events' ids. */
 export const NO_MEETING = "none";
 
 export const NEW_MINUTES_WORDS = {
   ...MINUTES_START_COPY,
   write: MEETING_ENTRY_COPY.write,
-  open: MEETING_ENTRY_COPY.open,
+  /** The quiet button on a ticket whose minutes this member can open. */
+  open: MINUTES_NOT_YET_COPY.open,
+  openLabel: (name: string) => `${MEETING_ENTRY_COPY.open} for ${name}`,
   showOlder: "Show older",
   loading: "Loading meetings",
   cantLoad: "Meetings didn't load",
@@ -53,17 +61,24 @@ export const NEW_MINUTES_WORDS = {
 export type NewMinutesRow = {
   eventId: string;
   name: string;
-  /** "Tuesday, November 10 at 11:21 PM", or a dated event's day. */
+  /** What its ticket's stub says. */
+  day: { month: string; date: string };
+  /** "Today at 7:00 PM", "Wednesday at 7:00 PM", or a dated event's day. */
   when: string;
+  color: TicketColour;
   /** Minutes this member can already open on it: pressing opens them. */
   opening: MinutesOpening | null;
-  /** The quiet word at the row's edge: Open minutes, Has minutes, On now. */
+  /** The quiet word after its time: Has minutes, On now. */
   mark: string | null;
   /** Someone else's minutes the server said exist: shown, never picked. */
   taken: boolean;
 };
 
-type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
+type EventLike = MeetingEventLike &
+  EventWhenFields & {
+    calendar_only?: boolean | null;
+    event_type_id?: string | null;
+  };
 
 /**
  * The list and its first pick, from `GET /v1/events` and `GET /v1/meetings`:
@@ -77,11 +92,13 @@ export function newMinutesChoices({
   meetings,
   taken,
   now,
+  colourOf,
 }: {
   events: readonly unknown[];
   meetings: readonly Pick<MeetingSummary, "id" | "event_id" | "status">[];
   taken: ReadonlySet<string>;
   now: number;
+  colourOf: EventTypeColours;
 }): { rows: NewMinutesRow[]; likely: string } {
   const from = now - NEW_MINUTES_RECENT_DAYS * 86_400_000;
   const to = now + NEW_MINUTES_AHEAD_HOURS * 3_600_000;
@@ -108,17 +125,17 @@ export function newMinutesChoices({
     return {
       eventId: event.id,
       name: event.name,
-      when: formatEventWhenOr(event, (start) =>
-        meetingWhenLabel(start, new Date(now)),
+      day: formatDayStub(
+        eventIsDated(event) ? event.start_date : event.start_time,
       ),
+      when: formatEventStubWhen(event, new Date(now)) ?? "",
+      color: colourOf(event.event_type_id),
       opening: meeting ? minutesOpening(meeting.id, meeting) : null,
-      mark: meeting
-        ? NEW_MINUTES_WORDS.open
-        : isTaken
-          ? NEW_MINUTES_WORDS.hasMinutes
-          : onNow === event.id
-            ? NEW_MINUTES_WORDS.onNow
-            : null,
+      mark: isTaken
+        ? NEW_MINUTES_WORDS.hasMinutes
+        : onNow === event.id
+          ? NEW_MINUTES_WORDS.onNow
+          : null,
       taken: isTaken,
     };
   });
@@ -150,6 +167,7 @@ export function shownNewMinutesRows(
 export function useNewMinutes(enabled = true) {
   const events = useEvents({ enabled });
   const meetings = useMeetings({ enabled });
+  const { colourOf } = useEventTypeColours({ enabled });
   const [now] = useState(() => Date.now());
   const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
   const [chosen, setChosen] = useState<string | null>(null);
@@ -161,9 +179,10 @@ export function useNewMinutes(enabled = true) {
             meetings: meetings.data,
             taken,
             now,
+            colourOf,
           })
         : null,
-    [events.data, meetings.data, taken, now],
+    [events.data, meetings.data, taken, now, colourOf],
   );
   const failed = !choices && (events.isError || meetings.isError);
   return {
@@ -193,14 +212,16 @@ export function useNewMinutes(enabled = true) {
  * screen, `frapp/minutes/new-minutes-screen.tsx`, #8191): each passes where
  * its app opens a thing, and draws the rest.
  *
- * - **Write minutes** starts them on the picked meeting, or with No meeting
- *   (`useStartMinutes`), and hands the new minutes' id to `onStarted`. One
- *   start at a time. When the meetings didn't load, No meeting can still be
- *   written: it needs nothing from that read. Someone who started them
+ * - **Write minutes** starts them on the picked meeting, and No meeting yet
+ *   with none (`write(NO_MEETING)`, `useStartMinutes`), and each hands the
+ *   new minutes' id to `onStarted`. One start at a time. When the meetings
+ *   didn't load, No meeting yet still starts some: it needs nothing from that
+ *   read. Someone who started them
  *   meanwhile marks the row Has minutes. A refusal's line goes to `onFailed`.
- * - **A row** whose minutes this member can already read opens them
+ * - **A meeting** whose minutes this member can already read opens them
  *   (`onOpen`); one someone else has is not picked; any other is.
- * - **`unmet`**: Write minutes' reason to wait, while the meetings load.
+ * - **`unmet`**: Write minutes' reason to wait: the meetings are loading, or
+ *   none is picked.
  */
 export function useNewMinutesActions(
   choices: ReturnType<typeof useNewMinutes>,
@@ -220,34 +241,36 @@ export function useNewMinutesActions(
   const busy = useRef(false);
   const ready = choices.rows !== null || choices.failed;
 
-  const write = useCallback(async () => {
-    if (busy.current || !ready) return;
-    const picked = choices.picked;
-    const row =
-      picked === NO_MEETING
-        ? null
-        : choices.rows?.find((one) => one.eventId === picked);
-    if (picked !== NO_MEETING && !row) return;
-    busy.current = true;
-    setStarting(true);
-    try {
-      const started = await minutes.start(
-        row
-          ? { kind: "event", event: { id: row.eventId, name: row.name } }
-          : { kind: "none" },
-      );
-      onStarted(started.id);
-    } catch (error) {
-      if (error instanceof MinutesStartError && error.alreadyStarted && row) {
-        choices.markTaken(row.eventId);
+  const write = useCallback(
+    async (picked: string = choices.picked) => {
+      if (busy.current || !ready) return;
+      const row =
+        picked === NO_MEETING
+          ? null
+          : choices.rows?.find((one) => one.eventId === picked);
+      if (picked !== NO_MEETING && !row) return;
+      busy.current = true;
+      setStarting(true);
+      try {
+        const started = await minutes.start(
+          row
+            ? { kind: "event", event: { id: row.eventId, name: row.name } }
+            : { kind: "none" },
+        );
+        onStarted(started.id);
+      } catch (error) {
+        if (error instanceof MinutesStartError && error.alreadyStarted && row) {
+          choices.markTaken(row.eventId);
+        }
+        onFailed(
+          error instanceof MinutesStartError ? error.message : errorCopy(error),
+        );
+        busy.current = false;
+        setStarting(false);
       }
-      onFailed(
-        error instanceof MinutesStartError ? error.message : errorCopy(error),
-      );
-      busy.current = false;
-      setStarting(false);
-    }
-  }, [ready, choices, minutes, onStarted, onFailed]);
+    },
+    [ready, choices, minutes, onStarted, onFailed],
+  );
 
   const pick = useCallback(
     (value: string) => {
@@ -267,11 +290,15 @@ export function useNewMinutesActions(
     write,
     pick,
     starting,
-    unmet: ready ? null : NEW_MINUTES_WORDS.loading,
+    unmet: !ready
+      ? NEW_MINUTES_WORDS.loading
+      : choices.picked === NO_MEETING
+        ? NEW_MINUTES_WORDS.pickFirst
+        : null,
   };
 }
 
-/** A meeting's line under its name: "Sunday, December 13 at 6:48 PM · Open minutes". */
+/** A meeting's line under its name: "Sunday at 6:48 PM · On now". */
 export function newMinutesRowMeta(row: NewMinutesRow): string {
   return row.mark ? `${row.when} · ${row.mark}` : row.when;
 }

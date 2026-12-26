@@ -60,6 +60,7 @@ vi.mock("@repo/hooks/use-now", async () => {
 
 import { EventAgenda } from "@/frapp/events/event-agenda";
 import { FrappUi } from "@/frapp/ui/provider";
+import { Sortable } from "@/frapp/ui/sortable";
 import { screenText } from "@/test/screen-text";
 
 type Ready = ReturnType<typeof page>;
@@ -192,6 +193,14 @@ describe("a meeting's agenda on the phone", () => {
       text: "Spring formal date",
       section: "new_business",
     });
+  });
+
+  it("draws no empty list over New business once a meeting with no agenda has started", async () => {
+    state.agenda = [];
+    await draw(page(true, EARLIER));
+    expect(
+      tree!.root.findAllByType(Sortable).map(({ props }) => props.label),
+    ).toEqual(["New business"]);
   });
 
   it("offers Suggested with Add before the start", async () => {

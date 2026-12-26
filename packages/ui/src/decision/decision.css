@@ -1,0 +1,141 @@
+/* GENERATED from decision.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-decision-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-frame {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-3);
+  }
+  .ui-decision-disc {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-disc {
+    width: var(--fr-spacing-7);
+    height: var(--fr-spacing-7);
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-fill-control);
+  }
+  .ui-decision-disc:where(.ui-decision-disc--outcome-passed) {
+    background-color: var(--fr-color-ok-wash);
+  }
+  .ui-decision-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-body {
+    flex: 1 1 0%;
+    padding-top: var(--fr-spacing-0_5);
+  }
+  .ui-decision-title {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-title {
+    font-size: var(--fr-text-title);
+    line-height: var(--fr-text-title--line-height);
+    letter-spacing: var(--fr-text-title--letter-spacing);
+    font-weight: var(--fr-text-title--font-weight);
+    font-weight: var(--fr-font-weight-semibold);
+    color: var(--fr-color-text);
+  }
+  .ui-decision-text {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-text {
+    font-size: var(--fr-text-body-large);
+    line-height: var(--fr-text-body-large--line-height);
+    letter-spacing: var(--fr-text-body-large--letter-spacing);
+    font-weight: var(--fr-text-body-large--font-weight);
+    color: var(--fr-color-text-muted);
+    margin-top: var(--fr-spacing-0_5);
+  }
+  .ui-decision-vote {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-vote {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--fr-spacing-2_5);
+    margin-top: var(--fr-spacing-1);
+  }
+  .ui-decision-track {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-track {
+    width: var(--fr-spacing-city-column);
+    height: var(--fr-spacing-1_5);
+    border-radius: var(--fr-radius-full);
+    overflow: hidden;
+    background-color: var(--fr-color-plain-held);
+  }
+  .ui-decision-fill {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-fill {
+    height: 100%;
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-decision-fill:where(.ui-decision-fill--outcome-passed) {
+    background-color: var(--fr-color-ok);
+  }
+  .ui-decision-count {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-count {
+    font-size: var(--fr-text-label);
+    line-height: var(--fr-text-label--line-height);
+    letter-spacing: var(--fr-text-label--letter-spacing);
+    font-weight: var(--fr-text-label--font-weight);
+    color: var(--fr-color-text-muted);
+  }
+  .ui-decision-set {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-decision-set {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+    margin-top: var(--fr-spacing-2);
+  }
+}

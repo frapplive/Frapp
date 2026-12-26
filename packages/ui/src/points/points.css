@@ -1,0 +1,73 @@
+/* GENERATED from points.look.ts. Don't edit: npm run looks:write -w packages/ui */
+@layer components {
+  .ui-points-frame {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-frame {
+    width: 100%;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-points-point {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-point {
+    width: 100%;
+    flex-direction: row;
+    gap: var(--fr-spacing-2_5);
+  }
+  .ui-points-mark {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-mark {
+    height: var(--fr-spacing-6);
+    justify-content: center;
+  }
+  .ui-points-dot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-dot {
+    width: var(--fr-spacing-1);
+    height: var(--fr-spacing-1);
+    border-radius: var(--fr-radius-full);
+    background-color: var(--fr-color-text-muted);
+  }
+  .ui-points-said {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-said {
+    flex: 1 1 0%;
+  }
+  .ui-points-words {
+    position: relative;
+    margin: 0;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-points-words {
+    font-size: var(--fr-text-answer);
+    line-height: var(--fr-text-answer--line-height);
+    letter-spacing: var(--fr-text-answer--letter-spacing);
+    font-weight: var(--fr-text-answer--font-weight);
+    color: var(--fr-color-text);
+  }
+}

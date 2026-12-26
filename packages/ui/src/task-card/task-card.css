@@ -139,6 +139,60 @@
     align-items: center;
     justify-content: center;
   }
+  .ui-task-card-written {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-written {
+    flex: 1 1 0%;
+    gap: var(--fr-spacing-2_5);
+    padding-top: var(--fr-spacing-3);
+    padding-bottom: var(--fr-spacing-3);
+    padding-left: var(--fr-spacing-3_5);
+    padding-right: var(--fr-spacing-3_5);
+    background-image: var(--fr-background-image-paper-ticket-task);
+    border-top-right-radius: var(--fr-radius-group);
+    border-bottom-right-radius: var(--fr-radius-group);
+  }
+  .ui-task-card-room {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-room {
+    width: 100%;
+    padding-right: var(--fr-spacing-8);
+  }
+  .ui-task-card-pills {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-pills {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: var(--fr-spacing-2);
+  }
+  .ui-task-card-written-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .ui-task-card-written-menu {
+    position: absolute;
+    top: var(--fr-spacing-1);
+    right: var(--fr-spacing-0_5);
+  }
   .ui-task-card-sheet {
     position: relative;
     display: flex;
@@ -361,20 +415,6 @@
     height: var(--fr-spacing-1);
     border-radius: var(--fr-radius-full);
     background-color: var(--fr-color-paper-ink-light-muted);
-  }
-  .ui-task-card-glyph {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    min-width: 0;
-  }
-  .ui-task-card-glyph {
-    width: var(--fr-spacing-5);
-    height: var(--fr-spacing-5);
-  }
-  .ui-task-card-pen {
-    stroke: var(--fr-color-paper-ink-light-muted);
   }
   .ui-task-card-step-box {
     position: relative;

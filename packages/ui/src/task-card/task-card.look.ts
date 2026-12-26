@@ -98,6 +98,25 @@ export const taskCardLook = look({
       },
     },
     end: { base: { alignItems: "center", justifyContent: "center" } },
+    // One being written: its words keep clear of the ⋯, and its pills don't.
+    written: {
+      base: {
+        flex: 1,
+        gap: 2.5,
+        paddingTop: 3,
+        paddingBottom: 3,
+        paddingLeft: 3.5,
+        paddingRight: 3.5,
+        paper: "ticket.task",
+        borderTopRightRadius: "group",
+        borderBottomRightRadius: "group",
+      },
+    },
+    room: { base: { width: "full", paddingRight: 8 } },
+    pills: {
+      base: { width: "full", flexDirection: "row", flexWrap: "wrap", gap: 2 },
+    },
+    writtenMenu: { base: { position: "absolute", top: 1, right: 0.5 } },
     // Opened.
     sheet: {
       base: {
@@ -203,9 +222,6 @@ export const taskCardLook = look({
         backgroundColor: "paper.inkLightMuted",
       },
     },
-    // The plus before a step still to write, and the cross that takes one off.
-    glyph: { base: { width: 5, height: 5 } },
-    pen: { base: { stroke: "paper.inkLightMuted" } },
     stepBox: { base: { flex: 1 } },
     stepWords: {
       base: { text: "body", color: "paper.inkLight" },

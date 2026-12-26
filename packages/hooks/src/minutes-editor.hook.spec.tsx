@@ -7,7 +7,6 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
 import {
-  minutesEditorHead,
   useMinutesEditor,
   type MinutesEditorRead,
 } from "./minutes-editor";
@@ -179,6 +178,7 @@ describe("useMinutesEditor", () => {
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:05:00.000Z",
       createTasks: true,
+      sendMessages: true,
     });
     expect(state.update.mock.invocationCallOrder[0]).toBeLessThan(
       state.post.mock.invocationCallOrder[0] ?? 0,
@@ -191,19 +191,6 @@ describe("useMinutesEditor", () => {
       await ready(result).post();
     });
     expect(state.update).not.toHaveBeenCalled();
-    // A post that wasn't asked to send messages sends none (#7531).
-    expect(state.post).toHaveBeenCalledWith({
-      id: "m1",
-      expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
-      createTasks: true,
-    });
-  });
-
-  it("sends the To tell messages only when the post asks (#7531)", async () => {
-    const { result } = renderHook(() => useMinutesEditor("m1"));
-    await act(async () => {
-      await ready(result).post({ sendMessages: true });
-    });
     expect(state.post).toHaveBeenCalledWith({
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
@@ -463,25 +450,5 @@ describe("useMinutesEditor", () => {
       expect(ready(result).draft.meeting_type).toBe("other");
       expect(ready(result).dirty).toBe(false);
     });
-  });
-});
-
-describe("minutesEditorHead", () => {
-  const at = {
-    event_start_time: "2026-12-16T20:00:00.000Z",
-    event_end_time: null,
-    other_label: null,
-  };
-  it("gives a draft with no meeting no date, and posted minutes their event's", () => {
-    const none = {
-      ...at,
-      event_id: null,
-      meeting_type: "other",
-      status: "draft",
-    } as const;
-    expect(minutesEditorHead(none)).toEqual({ type: "No meeting", when: null });
-    expect(minutesEditorHead({ ...none, status: "posted" }).when).toContain(
-      "December 16",
-    );
   });
 });

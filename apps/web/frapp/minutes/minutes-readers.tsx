@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ComponentPropsWithRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import type { MinutesEditor } from "@repo/hooks/minutes-editor";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import {
   minutesFiledIn,
@@ -10,7 +9,6 @@ import {
   useMinutesReadersView,
   type MinutesReaderRow,
   type MinutesReadersPicker,
-  type MinutesReadersView,
 } from "@repo/hooks/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
 import { MINUTES_READERS_COPY } from "@repo/validation";
@@ -18,116 +16,156 @@ import { AudienceMark } from "../resources/resource-rows";
 import { MoveResourceDialog } from "../resources/resource-move";
 import { accessPath } from "../resources/resource-paths";
 import { Checkbox } from "../ui/checkbox";
-import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { PropertyRow } from "../ui/form-pane";
-import { HoverWord } from "../ui/hover-word";
-import { PickerPill } from "../ui/picker";
+import { FOCUS_CLASS, REACH_CLASS } from "../ui/focus";
 import { Popover } from "../ui/popover";
-import { Group } from "../ui/row";
+import { pressAttributes } from "../ui/press-name";
 import { LinkButton } from "../ui/section-header";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { S } from "../ui/symbol";
 import { errorToast } from "../ui/toast";
 
 const C = MINUTES_READERS_COPY;
 
+type Meeting = Pick<MeetingMinutes, "id" | "status">;
+
 /**
- * Who can read a set of minutes, on the one-page editor under the date
- * line (#7891, step B of #7889): Readers, a pill naming them with how many
- * ("Actives · 38") that opens the list of groups the meeting invites, and
- * Filed in, the folder they are (to be) filed in. What each says is
- * `useMinutesReadersPicker` (`@repo/hooks/minutes-readers`), which the
- * phone's editor draws too. A draft's ticks save through the editor's own
- * save (`saveReaders`); posted minutes change their Documents row.
+ * On the ticket of minutes being written (#7891): who can read them, and
+ * where posted ones are filed, a pill each. Filed in is there only for
+ * whoever may move them, since a draft is filed as it posts. The phone's
+ * `MinutesProperties` (`apps/mobile/frapp/minutes/minutes-readers.tsx`).
+ *
+ * What it says and what a tick does is `useMinutesReadersPicker`
+ * (`@repo/hooks/minutes-readers`), which the phone reads too. `saveReaders`
+ * is the draft editor's own save; left out, posted minutes change their
+ * Documents row.
  */
-export function MinutesReadersRows({
-  editor,
-  leave,
+export function MinutesProperties({
+  meeting,
+  saveReaders,
+  leave = (go) => go(),
 }: {
-  editor: MinutesEditor;
-  /** Leaving the page for the folder's editor, through the unsaved guard. */
-  leave: (go: () => void) => void;
+  meeting: Meeting;
+  saveReaders?: (list: string[] | null) => Promise<boolean>;
+  /** Leaving the page for the folder's, through the unsaved guard. */
+  leave?: (go: () => void) => void;
 }) {
-  const picker = useMinutesReadersPicker(
-    editor.meeting,
-    editor.isDraft ? editor.saveReaders : undefined,
-  );
-  const router = useRouter();
-  if (picker.status === "loading" || !picker.view) {
-    if (picker.status === "error") {
-      return (
-        <ErrorCard
-          title={C.cantLoad}
-          error={picker.error}
-          retryLabel={C.retry}
-          onRetry={picker.retry}
-        />
-      );
-    }
-    return (
-      <Skeleton label={C.loading}>
-        <SkeletonRow lead="none" size="compact" />
-        <SkeletonRow lead="none" size="compact" />
-      </Skeleton>
-    );
-  }
-  const view = picker.view;
-  const folder = view.folder;
+  const picker = useMinutesReadersPicker(meeting, saveReaders);
   return (
-    <Group>
-      <PropertyRow label={C.readers}>
-        <ReadersPicker
-          picker={picker}
-          view={view}
-          onEditFolder={
-            picker.canEditFolder && folder
-              ? () =>
-                  leave(() => router.push(accessPath(folder.id, folder.name)))
-              : null
-          }
-        />
-      </PropertyRow>
-      <PropertyRow label={C.filedIn}>
-        <FiledIn picker={picker} view={view} draft={editor.isDraft} />
-      </PropertyRow>
-    </Group>
+    <div className="fr:flex fr:flex-wrap fr:gap-2">
+      <ReadersPill picker={picker} leave={leave} />
+      <FiledIn picker={picker} />
+    </div>
   );
 }
 
-/** The Readers pill and its list. */
-function ReadersPicker({
+/** A pill on the ticket that opens a pick. */
+function TicketPill({
+  track,
+  label,
+  word,
+  lead,
+  ...rest
+}: Omit<ComponentPropsWithRef<"button">, "children" | "className"> & {
+  track: string;
+  label: string;
+  word: string;
+  lead?: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      {...pressAttributes(track)}
+      aria-label={`${label}, ${word}`}
+      aria-haspopup="dialog"
+      className={cn(PILL_CLASS, "fr:rounded-full", FOCUS_CLASS, REACH_CLASS)}
+      {...rest}
+    >
+      <PaperChip
+        size="small"
+        on="ticket"
+        word={word}
+        lead={lead}
+        end={
+          <S.expand
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0 fr:text-paper-ink-light"
+          />
+        }
+      />
+    </button>
+  );
+}
+
+/** What is on the ticket or the page and opens something. */
+const PILL_CLASS =
+  "fr:flex fr:max-w-full fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:data-[state=open]:opacity-pressed";
+
+/** The Readers pill and the list it opens. */
+function ReadersPill({
   picker,
-  view,
-  onEditFolder,
+  leave,
 }: {
   picker: MinutesReadersPicker;
-  view: MinutesReadersView;
-  /** Edit folder, for someone who manages the folder; null hides it. */
-  onEditFolder: (() => void) | null;
+  leave: (go: () => void) => void;
 }) {
+  const { view, status } = picker;
   const [open, setOpen] = useState(false);
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      label={C.heading}
+      trigger={
+        <TicketPill
+          track="minutes-readers: readers"
+          label={C.readers}
+          word={view?.name ?? (status === "error" ? C.cantLoad : C.loading)}
+          lead={view ? <AudienceMark open={view.open} onTicket /> : undefined}
+        />
+      }
+    >
+      <ReadersList picker={picker} leave={leave} />
+    </Popover>
+  );
+}
+
+/** The list under the pill: the heading, a row a group, the folder's list. */
+function ReadersList({
+  picker,
+  leave,
+}: {
+  picker: MinutesReadersPicker;
+  leave: (go: () => void) => void;
+}) {
+  const router = useRouter();
+  const view = picker.view;
+  if (picker.status === "error" || (!view && picker.error)) {
+    return (
+      <ErrorCard
+        title={C.cantLoad}
+        error={picker.error}
+        retryLabel={C.retry}
+        onRetry={picker.retry}
+      />
+    );
+  }
+  if (!view) {
+    return (
+      <Skeleton label={C.loading}>
+        <SkeletonLine width="long" />
+        <SkeletonLine size="meta" />
+      </Skeleton>
+    );
+  }
   const toggle = async (entry: string) => {
     const failure = await picker.toggle(entry);
     if (failure)
       errorToast({ line: failure, track: "minutes-readers: failure" });
   };
+  const folder = view.folder;
   return (
-    <Popover
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      label={C.heading}
-      trigger={
-        <PickerPill
-          label={C.readers}
-          shown={view.pill}
-          lead={<AudienceMark open={view.open} />}
-          aria-haspopup="dialog"
-        />
-      }
-    >
+    <>
       <div className="fr:flex fr:flex-col fr:gap-1">
         <p className="fr:m-0 fr:text-label fr:font-semibold fr:text-text">
           {C.heading}
@@ -154,17 +192,19 @@ function ReadersPicker({
         <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-meta fr:text-text-muted">
           {view.folderLine}
         </p>
-        {onEditFolder ? (
+        {picker.canEditFolder && folder ? (
           <LinkButton
             size="meta"
             className="fr:shrink-0"
-            onClick={onEditFolder}
+            onClick={() =>
+              leave(() => router.push(accessPath(folder.id, folder.name)))
+            }
           >
             {C.editFolder}
           </LinkButton>
         ) : null}
       </div>
-    </Popover>
+    </>
   );
 }
 
@@ -205,6 +245,7 @@ function ReaderRow({
       <div className="fr:min-w-0 fr:flex-1">
         {row.tickable && canChange ? (
           <Checkbox
+            track="minutes-readers: group"
             checked={row.ticked}
             disabled={saving}
             onCheckedChange={onToggle}
@@ -232,109 +273,82 @@ function ReaderRow({
   );
 }
 
-/**
- * Filed in: the folder's name. A draft's folder is picked as it posts, so
- * there it is words with the line saying so; posted minutes move from here
- * for whoever may move them, through the same Move as Resources'.
- */
-function FiledIn({
-  picker,
-  view,
-  draft,
-}: {
-  picker: MinutesReadersPicker;
-  view: MinutesReadersView;
-  draft: boolean;
-}) {
+/** Where posted minutes are filed, for whoever may move them. */
+function FiledIn({ picker }: { picker: MinutesReadersPicker }) {
   const [moving, setMoving] = useState(false);
-  const shown = minutesFiledIn(view);
-  if (!draft && picker.canMove && picker.row && picker.resources) {
-    return (
-      <>
-        <PickerPill
-          label={C.filedIn}
-          shown={shown}
-          aria-haspopup="dialog"
-          onClick={() => setMoving(true)}
-        />
-        <MoveResourceDialog
-          files={moving ? [picker.row] : []}
-          data={picker.resources}
-          onClose={() => setMoving(false)}
-        />
-      </>
-    );
-  }
+  const { view, canMove, row, resources } = picker;
+  if (!view || !canMove || !row || !resources) return null;
   return (
-    <span className="fr:flex fr:min-w-0 fr:flex-col fr:items-end">
-      <span className="fr:truncate fr:text-label fr:font-semibold fr:text-text">
-        {shown}
-      </span>
-      {draft ? (
-        <span className="fr:text-meta fr:text-text-muted">
-          {C.filedInDraft}
-        </span>
-      ) : null}
-    </span>
+    <>
+      <TicketPill
+        track="minutes-readers: filed in"
+        label={C.filedIn}
+        word={minutesFiledIn(view)}
+        lead={
+          <S.folder
+            aria-hidden="true"
+            className="fr:size-icon-small fr:text-paper-ink-light"
+          />
+        }
+        onClick={() => setMoving(true)}
+      />
+      <MoveResourceDialog
+        files={moving ? [row] : []}
+        data={resources}
+        onClose={() => setMoving(false)}
+      />
+    </>
   );
 }
 
 /**
- * The minutes' lock chip (#7891): who can read them in a word or two, and
- * on hover or focus how many ("38 can read", the hover-word rule in
- * spec/ui/design-system/frapp-ui.md § HoverWord); its accessible
- * name keeps the whole line ("38 can read: Actives, President, + New
- * members"), which the readers list also shows. An open marker in place of the lock when the folder is
- * open to the whole chapter. On posted minutes, and beside the Draft chip
- * on the event page, so a secretary sees who will read a draft before
- * posting it. It changes nothing, so it reads the readers alone, never the
- * library.
+ * The line posted minutes end with (#7891): who wrote them, and who can read
+ * them. A press says who in full beside it: "38 can read: Actives,
+ * President, + New members". It changes nothing, so it reads the readers
+ * alone, never the library.
  */
-export function MinutesReadersChip({
+export function MinutesFoot({
   meeting,
+  writtenBy,
 }: {
-  meeting: Pick<MeetingMinutes, "id">;
+  meeting: Pick<MeetingMinutes, "id" | "status">;
+  writtenBy: string | null;
 }) {
-  const view = useMinutesReadersView(meeting.id);
-  if (!view || view === "coming") return null;
-  return <ReadersChip view={view} />;
-}
-
-/** The same on the event's ticket, which holds its place until it is read. */
-export function MinutesReadersOnTicket({ view }: { view: MinutesReadersView }) {
-  return <ReadersChip view={view} onTicket />;
-}
-
-function ReadersChip({
-  view,
-  onTicket = false,
-}: {
-  view: MinutesReadersView;
-  onTicket?: boolean;
-}) {
+  // A chat only chapter's own draft reads here too, and nobody else reads it.
+  const read = useMinutesReadersView(meeting.id, {
+    enabled: meeting.status === "posted",
+  });
+  const view = read === "coming" ? null : read;
+  const [open, setOpen] = useState(false);
+  const words = [writtenBy, view?.sentence].filter(Boolean).join(" ");
+  if (!words) return null;
+  if (!view) return <p className={cn("fr:m-0", FOOT_CLASS)}>{words}</p>;
   return (
-    <HoverWord word={MINUTES_READERS_COPY.canRead(view.total, "")}>
-      <button
-        type="button"
-        aria-label={`${view.name}. ${view.line}`}
-        className={cn(
-          "fr:cursor-default fr:border-0 fr:bg-transparent fr:p-0",
-          onTicket
-            ? cn("fr:max-w-full fr:self-start fr:rounded-full", FOCUS_CLASS)
-            : cn("fr:rounded-chip", FOCUS_CLASS),
-        )}
-      >
-        {onTicket ? (
-          <PaperChip
-            size="small"
-            on="ticket"
-            word={view.name}
-            lead={<AudienceMark open={view.open} onTicket />}
-          />
-        ) : (
-          <Chip lead={<AudienceMark open={view.open} />}>{view.name}</Chip>
-        )}
-      </button>
-    </HoverWord>
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="start"
+      label={C.readers}
+      trigger={
+        <button
+          type="button"
+          {...pressAttributes("minutes-readers: foot")}
+          aria-haspopup="dialog"
+          className={cn(
+            PILL_CLASS,
+            FOOT_CLASS,
+            "fr:self-start fr:rounded-chip",
+            FOCUS_CLASS,
+            REACH_CLASS,
+          )}
+        >
+          {words}
+        </button>
+      }
+    >
+      <p className="fr:m-0 fr:text-label fr:text-text">{view.line}</p>
+    </Popover>
   );
 }
+
+const FOOT_CLASS = "fr:font-sans fr:text-label fr:text-text-muted";
