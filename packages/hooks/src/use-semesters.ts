@@ -6,6 +6,7 @@ import {
   useQueryClient,
   queryOptions,
 } from "@tanstack/react-query";
+import { useServesChapterFeatures } from "./tenant-kind";
 import { useFrappClient, type FrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 
@@ -37,10 +38,13 @@ export function semestersQuery(client: FrappClient) {
   });
 }
 
+/** The chapter's past semesters. A council has none, so it never asks. */
 export function useSemesters() {
   const client = useFrappClient();
+  const servesChapter = useServesChapterFeatures();
   return useQuery({
     ...semestersQuery(client),
+    enabled: servesChapter,
   });
 }
 

@@ -497,7 +497,8 @@ describe("useStudyCandidates", () => {
       wrapper: createHookWrapper({ client, chapterId: CHAPTER }),
     });
     await waitFor(() => expect(result.current.read.data).toBeDefined());
-    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(3));
+    // The people, the roles, the classes, and the space they belong to.
+    await waitFor(() => expect(client.GET).toHaveBeenCalledTimes(4));
     await act(async () => {});
     return result.current.people;
   }

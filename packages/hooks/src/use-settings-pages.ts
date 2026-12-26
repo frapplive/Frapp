@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { isModuleEnabled } from "@repo/validation";
 import { aiAvailableFrom, useAiConsent } from "./use-ai";
 import { useCurrentChapter } from "./use-chapters";
+import { useIsCouncil } from "./tenant-kind";
 import { useMyPermissions } from "./use-user";
 import {
   settingsPagesFor,
@@ -43,10 +44,9 @@ export function useSettingsPages(platform: "web" | "phone"): {
   const aiAvailable = aiAvailableFrom(consent) === true;
   const aiKnown = consent.data !== undefined || consent.isError;
   const chapter = useCurrentChapter().data as
-    | { enabled_modules?: Record<string, boolean> | null; kind?: unknown }
-    | undefined;
+    { enabled_modules?: Record<string, boolean> | null } | undefined;
   const modules = chapter?.enabled_modules;
-  const council = chapter?.kind === "council";
+  const council = useIsCouncil();
   // Fetch status is read only while nothing is cached: a property read
   // subscribes the caller to it, and the shell's callers of this hook needn't
   // re-render on every background refetch.

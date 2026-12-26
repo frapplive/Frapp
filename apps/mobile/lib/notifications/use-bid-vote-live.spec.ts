@@ -12,7 +12,8 @@ const state = vi.hoisted(() => ({
   live: [] as { attach: unknown; enabled?: boolean }[],
 }));
 
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentChapter: ({ enabled }: { enabled: boolean }) => ({
     data: enabled ? state.chapter : undefined,
   }),
