@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { codeOf } from "@repo/api-sdk";
-import { dueEntryFields, dueEntryPassed } from "@repo/formatting";
+import { cardFacts } from "@repo/chat-core/card-lines";
+import { formatEventDay } from "@repo/formatting";
 import {
   ACT_COPY,
   actConfirmRefusalLine,
@@ -11,20 +12,17 @@ import {
   actPointsDoneLine,
   actPointsEdits,
   actWhenLine,
-  actWhenParts,
   attendanceToWire,
   chapterBaseRoleIds,
   DEFAULT_POINT_WORDS,
   eventInvitees,
   meetingDueLabel,
-  sameTaskWho,
-  taskWhoSuggestionFields,
-  TASK_TITLE_MAX_LENGTH,
+  peopleCountLabel,
+  TASK_AUDIENCE_SOMEONE,
+  TASK_NO_DUE_DATE_LABEL,
   withAttendanceOff,
   type EventInviteCandidate,
   type PointWords,
-  type TaskProofKind,
-  type TaskWho,
 } from "@repo/validation";
 import { parseChapterRoles } from "./chapter-roles";
 import { chapterEventsOff } from "./event-who-reach";
@@ -51,9 +49,6 @@ import type { AskProposalResolution } from "./use-ask";
 
 type ProposedTask = NonNullable<AiSuggestion["task"]>;
 type ProposedPoints = NonNullable<AiSuggestion["points"]>;
-
-/** The accept route's limit on a task suggestion's details. */
-export const ASK_TASK_DETAILS_MAX_LENGTH = 2000;
 
 /** The proposal is no longer waiting: a day passed, or it was decided elsewhere. */
 export function askCardGone(error: unknown): boolean {
@@ -115,10 +110,10 @@ export interface AskCardRoutes {
   ledger: string | null;
   /** Directory's standings, which everyone can read; null for none. */
   standings: string | null;
-  /** Activity, where tasks live since #5948. */
-  activity: string;
-  /** What the link to `activity` says, where it isn't Activity. */
-  activityLabel?: string;
+  /** One task. */
+  task: (taskId: string) => string;
+  /** One task put up for grabs, which nobody has yet. */
+  posting: (postingId: string) => string;
   /** The calendar. */
   events: string;
   /** One event. */
@@ -126,7 +121,7 @@ export interface AskCardRoutes {
 }
 
 /**
- * Where a finished change can be opened: the event itself, else its page.
+ * Where a finished change can be opened: the event or the task itself.
  * After points are given, the chapter ledger where the new rows are, for a
  * role that reads it (`points:view_all`); else the standings.
  */
@@ -148,11 +143,15 @@ export function askCardResultLink(
       return resolution.id
         ? { href: routes.event(resolution.id), label: ACT_COPY.open_event }
         : { href: routes.events, label: ACT_COPY.open_events };
-    case "tasks":
+    case "tasks": {
+      const { id, shown } = resolution;
+      if (!id) return null;
+      const open = shown?.task?.audience === TASK_AUDIENCE_SOMEONE;
       return {
-        href: routes.activity,
-        label: routes.activityLabel ?? ACT_COPY.open_activity,
+        href: open ? routes.posting(id) : routes.task(id),
+        label: ACT_COPY.open_task,
       };
+    }
     default:
       return null;
   }
@@ -193,22 +192,17 @@ export interface AskCardEdits {
 }
 
 /** A field on a card whose value Confirm can't send, with why. */
-type AskCardField =
-  "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
+type AskCardField = "amount" | "reason" | "eventPoints";
 
 /**
  * What reading a card's fields came to: the edits to send, a field to mark
- * with its words, or something still missing (`flag`) that the card says
- * in its own place: no members, nobody to give the task to, a due time gone
- * by.
+ * with its words, or nobody left on it (`flag`), which the card says in its
+ * own place.
  */
 export type AskCardRead<T> =
   | { ok: true; edits: T | undefined }
   | { ok: false; field: AskCardField; error: string }
-  | { ok: false; flag: AskCardFlag };
-
-/** Something missing that a card says in its own place. */
-export type AskCardFlag = "members" | "who" | "due";
+  | { ok: false; flag: "members" };
 
 /** A card field's problem, as the card shows it under the field. */
 export type AskCardFieldProblem = { field: AskCardField; error: string } | null;
@@ -260,89 +254,6 @@ export function askPointsShownAmount(
   if (!editing) return points.amount;
   const read = actPointsEdits(points, amount, "-");
   return read.ok ? (read.edits.amount ?? points.amount) : points.amount;
-}
-
-/** A task card as its fields hold it, for {@link askTaskCardEdits}. */
-export interface AskTaskCardInput {
-  who: TaskWho | null;
-  /** The card's own who, as the proposal named it. */
-  suggestedWho: TaskWho | null;
-  /** A due entry (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`), or "" for none. */
-  due: string;
-  /** The proposal's own due entry: kept even once its time has passed (#4512). */
-  suggestedDue: string;
-  /** Edit was pressed: the name, details, points and proof are fields. */
-  editing: boolean;
-  taskName: string;
-  details: string;
-  taskPoints: string;
-  proof: TaskProofKind;
-  /** The group it is from as shown (none for up for grabs or a repeat). */
-  from: string | null;
-  /** The repeat as shown: the proposal's rule moved to the due day, or null. */
-  repeatRule: string | null;
-  now?: Date;
-  /** The chapter's word for points, in a refusal (#7551). */
-  words?: PointWords;
-}
-
-/**
- * A task card's edits (#5117, 2026-11-22): only what differs from the
- * proposal is sent. "Who" is one answer, so a changed pick sends every
- * who-field. A task can be confirmed with no due date (#5761), never with a
- * newly picked due time that has gone by.
- */
-export function askTaskCardEdits(
-  task: ProposedTask,
-  input: AskTaskCardInput,
-): AskCardRead<TaskSuggestionEdits> {
-  const changes: TaskSuggestionEdits = {};
-  if (input.editing) {
-    const name = input.taskName.trim().slice(0, TASK_TITLE_MAX_LENGTH);
-    if (!name) {
-      return { ok: false, field: "taskName", error: ACT_COPY.no_task_name };
-    }
-    if (name !== task.title) changes.title = name;
-    const said =
-      input.details.trim().slice(0, ASK_TASK_DETAILS_MAX_LENGTH) || null;
-    if (said !== (task.description ?? null)) changes.description = said;
-    // Blank is no points; anything else reads as an event's points do.
-    const read = input.taskPoints.trim()
-      ? actEventPointsInput(input.taskPoints, input.words)
-      : ({ ok: true, value: 0 } as const);
-    if (!read.ok) return { ok: false, field: "taskPoints", error: read.error };
-    const pointsNow = read.value > 0 ? read.value : null;
-    if (pointsNow !== (task.point_reward ?? null)) {
-      changes.point_reward = pointsNow;
-    }
-    if (input.proof !== (task.proof_kind ?? "none")) {
-      changes.proof_kind = input.proof;
-    }
-  }
-  if (input.from !== (task.followed_by ?? null)) {
-    changes.followed_by = input.from;
-  }
-  if (task.recurrence_rule && input.repeatRule !== task.recurrence_rule) {
-    changes.recurrence_rule = input.repeatRule;
-  }
-  if (!input.who) return { ok: false, flag: "who" };
-  if (dueEntryPassed(input.due, input.now ?? new Date(), input.suggestedDue)) {
-    return { ok: false, flag: "due" };
-  }
-  if (!sameTaskWho(input.who, input.suggestedWho)) {
-    Object.assign(changes, taskWhoSuggestionFields(input.who));
-  }
-  const fields = input.due ? dueEntryFields(input.due) : null;
-  const dueDate = fields?.due_date ?? null;
-  const dueAt = fields?.due_at ?? null;
-  if (dueDate !== (task.due_date ?? null) || dueAt !== (task.due_at ?? null)) {
-    changes.due_date = dueDate;
-    changes.due_at = dueAt;
-  }
-  return {
-    ok: true,
-    edits: Object.keys(changes).length > 0 ? changes : undefined,
-  };
 }
 
 /**
@@ -528,9 +439,12 @@ export function useAskProposalCard(
           { shown },
         );
       } else if (task) {
-        ends.onDone(ACT_COPY.done_task, "tasks", { shown });
+        ends.onDone(ACT_COPY.created, "tasks", {
+          id: decision.result?.id ?? null,
+          shown,
+        });
       } else {
-        ends.onDone(ACT_COPY.done_event, "events", {
+        ends.onDone(ACT_COPY.created, "events", {
           id: decision.result?.id ?? null,
           shown,
         });
@@ -586,24 +500,29 @@ export function useAskProposalCard(
     setDeciding(true);
     await settleProposedEvent({ accept, dismiss }, suggestion.id, eventId);
     setDeciding(false);
-    ends.onDone(ACT_COPY.done_event, "events", { id: eventId });
+    ends.onDone(ACT_COPY.created, "events", { id: eventId });
   }
 
   /**
    * A task made in the full task form, whose Create task is the confirm:
-   * the form's own fields are the edits. A refusal is thrown back for the
-   * form to show; who and when are the form's, so the card keeps its name.
+   * the form's own fields are the edits, so the card shows the task the form
+   * made. A refusal is thrown back for the form to show.
    */
   async function acceptFromForm(
     task: TaskSuggestionEdits | undefined,
   ): Promise<void> {
     setDeciding(true);
+    let made: string | null;
     try {
-      await accept.mutateAsync({ id: suggestion.id, task });
+      const decision = await accept.mutateAsync({ id: suggestion.id, task });
+      made = decision.result?.id ?? null;
     } finally {
       setDeciding(false);
     }
-    ends.onDone(ACT_COPY.done_task, "tasks", {});
+    ends.onDone(ACT_COPY.created, "tasks", {
+      id: made,
+      shown: askCardShownAfter(suggestion, { task }),
+    });
   }
 
   return {
@@ -662,92 +581,66 @@ export function useAskEventPick(
   };
 }
 
-/** Who an event card invites, as its Invited row draws it (R11Card, #6626). */
-export interface AskEventInvitees {
-  /** The roles and tiers it names, in the chapter's names. */
-  roles: { id: string; name: string }[];
-  /** Everyone it brings in, by user id, in the members' order. */
-  people: string[];
-  /** Everyone invited must come. */
-  allRequired: boolean;
-}
-
 /**
- * The roles an event card names and the people each brings in (#6626,
- * #6359), by the event page's own rule (`eventInvitees`), so the card's
- * count and the made event's Who's coming never disagree: Everyone leaves
- * out whom the chapter's Events switches do (#8816), read from `rolesData`
- * (`GET /v1/roles`), and names nobody until that has loaded. Null for a card with no invite
- * list (one made before #5853) or one on the calendar only, which the card
- * says in words instead ({@link askEventInvitedLine}).
+ * Everyone an event card brings in, by user id (#6626, #6359), by the event
+ * page's own rule (`eventInvitees`), so the card's count and the made event's
+ * Who's coming never disagree: Everyone leaves out whom the chapter's Events
+ * switches do (#8816), read from `rolesData` (`GET /v1/roles`), and brings in
+ * nobody until that has loaded. Null for a card with no invite list (one made
+ * before #5853) or one on the calendar only, which nobody attends.
  */
-export function askEventInvitees(
+export function askEventPeople(
   event: NonNullable<AiSuggestion["new_event"]>,
   members: readonly EventInviteCandidate[],
-  roleName: (roleId: string) => string | null,
   rolesData: unknown,
-): AskEventInvitees | null {
+): string[] | null {
   const attendance = event.attendance;
   if (!attendance || attendance.calendarOnly) return null;
-  const invited = (status: string) => status !== "not_invited";
-  const roles = Object.entries(attendance.roles)
-    .filter(([, status]) => invited(status))
-    .flatMap(([id]) => {
-      const name = roleName(id);
-      return name ? [{ id, name }] : [];
-    });
-  const statuses = [
-    ...(invited(attendance.everyone) ? [attendance.everyone] : []),
-    ...Object.values(attendance.roles).filter(invited),
-    ...Object.values(attendance.people ?? {}).filter(invited),
-  ];
   const off = chapterEventsOff(rolesData);
-  const asked = off
-    ? {
-        ...attendanceToWire(withAttendanceOff(attendance, off)),
-        base_role_ids: chapterBaseRoleIds(parseChapterRoles(rolesData)),
-      }
-    : null;
-  return {
-    roles,
-    people: asked
-      ? eventInvitees(asked, members).map((member) => member.user_id)
-      : [],
-    allRequired:
-      statuses.length > 0 && statuses.every((status) => status === "required"),
+  if (!off) return [];
+  const asked = {
+    ...attendanceToWire(withAttendanceOff(attendance, off)),
+    base_role_ids: chapterBaseRoleIds(parseChapterRoles(rolesData)),
   };
+  return eventInvitees(asked, members).map((member) => member.user_id);
 }
 
 /**
- * Who an event card invites, in words: the card's own line, or for a card
- * made before invite lists (#5853), everyone, required or not.
+ * Who an event card invites, in words: the card's own line where it sets
+ * anyone apart, with how many that comes to once it is known; else everyone,
+ * required or not.
  */
 export function askEventInvitedLine(
   event: NonNullable<AiSuggestion["new_event"]>,
+  people: readonly string[] | null,
 ): string {
-  return (
-    event.attendance_line ??
-    (event.is_mandatory
-      ? ACT_COPY.everyone_required
-      : ACT_COPY.everyone_optional)
-  );
+  const { attendance, attendance_line: line, is_mandatory: must } = event;
+  const apart =
+    !attendance ||
+    attendance.calendarOnly ||
+    attendance.everyone === "not_invited" ||
+    Object.keys(attendance.roles).length > 0 ||
+    Object.keys(attendance.people ?? {}).length > 0;
+  if (!apart || !line) {
+    return must ? ACT_COPY.everyone_required : ACT_COPY.everyone_optional;
+  }
+  return cardFacts(line, !!people?.length && peopleCountLabel(people.length));
 }
 
-/**
- * A task card's due, with its time when it has one: "Friday, 9:00 PM".
- */
+/** When a task card's task is due: "Due Tuesday, December 29 at 5:00 PM". */
 export function askTaskDueLine(task: {
   due_date?: string | null;
   due_at?: string | null;
 }): string {
   const day = meetingDueLabel(task.due_date ?? null);
-  if (!day || !task.due_at) return day;
-  const at = new Date(task.due_at);
-  if (Number.isNaN(at.getTime())) return day;
-  return `${day}, ${at.toLocaleTimeString("en-US", {
+  if (!day) return TASK_NO_DUE_DATE_LABEL;
+  const at = task.due_at ? new Date(task.due_at) : null;
+  if (!at || Number.isNaN(at.getTime())) return `Due ${day}`;
+  const time = at.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
-  })}`;
+  });
+  return `Due ${day} at ${time}`;
 }
 
 /**
@@ -797,14 +690,8 @@ type EventChangeRow = NonNullable<
 
 /** An edited event's day, as its card names it: "Saturday, January 9". */
 export function askEditedEventDay(event: EditedEvent): string {
-  const dated = !!event.start_date;
-  return (
-    actWhenParts(event.start_time, event.end_time, undefined, {
-      timing: dated ? "all_day" : "timed",
-      start_date: event.start_date,
-      end_date: event.end_date,
-    })?.date ?? ""
-  );
+  const timing = event.start_date ? "all_day" : "timed";
+  return formatEventDay({ ...event, timing }) ?? "";
 }
 
 /** One row of a change card: what it is, what goes, what comes (#7997). */
@@ -825,7 +712,7 @@ function changeValue(
 ): string | null {
   if (value === null) return null;
   if (field !== "start_time" && field !== "end_time") return value;
-  return actWhenLine(value, "");
+  return actWhenLine(value);
 }
 
 /** A change card's rows, in the card's order. */

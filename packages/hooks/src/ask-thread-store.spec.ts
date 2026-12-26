@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { ASK_COPY } from "@repo/validation";
 import { createAskThreadStore, type AskThreadStore } from "./ask-thread-store";
 import type { AskExchange } from "./use-ask";
 
@@ -239,6 +240,28 @@ describe("a thread asked in", () => {
     expect(two.abort.signal.aborted).toBe(false);
     one.finish();
     expect(store.turnsOf("one").begin()).not.toBeNull();
+  });
+
+  it("stops its question where it is, and can be asked in again at once", () => {
+    const store = createAskThreadStore();
+    const key = store.start();
+    const first = asking(store, key, "What is quorum?");
+    first.stream("Quorum is");
+    store.stop(key);
+    expect(first.abort.signal.aborted).toBe(true);
+    expect(store.get(key).exchanges).toEqual([
+      expect.objectContaining({
+        question: "What is quorum?",
+        phase: "failed",
+        preview: "",
+        failure: { message: ASK_COPY.stopped, retryable: true },
+      }),
+    ]);
+    expect(store.turnsOf(key).begin()).not.toBeNull();
+    // Nothing is being answered in a thread at rest: there it does nothing.
+    const rest = store.start();
+    store.stop(rest);
+    expect(store.get(rest).exchanges).toEqual([]);
   });
 
   it("lists the same rows while an answer streams, and new ones when it ends", () => {

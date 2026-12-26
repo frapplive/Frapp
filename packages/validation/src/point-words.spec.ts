@@ -68,9 +68,7 @@ describe("the chapter's word for points (#7551)", () => {
       { kind: "points", text: "1 merit" },
     ]);
     expect(actPointsCopy(MERITS)).toMatchObject({
-      card_points_title_give: "Give merits",
       field_amount: "Merits each",
-      field_task_points: "Merits",
       points_label: "Merits for coming",
     });
   });
@@ -126,7 +124,7 @@ describe("the chapter's word for points (#7551)", () => {
         MERITS,
       ),
     ).toEqual([
-      { kind: "points", title: "Merits", detail: "1 entry", failed: false },
+      { kind: "points", words: "Read 1 entry for merits", failed: false },
     ]);
   });
 

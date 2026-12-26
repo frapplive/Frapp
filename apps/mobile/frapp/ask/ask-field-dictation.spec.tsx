@@ -105,6 +105,7 @@ function Field({ start = "" }: { start?: string }) {
         value={value}
         onChange={setValue}
         onSend={onSend}
+        onStop={null}
         unmet={null}
         attach={NO_ATTACHMENTS}
         attachKinds={[]}

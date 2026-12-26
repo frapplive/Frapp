@@ -257,6 +257,8 @@ export interface TaskFormSeed {
   recurrenceRule?: string | null;
   pointReward?: number | null;
   proofKind?: TaskProofKind | null;
+  /** One task for whoever claims it first, on a suggestion that is one. */
+  upForGrabs?: boolean;
   /** A Duplicate's steps, From and fixed deadline (#7897). */
   steps?: readonly string[];
   followedBy?: string | null;
@@ -279,6 +281,7 @@ export function taskFormDraftOfSeed(seed: TaskFormSeed): TaskFormDraft {
       fixed_deadline: seed.fixedDeadline ?? false,
     }),
     steps: [...(seed.steps ?? [])],
+    upForGrabs: seed.upForGrabs ?? false,
     assigneeIds: [...seed.assigneeIds],
     // Everyone invited stands in for people, never beside them.
     audience: seed.assigneeIds.length > 0 ? null : (seed.audience ?? null),
@@ -642,6 +645,16 @@ function taskFormSteps(steps: readonly string[]): string[] {
   return steps.map((step) => step.trim()).filter(Boolean);
 }
 
+/** A draft up for grabs, without what a claim can't hold yet. */
+export function taskFormOneOff(draft: TaskFormDraft): TaskFormDraft {
+  return {
+    ...draft,
+    repeat: { ...draft.repeat, preset: "NONE" },
+    followedBy: null,
+    fixedDeadline: false,
+  };
+}
+
 /**
  * New task's create (#7897): `POST /v1/tasks` as {@link checkTaskForm}
  * makes it, or, up for grabs, `POST /v1/open-tasks`, which takes no From,
@@ -659,15 +672,7 @@ export function taskFormCreate(
       ? { ok: true, value: { route: "tasks", body: checked.value } }
       : checked;
   }
-  const checked = checkShared(
-    {
-      ...draft,
-      repeat: { ...draft.repeat, preset: "NONE" },
-      followedBy: null,
-      fixedDeadline: false,
-    },
-    now,
-  );
+  const checked = checkShared(taskFormOneOff(draft), now);
   if (!checked.ok) return checked;
   const { title, dueFields, points } = checked.value;
   // Checked above: up for grabs always has a day.
@@ -902,6 +907,8 @@ export function taskFormUnmet(draft: TaskFormDraft): string | null {
  * - `chat`: New task from a conversation's plus, which posts the task's card.
  * - `edit`: a task's Edit, which gives it to one person.
  * - `suggestion`: Change before creating, on a suggested task from minutes.
+ * - `ask`: Edit on a task Frapp Intelligence suggests, which can be from a
+ *   group or up for grabs as one asked for in words can.
  * - `action-item`: Make a task, on an action item of posted minutes.
  * - `posting`: Edit on a task up for grabs (#7840), whose who-may-claim is
  *   changed on its page, not here.
@@ -918,6 +925,7 @@ export type TaskFormMode =
   | "chat"
   | "edit"
   | "suggestion"
+  | "ask"
   /**
    * Make a task from an action item of posted minutes (#6062): its route
    * (`POST /v1/meetings/:id/action-items/:index/task`) carries the name,
@@ -964,12 +972,12 @@ export interface TaskFormRows {
  * - Repeats: not on a one-off task's Edit (it starts no series there), and
  *   not on a task up for grabs (a claim is a one-off).
  * - Points and Up for grabs are a manager's to give (`tasks:manage`), as
- *   the API holds. Up for grabs is New task's only, since a conversation's
- *   task posts a card to one person.
+ *   the API holds. Up for grabs is New task's and Ask's, since a
+ *   conversation's task posts a card to one person.
  * - Steps go with a new task only: an Edit changes them on the task's page.
- * - From and Fixed deadline: a suggestion's accept carries neither field
- *   (`TaskSuggestionEditsDto`), and a task up for grabs has no one to answer
- *   to yet. Fixed deadline needs a due day.
+ * - From and Fixed deadline: minutes suggest neither, an accept takes no
+ *   Fixed deadline (`TaskSuggestionEditsDto`), and a task up for grabs has
+ *   no one to answer to yet. Fixed deadline needs a due day.
  * - An action item's task (#6062) is a name, people and a due day only:
  *   what its route takes. The rest is set on the task once it is made.
  * - A posting's Edit (#7840) has no People (its page changes who may claim
@@ -985,13 +993,14 @@ export function taskFormRows(
   // What the form will send, whatever the permission read says yet: the
   // create goes to open tasks on `upForGrabs` alone (`taskFormCreate`), so
   // the rows follow the draft, not the switch's own gate.
-  const grabs = mode === "new" && draft.upForGrabs;
+  const asked = mode === "ask";
+  const grabs = (mode === "new" || asked) && draft.upForGrabs;
   const suggestion = mode === "suggestion";
   const item = mode === "action-item";
   const posting = mode === "posting";
   return {
     people: !posting,
-    peopleSets: mode === "new" || suggestion,
+    peopleSets: mode === "new" || suggestion || asked,
     leftOut: mode === "new" && taskFormChapter(draft) !== null,
     clearDue: !posting,
     grabs,
@@ -1002,8 +1011,9 @@ export function taskFormRows(
     points: allowed.managesTasks && !item,
     steps: creating,
     from: !grabs && !suggestion && !item && !posting,
-    fixedDeadline: !!draft.due && !grabs && !suggestion && !item && !posting,
-    upForGrabs: mode === "new" && allowed.managesTasks,
+    fixedDeadline:
+      !!draft.due && !grabs && !suggestion && !asked && !item && !posting,
+    upForGrabs: (mode === "new" || asked) && allowed.managesTasks,
   };
 }
 

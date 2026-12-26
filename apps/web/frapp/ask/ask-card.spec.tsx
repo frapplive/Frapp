@@ -8,15 +8,11 @@ import type {
   AskCardEnd,
   AskProposalResolution,
 } from "@repo/hooks";
-import {
-  ACT_COPY,
-  ASK_CARDS_COPY,
-  REPEAT_PRESET_LABELS,
-} from "@repo/validation";
+import { ACT_COPY, ASK_CARDS_COPY } from "@repo/validation";
 
 /**
- * Ask's cards in the new app (cutover 3E6, #7367; R11Card, R15Ask): each
- * card state, the fold, and Edit growing the card in place. What Confirm
+ * What Frapp Intelligence offers to make: each card's state, how it ends, and
+ * Edit opening the form in its place. What Confirm
  * sends is `use-ask-proposal-card`'s own spec; here it is the card that
  * reads and the presses that reach it.
  */
@@ -174,6 +170,39 @@ vi.mock("../events/event-form", () => ({
     </section>
   ),
 }));
+// The same of New task's own (`task-form.spec.tsx`).
+vi.mock("../tasks/task-form", () => ({
+  AskTaskPane: ({
+    seed,
+    onCreate,
+    onClose,
+  }: {
+    seed: {
+      title: string;
+      assigneeIds: string[];
+      recurrenceRule?: string;
+      pointReward?: number | null;
+      proofKind?: string | null;
+    };
+    onCreate: (edits: object) => Promise<unknown>;
+    onClose: () => void;
+  }) => (
+    <section aria-label="Editing">
+      <p>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</p>
+      <button
+        type="button"
+        onClick={() => void onCreate({ title: seed.title }).then(onClose)}
+      >
+        Create task
+      </button>
+    </section>
+  ),
+}));
+// An event its form made is read back from the calendar.
+vi.mock("@repo/hooks/shared-event", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/shared-event")>()),
+  useEventAsPosted: () => ({ event: null, gone: false }),
+}));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("./report-answer-dialog", () => ({
@@ -203,7 +232,7 @@ const EVENT: Event = {
   event_type_id: "type-cab",
   is_mandatory: false,
   attendance: { everyone: "not_invited", roles: { cab: "required" } },
-  attendance_line: "Cabinet required, nobody else invited",
+  attendance_line: "Cabinet required",
   invitees_line: null,
   attendance_from: null,
   recurrence_rule: null,
@@ -301,7 +330,7 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
     end_time: "2099-01-10T22:00:00.000Z",
   };
 
-  it("adds the item to the event picked, and folds to a line naming it", async () => {
+  it("adds the item to the event picked, and stays, saying so", async () => {
     render(
       <Turn
         proposal={proposed({
@@ -313,14 +342,12 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
         })}
       />,
     );
-    const card = screen.getByRole("region", {
-      name: ACT_COPY.card_agenda_title,
-    });
+    const card = screen.getByTestId("ask-card");
     expect(
       within(card).getByText("Third floor bathroom fan"),
     ).toBeInTheDocument();
     await userEvent.click(
-      within(card).getByRole("button", { name: /Work Week Day 1/ }),
+      within(card).getByRole("button", { name: /^(?!More).*Work Week Day 1/ }),
     );
     await userEvent.click(
       screen.getByRole("option", { name: /Work Week Day 2/ }),
@@ -330,11 +357,12 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
       id: "s-1",
       agendaEventId: dayTwo.id,
     });
-    const fold = screen.getByTestId("ask-card-fold");
-    expect(fold).toHaveTextContent(ACT_COPY.done_agenda);
-    expect(
-      within(fold).getByRole("link", { name: "Work Week Day 2" }),
-    ).toHaveAttribute("href", expect.stringContaining(dayTwo.id));
+    const ended = screen.getByTestId("ask-card-ended");
+    expect(ended).toHaveTextContent(ACT_COPY.done_agenda);
+    expect(within(ended).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining(dayTwo.id),
+    );
   });
 
   it("shows only the changed rows, the notes kept and what is added", async () => {
@@ -364,9 +392,7 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
         })}
       />,
     );
-    const card = screen.getByRole("region", {
-      name: ACT_COPY.card_event_change_title,
-    });
+    const card = screen.getByTestId("ask-card");
     expect(within(card).getByText("Park on the street.")).toBeInTheDocument();
     expect(within(card).getByText("Bring ladders.")).toBeInTheDocument();
     expect(within(card).getByText("House").tagName).toBe("S");
@@ -376,11 +402,12 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
     ).toBeNull();
     await userEvent.click(named(ACT_COPY.save_change));
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    const fold = screen.getByTestId("ask-card-fold");
-    expect(fold).toHaveTextContent(ACT_COPY.done_event_change);
-    expect(
-      within(fold).getByRole("link", { name: "Work Week Day 1" }),
-    ).toBeInTheDocument();
+    const ended = screen.getByTestId("ask-card-ended");
+    expect(ended).toHaveTextContent(ACT_COPY.done_event_change);
+    expect(within(ended).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining(dayOne.id),
+    );
   });
 
   it("starts a series card where it was prepared and sends the meetings picked", async () => {
@@ -403,9 +430,7 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
         })}
       />,
     );
-    const card = screen.getByRole("region", {
-      name: ACT_COPY.card_event_change_title,
-    });
+    const card = screen.getByTestId("ask-card");
     expect(
       within(card).getByRole("radio", { name: ACT_COPY.scope_all }),
     ).toBeChecked();
@@ -446,87 +471,80 @@ describe("Ask's edits to an event on the calendar (#7997)", () => {
   });
 });
 
-describe("an event card (R11Card)", () => {
-  it("reads as its type, its name, when, where and who the role brings in", () => {
+describe("an event card", () => {
+  it("is the event's ticket, with its type and who the role brings in", () => {
     render(<Turn proposal={proposed({ new_event: EVENT })} />);
     const card = screen.getByRole("region", { name: "Cabinet Meeting" });
+    expect(within(card).getByText("Cabinet Meeting")).toBeInTheDocument();
     expect(within(card).getByText("Cabinet meeting")).toBeInTheDocument();
-    expect(within(card).getByText("Chapter room")).toBeInTheDocument();
-    expect(within(card).getByText("Cabinet")).toBeInTheDocument();
-    expect(
-      within(card).getByText("2 people, all required"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByRole("img", { name: "Jordan Ellis" }),
-    ).toBeInTheDocument();
+    expect(card).toHaveTextContent("Chapter room");
+    expect(card).toHaveTextContent("Cabinet required · 2 people");
     expect(named(ACT_COPY.create_event)).toBeInTheDocument();
     expect(named(ACT_COPY.edit)).toBeInTheDocument();
   });
 
-  it("folds to one green-check line once created, naming the event as a link to it", async () => {
+  it("keeps its ticket once created, says so, and links the event", async () => {
     state.accept.mockResolvedValue({ result: { id: "e-1" } });
     render(<Turn proposal={proposed({ new_event: EVENT })} />);
     await userEvent.click(named(ACT_COPY.create_event));
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    const fold = screen.getByTestId("ask-card-fold");
-    expect(fold).toHaveTextContent(ACT_COPY.done_event);
-    expect(
-      within(fold).getByRole("link", { name: "Cabinet Meeting" }),
-    ).toHaveAttribute("href", expect.stringContaining("e-1"));
+    const ended = screen.getByTestId("ask-card-ended");
+    expect(ended).toHaveTextContent("Cabinet Meeting");
+    expect(ended).toHaveTextContent(ACT_COPY.created);
+    expect(within(ended).getByRole("link")).toHaveAttribute(
+      "href",
+      expect.stringContaining("e-1"),
+    );
     expect(screen.queryByRole("region")).toBeNull();
   });
 
-  it("with something missing, says Add in the row and greys Create event until a time is set (R15Ask)", async () => {
+  it("with no time, asks for one and holds Create event", async () => {
     render(
       <Turn
         proposal={proposed({
-          new_event: { ...EVENT, timing: "time_tbd", location: null } as Event,
+          new_event: { ...EVENT, timing: "time_tbd" } as Event,
         })}
       />,
     );
+    expect(screen.getByText(ACT_COPY.ask_time)).toBeInTheDocument();
     expect(named(ACT_COPY.create_event)).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    expect(named(ACT_COPY.add_place)).toBeInTheDocument();
     await userEvent.click(named(ACT_COPY.create_event));
     expect(state.accept).not.toHaveBeenCalled();
-    // Add a time opens the card's form.
     await userEvent.click(named(ACT_COPY.add_time));
     expect(screen.getByRole("region", { name: "Editing" })).toBeInTheDocument();
   });
 
-  it("asks for points nobody said, and sends what was typed", async () => {
+  it("asks how many points where nobody said, and sends the pick", async () => {
     render(
       <Turn
         proposal={proposed({ new_event: { ...EVENT, point_value: null } })}
       />,
     );
-    expect(screen.getByText(ACT_COPY.points_missing)).toBeInTheDocument();
+    expect(screen.getByText(ACT_COPY.ask_points)).toBeInTheDocument();
     await userEvent.click(named(ACT_COPY.create_event));
     expect(state.accept).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    await userEvent.type(
-      screen.getByRole("textbox", { name: ACT_COPY.points_label }),
-      "3",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "10" }));
+    expect(screen.getByTestId("ask-card")).toHaveTextContent("10 points");
     await userEvent.click(named(ACT_COPY.create_event));
-    expect(state.accept).toHaveBeenCalledWith({ id: "s-1", newEventPoints: 3 });
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      newEventPoints: 10,
+    });
   });
 
-  it("grows into New event's form in place on Edit, seeded from the card, and Create there is the confirm", async () => {
+  it("opens New event's form in its place on Edit, seeded from the card, and Create there is the confirm", async () => {
     render(
       <Turn
         proposal={proposed({ new_event: { ...EVENT, point_value: null } })}
       />,
     );
-    await userEvent.type(
-      screen.getByRole("textbox", { name: ACT_COPY.points_label }),
-      "4",
-    );
+    await userEvent.click(screen.getByRole("button", { name: "5" }));
     await userEvent.click(named(ACT_COPY.edit));
     expect(
-      screen.getByText("Form: Cabinet Meeting, 4 points, ask:s-1"),
+      screen.getByText("Form: Cabinet Meeting, 5 points, ask:s-1"),
     ).toBeInTheDocument();
     await userEvent.click(named("Create event"));
     // The form made it; the proposal records it.
@@ -534,8 +552,8 @@ describe("an event card (R11Card)", () => {
       id: "s-1",
       newEventId: "e-made",
     });
-    expect(await screen.findByTestId("ask-card-fold")).toHaveTextContent(
-      ACT_COPY.done_event,
+    expect(await screen.findByTestId("ask-card-ended")).toHaveTextContent(
+      ACT_COPY.created,
     );
   });
 
@@ -550,67 +568,54 @@ describe("an event card (R11Card)", () => {
 });
 
 describe("a task card", () => {
-  it("shows who and when as pickers, and creates it as it stands", async () => {
+  it("says who and when, and creates it as it stands", async () => {
     render(<Turn proposal={proposed({ task: TASK })} />);
-    expect(
-      screen.getByRole("button", { name: /For, Jordan Ellis/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("ask-card")).toHaveTextContent("Jordan Ellis");
     await userEvent.click(named(ACT_COPY.create_task));
     expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
-    expect(screen.getByTestId("ask-card-fold")).toHaveTextContent(
-      ACT_COPY.done_task,
+    expect(screen.getByTestId("ask-card-ended")).toHaveTextContent(
+      "Created. Jordan has been notified.",
     );
   });
 
-  it("turns its words into fields on Edit, and sends only what changed", async () => {
-    render(<Turn proposal={proposed({ task: TASK })} />);
-    await userEvent.click(named(ACT_COPY.edit));
-    const name = screen.getByRole("textbox", {
-      name: ACT_COPY.field_task_name,
-    });
-    await userEvent.clear(name);
-    await userEvent.type(name, "Book the bus");
-    await userEvent.click(screen.getByRole("radio", { name: "Photo" }));
-    await userEvent.click(named(ACT_COPY.create_task));
-    expect(state.accept).toHaveBeenCalledWith({
-      id: "s-1",
-      task: { title: "Book the bus", proof_kind: "photo" },
-    });
-  });
-
-  it("puts a repeat first among its facts, and Edit can turn it off (#6692)", async () => {
+  it("opens New task's form in its place on Edit, its repeat set (#6692), and its Create is the confirm", async () => {
     render(
       <Turn
         proposal={proposed({
           task: {
             ...TASK,
-            // A Wednesday.
-            due_date: "2099-11-11",
-            recurrence_rule:
-              "FREQ=WEEKLY;INTERVAL=1;BYDAY=WE;TZID=America/New_York",
+            recurrence_rule: "FREQ=WEEKLY;BYDAY=FR",
+            point_reward: 10,
+            proof_kind: "photo",
           } as Task,
         })}
       />,
     );
-    expect(screen.getByText("Every Wednesday")).toBeInTheDocument();
     await userEvent.click(named(ACT_COPY.edit));
-    await userEvent.click(
-      screen.getByRole("radio", { name: REPEAT_PRESET_LABELS.NONE }),
-    );
-    await userEvent.click(named(ACT_COPY.create_task));
+    expect(
+      screen.getByText(
+        `Task form: Book the formal bus, ${JORDAN}, FREQ=WEEKLY;BYDAY=FR, 10 points, proof photo`,
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(named("Create task"));
     expect(state.accept).toHaveBeenCalledWith({
       id: "s-1",
-      task: { recurrence_rule: null },
+      task: { title: "Book the formal bus" },
     });
+    expect(await screen.findByTestId("ask-card-ended")).toBeInTheDocument();
   });
 
-  it("says who is missing before it can be created", async () => {
+  it("asks who it is for when nobody is named, rather than creating", async () => {
     render(
       <Turn proposal={proposed({ task: { ...TASK, assignee_id: null } })} />,
     );
     await userEvent.click(named(ACT_COPY.create_task));
     expect(state.accept).not.toHaveBeenCalled();
-    expect(screen.getByText(ACT_COPY.need_assignee)).toBeInTheDocument();
+    expect(screen.getByText(ACT_COPY.ask_who)).toBeInTheDocument();
+    await userEvent.click(named(ACT_COPY.pick_someone));
+    expect(
+      screen.getByText(/Task form: Book the formal bus/),
+    ).toBeInTheDocument();
   });
 });
 
@@ -657,7 +662,7 @@ describe("a points card in the chapter's word (#7551)", () => {
 });
 
 describe("how a card ends", () => {
-  it("folds a dismissed card to its struck line, from the ···", async () => {
+  it("folds a dismissed card to one line, from the ⋯", async () => {
     render(<Turn proposal={proposed({ task: TASK })} />);
     await userEvent.click(
       screen.getByRole("button", { name: /More for Book the formal bus/ }),
@@ -666,23 +671,21 @@ describe("how a card ends", () => {
       await screen.findByRole("menuitem", { name: ACT_COPY.dismiss }),
     );
     expect(state.dismiss).toHaveBeenCalledWith("s-1");
-    const fold = screen.getByTestId("ask-card-fold");
-    expect(fold).toHaveTextContent(ACT_COPY.cancelled);
-    expect(within(fold).getByText("Book the formal bus")).toHaveClass(
-      "fr:line-through",
-    );
+    const ended = screen.getByTestId("ask-card-ended");
+    expect(ended).toHaveTextContent(ACT_COPY.cancelled);
+    expect(ended).toHaveTextContent("Book the formal bus");
   });
 
   it("says a card that stopped waiting is gone, and still what it was about", async () => {
     state.accept.mockRejectedValue({ code: "ai.suggestion.expired" });
     render(<Turn proposal={proposed({ task: TASK })} />);
     await userEvent.click(named(ACT_COPY.create_task));
-    const fold = screen.getByTestId("ask-card-fold");
-    expect(fold).toHaveTextContent(ACT_COPY.gone);
-    expect(fold).toHaveTextContent("Book the formal bus");
+    const ended = screen.getByTestId("ask-card-ended");
+    expect(ended).toHaveTextContent(ACT_COPY.gone);
+    expect(ended).toHaveTextContent("Book the formal bus");
   });
 
-  it("while deciding, dims only the named action, hides the ···, and takes no second press", async () => {
+  it("while deciding, dims only the named action, hides the ⋯, and takes no second press", async () => {
     let finish: (value: unknown) => void = () => undefined;
     state.accept.mockReturnValue(new Promise((done) => (finish = done)));
     render(<Turn proposal={proposed({ task: TASK })} />);
@@ -695,8 +698,8 @@ describe("how a card ends", () => {
     await userEvent.click(named(ACT_COPY.create_task));
     expect(state.accept).toHaveBeenCalledTimes(1);
     await act(async () => finish({ result: null }));
-    expect(screen.getByTestId("ask-card-fold")).toHaveTextContent(
-      ACT_COPY.done_task,
+    expect(screen.getByTestId("ask-card-ended")).toHaveTextContent(
+      ACT_COPY.created,
     );
   });
 
@@ -820,7 +823,7 @@ describe("AskAnswerCards", () => {
     rerender(<AskAnswerCards ids={ids} ended={{}} onEnded={() => undefined} />);
     expect(screen.getAllByRole("alert")).toHaveLength(2);
     // A card that may still wait is never folded: it can be read again.
-    expect(screen.queryByTestId("ask-card-fold")).toBeNull();
+    expect(screen.queryByTestId("ask-card-ended")).toBeNull();
     state.retry.mockClear();
     fireEvent.click(
       screen.getAllByRole("button", { name: ASK_CARDS_COPY.retry })[0]!,
@@ -839,7 +842,7 @@ describe("AskAnswerCards", () => {
       ]),
     };
     render(<AskAnswerCards ids={ids} ended={{}} onEnded={() => undefined} />);
-    const folds = screen.getAllByTestId("ask-card-fold");
+    const folds = screen.getAllByTestId("ask-card-ended");
     expect(folds[0]).toHaveTextContent(ACT_COPY.gone_accepted);
     expect(folds[1]).toHaveTextContent(ACT_COPY.gone_expired);
   });
@@ -856,14 +859,14 @@ describe("AskAnswerCards", () => {
     expect(
       screen.getByRole("region", { name: "Book the formal bus" }),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("ask-card-fold")).toHaveTextContent(
+    expect(screen.getByTestId("ask-card-ended")).toHaveTextContent(
       ACT_COPY.gone,
     );
     await userEvent.click(named(ACT_COPY.create_task));
     expect(onEnded).toHaveBeenCalledWith("s-1", {
       resolution: expect.objectContaining({
         kind: "done",
-        line: ACT_COPY.done_task,
+        line: expect.stringContaining(ACT_COPY.created),
       }),
       headline: "Book the formal bus",
     });

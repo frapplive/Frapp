@@ -172,9 +172,9 @@ describe("AskSteps on the phone", () => {
       />,
     );
     const caret = labelled("Thought for 12 seconds. Show what it read")[0]!;
-    expect(labelled(/^Minutes/)).toHaveLength(0);
+    expect(labelled(/^Read 2 meetings. minutes$/)).toHaveLength(0);
     act(() => caret.props.onPress());
-    expect(labelled(/^Minutes/)).toHaveLength(1);
+    expect(labelled(/^Read 2 meetings. minutes$/)).toHaveLength(1);
   });
 });
 

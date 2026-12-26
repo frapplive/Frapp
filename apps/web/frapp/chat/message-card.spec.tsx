@@ -251,6 +251,9 @@ const EVENT_PAYLOAD = {
 };
 
 describe("the event card", () => {
+  const opens = () =>
+    screen.queryByRole("link", { name: /^Power Point Night/ });
+
   it("says an event is tentative, and that it requires you", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", is_tentative: true },
@@ -258,7 +261,8 @@ describe("the event card", () => {
     };
     data.required = true;
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(screen.getByText("Event · Tentative · Required")).toBeTruthy();
+    expect(screen.getByRole("listitem")).toHaveTextContent("Tentative");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Required");
   });
 
   it("says the event's points in the chapter's word (#7551)", () => {
@@ -266,13 +270,15 @@ describe("the event card", () => {
     try {
       data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
       draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-      expect(screen.getByText(/· Chapter house · 5 merits$/)).toBeTruthy();
+      expect(screen.getByRole("listitem")).toHaveTextContent(
+        "Chapter house · 5 merits",
+      );
     } finally {
       pointWords.current = { point: "point", points: "points" };
     }
   });
 
-  it("draws its type, name, when, where and points, and opens the event", () => {
+  it("is the event's ticket, in its type's color, and opens the event", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
       error: null,
@@ -281,21 +287,16 @@ describe("the event card", () => {
       { id: "type-1", name: "Brotherhood", color_key: "coral" },
     ];
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(screen.getByText("Event · Brotherhood")).toBeTruthy();
     expect(screen.getByText("Power Point Night")).toBeTruthy();
-    expect(screen.getByText(/· Chapter house · 5 points$/)).toBeTruthy();
-    expect(
-      screen
-        .getByRole("link", { name: CHAT_CARD_WORDS.openEvent })
-        .getAttribute("href"),
-    ).toBe("/events?event=e1");
+    expect(opens()?.getAttribute("href")).toBe("/events?event=e1");
+    expect(opens()?.querySelector("[class*='coral']")).not.toBeNull();
     expect(screen.queryByText("the card's line")).toBeNull();
   });
 
   it("draws from its snapshot until the event is read", () => {
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(screen.getByText("Event")).toBeTruthy();
-    expect(screen.getByText("Power Point Night")).toBeTruthy();
+    expect(opens()?.textContent).toContain("Power Point Night");
+    expect(opens()?.querySelector("[class*='plain']")).not.toBeNull();
   });
 
   it("counts who checked in for an officer, and reads no roster for a member", () => {
@@ -310,25 +311,11 @@ describe("the event card", () => {
     cleanup();
 
     data.permissions = ["events:view_attendance"];
-    const { container } = draw(
-      message({ kind: "event", payload: EVENT_PAYLOAD }),
-    );
-    expect(screen.getByText(CHAT_CARD_WORDS.checkedIn(2))).toBeTruthy();
-    // Each face as the members pane draws it: initials on the person's own
-    // tint (a photo replaces them once it loads, which jsdom never does).
-    expect(container.innerHTML).toContain("rgb(1, 2, 3)");
-  });
-
-  it("says an event it can't read isn't available, with nothing to open", () => {
-    data.event = { data: undefined, error: { status: 404 } };
     draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    expect(screen.getByText(CHAT_CARD_WORDS.eventUnavailable)).toBeTruthy();
-    expect(
-      screen.queryByRole("link", { name: CHAT_CARD_WORDS.openEvent }),
-    ).toBeNull();
+    expect(screen.getByText(CHAT_CARD_WORDS.checkedIn(2))).toBeTruthy();
   });
 
-  it("never calls a role-hidden event deleted", () => {
+  it("says an event it can't read isn't available, with nothing to open, and never calls it deleted", () => {
     // `GET /v1/events/:id` 404s an event aimed at roles the viewer isn't in,
     // as it does a deleted one, so the card can't tell them apart.
     data.event = { data: undefined, error: { status: 404 } };
@@ -338,29 +325,10 @@ describe("the event card", () => {
         payload: { ...EVENT_PAYLOAD, required_role_ids: ["officers"] },
       }),
     );
-    expect(screen.queryByText(/deleted/i)).toBeNull();
-    expect(screen.getByText(CHAT_CARD_WORDS.eventUnavailable)).toBeTruthy();
     expect(screen.getByText("Power Point Night")).toBeTruthy();
-  });
-
-  it("draws its stripe in the type's colour, or plain without one", () => {
-    data.event = {
-      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
-      error: null,
-    };
-    data.eventTypes = [
-      { id: "type-1", name: "Brotherhood", color_key: "coral" },
-    ];
-    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    const row = screen.getByRole("listitem");
-    expect(row.querySelector("[class*='stripe-coral']")).not.toBeNull();
-    expect(row.querySelector("[class*='stripe-plain']")).toBeNull();
-    cleanup();
-
-    data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
-    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
-    const plain = screen.getByRole("listitem");
-    expect(plain.querySelector("[class*='stripe-plain']")).not.toBeNull();
+    expect(screen.getByText(CHAT_CARD_WORDS.eventUnavailable)).toBeTruthy();
+    expect(screen.queryByText(/deleted/i)).toBeNull();
+    expect(opens()).toBeNull();
   });
 });
 

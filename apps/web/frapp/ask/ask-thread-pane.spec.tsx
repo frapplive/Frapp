@@ -102,6 +102,11 @@ vi.mock("@repo/hooks/use-ask-feedback", () => ({
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useViewerUserId: () => "u-me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ nameFor: () => null }),
 }));
 vi.mock("@repo/hooks/use-chat", () => ({ useChannels: () => ({ data: [] }) }));
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -114,9 +119,13 @@ vi.mock("../shell/open-channel", () => ({
 }));
 vi.mock("./ask-threads-pane", () => ({ AskThreadsPane: () => null }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
-  // The field's chips are the real ones; only the lists the plus offers are set here.
-  useAskAttachments: (await importOriginal<typeof import("@repo/hooks")>())
-    .useAskAttachments,
+  // The chips are the real ones; only the lists the plus offers are set here.
+  ...(await importOriginal<typeof import("@repo/hooks")>().then(
+    ({ askChipsShown, useAskAttachments }) => ({
+      askChipsShown,
+      useAskAttachments,
+    }),
+  )),
   useAskAttachKinds: () => state.attachKinds,
   useRequestAskPhotoUpload: () => ({ mutateAsync: vi.fn() }),
   useAskAttachChoices: (kind: string | null) => ({

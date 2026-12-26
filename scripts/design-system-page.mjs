@@ -338,6 +338,8 @@ const KNOWN_GROUPS = [
   "float",
   "scrollbar",
   "typingDots",
+  "crestBreath",
+  "askLight",
   "emptyPiece",
 ];
 /** The `size` keys the page lists as Phone: the one bar at its foot. */
@@ -712,6 +714,8 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
     float,
     scrollbar,
     typingDots,
+    crestBreath,
+    askLight,
     emptyPiece,
   } = tokens;
   // A wash blob is a colour at an opacity; a phone blob names one of those by
@@ -779,6 +783,34 @@ function buildMotionGlassWash({ tokens, comments, cssVars, stamp }) {
         `\`typingDots.${key}\``,
         shown(value),
         note("typingDots", key),
+      ]),
+    ),
+    "",
+    "## Frapp's light",
+    "",
+    comments.crestBreath.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(crestBreath).map(([key, value]) => [
+        `\`crestBreath.${key}\``,
+        shown(value),
+        note("crestBreath", key),
+      ]),
+    ),
+    "",
+    comments.askLight.leadBlock,
+    "",
+    table(
+      ["Token", "Value", "For"],
+      Object.entries(askLight).map(([key, value]) => [
+        `\`askLight.${key}\``,
+        key === "strength"
+          ? Object.entries(value)
+              .map(([when, strength]) => `${when} \`${strength}\``)
+              .join(", ")
+          : shown(value),
+        note("askLight", key),
       ]),
     ),
     "",

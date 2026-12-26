@@ -13,24 +13,25 @@ const CHAT: AskSource = {
 
 describe("askSourceChip", () => {
   it("says whose message it is and when, for a chat source that names its author", () => {
-    const chip = askSourceChip({ ...CHAT, author: "Ana Ruiz" });
+    const source = { ...CHAT, author: "Ana Ruiz" };
+    const chip = askSourceChip(source, undefined, new Date(2027, 0, 5));
     expect(chip.name).toBe("Ana Ruiz in #general");
     expect(chip.when).toBe("November 9, 2026");
     expect(chip.meta).toContain("November 9, 2026");
+    expect(askSourceChip(source, undefined, new Date(2026, 11, 5)).when).toBe(
+      "November 9",
+    );
   });
 
   it("reads as the title alone without an author, or with a blank one", () => {
-    expect(askSourceChip(CHAT)).toMatchObject({ name: "#general", when: null });
-    expect(askSourceChip({ ...CHAT, author: "  " })).toMatchObject({
-      name: "#general",
-      when: null,
-    });
+    expect(askSourceChip(CHAT).name).toBe("#general");
+    expect(askSourceChip({ ...CHAT, author: "  " }).name).toBe("#general");
     expect(askSourceChip({ ...CHAT, author: null }).name).toBe("#general");
   });
 
-  it("shows no day for an authored source that carries none", () => {
+  it("says which part of it, and no day for what was read just now", () => {
     expect(
-      askSourceChip({ ...CHAT, author: "Ana Ruiz", date: null }).when,
-    ).toBeNull();
+      askSourceChip({ ...CHAT, detail: "New business", date: null }),
+    ).toMatchObject({ part: "New business", when: null });
   });
 });

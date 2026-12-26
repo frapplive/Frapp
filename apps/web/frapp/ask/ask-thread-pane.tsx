@@ -31,6 +31,7 @@ import {
   can,
   type AskSuggestion,
 } from "@repo/validation";
+import { Crest } from "@repo/ui/web/crest";
 import type { ShellPanelView } from "../shell/shell-panel";
 import { cn } from "../ui/cn";
 import { growField } from "../ui/grow-field";
@@ -41,9 +42,11 @@ import { PaneBack, PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonWords } from "../ui/states";
 import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
+import { FORM_IN_CARD } from "./ask-card";
 import { ASK_COLUMN_CLASS } from "./ask-column";
 import { AskField } from "./ask-field";
 import { AskStart } from "./ask-start";
+import type { AskLight } from "@repo/theme/tokens";
 import { useMeetGate } from "./meet-dialog";
 import { FrappIntelligenceMark } from "./wordmark";
 
@@ -63,11 +66,11 @@ function offsetIn(view: HTMLElement, child: HTMLElement): number {
 }
 
 /**
- * One thread with Frapp Intelligence, beside the page (#7365, #7997, #8548;
- * boards R11Start, R11Answer). A blank one is the start view: the greeting,
- * the field, then what the member could ask. After its first question it is
- * one column of turns with the field under them, named in its header by the
- * thread's name, which is the member's own words and so never a press name.
+ * One thread with Frapp Intelligence, beside the page (#7365, #7997, #8548,
+ * #9151), its field always at the foot and Frapp's gold light rising from
+ * under it. A blank one greets the member over what they could ask; after its
+ * first question it is one column of turns, named in its header by the thread's
+ * name, which is the member's own words and so never a press name.
  *
  * Mounted afresh for each thread (its owner keys it): what is typed, what is
  * attached to it and where it was scrolled are the thread's own (`useAsk`), so
@@ -128,18 +131,17 @@ export function AskThreadPane({
   // both, it takes the page's room as any pane with a back arrow does.
   const paneWidth = back ? "fill" : "side";
 
-  // The field takes the focus each time the thread is opened, and again when
-  // it moves between the start view and the foot. A thread that is gone has
+  // The field takes the focus each time the thread is opened. A thread that is gone has
   // none, so the pane takes it and Escape still closes it.
   const gone = reading === "gone";
   useEffect(() => {
     (field.current ?? pane.current)?.focus({ preventScroll: true });
-  }, [starting, gone, view]);
+  }, [gone, view]);
 
   // The field grows with what is typed.
   useLayoutEffect(() => {
     growField(field.current);
-  }, [draft, starting]);
+  }, [draft]);
 
   const options = (): AskOptions => ({
     // The list of actions only words the opening: a request typed before it
@@ -175,38 +177,14 @@ export function AskThreadPane({
   const { attachView, attachThread, attachNewest, unpin, scrolled } =
     useFollowNewest(exchanges, thread);
 
-  const fieldBlock = (
-    <div className={cn(ASK_COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-2")}>
-      <AskField
-        field={field}
-        value={draft}
-        onChange={setDraft}
-        onSend={send}
-        // A question still being answered holds Send, and so does a thread
-        // whose turns aren't here yet. An allowance used is the server's to
-        // say each time, so Send never waits on a stale one after it is back
-        // (R15Ask greys it; see the PR).
-        unmet={
-          working
-            ? ASK_COPY.still_answering_word
-            : reading === "ready"
-              ? null
-              : ""
-        }
-        tall={starting}
-        attach={attach}
-        attachKinds={attachKinds}
-      />
-    </div>
-  );
-
+  const light: AskLight = working ? "thinking" : starting ? "start" : "rest";
   return (
     <Pane
       ref={pane}
       width={paneWidth}
       tabIndex={-1}
       aria-label={ASK_COPY.name}
-      className="fr:outline-none"
+      className={cn("fr:outline-none", LIGHT_CLASSES[light])}
       onKeyDown={paneEscape(onClose)}
     >
       <PaneHeader
@@ -256,7 +234,7 @@ export function AskThreadPane({
             {ASK_THREADS_COPY.gone}
           </EmptyLine>
         ) : starting ? (
-          <div className={ASK_COLUMN_CLASS}>
+          <div className={cn(ASK_COLUMN_CLASS, "fr:flex fr:grow fr:flex-col")}>
             <AskStart
               displayName={displayName}
               mode={opening.mode}
@@ -264,9 +242,7 @@ export function AskThreadPane({
               canAct={canAct}
               suggestions={suggestions}
               onPick={pick}
-            >
-              {fieldBlock}
-            </AskStart>
+            />
           </div>
         ) : (
           <div
@@ -302,23 +278,49 @@ export function AskThreadPane({
                 </div>
               );
             })}
+            {/* Under the newest answer, never over the field (#7739). */}
+            <p className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-meta fr:text-text-muted">
+              <Crest size="end" />
+              {ASK_COPY.disclaimer}
+            </p>
           </div>
         )}
       </div>
-      {starting || gone ? null : (
+      {gone ? null : (
         <div
           className={cn(
             "fr:shrink-0 fr:pt-2 fr:pb-5",
             paneEdgeClass(paneWidth),
           )}
         >
-          {fieldBlock}
+          <div className={ASK_COLUMN_CLASS}>
+            <AskField
+              field={field}
+              value={draft}
+              onChange={setDraft}
+              onSend={send}
+              onStop={working ? thread.stop : null}
+              // A thread whose turns aren't here yet holds Send. An allowance
+              // used is the server's to say each time, so Send never waits on
+              // a stale one after it is back.
+              unmet={reading === "ready" ? null : ""}
+              attach={attach}
+              attachKinds={attachKinds}
+            />
+          </div>
         </div>
       )}
       {consentDialog}
     </Pane>
   );
 }
+
+/** Frapp's gold light at the pane's foot (`askLight`). */
+const LIGHT_CLASSES: Record<AskLight, string> = {
+  start: "fr:bg-ask-light-start",
+  thinking: "fr:bg-ask-light-thinking",
+  rest: "fr:bg-ask-light-rest",
+};
 
 /** New thread, the same quiet button wherever threads are shown. */
 export function NewThreadButton({ onClick }: { onClick: () => void }) {
@@ -356,7 +358,7 @@ function ThreadBars() {
  * hasn't scrolled up the view follows the newest words as they grow, until
  * the question reaches the top. Scrolling up (wheel, touch, keys, the
  * scrollbar) lets go, so the line being read never moves; a new question
- * takes hold again.
+ * takes hold again. A card's open form (`ask-card.tsx`) holds the view still.
  *
  * A thread opened again while the app runs is where it was left: at the
  * line it was scrolled to, or still following the newest.
@@ -391,7 +393,7 @@ function useFollowNewest(
   // that still fits doesn't move.
   const settle = useCallback(() => {
     const element = view.current;
-    if (!element) return;
+    if (!element || element.querySelector(`[${FORM_IN_CARD}]`)) return;
     const turn = newest.current;
     if (pinned.current && turn) {
       const top = offsetIn(element, turn);

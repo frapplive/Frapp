@@ -72,7 +72,6 @@ function HintLine({
           ids={[id]}
           ended={ended}
           onEnded={(_id, done) => endChatHint(messageId, done)}
-          inChannel
         />
       </View>
     );

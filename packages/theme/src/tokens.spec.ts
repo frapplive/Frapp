@@ -111,9 +111,9 @@ describe("web text-size scaling (rem units)", () => {
     "fieldMessage",
   ] as const;
 
-  it("emits all 16 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
+  it("emits all 17 type roles (font size and line height) in rem matching tokens.ts at 16px", () => {
     const roles = Object.entries(type);
-    expect(roles).toHaveLength(16);
+    expect(roles).toHaveLength(17);
     for (const [key, role] of roles) {
       const sizeVar = `--text-${tokenName(key)}`;
       const lineVar = `${sizeVar}--line-height`;

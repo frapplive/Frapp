@@ -120,23 +120,26 @@ export function NewTaskScreen({
 export type SuggestionTaskSeed = TaskFormSeed;
 
 /**
- * Change before creating, from a suggested task's card on a meeting's
- * screen (`spec/behavior/meetings.md` § Suggested tasks: "on the phone
- * either opens the task form on the suggestion"), by
- * `useSuggestionTaskForm`.
+ * Change before creating, from a suggested task's card: a meeting's
+ * (`spec/behavior/meetings.md` § Suggested tasks) or Frapp Intelligence's,
+ * by `useSuggestionTaskForm`.
  */
 export function SuggestionTaskScreen({
   seed,
+  mode,
   onClose,
   onCreate,
 }: {
   seed: SuggestionTaskSeed;
+  /** Whose suggestion it is (`useSuggestionTaskForm`). */
+  mode?: "ask";
   onClose: () => void;
   /** Accepts the suggestion with these fields; throws when refused. */
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
   const form = useSuggestionTaskForm(useTaskFormKit(), {
     seed,
+    mode,
     accept: onCreate,
     onClose,
     onCreated: onClose,

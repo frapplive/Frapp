@@ -1,10 +1,15 @@
 import {
+  ASK_COPY,
   askHistoryTitle,
   type AskAttachedKind,
   type AskHistoryMade,
 } from "@repo/validation";
 import { createAskFieldStore, type AskFieldStore } from "./ask-attach";
-import type { AskExchange, AskThreadTurns } from "./use-ask";
+import {
+  askTurnFailed,
+  type AskExchange,
+  type AskThreadTurns,
+} from "./use-ask";
 
 /**
  * The threads a member has open with Frapp while the app runs (#8548;
@@ -488,6 +493,24 @@ export function createAskThreadStore() {
           changed();
         },
       };
+    },
+
+    /**
+     * Stops a thread's question where it is, as the member asked. The turn
+     * stays, unanswered, to be asked again; the server stops its work when
+     * the request goes.
+     */
+    stop: (key: string) => {
+      const thread = threads.get(key);
+      if (!thread?.asking) return;
+      set(thread, {
+        exchanges: thread.state.exchanges.map((turn) =>
+          isWorking(turn) ? askTurnFailed(turn, ASK_COPY.stopped) : turn,
+        ),
+      });
+      thread.asking.abort();
+      thread.asking = null;
+      changed();
     },
 
     /** The key of the thread a turn is in, or null for none. */

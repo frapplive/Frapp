@@ -11,16 +11,18 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import { askSourceSymbol } from "@repo/hooks/ask-symbols";
 import { useFetchBackworkResource, useMinutesMeetings } from "@repo/hooks";
 import {
   ASK_COPY,
-  ASK_SOURCE_NUMBERS_SHOWN,
   ASK_SOURCE_OPEN_FAILED,
   askSourceBackworkId,
   askSourceChip,
   askSourceOpenTarget,
   type AskSource,
 } from "@repo/validation";
+import { Source } from "@repo/ui/web/turn";
+import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
@@ -31,33 +33,27 @@ import { usePointWords } from "@repo/hooks/use-point-words";
 import { S } from "../ui/symbol";
 
 /**
- * An answer's sources (R11Answer): the numbered marker after each cited
- * sentence and the chip under the words, each opening its source the one
- * way (`SourceOpener`). Shared by an answer in Ask and an answer posted to
+ * An answer's sources: the numbered marker after each cited sentence, and the
+ * sources folded into a count under the words (Paul, 2026-12-15), each opening
+ * its source the one way (`SourceOpener`). Shared by an answer in Ask and an answer posted to
  * a channel (`AskPostedBody`).
  */
 
 /** Called when a source under this answer is opened, to count it. */
 export const SourceOpened = createContext<(() => void) | null>(null);
 
-/** A marker's look: a small squared number after the sentence it backs. */
+/** A marker's look: a small round number after the sentence it backs. */
 const MARKER_CLASS =
-  "fr:mx-0.5 fr:inline-flex fr:h-4.5 fr:min-w-4.5 fr:items-center fr:justify-center fr:rounded-mark fr:border-0 fr:bg-fill-active fr:px-1 fr:align-text-top fr:text-small fr:font-semibold fr:text-text-muted fr:no-underline";
+  "fr:mx-0.5 fr:inline-flex fr:h-4.5 fr:min-w-4.5 fr:items-center fr:justify-center fr:rounded-full fr:border-0 fr:bg-house-gold-wash fr:px-1 fr:align-text-top fr:text-small fr:font-semibold fr:text-house-gold fr:no-underline";
 
-/** A source chip's look. */
-const SOURCE_CHIP_CLASS =
-  "fr:inline-flex fr:h-chip fr:max-w-full fr:items-center fr:gap-1.5 fr:rounded-chip fr:border fr:border-line-strong fr:bg-transparent fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:no-underline";
-
-/** A source's look as a row of the folded list (`AskSourceList`). */
-const SOURCE_ROW_CLASS =
-  "fr:inline-flex fr:min-h-6 fr:max-w-full fr:items-center fr:gap-2 fr:rounded-mark fr:bg-transparent fr:pr-1.5 fr:text-meta fr:text-text fr:no-underline";
-
-/** A source's number, on its chip, its row and the folded button. */
-const NUMBER_CLASS =
-  "fr:shrink-0 fr:rounded-bar fr:bg-fill-active fr:px-1 fr:text-small fr:font-semibold fr:text-text-muted fr:tabular-nums";
+/** The press round a row of the list, or an event to pick (`ask-card.tsx`). */
+export const SOURCE_PRESS_CLASS = cn(
+  "fr:flex fr:w-full fr:cursor-pointer fr:flex-col fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-inherit fr:no-underline fr:transition-opacity fr:hover:opacity-over fr:active:opacity-pressed fr:disabled:cursor-default fr:disabled:opacity-disabled fr:aria-busy:opacity-pressed",
+  FOCUS_CLASS,
+);
 
 /**
- * How one source opens, the one rule its marker and its chip both follow: a
+ * How one source opens, the one rule its marker and its row both follow: a
  * backwork file downloads, a source with a page opens it as a link that
  * counts `source_opened`, and any other is plain text. `children` is drawn
  * with whether a download is being fetched. Any other props (a `HoverWord`'s
@@ -170,7 +166,7 @@ export function CitationMarker({
         source={source}
         label={`Source ${number}: ${name}`}
         className={MARKER_CLASS}
-        pressClassName="fr:hover:text-text"
+        pressClassName="fr:hover:bg-house-gold-line"
       >
         {() => number}
       </SourceOpener>
@@ -179,57 +175,38 @@ export function CitationMarker({
 }
 
 /**
- * One source as a chip (R11Answer): the number its markers carry, its name
- * and when it is from. What kind of source it is goes in its accessible
- * name, so a long thread stays short.
+ * One source in the list: what kind it is by its sign, its name and the part
+ * of it, and its day. The number its markers carry is in its accessible name.
+ * A file is dimmed in place while its link is fetched: no spinner.
  */
-function SourceChip({
-  number,
-  source,
-  row = false,
-}: {
-  number: number;
-  source: AskSource;
-  /** Drawn as a row of the folded list rather than a chip. */
-  row?: boolean;
-}) {
-  const pointWords = usePointWords();
-  const { name: words, when, meta } = askSourceChip(source, pointWords);
-  const backwork = askSourceBackworkId(source) !== null;
+function SourceRow({ number, source }: { number: number; source: AskSource }) {
+  const { name, part, when, meta } = askSourceChip(source, usePointWords());
+  const Icon =
+    S[
+      askSourceBackworkId(source) === null
+        ? askSourceSymbol(source)
+        : "download"
+    ];
   return (
-    <li className="fr:max-w-full fr:min-w-0">
+    <li>
       <SourceOpener
         source={source}
-        label={[`Source ${number}: ${words}`, meta].filter(Boolean).join(", ")}
-        className={row ? SOURCE_ROW_CLASS : SOURCE_CHIP_CLASS}
-        pressClassName={
-          row
-            ? "fr:hover:underline"
-            : "fr:transition-colors fr:hover:bg-fill-hover"
-        }
+        label={[`Source ${number}: ${name}`, meta].filter(Boolean).join(", ")}
+        className="fr:block"
+        pressClassName={SOURCE_PRESS_CLASS}
       >
-        {(pending) => (
-          <>
-            <span aria-hidden="true" className={NUMBER_CLASS}>
-              {number}
-            </span>
-            <span className="fr:min-w-0 fr:truncate fr:font-semibold">
-              {words}
-            </span>
-            {when ? (
-              <span className="fr:shrink-0 fr:text-text-muted">{when}</span>
-            ) : null}
-            {backwork ? (
-              // Dimmed in place while its link is fetched: no spinner.
-              <S.download
+        {() => (
+          <Source
+            icon={
+              <Icon
                 aria-hidden="true"
-                className={cn(
-                  "fr:size-icon-small fr:shrink-0",
-                  pending ? "fr:text-text-off" : "fr:text-text-muted",
-                )}
+                className="fr:size-icon fr:shrink-0 fr:text-text-muted"
               />
-            ) : null}
-          </>
+            }
+            name={name}
+            kind={part}
+            day={when}
+          />
         )}
       </SourceOpener>
     </li>
@@ -239,8 +216,7 @@ function SourceChip({
 /**
  * The button an answer's sources fold into (Paul, 2026-12-15), at the end
  * of the row under the answer, as ChatGPT's "Sources" and Perplexity's
- * "10 sources" sit: the first few numbers, then the count. It opens the
- * list in place (`AskSourceList`).
+ * "10 sources" sit. It opens the list in place (`AskSourceList`).
  */
 export function AskSourcesButton({
   sources,
@@ -255,30 +231,20 @@ export function AskSourcesButton({
   listId: string;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      size="small"
+      track="Ask sources"
       aria-expanded={open}
       aria-controls={listId}
+      data-state={open ? "open" : "closed"}
       onClick={onToggle}
-      className={cn(
-        "fr:inline-flex fr:h-chip fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:border-line-strong fr:bg-transparent fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:transition-colors fr:hover:bg-fill-hover",
-        open && "fr:bg-fill-active",
-        FOCUS_CLASS,
-      )}
     >
-      <span aria-hidden="true" className="fr:inline-flex fr:gap-0.5">
-        {sources.slice(0, ASK_SOURCE_NUMBERS_SHOWN).map((source, index) => (
-          <span key={source.id} className={NUMBER_CLASS}>
-            {index + 1}
-          </span>
-        ))}
-      </span>
       {ASK_COPY.sources_count(sources.length)}
-    </button>
+    </Button>
   );
 }
 
-/** The folded sources, open: one row each, its number, name and date. */
+/** The folded sources, open. */
 export function AskSourceList({
   sources,
   id,
@@ -290,10 +256,10 @@ export function AskSourceList({
     <ol
       id={id}
       aria-label={ASK_COPY.sources}
-      className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:items-start fr:gap-1 fr:p-0"
+      className="fr:m-0 fr:flex fr:w-full fr:list-none fr:flex-col fr:gap-2 fr:p-0"
     >
       {sources.map((source, index) => (
-        <SourceChip key={source.id} number={index + 1} source={source} row />
+        <SourceRow key={source.id} number={index + 1} source={source} />
       ))}
     </ol>
   );

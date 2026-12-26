@@ -47,8 +47,11 @@ export function SendButton({
    * doesn't say it twice, and a screen reader still hears it.
    */
   reasonShown?: boolean;
-  /** An up arrow, or a check while it saves an edit. */
-  glyph?: "send" | "save";
+  /**
+   * An up arrow, a check while it saves an edit, or a square while a question
+   * is being answered, which it stops.
+   */
+  glyph?: "send" | "save" | "stop";
   onClick: () => void;
 }) {
   const Glyph = COMPOSER_GLYPH[composerAnatomy.glyph[glyph]];
@@ -88,7 +91,14 @@ export function SendButton({
           FOCUS_CLASS,
         )}
       >
-        <Glyph aria-hidden="true" className="fr:size-icon-small" />
+        {glyph === "stop" ? (
+          <span
+            aria-hidden="true"
+            className="fr:size-stop-mark fr:rounded-bar fr:bg-current"
+          />
+        ) : (
+          <Glyph aria-hidden="true" className="fr:size-icon-small" />
+        )}
       </button>
     </HoverWord>
   );

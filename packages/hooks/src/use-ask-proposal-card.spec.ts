@@ -11,13 +11,11 @@ import {
   askCardResultLink,
   askCardShownAfter,
   askEventInvitedLine,
-  askEventInvitees,
+  askEventPeople,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
-  askTaskCardEdits,
   askTaskDueLine,
-  type AskTaskCardInput,
 } from "./use-ask-proposal-card";
 
 /**
@@ -75,22 +73,6 @@ const suggestion = (over: Partial<AiSuggestion>): AiSuggestion =>
     ...over,
   }) as AiSuggestion;
 
-const taskInput = (over: Partial<AskTaskCardInput> = {}): AskTaskCardInput => ({
-  who: { kind: "person", userId: "u-jordan" },
-  suggestedWho: { kind: "person", userId: "u-jordan" },
-  due: "2026-12-11",
-  suggestedDue: "2026-12-11",
-  editing: false,
-  taskName: task.title,
-  details: "",
-  taskPoints: "",
-  proof: "none",
-  from: null,
-  repeatRule: null,
-  now: new Date(2026, 11, 10, 12),
-  ...over,
-});
-
 describe("askCardGone and askCardRefusal", () => {
   it("reads a decided, expired or missing proposal as gone", () => {
     expect(askCardGone(errorWith("ai.suggestion.decided"))).toBe(true);
@@ -134,7 +116,8 @@ describe("askCardResultLink", () => {
   const routes = {
     ledger: "/ledger",
     standings: "/standings",
-    activity: "/activity",
+    task: (id: string) => `/task?id=${id}`,
+    posting: (id: string) => `/posting?id=${id}`,
     events: "/calendar",
     event: (id: string) => `/calendar?event=${id}`,
   };
@@ -162,14 +145,31 @@ describe("askCardResultLink", () => {
     expect(askCardResultLink(done, false, routes)?.href).toBe("/standings");
   });
 
-  it("opens Activity for a task, and nothing for a card that didn't happen", () => {
+  it("opens the task itself, or the one up for grabs it became", () => {
+    const made = (over: object) =>
+      askCardResultLink(
+        { kind: "done", line: "", page: "tasks", id: "t-1", ...over },
+        false,
+        routes,
+      );
+    expect(made({ shown: suggestion({ task }) })).toEqual({
+      href: "/task?id=t-1",
+      label: ACT_COPY.open_task,
+    });
+    const open = { ...task, assignee_id: null, audience: "someone" } as Task;
+    expect(made({ shown: suggestion({ task: open }) })?.href).toBe(
+      "/posting?id=t-1",
+    );
+  });
+
+  it("opens nothing for a card that made nothing it can name", () => {
     expect(
       askCardResultLink(
         { kind: "done", line: "", page: "tasks" },
         false,
         routes,
-      )?.href,
-    ).toBe("/activity");
+      ),
+    ).toBeNull();
     expect(askCardResultLink({ kind: "gone" }, true, routes)).toBeNull();
   });
 });
@@ -237,83 +237,6 @@ describe("askPointsCardEdits", () => {
   });
 });
 
-describe("askTaskCardEdits", () => {
-  it("sends nothing for a card confirmed as it stands", () => {
-    expect(askTaskCardEdits(task, taskInput())).toEqual({
-      ok: true,
-      edits: undefined,
-    });
-  });
-
-  it("sends only the fields Edit changed", () => {
-    const read = askTaskCardEdits(
-      task,
-      taskInput({
-        editing: true,
-        taskName: "  Book the bus ",
-        details: "Two buses",
-        taskPoints: "15",
-        proof: "photo",
-      }),
-    );
-    expect(read).toEqual({
-      ok: true,
-      edits: {
-        title: "Book the bus",
-        description: "Two buses",
-        point_reward: 15,
-        proof_kind: "photo",
-      },
-    });
-  });
-
-  it("sends every who-field when who changed, and the due when it moved", () => {
-    const read = askTaskCardEdits(
-      task,
-      taskInput({
-        who: { kind: "person", userId: "u-sam" },
-        due: "2026-12-12",
-      }),
-    );
-    expect(read).toMatchObject({
-      ok: true,
-      edits: { assignee_id: "u-sam", due_date: "2026-12-12", due_at: null },
-    });
-  });
-
-  it("turns a repeat off, and says a repeat moved to the due day", () => {
-    const weekly = { ...task, recurrence_rule: "FREQ=WEEKLY;BYDAY=FR" };
-    expect(
-      askTaskCardEdits(weekly, taskInput({ repeatRule: null })),
-    ).toMatchObject({ ok: true, edits: { recurrence_rule: null } });
-    expect(
-      askTaskCardEdits(
-        weekly,
-        taskInput({ repeatRule: "FREQ=WEEKLY;BYDAY=FR" }),
-      ),
-    ).toEqual({ ok: true, edits: undefined });
-  });
-
-  it("flags nobody to give it to, and a due time already gone by", () => {
-    expect(askTaskCardEdits(task, taskInput({ who: null }))).toEqual({
-      ok: false,
-      flag: "who",
-    });
-    expect(
-      askTaskCardEdits(task, taskInput({ due: "2026-12-10T09:00" })),
-    ).toEqual({ ok: false, flag: "due" });
-  });
-
-  it("marks a name left blank and points that don't read", () => {
-    expect(
-      askTaskCardEdits(task, taskInput({ editing: true, taskName: "  " })),
-    ).toEqual({ ok: false, field: "taskName", error: ACT_COPY.no_task_name });
-    expect(
-      askTaskCardEdits(task, taskInput({ editing: true, taskPoints: "-4" })),
-    ).toMatchObject({ ok: false, field: "taskPoints" });
-  });
-});
-
 describe("askEventPointsEdit", () => {
   it("asks only a card with no points of its own", () => {
     expect(askEventPointsEdit({ ...event, point_value: 10 }, "")).toEqual({
@@ -353,7 +276,7 @@ describe("askCardShownAfter and askCardEditedTask", () => {
   });
 });
 
-describe("askEventInvitees", () => {
+describe("who an event card invites", () => {
   // The members read, with their roles; an alumnus advises the Cabinet. The
   // chapter leaves Alumni out of events for everyone (#8816).
   const rolesData = [
@@ -375,28 +298,20 @@ describe("askEventInvitees", () => {
     { user_id: "u-gone", role_ids: ["alum"] },
     { user_id: "u-none", role_ids: [] },
   ];
-  const roleName = (id: string) =>
-    rolesData.find((role) => role.id === id)?.name ?? null;
-
-  it("names the role and every person it brings in, an alumnus who holds it too", () => {
-    const invitees = askEventInvitees(
+  it("is every person a role brings in, an alumnus who holds it too", () => {
+    const invitees = askEventPeople(
       {
         ...event,
         attendance: { everyone: "not_invited", roles: { cab: "required" } },
       } as NewEvent,
       members,
-      roleName,
       rolesData,
     );
-    expect(invitees).toEqual({
-      roles: [{ id: "cab", name: "Cabinet" }],
-      people: ["u-me", "u-sam", "u-old"],
-      allRequired: true,
-    });
+    expect(invitees).toEqual(["u-me", "u-sam", "u-old"]);
   });
 
   it("brings in everyone but a role set apart, a person named on their own, and nobody the chapter leaves out of everyone", () => {
-    const invitees = askEventInvitees(
+    const invitees = askEventPeople(
       {
         ...event,
         attendance: {
@@ -406,16 +321,14 @@ describe("askEventInvitees", () => {
         },
       } as NewEvent,
       members,
-      roleName,
       rolesData,
     );
-    expect(invitees?.people).toEqual(["u-me", "u-sam", "u-alex"]);
-    expect(invitees?.allRequired).toBe(false);
+    expect(invitees).toEqual(["u-me", "u-sam", "u-alex"]);
   });
 
   it("brings in a role the card invites though everyone leaves it out", () => {
     const asked = (data: unknown) =>
-      askEventInvitees(
+      askEventPeople(
         {
           ...event,
           attendance: {
@@ -425,46 +338,59 @@ describe("askEventInvitees", () => {
           },
         } as NewEvent,
         members,
-        roleName,
         data,
       );
-    expect(asked(rolesData)?.people).toEqual([
+    expect(asked(rolesData)).toEqual([
       "u-me",
       "u-sam",
       "u-alex",
       "u-old",
       "u-gone",
     ]);
-    expect(asked(rolesData)?.roles).toEqual([{ id: "alum", name: "Alumni" }]);
     // Who everyone leaves out isn't known yet, so nobody is counted.
-    expect(asked(undefined)?.people).toEqual([]);
+    expect(asked(undefined)).toEqual([]);
   });
 
-  it("draws nothing for a card with no invite list, or on the calendar only, which says it in words", () => {
-    expect(askEventInvitees(event, members, roleName, rolesData)).toBeNull();
+  it("counts nobody for a card with no invite list, or on the calendar only, which says it in words", () => {
+    expect(askEventPeople(event, members, rolesData)).toBeNull();
     expect(
-      askEventInvitees(
+      askEventPeople(
         {
           ...event,
           attendance: { everyone: "optional", roles: {}, calendarOnly: true },
         } as NewEvent,
         members,
-        roleName,
         rolesData,
       ),
     ).toBeNull();
-    expect(askEventInvitedLine(event)).toBe(ACT_COPY.everyone_required);
-    expect(
-      askEventInvitedLine({ ...event, attendance_line: "Cabinet required" }),
-    ).toBe("Cabinet required");
+  });
+
+  it("says everyone in its own words, and a list in the card's, with how many", () => {
+    expect(askEventInvitedLine(event, null)).toBe(ACT_COPY.everyone_required);
+    const listed = {
+      ...event,
+      attendance: { everyone: "not_invited", roles: { cab: "required" } },
+      attendance_line: "Cabinet required",
+    } as NewEvent;
+    expect(askEventInvitedLine(listed, ["u-me", "u-sam"])).toBe(
+      "Cabinet required · 2 people",
+    );
+    expect(askEventInvitedLine(listed, [])).toBe("Cabinet required");
+    const all = {
+      ...listed,
+      is_mandatory: false,
+      attendance: { everyone: "optional", roles: {} },
+    } as NewEvent;
+    expect(askEventInvitedLine(all, ["u-me"])).toBe(ACT_COPY.everyone_optional);
   });
 });
 
 describe("askTaskDueLine", () => {
-  it("says the day, with the time when it has one", () => {
+  it("says the day, with the time when it has one, or that there is none", () => {
+    expect(askTaskDueLine({})).toBe("No due date");
     const at = new Date(2099, 11, 4, 21, 0).toISOString();
     expect(askTaskDueLine({ due_date: "2099-12-04", due_at: at })).toMatch(
-      /, 9:00\sPM$/,
+      /^Due .+ at 9:00\sPM$/,
     );
     expect(
       askTaskDueLine({ due_date: "2099-12-04", due_at: null }),

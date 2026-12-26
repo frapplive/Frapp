@@ -1,8 +1,10 @@
 import {
   accent,
+  askLight,
   color,
   composerAnatomy,
   container,
+  crestBreath,
   curve,
   emoji,
   eventTypeColor,
@@ -222,6 +224,16 @@ export function frappThemeVars(): readonly (readonly [
       ],
     ],
     [
+      "Frapp Intelligence's light",
+      Object.entries(askLight.strength).map(
+        ([key, strength]) =>
+          [
+            `--background-image-ask-light-${key}`,
+            `radial-gradient(${askLight.across * 100}% ${askLight.up * 100}% at 50% ${askLight.middle * 100}%, color-mix(in srgb, ${color.houseGold} ${strength * 100}%, transparent), transparent ${askLight.gone * 100}%)`,
+          ] as const,
+      ),
+    ],
+    [
       "Space: the closed scale",
       Object.entries(space)
         .sort(([a], [b]) => Number(a) - Number(b))
@@ -418,6 +430,10 @@ export function frappThemeVars(): readonly (readonly [
           "--animate-breathe",
           `frapp-breathe ${motion.signature.duration}ms ease-in-out infinite alternate`,
         ] as const,
+        [
+          "--animate-crest",
+          `frapp-crest ${crestBreath.loop}ms ease-in-out infinite`,
+        ] as const,
       ],
     ],
   ];
@@ -485,6 +501,8 @@ export function renderFrappBase(): string {
     "  @keyframes frapp-spin {\n    to {\n      transform: rotate(360deg);\n    }\n  }",
     "  /* One breath out, for `animate-breathe`: a recording's live dot. */",
     `  @keyframes frapp-breathe {\n    to {\n      opacity: ${opacity.disabled};\n    }\n  }`,
+    "  /* Out and back, for `animate-crest`: the light while Frapp thinks. */",
+    `  @keyframes frapp-crest {\n    50% {\n      opacity: ${crestBreath.dim};\n      transform: scale(${crestBreath.small});\n    }\n  }`,
     "  /* Selected text, and the caret: the chapter's colour, as on the phone's\n" +
       "   * fields. The highlight is the chapter's edge colour, a step brighter\n" +
       "   * than the tint a selected row or mention already wears, so a\n" +

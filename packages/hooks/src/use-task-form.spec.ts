@@ -226,6 +226,39 @@ describe("a suggestion's form", () => {
     await act(async () => hook.result.current.onAction());
     expect(onCreated).toHaveBeenCalledOnce();
   });
+
+  it("keeps Ask's task up for grabs in its role, or from its group", async () => {
+    const accept = vi.fn().mockResolvedValue({});
+    const send = async (seed: object) => {
+      const hook = renderHook(() =>
+        useSuggestionTaskForm(kit(), {
+          seed: {
+            title: "Wash the rags",
+            description: null,
+            assigneeIds: [],
+            due: "2099-12-06",
+            ...seed,
+          },
+          mode: "ask",
+          accept,
+          onClose: vi.fn(),
+          onCreated: vi.fn(),
+        }),
+      );
+      await act(async () => hook.result.current.onAction());
+      return accept.mock.lastCall?.[0];
+    };
+    expect(
+      await send({ audience: { kind: "role", id: "cab" }, upForGrabs: true }),
+    ).toMatchObject({
+      audience: "someone",
+      audience_role_id: "cab",
+      followed_by: null,
+    });
+    expect(
+      await send({ assigneeIds: ["sam"], followedBy: "role:cab" }),
+    ).toMatchObject({ assignee_id: "sam", followed_by: "role:cab" });
+  });
 });
 
 describe("Edit", () => {

@@ -143,6 +143,29 @@ export function SuggestionTaskPane({
   return <TaskFormFrame form={form} back={back} width="fill" />;
 }
 
+/**
+ * What Edit on Frapp Intelligence's own suggested task opens, in its card's
+ * place. Its card makes the task (`onCreate`), so it says it was made.
+ */
+export function AskTaskPane({
+  onCreate,
+  onClose,
+  seed,
+}: {
+  seed: TaskFormSeed;
+  onCreate: Parameters<typeof useSuggestionTaskForm>[1]["accept"];
+  onClose: () => void;
+}) {
+  const form = useSuggestionTaskForm(useTaskFormKit(), {
+    mode: "ask",
+    seed,
+    accept: onCreate,
+    onClose,
+    onCreated: onClose,
+  });
+  return <TaskFormFrame form={form} inCard />;
+}
+
 /** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
 export function ActionItemTaskPane({
   back,
@@ -213,9 +236,12 @@ function TaskFormFrame({
   form,
   back,
   width,
+  inCard,
   openWho = false,
 }: {
   form: TaskFormModel;
+  /** In a card's place (`FormPane`'s `inCard`). */
+  inCard?: boolean;
   back?: { to: string; onBack: () => void };
   width?: "side" | "fill";
   /** The people picker starts open: a task's Reassign (#8003). */
@@ -253,6 +279,7 @@ function TaskFormFrame({
       onClose={form.onClose}
       back={back}
       width={width}
+      inCard={inCard}
       restored={form.restored}
       onDiscard={form.onDiscard}
       failure={form.failure}

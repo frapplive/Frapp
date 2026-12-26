@@ -1,4 +1,13 @@
-import { eventTypeColorKeyOrNull } from "@repo/validation";
+import { cardFacts } from "@repo/chat-core/card-lines";
+import {
+  formatEventDay,
+  formatEventStart,
+  type EventWhenFields,
+} from "@repo/formatting";
+import {
+  EVENT_TENTATIVE_LABEL,
+  eventTypeColorKeyOrNull,
+} from "@repo/validation";
 import {
   CALENDAR_WORDS,
   type RequiredMark,
@@ -67,3 +76,59 @@ export const eventTicketEnd = (
     color: eventTypeColorKeyOrNull(type?.color_key) ?? "plain",
     picture: eventPicture({ name, typeName: type?.name }),
   }) as const;
+
+/**
+ * One event with nothing round it that says its day: posted in a
+ * conversation, or suggested in one. The ticket says the whole day, and
+ * `says` stands with its place.
+ */
+export function eventOwnTicket(
+  event: EventWhenFields & {
+    name: string;
+    location?: string | null;
+    is_tentative?: boolean;
+  },
+  {
+    color,
+    required = false,
+    before,
+    after,
+  }: {
+    /** Its type's color, as the type keeps it. */
+    color: string | null | undefined;
+    /** Required of whoever is looking. */
+    required?: boolean;
+    /** What stands before its place, and after it. */
+    before?: string | null;
+    after?: string | null;
+  },
+  now: Date,
+) {
+  const tentative = !!event.is_tentative && EVENT_TENTATIVE_LABEL;
+  return {
+    time: formatEventStart(event),
+    title: event.name,
+    day: formatEventDay(event, now) ?? undefined,
+    place:
+      cardFacts(required && tentative, before, event.location?.trim(), after) ||
+      undefined,
+    color: eventTypeColorKeyOrNull(color) ?? ("plain" as const),
+    label: required
+      ? ({ word: CALENDAR_WORDS.required, ink: "bad" } as const)
+      : tentative
+        ? ({ word: tentative, ink: "plain" } as const)
+        : undefined,
+  };
+}
+
+export type EventOwnTicket = ReturnType<typeof eventOwnTicket>;
+
+/** The same said aloud: "Formal, Friday, December 4, 7 PM, Hilton". */
+export const eventOwnTicketLabel = ({
+  title,
+  day,
+  time,
+  place,
+  label,
+}: EventOwnTicket): string =>
+  [title, day, time, place, label?.word].filter(Boolean).join(", ");

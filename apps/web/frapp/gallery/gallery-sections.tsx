@@ -87,6 +87,12 @@ function Buttons() {
           Confirm
         </Button>
       </Sample>
+      <Sample label="accent, what Frapp Intelligence offers to make">
+        <Button variant="accent">Create task</Button>
+        <Button variant="accent" unmet="Name needed">
+          Create task
+        </Button>
+      </Sample>
       <Sample label="quiet">
         <Button>Cancel</Button>
         <Button size="small">Send back</Button>

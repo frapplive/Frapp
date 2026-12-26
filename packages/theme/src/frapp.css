@@ -69,7 +69,8 @@
   --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
   --color-house-gold-line: rgba(231, 200, 107, 0.34);
-  --color-house-gold-private: rgba(231, 200, 107, 0.05);
+  --color-house-gold-edge: rgba(231, 200, 107, 0.55);
+  --color-house-gold-wash: rgba(231, 200, 107, 0.16);
   --color-house-lit-core: #5a4a36;
   --color-house-lit: #2a241d;
   --color-house-lit-edge: rgba(255, 226, 180, 0.28);
@@ -188,6 +189,11 @@
   --blur-wash: 64px;
   --spacing-wash: 520px;
 
+  /* Frapp Intelligence's light */
+  --background-image-ask-light-start: radial-gradient(130% 46% at 50% 108%, color-mix(in srgb, #e7c86b 34%, transparent), transparent 72%);
+  --background-image-ask-light-thinking: radial-gradient(130% 46% at 50% 108%, color-mix(in srgb, #e7c86b 30%, transparent), transparent 72%);
+  --background-image-ask-light-rest: radial-gradient(130% 46% at 50% 108%, color-mix(in srgb, #e7c86b 15%, transparent), transparent 72%);
+
   /* Space: the closed scale */
   --spacing-0: 0px;
   --spacing-0_5: 2px;
@@ -226,6 +232,7 @@
   --spacing-count-small: 1.25rem;
   --spacing-dot: 8px;
   --spacing-live-dot: 12px;
+  --spacing-stop-mark: 12px;
   --spacing-typing-dot: 5px;
   --spacing-notifications: 400px;
   --spacing-notifications-tall: 560px;
@@ -337,6 +344,8 @@
   --spacing-task-stub: 56px;
   --spacing-task-stub-small: 36px;
   --spacing-task-take: 76px;
+  --spacing-crest-glow: 48px;
+  --spacing-crest-glow-large: 150px;
   --spacing-status-choice: 92px;
   --spacing-tile: 156px;
   --spacing-tile-wide: 128px;
@@ -448,6 +457,10 @@
   --text-hour-large--line-height: 2.5rem;
   --text-hour-large--font-weight: 700;
   --text-hour-large--letter-spacing: -0.045em;
+  --text-answer: 1.0625rem;
+  --text-answer--line-height: 1.625rem;
+  --text-answer--font-weight: 400;
+  --text-answer--letter-spacing: 0em;
   --text-title: 1.0625rem;
   --text-title--line-height: 1.5rem;
   --text-title--font-weight: 600;
@@ -484,6 +497,8 @@
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
   --shadow-card-waiting: 0 14px 34px rgba(0, 0, 0, 0.55);
   --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
+  --shadow-ask-glow: 0 0px 32px rgba(231, 200, 107, 0.13);
+  --shadow-offer-glow: 0 0px 26px rgba(231, 200, 107, 0.2);
   --shadow-lift-on-dim: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 30px 90px rgba(0, 0, 0, 0.6);
   --shadow-lift-on-page: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-field-autofill: inset 0 0 0 100vmax rgba(255, 255, 255, 0.09);
@@ -522,6 +537,7 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-spin: frapp-spin 900ms linear infinite;
   --animate-breathe: frapp-breathe 900ms ease-in-out infinite alternate;
+  --animate-crest: frapp-crest 1800ms ease-in-out infinite;
 }
 
 @theme inline {
@@ -572,6 +588,14 @@
   @keyframes frapp-breathe {
     to {
       opacity: 0.38;
+    }
+  }
+
+  /* Out and back, for `animate-crest`: the light while Frapp thinks. */
+  @keyframes frapp-crest {
+    50% {
+      opacity: 0.35;
+      transform: scale(0.8);
     }
   }
 

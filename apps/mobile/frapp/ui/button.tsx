@@ -24,7 +24,14 @@ import { Symbol, type SymbolName } from "./symbol";
 import { touchReach } from "./touch";
 
 type ButtonVariant =
-  "main" | "quiet" | "danger" | "quietOn" | "quietOk" | "quietDanger" | "plain";
+  | "main"
+  | "accent"
+  | "quiet"
+  | "danger"
+  | "quietOn"
+  | "quietOk"
+  | "quietDanger"
+  | "plain";
 
 export type ButtonProps = {
   /** The words: a verb and its thing ("Mark done", "New event"). */
@@ -35,6 +42,8 @@ export type ButtonProps = {
    * The same as web's button:
    *
    * - `main`: the screen's one main action, white.
+   * - `accent`: the same in the chapter's colour, where the page has no bar
+   *   to hold it: what Frapp Intelligence offers to make.
    * - `quiet`: everything worded beside it.
    * - `danger`: the confirming press of something that destroys, filled.
    * - `quietOn`: a quiet button whose thing is on, in the chapter's colour
@@ -95,6 +104,7 @@ const SMALL_ICON_REACH = touchReach(size.controlSmall, {
 
 const FILLED: Record<ButtonVariant, boolean> = {
   main: true,
+  accent: true,
   danger: true,
   quiet: false,
   quietOn: false,
@@ -138,8 +148,10 @@ export function Button({
   holdHoverWord(unmet);
   const held = greyed || pending;
   const filled = FILLED[variant];
+  // In the chapter's colour, and greyed as a quiet one while it is held.
+  const chapter = variant === "accent" || (variant === "main" && !!bar);
   const ink = held
-    ? filled && !bar
+    ? filled && !chapter && !bar
       ? color.onMainButton
       : // Faint, not off: a held quiet button is still read, so its label
         // clears 4.5:1 (#6924) on the fill it keeps.
@@ -156,7 +168,7 @@ export function Button({
               ? color.ok
               : variant === "danger"
                 ? color.onBad
-                : bar
+                : chapter
                   ? accent.onPrimary
                   : color.onMainButton;
 
@@ -168,7 +180,7 @@ export function Button({
     }
     // A commit is felt: the main action, and the press that confirms
     // something destructive.
-    if (variant === "main" || variant === "danger") commitHaptic();
+    if (filled) commitHaptic();
     onPress(event);
   };
   // A slide that starts on the button, inside a screen-wide swipe (the Chat
@@ -209,21 +221,17 @@ export function Button({
           variant === "quiet" && onHouse && styles.onHouse,
           held
             ? filled
-              ? bar
+              ? bar || chapter
                 ? styles.quiet
                 : styles.filledHeld
               : null
             : [
+                chapter && {
+                  backgroundColor: pressed ? accent.hover : accent.primary,
+                },
                 variant === "main" &&
-                  (bar
-                    ? {
-                        backgroundColor: pressed
-                          ? accent.hover
-                          : accent.primary,
-                      }
-                    : pressed
-                      ? styles.mainPressed
-                      : styles.main),
+                  !chapter &&
+                  (pressed ? styles.mainPressed : styles.main),
                 variant === "danger" &&
                   (pressed ? styles.dangerPressed : styles.danger),
                 variant === "quietOn" && { backgroundColor: accent.subtleBg },

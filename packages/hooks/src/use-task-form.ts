@@ -19,6 +19,7 @@ import {
   taskFormRows,
   taskFormSave,
   taskFormSeriesLine,
+  taskFormOneOff,
   taskFormSet,
   taskFormSetRemovable,
   taskFormUnmet,
@@ -370,7 +371,7 @@ function useSeededTaskForm(
     onCreated,
   }: {
     seed: TaskFormSeed;
-    mode: "suggestion" | "action-item";
+    mode: "suggestion" | "ask" | "action-item";
     heading: string;
     /** Saves what the form holds; answers the toast's line, throws when refused. */
     save: (body: TaskFormBody, draft: TaskFormDraft) => Promise<string>;
@@ -386,7 +387,11 @@ function useSeededTaskForm(
   const [failure, setFailure] = useState<ActionFailure | null>(null);
 
   const submit = async (sent: TaskFormDraft = draft) => {
-    const checked = checkSeededTaskForm(sent, start, new Date());
+    const checked = checkSeededTaskForm(
+      sent.upForGrabs ? taskFormOneOff(sent) : sent,
+      start,
+      new Date(),
+    );
     if (!checked.ok) {
       setProblem(checked.problem);
       return;
@@ -446,11 +451,14 @@ export function useSuggestionTaskForm(
   kit: TaskFormKit,
   {
     seed,
+    mode = "suggestion",
     accept,
     onClose,
     onCreated,
   }: {
     seed: TaskFormSeed;
+    /** Whose suggestion it is: a meeting's minutes', or Ask's. */
+    mode?: "suggestion" | "ask";
     /** Accepts the suggestion with these fields; throws when refused. */
     accept: (task: TaskSuggestionEdits) => Promise<unknown>;
     onClose: () => void;
@@ -459,10 +467,18 @@ export function useSuggestionTaskForm(
 ): TaskFormModel {
   return useSeededTaskForm(kit, {
     seed,
-    mode: "suggestion",
+    mode,
     heading: AI_SUGGESTION_COPY.change,
     save: async (body, draft) => {
-      await accept(suggestionEditsFromForm(body, draft));
+      const { assigneeIds, upForGrabs } = draft;
+      const audience =
+        draft.audience === "invited"
+          ? draft.audience
+          : (taskFormSet(draft) ?? taskFormChapter(draft));
+      await accept({
+        ...suggestionEditsFromForm(body, { assigneeIds, audience, upForGrabs }),
+        ...(mode === "ask" ? { followed_by: body.followed_by ?? null } : {}),
+      });
       return AI_SUGGESTION_COPY.created;
     },
     refusal: suggestedTaskRefusal,

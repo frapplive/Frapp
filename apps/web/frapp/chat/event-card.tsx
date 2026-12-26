@@ -1,64 +1,74 @@
 "use client";
 
+import Link from "next/link";
 import type { EventPayload } from "@repo/chat-core/cards";
+import { eventOwnTicketLabel } from "@repo/hooks/event-ticket";
 import { useChatEventCard } from "@repo/hooks/use-chat-event-card";
+import { Ticket } from "@repo/ui/web/ticket";
 import { CHAT_CARD_WORDS, eventWebHref } from "@repo/validation";
-import { ChatCard } from "@repo/ui/web/chat-card";
-import { Face } from "../ui/face";
-import { CardLine, CardLink, CardTitle, CardType } from "../ui/message-card";
-import type { RowKit } from "./row-kit";
+import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
+import { PAPER_CLASS } from "../ui/paper";
+import { pressAttributes } from "../ui/press-name";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /**
- * An event posted in a conversation (R6Cards): its type and colour, its
- * name, when and where and its points, who checked in
- * (`useChatEventCard`, which web and the phone share), and Open event.
- * Checking in, and Can't make it, are on the event's page.
+ * An event as its ticket, read as it is now (`useChatEventCard`, which the
+ * phone shares): posted in a conversation, or just made by Frapp
+ * Intelligence. All of it opens the event's page, where checking in and Can't
+ * make it are.
  */
-export function EventCard({
-  payload,
-  kit,
-}: {
-  payload: EventPayload;
-  kit: RowKit;
-}) {
-  const event = useChatEventCard(payload, kit.nameOf);
+export function PostedEvent({ payload }: { payload: EventPayload }) {
+  const { gone, ticket, checkedIn } = useChatEventCard(payload);
+  const said: { icon: SymbolIcon; words: string } | null = gone
+    ? { icon: S.unavailable, words: CHAT_CARD_WORDS.eventUnavailable }
+    : checkedIn
+      ? { icon: S.attendance, words: checkedIn }
+      : null;
+  const label = [eventOwnTicketLabel(ticket), said?.words]
+    .filter(Boolean)
+    .join(", ");
+  const drawn = (
+    <Ticket
+      {...ticket}
+      details={
+        said
+          ? [
+              {
+                icon: (
+                  <said.icon
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:shrink-0"
+                  />
+                ),
+                words: said.words,
+              },
+            ]
+          : undefined
+      }
+    />
+  );
+  return gone ? (
+    <div role="group" aria-label={label}>
+      {drawn}
+    </div>
+  ) : (
+    <Link
+      {...pressAttributes("Chat event")}
+      href={eventWebHref(payload.event_id)}
+      aria-label={label}
+      className={cn(PAPER_CLASS, "fr:rounded-control", FOCUS_CLASS)}
+    >
+      {drawn}
+    </Link>
+  );
+}
+
+/** An event posted in a conversation, as a `ChatCard` stands under its sender. */
+export function EventCard(props: Parameters<typeof PostedEvent>[0]) {
   return (
-    <ChatCard stripe={event.stripe}>
-      <CardType>{event.type}</CardType>
-      <CardTitle text={event.name} />
-      {event.facts ? <CardLine>{event.facts}</CardLine> : null}
-      {event.gone ? (
-        <CardLine className="fr:mt-2.5">
-          {CHAT_CARD_WORDS.eventUnavailable}
-        </CardLine>
-      ) : (
-        <div className="fr:mt-2.5 fr:flex fr:items-center fr:gap-3.5">
-          {event.faces.length > 0 ? (
-            <span className="fr:flex" aria-hidden="true">
-              {event.faces.map((face) => (
-                <Face
-                  key={face.userId}
-                  name={face.name}
-                  src={face.src}
-                  tint={face.tint}
-                  size="small"
-                  className="fr:-ml-1.5 fr:ring-2 fr:ring-raised fr:first:ml-0"
-                />
-              ))}
-            </span>
-          ) : null}
-          {event.checkedIn ? (
-            <span className="fr:min-w-0 fr:flex-1 fr:text-meta fr:text-text-muted">
-              {event.checkedIn}
-            </span>
-          ) : (
-            <span className="fr:flex-1" />
-          )}
-          <CardLink href={eventWebHref(payload.event_id)}>
-            {CHAT_CARD_WORDS.openEvent}
-          </CardLink>
-        </div>
-      )}
-    </ChatCard>
+    <div className="fr:mt-1.5 fr:w-full fr:max-w-dialog">
+      <PostedEvent {...props} />
+    </div>
   );
 }

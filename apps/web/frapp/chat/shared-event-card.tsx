@@ -7,7 +7,6 @@ import { cn } from "../ui/cn";
 import { CardLine } from "../ui/message-card";
 import { S } from "../ui/symbol";
 import { EventCard } from "./event-card";
-import type { RowKit } from "./row-kit";
 
 /**
  * An event that leaves people out, sent to a conversation (#8279; the
@@ -18,15 +17,9 @@ import type { RowKit } from "./row-kit";
  * day, place or points, since the resolve and the event read both answer
  * only a reader it invites. "Removed event" once it is gone.
  */
-export function SharedEventCard({
-  payload,
-  kit,
-}: {
-  payload: SharedRecordPayload;
-  kit: RowKit;
-}) {
+export function SharedEventCard({ payload }: { payload: SharedRecordPayload }) {
   const shown = useSharedEvent(payload.record_id);
-  if (shown.event) return <EventCard payload={shown.event} kit={kit} />;
+  if (shown.event) return <EventCard payload={shown.event} />;
   const Mark = shown.state === "hidden" ? S.lock : S.event;
   return (
     <ChatCard>

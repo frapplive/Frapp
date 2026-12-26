@@ -1,3 +1,4 @@
+import { Details } from "../detail/detail.web";
 import { Picture } from "../drawing/drawing.web";
 import { Label } from "../label/label.web";
 import { webLook } from "../look/web";
@@ -10,8 +11,10 @@ const NARROW_CLASS = "fr:@max-ticket-narrow/ticket:pr-0";
 
 /** An event as a ticket. What a press does is the caller's, around it. */
 export function Ticket(props: TicketProps) {
-  const { title, place, until, picture, next, label } = props;
+  const { title, day, place, until, picture, next, label, details } = props;
   const { hour, under, stub, cut, size, state, name } = ticketPicks(props);
+  const drawn = size === "small" ? undefined : picture;
+  const fit = drawn ? undefined : "narrow";
   return (
     <span className={uiClass("frame", { size }, "fr:@container/ticket")}>
       <span className={uiClass("stub", { ...stub, size })}>
@@ -63,7 +66,7 @@ export function Ticket(props: TicketProps) {
           "fr:@ticket-wide/ticket:min-h-0 fr:@max-ticket-narrow/ticket:pr-3",
         )}
       >
-        {size === "small" ? null : (
+        {drawn ? (
           <span
             className={uiClass(
               "picture",
@@ -71,23 +74,28 @@ export function Ticket(props: TicketProps) {
               "fr:@max-ticket-narrow/ticket:hidden",
             )}
           >
-            <Picture name={picture} className={uiClass("art")} />
+            <Picture name={drawn} className={uiClass("art")} />
           </span>
-        )}
+        ) : null}
         <span
           className={uiClass(
             "title",
-            { size },
+            { size, fit },
             `fr:line-clamp-2 ${NARROW_CLASS}`,
           )}
         >
           {title}
         </span>
+        {day ? (
+          <span className={uiClass("place", { size, fit }, NARROW_CLASS)}>
+            {day}
+          </span>
+        ) : null}
         {place ? (
           <span
             className={uiClass(
               "place",
-              { size },
+              { size, fit },
               `${next ? "fr:line-clamp-3" : "fr:line-clamp-2"} ${NARROW_CLASS}`,
             )}
           >
@@ -95,13 +103,16 @@ export function Ticket(props: TicketProps) {
           </span>
         ) : null}
         {next && until ? (
-          <span className={uiClass("until", {}, NARROW_CLASS)}>{until}</span>
+          <span className={uiClass("until", { fit }, NARROW_CLASS)}>
+            {until}
+          </span>
         ) : null}
         {label ? (
           <span className={uiClass("label")}>
             <Label {...label} on={next ? undefined : "ticket"} />
           </span>
         ) : null}
+        {details?.length ? <Details details={details} /> : null}
       </span>
     </span>
   );

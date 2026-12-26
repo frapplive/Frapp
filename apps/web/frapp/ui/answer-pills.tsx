@@ -26,18 +26,23 @@ export function AnswerPills<T extends string>({
   label: string;
   /** The one name every pill's press is recorded under. */
   track: string;
-  /** `row` in a list; `stage` where a page is about the question. */
-  size?: "row" | "stage";
+  /**
+   * `row` in a list; `stage` where a page is about the question; `reply` to a
+   * question Frapp asks in a conversation.
+   */
+  size?: "row" | "stage" | "reply";
   className?: string;
 }) {
   const stage = size === "stage";
+  const small = size === "row";
   return (
     <div
       role="group"
       aria-label={label}
       className={cn(
         "fr:flex fr:flex-wrap",
-        stage ? "fr:w-full fr:justify-center fr:gap-2" : "fr:gap-1.5",
+        small ? "fr:gap-1.5" : "fr:gap-2",
+        stage && "fr:w-full fr:justify-center",
         className,
       )}
     >
@@ -46,8 +51,8 @@ export function AnswerPills<T extends string>({
           key={answer}
           track={track}
           variant={picked ? "main" : "quiet"}
-          size={stage ? "base" : "small"}
-          snug={!stage}
+          size={small ? "small" : "base"}
+          snug={small}
           aria-pressed={picked}
           onClick={() => {
             if (!picked) onPick(answer);

@@ -6,7 +6,6 @@ import { color, space, text } from "@repo/theme/phone";
 import { CardLine } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { EventCard } from "./event-card";
-import type { RowKit } from "./row-kit";
 
 /**
  * An event that leaves people out, sent to a conversation (#8279; the
@@ -19,13 +18,13 @@ import type { RowKit } from "./row-kit";
  */
 export function SharedEventCard({
   payload,
-  kit,
+  onHold,
 }: {
   payload: SharedRecordPayload;
-  kit: RowKit;
+  onHold?: () => void;
 }) {
   const shown = useSharedEvent(payload.record_id);
-  if (shown.event) return <EventCard payload={shown.event} kit={kit} />;
+  if (shown.event) return <EventCard payload={shown.event} onHold={onHold} />;
   return (
     <ChatCard>
       <View testID={`shared-event-card-${shown.state}`} style={styles.face}>

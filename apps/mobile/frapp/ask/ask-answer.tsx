@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  askChipsShown,
   useAskSignal,
   useSmoothText,
   type AskExchange,
@@ -32,15 +33,15 @@ import {
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { color, radius, size, space, text } from "@repo/theme/phone";
+import { Question } from "@repo/ui/phone/turn";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { CopyButton } from "../ui/copy-button";
 import { useFailureToast } from "../ui/failure-toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { useAccent, useUi } from "../ui/provider";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { useUi } from "../ui/provider";
 import { touchReach } from "../ui/touch";
-import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
+import { AskAnswerCards, AskEndedCard, AskProposalCard } from "./ask-card";
 import { AskLinksCard } from "./ask-links-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import {
@@ -56,70 +57,45 @@ import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
 
 /**
- * What the member asked, in a bubble on the right in the chapter's colour
- * (R11Answer). A long paste folds behind Show more (`askQuestionShown`).
- * Web's `AskQuestionBubble` mirrored.
+ * What the member asked, in its bubble on the right. A long paste folds behind
+ * Show more (`askQuestionShown`).
  */
 export function AskQuestionBubble({ children }: { children: string }) {
-  const accent = useAccent();
   const { text: words, long } = askQuestionShown(children);
   const [open, setOpen] = useState(false);
+  const more = long ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      hitSlop={touchReach(space[5])}
+      onPress={() => setOpen((was) => !was)}
+    >
+      <Text style={styles.more}>
+        {open ? ASK_COPY.question_less : ASK_COPY.question_more}
+      </Text>
+    </Pressable>
+  ) : null;
   return (
-    <View style={styles.question}>
-      <View
-        accessibilityRole="header"
-        style={[
-          styles.bubble,
-          { borderColor: accent.border, backgroundColor: accent.subtleBg },
-        ]}
-      >
-        <Text
-          style={styles.bubbleWords}
-          numberOfLines={long && !open ? 6 : undefined}
-        >
-          {words}
-        </Text>
-      </View>
-      {long ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          hitSlop={touchReach(space[5])}
-          onPress={() => setOpen((was) => !was)}
-        >
-          <Text style={styles.more}>
-            {open ? ASK_COPY.question_less : ASK_COPY.question_more}
-          </Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <Question folded={long && !open} more={more}>
+      {words}
+    </Question>
   );
 }
 
 /**
- * A line where the answer would be, when Frapp couldn't answer (R15Ask):
- * a symbol, the app's own sentence, and the one thing to do, if any. Quiet,
- * never red, as Obvious draws a failed answer.
+ * Where the answer would be, when there is none: the app's own sentence, and
+ * the one thing to do about it, if any.
  */
-function AskNotice({
-  symbol,
-  line,
-  action,
-}: {
-  symbol: SymbolName;
-  line: string;
-  action?: ReactNode;
-}) {
+function NoAnswer({ line, children }: { line: string; children?: ReactNode }) {
   return (
-    <View style={styles.notice}>
-      <Symbol name={symbol} tint={color.textMuted} />
-      <Text style={styles.noticeLine}>{line}</Text>
-      {action}
+    <View style={styles.noAnswer}>
+      <Text style={styles.words}>{line}</Text>
+      {children}
     </View>
   );
 }
 
-/** Why Frapp didn't try, and the one way on (R15Ask). */
+/** Why Frapp didn't try, and the one way on. */
 function UnavailableNotice({
   answer,
   busy,
@@ -132,54 +108,34 @@ function UnavailableNotice({
   onAnswerConsent: () => void;
 }) {
   const line = askUnavailableLine(answer.reason);
-  if (answer.reason === "consent_required") {
-    return (
-      <AskNotice
-        symbol="unavailable"
-        line={line}
-        action={
-          <Button
-            size="small"
-            variant="main"
-            label={ASK_COPY.consent_action}
-            pending={busy}
-            onPress={onAnswerConsent}
-          />
-        }
-      />
-    );
-  }
-  if (askUnavailableOffersRetry(answer.reason)) {
-    return (
-      <AskNotice
-        symbol="unavailable"
-        line={line}
-        action={
-          <Button
-            size="small"
-            label={ASK_COPY.try_again}
-            pending={busy}
-            onPress={onRetry}
-          />
-        }
-      />
-    );
-  }
   // The two limits say when it is back; the chapter's switch says who.
-  return <AskNotice symbol="waiting" line={line} />;
+  return (
+    <NoAnswer line={line}>
+      {answer.reason === "consent_required" ? (
+        <Button
+          variant="main"
+          label={ASK_COPY.consent_action}
+          pending={busy}
+          onPress={onAnswerConsent}
+        />
+      ) : askUnavailableOffersRetry(answer.reason) ? (
+        <Button label={ASK_COPY.try_again} pending={busy} onPress={onRetry} />
+      ) : null}
+    </NoAnswer>
+  );
 }
 
 /**
- * One turn of the conversation (R11Answer): what the member asked, then
- * what Frapp came back with. Web's `AskTurn` mirrored. Who said what is told
- * by shape: the question is a bubble on the right, the answer plain text on
- * the left with no frame, as ChatGPT, Claude and Perplexity draw it.
+ * One turn of the conversation: what the member asked, then what Frapp came
+ * back with. Web's `AskTurn` mirrored. Who said what is told by shape: the
+ * question is a bubble on the right, the answer a page to read with no frame,
+ * as ChatGPT, Claude and Perplexity draw it.
  *
- * Above the answer one quiet line says how long Frapp thought; under it the
- * numbered sources, then a quiet row: Copy, the thumbs, and "..." holding
- * Think harder and Report this (Paul, 2026-11-13: "report shouldn't be so
- * obvious"). A request comes back as its card (`./ask-card`, 3E7), in
- * place of an answer or under one.
+ * Over the answer one line says what Frapp is reading, then how long it
+ * thought; under it a quiet row: Copy, the thumbs, its sources folded into a
+ * count, and "..." holding Think harder and Report this (Paul, 2026-11-13:
+ * "report shouldn't be so obvious"). A request comes back as its card
+ * (`./ask-card`), in place of an answer or under one.
  */
 export function AskTurn({
   exchange,
@@ -188,14 +144,9 @@ export function AskTurn({
   onThinkHarder,
   onAnswerConsent,
   cards,
-  quoted = false,
+  here,
 }: {
   exchange: AskExchange;
-  /**
-   * The question is quoted by whatever draws the turn (a channel's private
-   * row, #7370), so no bubble is drawn for it here.
-   */
-  quoted?: boolean;
   /** What a turn's cards record as they are decided (`useAsk`). */
   cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
@@ -204,6 +155,8 @@ export function AskTurn({
   onThinkHarder: () => void;
   /** Opens Meet Frapp Intelligence again, for a turn it wasn't on for. */
   onAnswerConsent: () => void;
+  /** The channel it is drawn in, which its question's chips leave out. */
+  here?: string;
 }) {
   const answer = exchange.phase === "done" ? exchange.answer : null;
   if (exchange.removed) {
@@ -211,9 +164,7 @@ export function AskTurn({
     // which never says what kind of thing went.
     return (
       <View style={styles.turn}>
-        {quoted ? null : (
-          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
-        )}
+        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
         <Text style={styles.meta}>{ASK_THREADS_COPY.removedAnswer}</Text>
       </View>
     );
@@ -221,14 +172,12 @@ export function AskTurn({
   return (
     <AskSourceOwner value={exchange.id}>
       <View style={styles.turn}>
-        {quoted ? null : (
-          <View style={styles.asked}>
-            {/* What went with the question, over it (the canvas's screen 17). */}
-            <AskQuestionPhotos photos={exchange.photos} />
-            <AskAttachedChips chips={exchange.attached ?? []} end />
-            <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
-          </View>
-        )}
+        <View style={styles.asked}>
+          {/* What went with the question, over it. */}
+          <AskQuestionPhotos photos={exchange.photos} />
+          <AskAttachedChips chips={askChipsShown(exchange, here)} end />
+          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        </View>
         <View accessibilityLiveRegion="polite" style={styles.reply}>
           {exchange.keptCard ? (
             <KeptCard
@@ -242,20 +191,15 @@ export function AskTurn({
             <StreamingText text={exchange.preview} />
           ) : null}
           {exchange.phase === "failed" && exchange.failure ? (
-            <AskNotice
-              symbol="unavailable"
-              line={exchange.failure.message}
-              action={
-                exchange.failure.retryable ? (
-                  <Button
-                    size="small"
-                    label={ASK_COPY.try_again}
-                    pending={busy}
-                    onPress={onRetry}
-                  />
-                ) : undefined
-              }
-            />
+            <NoAnswer line={exchange.failure.message}>
+              {exchange.failure.retryable ? (
+                <Button
+                  label={ASK_COPY.try_again}
+                  pending={busy}
+                  onPress={onRetry}
+                />
+              ) : null}
+            </NoAnswer>
           ) : null}
           {exchange.phase === "done" && exchange.proposal ? (
             <AskProposalCard
@@ -306,8 +250,8 @@ export function AskTurn({
 /**
  * The card a kept turn ended in (#7369), read back as it stands now: still
  * waiting, it is the live card again, its end recorded like any other;
- * made, dismissed or run out, the fold the cards draw for what the server
- * says became of it (#7740); never saved, "no longer waiting".
+ * made, dismissed or run out, the line for what the server says became of it
+ * (#7740); never saved, "no longer waiting".
  */
 function KeptCard({
   exchange,
@@ -319,7 +263,7 @@ function KeptCard({
   cards: AskTurnCards;
 }) {
   if (!suggestionId) {
-    return <AskCardFold headline={null} resolution={{ kind: "gone" }} />;
+    return <AskEndedCard headline={null} resolution={{ kind: "gone" }} />;
   }
   return (
     <AskAnswerCards
@@ -401,10 +345,10 @@ function AnswerBody({
     );
   }
   if (answer.status === "not_found") {
-    // R15Ask: the app's own sentence, with Think harder under it, then the
-    // quiet row: a "couldn't find that" can be rated and reported too.
+    // The app's own sentence, with Think harder under it, then the quiet row:
+    // a "couldn't find that" can be rated and reported too.
     return (
-      <View style={styles.notFound}>
+      <View style={styles.noAnswer}>
         <Text style={styles.words}>{ASK_COPY.not_found}</Text>
         <Notes answer={answer} />
         {onThinkHarder ? (
@@ -590,13 +534,14 @@ function ContactLine({
 const ANSWER_NAME = "this answer";
 
 /**
- * The quiet row under an answer (R11Answer): Copy, the thumbs, and "..."
+ * The quiet row under an answer: Copy, the thumbs, and "..."
  * with Think harder and Report this. Under it, what a thumbs down opens:
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
  * trace of (`answer.ask_id`), and "..." only while the turn has its id to
- * report: an answer read back has Copy and its sources. Web's `AnswerActions` mirrored; a thumb a
- * member gave wears the chapter's colour, as an `on` button does.
+ * report: an answer read back has Copy and its sources. Web's `AnswerActions`
+ * mirrored; a thumb a member gave wears the chapter's colour, as an `on`
+ * button does.
  */
 function AnswerActions({
   askId,
@@ -730,40 +675,14 @@ const styles = StyleSheet.create({
   asked: { gap: space[1.5] },
   turn: { gap: space[3] },
   reply: { gap: space[3] },
-  question: {
-    alignSelf: "flex-end",
-    alignItems: "flex-end",
-    maxWidth: "80%",
-    gap: space[1],
-  },
-  bubble: {
-    borderWidth: 1,
-    borderRadius: radius.bubble,
-    borderBottomRightRadius: radius.bubbleTucked,
-    paddingHorizontal: space[3.5],
-    paddingVertical: space[2],
-  },
-  bubbleWords: { ...text("label"), color: color.text },
   more: {
     ...text("meta"),
     color: color.textMuted,
     paddingHorizontal: space[1],
   },
-  notice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    borderRadius: radius.group,
-    borderWidth: 1,
-    borderColor: color.line,
-    backgroundColor: color.raised,
-    paddingHorizontal: size.controlInset,
-    paddingVertical: space[2.5],
-  },
-  noticeLine: { flex: 1, ...text("label"), color: color.text },
-  words: { ...text("body"), color: color.text },
+  words: { ...text("answer"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
-  notFound: { alignItems: "flex-start", gap: space[2] },
+  noAnswer: { alignItems: "flex-start", gap: space[3.5] },
   notes: { gap: space[1] },
   contacts: { gap: space[3] },
   contact: { gap: space[1.5] },

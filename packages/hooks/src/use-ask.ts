@@ -396,7 +396,11 @@ function applyToTurn(
   }
 }
 
-function failed(exchange: AskExchange, message: string): AskExchange {
+/** A turn that ended without an answer, and can be asked again. */
+export function askTurnFailed(
+  exchange: AskExchange,
+  message: string,
+): AskExchange {
   return {
     ...exchange,
     phase: "failed",
@@ -748,7 +752,9 @@ export async function askInThread(
       try {
         agreed = await options.gate();
       } catch (error) {
-        update((current) => failed(current, errorCopy(error, ASK_COPY.failed)));
+        update((current) =>
+          askTurnFailed(current, errorCopy(error, ASK_COPY.failed)),
+        );
         return;
       }
       if (!agreed) {
@@ -843,13 +849,13 @@ export async function askInThread(
               steps: askStepsStopped(),
               answer: unavailable(reason),
             }
-          : failed(current, errorCopy(result.error, ASK_COPY.failed)),
+          : askTurnFailed(current, errorCopy(result.error, ASK_COPY.failed)),
       );
       return;
     }
     const body = result.data as ReadableStream<Uint8Array> | null | undefined;
     if (!body) {
-      update((current) => failed(current, ASK_COPY.failed));
+      update((current) => askTurnFailed(current, ASK_COPY.failed));
       return;
     }
 
@@ -889,12 +895,12 @@ export async function askInThread(
       void reader.cancel().catch(() => undefined);
     } else {
       // The connection closed before the server said how it ended.
-      update((current) => failed(current, ASK_COPY.failed));
+      update((current) => askTurnFailed(current, ASK_COPY.failed));
     }
   } catch {
     // An abort is this app's own doing; anything else is the network.
     if (!abort.signal.aborted) {
-      update((current) => failed(current, ASK_COPY.failed));
+      update((current) => askTurnFailed(current, ASK_COPY.failed));
     }
   } finally {
     thread.end(abort);
