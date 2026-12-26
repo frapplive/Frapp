@@ -68,6 +68,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Events open as their ticket and tasks as their note, and you fill them in the same way.",
       "Every task has one look now, the same card in Tasks, Calendar, chat and on its own page.",
       "Frapp Intelligence has a new look, and you can stop an answer partway.",
+      "Resources is one page now: your last meeting, your classes in Backwork and every file.",
     ],
     phone: [
       "Settings pages like Event types and Start a new semester no longer run to the edge of your phone's screen.",
