@@ -267,8 +267,9 @@ export function AllRow({
 }
 
 /**
- * A folder's name over its files on Resources' own page: a press opens it, a
- * right click is its menu, and a folder not everyone sees says who does.
+ * A folder's name over its files on Resources' own page: a press opens it, its
+ * ⋯ and a right click are its menu, and a mark says who sees it, in words too
+ * where that isn't everyone.
  */
 export function FolderHeading({
   place,
@@ -281,11 +282,11 @@ export function FolderHeading({
   pinned?: boolean;
   entries: readonly MenuEntry[];
 }) {
-  const limited =
-    place.folder && !resourceAudienceOpen(place.folder.who_can_see);
-  const who = limited ? placeAudience(place, audience) : null;
+  const who = placeAudience(place, audience);
+  const open = !!place.folder && resourceAudienceOpen(place.folder.who_can_see);
+  const label = moreLabel(place.label);
   const heading: ReactNode = (
-    <h3 className="fr:m-0 fr:flex fr:text-body">
+    <h3 className="fr:m-0 fr:flex fr:min-w-0 fr:flex-1 fr:text-body">
       <Link
         {...pressAttributes("Resource folder heading")}
         href={placePath(place)}
@@ -311,16 +312,19 @@ export function FolderHeading({
         {pinned ? <PinMark /> : null}
         {who ? (
           <span className="fr:ml-auto fr:flex fr:min-w-0 fr:items-center fr:gap-1 fr:text-label fr:font-regular fr:text-text-muted">
-            <AudienceMark open={false} />
-            <span className="fr:truncate">{who}</span>
+            <AudienceMark open={open} />
+            {open ? null : <span className="fr:truncate">{who}</span>}
           </span>
         ) : null}
       </Link>
     </h3>
   );
   return entries.length > 0 ? (
-    <ContextMenu entries={entries} label={moreLabel(place.label)}>
-      {heading}
+    <ContextMenu entries={entries} label={label}>
+      <div className="fr:flex fr:items-center fr:gap-2 fr:pr-control-inset">
+        {heading}
+        <MoreMenu size="small" label={label} entries={entries} />
+      </div>
     </ContextMenu>
   ) : (
     heading

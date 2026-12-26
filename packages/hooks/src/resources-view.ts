@@ -207,11 +207,10 @@ type ResourcesGroup = {
  * The files on Resources' own page. First what is pinned (folders, then
  * files, each oldest pin first) and the files in no folder; then what you
  * starred; then each folder with the last files that changed anywhere in
- * it, a pinned folder before the rest. The Minutes folder is the page's
- * meetings and is no folder here.
+ * it, a pinned folder before the rest.
  */
 export type ResourcesTop = {
-  /** Every file outside the Minutes folder. */
+  /** Every file, less the Minutes folder's while that isn't among these. */
   count: number;
   first: ResourcesTopRow[];
   starred: ResourcesTopRow[];
@@ -242,13 +241,20 @@ function whereIn(
   return where?.startsWith(above) ? where.slice(above.length) : null;
 }
 
+/**
+ * `meetingsApart` while the page's last meeting is there to open the Minutes
+ * folder with. Without one the folder is a folder like any other, so what is
+ * in it can still be reached.
+ */
 export function resourcesTop(
   index: ResourcesIndex,
-  stars?: DocumentStarIds | null,
+  stars: DocumentStarIds | null | undefined,
+  { meetingsApart }: { meetingsApart: boolean },
 ): ResourcesTop {
-  const inMinutes = (place: ResourcesPlace) =>
+  const apart = (place: ResourcesPlace) =>
+    meetingsApart &&
     place.folder?.minutes_series_key === MINUTES_ROOT_SERIES_KEY;
-  const minutes = index.folders.find(inMinutes);
+  const minutes = index.folders.find(apart);
   const file = (doc: ResourceDocumentRow): ResourcesTopRow => ({
     type: "file",
     doc,
@@ -267,7 +273,9 @@ export function resourcesTop(
       // A pinned folder at the first level is the first of the folders
       // instead, with its files under it.
       ...places
-        .filter((place) => place.parent && place.folder?.pinned_at)
+        .filter(
+          (place) => (place.parent || apart(place)) && place.folder?.pinned_at,
+        )
         .sort((a, b) => byPin(a.folder?.pinned_at, b.folder?.pinned_at))
         .map((place): ResourcesTopRow => ({
           type: "folder",
@@ -298,7 +306,7 @@ export function resourcesTop(
         .map(file),
     ],
     groups: index.folders
-      .filter((place) => !inMinutes(place))
+      .filter((place) => !apart(place))
       .map((place): ResourcesGroup => {
         const rest = filesUnder(place)
           .filter((doc) => !doc.pinned_at)

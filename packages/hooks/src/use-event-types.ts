@@ -184,7 +184,7 @@ export function useEventTypeColours(options?: { enabled?: boolean }): {
   settled: boolean;
 } {
   const enabled = options?.enabled ?? true;
-  const { data, isError } = useEventTypes({ enabled });
+  const { data, isError, fetchStatus } = useEventTypes({ enabled });
   const colourOf = useMemo<EventTypeColours>(() => {
     const colours = new Map(
       (data ?? []).map((type) => [
@@ -194,7 +194,9 @@ export function useEventTypeColours(options?: { enabled?: boolean }): {
     );
     return (id) => (id ? colours.get(id) : null) ?? "plain";
   }, [data]);
-  return { colourOf, settled: !enabled || !!data || isError };
+  // A read paused with no connection has nothing more to say for now.
+  const settled = !enabled || !!data || isError || fetchStatus === "paused";
+  return { colourOf, settled };
 }
 
 /**

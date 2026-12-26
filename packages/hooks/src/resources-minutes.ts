@@ -593,6 +593,14 @@ export function minutesFound(
 }
 
 /**
+ * A read that won't answer for now: it failed, or it is paused with no
+ * connection. What the library already holds is drawn without it.
+ */
+function readStopped(read: { isError: boolean; fetchStatus: string }): boolean {
+  return read.isError || read.fetchStatus === "paused";
+}
+
+/**
  * The minutes this member may read (`GET /v1/meetings`) by their id, for a
  * Resources row that files them: Resources' menu opens them on their
  * meeting's page, and the Minutes list finds their event. Read only while
@@ -616,11 +624,13 @@ export function useMinutesMeetings(options?: { enabled?: boolean }): {
     () => new Map((meetings ?? []).map((meeting) => [meeting.id, meeting])),
     [meetings],
   );
+  const missing = enabled && meetings === undefined;
+  const stopped = readStopped(query);
   return {
     meetings,
     byId,
-    settled: !enabled || meetings !== undefined || query.isError,
-    failed: enabled && meetings === undefined && query.isError,
+    settled: !missing || stopped,
+    failed: missing && stopped,
     refetch: () => void query.refetch(),
   };
 }
@@ -695,6 +705,60 @@ export function minutesRowOpening(
     : { kind: "today", meetingId: row.meetingId };
 }
 
+/** The one thing a meeting's ticket offers: finishing its draft, or a start. */
+export type MeetingTake = {
+  word: string;
+  label: string;
+  track: string;
+  unmet: null;
+  pending: boolean;
+  onPress: () => void;
+};
+
+/**
+ * What a meeting's ticket offers: its writer finishes a draft, and one with
+ * no minutes gets Write where they can be started (`writing`).
+ */
+export function meetingTake(
+  row: MinutesListRow,
+  {
+    finish,
+    writing,
+  }: {
+    finish: (meetingId: string) => void;
+    writing?: MeetingWriting;
+  },
+): MeetingTake | null {
+  if (row.kind === "draft" && row.mine) {
+    return {
+      word: MINUTES_LIST_WORDS.finish,
+      label: MINUTES_LIST_WORDS.finishLabel(row.named),
+      track: "Finish minutes",
+      unmet: null,
+      pending: false,
+      onPress: () => finish(row.meetingId),
+    };
+  }
+  if (row.kind === "to-write" && writing) {
+    return {
+      word: MINUTES_LIST_WORDS.write,
+      label: MINUTES_LIST_WORDS.writeLabel(row.named),
+      track: "Write minutes",
+      unmet: null,
+      pending: writing.key === row.key,
+      onPress: () => writing.start(row),
+    };
+  }
+  return null;
+}
+
+/** Starts a meeting's minutes, on the page that lists those with none. */
+export type MeetingWriting = {
+  /** The row whose minutes are being started. */
+  key: string | null;
+  start: (row: Extract<MinutesListRow, { kind: "to-write" }>) => void;
+};
+
 /** How the reads behind the Minutes list stand. */
 export type MinutesReads = "waiting" | "failed" | "read";
 
@@ -762,7 +826,7 @@ export function useMinutesList({
       query,
     ],
   );
-  const activityFailed = records && !activity.data && activity.isError;
+  const activityFailed = records && !activity.data && readStopped(activity);
   const activityWaits = enabled && records && !activity.data;
   return {
     list,

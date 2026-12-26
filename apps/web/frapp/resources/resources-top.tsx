@@ -2,7 +2,6 @@
 
 import { useMemo } from "react";
 import {
-  BACKWORK_WORDS,
   FIRST_FILES_SHOWN,
   GROUPS_SHOWN,
   MINUTES_LIST_WORDS,
@@ -25,12 +24,8 @@ import { ClassGrid } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  SkeletonClassCards,
-  SkeletonTicket,
-} from "../ui/states";
+import { EmptyLine, SkeletonClassCards, SkeletonTicket } from "../ui/states";
+import { BackworkFailed } from "./backwork/backwork-failed";
 import { ClassLink } from "./backwork/class-link";
 import { BACKWORK_VIEW_PATH } from "./backwork/backwork-paths";
 import { MeetingTicket } from "./meeting-ticket";
@@ -68,17 +63,18 @@ export function ResourcesTopView({
 }) {
   const now = useNowDate();
   const last = useLastMeeting(index, now);
+  const meeting = !!last.row || last.waiting;
   const files = isResourcesDayOne(index) ? (
     <ResourcesEmpty viewer={data.viewer} />
   ) : (
-    <Files index={index} data={data} menu={menu} />
+    <Files index={index} data={data} menu={menu} meetingsApart={meeting} />
   );
-  if (!last.row && !last.waiting && !backwork) return files;
+  if (!meeting && !backwork) return files;
   return (
     <div className="fr:@container fr:shrink-0">
       <div className="fr:grid fr:grid-cols-1 fr:items-start fr:gap-7 fr:@two-up:grid-cols-2">
         <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-7">
-          {last.row || last.waiting ? (
+          {meeting ? (
             <Section
               title={MINUTES_LIST_WORDS.lastMeeting}
               action={
@@ -107,7 +103,7 @@ export function ResourcesTopView({
 }
 
 /** The classes someone added to last, and the way to all of them. */
-function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
+export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
   const classes = useBackworkClasses(backwork.rows);
   return (
     <Section
@@ -117,12 +113,7 @@ function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
       }
     >
       {backwork.failed ? (
-        <ErrorCard
-          title={BACKWORK_WORDS.cantLoad}
-          error={backwork.error}
-          retrying={backwork.retrying}
-          onRetry={backwork.retry}
-        />
+        <BackworkFailed library={backwork} />
       ) : !backwork.rows ? (
         <SkeletonClassCards />
       ) : classes.length === 0 ? (
@@ -142,13 +133,19 @@ function Files({
   index,
   data,
   menu,
+  meetingsApart,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
+  /** The last meeting is on the page, with the way to all of them. */
+  meetingsApart: boolean;
 }) {
   const stars = useDocumentStars().data;
-  const top = useMemo(() => resourcesTop(index, stars), [index, stars]);
+  const top = useMemo(
+    () => resourcesTop(index, stars, { meetingsApart }),
+    [index, stars, meetingsApart],
+  );
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
   const [allGroups, setAllGroups] = useKeptView("resources:folders", false);
   const first = allFirst ? top.first : top.first.slice(0, FIRST_FILES_SHOWN);
@@ -173,24 +170,26 @@ function Files({
         onOpen={() => menu.openFile(row.doc)}
       />
     );
+  if (first.length + top.starred.length + groups.length === 0) return null;
   // With nothing pinned or loose the first folder is right under the word.
-  if (top.count === 0 && groups.length === 0) return null;
   return (
     <div className="fr:flex fr:min-w-0 fr:shrink-0 fr:flex-col fr:gap-3">
-      <Section title={WORDS.files} count={top.count}>
-        {first.length > 0 ? (
-          <Group>
-            {first.map(rowOf)}
-            {first.length < top.first.length ? (
-              <AllRow
-                track="Show all files in Resources"
-                words={WORDS.showAll(top.first.length)}
-                onOpen={() => setAllFirst(true)}
-              />
-            ) : null}
-          </Group>
-        ) : null}
-      </Section>
+      {first.length + groups.length > 0 ? (
+        <Section title={WORDS.files} count={top.count || undefined}>
+          {first.length > 0 ? (
+            <Group>
+              {first.map(rowOf)}
+              {first.length < top.first.length ? (
+                <AllRow
+                  track="Show all files in Resources"
+                  words={WORDS.showAll(top.first.length)}
+                  onOpen={() => setAllFirst(true)}
+                />
+              ) : null}
+            </Group>
+          ) : null}
+        </Section>
+      ) : null}
       {top.starred.length > 0 ? (
         <Section title={WORDS.starred} count={top.starred.length}>
           <Group>{top.starred.map(rowOf)}</Group>

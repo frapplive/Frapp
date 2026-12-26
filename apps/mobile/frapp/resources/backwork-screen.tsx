@@ -38,13 +38,13 @@ import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import {
   EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonClassCards,
   SkeletonRow,
 } from "../ui/states";
 import { ViewWord } from "../ui/view-word";
 import { TICKET_NAME_AWAY, useTopName } from "../ui/way-back";
+import { BackworkFailed } from "./backwork-failed";
 import { BackworkRows, useBackworkMenu } from "./backwork-rows";
 import { Section } from "./section";
 
@@ -158,7 +158,7 @@ function ClassesScreen({
               track="Class in Backwork"
               label={backworkClassLabel(entry)}
               code={entry.code}
-              name={entry.name ?? undefined}
+              name={entry.about ?? undefined}
               line={backworkClassLine(entry)}
               color={entry.color}
               onOpen={() => openClass(entry.key)}
@@ -288,14 +288,12 @@ function ClassHead({ entry }: { entry: BackworkClass }) {
       <View
         accessible
         accessibilityRole="header"
-        accessibilityLabel={[entry.code, entry.name, line]
-          .filter(Boolean)
-          .join(", ")}
+        accessibilityLabel={backworkClassLabel(entry, { teachers: true })}
       >
         <ClassCard
           open
           code={entry.code}
-          name={entry.name ?? undefined}
+          name={entry.about ?? undefined}
           line={line}
           color={entry.color}
         />
@@ -307,12 +305,7 @@ function ClassHead({ entry }: { entry: BackworkClass }) {
 /** Before the library is in: its shape, or that it didn't load. */
 function NotRead({ library }: { library: BackworkLibrary }) {
   return library.failed ? (
-    <ErrorCard
-      title={WORDS.cantLoad}
-      error={library.error}
-      retrying={library.retrying}
-      onRetry={library.retry}
-    />
+    <BackworkFailed library={library} />
   ) : (
     <Skeleton label={WORDS.loading}>
       <View style={styles.page}>

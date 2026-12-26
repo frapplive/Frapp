@@ -122,13 +122,14 @@ export * from "./read-receipts";
 // Mentioning an event or a document in chat with `+` (#6843).
 export * from "./record-mentions";
 // Resources in the new look (cutover 3C, #6453): the one menu, stepping into
-// folders and search, and Changed lately.
+// folders and search.
 export * from "./resource-access";
 export * from "./resource-folder-picker";
 export * from "./resource-menu";
 export * from "./resource-upload";
 export * from "./resources-browse";
 export * from "./resources-minutes";
+export * from "./resources-search";
 export * from "./resources-view";
 export * from "./role-channels";
 export * from "./role-preview";

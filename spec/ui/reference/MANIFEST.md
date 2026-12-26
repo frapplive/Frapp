@@ -57,7 +57,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 - Required is a filter with no count, here or on Profile (2026-11-30).
 - A filter or a view switch names a state in one word, where some boards draw a phrase: All for Whole chapter, Given for Given by you, Unmarked for Not marked, and Absent for Not here and Didn't come. A settings page may keep a name of several words (2026-12-25, #9106).
 - On the web a task or an event opens beside the list, not as a whole page (2026-12-16).
-- Resources is one page: the last meeting, the classes and the files, each with a page of its own behind it. Meetings are tickets, classes are cards and files are rows under their folder (2026-12-26, #9147; [`frapp-ui.md` § DayTicket](../design-system/frapp-ui.md#dayticket)). This replaces R4Docs, R7Find, and the switch between Documents and Backwork.
+- Resources is one page: the last meeting, the classes and the files, each with a page of its own behind it. Meetings are tickets, classes are cards and files are rows under their folder (2026-12-26, #9147; [`frapp-ui.md` § DayTicket](../design-system/frapp-ui.md#dayticket)). This replaces R4Docs, R4Search, R4Phones, R7Find, and the switch between Documents and Backwork.
 - Attendance is marked in the event's People tab, so R3Attend's separate page is replaced (2026-12-14). Take attendance goes away once everyone is marked (2026-12-15).
 - Minutes live on the event's page, and recording starts there and nowhere else (2026-12-15).
 
@@ -162,7 +162,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R4Docs](app/R4Docs.html) · [PNG](app/R4Docs.png) | Resources, the top level | superseded (#9147) |
 | [R4Folder](app/R4Folder.html) · [PNG](app/R4Folder.png) | Inside a folder | picked |
 | [R4Inside](app/R4Inside.html) · [PNG](app/R4Inside.png) | Inside a folder, a file's menu open | picked |
-| [R4Search](app/R4Search.html) · [PNG](app/R4Search.png) | A search | picked |
+| [R4Search](app/R4Search.html) · [PNG](app/R4Search.png) | A search | superseded (#9147) |
 | [R4File](app/R4File.html) · [PNG](app/R4File.png) | A file open | picked |
 | [R4FileWide](app/R4FileWide.html) · [PNG](app/R4FileWide.png) | A file at full width | picked |
 | [R4Access](app/R4Access.html) · [PNG](app/R4Access.png) | A folder's access list | picked |
@@ -173,7 +173,7 @@ Paul's decisions that a board doesn't show or shows differently. Don't ask them 
 | [R4SyncStates](app/R4SyncStates.html) · [PNG](app/R4SyncStates.png) | The symbol's three states | picked; the access lines are **planned** (#6598) |
 | [R4AccessDrive](app/R4AccessDrive.html) · [PNG](app/R4AccessDrive.png) | A folder's list with Drive sync on | **planned** (#6598) |
 | [R4Link](app/R4Link.html) · [PNG](app/R4Link.png) | Linking a Google account | **planned** (#6598) |
-| [R4Phones](app/R4Phones.html) · [PNG](app/R4Phones.png) | Resources on the phone | picked |
+| [R4Phones](app/R4Phones.html) · [PNG](app/R4Phones.png) | Resources on the phone | superseded (#9147) |
 | [R4Phones2](app/R4Phones2.html) · [PNG](app/R4Phones2.png) | Files and folders on the phone | picked |
 | [R4Phones3](app/R4Phones3.html) · [PNG](app/R4Phones3.png) | Drive status and day one on the phone | picked; the access and linking parts are **planned** (#6598) |
 

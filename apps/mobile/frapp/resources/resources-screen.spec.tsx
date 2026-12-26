@@ -32,6 +32,7 @@ const state = vi.hoisted(() => ({
   /** The chapter's Drive connection, or none. */
   drive: null as unknown,
   backwork: [] as unknown[],
+  backworkReads: undefined as "waiting" | "failed" | undefined,
   drafts: [] as unknown[],
   fetchBackwork: vi.fn(async (id: string) => ({
     id,
@@ -57,6 +58,7 @@ vi.mock("@/frapp/shell/use-shell-access", () => ({
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useChatOnly: () => state.chatOnly,
+  useMeetingsOn: () => true,
 }));
 vi.mock("@/frapp/shell/read-only-row", async () => {
   const { Text } = await import("react-native");
@@ -70,6 +72,20 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
     loading: false,
     chatOnly: state.chatOnly,
   }),
+}));
+// What a search of the meetings reads (`useMinutesFound`).
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMeetings: () => ({
+    data: state.meetings,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
 }));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
@@ -215,6 +231,7 @@ describe("the phone's Resources", () => {
     state.drive = null;
     state.drafts = [];
     state.backwork = [BACKWORK_MIDTERM];
+    state.backworkReads = undefined;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -295,11 +312,13 @@ describe("the phone's Resources", () => {
       named("Chapter bylaws, PDF, House, November 1, Pinned"),
     ).toBeDefined();
     expect(text.split("Chapter bylaws")).toHaveLength(2);
-    // Only a folder not everyone sees says who does, beside the lock.
+    // A folder not everyone sees says who does, beside the lock; one they
+    // all can has the open mark, and says so aloud.
     expect(named("Committees, Empty · Officers")).toBeDefined();
     const marks = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(marks).toContain("lock");
-    expect(marks).not.toContain("everyone");
+    expect(marks).toContain("everyone");
+    expect(named("House, 2 files · Everyone in the chapter")).toBeDefined();
   });
 
   it("goes to all the meetings, all the classes and one class, each its own page", async () => {
@@ -342,6 +361,46 @@ describe("the phone's Resources", () => {
     expect(search().placeholder).toBe(RESOURCES_WORDS.searchIn("House"));
     await type("midterm");
     expect(screenText(tree!)).not.toContain("Midterm 2");
+  });
+
+  it("holds the classes' shape while Backwork reads, and says when it didn't load", async () => {
+    state.backworkReads = "waiting";
+    await draw();
+    expect(screenText(tree!)).toContain("Backwork");
+    expect(screenText(tree!)).not.toContain("MATH 1010");
+    act(() => tree!.unmount());
+    state.backworkReads = "failed";
+    await draw();
+    expect(screenText(tree!)).toContain(BACKWORK_WORDS.cantLoad);
+    expect(screenText(tree!)).toContain("Files");
+    // A search says so too, never that nothing matches.
+    await type("midterm");
+    expect(screenText(tree!)).toContain(BACKWORK_WORDS.cantLoad);
+    expect(screenText(tree!)).not.toContain("Nothing for");
+  });
+
+  it("reads Backwork wherever the page is drawn, `type=minutes` with no Minutes folder too", async () => {
+    const { folders, documents } = library();
+    state.data = resources({
+      folders: folders.filter((row) => row.name !== "Minutes"),
+      documents: documents.filter((row) => row.folder !== "Minutes"),
+    });
+    await draw(null, "minutes");
+    expect(screenText(tree!)).toContain("MATH 1010");
+  });
+
+  it("lists the Minutes folder with the others while no meeting leads to it", async () => {
+    const { folders, documents } = library();
+    state.data = resources({
+      folders,
+      documents: [
+        ...documents.filter((row) => row.folder !== "Minutes"),
+        documentRow("Fall minutes.pdf", { folder: "Minutes" }),
+      ],
+    });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Last meeting");
+    expect(named("Minutes, 1 file")).toBeDefined();
   });
 
   it("steps into a folder, pushed so Back steps out", async () => {
@@ -412,6 +471,8 @@ describe("the phone's Resources", () => {
     });
     await draw();
     expect(screenText(tree!)).toContain("Resources didn't load");
+    // Backwork is its own read, so the way to it stays.
+    expect(named("All classes")).toBeDefined();
     await press("Try again");
     expect(retry).toHaveBeenCalled();
   });
@@ -436,9 +497,12 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Pin for the chapter");
   });
 
-  it("opens a folder's menu by holding its name (#7900)", async () => {
+  it.each([
+    ["the ⋯ beside its name", () => press("More for House")],
+    ["holding its name", () => longPress("House, 2 files")],
+  ])("opens a folder's menu by %s (#7900)", async (_how, open) => {
     await draw();
-    await longPress("House, 2 files");
+    await open();
     expect(
       tree!.root.findAll(
         (node) =>

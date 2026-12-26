@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
-  BACKWORK_WORDS,
   FIRST_FILES_SHOWN,
   GROUPS_SHOWN,
   MINUTES_LIST_WORDS,
@@ -30,12 +29,8 @@ import { ClassStrip, PressedClassCard } from "../ui/class-card";
 import { MeetingStack } from "../ui/day-ticket";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import {
-  EmptyLine,
-  ErrorCard,
-  SkeletonClassCards,
-  SkeletonTicket,
-} from "../ui/states";
+import { EmptyLine, SkeletonClassCards, SkeletonTicket } from "../ui/states";
+import { BackworkFailed } from "./backwork-failed";
 import { MeetingTicket } from "./meeting-ticket";
 import type { useResourceMenu } from "./resource-menu";
 import {
@@ -68,10 +63,11 @@ export function ResourcesTopView({
 }) {
   const now = useNowDate();
   const last = useLastMeeting(index, now);
+  const meeting = !!last.row || last.waiting;
   const all = last.all;
   return (
     <View style={styles.page}>
-      {last.row || last.waiting ? (
+      {meeting ? (
         <Section
           title={MINUTES_LIST_WORDS.lastMeeting}
           action={
@@ -93,18 +89,18 @@ export function ResourcesTopView({
           )}
         </Section>
       ) : null}
-      {backwork ? <Classes backwork={backwork} /> : null}
+      {backwork ? <TopBackwork backwork={backwork} /> : null}
       {isResourcesDayOne(index) ? (
         <ResourcesEmpty viewer={data.viewer} />
       ) : (
-        <Files index={index} data={data} menu={menu} />
+        <Files index={index} data={data} menu={menu} meetingsApart={meeting} />
       )}
     </View>
   );
 }
 
 /** The classes someone added to last, and the way to all of them. */
-function Classes({ backwork }: { backwork: BackworkLibrary }) {
+export function TopBackwork({ backwork }: { backwork: BackworkLibrary }) {
   const classes = useBackworkClasses(backwork.rows);
   return (
     <Section
@@ -120,12 +116,7 @@ function Classes({ backwork }: { backwork: BackworkLibrary }) {
       }
     >
       {backwork.failed ? (
-        <ErrorCard
-          title={BACKWORK_WORDS.cantLoad}
-          error={backwork.error}
-          retrying={backwork.retrying}
-          onRetry={backwork.retry}
-        />
+        <BackworkFailed library={backwork} />
       ) : !backwork.rows ? (
         <SkeletonClassCards />
       ) : classes.length === 0 ? (
@@ -138,7 +129,7 @@ function Classes({ backwork }: { backwork: BackworkLibrary }) {
               track="Class in Backwork"
               label={backworkClassLabel(entry)}
               code={entry.code}
-              name={entry.name ?? undefined}
+              name={entry.about ?? undefined}
               line={backworkClassLine(entry)}
               color={entry.color}
               onOpen={() => router.push(asRoute(backworkPath(entry.key)))}
@@ -154,13 +145,19 @@ function Files({
   index,
   data,
   menu,
+  meetingsApart,
 }: {
   index: ResourcesIndex;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
+  /** The last meeting is on the page, with the way to all of them. */
+  meetingsApart: boolean;
 }) {
   const stars = useDocumentStars().data;
-  const top = useMemo(() => resourcesTop(index, stars), [index, stars]);
+  const top = useMemo(
+    () => resourcesTop(index, stars, { meetingsApart }),
+    [index, stars, meetingsApart],
+  );
   const [allFirst, setAllFirst] = useKeptView("resources:first", false);
   const [allGroups, setAllGroups] = useKeptView("resources:folders", false);
   const first = allFirst ? top.first : top.first.slice(0, FIRST_FILES_SHOWN);
@@ -185,25 +182,27 @@ function Files({
         onOpen={() => menu.openFile(row.doc)}
       />
     );
+  if (first.length + top.starred.length + groups.length === 0) return null;
   // With nothing pinned or loose the first folder is right under the word.
-  if (top.count === 0 && groups.length === 0) return null;
   return (
     <View style={styles.files}>
-      <Section title={WORDS.files} count={top.count}>
-        {first.length > 0 ? (
-          <Group>
-            {first.map(rowOf)}
-            {first.length < top.first.length ? (
-              <AllRow
-                track="Show all files in Resources"
-                words={WORDS.showAll(top.first.length)}
-                here
-                onOpen={() => setAllFirst(true)}
-              />
-            ) : null}
-          </Group>
-        ) : null}
-      </Section>
+      {first.length + groups.length > 0 ? (
+        <Section title={WORDS.files} count={top.count || undefined}>
+          {first.length > 0 ? (
+            <Group>
+              {first.map(rowOf)}
+              {first.length < top.first.length ? (
+                <AllRow
+                  track="Show all files in Resources"
+                  words={WORDS.showAll(top.first.length)}
+                  here
+                  onOpen={() => setAllFirst(true)}
+                />
+              ) : null}
+            </Group>
+          ) : null}
+        </Section>
+      ) : null}
       {top.starred.length > 0 ? (
         <Section title={WORDS.starred} count={top.starred.length}>
           <Group>{top.starred.map(rowOf)}</Group>

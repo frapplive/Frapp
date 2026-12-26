@@ -48,7 +48,7 @@ import { ResourcesBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
-import { ResourcesTopView } from "./resources-top";
+import { ResourcesTopView, TopBackwork } from "./resources-top";
 
 /**
  * Resources on the phone, web's `resources/resources-page.tsx`: one page of
@@ -108,7 +108,14 @@ function LibraryScreen({
   const data = useResourcesData();
   const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
-  const atTop = folder === null && type === null;
+  const place = data.index
+    ? placeFromAddress(data.index, folder, type)
+    : undefined;
+  // Resources' own page: where the address leads once the library says, since
+  // it may name a folder that isn't there yet (`?type=minutes`).
+  const atTop = data.index
+    ? place === undefined
+    : folder === null && type === null;
   const backwork = useBackworkLibrary(hasBackwork && atTop);
   const backworkMenu = useBackworkMenu(
     backworkViewer(access.permissions),
@@ -120,9 +127,6 @@ function LibraryScreen({
   const placeAddress = `${folder ?? ""}\u0000${type ?? ""}`;
   const [typed, setTyped] = useKeptView(`resources:${placeAddress}:search`, "");
   const query = useDeferredValue(typed);
-  const place = data.index
-    ? placeFromAddress(data.index, folder, type)
-    : undefined;
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files.
   const [selecting, setSelecting] = useState(false);
@@ -147,12 +151,15 @@ function LibraryScreen({
   let search: BarSearch | null = null;
   if (data.failed) {
     body = (
-      <ErrorCard
-        title={RESOURCES_WORDS.cantLoad}
-        error={data.error}
-        retrying={data.retrying}
-        onRetry={data.retry}
-      />
+      <>
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
+        {hasBackwork && atTop ? <TopBackwork backwork={backwork} /> : null}
+      </>
     );
   } else if (!data.index) {
     body = <ResourcesBars folder={!atTop} />;

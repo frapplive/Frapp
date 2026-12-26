@@ -40,6 +40,16 @@ const ICONS: Record<BackworkMenuAction, ReactNode> = {
   delete: <S.delete />,
 };
 
+/** On a file whose names are blacked out; its row says so aloud. */
+function RedactedMark() {
+  return (
+    <S.hide
+      aria-hidden="true"
+      className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+    />
+  );
+}
+
 export type BackworkMenu = ReturnType<typeof useBackworkMenu>;
 
 /**
@@ -67,6 +77,7 @@ export function BackworkRows({
           label={[title, meta, redacted && BACKWORK_WORDS.redacted]
             .filter(Boolean)
             .join(", ")}
+          trailing={redacted ? <RedactedMark /> : undefined}
           meta={meta || undefined}
           onOpen={() => menu.download(row)}
           entries={menu.entries(row)}

@@ -20,6 +20,7 @@ import {
   renamedFolderName,
   mayUploadHere,
   resourcesTop,
+  type ResourcesIndex,
   type ResourcesTopRow,
 } from "./resources-view";
 
@@ -68,9 +69,16 @@ function library() {
 const names = (rows: readonly ResourcesTopRow[]) =>
   rows.map((row) => (row.type === "folder" ? row.place.label : row.doc.title));
 
+/** The page's files, under its last meeting unless told there is none. */
+const topOf = (
+  index: ResourcesIndex,
+  stars?: Parameters<typeof resourcesTop>[1],
+  meetingsApart = true,
+) => resourcesTop(index, stars, { meetingsApart });
+
 describe("resourcesTop", () => {
   it("leads with what is pinned, each oldest pin first", () => {
-    const { first } = resourcesTop(library().index);
+    const { first } = topOf(library().index);
     expect(names(first)).toEqual(["Chapter bylaws", "House rules"]);
     expect(first.every((row) => row.pinned)).toBe(true);
     const [bylaws] = first;
@@ -80,10 +88,7 @@ describe("resourcesTop", () => {
   it("puts a pinned folder first of the folders, and one inside another over them", () => {
     const { folders, documents, index } = library();
     expect(
-      resourcesTop(index).groups.map(({ place, pinned }) => [
-        place.label,
-        pinned,
-      ]),
+      topOf(index).groups.map(({ place, pinned }) => [place.label, pinned]),
     ).toEqual([
       ["Chapter-Wide", true],
       ["Committees", false],
@@ -96,7 +101,7 @@ describe("resourcesTop", () => {
       ),
       documents,
     );
-    expect(names(resourcesTop(deeper).first)[0]).toBe("Stewardship");
+    expect(names(topOf(deeper).first)[0]).toBe("Stewardship");
   });
 
   it("lists the files in no folder after them, the last changed first", () => {
@@ -106,7 +111,7 @@ describe("resourcesTop", () => {
       driveCopy("New map", "", "2026-12-01T00:00:00Z", { folder: null }),
     ];
     const index = buildResourceIndex(folders, [...documents, ...loose]);
-    expect(names(resourcesTop(index).first)).toEqual([
+    expect(names(topOf(index).first)).toEqual([
       "Chapter bylaws",
       "House rules",
       "New map",
@@ -121,7 +126,7 @@ describe("resourcesTop", () => {
     const stewardship = index.byFolderName.get(
       "Chapter files / Committees / Stewardship",
     )!;
-    const top = resourcesTop(index, {
+    const top = topOf(index, {
       folder_ids: [stewardship.folder!.id],
       document_ids: [id("F26 Stewardship Transactions"), id("Chapter bylaws")],
     });
@@ -129,7 +134,7 @@ describe("resourcesTop", () => {
       "Stewardship",
       "F26 Stewardship Transactions",
     ]);
-    expect(resourcesTop(index).starred).toEqual([]);
+    expect(topOf(index).starred).toEqual([]);
   });
 
   it("shows a folder's last three, from anywhere in it, saying where inside", () => {
@@ -142,7 +147,7 @@ describe("resourcesTop", () => {
       ),
     );
     const index = buildResourceIndex(folders, [...documents, ...flyers]);
-    const committees = resourcesTop(index).groups.find(
+    const committees = topOf(index).groups.find(
       ({ place }) => place.label === "Committees",
     )!;
     expect(
@@ -154,14 +159,37 @@ describe("resourcesTop", () => {
     ]);
     expect(committees.all).toBe(5);
     // With nothing left out there is no row to see the rest.
-    const [wide] = resourcesTop(library().index).groups;
+    const [wide] = topOf(library().index).groups;
     expect(wide?.all).toBeNull();
   });
 
   it("counts every file but the minutes, whose folder is the meetings' page", () => {
-    const top = resourcesTop(library().index);
+    const top = topOf(library().index);
     expect(top.count).toBe(3);
     expect(top.groups.map(({ place }) => place.label)).not.toContain("Minutes");
+  });
+
+  it("keeps the Minutes folder with the others while no meeting leads to it", () => {
+    const top = topOf(library().index, null, false);
+    expect(top.count).toBe(4);
+    expect(top.groups.map(({ place }) => place.label)).toContain("Minutes");
+  });
+
+  it("lists a pinned Minutes folder with what is pinned", () => {
+    const { folders, documents } = library();
+    const index = buildResourceIndex(
+      folders.map((folder) =>
+        folder.name === "Minutes"
+          ? { ...folder, pinned_at: "2026-10-01T00:00:00Z" }
+          : folder,
+      ),
+      documents,
+    );
+    expect(names(topOf(index).first)[0]).toBe("Minutes");
+    // On its own it is the first of the folders instead, never both.
+    const alone = topOf(index, null, false);
+    expect(names(alone.first)).not.toContain("Minutes");
+    expect(alone.groups[0]?.place.label).toBe("Minutes");
   });
 });
 
@@ -174,7 +202,7 @@ describe("a member's view", () => {
       folders.filter((folder) => folder.name === "Minutes"),
       documents.filter((doc) => doc.folder === "Minutes"),
     );
-    expect(resourcesTop(index)).toEqual({
+    expect(topOf(index)).toEqual({
       count: 0,
       first: [],
       starred: [],

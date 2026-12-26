@@ -23,8 +23,13 @@ import { errorToast, toast } from "../../ui/toast";
  * off past 50 files, saying to narrow further, so the reason is in its words
  * and not only on hover.
  */
-export function BackworkZip({ rows }: { rows: readonly LibraryRow[] }) {
-  const { zipping, make } = useBackworkZip();
+export function BackworkZip({
+  rows,
+  zip: { zipping, make },
+}: {
+  rows: readonly LibraryRow[];
+  zip: BackworkZipping;
+}) {
   const count = rows.length;
   if (zipping) {
     return (
@@ -55,12 +60,15 @@ export function BackworkZip({ rows }: { rows: readonly LibraryRow[] }) {
   );
 }
 
+export type BackworkZipping = ReturnType<typeof useBackworkZip>;
+
 /**
  * The zip itself: signed links for the files (`GET /v1/backwork/download-urls`),
  * fetched and zipped in the browser (`lib/backwork-zip.ts`, which holds the
- * 250 MB cap), then saved. Leaving the view stops a zip mid-way.
+ * 250 MB cap), then saved. The page holds it, so one under way outlives the
+ * search it was asked from; leaving Backwork stops it.
  */
-function useBackworkZip() {
+export function useBackworkZip() {
   const fetchUrls = useFetchBackworkDownloadUrls();
   const [zipping, setZipping] = useState<{
     done: number;

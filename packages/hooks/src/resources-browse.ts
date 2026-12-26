@@ -395,7 +395,7 @@ export function resourcePlaceOf<
 }
 
 /**
- * Where a file lives, for a search result or a Changed lately row
+ * Where a file lives, for a row that stands away from it
  * ("Committees / Stewardship / Fall 2026"), or null at the top.
  */
 export function resourceWhere<

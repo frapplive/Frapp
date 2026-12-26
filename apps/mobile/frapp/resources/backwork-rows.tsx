@@ -18,7 +18,7 @@ import { Dialog } from "../ui/dialog";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import type { SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { errorToast, toast } from "../ui/toast";
 import { KindTile } from "./resource-rows";
 import { useShareOneSheet } from "./share-one-sheet";
@@ -57,6 +57,11 @@ export function BackworkRows({
           label={[title, meta, redacted && BACKWORK_WORDS.redacted]
             .filter(Boolean)
             .join(", ")}
+          trailing={
+            redacted ? (
+              <Symbol name="hide" size="small" tint={color.textMuted} />
+            ) : undefined
+          }
           onOpen={() => menu.share(row)}
           menu={menu.entries(row)}
           more

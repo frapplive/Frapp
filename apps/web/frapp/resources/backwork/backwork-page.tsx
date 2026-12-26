@@ -40,7 +40,6 @@ import { Group } from "../../ui/row";
 import { LinkButton } from "../../ui/section-header";
 import {
   EmptyLine,
-  ErrorCard,
   Skeleton,
   SkeletonClassCards,
   SkeletonRow,
@@ -48,19 +47,25 @@ import {
 import { S } from "../../ui/symbol";
 import { ResourcesPath } from "../resources-place";
 import { Section } from "../section";
+import { BackworkFailed } from "./backwork-failed";
 import { BackworkRows, useBackworkMenu } from "./backwork-menu";
 import {
   BACKWORK_CLEANUP_PATH,
   BACKWORK_UPLOAD_PATH,
   BACKWORK_VIEW_PATH,
 } from "./backwork-paths";
-import { BackworkZip } from "./backwork-zip";
+import {
+  BackworkZip,
+  useBackworkZip,
+  type BackworkZipping,
+} from "./backwork-zip";
 import { ClassLink } from "./class-link";
 
 type Backwork = {
   library: BackworkLibrary;
   classes: readonly BackworkClass[];
   menu: ReturnType<typeof useBackworkMenu>;
+  zip: BackworkZipping;
 };
 
 /**
@@ -91,7 +96,8 @@ export function BackworkPage({
   const library = useBackworkLibrary(true);
   const classes = useBackworkClasses(library.rows);
   const menu = useBackworkMenu(library, viewer, hold);
-  const backwork = { library, classes, menu };
+  const zip = useBackworkZip();
+  const backwork = { library, classes, menu, zip };
   const upload =
     viewer.uploads && !chatOnly
       ? () => router.push(BACKWORK_UPLOAD_PATH)
@@ -150,6 +156,7 @@ function BackworkTop({
   library,
   classes,
   menu,
+  zip,
   inResources,
   viewer,
   hold,
@@ -194,6 +201,7 @@ function BackworkTop({
             search={search}
             classes={classes}
             menu={menu}
+            zip={zip}
             query={query}
             onClear={() => {
               setTyped("");
@@ -246,9 +254,10 @@ function Found({
   search,
   classes,
   menu,
+  zip,
   query,
   onClear,
-}: Pick<Backwork, "classes" | "menu"> & {
+}: Pick<Backwork, "classes" | "menu" | "zip"> & {
   search: ReturnType<typeof useBackworkSearch>;
   query: string;
   onClear: () => void;
@@ -269,7 +278,7 @@ function Found({
     <Section
       title={WORDS.files}
       count={results.length}
-      action={<BackworkZip rows={results.map(({ item }) => item)} />}
+      action={<BackworkZip rows={results.map(({ item }) => item)} zip={zip} />}
     >
       <BackworkRows rows={backworkFound(shown, classes)} menu={menu} />
       {results.length > shown.length ? (
@@ -290,6 +299,7 @@ function ClassPage({
   library,
   classes,
   menu,
+  zip,
   classKey,
   inResources,
 }: Backwork & { classKey: string; inResources: boolean }) {
@@ -315,7 +325,9 @@ function ClassPage({
   return (
     <>
       <ResourcesPath steps={steps} here={entry.name ?? entry.code}>
-        {found.rows.length > 0 ? <BackworkZip rows={found.rows} /> : null}
+        {found.rows.length > 0 ? (
+          <BackworkZip rows={found.rows} zip={zip} />
+        ) : null}
       </ResourcesPath>
       <SearchField
         className="fr:shrink-0"
@@ -327,7 +339,7 @@ function ClassPage({
         <ClassCard
           open
           code={entry.code}
-          name={entry.name ?? undefined}
+          name={entry.about ?? undefined}
           line={backworkClassLine(entry, { teachers: true })}
           color={entry.color}
         />
@@ -348,12 +360,7 @@ function ClassPage({
 /** Before the library is in: its shape, or that it didn't load. */
 function NotRead({ library }: { library: BackworkLibrary }) {
   return library.failed ? (
-    <ErrorCard
-      title={WORDS.cantLoad}
-      error={library.error}
-      retrying={library.retrying}
-      onRetry={library.retry}
-    />
+    <BackworkFailed library={library} />
   ) : (
     <Skeleton
       label={WORDS.loading}

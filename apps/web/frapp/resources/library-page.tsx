@@ -69,7 +69,7 @@ import { ResourcesBars } from "./resources-bars";
 import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch } from "./resources-search";
-import { ResourcesTopView } from "./resources-top";
+import { ResourcesTopView, TopBackwork } from "./resources-top";
 
 /** Each header action's symbol, as the phone's (`resources-screen.tsx`). */
 const HEADER_ICONS: Record<ResourcesHeaderAction, ReactNode> = {
@@ -136,7 +136,11 @@ export function LibraryPage({
   const library = useResourceSearchLibrary(data.index);
   const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
   const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
-  const atTop = folderParam === null && typeParam === null;
+  // Resources' own page: where the address leads once the library says, since
+  // it may name a folder that isn't there yet (`?type=minutes`).
+  const atTop = data.index
+    ? place === undefined
+    : folderParam === null && typeParam === null;
   const backwork = useBackworkLibrary(viewer !== null && atTop);
   const backworkMenu = useBackworkMenu(
     backwork,
@@ -257,12 +261,15 @@ export function LibraryPage({
   let body;
   if (data.failed) {
     body = (
-      <ErrorCard
-        title={RESOURCES_WORDS.cantLoad}
-        error={data.error}
-        retrying={data.retrying}
-        onRetry={data.retry}
-      />
+      <>
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
+        {viewer && atTop ? <TopBackwork backwork={backwork} /> : null}
+      </>
     );
   } else if (!data.index) {
     body = <ResourcesBars folder={!atTop} />;

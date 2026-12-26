@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_PLACES } from "@repo/validation";
 import type { BackworkResource } from "@repo/hooks";
+import { saveBlob } from "@/lib/backwork-zip";
 import { BackworkPage } from "./backwork-page";
 
 /**
@@ -309,6 +310,29 @@ describe("a search", () => {
     expect(
       screen.getByRole("link", { name: /^MATH 1010/ }),
     ).toBeInTheDocument();
+  });
+
+  it("finishes a zip under way when the search it was asked from changes", async () => {
+    let finish: (made: object) => void = () => {};
+    let stopped: AbortSignal | undefined;
+    state.fetchUrls.mockResolvedValue([]);
+    state.zip.mockImplementation((_files, { signal }) => {
+      stopped = signal;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+    draw();
+    const field = screen.getByPlaceholderText("Search");
+    await userEvent.type(field, "quiz");
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Download 1 as a zip" }),
+    );
+    await userEvent.clear(field);
+    await screen.findByRole("heading", { name: "Added lately" });
+    expect(stopped?.aborted).toBe(false);
+    finish({ blob: new Blob(), added: 1, missed: 0 });
+    await vi.waitFor(() => expect(saveBlob).toHaveBeenCalled());
   });
 
   it("holds the zip past 50 files, saying to narrow", async () => {

@@ -86,16 +86,36 @@ const classes = () =>
 
 describe("backworkClasses", () => {
   it("makes a card of each class, A to Z by code, and one of what names none", () => {
-    expect(classes().map(({ code, name }) => [code, name])).toEqual([
-      ["MATH 210", "Mathematics"],
-      ["MATH 2010", "Calculus II"],
-      ["PHYS 1100", "Physics"],
-      ["Other files", null],
+    expect(
+      classes().map(({ code, name, about }) => [code, name, about]),
+    ).toEqual([
+      // Nobody has named it, so its card says its department.
+      ["MATH 210", null, "Mathematics"],
+      ["MATH 2010", "Calculus II", "Calculus II"],
+      ["PHYS 1100", null, "Physics"],
+      ["Other files", null, null],
     ]);
     expect(classes().at(-1)).toMatchObject({
       key: OTHER_CLASS_KEY,
       color: "plain",
     });
+  });
+
+  it("keeps a class whole when its number was typed two ways", () => {
+    const honors = backworkClasses(
+      toLibraryRows(
+        [
+          file("upper", { course_number: "2010H" }),
+          file("lower", { course_number: "2010h" }),
+        ],
+        departments,
+        professors,
+        courses,
+      ),
+    );
+    expect(honors.map(({ code, rows }) => [code, rows.length])).toEqual([
+      ["MATH 2010H", 2],
+    ]);
   });
 
   it("colours a department one way, and no two alike while there are enough", () => {

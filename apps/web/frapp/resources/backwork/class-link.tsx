@@ -15,7 +15,7 @@ export function ClassLink({ entry }: { entry: BackworkClass }) {
       track="Class in Backwork"
       label={backworkClassLabel(entry)}
       code={entry.code}
-      name={entry.name ?? undefined}
+      name={entry.about ?? undefined}
       line={backworkClassLine(entry)}
       color={entry.color}
       href={backworkClassPath(entry.key)}

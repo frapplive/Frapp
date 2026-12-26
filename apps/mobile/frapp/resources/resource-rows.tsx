@@ -18,8 +18,10 @@ import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { paper } from "@repo/theme/paper";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
 import { FileTile } from "@repo/ui/phone/file-tile";
+import { moreLabel } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { resourcesPath } from "../shell/places";
+import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { type MenuEntry, useThingMenu } from "../ui/menu";
@@ -191,8 +193,9 @@ export function AllRow({
 }
 
 /**
- * A folder's name over its files on Resources' own page: a press opens it, a
- * hold is its menu, and a folder not everyone sees says who does.
+ * A folder's name over its files on Resources' own page: a press opens it, its
+ * ⋯ and a hold are its menu, and a mark says who sees it, in words too where
+ * that isn't everyone.
  */
 export function FolderHeading({
   place,
@@ -207,11 +210,10 @@ export function FolderHeading({
 }) {
   const box = useRef<View>(null);
   const thing = useThingMenu(entries, { label: place.label, box });
-  const limited =
-    place.folder && !resourceAudienceOpen(place.folder.who_can_see);
-  const who = limited ? placeAudience(place, audience) : null;
+  const who = placeAudience(place, audience);
+  const open = !!place.folder && resourceAudienceOpen(place.folder.who_can_see);
   return (
-    <>
+    <View style={styles.headingLine}>
       <Pressable
         ref={box}
         {...pressTag("Resource folder heading")}
@@ -241,26 +243,45 @@ export function FolderHeading({
         {pinned ? <PinMark /> : null}
         {who ? (
           <View style={styles.who}>
-            <AudienceMark open={false} />
-            <Text style={styles.count} numberOfLines={1}>
-              {who}
-            </Text>
+            <AudienceMark open={open} />
+            {open ? null : (
+              <Text style={styles.count} numberOfLines={1}>
+                {who}
+              </Text>
+            )}
           </View>
         ) : null}
       </Pressable>
+      {thing.has ? (
+        <IconButton
+          symbol="more"
+          label={moreLabel(place.label)}
+          track="Resource folder heading: more"
+          size="small"
+          held={thing.isOpen}
+          onPress={thing.open}
+        />
+      ) : null}
       {thing.node}
-    </>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  headingLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingLeft: size.screenInset,
+    paddingRight: size.screenInset + size.controlInset,
+  },
   heading: {
+    flex: 1,
     minHeight: size.touch,
     flexDirection: "row",
     alignItems: "center",
     gap: space[1.5],
-    paddingHorizontal: size.screenInset,
   },
   pressed: { opacity: opacity.pressed },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },

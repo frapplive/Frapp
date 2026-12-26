@@ -5,12 +5,10 @@ import { buildResourceIndex, resourceAudienceLabel } from "./resources-browse";
 import {
   isMinutesPlace,
   lastMeeting,
-  minutesFound,
   minutesList,
   minutesRootPlace,
   type MinutesReads,
   type useLastMeeting,
-  type useMinutesFound,
   type useMinutesList,
 } from "./resources-minutes";
 import type { ResourceViewer } from "./resource-menu";
@@ -256,11 +254,23 @@ export function resourcesDataFixture({
  * library reads these: `source.backwork` is its files, all in Mathematics or
  * in no department. Import it as `minutesListMocks` is.
  */
-export function backworkMocks(source: { backwork: unknown[] }) {
-  const read = (data: () => unknown[]) => () => ({
-    data: data(),
-    isError: false,
-  });
+export function backworkMocks(source: {
+  backwork: unknown[];
+  /** How its reads stand; read when left out. */
+  backworkReads?: "waiting" | "failed";
+}) {
+  // A read that isn't enabled answers nothing, as React Query's doesn't.
+  const read = (data: () => unknown[]) => (options?: { enabled?: boolean }) => {
+    const failed = source.backworkReads === "failed";
+    const has = !source.backworkReads && options?.enabled !== false;
+    return {
+      data: has ? data() : undefined,
+      isError: failed,
+      error: failed ? new Error("down") : null,
+      isFetching: false,
+      refetch: () => {},
+    };
+  };
   const write = () => ({
     mutate: () => {},
     mutateAsync: async () => ({}),
@@ -347,14 +357,6 @@ export function minutesListMocks(
       failed: false,
       refetch: source.rereadMinutes,
     }),
-    useMinutesFound: (
-      ...[docs, query, now]: Parameters<typeof useMinutesFound>
-    ): ReturnType<typeof useMinutesFound> =>
-      minutesFound(
-        docs,
-        new Map(source.meetings.map((row) => [row.id, row])),
-        { colourOf, now, query },
-      ),
     useMinutesList: ({
       place,
       filter,

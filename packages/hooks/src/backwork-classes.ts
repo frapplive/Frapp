@@ -24,8 +24,10 @@ export type BackworkClass = {
   key: string;
   /** What the college calls it: "MATH 2010". */
   code: string;
-  /** What it is: "Calculus II". */
+  /** What it is, once someone has named it: "Calculus II". */
   name: string | null;
+  /** Under its code: its name, or its department's while it has none. */
+  about: string | null;
   color: TicketColour;
   /** Who teaches it, as far as its files say. */
   professors: readonly string[];
@@ -47,8 +49,9 @@ const CODE_ORDER = new Intl.Collator("en", {
   sensitivity: "base",
 });
 
+/** One class however its files typed its number: "2010h" is "2010H". */
 export function backworkClassKey(row: LibraryRow): string {
-  return row.course ?? OTHER_CLASS_KEY;
+  return row.course?.toUpperCase() ?? OTHER_CLASS_KEY;
 }
 
 /** Where a department starts looking for its colour, the same every time. */
@@ -104,7 +107,8 @@ export function backworkClasses(rows: readonly LibraryRow[]): BackworkClass[] {
       return {
         key,
         code: other ? OTHER_CLASS : key,
-        name: other ? null : first.courseLabel,
+        name: other ? null : (first.courseEntry?.name ?? null),
+        about: other ? null : first.courseLabel,
         color:
           (!other && first.department && colours.get(first.department.code)) ||
           "plain",
@@ -142,8 +146,11 @@ export function backworkClassLine(
 }
 
 /** A class's card said aloud. */
-export function backworkClassLabel(entry: BackworkClass): string {
-  return [entry.code, entry.name, backworkClassLine(entry)]
+export function backworkClassLabel(
+  entry: BackworkClass,
+  options?: { teachers?: boolean },
+): string {
+  return [entry.code, entry.about, backworkClassLine(entry, options)]
     .filter(Boolean)
     .join(", ");
 }
@@ -175,6 +182,7 @@ export type BackworkFileRow = {
   /** The letters on its tile, or null for a symbol. */
   says: string | null;
   color: TicketColour;
+  /** Its names are blacked out. */
   redacted: boolean;
 };
 
@@ -205,7 +213,7 @@ function fileRow(
     title:
       own ||
       (inClass
-        ? `${row.courseEntry?.name ?? entry.code}, ${typeAndNumber(row)}`
+        ? `${entry.name ?? entry.code}, ${typeAndNumber(row)}`
         : typeAndNumber(row)),
     meta: [
       // The nickname a search matched, so the row says why it is there.

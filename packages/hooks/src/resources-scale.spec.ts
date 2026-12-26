@@ -98,7 +98,9 @@ describe("Resources at the real Drive's size", () => {
     const typo = time('search "budgte 2"', () =>
       searchResources(index.value, prepared.value, "budgte 2"),
     );
-    const top = time("the page", () => resourcesTop(index.value));
+    const top = time("the page", () =>
+      resourcesTop(index.value, null, { meetingsApart: true }),
+    );
 
     // Every folder is somewhere to stand, and every file is in one place.
     const places = [...index.value.byKey.values()];

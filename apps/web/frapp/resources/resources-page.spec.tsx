@@ -32,6 +32,7 @@ import {
   resetResourceRowIds,
   resourcesDataFixture,
 } from "@repo/hooks/resources-fixtures";
+import { BACKWORK_WORDS } from "@repo/hooks/backwork-view";
 import { ResourcesPage } from "./resources-page";
 
 /**
@@ -81,6 +82,7 @@ const state = vi.hoisted(() => ({
   toWrite: [] as ActivityMinutesToWrite[],
   /** Backwork's files, for a member with it. */
   backwork: [] as unknown[],
+  backworkReads: undefined as "waiting" | "failed" | undefined,
   minutesReads: "read" as "waiting" | "failed" | "read",
   startMinutes: vi.fn(),
   rereadMinutes: vi.fn(),
@@ -95,6 +97,7 @@ const said = vi.hoisted(() => ({ toast: vi.fn() }));
 vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useChatOnly: () => state.chatOnly,
+  useMeetingsOn: () => true,
   useReadOnlyNotice: () =>
     state.chatOnly
       ? { title: "Read only", meta: "Northfield's plan ended October 31" }
@@ -165,6 +168,20 @@ vi.mock("./backwork/backwork-page", () => ({
   }) => (
     <p>{`Backwork's page, ${classKey ?? "every class"}${inResources ? "" : ", alone"}`}</p>
   ),
+}));
+// What a search of the meetings reads (`useMinutesFound`).
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMeetings: () => ({
+    data: state.meetings,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-event-types")>()),
+  useEventTypeColours: () => ({ colourOf: () => "plain", settled: true }),
 }));
 vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
@@ -359,6 +376,7 @@ beforeEach(() => {
   state.toWrite = [];
   state.backwork = [BACKWORK_MIDTERM];
   state.minutesReads = "read";
+  state.backworkReads = undefined;
   state.startMinutes.mockReset();
 });
 
@@ -389,17 +407,18 @@ describe("Resources' own page", () => {
       "Chapter bylaws, PDF, House, November 1, Pinned",
     ]);
     expect(screen.getAllByText("Chapter bylaws")).toHaveLength(1);
-    // Only a folder not everyone sees says who does, beside the lock.
+    // A folder not everyone sees says who does, beside the lock.
     const committees = screen.getByRole("link", { name: /^Committees/ });
     expect(committees).toHaveTextContent("Officers");
     expect(
       committees.querySelector("[data-audience='limited']"),
     ).not.toBeNull();
-    expect(
-      screen
-        .getByRole("link", { name: /^House/ })
-        .querySelector("[data-audience]"),
-    ).toBeNull();
+    // One everyone can see has the open mark alone, and says so aloud.
+    const house = screen.getByRole("link", {
+      name: "House, 2 files · Everyone in the chapter",
+    });
+    expect(house.querySelector("[data-audience='open']")).not.toBeNull();
+    expect(house).not.toHaveTextContent("Everyone");
   });
 
   it("goes to all the meetings, all the classes, one class and a folder, each its own page", () => {
@@ -417,6 +436,73 @@ describe("Resources' own page", () => {
     ] as const) {
       expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
     }
+  });
+
+  it("opens a folder's menu from the ⋯ beside its name (#7900)", async () => {
+    render(<ResourcesPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for House" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Pin for the chapter" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists the Minutes folder with the others while no meeting leads to it", () => {
+    const { folders, documents } = officerLibrary();
+    state.data = resources({
+      folders,
+      documents: [
+        ...documents.filter((row) => row.folder !== "Minutes"),
+        documentRow("Fall minutes.pdf", { folder: "Minutes" }),
+      ],
+    });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("heading", { name: "Last meeting" })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Minutes/ })).toHaveAttribute(
+      "href",
+      "/documents?folder=Minutes",
+    );
+  });
+
+  it("shows starred minutes when they are all the library holds", () => {
+    const { folders, documents } = officerLibrary();
+    const minutes = documents.filter((row) => row.folder === "Minutes");
+    state.data = resources({
+      folders: folders.filter((row) => row.name === "Minutes"),
+      documents: minutes,
+    });
+    state.stars = { folder_ids: [], document_ids: [minutes[0]!.id] };
+    render(<ResourcesPage />);
+    expect(section("Starred")).toHaveTextContent(minutes[0]!.title);
+  });
+
+  it("holds the classes' shape while Backwork reads, and says when it didn't load", () => {
+    state.permissions = ["backwork:upload"];
+    state.backworkReads = "waiting";
+    render(<ResourcesPage />);
+    const reading = section("Backwork");
+    expect(reading).not.toHaveTextContent("MATH 1010");
+    expect(reading.querySelector("[aria-busy], [aria-hidden]")).not.toBeNull();
+    cleanup();
+    state.backworkReads = "failed";
+    render(<ResourcesPage />);
+    expect(section("Backwork")).toHaveTextContent(BACKWORK_WORDS.cantLoad);
+    expect(section("Files")).toBeInTheDocument();
+  });
+
+  it("reads Backwork wherever the page is drawn, `type=minutes` with no Minutes folder too", () => {
+    state.permissions = ["backwork:upload"];
+    const { folders, documents } = officerLibrary();
+    state.data = resources({
+      folders: folders.filter((row) => row.name !== "Minutes"),
+      documents: documents.filter((row) => row.folder !== "Minutes"),
+    });
+    state.params = new URLSearchParams("type=minutes");
+    render(<ResourcesPage />);
+    expect(
+      screen.getByRole("link", { name: /^MATH 1010/ }),
+    ).toBeInTheDocument();
   });
 
   it("draws no Backwork, nor reads it, for a member without it", () => {
@@ -626,6 +712,19 @@ describe("loading and error", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalled();
   });
+
+  it("still leads to Backwork while the documents didn't load", () => {
+    state.permissions = ["backwork:upload"];
+    state.data = resourcesDataFixture({
+      ...officerLibrary(),
+      viewer: { manages: true, uploads: true },
+      over: { index: null, failed: true },
+    });
+    render(<ResourcesPage />);
+    expect(
+      screen.getByRole("link", { name: "All classes" }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("search (R4Search)", () => {
@@ -646,6 +745,17 @@ describe("search (R4Search)", () => {
     expect(await screen.findByText("Midterm 2")).toBeInTheDocument();
     expect(section("Backwork")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /^Files/ })).toBeNull();
+  });
+
+  it("says when Backwork didn't load, never that nothing matches", async () => {
+    state.permissions = ["backwork:upload"];
+    state.backworkReads = "failed";
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search"), "midterm");
+    expect(
+      await screen.findByText(BACKWORK_WORDS.cantLoad),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing for/)).toBeNull();
   });
 
   it("looks only inside the place it was typed in", async () => {

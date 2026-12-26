@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import {
-  MINUTES_LIST_WORDS as WORDS,
+  meetingTake,
   minutesOpeningWebHref,
   minutesRowOpening,
+  type MeetingWriting,
   type MinutesListRow,
   type ResourcesIndex,
 } from "@repo/hooks";
@@ -27,32 +28,13 @@ export function MeetingTicket({
   index: ResourcesIndex;
   menu: ReturnType<typeof useResourceMenu>;
   /** Starts a meeting's minutes, on the page that lists those with none. */
-  writing?: {
-    key: string | null;
-    start: (row: Extract<MinutesListRow, { kind: "to-write" }>) => void;
-  };
+  writing?: MeetingWriting;
 }) {
   const router = useRouter();
-  const take =
-    row.kind === "draft" && row.mine
-      ? {
-          word: WORDS.finish,
-          label: WORDS.finishLabel(row.named),
-          track: "Finish minutes",
-          unmet: null,
-          pending: false,
-          onPress: () => router.push(minutesEditorWebHref(row.meetingId)),
-        }
-      : row.kind === "to-write" && writing
-        ? {
-            word: WORDS.write,
-            label: WORDS.writeLabel(row.named),
-            track: "Write minutes",
-            unmet: null,
-            pending: writing.key === row.key,
-            onPress: () => writing.start(row),
-          }
-        : null;
+  const take = meetingTake(row, {
+    finish: (meetingId) => router.push(minutesEditorWebHref(meetingId)),
+    writing,
+  });
   return (
     <PressedMeeting
       track="Meeting in Resources"

@@ -27,7 +27,7 @@ const TILES: Record<FileKind, FileTileLook> = {
   word: { says: "DOC", color: "sky" },
   slides: { says: "PPT", color: "amber" },
   spreadsheet: { says: "XLS", color: "green" },
-  image: { says: "JPG", color: "pink" },
+  image: { says: "IMG", color: "pink" },
   other: { says: null, color: "plain" },
 };
 

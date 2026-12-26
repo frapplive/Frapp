@@ -54,8 +54,17 @@ import { mkdir, rm, readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { GENERAL_ROW_SHOWN, signInOnMobile } from "./mobile-sign-in.mjs";
-import { LOCAL_DEMO_EMAIL, LOCAL_DEMO_PASSWORD, TEMPLATE_NAMESPACE, demoIds } from "./seed-demo.mjs";
-import { APP_STORE_PRESET, STORE_SCALE, storeSetProblems } from "./store-screenshots.mjs";
+import {
+  LOCAL_DEMO_EMAIL,
+  LOCAL_DEMO_PASSWORD,
+  TEMPLATE_NAMESPACE,
+  demoIds,
+} from "./seed-demo.mjs";
+import {
+  APP_STORE_PRESET,
+  STORE_SCALE,
+  storeSetProblems,
+} from "./store-screenshots.mjs";
 import { composeProblems, composeStoreFrames } from "./store-frames.mjs";
 
 const MOBILE_URL = process.env.MOBILE_URL ?? "http://localhost:3002";
@@ -63,9 +72,14 @@ const OUT_ROOT = process.env.OUT_ROOT ?? "screenshots";
 const APP_DIR = path.join(OUT_ROOT, "mobile-app");
 
 const STORE = process.argv.includes("--store") || process.env.STORE === "1";
-for (const [retired, env] of [["--app-store", "APP_STORE"], ["--google-play", "GOOGLE_PLAY"]]) {
+for (const [retired, env] of [
+  ["--app-store", "APP_STORE"],
+  ["--google-play", "GOOGLE_PLAY"],
+]) {
   if (process.argv.includes(retired) || process.env[env] === "1") {
-    throw new Error(`${retired} (${env}=1) is retired: --store captures once and frames both store sets.`);
+    throw new Error(
+      `${retired} (${env}=1) is retired: --store captures once and frames both store sets.`,
+    );
   }
 }
 
@@ -77,11 +91,11 @@ const PASSWORD = process.env.DEMO_PASSWORD ?? LOCAL_DEMO_PASSWORD;
  * The demo seed's last posted Chapter Meeting (Sunday a week back), whose
  * People tab has attendance marked: the officer's view the store set shows.
  */
-const EVENT_ID = process.env.EVENT_ID ?? `${demoIds(TEMPLATE_NAMESPACE).prefix}3000000000f1`;
+const EVENT_ID =
+  process.env.EVENT_ID ?? `${demoIds(TEMPLATE_NAMESPACE).prefix}3000000000f1`;
 
 /** The demo chapter's #general. */
 const GENERAL_ID = `${demoIds(TEMPLATE_NAMESPACE).prefix}4000000000b2`;
-
 
 /** iPhone 16 Pro logical size, in points. */
 const PHONE = { width: 402, height: 874 };
@@ -145,7 +159,8 @@ const bodyText = () => document.body.innerText;
  */
 const GENERAL_THREAD_SHOWN = () =>
   Boolean(document.querySelector('[aria-label="Messages in general"]')) &&
-  document.querySelectorAll('[aria-label*=" AM, "], [aria-label*=" PM, "]').length > 3;
+  document.querySelectorAll('[aria-label*=" AM, "], [aria-label*=" PM, "]')
+    .length > 3;
 
 /**
  * The "Signed in on this ..." card a fresh sign-in leaves in the first
@@ -214,7 +229,11 @@ const STORE_SCREENS = [
     ready: () =>
       Boolean(document.querySelector('[aria-label="Channels"]')) &&
       Boolean(document.querySelector('[aria-label="Up next"]')) &&
-      Boolean(document.querySelector('[aria-label$=" unread messages"], [aria-label$=" unread message"]')),
+      Boolean(
+        document.querySelector(
+          '[aria-label$=" unread messages"], [aria-label$=" unread message"]',
+        ),
+      ),
   },
   {
     slug: "02-calendar",
@@ -244,8 +263,8 @@ const STORE_SCREENS = [
     route: "/resources",
     label: "Resources — minutes and the chapter's documents",
     ready: () =>
-      document.body.innerText.includes("Changed lately") &&
-      document.body.innerText.includes("Meeting Minutes"),
+      document.body.innerText.includes("All meetings") &&
+      document.body.innerText.includes("All classes"),
   },
   {
     slug: "06-profile",
@@ -394,8 +413,12 @@ const STORE_FROM_HOUR_UTC = 13;
 
 async function captureStoreSet(browser) {
   const rawDir = path.join(OUT_ROOT, "store-raw");
-  const dirs = [rawDir, ...["app-store", "google-play"].map((f) => path.join(OUT_ROOT, f))];
-  const clear = () => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
+  const dirs = [
+    rawDir,
+    ...["app-store", "google-play"].map((f) => path.join(OUT_ROOT, f)),
+  ];
+  const clear = () =>
+    Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true })));
   await clear();
 
   // Refuse the copy, and a frame list that has drifted from STORE_SCREENS,
@@ -403,7 +426,9 @@ async function captureStoreSet(browser) {
   const planned = composeProblems(STORE_SCREENS.map((s) => s.slug));
   if (planned.length) {
     failures.push(...planned);
-    console.log("\nStore sets not written: the frames don't fit the screens, see below.");
+    console.log(
+      "\nStore sets not written: the frames don't fit the screens, see below.",
+    );
     return;
   }
   await mkdir(rawDir, { recursive: true });
@@ -446,8 +471,17 @@ async function captureStoreSet(browser) {
   // captureRunningApp words and records its own screen failures.
   const screenFailures = failures.slice(failuresBefore);
   const read = (list) =>
-    Promise.all(list.map(async ({ slug, file }) => ({ slug, bytes: await readFile(file) })));
-  const problems = storeSetProblems(APP_STORE_PRESET, await read(shots), screenFailures);
+    Promise.all(
+      list.map(async ({ slug, file }) => ({
+        slug,
+        bytes: await readFile(file),
+      })),
+    );
+  const problems = storeSetProblems(
+    APP_STORE_PRESET,
+    await read(shots),
+    screenFailures,
+  );
 
   let sets = [];
   if (!problems.length) {
@@ -458,7 +492,10 @@ async function captureStoreSet(browser) {
         capturedSlugs: shots.map((s) => s.slug),
       });
       for (const set of sets) {
-        for (const problem of storeSetProblems(set.preset, await read(set.files))) {
+        for (const problem of storeSetProblems(
+          set.preset,
+          await read(set.files),
+        )) {
           problems.push(`${set.preset.name}: ${problem}`);
         }
       }
@@ -475,13 +512,17 @@ async function captureStoreSet(browser) {
   // leaves nothing behind to upload.
   if (problems.length) {
     await clear();
-    console.log("\nStore sets not written: store-raw/, app-store/ and google-play/ removed, see below.");
+    console.log(
+      "\nStore sets not written: store-raw/, app-store/ and google-play/ removed, see below.",
+    );
     return;
   }
 
   for (const { preset, dir, files } of sets) {
     const { width, height } = preset.pixels;
-    console.log(`\n${files.length} ${preset.name} frames, ${width}x${height} -> ${dir}`);
+    console.log(
+      `\n${files.length} ${preset.name} frames, ${width}x${height} -> ${dir}`,
+    );
     for (const { slug } of files) console.log(`  ${slug}.png`);
   }
 }
