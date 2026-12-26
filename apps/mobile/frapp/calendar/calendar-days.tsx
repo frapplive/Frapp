@@ -5,7 +5,7 @@ import {
   CALENDAR_WORDS,
   calendarTaskMenuTarget,
   calendarTaskOpenId,
-  dayRuns,
+  calendarTaskStub,
   eventTicket,
   eventTicketLabel,
   nothingOnSchedule,
@@ -24,7 +24,6 @@ import { useWarmRecord } from "@repo/hooks/place-reads";
 import type { PaperBox } from "@repo/hooks/paper-box";
 import { asRoute } from "@/lib/href";
 import { color, opacity, size, space, text } from "@repo/theme/phone";
-import { noteSize, type NoteSize } from "@repo/ui/phone/note";
 import { Picture } from "@repo/ui/phone/drawing";
 import { Ticket } from "@repo/ui/phone/ticket";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -35,12 +34,11 @@ import { DaySection } from "../ui/day-list";
 import { useOwnInset } from "../ui/edge";
 import { EmptyPlace, NothingFound } from "../ui/empty-place";
 import { useThingMenu } from "../ui/menu";
-import { PressedNote } from "../ui/notes";
-import { PaperGrid } from "../ui/paper";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { PressedTask, TaskFace, TaskStack } from "../ui/task-card";
 import { tellNoticeAs } from "../ui/toast";
-import { WaitingNote } from "./waiting-note";
+import { WaitingCard } from "./waiting-card";
 
 const sayTicked = tellNoticeAs("calendar: ticked");
 
@@ -91,20 +89,12 @@ function EventTicket({
   );
 }
 
-/** A task's note: opens its page, and a long press is its menu (#8003). */
-function TaskNote({
-  row,
-  box,
-  size,
-}: {
-  row: TaskRow;
-  box: PaperBox | null;
-  size: NoteSize;
-}) {
+/** A task's card: opens its page, and a long press is its menu (#8003). */
+function DayTask({ row, box }: { row: TaskRow; box: PaperBox | null }) {
   const router = useRouter();
   const warm = useWarmRecord();
   const id = calendarTaskOpenId(row.task);
-  // A note of one group's copies acts on every copy; one that merged copies
+  // A card of one group's copies acts on every copy; one that merged copies
   // of different tasks by title has no menu (`calendarTaskMenuTarget`).
   const target = calendarTaskMenuTarget(row.task);
   const menu = useTaskRowMenu(
@@ -112,15 +102,19 @@ function TaskNote({
     target?.group ?? false,
     box && !box.done ? box.onPress : undefined,
   );
+  const stub = calendarTaskStub(row.task);
+  const [person, ...others] = "people" in stub ? stub.people : [];
   return (
-    <PressedNote
+    <PressedTask
       track="Calendar task"
       title={row.task.title}
       line={row.meta}
       late={row.late && !box?.done}
-      symbol="task"
-      box={box}
-      size={size}
+      box={box ?? ("box" in stub ? stub.box : null)}
+      symbol="people"
+      lead={
+        person && others.length === 0 ? <TaskFace userId={person} /> : undefined
+      }
       menu={menu}
       onPressIn={id ? () => warm({ kind: "task", id }) : undefined}
       onOpen={id ? () => router.push(asRoute(taskPath(id))) : undefined}
@@ -150,15 +144,11 @@ export function WaitingOnYou({
           ) : undefined
         }
       />
-      <PaperGrid>
+      <TaskStack>
         {first.map((row) => (
-          <WaitingNote
-            key={row.taskId}
-            waiting={row}
-            size={noteSize(first.length)}
-          />
+          <WaitingCard key={row.taskId} waiting={row} />
         ))}
-      </PaperGrid>
+      </TaskStack>
     </View>
   );
 }
@@ -184,50 +174,33 @@ function Day({
   return (
     <DaySection heading={entry.heading} date={entry.date}>
       {overdue ? (
-        <PaperGrid>
-          {[
-            <PressedNote
-              key="overdue"
-              track="Calendar overdue tasks"
-              title={CALENDAR_WORDS.overdue(overdue.count)}
-              line={overdue.line}
-              late
-              symbol="task"
-              size={noteSize(1)}
-              onOpen={() => onTasks(overdue.whose)}
-            />,
-          ]}
-        </PaperGrid>
+        <TaskStack>
+          <PressedTask
+            track="Calendar overdue tasks"
+            title={CALENDAR_WORDS.overdue(overdue.count)}
+            line={overdue.line}
+            late
+            symbol="task"
+            onOpen={() => onTasks(overdue.whose)}
+          />
+        </TaskStack>
       ) : null}
-      {dayRuns(entry.rows).map((run) => {
-        const tasks = run.filter((row) => row.kind === "task");
-        if (tasks.length > 0) {
-          return (
-            <PaperGrid key={tasks[0]!.key}>
-              {tasks.map((row) => (
-                <TaskNote
-                  key={row.key}
-                  row={row}
-                  box={held ? null : boxOf(entry, row)}
-                  size={noteSize(tasks.length)}
-                />
-              ))}
-            </PaperGrid>
-          );
-        }
-        return run.map((row) =>
-          row.kind === "event" ? (
-            <EventTicket key={row.key} row={row} menu={menu} />
-          ) : row.kind === "birthday" ? (
-            <View key={row.key} style={styles.birthday}>
-              <Picture name="cake" style={styles.cake} />
-              <Text style={styles.birthdayWords}>
-                {CALENDAR_WORDS.birthday(row.birthday)}
-              </Text>
-            </View>
-          ) : null,
-        );
-      })}
+      {entry.rows.map((row) =>
+        row.kind === "task" ? (
+          <TaskStack key={row.key}>
+            <DayTask row={row} box={held ? null : boxOf(entry, row)} />
+          </TaskStack>
+        ) : row.kind === "event" ? (
+          <EventTicket key={row.key} row={row} menu={menu} />
+        ) : row.kind === "birthday" ? (
+          <View key={row.key} style={styles.birthday}>
+            <Picture name="cake" style={styles.cake} />
+            <Text style={styles.birthdayWords}>
+              {CALENDAR_WORDS.birthday(row.birthday)}
+            </Text>
+          </View>
+        ) : null,
+      )}
       {entry.rows.length === 0 && !overdue ? empty : null}
     </DaySection>
   );
@@ -235,8 +208,8 @@ function Day({
 
 /**
  * What is on, day by day, from the one picked on the wall (#9143), web's
- * `calendar/calendar-days.tsx`: a birthday as a line, a task as a note with a
- * box to tick, an event as its ticket.
+ * `calendar/calendar-days.tsx`: a birthday as a line, a task as its card with
+ * a box to tick, an event as its ticket.
  */
 export function CalendarDays({
   schedule,

@@ -38,17 +38,14 @@ export function DaySection({
 
 /**
  * A task's circle: empty while it is open (R2Phones). Red once it is
- * late; brighter for one due today, so today's tasks stand out from the
- * days ahead without a word (a status never takes the chapter accent).
+ * late.
  * Ticked once it is done, in a checkbox's ticked look (`ui/checkbox.tsx`).
  */
 export function TaskCircle({
   overdue = false,
-  today = false,
   done = false,
 }: {
   overdue?: boolean;
-  today?: boolean;
   done?: boolean;
 }) {
   if (done) {
@@ -67,11 +64,7 @@ export function TaskCircle({
       style={[
         styles.circle,
         {
-          borderColor: overdue
-            ? color.bad
-            : today
-              ? color.text
-              : color.controlMark,
+          borderColor: overdue ? color.bad : color.controlMark,
         },
       ]}
       accessibilityElementsHidden

@@ -46,8 +46,8 @@ export function MessageCard({
    */
   onChip?: ChipPress | null;
   /**
-   * The row's press and hold, for a card that is rows its reader presses: a
-   * hold on one still opens the message's sheet.
+   * The row's press and hold, for a card its reader presses, whole or by its
+   * rows: a hold on one still opens the message's sheet.
    */
   onHold?: () => void;
 }) {
@@ -59,7 +59,12 @@ export function MessageCard({
       return <PollCard message={message} payload={card.payload} kit={kit} />;
     case "task":
       return (
-        <TaskCard payload={card.payload} confirmed={confirmed} kit={kit} />
+        <TaskCard
+          payload={card.payload}
+          confirmed={confirmed}
+          kit={kit}
+          onHold={onHold}
+        />
       );
     case "minutes":
       return <MinutesCard payload={card.payload} />;

@@ -39,6 +39,7 @@ import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { ConfirmDelete } from "./roles-parts";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -168,7 +169,7 @@ function FormScreen() {
         ),
       );
     body = (
-      <View style={styles.stack}>
+      <AtInset style={styles.stack}>
         {manage ? (
           <GroupNote>{WORDS.form.intro}</GroupNote>
         ) : (
@@ -318,7 +319,7 @@ function FormScreen() {
             onPress={() => setReplacing(true)}
           />
         ) : null}
-      </View>
+      </AtInset>
     );
   }
   return (
@@ -434,7 +435,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const [deleting, setDeleting] = useState(false);
   if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
   return (
-    <View style={styles.stack}>
+    <AtInset style={styles.stack}>
       {role ? <ReadOnlyLine why={role} /> : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
@@ -575,7 +576,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           </>
         }
       />
-    </View>
+    </AtInset>
   );
 }
 

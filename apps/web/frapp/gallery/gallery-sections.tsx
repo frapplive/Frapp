@@ -6,29 +6,28 @@ import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { eventTicketStates } from "@repo/ui/states/event-ticket";
 import { figuresStates } from "@repo/ui/states/figures";
 import { nameCardStates } from "@repo/ui/states/name-card";
-import { noteStates } from "@repo/ui/states/note";
-import { padLineStates } from "@repo/ui/states/pad";
 import { paperChipStates } from "@repo/ui/states/paper-chip";
 import { personStates } from "@repo/ui/states/person";
-import { noteStepStates, taskNoteStates } from "@repo/ui/states/task-note";
+import {
+  openedTaskStates,
+  taskCardStates,
+  taskStepStates,
+} from "@repo/ui/states/task-card";
 import { ticketStates } from "@repo/ui/states/ticket";
 import { wallDayStates } from "@repo/ui/states/wall";
 import { ChatCard } from "@repo/ui/web/chat-card";
 import { EventTicket } from "@repo/ui/web/event-ticket";
 import { Figures } from "@repo/ui/web/figures";
 import { NameCard } from "@repo/ui/web/name-card";
-import { Note } from "@repo/ui/web/note";
-import { Pad, PadHeading, PadLine } from "@repo/ui/web/pad";
 import { PaperChip } from "@repo/ui/web/paper-chip";
 import { Person } from "@repo/ui/web/person";
-import { NoteStep, TaskNote } from "@repo/ui/web/task-note";
+import { OpenedTask, TaskCard, TaskStep } from "@repo/ui/web/task-card";
 import { Ticket } from "@repo/ui/web/ticket";
 import { Wall, WallDay, WallWeek } from "@repo/ui/web/wall";
 import { AnswerPills } from "../ui/answer-pills";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
-import { cn } from "../ui/cn";
 import { Emoji, EmojiText } from "../ui/emoji";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -312,15 +311,26 @@ function Tickets() {
   );
 }
 
-function Notes() {
+const NEW_EVENT = eventTicketStates["a new one, with no type yet"]!.props;
+
+/** What waits on somebody, in every state. */
+function TaskCards() {
   return (
     <div className="fr:@container">
       <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(noteStates).map(([state, { props: note }]) => (
+        {Object.entries(taskCardStates).map(([state, { props: card }]) => (
           <Sample key={state} stack label={state}>
-            <Note
-              {...note}
-              lead={note.lead && <Face name="Devin Okafor" size="small" />}
+            <TaskCard
+              {...card}
+              lead={
+                card.lead && (
+                  <Face
+                    name="Devin Okafor"
+                    size={card.small ? "small" : "medium"}
+                  />
+                )
+              }
+              end={card.end && <Face name="Sam Abernathy" size="small" />}
             />
           </Sample>
         ))}
@@ -356,22 +366,31 @@ function EventTickets() {
   );
 }
 
-/** A task opened: its note, in every state, and every step one can have. */
-function TaskNotes() {
+/** A task opened, in every state, and every step one can have. */
+function OpenedTasks() {
   return (
     <div className="fr:@container">
       <div className="fr:grid fr:grid-cols-1 fr:gap-5 fr:@two-up:grid-cols-2">
-        {Object.entries(taskNoteStates).map(([state, drawn]) => (
+        {Object.entries(openedTaskStates).map(([state, drawn]) => (
           <Sample key={state} stack label={state}>
-            <TaskNote
+            <OpenedTask
               {...drawn.props}
-              menu={drawn.props.menu && <CornerButton />}
+              lead={
+                drawn.props.lead && <Face name="Devin Okafor" size="medium" />
+              }
+              menu={
+                drawn.props.menu && (
+                  <IconButton label="Close" onClick={noop}>
+                    <S.close aria-hidden="true" />
+                  </IconButton>
+                )
+              }
             >
               {drawn.props.children &&
-                Object.entries(noteStepStates).map(([step, { props }]) => (
-                  <NoteStep key={step} {...props} />
+                Object.entries(taskStepStates).map(([step, { props }]) => (
+                  <TaskStep key={step} {...props} />
                 ))}
-            </TaskNote>
+            </OpenedTask>
           </Sample>
         ))}
       </div>
@@ -384,34 +403,13 @@ function PaperChips() {
   return (
     <Samples>
       <Sample stack label="a type or a role, on paper">
-        <TaskNote
-          name="Task name"
-          about={(atClass) => (
-            <div className={cn(atClass, "fr:flex fr:flex-wrap fr:gap-2")}>
-              {Object.entries(paperChipStates).map(([state, { props }]) => (
-                <PaperChip key={state} {...props} />
-              ))}
-            </div>
-          )}
-        />
-      </Sample>
-    </Samples>
-  );
-}
-
-/** One's own tasks, each line in a state of its own. */
-function Pads() {
-  return (
-    <Samples>
-      <Sample stack label="a pad, and every line it can have">
-        <Pad>
-          <PadHeading count={String(Object.keys(padLineStates).length)}>
-            This week
-          </PadHeading>
-          {Object.entries(padLineStates).map(([state, { props }]) => (
-            <PadLine key={state} {...props} />
-          ))}
-        </Pad>
+        <EventTicket {...NEW_EVENT}>
+          <div className="fr:flex fr:flex-wrap fr:gap-2">
+            {Object.entries(paperChipStates).map(([state, { props }]) => (
+              <PaperChip key={state} {...props} />
+            ))}
+          </div>
+        </EventTicket>
       </Sample>
     </Samples>
   );
@@ -1878,11 +1876,10 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Emoji", body: <Emojis /> },
   { name: "Message card", body: <MessageCards /> },
   { name: "Ticket", body: <Tickets /> },
-  { name: "Note", body: <Notes /> },
+  { name: "Task card", body: <TaskCards /> },
   { name: "Event ticket", body: <EventTickets /> },
-  { name: "Task note", body: <TaskNotes /> },
+  { name: "Opened task", body: <OpenedTasks /> },
   { name: "Chip on paper", body: <PaperChips /> },
-  { name: "Pad", body: <Pads /> },
   { name: "Wall", body: <Walls /> },
   { name: "Name card", body: <NameCards /> },
   { name: "Figures and people", body: <FiguresAndPeople /> },

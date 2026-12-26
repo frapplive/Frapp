@@ -17,9 +17,9 @@ import {
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
-import { useNoteSteps } from "@repo/hooks/note-steps";
 import { failureLine } from "@repo/hooks/error-copy";
 import { beforeTheLine } from "@repo/hooks/task-row-menu";
+import { useTaskSteps } from "@repo/hooks/task-steps";
 import {
   TASK_PAGE_WORDS,
   useTaskPage,
@@ -31,7 +31,7 @@ import {
 import type { PaperBox } from "@repo/hooks/paper-box";
 import {
   EMPTY_TASK_PROOF,
-  taskNoteBox,
+  openedTaskBox,
   taskPersonMenuEntries,
   useMarkDoneWithProof,
   useTakeOffTask,
@@ -46,7 +46,7 @@ import {
   moreLabel,
   TASK_NUDGE_WORDS,
 } from "@repo/validation";
-import { TaskNote } from "@repo/ui/phone/task-note";
+import { OpenedTask } from "@repo/ui/phone/task-card";
 import {
   photoRoom,
   pickTaskPhotos,
@@ -67,6 +67,7 @@ import { asRoute } from "@/lib/href";
 import { WhoFinder } from "../calendar/who-finder";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { SHELL_PATHS, taskEditPath, taskPath } from "../shell/places";
+import { paper } from "@repo/theme/paper";
 import { color, radius, size, space, text } from "@repo/theme/phone";
 import type { BarAsks } from "../ui/bar-asks";
 import { Beside, openBeside, type Box } from "../ui/beside";
@@ -82,12 +83,12 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import type { SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
+import { BoxPress, TaskFace } from "../ui/task-card";
 import { actionFailure, useFailureToast } from "../ui/failure-toast";
-import { BoxPress } from "../ui/paper";
 import { errorToast, toast, clearFailure } from "../ui/toast";
-import { NOTE_NAME_AWAY, useTopName } from "../ui/way-back";
-import { NoteSteps } from "./note-steps";
+import { TASK_NAME_AWAY, useTopName } from "../ui/way-back";
+import { TaskSteps } from "./task-steps";
 import {
   AskMoreTimeSheet,
   ConfirmStep,
@@ -110,7 +111,7 @@ const failed = (error: unknown) =>
  * A task's screen on the phone (cutover 3A8, #7007; R3Phones' last three
  * phones, R15Calendar's "off a task"), web's `TaskPage`
  * (`apps/web/frapp/tasks/task-page.tsx`) with its words in its order: the
- * note, why it came back, what was handed in, the proof, the people and the
+ * card, why it came back, what was handed in, the proof, the people and the
  * history. The one choice in front of the viewer is in the bar:
  * More time and Mark done (greyed until its proof is
  * there), or Send back and Confirm, or Decline and Approve. Another
@@ -264,7 +265,7 @@ function TaskScreenBody({
   onPerson,
 }: {
   page: TaskPageData;
-  /** The task's ⋯, on its note. */
+  /** The task's ⋯, on its card. */
   more: readonly MenuEntry[];
   /** The box on it, when it is theirs to tick. */
   tick: PaperBox | null;
@@ -292,7 +293,7 @@ function TaskScreenBody({
     default:
       return (
         <>
-          <OpenedNote page={page} more={more} tick={tick} />
+          <TaskOnTop page={page} more={more} tick={tick} />
           {page.sentBack ? (
             <View
               accessibilityLabel={TASK_PAGE_WORDS.sentBackToYou}
@@ -348,10 +349,10 @@ const PERSON_SYMBOLS: Record<TaskPersonMenuKey, SymbolName> = {
 };
 
 /**
- * The task as its note, opened: the box that is theirs to tick, its name,
- * when it is due, who gave it, its details, and its steps.
+ * The task as its card, opened: the box that is theirs to tick, or who has
+ * it, its name, when it is due, who gave it, its details, and its steps.
  */
-function OpenedNote({
+function TaskOnTop({
   page,
   more,
   tick,
@@ -361,35 +362,38 @@ function OpenedNote({
   tick: PaperBox | null;
 }) {
   const { task } = page;
-  useTopName(task.title, NOTE_NAME_AWAY);
+  const box = openedTaskBox(page);
+  useTopName(task.title, TASK_NAME_AWAY);
   return (
     <View style={styles.inset}>
-      <TaskNote
-        box={taskNoteBox(page)}
+      <OpenedTask
+        box={box}
+        lead={
+          task.groupId || !task.assigneeId ? (
+            <Symbol name="people" size="large" tint={paper.ink} />
+          ) : (
+            <TaskFace userId={task.assigneeId} />
+          )
+        }
         over={tick ? <BoxPress over="corner" box={tick} /> : null}
         name={task.title}
         due={page.due}
-        urgent={page.dueUrgent}
-        late={page.late}
+        late={page.dueUrgent}
         by={page.meta}
         menu={
           more.length > 0 ? (
-            <HeaderMenu
-              surface="paper"
-              label={moreLabel(task.title)}
-              entries={more}
-            />
+            <HeaderMenu label={moreLabel(task.title)} entries={more} />
           ) : null
         }
         about={task.description}
         labels={page.labels}
-        lines={page.moreTimeLines.map(({ text: line, tone }) => ({
+        asked={page.moreTimeLines.map(({ text: line, tone }) => ({
           text: line,
           bad: tone === "danger",
         }))}
       >
-        {page.steps ? <TaskSteps taskId={task.id} steps={page.steps} /> : null}
-      </TaskNote>
+        {page.steps ? <LiveSteps taskId={task.id} steps={page.steps} /> : null}
+      </OpenedTask>
     </View>
   );
 }
@@ -432,7 +436,7 @@ function StoredPhoto({
  * Steps (#7914): the assignee or an officer ticks one, and an officer
  * (tasks:manage) adds and removes them. Once points are given they are fixed.
  */
-function TaskSteps({
+function LiveSteps({
   taskId,
   steps,
 }: {
@@ -441,7 +445,7 @@ function TaskSteps({
 }) {
   const { hold } = usePaidWriteHold();
   return (
-    <NoteSteps {...useNoteSteps(taskId, steps, { hold, notify: toast })} />
+    <TaskSteps {...useTaskSteps(taskId, steps, { hold, notify: toast })} />
   );
 }
 
@@ -618,7 +622,7 @@ function useTaskChoice(
   },
 ): {
   choice: Pick<BarAsks, "main" | "options"> | null;
-  /** Mark done, or not done, as the box on the note. */
+  /** Mark done, or not done, as the box on the card. */
   tick: PaperBox | null;
 } {
   // A chapter on hold greys the bar with the reason, as web's does, rather

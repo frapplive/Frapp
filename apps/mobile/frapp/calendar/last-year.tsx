@@ -16,30 +16,27 @@ import { asRoute } from "@/lib/href";
 import { NewEventScreen } from "../events/event-form-screen";
 import { handSuggestionChange } from "../events/suggestion-change";
 import { changeSuggestionPath, lastYearEventPath } from "../shell/places";
-import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
 import type { MenuEntry } from "../ui/menu";
-import { Row } from "../ui/row";
-import { Symbol } from "../ui/symbol";
+import { PressedTask } from "../ui/task-card";
 import { errorToast, toast } from "../ui/toast";
 
 /**
- * A row of This time last year (#7811) on the Tasks page, web's
- * `LastYearRowView` (`apps/web/frapp/calendar/last-year.tsx`): last year's
+ * A card of This time last year (#7811) on the Tasks page, web's
+ * `LastYearCard` (`apps/web/frapp/calendar/last-year.tsx`): last year's
  * event or task with the line saying when it was. A tap opens the form
  * filled in from it (Add to calendar, Create task); its "..." and a long
  * press have Already planned and Not this year, each saved at once with a
  * toast.
  */
-export function LastYearRowView({
+export function LastYearCard({
   row,
 }: {
   row: Extract<TaskViewRow, { kind: "last-year" }>;
 }) {
   const accept = useAcceptAiSuggestion();
   const decide = useLastYearDecide();
-  const accent = useAccent();
   const granted = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   // Add to calendar only for who may create events (an officer may edit
@@ -97,11 +94,11 @@ export function LastYearRowView({
     },
   ];
   return (
-    <Row
-      size="base"
-      lead={<Symbol name="history" tint={accent.text} />}
+    <PressedTask
+      track="Tasks last year"
+      symbol="history"
       title={row.title}
-      meta={row.meta}
+      line={row.meta}
       onOpen={opens ? open : undefined}
       menu={menu}
       more

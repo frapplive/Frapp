@@ -14,8 +14,6 @@ const state = vi.hoisted(() => ({
   notThisYear: vi.fn(async () => ({ ok: true, line: "Skipped" })),
   made: vi.fn(),
   pushed: [] as string[],
-  /** The chapter's own colour, `null` for one that picked none. */
-  accent: null as unknown,
   toasts: [] as { line: string }[],
   eventScreen: vi.fn(),
 }));
@@ -39,7 +37,7 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn() }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useChapterAccent: () => state.accent,
+    useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
   };
 });
@@ -65,14 +63,9 @@ vi.mock("@/frapp/ui/toast", () => ({
   toast: (message: { line: string }) => state.toasts.push(message),
 }));
 
-import {
-  LastYearEventScreen,
-  LastYearRowView,
-} from "@/frapp/calendar/last-year";
+import { LastYearEventScreen, LastYearCard } from "@/frapp/calendar/last-year";
 import { FrappUi } from "@/frapp/ui/provider";
-import { accent } from "@repo/theme/phone";
 import { screenText } from "@/test/screen-text";
-import { drawnSymbols } from "@/test/symbols";
 
 const eventRow = {
   kind: "last-year" as const,
@@ -90,7 +83,6 @@ describe("This time last year on the phone (#7811)", () => {
     state.form = { status: "loading" };
     state.permissions = ["events:create", "members:view"];
     state.pushed = [];
-    state.accent = null;
     state.toasts = [];
     state.made.mockClear();
     state.eventScreen.mockClear();
@@ -122,17 +114,8 @@ describe("This time last year on the phone (#7811)", () => {
     );
   };
 
-  it("marks its row in the chapter's own colour (#8648)", async () => {
-    const text = "#3366aa";
-    state.accent = { ...accent, text };
-    await draw(<LastYearRowView row={eventRow} />);
-    expect(
-      drawnSymbols(tree!.root).find(({ name }) => name === "history")?.color,
-    ).toBe(text);
-  });
-
   it("opens Add to calendar from a tap, and saves Already planned and Not this year from its menu", async () => {
-    await draw(<LastYearRowView row={eventRow} />);
+    await draw(<LastYearCard row={eventRow} />);
     await press("Winter Formal");
     expect(state.pushed).toEqual(["/event-new?suggestion=ly-event"]);
     await press("More for Winter Formal");
@@ -145,7 +128,7 @@ describe("This time last year on the phone (#7811)", () => {
 
   it("offers an officer who can't create events no Add to calendar", async () => {
     state.permissions = ["events:update"];
-    await draw(<LastYearRowView row={eventRow} />);
+    await draw(<LastYearCard row={eventRow} />);
     await press("More for Winter Formal");
     expect(named("Add to calendar")).toBeUndefined();
     expect(named("Already planned")).toBeDefined();

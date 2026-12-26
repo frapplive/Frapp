@@ -88,34 +88,26 @@
   /* Paper, and the tickets cut from each event type's color */
   --color-paper-sheet: #fdf8ee;
   --color-paper-sheet-end: #e9dfcf;
-  --color-paper-yellow: #fae6ad;
-  --color-paper-yellow-end: #f3d684;
-  --color-paper-peach: #fbd8c5;
-  --color-paper-peach-end: #f9cdb6;
   --color-paper-coral: #a85a43;
   --color-paper-coral-end: #8f4936;
   --color-paper-under: #b8ae9f;
   --color-paper-under-far: #8f8679;
-  --color-paper-yellow-under: #cfae62;
-  --color-paper-yellow-under-far: #a78a4a;
-  --color-paper-ruled: #c5cbb4;
-  --color-paper-margin: #dba176;
   --color-paper-ring: #c4553a;
-  --color-paper-thread: #cdc3b1;
-  --color-paper-yellow-picked: #d3b562;
   --color-paper-label: rgba(28, 27, 33, 0.08);
   --color-paper-label-night: rgba(0, 0, 0, 0.28);
+  --color-paper-label-task: rgba(255, 245, 226, 0.11);
   --color-paper-rule: rgba(28, 27, 33, 0.16);
+  --color-paper-rule-night: rgba(255, 245, 226, 0.16);
   --color-paper-ink: #1c140c;
   --color-paper-ink-muted: #454350;
   --color-paper-ink-light: #fff5e2;
+  --color-paper-ink-light-muted: #cfc7ba;
   --color-paper-ink-rust: #8f2f1a;
   --color-paper-ink-green: #1f5f38;
   --color-paper-ink-rust-light: #ffe2d5;
   --color-paper-ink-green-light: #bdf3d0;
+  --color-paper-ink-late: #ffb9a3;
   --background-image-paper-sheet: linear-gradient(180deg, #fdf8ee, #e9dfcf);
-  --background-image-paper-yellow: linear-gradient(180deg, #fae6ad, #f3d684);
-  --background-image-paper-peach: linear-gradient(180deg, #fbd8c5, #f9cdb6);
   --background-image-paper-coral: linear-gradient(180deg, #a85a43, #8f4936);
   --color-dot-plain: #999083;
   --color-dot-amber: #B28C49;
@@ -153,6 +145,9 @@
   --color-ticket-stub-green: #8CE0A1;
   --color-ticket-green: #446850;
   --background-image-paper-ticket-green: linear-gradient(90deg, #446850, #364C3E);
+  --color-ticket-stub-task: #e9e1d3;
+  --color-ticket-task: #38343b;
+  --background-image-paper-ticket-task: linear-gradient(90deg, #38343b, #28252c);
 
   /* Faces without a photo */
   --color-face-1: #3a2a22;
@@ -337,8 +332,11 @@
   --spacing-ticket-end-picture: 92px;
   --spacing-ticket-end-picture-room: 112px;
   --spacing-ticket-end-picture-menu-room: 128px;
-  --spacing-note: 68px;
-  --spacing-note-square: 142px;
+  --spacing-task-card: 68px;
+  --spacing-task-card-small: 48px;
+  --spacing-task-stub: 56px;
+  --spacing-task-stub-small: 36px;
+  --spacing-task-take: 76px;
   --spacing-status-choice: 92px;
   --spacing-tile: 156px;
   --spacing-tile-wide: 128px;

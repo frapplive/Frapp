@@ -25,6 +25,7 @@ import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
+import { AtInset } from "../ui/edge";
 import { EmptyPlace } from "../ui/empty-place";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
@@ -215,7 +216,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
 
       header={<Header title={COPY.newTitle} picture="bunting" />}
     >
-      <View style={styles.form}>
+      <AtInset style={styles.form}>
         {semester.started ? (
           <View style={styles.discard}>
             <LinkButton
@@ -263,6 +264,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
           {canPromote ? (
             <Row
               size="compact"
+              wrap
               title={COPY.promoteLabel(semester.pledgeTerm)}
               trailing={
                 <Switch
@@ -287,7 +289,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             onPress={() => semester.setConfirming(true)}
           />
         </View>
-      </View>
+      </AtInset>
       <Dialog
         track="semester-screen: confirm title"
         open={semester.confirming}

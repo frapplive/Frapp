@@ -57,7 +57,7 @@ import { useViewerUserId } from "./use-user";
  * event with a role left to fill, the running vote on bids while names in it
  * wait on them (#7674), what the chapter's plan needs from an officer
  * (#8877), and their reminders. Worked out here once; each app draws them as
- * notes (`@repo/ui`'s `Note`).
+ * cards (`@repo/ui`'s `TaskCard`).
  */
 
 export type NeedsYouRead = components["schemas"]["NeedsYouDto"];
@@ -469,9 +469,9 @@ export function useNeedsYouTicks(
 }
 
 /**
- * What a row's box does, for one that has a box: it ticks a task that asks
- * for nothing more, unless changes are `held`, and is done with a reminder,
- * or takes back one still to come (`due: false`).
+ * A row's box, for one that has a box: it ticks a task that asks for nothing
+ * more, unless changes are `held`, and is only drawn on any other task; it is
+ * done with a reminder, or takes back one still to come (`due: false`).
  */
 export function needsYouBox(
   drawn: DrawnNeedsYou,
@@ -486,7 +486,7 @@ export function needsYouBox(
     tick: (drawn: DrawnNeedsYou) => void;
     clear: (messageId: string) => void;
   },
-): PaperBox | null {
+): PaperBox | "open" | "done" | null {
   const { row, done } = drawn;
   if (row.kind === "task" && row.tick && !held)
     return taskTickBox(row.title, {
@@ -494,6 +494,7 @@ export function needsYouBox(
       track: "Tick",
       onPress: () => tick(drawn),
     });
+  if (row.kind === "task") return done ? "done" : "open";
   if (row.kind === "reminder")
     return {
       done: false,

@@ -178,11 +178,7 @@ export function ResourcesScreen({
     const list =
       minutesList && place && isMinutesPlace(place) && !selecting ? (
         <>
-          {minutesFilter !== "all" ? (
-            <View style={styles.inset}>
-              <ActiveFilterChips filters={minutesFilters} />
-            </View>
-          ) : null}
+          <ActiveFilterChips filters={minutesFilters} />
           <ResourcesMinutes
             list={minutesList}
             index={data.index}

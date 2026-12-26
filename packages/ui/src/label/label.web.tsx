@@ -1,6 +1,6 @@
 import { webLook } from "../look/web";
 import type { LabelLook } from "./label.look";
-import { labelPicks, type LabelProps, type LabelWord } from "./label.model";
+import { labelPicks, type LabelProps, type LabelsProps } from "./label.model";
 
 const uiClass = webLook<LabelLook>("label");
 
@@ -14,12 +14,12 @@ export function Label(props: LabelProps) {
   );
 }
 
-/** What something is, in a word each, on a sheet. */
-export function Labels({ labels }: { labels: readonly LabelWord[] }) {
+/** What something is, in a word each. */
+export function Labels({ labels, on }: LabelsProps) {
   return (
     <span className={uiClass("row")}>
       {labels.map((label) => (
-        <Label key={label.word} {...label} />
+        <Label key={label.word} {...label} on={on} />
       ))}
     </span>
   );
