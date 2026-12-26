@@ -1,10 +1,20 @@
+import { Glyph } from "../glyph/glyph.web";
+import { Labels } from "../label/label.web";
+import { asDrawn } from "../look/slot";
 import { webLook } from "../look/web";
+import { Now } from "../now/now.web";
 import { Take } from "../take/take.web";
 import { Tear } from "../tear/tear.web";
 import type { DayTicketLook } from "./day-ticket.look";
-import { dayTicketPicks, type DayTicketProps } from "./day-ticket.model";
+import {
+  dayTicketPicks,
+  openedDayPicks,
+  type DayTicketProps,
+  type OpenedDayProps,
+} from "./day-ticket.model";
 
 const uiClass = webLook<DayTicketLook>("day-ticket");
+const WORDS_CLASS = "fr:max-w-full fr:break-words";
 
 /** A meeting as a ticket. What a press does is the caller's, around it. */
 export function DayTicket(props: DayTicketProps) {
@@ -38,8 +48,86 @@ export function DayTicket(props: DayTicketProps) {
             </span>
           ) : null}
         </span>
-        {take ? <Take word={take} held={props.held} /> : null}
+        {take ? (
+          <Take word={take} held={props.held} quiet={props.quiet} />
+        ) : null}
+        {props.picked ? (
+          <span aria-hidden="true" className={uiClass("picked")}>
+            <Glyph name="check" tone="ink" size="small" />
+          </span>
+        ) : null}
       </span>
     </span>
+  );
+}
+
+/** A meeting's ticket, opened. What a press on a part does is the caller's. */
+export function OpenedDay(props: OpenedDayProps<string>) {
+  const { day, name, when, place, faces, count, now, labels, about } = props;
+  const { menu, children, around = {} } = props;
+  const { color, corner } = openedDayPicks(props);
+  const nameClass = uiClass("name", {}, WORDS_CLASS);
+  return (
+    <div className={uiClass("sheet")}>
+      <div className={uiClass("side", { color }, "fr:-mr-px")}>
+        {"mark" in day ? (
+          day.mark
+        ) : (
+          <>
+            <span className={uiClass("month")}>{day.month}</span>
+            <span className={uiClass("date")}>{day.date}</span>
+          </>
+        )}
+      </div>
+      <Tear stub={{ color }} body={color} />
+      <div className={uiClass("main", { color }, "fr:-ml-px fr:min-w-0")}>
+        <div className={uiClass("head", { corner })}>
+          {typeof name === "string" ? (
+            <p className={nameClass}>{name}</p>
+          ) : (
+            name(nameClass)
+          )}
+          {when
+            ? (around.when ?? asDrawn)(
+                <span className={uiClass("when", {}, "fr:block")}>{when}</span>,
+              )
+            : null}
+          {place ? (
+            <p className={uiClass("place", {}, WORDS_CLASS)}>{place}</p>
+          ) : null}
+        </div>
+        {count || now ? (
+          <div className={uiClass("count")}>
+            {count === "coming" ? (
+              <span aria-hidden="true" className={uiClass("holdBar")} />
+            ) : count ? (
+              (around.count ?? asDrawn)(
+                <>
+                  {faces}
+                  <span className={uiClass("countWords")}>{count}</span>
+                </>,
+              )
+            ) : null}
+            {now ? <Now word={now} /> : null}
+          </div>
+        ) : null}
+        {labels && labels.length > 0 ? (
+          <Labels labels={labels} on="ticket" />
+        ) : null}
+        {about ? (
+          <p
+            className={uiClass(
+              "about",
+              {},
+              `${WORDS_CLASS} fr:whitespace-pre-wrap`,
+            )}
+          >
+            {about}
+          </p>
+        ) : null}
+        {children}
+      </div>
+      {menu ? <div className={uiClass("menu")}>{menu}</div> : null}
+    </div>
   );
 }

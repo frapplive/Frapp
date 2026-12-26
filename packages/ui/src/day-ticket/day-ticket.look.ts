@@ -3,7 +3,8 @@ import { look } from "../look/look";
 
 /**
  * A meeting as a ticket: the shape an event has in Calendar, with its date on
- * the stub where the hour goes, and what happened on the rest.
+ * the stub where the hour goes, and what happened on the rest. Opened, it is
+ * the same ticket, taller.
  */
 export const dayTicketLook = look({
   name: "day-ticket",
@@ -64,6 +65,94 @@ export const dayTicketLook = look({
       },
     },
     said: { base: { text: "body", color: "paper.inkLight", flexShrink: 1 } },
+    picked: {
+      base: {
+        width: 7,
+        height: 7,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: "full",
+        backgroundColor: "event.amber",
+      },
+    },
+    // Opened.
+    sheet: {
+      base: {
+        width: "full",
+        flexDirection: "row",
+        borderRadius: "pane",
+        shadow: "paper",
+      },
+    },
+    side: {
+      base: {
+        width: "ticketDayStub",
+        alignItems: "center",
+        paddingTop: 4,
+        paddingLeft: 1,
+        color: "paper.ink",
+        borderTopLeftRadius: "pane",
+        borderBottomLeftRadius: "pane",
+      },
+      when: { color: inEachColour("backgroundColor", "ticketStub") },
+    },
+    main: {
+      base: {
+        flex: 1,
+        gap: 2.5,
+        paddingTop: 4,
+        paddingBottom: 4,
+        paddingLeft: 1.5,
+        paddingRight: 4,
+        borderTopRightRadius: "pane",
+        borderBottomRightRadius: "pane",
+      },
+      when: { color: cutInEachColour },
+    },
+    head: {
+      base: { width: "full" },
+      when: { corner: { menu: { paddingRight: 8 } } },
+    },
+    name: {
+      base: {
+        text: "displaySmall",
+        textWeight: "bold",
+        color: "paper.inkLight",
+      },
+    },
+    when: {
+      base: {
+        text: "bodyLarge",
+        textWeight: "bold",
+        color: "paper.inkLight",
+        marginTop: 1,
+      },
+    },
+    place: { base: { text: "body", color: "paper.inkLight" } },
+    count: {
+      base: {
+        flexDirection: "row",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 2,
+        // As tall read as it is on its way, so nothing under it moves.
+        minHeight: 7,
+      },
+    },
+    countWords: {
+      base: { text: "body", textWeight: "semibold", color: "paper.inkLight" },
+    },
+    holdBar: {
+      base: {
+        width: "answerColumn",
+        maxWidth: "full",
+        height: 2.5,
+        borderRadius: "mark",
+        backgroundColor: "paper.labelNight",
+      },
+    },
+    about: { base: { text: "body", color: "paper.inkLight" } },
+    menu: { base: { position: "absolute", top: 2.5, right: 1 } },
   },
 });
 export type DayTicketLook = typeof dayTicketLook;

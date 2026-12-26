@@ -1,17 +1,17 @@
-import type { ReactNode } from "react";
 import { TickBox } from "../box/box.web";
 import { Details } from "../detail/detail.web";
+import { Glyph } from "../glyph/glyph.web";
 import { Labels } from "../label/label.web";
 import { webLook } from "../look/web";
 import { Take } from "../take/take.web";
 import type { TaskCardLook } from "./task-card.look";
 import {
-  GLYPHS,
   openedTaskPicks,
   taskCardPicks,
   type OpenedTaskProps,
   type TaskCardProps,
   type TaskStepProps,
+  type WrittenTaskProps,
 } from "./task-card.model";
 
 const uiClass = webLook<TaskCardLook>("task-card");
@@ -107,6 +107,28 @@ export function OpenedTask(props: OpenedTaskProps<string>) {
   );
 }
 
+/** A task still to be made, being written where it stands. */
+export function WrittenTask(props: WrittenTaskProps<string>) {
+  const { lead, title, menu, children } = props;
+  const titleClass = uiClass("title", {}, WORDS_CLASS);
+  return (
+    <div className={uiClass("frame")}>
+      <div className={uiClass("stub")}>{lead}</div>
+      <div className={uiClass("written", {}, "fr:min-w-0")}>
+        <div className={uiClass("room")}>
+          {typeof title === "string" ? (
+            <p className={titleClass}>{title}</p>
+          ) : (
+            title(titleClass)
+          )}
+        </div>
+        {children ? <div className={uiClass("pills")}>{children}</div> : null}
+      </div>
+      {menu ? <div className={uiClass("writtenMenu")}>{menu}</div> : null}
+    </div>
+  );
+}
+
 /** One step of a task. What a press does is the caller's. */
 export function TaskStep(props: TaskStepProps<string>) {
   const { step, held, words, over, remove } = props;
@@ -117,7 +139,7 @@ export function TaskStep(props: TaskStepProps<string>) {
         className={uiClass("mark", { step, tick: held ? "held" : undefined })}
       >
         {step === "add" ? (
-          <Glyph line={GLYPHS.plus} />
+          <Glyph name="plus" tone="card" />
         ) : step === "bullet" ? (
           <span className={uiClass("bullet")} />
         ) : (
@@ -135,25 +157,7 @@ export function TaskStep(props: TaskStepProps<string>) {
         )}
       </div>
       {over}
-      {remove?.(<Glyph line={GLYPHS.cross} />)}
+      {remove?.(<Glyph name="cross" tone="card" />)}
     </div>
-  );
-}
-
-function Glyph({ line }: { line: string }): ReactNode {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox={GLYPHS.view}
-      fill="none"
-      className={uiClass("glyph")}
-    >
-      <path
-        d={line}
-        strokeWidth={GLYPHS.width}
-        strokeLinecap="round"
-        className={uiClass("pen")}
-      />
-    </svg>
   );
 }

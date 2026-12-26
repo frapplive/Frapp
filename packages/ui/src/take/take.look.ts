@@ -1,9 +1,9 @@
 import { look } from "../look/look";
 
-/** The one thing most people do with a card, as a gold button at its end. */
+/** The one thing to do with a card, at its end: gold, or quiet. */
 export const takeLook = look({
   name: "take",
-  variants: { button: ["held"] },
+  variants: { tone: ["quiet"], button: ["held"] },
   parts: {
     frame: {
       base: {
@@ -16,9 +16,15 @@ export const takeLook = look({
         borderRadius: "full",
         backgroundColor: "event.amber",
       },
-      when: { button: { held: { opacity: "disabled" } } },
+      when: {
+        tone: { quiet: { backgroundColor: "paper.labelNight" } },
+        button: { held: { opacity: "disabled" } },
+      },
     },
-    word: { base: { text: "label", textWeight: "bold", color: "paper.ink" } },
+    word: {
+      base: { text: "label", textWeight: "bold", color: "paper.ink" },
+      when: { tone: { quiet: { color: "paper.inkLight" } } },
+    },
   },
 });
 export type TakeLook = typeof takeLook;

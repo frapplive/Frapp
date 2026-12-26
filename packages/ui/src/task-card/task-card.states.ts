@@ -3,6 +3,7 @@ import type {
   OpenedTaskProps,
   TaskCardProps,
   TaskStepProps,
+  WrittenTaskProps,
 } from "./task-card.model";
 
 type Part = keyof typeof taskCardLook.parts;
@@ -142,13 +143,35 @@ export const openedTaskStates: Record<
   },
 };
 
+export const writtenTaskStates: Record<
+  string,
+  { props: WrittenTaskProps<unknown>; draws: Part[] }
+> = {
+  "one with somebody": {
+    props: {
+      lead: "DO",
+      title: "Call the plumber",
+      menu: "…",
+      children: "Devin Okafor",
+    },
+    draws: [
+      ...(["frame", "stub", "written", "room", "title"] as const),
+      ...(["pills", "writtenMenu"] as const),
+    ],
+  },
+  "one just added": {
+    props: { title: "What needs doing" },
+    draws: ["frame", "stub", "written", "room", "title"],
+  },
+};
+
 export const taskStepStates: Record<
   string,
   { props: TaskStepProps<unknown>; draws: Part[] }
 > = {
   "one to do, that can be taken off": {
     props: { step: "open", words: "Send the draft", remove: (it) => it },
-    draws: ["step", "mark", "stepBox", "stepWords", "glyph", "pen"],
+    draws: ["step", "mark", "stepBox", "stepWords"],
   },
   "one that is done": {
     props: { step: "done", words: "Ask exec for items" },
@@ -160,6 +183,6 @@ export const taskStepStates: Record<
   },
   "one still to write": {
     props: { step: "add", words: "Add a step" },
-    draws: ["step", "mark", "glyph", "pen", "stepBox", "stepWords"],
+    draws: ["step", "mark", "stepBox", "stepWords"],
   },
 };

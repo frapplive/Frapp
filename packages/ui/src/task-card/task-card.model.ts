@@ -85,6 +85,17 @@ export const openedTaskPicks = ({
     field: writing ? "name" : undefined,
   }) as const;
 
+/** One still to be made, set where it stands: what, then who and by when. */
+export type WrittenTaskProps<At> = {
+  /** Whose it will be. */
+  lead?: ReactNode;
+  title: Slot<At>;
+  /** What can be done with it, at the card's top corner. */
+  menu?: ReactNode;
+  /** What is set on it, a pill each. */
+  children?: ReactNode;
+};
+
 export type TaskStepProps<At> = {
   /**
    * A box to tick, or ticked; a bullet, on a task nobody has taken; or the
@@ -99,10 +110,3 @@ export type TaskStepProps<At> = {
   /** The press that takes it off, around its cross. */
   remove?: Around;
 };
-
-export const GLYPHS = {
-  view: "0 0 24 24",
-  plus: "M12 5V19M5 12H19",
-  cross: "M7 7L17 17M17 7L7 17",
-  width: 2,
-} as const;
