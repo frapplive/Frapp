@@ -104,10 +104,13 @@ describe("formatEventStubWhen", () => {
     expect(
       formatEventStubWhen({ start_time: "2026-11-25T19:00:00-08:00" }, now),
     ).toBe("Today at 7:00 PM");
-    // The stub has no year to say.
+    // January is the next one, but the stub has no year to say of a later day.
     expect(
       formatEventStubWhen({ start_time: "2027-01-02T19:00:00-08:00" }, now),
-    ).toBe("Saturday, January 2, 2027 at 7:00 PM");
+    ).toBe("Saturday at 7:00 PM");
+    expect(
+      formatEventStubWhen({ start_time: "2027-11-20T19:00:00-08:00" }, now),
+    ).toBe("Saturday, November 20, 2027 at 7:00 PM");
   });
 
   it("is the weekday alone for a dated event, and a span's first and last day", () => {

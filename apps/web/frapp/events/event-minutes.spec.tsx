@@ -175,7 +175,7 @@ vi.mock("@repo/hooks/use-who-directory", () => ({
 vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
   useEventRecordingNow: () => false,
-  // A Not tasks row's Assign and Make a task (#6062).
+  // A Not tasks yet row's Assign and Make a task (#6062).
   useMakeActionItemTask: () => ({ mutateAsync: state.make, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-open-tasks", async (importOriginal) => ({
@@ -923,7 +923,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByText("Book the hall")).toBeTruthy();
   });
 
-  it("reads Not tasks rows only, for a member who can't give tasks (#6062)", () => {
+  it("reads Not tasks yet rows only, for a member who can't give tasks (#6062)", () => {
     state.part = tasksPart();
     state.params = new URLSearchParams("event=e1&part=tasks");
     render(<EventsPlace />);
@@ -960,7 +960,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(state.make).not.toHaveBeenCalled();
   });
 
-  it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
+  it("assigns a Not tasks yet row to the people ticked once the finder closes (#6062)", async () => {
     state.part = makeable();
     state.params = new URLSearchParams("event=e1&part=tasks");
     state.make.mockResolvedValue({

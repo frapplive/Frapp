@@ -161,12 +161,14 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
                 symbol="back"
                 size="small"
                 label={AI_SUGGESTION_COPY.previous}
+                disabled={!card.previous}
                 onPress={() => card.previous?.()}
               />
               <IconButton
                 symbol="open"
                 size="small"
                 label={AI_SUGGESTION_COPY.next}
+                disabled={!card.next}
                 onPress={() => card.next?.()}
               />
             </View>
@@ -216,7 +218,10 @@ function CardView({ card, onChange }: { card: Card; onChange: () => void }) {
             />
           )}
           <View style={styles.fill} />
-          <KindSwitch card={card} />
+          {/* Its own box, so the row centres it. */}
+          <View>
+            <KindSwitch card={card} />
+          </View>
           <CardMenu card={card} onChange={onChange} />
         </View>
       </AtInset>

@@ -26,6 +26,9 @@ export const paperChipLook = look({
         minHeight: 8,
         paddingLeft: 3,
         paddingRight: 3,
+        // Only felt once a long word wraps.
+        paddingTop: 1,
+        paddingBottom: 1,
         borderRadius: "full",
         backgroundColor: "paper.label",
       },

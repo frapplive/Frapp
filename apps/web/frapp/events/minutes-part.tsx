@@ -9,6 +9,7 @@ import {
 } from "@repo/hooks";
 import {
   isMinutesOwnPart,
+  meetingPartLine,
   useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
@@ -42,6 +43,7 @@ import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
+import { PageName } from "../ui/page-name";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { SectionHeader } from "../ui/section-header";
@@ -100,7 +102,11 @@ function MeetingSide({
     <PartPane
       title={EVENT_PAGE_TAB_WORDS[part]}
       from={page.status === "ready" ? page.event.name : null}
-      line={page.status === "ready" ? page.event.name : null}
+      line={
+        page.status === "ready"
+          ? meetingPartLine(page.event.name, page.when?.day)
+          : null
+      }
     >
       {page.status === "ready" ? (
         part === "agenda" ? (
@@ -255,17 +261,7 @@ function PartPane({
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
-        {title && line ? (
-          <div className="fr:flex fr:flex-col fr:gap-1">
-            <p
-              aria-hidden="true"
-              className="fr:m-0 fr:text-display fr:text-text"
-            >
-              {title}
-            </p>
-            <p className="fr:m-0 fr:text-label fr:text-text-muted">{line}</p>
-          </div>
-        ) : null}
+        {title && line ? <PageName title={title} line={line} /> : null}
         {children}
       </PaneBody>
     </Pane>

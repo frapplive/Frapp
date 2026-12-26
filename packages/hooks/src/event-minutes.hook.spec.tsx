@@ -398,7 +398,7 @@ describe("useEventMinutes", () => {
     expect(canAdd()).toBe(true);
   });
 
-  it("offers the Not tasks rows to a reader who may give tasks, and to nobody else (#6062)", () => {
+  it("offers the Not tasks yet rows to a reader who may give tasks, and to nobody else (#6062)", () => {
     state.marks = [];
     const makeable = () => {
       const answer = renderHook(() => useEventMinutes("e1")).result.current;

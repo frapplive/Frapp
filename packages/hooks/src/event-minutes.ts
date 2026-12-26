@@ -960,6 +960,10 @@ export interface TranscriptSpeaker {
   avatarUrl: string | null;
 }
 
+/** Under a part's name: "Chapter Meeting · Saturday, December 19". */
+export const meetingPartLine = (meeting: string, day?: string | null) =>
+  [meeting, day].filter(Boolean).join(" · ");
+
 /** What a part of the minutes draws on its own page. */
 export type MinutesPartPage =
   | { status: "loading" }
@@ -1079,12 +1083,10 @@ function useMinutesPartOf(
   const row = minutes.parts.find((entry) => entry.part === part);
   if (!row) return { status: "gone" };
   const meeting = minutes.meeting;
-  const head = [
+  const head = meetingPartLine(
     meeting.event_name,
     meetingDayLabel(meeting.event_start_time, now),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  );
   const said = {
     status: "ready",
     title: row.label,

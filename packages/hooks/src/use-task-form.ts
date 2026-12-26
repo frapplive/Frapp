@@ -507,7 +507,7 @@ export function useSuggestionTaskForm(
 }
 
 /**
- * Make a task, from a Not tasks row of posted minutes (#6062;
+ * Make a task, from a Not tasks yet row of posted minutes (#6062;
  * `spec/behavior/meetings.md` § Suggested tasks): New task's own form,
  * opened on the action item (its name, the people the minutes named, their
  * day), whose Create task makes it over the action-item route, so the task

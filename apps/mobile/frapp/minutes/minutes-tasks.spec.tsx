@@ -172,7 +172,7 @@ describe("a meeting's tasks on the phone", () => {
     expect(labelled("Book the DJ, Ada")).toEqual([]);
   });
 
-  it("reads Not tasks rows only, for a member who can't give tasks (#6062)", async () => {
+  it("reads Not tasks yet rows only, for a member who can't give tasks (#6062)", async () => {
     await draw();
     expect(screenText(tree!)).toContain("Think about spring");
     expect(
@@ -184,7 +184,7 @@ describe("a meeting's tasks on the phone", () => {
     ).toEqual([]);
   });
 
-  it("assigns a Not tasks row to the people ticked once the finder closes (#6062)", async () => {
+  it("assigns a Not tasks yet row to the people ticked once the finder closes (#6062)", async () => {
     state.make.mockResolvedValue({
       index: 9,
       task: { id: "t9", who: { assignee_ids: ["u3"] } },
@@ -219,7 +219,7 @@ describe("a meeting's tasks on the phone", () => {
     );
   });
 
-  it("makes nothing when Assign is left without Done, and offers it only on Not tasks (#6062)", async () => {
+  it("makes nothing when Assign is left without Done, and offers it only on Not tasks yet (#6062)", async () => {
     await draw(makeable());
     // Rows already a task offer neither.
     expect(

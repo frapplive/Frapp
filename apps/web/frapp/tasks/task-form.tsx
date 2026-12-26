@@ -169,7 +169,7 @@ export function AskTaskPane({
   return <TaskFormFrame form={form} inCard openWho={openWho} />;
 }
 
-/** Make a task from posted minutes' Not tasks row (`useActionItemTaskForm`). */
+/** Make a task from posted minutes' Not tasks yet row (`useActionItemTaskForm`). */
 export function ActionItemTaskPane({
   back,
   ...options

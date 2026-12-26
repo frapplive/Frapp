@@ -123,6 +123,7 @@ function AgendaBody({
       {agenda.newBusiness ? (
         <>
           <SectionHeader
+            size={titled ? undefined : "title"}
             title={AGENDA_WORDS.newBusiness}
             count={agendaNewBusinessCount(agenda.newBusiness)}
           />
@@ -136,11 +137,7 @@ function AgendaBody({
               {agenda.canEdit && !agenda.full ? (
                 <AddLine
                   label={AGENDA_WORDS.addNewBusinessLabel}
-                  placeholder={
-                    agenda.newBusiness.length === 0
-                      ? AGENDA_WORDS.newBusinessEmpty
-                      : AGENDA_WORDS.add
-                  }
+                  placeholder={AGENDA_WORDS.add}
                   maxLength={EVENT_AGENDA_ITEM_MAX}
                   disabled={agenda.waiting}
                   gripSpace={agenda.newBusiness.length > 0}

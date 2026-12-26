@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { minutesOpening, useMemberDisplayNames } from "@repo/hooks";
 import {
   isMinutesOwnPart,
+  meetingPartLine,
   useEventMinutes,
   useMeetingMinutesPart,
   useMinutesPart,
@@ -88,12 +89,21 @@ function MeetingSide({
   part: Exclude<MinutesPart, MinutesOwnPart>;
 }) {
   const page = useEventPage(eventId, { fromList: true });
-  const event = page.status === "ready" ? page.event : null;
+  const ready = page.status === "ready" ? page : null;
   return (
     <Screen
       refreshable
-      bar={{ backTo: event?.name }}
-      header={<Header title={EVENT_PAGE_TAB_WORDS[part]} line={event?.name} />}
+      bar={{ backTo: ready?.event.name }}
+      header={
+        <Header
+          title={EVENT_PAGE_TAB_WORDS[part]}
+          line={
+            ready
+              ? meetingPartLine(ready.event.name, ready.when?.day)
+              : undefined
+          }
+        />
+      }
     >
       <View style={styles.body}>
         {page.status === "ready" ? (

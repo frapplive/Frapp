@@ -45,10 +45,10 @@ export const MINUTES_PAGE_COPY = {
     overdue: (count: number) => `${count} overdue`,
     done: "Done",
     /** Items the minutes hold that never became a task. */
-    notTasks: "Not tasks",
+    notTasks: "Not tasks yet",
     notATask: "Suggested",
     /**
-     * A Not tasks row's people chip, for whoever may give tasks (#6062;
+     * A Not tasks yet row's people chip, for whoever may give tasks (#6062;
      * Winston, 2026-11-25: "i want to be able to assign people to tasks
      * from the minutes"): tick people, and closing the finder makes the
      * task theirs.

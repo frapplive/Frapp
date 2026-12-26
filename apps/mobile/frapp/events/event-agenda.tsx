@@ -154,11 +154,7 @@ function AgendaBody({
             {agenda.canEdit && !agenda.full ? (
               <AddLine
                 label={AGENDA_WORDS.addNewBusinessLabel}
-                placeholder={
-                  agenda.newBusiness.length === 0
-                    ? AGENDA_WORDS.newBusinessEmpty
-                    : AGENDA_WORDS.add
-                }
+                placeholder={AGENDA_WORDS.add}
                 maxLength={EVENT_AGENDA_ITEM_MAX}
                 disabled={agenda.waiting}
                 ruled={agenda.newBusiness.length > 0}

@@ -14,6 +14,7 @@ import {
 import { minutesEditorWebHref } from "@repo/validation";
 import { Button } from "../ui/button";
 import { MeetingPicks, PressedMeeting } from "../ui/day-ticket";
+import { PageName } from "../ui/page-name";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -58,7 +59,6 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
       <PaneHeader
         title={WORDS.heading}
         back={{ to: WORDS.backTo, onBack }}
-        compact
         action={
           <Button
             variant="main"
@@ -73,6 +73,7 @@ export function NewMinutesPane({ onBack }: { onBack: () => void }) {
         }
       />
       <PaneBody>
+        <PageName title={WORDS.heading} />
         {failed ? (
           <ErrorCard
             title={WORDS.cantLoad}

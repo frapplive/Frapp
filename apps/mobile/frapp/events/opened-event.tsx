@@ -41,7 +41,8 @@ export function OpenedEvent({
   const menu =
     more.length > 0 ? (
       <HeaderMenu
-        surface="paper"
+        // An opened day's end is dark, where a ticket's is bright.
+        surface={over ? undefined : "paper"}
         label={moreLabel(event.name)}
         entries={more}
       />

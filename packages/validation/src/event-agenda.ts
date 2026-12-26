@@ -659,13 +659,6 @@ export const AGENDA_STALE_COPY =
   "Someone else changed this agenda at the same time. Check it and try your change again.";
 
 /**
- * What New business says before anything is in it (#6478): it is where the
- * items raised at the meeting go, and it takes items before the start too.
- */
-export const AGENDA_NEW_BUSINESS_EMPTY_COPY =
-  "Items raised at the meeting go here";
-
-/**
  * The fields of an agenda item this build reads ({@link readEventAgenda}),
  * tied to {@link EventAgendaItem} so a field added there can't be missed
  * here (it would be copied back over an edit that cleared it). Any other

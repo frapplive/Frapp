@@ -159,10 +159,7 @@ export function SuggestedTaskCard({
   const card = useSuggestedTaskCard(meeting);
   if (!card) return null;
   return (
-    <section
-      aria-label={COPY.heading}
-      className="fr:flex fr:max-w-ticket-column fr:flex-col fr:gap-2"
-    >
+    <section aria-label={COPY.heading} className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
         size="title"
         title={COPY.heading}
