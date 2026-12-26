@@ -95,6 +95,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Forms, filters and pickers open from the bar at the bottom, with their buttons by your thumb.",
       "Status on your profile is one tap: Online, Idle, Do Not Disturb or Invisible.",
       "Hold a message, a task or a file and its menu opens right beside it.",
+      "Notifications are on your Profile now, and Back is at the top left of every page.",
     ],
   },
   {
