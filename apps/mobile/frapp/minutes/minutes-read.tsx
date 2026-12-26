@@ -18,6 +18,7 @@ import { color, space, text } from "@repo/theme/phone";
 import { Decision } from "@repo/ui/phone/decision";
 import { Point, Points } from "@repo/ui/phone/points";
 import { asRoute } from "@/lib/href";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { AtInset } from "../ui/edge";
@@ -42,7 +43,8 @@ export function MinutesRead({
   minutes: PostedMinutes;
 }) {
   const router = useRouter();
-  const boxOf = useYoursBoxes(yours, notify);
+  const { hold } = usePaidWriteHold();
+  const boxOf = useYoursBoxes(yours, notify, hold !== null);
   return (
     <>
       {inShort ? (

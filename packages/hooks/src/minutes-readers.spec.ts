@@ -17,6 +17,7 @@ const dto = (over: Partial<MinutesReadersDto> = {}): MinutesReadersDto => ({
     { entry: "role:alumni", label: "Alumni", count: 0, state: "not_invited" },
   ],
   total: 38,
+  leaves_out: false,
   ...over,
 });
 
@@ -37,6 +38,11 @@ describe("minutesReadersView", () => {
       "Everyone in the chapter can read it.",
     );
     expect(sentence()).toBe("Actives can read it.");
+    // The folder's list names someone the meeting doesn't invite, who can't.
+    expect(sentence({ leaves_out: true })).toBe("38 members can read it.");
+    expect(
+      sentence({ folder_open_to_everyone: true, leaves_out: true, total: 1 }),
+    ).toBe("1 member can read it.");
     expect(sentence({ readers_added: ["role:new"] })).toMatch(/can read it\.$/);
   });
 

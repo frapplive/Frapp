@@ -94,6 +94,28 @@ describe("useMinutesWriting", () => {
     ]);
   });
 
+  it("keeps a section open while its words are cleared to retype", () => {
+    const result = write({ announcements: "Dues are Friday." });
+    act(() => result.current.edit({ announcements: "" }));
+    expect(result.current.isOpen("announcements")).toBe(true);
+    expect(result.current.isOpen("discussion_log")).toBe(false);
+  });
+
+  it("keeps a message's card while its words are cleared to retype", () => {
+    const result = write({
+      action_items: [
+        item({
+          tell: { message: "Bus", to_user_id: "tess", to_channel_id: null },
+        }),
+      ],
+    });
+    act(() => result.current.item.tellWords(0, ""));
+    expect(result.current.items.tell).toMatchObject([
+      { index: 0, message: "" },
+    ]);
+    expect(result.current.items.tasks).toEqual([]);
+  });
+
   it("shows no message to send on minutes already posted", () => {
     const result = write(
       {

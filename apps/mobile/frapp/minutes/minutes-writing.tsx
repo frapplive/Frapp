@@ -4,6 +4,7 @@ import type { MinutesEditor } from "@repo/hooks/minutes-editor";
 import {
   minutesDecisionDraft,
   useMinutesWriting,
+  type MinutesExtra,
   type MinutesWriting as Writing,
 } from "@repo/hooks/minutes-writing";
 import {
@@ -49,7 +50,18 @@ export function MinutesWriting({
   editor: Pick<MinutesEditor, "draft" | "isDraft" | "edit" | "addRow">;
 }) {
   const writing = useMinutesWriting(editor);
-  const { content, edit, addRow, change, items, item, isOpen } = writing;
+  const { content, edit, change, items, item, isOpen } = writing;
+  const [added, setAdded] = useState<Added | null>(null);
+  const add = (list: AddedRow) => {
+    setAdded({ list, index: content[list].length });
+    writing.addRow(list);
+  };
+  const isNew = (list: Added["list"], index: number) =>
+    added?.list === list && added.index === index;
+  const open = (key: MinutesExtra) => {
+    setAdded({ list: key, index: 0 });
+    writing.open(key);
+  };
   const [voting, setVoting] = useState<number | null>(null);
   const { waiting } = items;
   return (
@@ -68,6 +80,7 @@ export function MinutesWriting({
             key={index}
             n={index + 1}
             decision={decision}
+            isNew={isNew("decisions", index)}
             onChange={(patch) => change("decisions", index, patch)}
             onVote={() => setVoting(index)}
             voting={voting === index}
@@ -76,7 +89,7 @@ export function MinutesWriting({
         <AddMore
           track="minutes: add decision"
           words={C.addDecision}
-          onPress={() => addRow("decisions")}
+          onPress={() => add("decisions")}
         />
       </Part>
       {items.tell.length > 0 ? (
@@ -97,12 +110,18 @@ export function MinutesWriting({
         cards
       >
         {items.tasks.map((row, index) => (
-          <WrittenItem key={row.index} n={index + 1} row={row} item={item} />
+          <WrittenItem
+            key={row.index}
+            n={index + 1}
+            row={row}
+            isNew={isNew("action_items", row.index)}
+            item={item}
+          />
         ))}
         <AddMore
           track="minutes: add task"
           words={C.addTask}
-          onPress={() => addRow("action_items")}
+          onPress={() => add("action_items")}
         />
       </Part>
       <ComingUp rows={writing.comingUp} />
@@ -117,6 +136,7 @@ export function MinutesWriting({
                   at={at}
                   on="page"
                   role="title"
+                  autoFocus={isNew("tabled", index)}
                   value={row.text}
                   onChange={(text) => change("tabled", index, { text })}
                   label={MINUTES_EDITOR_COPY.tabled.label(index + 1)}
@@ -137,7 +157,7 @@ export function MinutesWriting({
           <AddMore
             track="minutes: add tabled"
             words={MINUTES_EDITOR_COPY.tabled.add}
-            onPress={() => addRow("tabled")}
+            onPress={() => add("tabled")}
           />
         </Part>
       ) : null}
@@ -146,6 +166,7 @@ export function MinutesWriting({
           <BulletBox
             value={content.announcements}
             onChange={(announcements) => edit({ announcements })}
+            autoFocus={isNew("announcements", 0)}
             label={C.announcements}
             placeholder={C.announcementsPlaceholder}
           />
@@ -154,6 +175,7 @@ export function MinutesWriting({
       {isOpen("discussion_log") ? (
         <Part title={C.discussion}>
           <TextArea
+            autoFocus={isNew("discussion_log", 0)}
             value={content.discussion_log}
             onChangeText={(discussion_log) => edit({ discussion_log })}
             accessibilityLabel={C.discussion}
@@ -170,10 +192,8 @@ export function MinutesWriting({
               size="base"
               title={title}
               label={C.addTo(title)}
-              onOpen={() => writing.open(key)}
-              trailing={
-                <LinkButton label={C.add} onPress={() => writing.open(key)} />
-              }
+              onOpen={() => open(key)}
+              trailing={<LinkButton label={C.add} onPress={() => open(key)} />}
             />
           ))}
         </Group>
@@ -188,6 +208,13 @@ export function MinutesWriting({
     </>
   );
 }
+
+/** What was just added, whose field is typed in at once. */
+type AddedRow = "decisions" | "action_items" | "tabled";
+type Added = {
+  list: AddedRow | MinutesExtra;
+  index: number;
+};
 
 /** A part being written, under its name. */
 function Part({
@@ -220,12 +247,14 @@ function Part({
 function WrittenDecision({
   n,
   decision,
+  isNew,
   onChange,
   onVote,
   voting,
 }: {
   n: number;
   decision: MeetingDecision;
+  isNew: boolean;
   /** `null` takes it out. */
   onChange: (patch: Partial<MeetingDecision> | null) => void;
   onVote: () => void;
@@ -235,12 +264,13 @@ function WrittenDecision({
   const label = MINUTES_EDITOR_COPY.decision.label(n);
   return (
     <Decision
-      outcome={minutesVoteRead(decision.vote)?.outcome ?? "passed"}
+      outcome={minutesVoteRead(decision.vote)?.outcome ?? "decided"}
       title={(at) => (
         <PaperField
           at={at}
           on="page"
           role="title"
+          autoFocus={isNew}
           value={title}
           onChange={(typed) => onChange(withTitle(typed))}
           label={label}
@@ -287,10 +317,12 @@ function WrittenDecision({
 function WrittenItem({
   n,
   row: { index, title, who, due },
+  isNew,
   item,
 }: {
   n: number;
   row: MinutesDraftTaskRow;
+  isNew: boolean;
   item: Writing["item"];
 }) {
   const named = title || MINUTES_EDITOR_COPY.actionItem.label(n);
@@ -303,6 +335,7 @@ function WrittenItem({
           at={at}
           on="task"
           role="title"
+          autoFocus={isNew}
           value={title}
           onChange={(text) => item.retitle(index, text)}
           label={MINUTES_EDITOR_COPY.actionItem.label(n)}

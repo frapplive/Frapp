@@ -18,6 +18,7 @@ import {
 import { WrittenTask } from "@repo/ui/phone/task-card";
 import { TickBox } from "@repo/ui/phone/box";
 import { asRoute } from "@/lib/href";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { handActionItemTask } from "../events/suggestion-change";
 import { eventPath, makeTaskOfItemPath, taskPath } from "../shell/places";
@@ -75,7 +76,8 @@ function Tasks({
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<MinutesTasksFilter>("all");
-  const boxOf = useYoursBoxes(tasks.open, notify);
+  const { hold } = usePaidWriteHold();
+  const boxOf = useYoursBoxes(tasks.open, notify, hold !== null);
   // New task's own screen over this one, so Back comes here again.
   const makeTask = (row: MinutesTaskRow) => {
     handActionItemTask({ meetingId, row });

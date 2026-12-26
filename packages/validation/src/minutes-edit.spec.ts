@@ -28,6 +28,21 @@ const draft = (
 });
 
 describe("cleanMeetingContent", () => {
+  it("drops a message to send once its words are cleared, and trims one kept", () => {
+    const tell = (message: string) => ({
+      text: "Tell Tess",
+      owner_user_id: null,
+      due_date: null,
+      tell: { message, to_user_id: "tess", to_channel_id: null },
+    });
+    const { action_items } = cleanMeetingContent(
+      draft({ action_items: [tell("  "), tell(" Bus at 8 ")] }).content,
+    );
+    expect(action_items.map((item) => item.tell?.message)).toEqual([
+      "Bus at 8",
+    ]);
+  });
+
   it("drops blank rows and trims what is kept", () => {
     const cleaned = cleanMeetingContent(
       draft({

@@ -313,6 +313,7 @@ import {
   MINUTES_PAGE_EDITOR_COPY,
   MINUTES_NOT_YET_COPY,
   MINUTES_PAGE_COPY,
+  UNSAVED_CHANGES_WORDS,
 } from "@repo/validation";
 import { ASK_COPY as ASK_ROW_COPY } from "@repo/validation";
 import { askThreadPath } from "@/frapp/shell/places";
@@ -470,6 +471,7 @@ const READERS: MinutesReadersDto = {
     { entry: "role:new", label: "New members", count: 9, state: "added" },
   ],
   total: 46,
+  leaves_out: false,
 };
 
 describe("an event's screen on the phone", () => {
@@ -802,6 +804,43 @@ describe("an event's screen on the phone", () => {
     await openMore();
     expect(labelled(MINUTES_PAGE_COPY.editMinutes)).toHaveLength(0);
     expect(labelled(MINUTES_MENU_WORDS.sendMinutesInChat)).toHaveLength(0);
+  });
+
+  it("says a draft's state under the ticket while the meeting is on, the bar being the meeting's", async () => {
+    const { draftShort } = MINUTES_PAGE_EDITOR_COPY;
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutes = draftMinutes({ savedAt: new Date(2026, 10, 29, 21, 41) });
+    state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
+    await draw();
+    expect(bar().fact ?? null).toBeNull();
+    expect(screenText(tree!)).toContain(`${draftShort} · Saved at 9:41 PM`);
+    state.minutesBar = null;
+  });
+
+  it("asks before its back leaves words someone else's save kept from saving", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = draftMinutes({ stale: true, dirty: true });
+    await draw();
+    const leave = vi.fn();
+    await act(async () => bar().guard!(leave));
+    expect(leave).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
+  });
+
+  it("sends a link to People on once the draft behind it is read", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = { status: "none", reading: true };
+    await draw({ openOnPeople: true });
+    expect(state.push).not.toHaveBeenCalled();
+    state.minutes = draftMinutes();
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <EventScreen eventId="e1" openOnPeople />
+        </FrappUi>,
+      ),
+    );
+    expect(state.push).toHaveBeenCalledWith("/minutes-part?id=e1&part=people");
   });
 
   it("posts the draft from its bar, says so and stays (3B7)", async () => {

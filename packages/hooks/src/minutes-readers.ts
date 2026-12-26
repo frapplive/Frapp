@@ -103,8 +103,14 @@ function namesInShort(names: readonly string[]): string {
 }
 
 /** Who can read them, as a sentence. */
-function readersSentence(open: boolean, names: readonly string[]): string {
+function readersSentence(
+  { total, leaves_out }: Pick<MinutesReadersDto, "total" | "leaves_out">,
+  open: boolean,
+  names: readonly string[],
+): string {
   const C = MINUTES_READERS_COPY;
+  // The invite is a ceiling: no list of names is true past it.
+  if (leaves_out) return C.someRead(total);
   if (open) return C.everyoneReads;
   const [first] = names;
   if (!first) return C.onlyOfficersRead;
@@ -170,7 +176,7 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   const folderNames = open ? C.everyone : [...onFolder, ...always].join(", ");
   return {
     name,
-    sentence: readersSentence(open, names),
+    sentence: readersSentence(dto, open, names),
     open,
     line,
     rows,
@@ -237,8 +243,9 @@ function useMinutesReaders(
  */
 export function useMinutesReadersView(
   meetingId: string | null | undefined,
+  options?: { enabled?: boolean },
 ): MinutesReadersView | "coming" | null {
-  const read = useMinutesReaders(meetingId);
+  const read = useMinutesReaders(meetingId, options);
   const view = useMemo(
     () => (read.data ? minutesReadersView(read.data) : null),
     [read.data],

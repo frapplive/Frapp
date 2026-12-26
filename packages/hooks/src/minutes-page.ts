@@ -9,6 +9,7 @@ import {
   actionItemTaskRefusalLine,
   actionItemTaskSeed,
   actionItemWhoOf,
+  isModuleEnabled,
   minutesPreviewCuts,
   type ActionItemWho,
   type MeetingActionItem,
@@ -32,7 +33,9 @@ import { readTaskRows } from "./task-page";
 import { useHeldTicks } from "./task-ticks";
 import type { Notice } from "./use-failure-line";
 import { actionItemTaskIsFor, useMakeActionItemTask } from "./use-meetings";
+import { useCurrentChapter } from "./use-chapters";
 import { useTasks } from "./use-tasks";
+import { useViewerUserId } from "./use-user";
 
 /**
  * What a meeting's page does above its drawing, for web's and the phone's
@@ -80,7 +83,16 @@ type MinutesBoxRow = Pick<MinutesYoursRow, "taskId" | "title"> &
 export function useYoursBoxes(
   rows: readonly MinutesBoxRow[],
   notify: (notice: Notice) => void,
+  /** The app's `usePaidWriteHold`: a task can't be changed right now. */
+  isHeld: boolean,
 ): (row: MinutesBoxRow) => PaperBox | "open" | "done" {
+  const viewerId = useViewerUserId();
+  const chapter = useCurrentChapter().data as
+    { enabled_modules?: Record<string, boolean> } | undefined;
+  const refused =
+    isHeld ||
+    (chapter !== undefined &&
+      !isModuleEnabled(chapter.enabled_modules, "tasks"));
   const { held, tick, untickRow } = useHeldTicks<null>(notify);
   const tasks = useTasks({ enabled: rows.some(({ taskId }) => !!taskId) });
   const byId = useMemo(
@@ -99,7 +111,10 @@ export function useYoursBoxes(
     }
     if (status === "done") return "done";
     const own = taskId ? byId.get(taskId) : undefined;
-    const task = own && tickOf(own);
+    // Minutes link one task for an item with several people, a copy each, and
+    // an officer reads them all: only the reader's own copy is theirs to tick.
+    const task =
+      own && !refused && own.assigneeId === viewerId ? tickOf(own) : null;
     if (!taskId || !task) return "open";
     return taskTickBox(title, {
       done: false,

@@ -2,8 +2,11 @@ import type { ReactNode } from "react";
 import type { GlyphProps } from "../glyph/glyph.model";
 import type { Around, Slot } from "../look/slot";
 
-/** How it went: agreed, voted down, or left for another day. */
-type Outcome = "passed" | "failed" | "tabled";
+/**
+ * How it went: voted through, voted down, settled with nobody counting (so
+ * which way isn't known), or left for another day.
+ */
+type Outcome = "passed" | "failed" | "decided" | "tabled";
 
 /** `At` is what a part wears: its classes on web, its style on the phone. */
 export type DecisionProps<At> = {
@@ -22,6 +25,7 @@ export type DecisionProps<At> = {
 const MARK = {
   passed: { name: "check", tone: "good" },
   failed: { name: "cross", tone: "page" },
+  decided: { name: "check", tone: "page" },
   tabled: { name: "dash", tone: "page" },
 } as const satisfies Record<Outcome, GlyphProps>;
 

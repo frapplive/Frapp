@@ -18,6 +18,7 @@ import {
   eventWebHref,
   type MinutesPart,
 } from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { MeetingStack, PressedMeeting } from "../ui/day-ticket";
 import { Group, Row } from "../ui/row";
@@ -42,7 +43,8 @@ export function MinutesRead({
 }: {
   minutes: PostedMinutes;
 }) {
-  const boxOf = useYoursBoxes(yours, notify);
+  const { hold } = usePaidWriteHold();
+  const boxOf = useYoursBoxes(yours, notify, hold !== null);
   const decided =
     decisions.length > 0 ? (
       <CutSection

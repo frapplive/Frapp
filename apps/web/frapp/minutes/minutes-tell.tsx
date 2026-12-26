@@ -34,9 +34,6 @@ export function WrittenTell({
   row: MinutesDraftTellRow;
   item: MinutesWriting["item"];
 }) {
-  // What is typed until the field is left. The draft keeps a message trimmed
-  // and never blank, so it can't be what the field shows meanwhile.
-  const [typed, setTyped] = useState<string | null>(null);
   return (
     <WrittenTask
       lead={<S.message aria-hidden="true" className="fr:size-icon" />}
@@ -44,12 +41,8 @@ export function WrittenTell({
         <PaperField
           at={atClass}
           on="task"
-          value={typed ?? row.message}
-          onChange={(message) => {
-            setTyped(message);
-            item.tellWords(row.index, message);
-          }}
-          onBlur={() => setTyped(null)}
+          value={row.message}
+          onChange={(message) => item.tellWords(row.index, message)}
           label={C.message}
           maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
         />

@@ -108,7 +108,8 @@ interface MinutesDecisionRow {
   title: string;
   /** The full text, when the headline is not all of it. */
   text: string | null;
-  outcome: "passed" | "failed";
+  /** `decided` where nobody counted, so nothing says which way it went. */
+  outcome: "passed" | "failed" | "decided";
   /** "Passed 31 to 5" over its bar; null with no count. */
   vote: { words: string; share: number | null } | null;
 }
@@ -220,7 +221,8 @@ export interface DraftMinutes {
 export type EventMinutes =
   /** `coming` on the first try only (`onFirstTry`). */
   | { status: "loading"; coming: boolean }
-  | { status: "none" }
+  /** `reading` while the reader has a draft here that isn't read yet. */
+  | { status: "none"; reading?: boolean }
   | {
       status: "error";
       error: unknown;
@@ -268,7 +270,7 @@ function minutesDecisionOf(
   return {
     title: headline ?? decision.text,
     text: headline && headline !== decision.text ? decision.text : null,
-    outcome: vote?.outcome ?? "passed",
+    outcome: vote?.outcome ?? "decided",
     vote: vote && { words: vote.words, share: vote.share },
   };
 }
@@ -847,7 +849,13 @@ export function useEventMinutes(
       parts: draftParts,
     };
   }
-  if (!postedRow) return { status: "none" };
+  if (!postedRow) {
+    const reading =
+      !!draftRow &&
+      !read.isError &&
+      (!meeting || (meeting.status === "draft" && !draftingKnown));
+    return { status: "none", reading };
+  }
   // The list says posted, but the minutes are gone for this viewer (deleted,
   // or moved to a draft since): the page goes on without them.
   if (statusOf(read.error) === 404 || (meeting && !posted)) {
@@ -876,7 +884,9 @@ export function useEventMinutesComing(
   minutes: EventMinutes,
 ): boolean {
   const coming =
-    phase === "past" && minutes.status === "loading" && minutes.coming;
+    phase === "past" &&
+    ((minutes.status === "loading" && minutes.coming) ||
+      (minutes.status === "none" && !!minutes.reading));
   const [drawnFor, setDrawnFor] = useState<string | null>(null);
   if (!coming && drawnFor !== eventId) setDrawnFor(eventId);
   return coming && drawnFor !== eventId;

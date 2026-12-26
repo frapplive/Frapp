@@ -413,7 +413,7 @@ Lines to read, a dot before each and no box round them: `Points` and `Point` in 
 
 ### Decision
 
-Something a meeting settled: `Decision` in [`packages/ui/src/decision`](../../../packages/ui/src/decision). A green check is agreed, a cross is voted down and a dash is put off. Its count is a bar and words ("Passed 17 to 1"), and is left out when nobody counted.
+Something a meeting settled: `Decision` in [`packages/ui/src/decision`](../../../packages/ui/src/decision). A green check is voted through, a cross is voted down and a dash is put off. Its count is a bar and words ("Passed 17 to 1"). When nobody counted, the check is grey and there is no count.
 
 ### Adding
 

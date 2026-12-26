@@ -42,6 +42,7 @@ export function BulletBox({
   onChange,
   label,
   placeholder,
+  autoFocus = false,
 }: {
   /** The section's text, one bullet a line. */
   value: string;
@@ -50,6 +51,8 @@ export function BulletBox({
   label: string;
   /** What the first, empty line says. */
   placeholder?: string;
+  /** Just opened, to be typed in at once. */
+  autoFocus?: boolean;
 }) {
   // The lines as typed, a blank one under the caret included, which the
   // section's text would drop.
@@ -147,6 +150,7 @@ export function BulletBox({
                 on="page"
                 value={line}
                 label={label}
+                autoFocus={autoFocus && index === 0}
                 placeholder={
                   index === 0 && lines.length === 1 ? placeholder : ""
                 }

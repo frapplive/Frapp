@@ -123,7 +123,12 @@ vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
   return {
     ...real,
     useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
-      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+      real.minutesTicketOf(
+        meeting,
+        { event_timing: "timed", event_start_date: null, event_end_date: null },
+        "sky",
+        new Date(2026, 10, 30),
+      ),
   };
 });
 // Who can read them (#7891): the server's answer stood in, read through the
@@ -183,6 +188,7 @@ function readersDto(): MinutesReadersDto {
     folder_open_to_everyone: false,
     readers_added: null,
     total: 35,
+    leaves_out: false,
     groups: [
       {
         entry: "role:actives",
@@ -409,6 +415,59 @@ describe("writing minutes by hand", () => {
     await waitFor(() =>
       expect(screen.getByText(/^Draft · Saved at /)).toBeTruthy(),
     );
+  });
+
+  it("writes In short, Announcements and Discussion where they stand, each open for typing off its Add", async () => {
+    const { addTo, announcements, discussion, inShort } =
+      MINUTES_PAGE_EDITOR_COPY;
+    render(<EventsPlace />);
+    await userEvent.type(screen.getByRole("textbox", { name: inShort }), "!");
+    for (const [part, words] of [
+      [announcements, "Dues are Friday."],
+      [discussion, "Parking came up."],
+    ] as const) {
+      await userEvent.click(screen.getByRole("button", { name: addTo(part) }));
+      const box = screen.getByRole("textbox", { name: part });
+      expect(document.activeElement).toBe(box);
+      await userEvent.type(box, words);
+    }
+    await waitFor(
+      () =>
+        expect(state.update.mock.lastCall?.[0].body.content).toMatchObject({
+          tldr: "Formal moves to Saturday, February 20.!",
+          announcements: "Dues are Friday.",
+          discussion_log: "Parking came up.",
+        }),
+      { timeout: 3000 },
+    );
+  });
+
+  it("keeps a section to type in again after its words are cleared", async () => {
+    const { addTo, announcements } = MINUTES_PAGE_EDITOR_COPY;
+    state.meeting = minutes({
+      content: { ...EMPTY_MEETING_CONTENT, announcements: "Dues" },
+    });
+    render(<EventsPlace />);
+    const box = () => screen.getByRole("textbox", { name: announcements });
+    await userEvent.clear(box());
+    expect((box() as HTMLTextAreaElement).value).toBe("");
+    expect(
+      screen.queryByRole("button", { name: addTo(announcements) }),
+    ).toBeNull();
+  });
+
+  it("counts a decision's vote beside it", async () => {
+    const { decision } = MINUTES_EDITOR_COPY;
+    render(<EventsPlace />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: `${MINUTES_PAGE_EDITOR_COPY.vote}, Passed 31 to 5`,
+      }),
+    );
+    const against = screen.getByLabelText(decision.against);
+    await userEvent.clear(against);
+    await userEvent.type(against, "40");
+    expect(screen.getByText("Didn't pass, 31 to 40")).toBeTruthy();
   });
 
   it("adds a task with who and when, and removes a decision", async () => {

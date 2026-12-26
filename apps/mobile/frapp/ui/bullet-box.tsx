@@ -30,6 +30,7 @@ export function BulletBox({
   onChange,
   label,
   placeholder,
+  autoFocus = false,
 }: {
   /** The section's text, one bullet a line. */
   value: string;
@@ -38,6 +39,8 @@ export function BulletBox({
   label: string;
   /** What the first, empty line says: "A line every member reads first". */
   placeholder?: string;
+  /** Just opened, to be typed in at once. */
+  autoFocus?: boolean;
 }) {
   const accent = useAccent();
   const pad = useEntryPad("answer");
@@ -130,6 +133,7 @@ export function BulletBox({
                   inputs.current[index] = input;
                 }}
                 testID={at.testID}
+                autoFocus={autoFocus && index === 0}
                 value={line}
                 accessibilityLabel={label}
                 placeholder={

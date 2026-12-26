@@ -69,8 +69,12 @@ export function cleanMeetingContent(content: MeetingContent): MeetingContent {
         ...item,
         text: item.text.trim(),
         details: item.details?.trim() || null,
+        ...(item.tell
+          ? { tell: { ...item.tell, message: item.tell.message.trim() } }
+          : {}),
       }))
-      .filter((item) => item.text.length > 0),
+      // A message cleared of its words is a row left blank, never sent.
+      .filter((item) => item.text.length > 0 && item.tell?.message !== ""),
     tabled: content.tabled
       .map((item) => ({ ...item, text: item.text.trim() }))
       .filter((item) => item.text.length > 0),

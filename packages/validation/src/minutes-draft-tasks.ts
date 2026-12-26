@@ -193,10 +193,11 @@ export interface MinutesDraftTasks {
  * A draft's action items as they are written, each list in the minutes'
  * order. To tell mirrors what the viewer's Post would send
  * (`MinutesMessagesService.sendPosted`): a tell to `viewerId` (the poster is
- * never sent their own news), one with a blank message, or one past
+ * never sent their own news) or one past
  * {@link MINUTES_MESSAGES_PER_POST_MAX} is a task like any item. One with
  * nobody picked yet stays under To tell, saying it becomes a task at Post
- * unless someone is picked.
+ * unless someone is picked, and so does one whose message is cleared, which
+ * the save drops (`cleanMeetingContent`).
  */
 export function minutesDraftTasksOf(
   items: readonly MeetingActionItem[],
@@ -208,7 +209,8 @@ export function minutesDraftTasksOf(
   const tasks = items.flatMap((item, index): MinutesDraftTaskRow[] => {
     const to =
       item.tell && item.text.trim() ? minutesTellToOf(item.tell) : null;
-    const open = to?.kind === "open" && !!item.tell?.message.trim();
+    // A message cleared while it is typed keeps its card; the save drops it.
+    const open = to?.kind === "open" || !item.tell?.message.trim();
     const sends =
       meetingTellIsReady(item.tell) &&
       !(viewerId && item.tell.to_user_id === viewerId) &&
@@ -238,7 +240,9 @@ export function minutesDraftTasksOf(
     tell,
     tasks,
     waiting: {
-      tell: tell.filter(({ to }) => to.kind === "open").length,
+      tell: tell.filter(
+        ({ to, message }) => message.trim() && to.kind === "open",
+      ).length,
       tasks: tasks.filter(
         ({ title, who }) => title.trim() && who.kind === "nobody",
       ).length,
@@ -278,16 +282,16 @@ export function withTellRecipient<T extends MeetingActionItem>(
 }
 
 /**
- * The item with its message reworded. A blank message is not one the save
- * would take, so it leaves the item as it was; a long one is cut to the
- * most a message may hold.
+ * The item with its message as typed. One left blank is a row the save drops
+ * (`cleanMeetingContent`), so nothing is sent for it; a long one is cut to
+ * the most a message may hold.
  */
 export function withTellMessage<T extends MeetingActionItem>(
   item: T,
   message: string,
 ): T {
-  const words = message.trim().slice(0, MEETING_TELL_MESSAGE_MAX_LENGTH);
-  if (!item.tell || !words) return item;
+  if (!item.tell) return item;
+  const words = message.slice(0, MEETING_TELL_MESSAGE_MAX_LENGTH);
   return { ...item, tell: { ...item.tell, message: words } };
 }
 

@@ -22,7 +22,7 @@ import { ChatConversationService } from './chat-conversation.service';
 import { ChatSendService } from './chat-send.service';
 import { isRefusal } from '#domain/errors/domain-error';
 
-/** The cap lives in `@repo/validation`, which the draft's Tasks tab reads too. */
+/** The cap lives in `@repo/validation`, which the page a draft is written on reads too. */
 export { MINUTES_MESSAGES_PER_POST_MAX };
 
 /**

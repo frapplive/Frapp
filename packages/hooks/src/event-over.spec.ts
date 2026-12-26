@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MinutesPeople } from "./event-minutes";
-import { eventOver } from "./event-over";
+import { countOpensPeople, eventOver } from "./event-over";
 
 const now = new Date(2026, 11, 26, 12);
 
@@ -68,6 +68,15 @@ describe("eventOver", () => {
     const over = eventOver(member, read(["x", "y"]), now);
     expect(over?.faces.map((p) => p.userId)).toEqual(["x", "y"]);
     expect(over?.count).toBe("2 came");
+  });
+
+  it("opens who came from the count, only once there is one", () => {
+    const opens = (over: Parameters<typeof page>[0]) =>
+      countOpensPeople(eventOver(page(over), null, now));
+    expect(opens({ countComing: "coming" })).toBe(false);
+    expect(opens({ count: null })).toBe(false);
+    expect(opens({})).toBe(!!eventOver(page({}), null, now)?.count);
+    expect(countOpensPeople(null)).toBe(false);
   });
 
   it("holds the count's place while it is read, and says none when nobody can say", () => {

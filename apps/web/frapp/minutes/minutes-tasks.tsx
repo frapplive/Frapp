@@ -19,6 +19,7 @@ import {
   eventWebHref,
   type ActionItemWho,
 } from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ActionItemWhoChip } from "../events/action-item-who";
 import { toastLine } from "../root/toast-bridge";
 import { taskPagePath } from "../tasks/task-paths";
@@ -81,7 +82,8 @@ function Tasks({
   onMakeTask: (row: MinutesTaskRow) => void;
 }) {
   const [filter, setFilter] = useState<MinutesTasksFilter>("all");
-  const boxOf = useYoursBoxes(tasks.open, notify);
+  const { hold } = usePaidWriteHold();
+  const boxOf = useYoursBoxes(tasks.open, notify, hold !== null);
   const { sections, options } = minutesTasksView(tasks, filter);
   return (
     <>

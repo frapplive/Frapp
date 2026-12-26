@@ -574,6 +574,9 @@ describe('MeetingService', () => {
         in_short: ['Dues are due Friday.', 'Formal is set.'],
         decided: ['Dues due Friday'],
         event_type_id: null,
+        event_timing: 'timed',
+        event_start_date: null,
+        event_end_date: null,
         started: true,
         recording_by: null,
       });
@@ -587,6 +590,9 @@ describe('MeetingService', () => {
         in_short: [],
         decided: [],
         event_type_id: null,
+        event_timing: 'timed',
+        event_start_date: null,
+        event_end_date: null,
         started: true,
         recording_by: null,
       });
@@ -1287,6 +1293,7 @@ describe('MeetingService', () => {
     it('counts the readers the way the rule reads them, before and after a set adds a group', async () => {
       const before = await service.readers(CHAPTER, 'mtg-1', PRESIDENT);
       expect(before.total).toBe(4);
+      expect(before.leaves_out).toBe(false);
       expect(before.folder).toEqual({ id: 'folder-minutes', name: 'Minutes' });
       expect(before.groups).toEqual(
         expect.arrayContaining([
@@ -1373,9 +1380,10 @@ describe('MeetingService', () => {
           service.canRead(CHAPTER, 'mtg-exec', EDITOR),
         ).resolves.toBe(true);
         // The exec board (3) and the editor; not Jake or the new member.
-        expect(
-          (await service.readers(CHAPTER, 'mtg-exec', PRESIDENT)).total,
-        ).toBe(4);
+        const read = await service.readers(CHAPTER, 'mtg-exec', PRESIDENT);
+        expect(read.total).toBe(4);
+        // Jake is on the folder's list, which can't stand for who reads it.
+        expect(read.leaves_out).toBe(true);
       } finally {
         delete PERMISSIONS[EDITOR];
       }

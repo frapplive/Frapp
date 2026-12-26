@@ -44,7 +44,11 @@ const LINES_CLASS = "fr:flex fr:flex-col fr:gap-3";
 const CARDS_CLASS = "fr:flex fr:flex-col fr:gap-2.5";
 
 /** The row an Add just made, which takes the focus as it mounts. */
-type Added = { list: "decisions" | "action_items" | "tabled"; index: number };
+type AddedRow = "decisions" | "action_items" | "tabled";
+type Added = {
+  list: AddedRow | MinutesExtra;
+  index: number;
+};
 
 /**
  * Minutes being written, in the shapes they are read in: the author's draft
@@ -62,14 +66,14 @@ export function MinutesWriting({
   const { content, edit, change, items, item, isOpen } = writing;
   const { waiting } = items;
   const [added, setAdded] = useState<Added | null>(null);
-  const add = (list: Added["list"]) => {
+  const add = (list: AddedRow) => {
     setAdded({ list, index: content[list].length });
     writing.addRow(list);
   };
   const isNew = (list: Added["list"], index: number) =>
     added?.list === list && added.index === index;
   const open = (key: MinutesExtra) => {
-    if (key === "tabled") setAdded({ list: key, index: 0 });
+    setAdded({ list: key, index: 0 });
     writing.open(key);
   };
   return (
@@ -203,6 +207,7 @@ export function MinutesWriting({
                   <BulletBox
                     value={content.announcements}
                     onChange={(announcements) => edit({ announcements })}
+                    autoFocus={isNew("announcements", 0)}
                     label={C.announcements}
                     placeholder={C.announcementsPlaceholder}
                   />
@@ -262,7 +267,7 @@ function WrittenDecision({
   const { title, body, vote, withTitle } = minutesDecisionDraft(decision);
   return (
     <Decision
-      outcome={minutesVoteRead(decision.vote)?.outcome ?? "passed"}
+      outcome={minutesVoteRead(decision.vote)?.outcome ?? "decided"}
       title={(atClass) => (
         <PaperField
           at={atClass}

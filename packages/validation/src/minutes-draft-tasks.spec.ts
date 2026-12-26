@@ -221,14 +221,15 @@ describe("a draft's To tell (#7531)", () => {
     expect(tasks.tell.map((row) => row.index)).toEqual([0]);
   });
 
-  it("lists a tell with a blank message as a task, as the post would", () => {
+  it("keeps a tell whose message is cleared where it is, waiting for nobody", () => {
     const tasks = minutesDraftTasksOf(
       [tell({ message: "   ", to_user_id: TESS }), tell({ message: " " })],
       nameOf,
       SAM,
     );
-    expect(tasks.tell).toEqual([]);
-    expect(tasks.tasks.map((row) => row.index)).toEqual([0, 1]);
+    expect(tasks.tell.map((row) => row.index)).toEqual([0, 1]);
+    expect(tasks.tasks).toEqual([]);
+    expect(tasks.waiting).toEqual({ tell: 0, tasks: 0 });
   });
 
   it(`lists only the first ${MINUTES_MESSAGES_PER_POST_MAX} sendable tells under To tell; the rest are tasks`, () => {
@@ -272,12 +273,12 @@ describe("a draft's To tell (#7531)", () => {
     expect(withTellRecipient(plain, { userId: TESS })).toBe(plain);
   });
 
-  it("rewords the message, keeping it when the new words are blank", () => {
+  it("rewords the message as typed, cleared too", () => {
     const told = tell({});
-    expect(
-      withTellMessage(told, "  Retreat is Saturday.  ").tell?.message,
-    ).toBe("Retreat is Saturday.");
-    expect(withTellMessage(told, "   ")).toBe(told);
+    expect(withTellMessage(told, "Retreat is ").tell?.message).toBe(
+      "Retreat is ",
+    );
+    expect(withTellMessage(told, "").tell?.message).toBe("");
   });
 
   it("makes it a task by clearing the message, so it is a task like any other", () => {

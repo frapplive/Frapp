@@ -46,12 +46,20 @@ vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
   return {
     ...real,
     useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
-      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+      real.minutesTicketOf(
+        meeting,
+        { event_timing: "timed", event_start_date: null, event_end_date: null },
+        "sky",
+        new Date(2026, 10, 30),
+      ),
   };
 });
 vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/minutes-page")>()),
   useYoursBoxes: () => () => "open",
+}));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<

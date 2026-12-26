@@ -43813,6 +43813,27 @@
             "nullable": true,
             "description": "The type of the meeting's event. Null with no type, with no event, or for an event the caller can't see."
           },
+          "event_timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "nullable": true,
+            "description": "How the meeting's event is timed. Null where `event_type_id` would be for want of an event."
+          },
+          "event_start_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "The first day of an event that is dated, not timed."
+          },
+          "event_end_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
           "started": {
             "type": "boolean",
             "description": "Anything is in the minutes yet: a written section, someone’s notes, or a recording. Always true once posted."
@@ -43844,6 +43865,9 @@
           "in_short",
           "decided",
           "event_type_id",
+          "event_timing",
+          "event_start_date",
+          "event_end_date",
           "started",
           "recording_by"
         ]
@@ -44430,6 +44454,10 @@
           "total": {
             "type": "number",
             "description": "How many members can read them."
+          },
+          "leaves_out": {
+            "type": "boolean",
+            "description": "Someone the folder's list lets read can't, because the meeting doesn't invite them."
           }
         },
         "required": [
@@ -44437,7 +44465,8 @@
           "folder_open_to_everyone",
           "readers_added",
           "groups",
-          "total"
+          "total",
+          "leaves_out"
         ]
       },
       "NewMeetingEventDto": {

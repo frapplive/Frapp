@@ -33,6 +33,9 @@ vi.mock("@repo/hooks/minutes-page", async (importOriginal) => ({
           }
         : "open",
 }));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")

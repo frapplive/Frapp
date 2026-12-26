@@ -36,6 +36,8 @@ import { useViewerUserId } from "./use-user";
 
 const EXTRAS = ["tabled", "announcements", "discussion_log"] as const;
 export type MinutesExtra = (typeof EXTRAS)[number];
+/** The ones that are one field of words, which can be cleared to retype. */
+const TYPED_EXTRAS = ["announcements", "discussion_log"] as const;
 
 const EXTRA_TITLES: Record<MinutesExtra, string> = {
   tabled: MINUTES_PAGE_EDITOR_COPY.tabled,
@@ -112,6 +114,11 @@ export function useMinutesWriting(
     announcements: content.announcements.trim() !== "",
     discussion_log: content.discussion_log.trim() !== "",
   };
+  // One that held words keeps its field while they are cleared to retype.
+  const arrived = TYPED_EXTRAS.filter(
+    (key) => holds[key] && !opened.includes(key),
+  );
+  if (arrived.length > 0) setOpened([...opened, ...arrived]);
   const isOpen = (key: MinutesExtra) => holds[key] || opened.includes(key);
 
   return {

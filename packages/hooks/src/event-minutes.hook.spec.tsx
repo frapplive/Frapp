@@ -191,6 +191,7 @@ describe("useEventMinutes", () => {
     state.list = [];
     expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
       status: "none",
+      reading: false,
     });
     // Someone else's draft is theirs until it posts.
     state.list = [{ id: "m1", status: "draft", created_by: "poster" }];
@@ -376,7 +377,8 @@ describe("useEventMinutes", () => {
       {
         title: "Formal moves to February 20",
         text: null,
-        outcome: "passed",
+        // Nobody counted, so nothing says which way it went.
+        outcome: "decided",
         vote: null,
       },
     ]);

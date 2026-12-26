@@ -10,7 +10,7 @@ import {
   type EventMinutes as EventMinutesData,
   type MinutesPeople,
 } from "@repo/hooks/event-minutes";
-import { eventOver } from "@repo/hooks/event-over";
+import { countOpensPeople, eventOver } from "@repo/hooks/event-over";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
@@ -43,6 +43,7 @@ import { actionFailure, useFailureToast } from "../ui/failure-toast";
 import type { MenuEntry } from "../ui/menu";
 import { useOpenedAgain } from "../ui/opened-again";
 import { RecordBars } from "../ui/record-bars";
+import { GroupNote } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -192,7 +193,8 @@ export function EventScreen({
   };
   // A link to People goes on to its page where there are minutes here
   // already, never for some that land under someone reading.
-  const minutesRead = minutes.status !== "loading";
+  const minutesRead =
+    minutes.status === "none" ? !minutes.reading : minutes.status !== "loading";
   const peopleAsked = useRef(openOnPeople);
   useEffect(() => {
     if (!minutesRead || !peopleAsked.current) return;
@@ -206,7 +208,11 @@ export function EventScreen({
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
-  const guard = useUnsavedGuard({ changed: notesUnsaved });
+  // A draft saves itself as it is typed, unless someone else's save refused
+  // it: then leaving would lose what came after.
+  const guard = useUnsavedGuard({
+    changed: notesUnsaved || (!!draft?.editor.stale && draft.editor.dirty),
+  });
   const hold = usePaidWriteHold();
   const menu = useEventMenu({ onDeleted: () => router.back() });
   // The link's ask waits until the page knows whether one can be asked, then
@@ -428,6 +434,16 @@ export function EventScreen({
           onAsk={() => setAsking(true)}
           onOpenPart={openPart}
           onUnsavedNotes={setNotesUnsaved}
+          saveLine={
+            draft && minutesUnderWay
+              ? [
+                  MINUTES_PAGE_EDITOR_COPY.draftShort,
+                  minutesSaveLine(draft.editor),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : null
+          }
           tab={tab}
           onTab={setTab}
           onShownTab={(shown) => {
@@ -473,6 +489,8 @@ type BodyProps = {
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes: (unsaved: boolean) => void;
+  /** A draft and when it last saved, where the bar doesn't say it. */
+  saveLine: string | null;
   tab: EventPageTab | null;
   onTab: (tab: EventPageTab) => void;
   /** Told which tab is on screen. */
@@ -534,6 +552,7 @@ function ReadyBody({
   onAsk,
   onOpenPart,
   onUnsavedNotes,
+  saveLine,
   tab,
   onTab,
   onShownTab,
@@ -552,8 +571,7 @@ function ReadyBody({
   const minuted =
     minutes.status === "posted" || minutes.status === "draft" ? minutes : null;
   // How many came opens who did, where People is a page of its own.
-  const countOpens =
-    minuted !== null && !!over?.count && over.count !== "coming";
+  const countOpens = minuted !== null && countOpensPeople(over);
   const attachments = <EventAttachments page={page} agenda={agenda} />;
   return (
     <>
@@ -571,6 +589,7 @@ function ReadyBody({
           />
         ) : null}
       </OpenedEvent>
+      {saveLine ? <GroupNote>{saveLine}</GroupNote> : null}
       {minuted ? null : attachments}
       {minutesComing ? null : (
         <EventMinutes

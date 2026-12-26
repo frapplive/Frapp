@@ -22,6 +22,7 @@ import {
   EMPTY_MEETING_CONTENT,
   MINUTES_DRAFT_COPY,
   MINUTES_HEADINGS,
+  UNSAVED_CHANGES_WORDS,
   MINUTES_PAGE_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   transcriptTurns,
@@ -119,7 +120,12 @@ vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
   return {
     ...real,
     useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
-      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+      real.minutesTicketOf(
+        meeting,
+        { event_timing: "timed", event_start_date: null, event_end_date: null },
+        "sky",
+        new Date(2026, 10, 30),
+      ),
   };
 });
 vi.mock("./minutes-start", () => ({
@@ -140,6 +146,7 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: state.push,
   closeAddress: state.close,
   pushAddressHref: state.pushHref,
+  goWithinPage: () => false,
 }));
 // The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s;
 // here, only that a study session draws no card to start them (#8758).
@@ -301,6 +308,7 @@ vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
     folder_open_to_everyone: false,
     readers_added: ["role:new"],
     total: 44,
+    leaves_out: false,
     groups: [
       {
         entry: "role:actives",
@@ -709,6 +717,28 @@ describe("a meeting's minutes on its event page", () => {
     render(<EventPage eventId="e1" />);
     await waitFor(() =>
       expect(state.replace).toHaveBeenCalledWith(expect.objectContaining(part)),
+    );
+  });
+
+  it("stays on the meeting for an old address to a part it doesn't have", async () => {
+    state.minutes = posted({ parts: [] });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith({ tab: null }),
+    );
+  });
+
+  it("takes a link to People on to its page once the draft behind it is read", async () => {
+    state.minutes = { status: "none", reading: true };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    const { rerender } = render(<EventPage eventId="e1" />);
+    state.minutes = draftMinutes([]);
+    rerender(<EventPage eventId="e1" />);
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith(
+        expect.objectContaining({ part: "people" }),
+      ),
     );
   });
 
@@ -1316,6 +1346,20 @@ describe("the author's own draft, written on its meeting's page (3B7)", () => {
     expect(state.toast).not.toHaveBeenCalled();
   });
 
+  it("asks before leaving words someone else's save kept from saving", async () => {
+    const { discard, keep, title } = UNSAVED_CHANGES_WORDS;
+    state.minutes = draftMinutes(items, { stale: true, dirty: true });
+    render(<EventPage eventId="e1" />);
+    const back = screen.getByRole("button", { name: /Back to Calendar/ });
+    await userEvent.click(back);
+    expect(state.routerReplace).not.toHaveBeenCalled();
+    expect(screen.getByText(title)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: keep }));
+    await userEvent.click(back);
+    await userEvent.click(screen.getByRole("button", { name: discard }));
+    expect(state.routerReplace).toHaveBeenCalled();
+  });
+
   it("says someone else saved, and offers their version", async () => {
     const loadTheirs = vi.fn(async () => true);
     state.minutes = draftMinutes(items, { stale: true, loadTheirs });
@@ -1410,20 +1454,25 @@ describe("a draft's To tell (#7531)", () => {
     fireEvent.change(field!, {
       target: { value: "Retreat is Saturday now. " },
     });
-    // The draft keeps it trimmed; the field keeps what was typed.
     expect(edit).toHaveBeenLastCalledWith({
       action_items: [
         items[0],
         {
           ...items[1],
-          tell: { ...items[1]!.tell, message: "Retreat is Saturday now." },
+          tell: { ...items[1]!.tell, message: "Retreat is Saturday now. " },
         },
         items[2],
       ],
     });
-    expect((field as HTMLTextAreaElement).value).toBe(
-      "Retreat is Saturday now. ",
-    );
+    // Cleared, it is nothing to send, never the words it had.
+    fireEvent.change(field!, { target: { value: "" } });
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [
+        items[0],
+        { ...items[1], tell: { ...items[1]!.tell, message: "" } },
+        items[2],
+      ],
+    });
     const choose = async (name: string) => {
       await userEvent.click(row("More for The retreat moved to Saturday."));
       await userEvent.click(screen.getByRole("menuitem", { name }));

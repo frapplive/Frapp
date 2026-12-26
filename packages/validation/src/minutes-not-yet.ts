@@ -164,6 +164,9 @@ export const MINUTES_READERS_COPY = {
   everyoneReads: "Everyone in the chapter can read it.",
   onlyOfficersRead: "Only officers can read it.",
   theyRead: (names: string) => `${names} can read it.`,
+  /** The meeting invites only some of those the folder names. */
+  someRead: (count: number) =>
+    `${count.toLocaleString("en-US")} ${count === 1 ? "member" : "members"} can read it.`,
   moreRoles: (first: string, more: number) =>
     `${first} and ${more} other roles`,
   removedGroup: "A removed role",

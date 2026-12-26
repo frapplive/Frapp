@@ -311,10 +311,13 @@ export function MinutesFoot({
   meeting,
   writtenBy,
 }: {
-  meeting: Pick<MeetingMinutes, "id">;
+  meeting: Pick<MeetingMinutes, "id" | "status">;
   writtenBy: string | null;
 }) {
-  const read = useMinutesReadersView(meeting.id);
+  // A chat only chapter's own draft reads here too, and nobody else reads it.
+  const read = useMinutesReadersView(meeting.id, {
+    enabled: meeting.status === "posted",
+  });
   const view = read === "coming" ? null : read;
   const [open, setOpen] = useState(false);
   const words = [writtenBy, view?.sentence].filter(Boolean).join(" ");

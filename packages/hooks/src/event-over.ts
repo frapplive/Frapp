@@ -48,3 +48,10 @@ export function eventOver(
 }
 
 export type EventOver = NonNullable<ReturnType<typeof eventOver>>;
+
+/**
+ * Whether how many came is the way into who did, where People is a page of
+ * its own (`minutesPageRows` has its row otherwise).
+ */
+export const countOpensPeople = (over: EventOver | null) =>
+  !!over?.count && over.count !== "coming";

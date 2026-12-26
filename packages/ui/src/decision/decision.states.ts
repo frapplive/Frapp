@@ -11,9 +11,9 @@ export const decisionStates: Record<
   string,
   { props: DecisionProps<unknown>; draws: Part[] }
 > = {
-  "one everyone agreed on": {
+  "one nobody counted": {
     props: {
-      outcome: "passed",
+      outcome: "decided",
       title: "New member education on Wednesdays",
       text: "It meets on Wednesdays for the rest of the semester.",
     },

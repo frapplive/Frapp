@@ -62,8 +62,8 @@ export const WEB_ADDRESS_PARAMS = {
     excuse: "excuse",
     /** Take / Edit attendance over the event (3A7, #7006): `attend=1`. */
     attend: "attend",
-    // A posted meeting's tab (`&tab=notes`) and a part of its minutes open
-    // on its own page (`&part=transcript`), #7280 and #7287.
+    // The tab of an event with no minutes (`&tab=people`), #7280, and a part
+    // of a meeting on its own page (`&part=transcript`), #7287.
     tab: "tab",
     part: "part",
     // Minutes open in the one-page editor in Calendar's place

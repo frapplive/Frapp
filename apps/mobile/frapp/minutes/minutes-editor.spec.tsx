@@ -165,7 +165,12 @@ vi.mock("@repo/hooks/minutes-ticket", async (importOriginal) => {
   return {
     ...real,
     useMinutesTicket: (meeting: Parameters<typeof real.minutesTicketOf>[0]) =>
-      real.minutesTicketOf(meeting, "sky", new Date(2026, 10, 30)),
+      real.minutesTicketOf(
+        meeting,
+        { event_timing: "timed", event_start_date: null, event_end_date: null },
+        "sky",
+        new Date(2026, 10, 30),
+      ),
   };
 });
 // The same names, as the shared writing model reads them.
@@ -316,6 +321,8 @@ function ready(
     ...overrides,
   };
 }
+
+const NEW_DECISION = { text: "", vote: null };
 
 describe("the minutes editor on the phone", () => {
   let tree: ReactTestRenderer | undefined;
@@ -597,6 +604,21 @@ describe("the minutes editor on the phone", () => {
     await draw();
     await press(MINUTES_PAGE_EDITOR_COPY.addDecision);
     expect(read.addRow).toHaveBeenCalledWith("decisions");
+    // The row it made is typed in at once; the one that was there isn't.
+    const { decisions } = CONTENT;
+    state.read = {
+      ...read,
+      draft: {
+        ...read.draft,
+        content: { ...CONTENT, decisions: [...decisions, NEW_DECISION] },
+      },
+    };
+    await redraw();
+    const { label } = MINUTES_EDITOR_COPY.decision;
+    expect(input(label(1)).props.autoFocus).toBe(false);
+    expect(input(label(2)).props.autoFocus).toBe(true);
+    state.read = read;
+    await redraw();
     await press(MINUTES_PAGE_EDITOR_COPY.removeDecision(1));
     expect(read.edit).toHaveBeenCalledWith({ decisions: [] });
     await press(`${MINUTES_PAGE_EDITOR_COPY.vote}, Passed 31 to 5`);
@@ -770,14 +792,13 @@ describe("the minutes editor on the phone", () => {
     await press("#general");
     saved({ ...told, tell: { ...told.tell!, to_channel_id: "ch1" } });
 
-    // Typed where it stands. The draft keeps a message trimmed, so what is
-    // typed stays in the field, its last space too, until it is left.
-    const message = () => input(MINUTES_DRAFT_COPY.message);
-    await act(async () => message().props.onChangeText("Retreat is now "));
-    saved({ ...told, tell: { ...told.tell!, message: "Retreat is now" } });
-    expect(message().props.value).toBe("Retreat is now ");
-    await act(async () => message().props.onBlur());
-    expect(message().props.value).toBe(told.tell!.message);
+    // Typed where it stands, kept as typed; cleared, it is nothing to send.
+    const message = input(MINUTES_DRAFT_COPY.message);
+    expect(message.props.value).toBe(told.tell!.message);
+    await act(async () => message.props.onChangeText("Retreat is now "));
+    saved({ ...told, tell: { ...told.tell!, message: "Retreat is now " } });
+    await act(async () => message.props.onChangeText(""));
+    saved({ ...told, tell: { ...told.tell!, message: "" } });
 
     const entry = (label: string) =>
       (
@@ -797,11 +818,15 @@ describe("the minutes editor on the phone", () => {
     const read = ready();
     state.read = read;
     await draw();
-    const { addTo, announcements, tabled } = MINUTES_PAGE_EDITOR_COPY;
+    const { addTo, announcements, discussion, tabled } =
+      MINUTES_PAGE_EDITOR_COPY;
     await press(addTo(announcements));
-    expect(
-      input(MINUTES_PAGE_EDITOR_COPY.announcements).props.placeholder,
-    ).toBe(MINUTES_PAGE_EDITOR_COPY.announcementsPlaceholder);
+    expect(input(announcements).props).toMatchObject({
+      placeholder: MINUTES_PAGE_EDITOR_COPY.announcementsPlaceholder,
+      autoFocus: true,
+    });
+    await press(addTo(discussion));
+    expect(input(discussion).props.autoFocus).toBe(true);
     await press(addTo(tabled));
     expect(read.addRow).toHaveBeenCalledWith("tabled");
   });
@@ -840,6 +865,7 @@ describe("the minutes editor on the phone", () => {
       folder: { id: "f1", name: "Minutes / Chapter Meeting" },
       folder_open_to_everyone: false,
       readers_added: null,
+      leaves_out: false,
       groups: [
         {
           entry: "role:new",
